@@ -354,6 +354,24 @@ test("un ticket qui cite une règle haute en `Règles:` exige deux relectures, s
   assert.ok(causes(juger([R16], moyenne, enTetes, 'SPEC_ALL_FAC-1.03')).includes(`RULE_ALL_FAC-16 · Règles: · ${TICKET} · origin/develop`));
 });
 
+test("un ticket qui cite une règle haute en `Prouve:` exige deux relectures comme sur `Règles:`, sans héritage par la spec (A-262)", () => {
+  const regles = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' }), entree('RULE_ALL_FAC-17', { niveau: 'medium' })]) };
+  const avec = (ligne) => juger([CODE], { ...regles, [TICKET]: ticket(ligne) }, undefined, 'SPEC_ALL_FAC-1.03');
+  const r = avec('Règles: RULE_ALL_FAC-17\nProuve: RULE_ALL_FAC-16\n');
+  assert.equal(r.reponse, EXIGEE);
+  assert.deepEqual(causes(r), [`RULE_ALL_FAC-16 · Prouve: · ${TICKET} · origin/develop`]);
+  assert.equal(avec('Prouve: RULE_ALL_FAC-17\n').reponse, NON_EXIGEE, 'règle moyenne');
+  for (const ligne of ['- Prouve: RULE_ALL_FAC-16\n', '* Prouve: RULE_ALL_FAC-16\n', '**Prouve:** RULE_ALL_FAC-16\n', 'PROUVE: `RULE_ALL_FAC-16`\n'])
+    assert.deepEqual(causes(avec(ligne)), [`RULE_ALL_FAC-16 · Prouve: · ${TICKET} · origin/develop`], ligne);
+  // Mal formée : illisible, le message nomme la ligne `Prouve:`.
+  const mal = avec('Prouve: FAC-16\n');
+  assert.equal(mal.reponse, ILLISIBLE);
+  assert.match(mal.illisibles[0], /ligne `Prouve:`, « FAC-16 » n'est pas un identifiant de règle$/);
+  // Dans le corps du ticket, ou sur la spec seule : non lue.
+  assert.equal(juger([CODE], { ...regles, [TICKET]: ticket('', 'Prouve: RULE_ALL_FAC-16\n') }, undefined, 'SPEC_ALL_FAC-1.03').reponse, NON_EXIGEE, 'dans le corps');
+  assert.equal(juger([CODE], { ...regles, [TICKET]: ticket(), [SPEC]: spec('Prouve: RULE_ALL_FAC-16\n') }, undefined, 'SPEC_ALL_FAC-1.03').reponse, NON_EXIGEE, 'sur la spec seule');
+});
+
 test("le niveau se lit aussi sur origin/develop : une règle montée dans develop seul est vue par la sous-PR d'un sujet en retard (A-113)", () => {
   const moyenne = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium', code: [CODE] })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: MOYENNE, code: CODE_BLOC }) };
   const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC, code: CODE_BLOC }) };
