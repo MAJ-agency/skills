@@ -1,6 +1,6 @@
 # Ce que `sujet.sh` pousse sur un sujet passe ce que la CI jugera : `livrer` régénère les index, `carte` joue le gate `tickets`
 
-Status: ready-for-agent
+Status: Fait — PR 195 (`fd6ddee`, plugin 8.10.6)
 Type: défaut
 Modèle: sonnet — deux gestes de `sujet.sh` qui poussent sur un sujet gagnent le contrôle que la CI fait ensuite (`livrer` : la régénération des index, sur le modèle de `rafraichir` ; `carte <nom>` : le gate `tickets`, dans un worktree détaché), deux phrases du skill `sujet` et leurs bancs ; la forme est fixée par les décisions `A-248`, `A-249` et `A-256` (7) et (8). Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: 108 commité sur la branche

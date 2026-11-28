@@ -1,6 +1,6 @@
 # Un sujet livré reste livré quand sa carte est en retard : un ticket ajouté ensuite part de develop, et rien ne rouvre le sujet
 
-Status: ready-for-agent
+Status: Fait — PR 195 (`fd6ddee`, plugin 8.10.6)
 Type: défaut
 Modèle: opus — une condition de plus dans `sujet_livre`, que lisent `demarrer`, `regrouper`, `etat`, `file.sh` et `clore` ; un saut dans `regrouper-series` ; une ligne de sortie de `clore` ; deux phrases des skills `sujet` et `chantier`, et leurs bancs. La règle est fixée par les décisions `A-246`, `A-247` et `A-256` (6) ; la place d'un ticket d'après la livraison reste la règle écrite (`demarrer`, `sujet.sh:476-483`). Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: 100

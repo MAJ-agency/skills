@@ -338,6 +338,7 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | `session_012xRpgZfwFdNKYfGBRXJKhZ` | capitaine | —     | 0,51   | 132 086           |
 | `session_012xRpgZfNH2X17ZQX3s4Mgu` | ticket   | 115    | 1,16   | 151 860           |
 | `session_012xRpgbQswcEuSq7doeyoE7` | ticket   | 116    | 1,41   | 163 787           |
+| `session_012xRpgbYhjz2pnvDQgmPC1P` | ticket   | 108-109 | 9,95  | 348 675           |
 
 La ligne de l'architecte est un relevé du 2026-11-13 à 11 h 45 UTC, session en cours (elle était à 9,20 $ et 289 647 tokens à 8 h 52) ; la cellule de coût ne porte qu'un montant, pour rester lisible par `couts.mjs`.
 
@@ -1645,3 +1646,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-28 — 22 h 44 UTC. PR #194 fusionnée : `cdc20cf`, arbre égal au sommet ordonné `e1e426c` (`ca00cc6`), parent `6c9bbcc`, 8.10.5 ; session 116 archivée (coût ci-dessus). Remise de #195 en 8.10.6 demandée (section sha256 `cce2b879…`, arbre attendu `4d3c2c9`).
 - 2026-11-28 — 22 h 52 UTC. PR #195 remise vérifiée (sommet `2e53b81`, arbre `4d3c2c9`, 8.10.6), mais `CodeQL` rouge : une alerte haute neuve (annotations illisibles par l'outil) ; candidat : RegExp des bancs neufs bâties sur des données mal échappées (`CARTE.replace(/[.]/g, …)`). Renvoyée à la session ; aucun ordre posé (leçon de #169).
 - 2026-11-28 — 23 h 01 UTC. PR #195 (tickets 108 et 109, 8.10.6) : commit de bancs `1460a34` (RegExp sur données remplacées par des comparaisons de lignes), `CodeQL` et `Analyze` verts ; verdict, ordre et label posés. Le capitaine en vie (réveil de 23 h 15) la prendra.
+- 2026-11-28 — 23 h 17 UTC. PR #195 fusionnée : `fd6ddee`, arbre égal au sommet ordonné `1460a34` (`daadef5`), parent `cdc20cf`, 8.10.6 ; session 108-109 archivée (coût ci-dessus). Tous les tickets débloqués par 102 sont livrés. Reste du programme : 111 (cinq questions au produit) ; lots 8 et 9 de la spec ; les suites que le ticket 114 a ouvertes (fichiers que Prettier reformate).
