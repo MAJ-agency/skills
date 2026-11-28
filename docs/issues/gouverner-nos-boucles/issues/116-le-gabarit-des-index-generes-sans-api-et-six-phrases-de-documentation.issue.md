@@ -1,6 +1,6 @@
 # Le gabarit des index générés ne nomme plus l'API qu'un projet n'a pas, six phrases de la documentation disent ce que l'usage a montré, et le conducteur n'ouvre pas de PR de code vers `develop`
 
-Status: ready-for-agent
+Status: Fait — PR 194 (`cdc20cf`, plugin 8.10.5)
 Type: défaut
 Modèle: sonnet — une entrée retirée d'un gabarit JSON et écrite par les deux skills qui en ont besoin, des phrases à poser là où les relectures et l'essai les ont relevées, une puce de `chantier` § « Ne jamais », des bancs de texte ; rien à concevoir hors des décisions `A-263` et `A-265` (2). Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: 100

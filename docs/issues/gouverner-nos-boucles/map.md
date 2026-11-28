@@ -337,6 +337,7 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | `session_012xRpgYjH9WUbMYZDLbkAfx` | ticket   | 100-103 | 2,23  | 198 952           |
 | `session_012xRpgZfwFdNKYfGBRXJKhZ` | capitaine | —     | 0,51   | 132 086           |
 | `session_012xRpgZfNH2X17ZQX3s4Mgu` | ticket   | 115    | 1,16   | 151 860           |
+| `session_012xRpgbQswcEuSq7doeyoE7` | ticket   | 116    | 1,41   | 163 787           |
 
 La ligne de l'architecte est un relevé du 2026-11-13 à 11 h 45 UTC, session en cours (elle était à 9,20 $ et 289 647 tokens à 8 h 52) ; la cellule de coût ne porte qu'un montant, pour rester lisible par `couts.mjs`.
 
@@ -1641,3 +1642,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-28 — 22 h 18 UTC. PR #194 (ticket 116, 8.10.5) : remise vérifiée (sommet `e1e426c`, arbre `ca00cc6`, parents `3745039` et `6c9bbcc`), `CodeQL` et `Analyze` verts ; verdict, ordre et label posés. Le capitaine en vie (réveil de 22 h 25) la prendra.
 - 2026-11-28 — 22 h 22 UTC. PR #195 : tour 1, quatre écarts (108 : un `ls-remote` en panne lu comme branche absente, décision de l'architecte : prudent, pas livré ; 109 : `livrer` sans `set -e` dans `livrer-prets`, worktree du gate sans trappe, table des sorties), renvoyés à la session.
 - 2026-11-28 — 22 h 35 UTC. PR #195 : quatre écarts corrigés au sommet `3e2312d`, delta lu par l'architecte, conforme (la forme `set +e; (…)` que j'avais proposée héritait du `set +e` : la session a posé `(set -e; …)`, juste ; la trappe du gate ne remplace aucune trappe EXIT). Remise en 8.10.6 après #194.
+- 2026-11-28 — 22 h 44 UTC. PR #194 fusionnée : `cdc20cf`, arbre égal au sommet ordonné `e1e426c` (`ca00cc6`), parent `6c9bbcc`, 8.10.5 ; session 116 archivée (coût ci-dessus). Remise de #195 en 8.10.6 demandée (section sha256 `cce2b879…`, arbre attendu `4d3c2c9`).
