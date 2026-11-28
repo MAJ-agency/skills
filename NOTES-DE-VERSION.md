@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 8.10.2 — 2026-11-28
+
+### Ce qui change
+
+- **Le plafond du conducteur se lit à chaque tour** (ticket 102, `A-237`, `A-241` (1), (2)) : `chantier/SKILL.md` § 6, point 0, met le gel d'abord, puis son propre contexte (`get_session` sans argument, comparé à `contextePilote`), puis le motif du tour (réveil, ligne, message) ; le premier tour, où `used_tokens` peut valoir 0, se tient court. Celui des filles reste relevé à chaque réveil.
+- **L'architecte relève aussi le contexte de chaque conducteur** à son contrôle de vie, après les quatre signes ; atteint et absent de `## Dépassements`, il se traite comme un plafond signalé.
+- **La relève d'un conducteur est d'office** (`P-63` (3)) : au premier moment calme (aucune de ses propres PR en relecture, aucune vague en cours de lancement), le produit informé en une ligne, en six gestes écrits (`chantier/SKILL.md` § 6, point 1 bis) : (1) l'ancien écrit la passation (PR ouvertes, coût, prompt du successeur sans programme), supprime ses réveils et écrit « relève prête » ; (2) l'architecte lance le conducteur de suite, ou, sans programme, le produit l'ouvre depuis l'application ; (3) le conducteur de suite reprend (ligne `Conducteur:`, filles prévenues, PR de l'ancien passées), puis l'ancien est nommé « à archiver » ; (4) sans programme, l'ancien Relecteur est archivé avant le neuf ; (5) dans un programme, les lignes en échec vers l'ancien sont relayées par l'architecte ; (6) le prompt du successeur sans programme. Un conducteur relevé s'archive sur sa ligne « à archiver », ses PR passées.
+- Le banc `scripts/bascule.test.mjs` tient ces textes ; le titre du § 6 suit.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : ce sont des textes de skills. La ligne du plafond du conducteur de `chaine-de-production.md` (table des coûts) se met à jour à la repose de `socle-chaine-de-production`.
+
 ## 8.10.1 — 2026-11-28
 
 ### Ce qui change
