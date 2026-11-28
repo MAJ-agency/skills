@@ -528,6 +528,116 @@ test("sujet livre : une fusion faite sur GitHub (message par défaut) compte, un
   assert.equal(d.lancer(SCRIPT, "livre", "demo").status, 1, "sujet/demo n'est pas sujet/demo-2");
 });
 
+// Ticket 108 (A-246) : la carte entre dans develop avec la livraison, dans la phase où elle était (`4-vague-2`).
+// Branche du sujet supprimée et fusion de livraison dans develop : livré, quelle que soit la phase de la carte.
+// `fusion` : la livraison entre par le message par défaut de GitHub ; sans elle, la carte arrive par un commit
+// ordinaire. `branche` : sujet/demo reste (livraison intermédiaire).
+function carteEnRetard({ fusion = true, branche = false } = {}) {
+  const d = depotJouet();
+  d.ecrire(SPEC, "# SPEC_ALL_DEM-1\n\nSujet: sujet/demo\n");
+  d.ecrire(ticket("01"), "# .01\n\nStatus: Fait — PR #1\nBlocked by: —\n");
+  d.commit("docs: spec");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  const carte = {
+    "docs/features/demo/all/SPEC_ALL_DEM-1-demo.map.md": "# carte\n\nSujet: sujet/demo\n\nPhase: 4-vague-2\n",
+  };
+  if (fusion) {
+    d.branche("sujet/demo", "origin/develop", carte, "docs(demo): carte (#1)");
+    d.git("switch", "-q", "develop");
+    d.git("merge", "-q", "--no-ff", "-m", "Merge pull request #3 from org/sujet/demo", "sujet/demo");
+    d.git("push", "-q", "origin", "develop");
+    if (!branche) d.git("push", "-q", "origin", ":refs/heads/sujet/demo");
+  } else {
+    d.branche("develop", "origin/develop", carte, "docs(demo): carte");
+  }
+  // Un ticket ajouté après la livraison, sur develop.
+  d.branche("develop", "origin/develop", { [ticket("02")]: "# .02\n\nStatus: ready-for-agent\nBlocked by: —\n" }, "docs: .02");
+  d.git("fetch", "-q", "--prune", "origin");
+  d.git("switch", "-q", "-c", "feat/spec-all-dem-1-02-travail", "origin/develop");
+  return d;
+}
+
+test("livre : carte en 4-vague-2 sur develop, branche supprimée, fusion de livraison : livré ; demarrer d'un ticket ajouté ensuite part de develop", () => {
+  const d = carteEnRetard();
+  assert.equal(d.lancer(SCRIPT, "livre", "demo").status, 0, "livré, quelle que soit la phase de la carte");
+  const r = demarrer(d, "SPEC_ALL_DEM-1.02");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^base=develop$/m);
+  assert.match(r.stdout, /déjà livré/);
+  assert.equal(sujetsDistants(d), "", "sujet/demo pas recréé");
+});
+
+test("livre : carte en 4-vague-2, branche présente (livraison intermédiaire) : pas livré, comme avant", () => {
+  const d = carteEnRetard({ branche: true });
+  assert.equal(d.lancer(SCRIPT, "livre", "demo").status, 1);
+});
+
+test("livre : carte en 4-vague-2, branche absente, aucune fusion de livraison dans develop : pas livré", () => {
+  const d = carteEnRetard({ fusion: false });
+  assert.equal(sujetsDistants(d), "");
+  assert.equal(d.lancer(SCRIPT, "livre", "demo").status, 1);
+});
+
+// A-256 (6) : une série dont le sujet choisi est livré est sautée ; la série suivante est regroupée au même appel.
+// Série « spec SPEC_ALL_DEM-2 » (#21, #22) : une PR fermée de la spec a visé sujet/demo, livré, carte en retard.
+// Série « spec SPEC_ALL_DEM-1 » (#1, #2, #3) : nouvelle, elle ouvre sujet/spec-all-dem-1. « DEM-2 » passe avant.
+function seriesAvecSujetLivre() {
+  const d = carteEnRetard();
+  const pr = (number, head, autres = {}) => ({
+    number,
+    title: `feat(demo): ${head}`,
+    head,
+    base: "develop",
+    labels: [],
+    ...autres,
+  });
+  d.github({
+    pulls: [
+      pr(20, "feat/spec-all-dem-2-01-a", { base: "sujet/demo", state: "closed", merged_at: "2026-11-20T00:00:00Z" }),
+      pr(21, "feat/spec-all-dem-2-02-b"),
+      pr(22, "feat/spec-all-dem-2-03-c"),
+      pr(1, "feat/spec-all-dem-1-01-a"),
+      pr(2, "feat/spec-all-dem-1-02-b"),
+      pr(3, "feat/spec-all-dem-1-03-c"),
+    ],
+  });
+  return d;
+}
+
+test("regrouper-series saute la série au sujet livré (carte en retard) et regroupe la suivante ; regrouper à la main refuse (4)", () => {
+  const d = seriesAvecSujetLivre();
+  const r = d.lancer(SCRIPT, "regrouper-series");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /sujet\/demo/, "rien de journalisé pour la série sautée");
+  const bases = Object.fromEntries(d.etat().pulls.map((p) => [p.number, p.base]));
+  assert.deepEqual(bases, {
+    20: "sujet/demo",
+    21: "develop",
+    22: "develop",
+    1: "sujet/spec-all-dem-1",
+    2: "sujet/spec-all-dem-1",
+    3: "sujet/spec-all-dem-1",
+  });
+  assert.doesNotMatch(sujetsDistants(d), /sujet\/demo$/m, "sujet/demo pas recréé");
+  const main = d.lancer(SCRIPT, "regrouper", "demo", "21");
+  assert.equal(main.status, 4, main.stdout + main.stderr);
+  assert.match(main.stdout, /sujet\/demo est livré/);
+  assert.doesNotMatch(sujetsDistants(d), /sujet\/demo$/m);
+});
+
+test("regrouper-series --dry-run : le saut d'une série au sujet livré se dit sur la sortie d'erreur, rien sur la sortie standard pour elle", () => {
+  const d = seriesAvecSujetLivre();
+  const r = d.lancer(SCRIPT, "regrouper-series", "--dry-run");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const [, prs] = r.stderr.match(/^sujet\/demo livré : PR ([#0-9 ]+) laissées vers develop \(hors-sujet\)$/m) ?? [];
+  assert.equal(numeros(prs ?? ""), "#21 #22", r.stderr);
+  assert.doesNotMatch(r.stderr, /^série/m);
+  const lignes = r.stdout.trim().split("\n");
+  assert.equal(lignes.length, 1, r.stdout);
+  assert.match(lignes[0], /^série « spec SPEC_ALL_DEM-1 » → sujet\/spec-all-dem-1 : /);
+  assert.deepEqual(d.journal().filter((e) => e.methode !== "GET"), []);
+});
+
 // une livraison intermédiaire ne met pas la branche du sujet en jeu.
 function sujetAvecCarte(phase) {
   const d = depotJouet();

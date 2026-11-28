@@ -57,7 +57,9 @@
 #                         même spec (SPEC_ALL_SOC-1.xx), même pile, même préfixe de branche
 #   regrouper-series [--dry-run]
 #                         (capitaine) regroupe d'office les séries par spec (≥ 3 PR, ou un sujet de
-#                         la spec existe déjà) et les piles (≥ 2 PR), hors prio:haute et hors-sujet ;
+#                         la spec existe déjà) et les piles (≥ 2 PR), hors prio:haute et hors-sujet ; une série
+#                         dont le sujet choisi est livré (`livre`) est sautée, ses PR laissées vers develop (hors-sujet) :
+#                         rien n'en est écrit, sauf en `--dry-run`, sur la sortie d'erreur (`sujet/<nom> livré : PR …`) ;
 #                         `--dry-run` affiche les regroupements sans rien écrire
 #   regrouper <nom> <pr>… ouvre sujet/<nom> au besoin, le met à jour avec develop, puis recible
 #                         chaque PR vers develop listée sur le sujet (sans toucher à ses commits :
@@ -84,6 +86,10 @@
 #                         comme passer.sh), 1 PR ordinaire (revue exigée), 11 refs absentes ou clone superficiel
 #   carte (sans argument) « ticket<TAB>sujet » pour chaque ticket qui déclare un sujet (develop et sujets)
 #   de <ticket>           sujet d'un ticket
+#   livre <nom>           lecture : 0 si le sujet est livré, 1 sinon. Livré : sa carte, lue sur develop, en `6-nettoyage` ou
+#                         `fini` ; ou, quelle que soit sa carte (A-246), `sujet/<nom>` absent d'origin et la fusion de
+#                         livraison dans develop. Un sujet livré ne se rouvre jamais par automatisme (demarrer, regrouper,
+#                         regrouper-series, file.sh) ; une livraison intermédiaire laisse la branche : pas livré
 #   etat                  tableau des sujets ouverts : avance, retard, sous-PR, tickets, verdict
 #                         (`en cours`, `prêt à livrer`, `livré #n`, `gelé` : le gel prime sur les autres)
 #   geler <nom> "<raison>"  gèle le chantier : écrit `Gel: AAAA-MM-JJ — <raison>` dans la fiche de la carte
@@ -107,7 +113,8 @@
 #                         ignorés, URL de push divergente refusée en 4, `gh` vise le dépôt de `origin`). Le sommet est relu juste
 #                         avant la suppression : s'il a bougé, sortie 5, rien n'est supprimé. Une suppression refusée
 #                         (hook pre-push, protection de branche, proxy d'une session cloud) sort en 3 : la branche
-#                         reste, et la sortie dit de la jouer d'un poste local. Sujet déjà absent : sortie 0. GitHub ou
+#                         reste, et la sortie dit de la jouer d'un poste local, la cause lue dans la sortie du push
+#                         (`HTTP 403` : « refusée par le proxy de la session (HTTP 403) »). Sujet déjà absent : sortie 0. GitHub ou
 #                         origin illisible, ou suppression non confirmée par une relecture de origin : 11
 #
 # Sorties : 0 fait · 2 conflit · 3 checks rouges, ou fusion, commit ou push refusé par un hook git
@@ -290,22 +297,22 @@ carte_nomme_le_sujet() {
 }
 
 # Sujet livré : sa carte (`docs/**/*.map.md` dont la ligne `Sujet:` le nomme), lue sur
-# origin/develop, porte `Phase: 6-nettoyage` ou `Phase: fini` ; à défaut de carte, la branche
-# `sujet/<nom>` est absente et develop contient son commit de merge : la ligne `Sujet: sujet/<nom>`
-# que passer.sh écrit dans le corps, ou le message par défaut d'une fusion faite sur GitHub
-# (« Merge pull request #n from <owner>/sujet/<nom> »). Ligne entière : `sujet/demo` ne reconnaît
-# pas `sujet/demo-2`. Un sujet livré ne se rouvre jamais par automatisme : file.sh, regrouper et
-# demarrer s'en remettent à cette seule fonction. Sortie 0 = livré.
+# origin/develop, porte `Phase: 6-nettoyage` ou `Phase: fini` ; sinon, carte dans une autre phase ou
+# pas de carte (A-246, ticket 108), la branche `sujet/<nom>` est absente et develop contient son commit
+# de merge : la ligne `Sujet: sujet/<nom>` que passer.sh écrit dans le corps, ou le message par défaut
+# d'une fusion faite sur GitHub (« Merge pull request #n from <owner>/sujet/<nom> »). La carte entre dans
+# develop avec la livraison, dans la phase où elle était : sa phase seule ne dit pas « pas livré ». Une
+# livraison intermédiaire laisse la branche : pas livré. Ligne entière : `sujet/demo` ne reconnaît
+# pas `sujet/demo-2`. Un sujet livré ne se rouvre jamais par automatisme : file.sh, regrouper,
+# regrouper-series et demarrer s'en remettent à cette seule fonction. Sortie 0 = livré.
 sujet_livre() {
-  local nom=${1#sujet/} f trouve='' phase
+  local nom=${1#sujet/} f phase
   git fetch -q origin develop 2>/dev/null || true
   while IFS= read -r f; do
     git show "refs/remotes/origin/develop:$f" | carte_nomme_le_sujet "$nom" || continue
-    trouve=1
     phase=$(git show "refs/remotes/origin/develop:$f" | grep -m1 -E '^Phase ?:' | sed -E 's/^Phase ?: *//; s/[[:space:]]*$//') || true
     case "$phase" in 6-nettoyage* | fini*) return 0 ;; esac
   done < <(git ls-tree -r --name-only refs/remotes/origin/develop -- docs | grep -E '\.map\.md$' | grep -v '/gabarits/' || true)
-  [ -z "$trouve" ] || return 1
   git ls-remote --exit-code --heads origin "sujet/$nom" >/dev/null 2>&1 && return 1
   [ -n "$(git log refs/remotes/origin/develop --merges -1 --format=%H -E \
     --grep "^Sujet: sujet/${nom}\$" --grep "^Merge pull request #[0-9]+ from [^ ]+/sujet/${nom}\$")" ]
@@ -1419,9 +1426,12 @@ regrouper() {
 #   - une pile de 2 PR ou plus ouvre `sujet/pile-<racine>` : la racine y entre, les suivantes
 #     y sont reciblées quand leur parente y est fusionnée.
 # Les séries « branche » (préfixe commun, sans ticket) restent proposées à l'utilisateur.
-# Séries à regrouper maintenant, « nom<TAB>clé<TAB>#n #m… », « spec » avant « pile ».
+# Séries à regrouper maintenant, « nom<TAB>clé<TAB>#n #m… », « spec » avant « pile ». Une série dont le sujet
+# choisi est livré (`sujet_livre`) est sautée (A-256 (6)) : `regrouper` la refuserait en 4 et arrêterait les
+# suivantes ; ses PR restent vers develop (hors-sujet, posé par la boucle). `--dry-run` en second argument :
+# le saut se dit sur la sortie d'erreur ; sinon rien n'est écrit, la sortie standard reste les regroupements.
 series_a_regrouper() {
-  local existants=$1 vers_develop cle prs haute nom spec p mobile
+  local existants=$1 essai=${2:-} vers_develop cle prs haute nom spec p mobile
   # Une série dont aucune PR ne vise develop n'a rien à recibler (piles seules) : ignorée.
   vers_develop=" $(gh api --paginate "$DEPOT/pulls?state=open&per_page=100&base=develop" --jq '.[].number' | tr '\n' ' ')"
   while IFS="$(printf '\t')" read -r cle prs haute; do
@@ -1438,7 +1448,12 @@ series_a_regrouper() {
         if [ -z "$nom" ] && [ "$#" -ge 3 ]; then nom=$(identifiant slug "$spec"); fi ;;
       'pile #'*) [ "$#" -lt 2 ] || nom="pile-${cle#pile #}" ;;
     esac
-    [ -z "$nom" ] || printf '%s\t%s\t%s\n' "$nom" "$cle" "$prs"
+    [ -n "$nom" ] || continue
+    if sujet_livre "$nom"; then
+      [ "$essai" != --dry-run ] || echo "sujet/$nom livré : PR $prs laissées vers develop (hors-sujet)" >&2
+      continue
+    fi
+    printf '%s\t%s\t%s\n' "$nom" "$cle" "$prs"
   done < <(series | sort -t "$(printf '\t')" -k1,1r) # « spec » avant « pile » avant « branche »
 }
 
@@ -1452,7 +1467,7 @@ regrouper_series() {
   if [ "$essai" = --dry-run ]; then
     while IFS="$(printf '\t')" read -r nom cle prs; do
       [ -z "$nom" ] || echo "série « $cle » → sujet/$nom : $prs (--dry-run : rien n'est reciblé)"
-    done <<<"$(series_a_regrouper "$existants")"
+    done <<<"$(series_a_regrouper "$existants" --dry-run)"
     return 0
   fi
   # Une série à la fois : chaque regroupement change les bases, la suivante est relue après.
@@ -1672,6 +1687,9 @@ clore() {
     else echo "$branche n'est plus sur origin (le push a échoué, la branche avait disparu entre-temps)"; fi
   elif [ "$relu" != "$sommet" ]; then
     sortir 5 "$branche a bougé pendant la suppression : rien n'est supprimé, relancer"
+  elif grep -q 'HTTP 403' <<<"$SORTIE_JOUEE"; then
+    # A-247 : la cause lue dans la sortie du push, pour qu'une personne apprenne la branche restante avant `Phase: fini`.
+    sortir 3 "suppression de $branche refusée par le proxy de la session (HTTP 403) : la branche reste, à jouer d'un poste local : git push origin :refs/heads/$branche"
   else
     sortir 3 "suppression de $branche refusée ou sans effet (hook pre-push, protection de branche ou proxy : sortie ci-dessus). Si c'est le distant, à jouer d'un poste local : git push origin :refs/heads/$branche"
   fi
