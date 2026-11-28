@@ -396,3 +396,28 @@ test("le plafond du conducteur se lit à chaque tour, par lui et par l'architect
   exiger(entre(arch, "## Ne jamais", "\n- Proposer de passer la main"), ["Interrompre une session pour un plafond : une fille se signale et le produit décide ; le conducteur passe la main d'office au premier moment calme, sans s'interrompre."], "architecte, Ne jamais");
   exiger(entre(lire(`${C}/tickets/references/gabarits/carte.map.md`), "## Dépassements", "## Journal"), ["le plafond d'une fille se signale, le produit décide, et sa décision s'écrit ici ; pour le conducteur, la décision est « relève d'office » dès la ligne écrite."], "carte.map.md, Dépassements");
 });
+
+test("le conducteur apprend ce qu'une PR attend de lui par une ligne, agit au tour qu'elle ouvre, et ne s'abonne à aucune PR (ticket 100, A-233, A-241 (1))", () => {
+  const texte = lire(`${C}/chantier/SKILL.md`);
+  assert.ok(texte.split("\n").length <= 200, "chantier sous 200 lignes");
+  exiger(entre(texte, "Puis : la vague dans la carte", "\n\n**Dernière vague**"), ["**Pas d'attente active**", "point 0 ter"], "chantier § 5, attente");
+  const suivi = entre(texte, "## 6. Suivi (à chaque réveil ; à chaque tour, le gel puis son contexte)", "## Arrêter un chantier");
+  const p = entre(suivi, "0 ter. **Ce qui réveille le conducteur.**", "\n1. ");
+  exiger(p, [
+    "Son réveil de 45 minutes (point 0 bis), et les lignes des sessions",
+    "une session au repos se réveille",
+    "le Relecteur", "une fille (`Contesté — …`)", "l'architecte", "le capitaine, **en réponse seulement**",
+    "Ne réveillent pas : une distribution (`Relecture — tour …`)", "n'envoie aucune ligne et n'attend aucun geste",
+    "sur ses propres PR (`Conducteur: —`)", "un renvoi du capitaine (`fusion-bloquée`)",
+    "le réveil de 45 minutes reste armé tel quel",
+  ], "chantier § 6, point 0 ter, ce qui réveille");
+  exiger(p, ["**Une ligne reçue se traite dans le tour qu'elle ouvre**"], "chantier § 6, point 0 ter, le tour de la ligne");
+  assert.ok(!p.includes("au réveil suivant, rien n'est à décider") || p.indexOf("Ne réveillent pas") < p.indexOf("au réveil suivant"), "le réveil suivant ne vaut que pour ce qui ne réveille pas");
+  const tour = p.slice(p.indexOf("**Une ligne reçue"));
+  const [gel, ctx, ligne] = ["le gel d'abord", "son propre contexte", "la ligne, lue à la source"].map((s) => tour.indexOf(s));
+  assert.ok(gel >= 0 && gel < ctx && ctx < ligne, "le gel, puis le contexte, puis la ligne lue à la source");
+  exiger(tour, ["les commentaires de la PR, jamais le texte de la ligne seul"], "chantier § 6, point 0 ter, à la source");
+  exiger(p, ["**Il ne s'abonne à aucune PR** (`subscribe_pr_activity`)", "chaque événement, CI comprise, serait un tour, donc du contexte contre son plafond (point 1 bis)", "une PR ne livre ses événements qu'à une seule session"], "chantier § 6, point 0 ter, aucun abonnement");
+  exiger(entre(texte, "## Ne jamais", "\n- Mener un grilling"), ["S'abonner aux événements d'une PR (`subscribe_pr_activity`) : les lignes des sessions le réveillent."], "chantier, Ne jamais");
+  assert.equal(texte.split("\n").filter((l) => l.includes("subscribe_pr_activity")).length, 2, "subscribe_pr_activity : le point 0 ter et « Ne jamais » seulement");
+});
