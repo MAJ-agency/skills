@@ -75,7 +75,7 @@ test("regime-7.md garde ce qui ne vaut qu'en régime 7, et les skills ne le dise
 
 test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les plafonds, et nomme à l'architecte ce qu'il ne peut pas archiver (A-94, A-88, A-89, A-185 point 8, P-62)", () => {
   const texte = lire(`${C}/chantier/SKILL.md`);
-  const suivi = entre(texte, "## 6. Suivi (à chaque réveil)", "## Arrêter un chantier");
+  const suivi = entre(texte, "## 6. Suivi (à chaque réveil ; à chaque tour, le gel puis son contexte)", "## Arrêter un chantier");
   const p5 = entre(suivi, "5. **La relecture est indépendante : le conducteur ne contre-relit rien et ne relaie aucun constat.**", "**Une sous-PR à la fois par sujet");
   exiger(p5, [
     "Sur la PR d'une fille, le conducteur ne pose ni ne retire jamais `à-fusionner`, `à-relire` ou `à-reprendre`, hors le cas sans étiquette ci-dessous ; ses propres PR (cadrage, documentation, nettoyage) demandent leur relecture comme celle d'une fille, par `node scripts/chaine/demande.mjs --session <la sienne> --conducteur —` : les lignes du Relecteur lui arrivent par `Session:`, et son identifiant aux deux champs le réveillerait deux fois (`A-235`).",
@@ -279,7 +279,7 @@ test("les textes nomment la commande de la demande, la forme une fois à l'étap
   exiger(fichiers.tracker, [`${D} --session <la sienne> --conducteur <celle du conducteur, ou —>`], "issue-tracker");
   exiger(entre(fichiers.sujet, "**La PR de réception n'est pas exemptée de relecture**", "La session de relecture lit"), [`${D} --session <la sienne> --conducteur <celle du conducteur, ou —>`], "sujet, réception");
   exiger(entre(fichiers.chantier, "5. « Lancer »", "`Phase: 3-specs-en-fusion`"), [`${D} --session <la sienne> --conducteur —`], "chantier, cadrage");
-  const suivi = entre(fichiers.chantier, "## 6. Suivi (à chaque réveil)", "## Arrêter un chantier");
+  const suivi = entre(fichiers.chantier, "## 6. Suivi (à chaque réveil ; à chaque tour, le gel puis son contexte)", "## Arrêter un chantier");
   const p3 = entre(suivi, "3. Une PR renvoyée", "4. Une question de fille");
   exiger(p3, ["`get_session`", "relancer une fille sur la branche de la PR"], "chantier § 6, point 3");
   assert.ok(p3.indexOf("get_session") < p3.indexOf("send_message"), "point 3 : get_session avant send_message");
@@ -353,4 +353,41 @@ test("relecteur/SKILL.md et fusionner/references/CONTENU.md : un tour refusé n'
   exiger(entre(texte, "## L'état des sessions", "## Les lignes"), ["Il se lit par `get_session`, pour les règles 1, 4, 5 et 6 seulement : les `preferees` d'un geste `distribuer`, et, pour chaque PR que la passe range en règle 5 (`reecrire`, ou `rien` avec la raison `attente`) ou en règle 1 ou 4 (`rien` avec la raison `attente` : un tour refusé qui attend ses verdicts), chaque session attendue,", "En règle 1 ou 4, une attendue `morte` ou `plafond` finit l'attente : `jouer <n> --sessions <fichier>` annonce le refus ; `couple` ne la finit pas."], "L'état des sessions");
   exiger(entre(texte, "## Les lignes", "## Les messages des sessions de relecture"), ["Un tour refusé ne s'annonce qu'avec tous ses verdicts sur la PR", "ou à l'échéance de l'attente, ", "(sans le verdict de <id>[, <id>…])", "Un verdict écrit après l'annonce, avant la distribution suivante, compte contre le tour, mais aucune ligne ne part de plus"], "Les lignes");
   exiger(entre(lire(`${C}/fusionner/references/CONTENU.md`), "## `scripts/verdict.mjs`, `scripts/decision-relecteur.mjs`", "\n## "), ["Un tour refusé n'annonce son refus qu'avec tous ses verdicts (`A-265` (1), `A-269`, `A-270`)"], "CONTENU.md");
+});
+
+test("le plafond du conducteur se lit à chaque tour, par lui et par l'architecte ; sa relève, d'office au premier moment calme, suit des gestes écrits (ticket 102, A-237, A-241 (1), (2), P-63 (3))", () => {
+  const texte = lire(`${C}/chantier/SKILL.md`);
+  const arch = lire(`${C}/architecte/SKILL.md`);
+  assert.ok(texte.split("\n").length <= 200 && arch.split("\n").length <= 200, "chaque skill sous 200 lignes");
+  const suivi = entre(texte, "## 6. Suivi (à chaque réveil ; à chaque tour, le gel puis son contexte)", "## Arrêter un chantier");
+  const p0 = entre(suivi, "0. **Ordre d'un tour", "0 bis. **Réarmer.**");
+  exiger(p0, ["à chaque tour, quel qu'en soit le motif** (réveil, ligne, message)", "`get_session` sans argument, `context_usage.used_tokens` comparé à `contextePilote`", "`used_tokens: 0` ; le contrôle vaut à partir du deuxième tour, et le premier tour se tient court"], "chantier § 6, point 0");
+  assert.ok(p0.indexOf("le gel d'abord") < p0.indexOf("son propre contexte") && p0.indexOf("son propre contexte") < p0.indexOf("Puis le motif du tour"), "le gel, puis le contexte, puis le motif");
+  exiger(entre(suivi, "0 bis. **Réarmer.**", "\n1. "), ["Première action du réveil libre, son contexte lu"], "chantier § 6, point 0 bis");
+  const p1b = entre(suivi, "1 bis. **Plafonds.**", "\n2. **Une fille `blocked`**");
+  exiger(p1b, ["Le sien se relève à chaque tour (point 0), celui des filles à chaque réveil.", "le conducteur continue jusqu'au premier moment calme, puis passe la main.", "Le contexte du conducteur se relève à chaque tour (point 0) ; celui des filles à chaque réveil, soit toutes les 45 minutes : une fille peut dépasser un peu avant d'être vue."], "chantier § 6, point 1 bis, cadences");
+  const releve = entre(p1b, "   - Le conducteur au plafond", "   - Une session déjà inscrite");
+  const g = (n, fin) => entre(releve, `     ${n}. **`, fin);
+  exiger(releve, ["la décision `relève d'office`", "Au premier moment calme (aucune de ses propres PR en relecture, aucune vague en cours de lancement), la relève, en gestes, le produit informé en une ligne :"], "la relève, d'office");
+  assert.ok(releve.indexOf("Au premier moment calme") < releve.indexOf("     1. **"), "le moment calme avant le geste 1");
+  exiger(g(1, "     2. **"), ["`## Passation`", "**ses propres PR ouvertes**", "**sa ligne de coût**", "aussi écrite dans `## Coût`", "le prompt de son successeur", "`sujet.sh carte <nom>`", "supprime ses propres réveils (`list_triggers`, `delete_trigger`)", "écrit « relève prête » à l'architecte", "finit son tour sans autre geste"], "relève, geste 1");
+  exiger(g(2, "     3. **"), ["Dans un programme, l'architecte lance le conducteur de suite", "« conducteur de suite de <ancien> »", "Sans programme, le produit l'ouvre depuis l'application", "en mode « Auto »"], "relève, geste 2");
+  exiger(g(3, "     4. **"), ["la ligne `Conducteur:` de la fiche à son identifiant (`sujet.sh carte`)", "son identifiant écrit à chaque fille en vie (`send_message`, après `get_session` sur elle)", "les PR ouvertes de l'ancien passent à lui", "l'ancien est nommé « à archiver »", "après la reprise"], "relève, geste 3");
+  const g4 = g(4, "     5. **");
+  exiger(g4, ["« Relecteur <id> à archiver : relève du conducteur »", "attend que `get_session` le dise archivé, puis en lance un neuf"], "relève, geste 4");
+  assert.ok(g4.indexOf("attend que `get_session` le dise archivé") < g4.indexOf("en lance un neuf"), "archivé avant le neuf");
+  exiger(g(5, "     6. **"), ["les demandes déjà écrites qui le nomment ne se récrivent pas", "« send_message en échec vers <session> »", "l'architecte en relaie le texte, tel quel, au conducteur de suite"], "relève, geste 5");
+  exiger(releve.slice(releve.indexOf("     6. **")), ["Tu es le conducteur de suite du chantier <nom>, sans programme : tu succèdes au conducteur <session_id de l'ancien>, relevé au plafond de son contexte.", "tes filles en ont besoin", "« écris-le-moi (send_message) » remplacé par « dis-le dans ta réponse »", "« écris-moi (send_message) » remplacé par « dis dans ta première réponse »", "Nomme-le-moi à archiver avec ton prédécesseur, attends que get_session le dise archivé, puis lance un Relecteur neuf"], "relève, geste 6 et son prompt");
+  exiger(entre(texte, "2. **Carte trouvée**", "\n3. **Rien trouvé**"), ["Conducteur de suite", "geste 3"], "chantier § 0, point 2");
+  exiger(entre(texte, "## Ne jamais", "\n- Mener un grilling"), ["une fille se signale et le produit décide ; le conducteur passe la main au premier moment calme, sans s'interrompre."], "chantier, Ne jamais");
+  // « premier moment calme » : aux points 1 bis (cadence, relève) et à « Ne jamais » seulement.
+  assert.deepEqual(suivi.split("\n").filter((l) => l.includes("premier moment calme")).map((l) => l.slice(0, 18)), ["1 bis. **Plafonds.", "   - Le conducteur"], "« premier moment calme » : seulement dans le point 1 bis");
+  assert.ok(!releve.includes("à trancher"), "pour le conducteur, la décision n'est pas « à trancher »");
+  // L'architecte.
+  const plafond = entre(arch, "- **Un plafond signalé par un conducteur**", "\n- **En régime 8, une PR livrée**");
+  exiger(plafond, ["celui d'un conducteur, une ligne d'information au produit : la relève se fait d'office", "Sur « relève prête », il lance le conducteur de suite", "« conducteur de suite de <ancien> »", "relaie, tel quel, au conducteur de suite le texte d'une ligne en échec vers l'ancien"], "architecte, plafond d'un conducteur");
+  const vie = entre(arch, "- **Contrôle de vie.**", "**Archiver** (`P-62`)");
+  exiger(vie, ["**le contexte de chaque conducteur**", "comparé à `contextePilote` de `.claude/chaine.json` d'`origin/develop` de son dépôt (sans la clé, 400 000)", "absent de `## Dépassements` de la carte du chantier, il se traite comme un plafond signalé par le conducteur", "L'architecte, lui, n'a toujours pas de plafond (`P-25`)"], "architecte, contrôle de vie");
+  assert.ok(vie.indexOf("`session_status` qui finit par `RUNNING`") < vie.indexOf("le contexte de chaque conducteur"), "le contexte vient après les quatre signes");
+  exiger(entre(arch, "**Archiver** (`P-62`)", "\n**Un skill absent**"), ["**un conducteur relevé** s'archive sur sa ligne « à archiver », ses PR ouvertes passées au conducteur de suite : elles ne l'attendent plus, et son coût est déjà dans `## Passation` et `## Coût`"], "architecte, Archiver");
 });
