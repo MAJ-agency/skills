@@ -3,8 +3,9 @@
 // « Double relecture exigée », un seul calcul pour le Relecteur et pour le capitaine.
 //
 // Une PR exige deux relectures indépendantes quand :
-//   - son ticket porte la ligne `Relecture: double`, ou cite sur sa ligne `Règles:` une règle de criticité haute
-//     (sans ligne `Règles:` sur le ticket, celle de sa spec est lue à sa place) ;
+//   - son ticket porte la ligne `Relecture: double`, ou cite sur sa ligne `Règles:` ou `Prouve:` une règle de
+//     criticité haute (sans ligne `Règles:` sur le ticket, celle de sa spec est lue à sa place ; `Prouve:` est une
+//     ligne de ticket, la spec n'en donne pas) ;
 //   - son diff touche le fichier d'une règle haute, ou un fichier que le champ `code` de cette règle nomme ;
 //   - elle change le niveau d'une règle vers ou depuis « haute » (une criticité fixée sur une feature, par exemple).
 //
@@ -52,13 +53,13 @@
 // Le changement de niveau se lit entre le départ de la PR (la base de fusion de sa cible et de sa tête) et sa tête :
 // ce qu'une autre PR a changé dans la cible depuis n'est pas un changement de celle-ci.
 //
-// L'en-tête du ticket (`Relecture:`, `Règles:`, aux formes que le gate `tickets` lit, puce étoile en plus) se lit
+// L'en-tête du ticket (`Relecture:`, `Règles:`, `Prouve:`, aux formes que le gate `tickets` lit, puce étoile en plus) se lit
 // sur la base, sur `origin/develop`, sur la tête et sur chaque `origin/sujet/*` : une seule de ces lectures qui dit
 // « double » ou cite une règle haute suffit. Un ticket sans ligne `Règles:` (une ligne vide n'en est pas une) hérite
 // de celle de sa spec, cherchée dans les mêmes arbres ; `Règles: —` dit « aucune ».
 //
 // Sortie standard : une ligne par cause
-// (`<règle ou ticket>\t<fichier | code | niveau | Règles: | Relecture: double | en-tête illisible | ticket introuvable>\t<chemin>\t<réf>`),
+// (`<règle ou ticket>\t<fichier | code | niveau | Règles: | Prouve: | Relecture: double | en-tête illisible | ticket introuvable>\t<chemin>\t<réf>`),
 // une ligne `# …` par lecture en échec ou remarque, et, EN DERNIÈRE LIGNE, le seul verdict : `exigée`, `non exigée`
 // ou `illisible`. Une cause établie suffit : « illisible » n'est rendu que si aucune ne l'est (un index illisible,
 // une réf introuvable, un dépôt superficiel, un ticket trouvé et mal lu, un usage faux).
@@ -766,6 +767,7 @@ function hautes(nom, commit, lecteur) {
 const ligneDEnTete = (nom) => new RegExp(`^(?:[-*][ \\t]+)?\\**${nom}\\**\\s*:\\**\\s*(.*)$`, 'i');
 const RELECTURE = ligneDEnTete('Relecture');
 const REGLES_CITEES = ligneDEnTete('Règles');
+const PROUVE_CITEES = ligneDEnTete('Prouve');
 /** Les valeurs d'une ligne dans l'en-tête d'un document : avant sa première section `## `. */
 function valeursDEnTete(texte, motif) {
   const lignes = texte.split(/\r?\n/);
@@ -777,13 +779,13 @@ function valeursDEnTete(texte, motif) {
  * blancs, entre accents graves ou nus, ou `—`. Rien d'autre (`A-136`) : la ligne n'a pas de commentaire, le gate
  * `tickets` lirait `RULE_… # RULE_…` comme deux règles et un jeton mal formé.
  */
-function reglesCitees(valeurs, ou) {
+function reglesCitees(valeurs, ou, ligne = 'Règles') {
   const regles = [];
   for (const v of valeurs)
     for (const morceau of v.split(/[\s,]+/).filter((m) => m !== '' && !/^[—–-]$/.test(m))) {
       const nu = /^`([^`]+)`$/.exec(morceau)?.[1] ?? morceau;
       const lu = G.lireIdentifiant(nu);
-      if (lu?.type !== 'RULE' || lu.index !== undefined) illisible(`${ou} : ligne \`Règles:\`, « ${morceau.slice(0, 80)} » n'est pas un identifiant de règle`);
+      if (lu?.type !== 'RULE' || lu.index !== undefined) illisible(`${ou} : ligne \`${ligne}:\`, « ${morceau.slice(0, 80)} » n'est pas un identifiant de règle`);
       regles.push({ cle: comparable(nu), ecrit: nu });
     }
   return regles;
@@ -805,7 +807,9 @@ function enTeteDuTicket(ticket, nom, commit, lecteur) {
   const relectures = valeursDEnTete(texte, RELECTURE);
   for (const v of relectures) if (scalaire(v) !== 'double') illisible(`${nom}:${chemin} : ligne \`Relecture:\` « ${v.trim().slice(0, 80)} », seule valeur \`double\``);
   const lignes = valeursDEnTete(texte, REGLES_CITEES).filter((v) => v.trim() !== '');
-  const regles = reglesCitees(lignes, `${nom}:${chemin}`).map((r) => ({ ...r, chemin }));
+  const regles = reglesCitees(lignes, `${nom}:${chemin}`).map((r) => ({ ...r, chemin, motif: 'Règles:' }));
+  const prouvees = reglesCitees(valeursDEnTete(texte, PROUVE_CITEES).filter((v) => v.trim() !== ''), `${nom}:${chemin}`, 'Prouve');
+  regles.push(...prouvees.map((r) => ({ ...r, chemin, motif: 'Prouve:' })));
   return { chemin, double: relectures.length > 0, regles, sansLigne: lignes.length === 0 };
 }
 
@@ -948,8 +952,8 @@ function calculer({ fichiers, base: cible, tete: sha, tickets = [], develop: int
     for (const ref of [base, develop, tete]) essayer(() => refs.has(commitDe(ref)) || refs.set(commitDe(ref), nomDe(ref)));
     for (const nom of essayer(() => lecteur.sujets()) ?? []) essayer(() => refs.has(lecteur.verifier(nom)) || refs.set(lecteur.verifier(nom), court(nom)));
     const citer = (regles, nom) => {
-      for (const { cle, ecrit, chemin } of regles) {
-        if (hautesQuelquePart.has(cle)) causes.push({ sujet: hautesQuelquePart.get(cle), motif: 'Règles:', chemin, ref: nom });
+      for (const { cle, ecrit, chemin, motif = 'Règles:' } of regles) {
+        if (hautesQuelquePart.has(cle)) causes.push({ sujet: hautesQuelquePart.get(cle), motif, chemin, ref: nom });
         // Une règle qu'aucun des trois arbres ne connaît reste ignorée (les tickets archivés en citent), mais se dit.
         else if (arbresLus === 3 && !connues.has(cle)) {
           const avis = `règle ${ecrit} citée par ${chemin} (${nom}) : aucun arbre ne la connaît, elle est ignorée`;
