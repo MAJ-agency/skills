@@ -336,6 +336,7 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | `session_012xRpgaSTumhwvwbt1q5TzJ` | capitaine | —     | 27,67  | 273 617           |
 | `session_012xRpgYjH9WUbMYZDLbkAfx` | ticket   | 100-103 | 2,23  | 198 952           |
 | `session_012xRpgZfwFdNKYfGBRXJKhZ` | capitaine | —     | 0,51   | 132 086           |
+| `session_012xRpgZfNH2X17ZQX3s4Mgu` | ticket   | 115    | 1,16   | 151 860           |
 
 La ligne de l'architecte est un relevé du 2026-11-13 à 11 h 45 UTC, session en cours (elle était à 9,20 $ et 289 647 tokens à 8 h 52) ; la cellule de coût ne porte qu'un montant, pour rester lisible par `couts.mjs`.
 
@@ -1635,3 +1636,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-28 — 21 h 57 UTC. Ticket 116 livré : PR #194 (sommet `5c04235`, base `1da5b84`, 8.10.4 comme #193 : remise en 8.10.5 après elle ; suite 1 620/1 620). Tour 1 lancé (agent neuf, `/home/user/agents/pr194/`).
 - 2026-11-28 — 22 h 05 UTC. Contrôle de vie : capitaine au réveil de 22 h 08 (#193 attend `bancs`) ; 116 corrige son tour 1 (quatre écarts : place d'une phrase du socle Nest, parenthèse de `CONTENU.md`, étape 3 non bornée dans le banc, note en une phrase) ; 108-109 au travail, sans PR ; 115 en attente de la fusion.
 - 2026-11-28 — 22 h 09 UTC. PR #194 : quatre écarts corrigés au sommet `3745039`, delta lu par l'architecte, conforme ; remise en 8.10.5 après #193.
+- 2026-11-28 — 22 h 10 UTC. PR #193 fusionnée : `6c9bbcc`, arbre égal au sommet ordonné `f503001` (`a93756b`), parent `1da5b84`, 8.10.4 ; session 115 archivée (coût ci-dessus). Remise de #194 en 8.10.5 demandée (section sha256 `57c1c2eb…`, arbre attendu `ca00cc6`).

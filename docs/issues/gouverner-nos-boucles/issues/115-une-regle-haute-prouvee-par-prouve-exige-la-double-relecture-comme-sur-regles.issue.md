@@ -1,6 +1,6 @@
 # Une règle haute citée sur `Prouve:` exige la double relecture comme sur `Règles:`, au calcul du capitaine et au gate `tickets` ; et la demande `À relire` dit le pied de page qu'elle tolère
 
-Status: ready-for-agent
+Status: Fait — PR 193 (`6c9bbcc`, plugin 8.10.4)
 Type: défaut
 Modèle: sonnet — une ligne d'en-tête de plus lue par `double-relecture.mjs` et sa cause nommée, les valeurs de `Prouve:` passées à la règle 14 du gate `tickets`, deux phrases de `chaine-de-production.md` ; rien à concevoir hors de la décision `A-262`, qui applique `A-200` (3) et `A-202` (4). Le correctif du calcul a été joué en écrivant ce ticket. Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: 100, 104
