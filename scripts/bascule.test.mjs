@@ -362,7 +362,7 @@ test("le plafond du conducteur se lit à chaque tour, par lui et par l'architect
   const suivi = entre(texte, "## 6. Suivi (à chaque réveil ; à chaque tour, le gel puis son contexte)", "## Arrêter un chantier");
   const p0 = entre(suivi, "0. **Ordre d'un tour", "0 bis. **Réarmer.**");
   exiger(p0, ["à chaque tour, quel qu'en soit le motif** (réveil, ligne, message)", "`get_session` sans argument, `context_usage.used_tokens` comparé à `contextePilote`", "`used_tokens: 0` ; le contrôle vaut à partir du deuxième tour, et le premier tour se tient court"], "chantier § 6, point 0");
-  assert.ok(p0.indexOf("le gel d'abord") < p0.indexOf("son propre contexte") && p0.indexOf("son propre contexte") < p0.indexOf("Puis le motif du tour"), "le gel, puis le contexte, puis le motif");
+  assert.ok(p0.includes("le gel d'abord") && p0.indexOf("le gel d'abord") < p0.indexOf("son propre contexte") && p0.indexOf("son propre contexte") < p0.indexOf("Puis le motif du tour"), "le gel, puis le contexte, puis le motif");
   exiger(entre(suivi, "0 bis. **Réarmer.**", "\n1. "), ["Première action du réveil libre, son contexte lu"], "chantier § 6, point 0 bis");
   const p1b = entre(suivi, "1 bis. **Plafonds.**", "\n2. **Une fille `blocked`**");
   exiger(p1b, ["Le sien se relève à chaque tour (point 0), celui des filles à chaque réveil.", "le conducteur continue jusqu'au premier moment calme, puis passe la main.", "Le contexte du conducteur se relève à chaque tour (point 0) ; celui des filles à chaque réveil, soit toutes les 45 minutes : une fille peut dépasser un peu avant d'être vue."], "chantier § 6, point 1 bis, cadences");
