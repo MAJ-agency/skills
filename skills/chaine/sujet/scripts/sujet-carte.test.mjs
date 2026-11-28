@@ -2,7 +2,8 @@
 // `sujet/<nom>`, réservé aux mises à jour de la carte du chantier (un seul `*.map.md` par commit).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { depotJouet, script } from "./depot-jouet.mjs";
 
@@ -20,10 +21,12 @@ function formateur(d, corps = "cat") {
   chmodSync(fichier, 0o755);
 }
 
-// Sujet `demo` ouvert avec sa carte ; la branche de travail part de son sommet.
-function depot() {
+// Sujet `demo` ouvert avec sa carte ; la branche de travail part de son sommet. `gate` : le faux gate `tickets` est
+// dans le sujet (ticket 109).
+function depot({ gate = false } = {}) {
   const d = depotJouet();
   formateur(d);
+  if (gate) d.poserGateTickets();
   d.ecrire(CARTE, carte("demo"));
   d.ecrire(AUTRE, carte("autre"));
   d.ecrire("src/code.ts", "export {};\n");
@@ -216,4 +219,71 @@ test("refuse un nom de sujet vide", () => {
 test("refuse un sujet absent d'origin", () => {
   const d = depot();
   assert.equal(lancer(d, "fantome").status, 9);
+});
+
+// Ticket 109 (A-249, A-256 (8)) : `carte <nom>` joue le gate `tickets` du projet sur le sommet qui part, dans un
+// worktree détaché, avant le push.
+const worktrees = (d) => d.git("worktree", "list").split("\n").length;
+
+test("gate tickets rouge sur le sommet : REFUS, sortie 9, rien de poussé, la dernière ligne du gate dite, aucun worktree laissé", () => {
+  const d = depot({ gate: true });
+  const avant = d.git("rev-parse", "origin/sujet/demo");
+  d.ecrire(CARTE, carte("demo", "\nDépassements: GATE-ROUGE"));
+  d.commit("docs(demo): dépassement");
+  const sommet = d.git("rev-parse", "--short", "HEAD");
+  // L'arbre de travail est vert : seul le commit qui part porte la carte rouge.
+  d.ecrire(CARTE, carte("demo", "\nDépassements: —"));
+  const r = lancer(d, "demo");
+  assert.equal(r.status, 9, r.stdout + r.stderr);
+  assert.ok(
+    r.stdout.split("\n").includes(`REFUS : gate tickets rouge sur ${sommet} : ${CARTE} : cellule de ## Dépassements refusée ; corriger la carte, puis relancer`),
+    r.stdout,
+  );
+  assert.equal(d.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], avant, "rien de poussé");
+  assert.equal(worktrees(d), 1, d.git("worktree", "list"));
+});
+
+test("gate tickets vert : la carte est poussée ; en sortie 2 : « non joué », poussée ; absent du sommet : « absent du sommet », poussée", () => {
+  const vert = depot({ gate: true });
+  vert.ecrire(CARTE, carte("demo", "\nSessions: s1"));
+  vert.commit("docs(demo): sessions");
+  const v = lancer(vert, "demo");
+  assert.equal(v.status, 0, v.stdout + v.stderr);
+  assert.doesNotMatch(v.stdout, /gate tickets/);
+  assert.equal(vert.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], vert.git("rev-parse", "HEAD"));
+  assert.equal(worktrees(vert), 1);
+
+  const deux = depot({ gate: true });
+  deux.ecrire(CARTE, carte("demo", "\nNote: GATE-NON-JOUE"));
+  deux.commit("docs(demo): note");
+  const n = lancer(deux, "demo");
+  assert.equal(n.status, 0, n.stdout + n.stderr);
+  assert.match(n.stdout, /^gate tickets non joué \(sortie 2\)$/m);
+  assert.equal(deux.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], deux.git("rev-parse", "HEAD"));
+  assert.equal(worktrees(deux), 1);
+
+  const absent = depot();
+  absent.ecrire(CARTE, carte("demo", "\nNote: GATE-ROUGE"));
+  absent.commit("docs(demo): note");
+  const a = lancer(absent, "demo");
+  assert.equal(a.status, 0, a.stdout + a.stderr);
+  assert.match(a.stdout, /^gate tickets absent du sommet : non joué$/m);
+  assert.equal(absent.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], absent.git("rev-parse", "HEAD"));
+});
+
+test("gate tickets : un worktree du sommet impossible refuse (9), rien de poussé, aucun fichier temporaire laissé", () => {
+  const d = depot({ gate: true });
+  const avant = d.git("rev-parse", "origin/sujet/demo");
+  d.ecrire(CARTE, carte("demo", "\nSessions: s1"));
+  d.commit("docs(demo): sessions");
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const faux = join(d.racine, "bin", "git");
+  writeFileSync(faux, `#!/bin/sh\nif [ "$1" = worktree ] && [ "$2" = add ]; then echo "fatal: disque plein" >&2; exit 128; fi\nexec ${JSON.stringify(vrai)} "$@"\n`);
+  chmodSync(faux, 0o755);
+  const temporaires = () => readdirSync(d.racine).filter((f) => f.startsWith("tmp."));
+  const r = lancer(d, "demo");
+  assert.equal(r.status, 9, r.stdout + r.stderr);
+  assert.match(r.stdout, /^REFUS : worktree du sommet impossible \(fatal: disque plein\)/m);
+  assert.equal(d.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], avant);
+  assert.deepEqual(temporaires(), []);
 });
