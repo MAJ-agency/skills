@@ -445,3 +445,23 @@ test("un message dont l'ordre compte part avec priority next, jamais now, et son
   assert.ok(!p4.includes("interrupt_session"), "le point 4 bis ne nomme pas interrupt_session");
   assert.ok(suivi.indexOf("\n4. Une question de fille") < suivi.indexOf("4 bis.") && suivi.indexOf("4 bis.") < suivi.indexOf("\n5. "), "4 bis entre 4 et 5");
 });
+
+test("chantier § 7 : un ticket d'après la livraison part de develop, la carte avance par PR de documentation vers develop, les branches restantes s'écrivent dans la carte (ticket 108, A-246, A-247, A-256 (6))", () => {
+  const texte = lire(`${C}/chantier/SKILL.md`);
+  assert.ok(texte.split("\n").length <= 200, "le skill sous 200 lignes");
+  const s7 = entre(texte, "## 7. Phase 5 — livraison", "## Ne jamais");
+  const p1 = entre(s7, "\n1. ", "\n2. ");
+  exiger(p1, [
+    "**Après la livraison**", "ne reçoit plus de PR, quelle que soit la phase de sa carte",
+    "un ticket ajouté au chantier ensuite part de `develop`", "sa PR vise `develop` (`hors-sujet`)",
+    "la carte vit sur `develop` et avance par des PR de documentation vers `develop`",
+    "sans passer en `6-nettoyage` avant la fin (point 4)", "Rouvrir le sujet est un geste écrit (`sujet.sh ouvrir <nom>`), jamais un automatisme.",
+  ], "chantier § 7, point 1");
+  const p4 = s7.slice(s7.indexOf("\n4. "));
+  exiger(p4, [
+    "« refusée par le proxy de la session (HTTP 403) »",
+    "Les branches qu'il n'a pas pu supprimer (sortie 3 de `clore`, proxy) s'écrivent dans la carte, dans cette même PR, à la ligne `Branches à supprimer d'un poste local :`",
+    "se nomment dans sa ligne de fin à l'architecte (sans programme, au produit)",
+  ], "chantier § 7, point 4");
+  assert.ok(p4.indexOf("`Phase: fini` dans la carte, par une PR docs vers develop") < p4.indexOf("`Branches à supprimer d'un poste local :`"), "la ligne vient avec la PR de `Phase: fini`");
+});
