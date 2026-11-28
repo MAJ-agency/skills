@@ -495,16 +495,16 @@ export function ecartsSensibles(valeur) {
 }
 
 /**
- * Régime 8 (A-90, lot 5c) : un ticket ouvert (ni `Fait`, ni `wontfix`) qui cite sur une ligne `Règles:` de son en-tête
- * une règle de criticité haute porte la ligne `Relecture: double`, pour que le conducteur le sache au découpage.
+ * Régime 8 (A-90, lot 5c) : un ticket ouvert (ni `Fait`, ni `wontfix`) qui cite sur une ligne `Règles:` ou `Prouve:` de son
+ * en-tête une règle de criticité haute porte la ligne `Relecture: double`, pour que le conducteur le sache au découpage.
  * `niveauDe(id)` : `high`, `medium`, `low`, `null` (à classer, ou règle inconnue) ou `{ illisible }` (en-tête de règle ou
  * index qui ne se lisent pas : lu comme haute, du côté sûr, et la cause dite). Le calcul « double relecture exigée »
  * reste celui qui décide ; ce contrôle ne fait que prévenir.
  */
-export function ecartsRelectureDouble({ status, valeursRegles, relecture, niveauDe }) {
+export function ecartsRelectureDouble({ status, valeursRegles, valeursProuve = [], relecture, niveauDe }) {
   if (relecture || /^(Fait|wontfix)\b/.test(status ?? '')) return [];
   const ecarts = [];
-  for (const v of valeursRegles) {
+  for (const v of [...valeursRegles, ...valeursProuve]) {
     if (v === '—') continue;
     for (const id of reglesCitees(v).cites) {
       const n = niveauDe(id);
@@ -686,8 +686,8 @@ export function controlerTicket({
     }
   });
   if (regime === 8)
-    for (const e of ecartsRelectureDouble({ status: status?.valeur, valeursRegles: regles.map((r) => r.valeur), relecture: relectureLue, niveauDe }))
-      erreurs.push({ ligne: regles[0]?.ligne ?? 1, message: e });
+    for (const e of ecartsRelectureDouble({ status: status?.valeur, valeursRegles: regles.map((r) => r.valeur), valeursProuve: prouve.map((p) => p.valeur), relecture: relectureLue, niveauDe }))
+      erreurs.push({ ligne: regles[0]?.ligne ?? prouve[0]?.ligne ?? 1, message: e });
   const pret = status?.valeur === 'ready-for-agent';
   const avertissements = [];
   if (pret && !gele) {
