@@ -2,6 +2,20 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 8.10.4 — 2026-11-28
+
+### Ce qui change
+
+- **Un sujet livré ne se rouvre plus quand sa carte est en retard** (ticket 108, `A-246`, `A-256` (6)) : `sujet.sh livre` (`sujet_livre`) dit livré, quelle que soit la phase de la carte, un sujet dont la branche est absente d'`origin` et dont la fusion de livraison est dans `develop` ; la carte en `6-nettoyage` ou `fini` suffit toujours, et une livraison intermédiaire, branche gardée, reste un sujet vivant. `demarrer` place un ticket ajouté après la livraison sur `develop` (`hors-sujet`), `regrouper` refuse le sujet (sortie 4), et `regrouper-series` saute la série dont le sujet choisi est livré, sans arrêter les suivantes (le saut se dit sur la sortie d'erreur en `--dry-run` seulement). La carte avance alors sur `develop` par des PR de documentation, sans passer en `6-nettoyage` avant la fin (`chantier/SKILL.md` § 7, point 1).
+- **`clore` dit le proxy** (`A-247`) : une suppression refusée dont la sortie du push porte `HTTP 403` sort en 3 avec « refusée par le proxy de la session (HTTP 403) », et la consigne de la jouer d'un poste local ; `chantier/SKILL.md` § 7, point 4 : les branches restantes s'écrivent dans la carte, à la ligne `Branches à supprimer d'un poste local :` de la PR qui passe en `Phase: fini`, et se nomment à l'architecte (au produit sans programme).
+- **`livrer` régénère les index de la tête qu'il livre** (ticket 109, `A-248`, `A-256` (7)) : arbre de travail propre exigé (sortie 6), branche locale `sujet/<nom>` aux commits non poussés refusée (sortie 4), tête d'avant rendue à la sortie ; s'ils changent, le commit `docs: régénère les index avant la livraison` part sur `sujet/<nom>` avant la PR (livraison complète, sans `gh` aussi) ou sur la branche jetable (intermédiaire ; sans `gh`, la consigne nomme son sha). Régénération, hook ou push refusés : 3, 5 ou 11, aucune PR ouverte. Le titre de `livrer-prets` ne compte pas ce commit.
+- **`carte <nom>` joue le gate `tickets`** (`A-249`, `A-256` (8)) : `scripts/verify/tickets.mjs` sur le sommet qui part, dans un worktree détaché retiré dans tous les cas ; rouge : `REFUS`, sortie 9, rien de poussé ; sa sortie 2, ou le gate absent du sommet : dit, non joué, la carte part.
+- Les bancs `sujet.test.mjs`, `sujet-clore.test.mjs`, `sujet-carte.test.mjs`, `fusionner.test.mjs` et `scripts/bascule.test.mjs` tiennent ces comportements ; le dépôt jouet pose un faux gate `tickets`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `sujet.sh` (`sujet poser`).
+
 ## 8.10.3 — 2026-11-28
 
 ### Ce qui change
