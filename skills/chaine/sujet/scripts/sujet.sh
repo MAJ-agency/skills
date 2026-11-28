@@ -39,7 +39,14 @@
 #                         relecture de la PR) ; sans `gh` utilisable, écrit le titre et le corps dans un fichier et sort
 #                         en 14 (ouverture par l'outil GitHub MCP) ; refuse une migration
 #                         plus ancienne que la dernière de develop, et tant qu'une sous-PR est ouverte ;
-#                         livraison intermédiaire (carte avant `5-livraison`) : la PR part de `livraison/<nom>-<date>`, jetable, et `sujet/<nom>` survit
+#                         livraison intermédiaire (carte avant `5-livraison`) : la PR part de `livraison/<nom>-<date>`, jetable, et `sujet/<nom>` survit.
+#                         Arbre de travail propre exigé (6) ; une branche locale sujet/<nom> aux commits absents d'origin
+#                         refusée (4) ; la tête d'avant rendue à la sortie, quelle qu'en soit l'issue. Avant le corps, les
+#                         index sont régénérés sur la tête livrée (A-248) : s'ils changent, le commit `docs: régénère les
+#                         index avant la livraison`, sous les hooks, poussé sur sujet/<nom> avant la PR (livraison complète,
+#                         sans `gh` aussi) ou porté par la branche jetable (intermédiaire : sujet/<nom> n'est pas poussé ;
+#                         sans `gh`, la consigne nomme son sha). Régénération, commit ou pre-push en échec : 3 ; sujet qui
+#                         a bougé : 5 ; push refusé par le distant : 11 ; aucune PR ouverte dans ces cas
 #   livrer-prets [--dry-run]
 #                         (capitaine) livre et étiquette `à-fusionner` chaque sujet « prêt à livrer », sauf label `sujet-manuel` :
 #                         plus de sous-PR ouverte, ET tickets déclarés (`Sujet:`) tous faits ou label
@@ -71,7 +78,10 @@
 #                         place UN fichier docs/**/*.map.md et rien d'autre (ni création, ni suppression,
 #                         ni renommage, ni mode), dont la ligne `Sujet:` nomme sujet/<nom> avant comme
 #                         après (seul, ou parmi plusieurs : `Sujet: sujet/a, sujet/b`), et ce fichier est
-#                         formaté par Prettier. Une branche en retard
+#                         formaté par Prettier. Puis le gate `tickets` (`scripts/verify/tickets.mjs`, A-249) sur le
+#                         sommet qui part, dans un worktree détaché, retiré dans tous les cas : rouge, sortie 9, rien
+#                         n'est poussé, sa dernière ligne d'erreur dite ; sortie 2 du gate, ou gate absent du sommet :
+#                         dit, non joué, et la carte part. Une branche en retard
 #                         rattrape le sujet par `git merge --ff-only` ; historique divergent, commit de
 #                         fusion ou option (jamais de push forcé) : sortie 9, rien n'est poussé
 #   a-juger <sommet> <base> [<pr>]
@@ -1201,10 +1211,42 @@ rafraichir() {
 # Dernière ligne non vide d'un fichier d'erreur de gh, URL masquées ; vide sans erreur (jamais un échec sous set -e).
 derniere_ligne() { { grep . "$1" || true; } | tail -n 1 | masquer_url; }
 
+# La tête d'avant `livrer` (branche, ou sha d'une tête détachée), rendue par la trappe EXIT quelle que soit l'issue.
+# `livrer` se joue donc dans son propre processus (`livrer-prets` l'appelle dans un sous-shell). Variables globales :
+# la trappe court après la sortie de la fonction. Une branche locale `sujet/<nom>` laissée en avance sur origin par
+# la régénération (livraison intermédiaire, ou push refusé) est remise sur origin : sinon la livraison suivante la
+# refuserait comme des commits locaux non poussés.
+LIVRER_AVANT='' LIVRER_PLACE='' LIVRER_BRANCHE=''
+rendre_tete_livrer() {
+  [ -n "$LIVRER_PLACE" ] || return 0
+  git reset -q --hard 2>/dev/null || true
+  if git rev-parse -q --verify "refs/remotes/origin/$LIVRER_BRANCHE" >/dev/null &&
+    [ -n "$(git rev-list -1 "refs/remotes/origin/$LIVRER_BRANCHE..refs/heads/$LIVRER_BRANCHE" 2>/dev/null)" ]; then
+    git switch -q --detach 2>/dev/null || true
+    git branch -q -f "$LIVRER_BRANCHE" "refs/remotes/origin/$LIVRER_BRANCHE" 2>/dev/null || true
+  fi
+  if git show-ref -q --verify "refs/heads/$LIVRER_AVANT"; then
+    git switch -q "$LIVRER_AVANT" 2>/dev/null || true
+  else
+    git switch -q --detach "$LIVRER_AVANT" 2>/dev/null || true
+  fi
+}
+
 livrer() {
   local nom=${1:?nom du sujet} titre=${2:?titre de la PR finale (Conventional Commits)}
   local branche="sujet/$nom" corps n tete phase statut intermediaire='' ouvertes sansgh='' cause='' erreur poussee=''
+  local sommet regenere=''
+  # A-248, A-256 (7) : la régénération change de branche ; l'arbre propre d'abord, la tête d'avant rendue à la sortie.
+  [ -z "$(git status --porcelain)" ] || sortir 6 "arbre de travail pas propre : committer ou ranger d'abord, puis relancer ; aucune PR ouverte"
+  LIVRER_AVANT=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
+  LIVRER_BRANCHE=$branche
+  trap rendre_tete_livrer EXIT
   git_masque fetch -q origin develop "$branche"
+  # `git switch -C` écraserait des commits locaux : jamais de livraison par-dessus.
+  if git rev-parse -q --verify "refs/heads/$branche" >/dev/null &&
+    [ -n "$(git rev-list -1 "refs/remotes/origin/$branche..refs/heads/$branche")" ]; then
+    sortir 4 "commits locaux non poussés sur $branche : rien n'est livré"
+  fi
   refuser_si_gele "$nom"
   # Livraison intermédiaire : carte en phase d'avant `5-livraison`. La PR part d'une
   # branche jetable, que GitHub supprime à la fusion : la branche du sujet survit.
@@ -1230,9 +1272,32 @@ livrer() {
   ordre="$ici/migrations-ordre.mjs"
   [ -f "$ordre" ] || ordre="$ici/../../fusionner/scripts/migrations-ordre.mjs"
   motif=$(node "$ordre" origin/develop "origin/$branche") || sortir 4 "$motif"
+  # Régénération des index sur la tête livrée (A-248), avant le corps : la CI exigée de la PR les recontrôle, et une
+  # livraison partait avec un index croisé de deux sous-PR (cas 12 de l'essai réel). Rien à régénérer : rien de plus.
+  git switch -q -C "$branche" "origin/$branche"
+  LIVRER_PLACE=1
+  sommet=$(git rev-parse HEAD)
+  pnpm install --frozen-lockfile --prefer-offline >/dev/null 2>&1 ||
+    sortir 3 "livraison de $branche : pnpm install en échec ; aucune PR ouverte"
+  regenerer_index || sortir 3 "livraison de $branche : régénération des index en échec (sortie ci-dessus) ; aucune PR ouverte"
+  if ! git diff --cached --quiet; then
+    jouer_ou_dire "git commit -q -m 'docs: régénère les index avant la livraison'" ||
+      sortir 3 "livraison de $branche : commit de régénération refusé par un hook git (sortie ci-dessus, jamais en sautant le hook) ; aucune PR ouverte"
+    regenere=$(git rev-parse HEAD)
+  fi
+  # Livraison complète : le commit part sur le sujet, sous les hooks, avant la PR (sans `gh` aussi, avant la sortie 14).
+  if [ -n "$regenere" ] && [ -z "$intermediaire" ]; then
+    pousser "HEAD:refs/heads/$branche" "$branche" "$sommet" && statut=0 || statut=$?
+    case $statut in
+      0) git update-ref "refs/remotes/origin/$branche" "$regenere" ;;
+      5) sortir 5 "$branche a bougé pendant la livraison : relancer ; aucune PR ouverte" ;;
+      3) sortir 3 "livraison de $branche : régénération des index refusée par le hook pre-push (sortie ci-dessus) ; aucune PR ouverte" ;;
+      *) sortir 11 "livraison de $branche : push de la régénération refusé par le distant, sans trace du hook pre-push : côté capitaine ou du distant ; sortie ci-dessus ; aucune PR ouverte" ;;
+    esac
+  fi
   corps=$(
     printf 'Branche de sujet : entre dans develop par un commit de merge, un commit par sous-PR.\n\n## Sous-PR\n\n'
-    git log --first-parent --no-merges --reverse --format='- %s' "origin/develop..origin/$branche"
+    git log --first-parent --no-merges --reverse --format='- %s' "origin/develop..HEAD"
     if [ -n "$intermediaire" ]; then
       printf '\nLivraison intermédiaire : la PR part d'\''une branche jetable, `%s` survit à la fusion.\n' "$branche"
     fi
@@ -1243,7 +1308,7 @@ livrer() {
   # Sans gh déjà connu : la branche jetable n'est pas poussée (une panne qui dure en pousserait une par tour).
   if [ -n "$intermediaire" ] && [ -z "$sansgh" ]; then
     poussee=1
-    pousser "origin/$branche:refs/heads/$tete" "$tete" "" && statut=0 || statut=$?
+    pousser "HEAD:refs/heads/$tete" "$tete" "" && statut=0 || statut=$?
     case $statut in
       0) ;;
       5) sortir 5 "$tete a bougé pendant l'écriture : relancer" ;;
@@ -1260,7 +1325,7 @@ livrer() {
     fi
   fi
   rm -f "$erreur"
-  [ -z "$sansgh" ] || livraison_sans_gh "$nom" "$tete" "$titre" "$corps" "$cause" "$intermediaire"
+  [ -z "$sansgh" ] || livraison_sans_gh "$nom" "$tete" "$titre" "$corps" "$cause" "$intermediaire" "$regenere"
   if [ "${ETIQUETER:-}" = 1 ]; then
     poser_label "$n" à-fusionner
     echo "PR #$n ouverte ($tete → develop), étiquetée à-fusionner"
@@ -1272,7 +1337,7 @@ livrer() {
 # Sans `gh` utilisable : titre (ligne 1), ligne vide, corps, dans `<git-common-dir>/livraison-<nom>.md` (hors de l'arbre de
 # travail : un fichier non suivi ferait refuser le geste suivant du capitaine, sortie 6). Sortie 14.
 livraison_sans_gh() {
-  local nom=$1 tete=$2 titre=$3 corps=$4 cause=$5 intermediaire=${6:-} fichier owner repo url pousser_d_abord=''
+  local nom=$1 tete=$2 titre=$3 corps=$4 cause=$5 intermediaire=${6:-} regenere=${7:-} fichier owner repo url pousser_d_abord=''
   [[ "$nom" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || sortir 4 "nom de sujet « $nom » refusé pour le fichier de livraison (lettres, chiffres, point, tiret, souligné)"
   fichier="$(git rev-parse --path-format=absolute --git-common-dir)/livraison-$nom.md"
   printf '%s\n\n%s\n' "$titre" "$corps" >"$fichier"
@@ -1280,7 +1345,8 @@ livraison_sans_gh() {
   owner=$(sed -E 's#^.*[:/]([^/:]+)/[^/]+$#\1#' <<<"$url")
   repo=$(sed -E 's#^.*/([^/]+)$#\1#; s#\.git$##' <<<"$url")
   [ -z "$intermediaire" ] || pousser_d_abord="
-  Livraison intermédiaire : la branche jetable n'est pas poussée ; la pousser d'abord (git push origin origin/sujet/$nom:refs/heads/$tete)."
+  Livraison intermédiaire : la branche jetable n'est pas poussée ; la pousser d'abord (git push origin ${regenere:-origin/sujet/$nom}:refs/heads/$tete)."
+  # Le commit de régénération n'est sur aucune branche distante : la consigne le nomme par son sha.
   cat <<EOT
 PR NON OUVERTE ($cause) : l'ouvrir par l'outil GitHub MCP.$pousser_d_abord
   D'abord : list_pull_requests(owner: "$owner", repo: "$repo", base: "sujet/$nom", state: "open") ne rend rien ; sinon, ne pas livrer.
@@ -1583,7 +1649,8 @@ livrer_prets() {
     if [ "$essai" = --dry-run ]; then
       echo "sujet/$nom prêt : livrerait « $titre » (--dry-run : aucune PR ouverte)"
     else
-      ETIQUETER=1 livrer "$nom" "$titre"
+      # Sous-shell : `livrer` rend la tête d'avant par sa trappe EXIT ; une sortie non nulle arrête la boucle, comme avant.
+      (ETIQUETER=1 livrer "$nom" "$titre") || exit $?
     fi
   done
 }
@@ -1695,6 +1762,34 @@ clore() {
   fi
 }
 
+# A-249, A-256 (8) : le gate `tickets` du projet (`scripts/verify/tickets.mjs`, skill `tickets`) joué sur le sommet qui
+# part, dans un worktree détaché, jamais dans l'arbre de travail : la CI le jouera sur ce sommet. Un script `node` sans
+# dépendance, jamais `pnpm`. Sortie 0 : rien ; 2 (il ne peut pas se lancer) : dit, non joué ; autre : le worktree retiré
+# d'abord, puis le refus (sortie 9 de `carte <nom>`). Le worktree est retiré dans tous les cas.
+gate_tickets_du_sommet() {
+  local sommet=$1 dossier erreur statut=0 derniere
+  if ! git cat-file -e "$sommet:scripts/verify/tickets.mjs" 2>/dev/null; then
+    echo "gate tickets absent du sommet : non joué"
+    return 0
+  fi
+  dossier=$(mktemp -d)
+  erreur=$(mktemp)
+  git worktree add -q --detach "$dossier/sommet" "$sommet" >/dev/null 2>"$erreur" ||
+    { rm -rf "$dossier"; refuser "worktree du sommet impossible ($(derniere_ligne "$erreur")) : gate tickets non joué, rien n'est poussé"; }
+  (cd "$dossier/sommet" && env -u PROJET_RACINE node scripts/verify/tickets.mjs) >&2 2>"$erreur" || statut=$?
+  git worktree remove --force "$dossier/sommet" >/dev/null 2>&1 || true
+  rm -rf "$dossier"
+  case $statut in
+    0) rm -f "$erreur" ;;
+    2) rm -f "$erreur"; echo "gate tickets non joué (sortie 2)" ;;
+    *)
+      cat "$erreur" >&2
+      derniere=$(derniere_ligne "$erreur")
+      rm -f "$erreur"
+      refuser "gate tickets rouge sur $(git rev-parse --short "$sommet") : $derniere ; corriger la carte, puis relancer" ;;
+  esac
+}
+
 carte_sujet() {
   local nom=${1-} branche tete c f meta lignes n i=0 avant tmp
   shift || true
@@ -1736,6 +1831,7 @@ carte_sujet() {
     i=$((i + 1))
   done
   rm -rf "$tmp"
+  gate_tickets_du_sommet "$tete"
   git_masque push -q origin "$tete:refs/heads/$branche" || refuser "le push sur $branche a échoué (jamais de force : relancer après un fetch)"
   echo "carte poussée : $i commit(s) sur $branche"
 }
