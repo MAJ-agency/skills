@@ -134,7 +134,7 @@ Mutations, chacune seule, le fichier remis après : un identifiant de session r�
 ## Questions au produit, non tranchées
 
 1. **Où se tient l'état vivant des programmes** (sessions en vie, à relever, à archiver, coûts) si les cartes du dépôt public ne le portent plus : un dépôt privé, un artefact privé, ou la carte garde `<session>` et l'architecte retrouve les sessions par `list_sessions` et leurs étiquettes ?
-2. **L'historique** : le garder tel quel (ce ticket), ou le sortir — ce qui ne se fait que par une décision du produit, hors de la chaîne (nouveau dépôt public à partir d'un arbre propre, l'ancien rendu privé ; ou réécriture faite par un humain) ? Et les PR et commentaires déjà publiés sur GitHub ?
+2. **L'historique** — tranché par le produit le 2026-11-28 (`P-63` (2)) : gardé tel quel, seul `main` est nettoyé. (Question d'origine : le garder tel quel (ce ticket), ou le sortir — ce qui ne se fait que par une décision du produit, hors de la chaîne (nouveau dépôt public à partir d'un arbre propre, l'ancien rendu privé ; ou réécriture faite par un humain) ? Et les PR et commentaires déjà publiés sur GitHub ?)
 3. **Le nom du produit de lecture** : reste-t-il, puisqu'il nomme un skill et un paquet public (point 1 des doutes) ?
 4. **Les cartes et passations closes** : récrites, ou retirées du dépôt public ?
 5. **Le responsable du produit comme auteur** : son nom reste-t-il dans `.claude-plugin/plugin.json`, `marketplace.json` et le titulaire du droit d'auteur de `LICENSE`, ou l'organisation le remplace-t-elle ? (Un changement de titulaire de licence n'est pas un changement de texte.)
@@ -149,3 +149,4 @@ Mutations, chacune seule, le fichier remis après : un identifiant de session r�
 ## Comments
 
 - 2026-11-27 — Écrit par un agent rédacteur, relevé fait sur `origin/main` à `3daedcd` et sur `claude/jolly-mayer-5c9pr2`. Le relevé détaillé est privé et n'est pas dans le dépôt. `needs-triage` : six questions au produit avant de le rendre prêt.
+- 2026-11-28 — Question 2 tranchée par le produit (`P-63` (2)) ; questions 1, 3, 4, 5 et 6 posées au produit avec les recommandations de l'architecte.

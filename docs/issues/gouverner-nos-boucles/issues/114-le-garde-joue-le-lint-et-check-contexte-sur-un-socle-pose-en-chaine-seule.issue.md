@@ -1,6 +1,6 @@
 # Un garde du plugin pose un socle en « chaîne seule » et y joue `lint` et `check:contexte` : le socle posé passe son propre gate
 
-Status: needs-info
+Status: ready-for-agent
 Type: task
 Modèle: opus — une pose de la racine à porter depuis l'annexe du ticket 91 dans `scripts/pose-du-socle.mjs`, le gel des références écrit par les skills rejoué en code, un garde neuf qui joue deux scripts du projet posé sans `pnpm`, et quatre dépendances de développement du plugin ; les choix sont fixés par la décision `A-261`. Le garde a été joué à la main en écrivant ce ticket (« Vérification »). Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: 113
@@ -93,3 +93,4 @@ Chacune seule, le fichier remis après : chacune rouge.
 ## Comments
 
 - 2026-11-27 — Écrit par un agent rédacteur sur `origin/main` à `3daedcd` (plugin 8.5.0), sur la liste des suites (ticket 90, « L'extension » ; ticket 91, « Hors périmètre ») ; l'essai du ticket 91 rejoué sur `main`, puis le garde joué à la main avec les quatre paquets ajoutés à une copie du plugin.
+- 2026-11-28 — Dépendances accordées par le produit (`P-63` (1)) : `ready-for-agent`.

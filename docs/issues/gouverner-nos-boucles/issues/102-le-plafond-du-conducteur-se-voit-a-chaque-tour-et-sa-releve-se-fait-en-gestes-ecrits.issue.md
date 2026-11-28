@@ -1,6 +1,6 @@
 # Le plafond du conducteur se lit à chaque tour, et l'architecte le lit aussi ; sa relève par un conducteur de suite se fait en gestes écrits
 
-Status: needs-info
+Status: ready-for-agent
 Type: défaut
 Modèle: sonnet — du texte dans `chantier/SKILL.md` et `architecte/SKILL.md`, et un banc de texte ; rien à coder ; les règles sont les décisions `A-237` et `A-241` (1), (2) et (6). Le déclencheur de la relève (décision du produit à chaque fois, ou relève d'office) est une question posée au produit le 2026-11-27 (« La question ») : **tant que sa réponse n'est pas versée dans la spec, le ticket reste `needs-info` et ne se commence pas.** Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: 104
@@ -154,3 +154,4 @@ Toutes rouges sous le test neuf :
 - Ce qui réveille le conducteur, et la ligne traitée au tour qu'elle ouvre : ticket 100.
 
 ## Comments
+- 2026-11-28 — « La question » tranchée par le produit : colonne « D'office » (`P-63` (3)) ; `ready-for-agent`. Les numéros de ligne, lus sur `b57eae7`, se relisent sur `main` (8.9.9), le ticket 104 ayant touché `chantier/SKILL.md`.
