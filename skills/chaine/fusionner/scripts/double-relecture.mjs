@@ -775,7 +775,8 @@ function valeursDEnTete(texte, motif) {
   return (fin === -1 ? lignes : lignes.slice(0, fin)).map((l) => motif.exec(l)?.[1]).filter((v) => v !== undefined);
 }
 /**
- * Les règles que des lignes `Règles:` citent, `[{ cle, ecrit }]` : des identifiants séparés par des virgules ou des
+ * Les règles que des lignes `Règles:` ou `Prouve:` citent (`ligne` nomme celle qui se lit, `Règles` par défaut, et se dit dans
+ * le message d'une valeur illisible), `[{ cle, ecrit }]` : des identifiants séparés par des virgules ou des
  * blancs, entre accents graves ou nus, ou `—`. Rien d'autre (`A-136`) : la ligne n'a pas de commentaire, le gate
  * `tickets` lirait `RULE_… # RULE_…` comme deux règles et un jeton mal formé.
  */
@@ -945,7 +946,7 @@ function calculer({ fichiers, base: cible, tete: sha, tickets = [], develop: int
       if (avant.regles.has(cle) !== apres.regles.has(cle)) causes.push({ sujet: r.cle, motif: 'niveau', chemin: apres.source, ref: nomDe(tete) });
   });
 
-  // 3. Le ticket : `Relecture: double`, ou une règle haute citée en `Règles:`, sur la base, develop, la tête et chaque
+  // 3. Le ticket : `Relecture: double`, ou une règle haute citée en `Règles:` ou `Prouve:`, sur la base, develop, la tête et chaque
   //    sujet. Sans ligne `Règles:` dans l'un de ces arbres, celle de sa spec est lue à sa place, dans tous ces arbres.
   if (tickets.length > 0) {
     const refs = new Map(); // commit → nom : un même commit n'est lu qu'une fois

@@ -622,6 +622,8 @@ test('lot 5c, régime 8 : `Label: contre-revue` n’est plus exigé ; un ticket 
   // `Prouve:` (A-262) : une règle haute prouvée, sans être réalisée, exige la même ligne.
   const HAUTE_ABSENTE = ['régime 8 : ligne `Relecture: double` absente alors que le ticket cite RULE_ALL_SOC-1, règle de criticité haute (deux relectures indépendantes, A-90)'];
   assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n')), HAUTE_ABSENTE, 'Prouve: haute, refusée');
+  // Sans ligne `Règles:`, l'écart se pose sur la ligne `Prouve:` (la 7e), pas sur la première ligne du fichier.
+  assert.deepEqual(controlerTicket({ nom, texte: pret('', 'Prouve: RULE_ALL_SOC-1\n'), existe, regleExiste, regime: 8, niveauDe }).erreurs.map((e) => e.ligne), [7], 'ligne de `Prouve:`');
   assert.deepEqual(erreurs(pret('', 'Règles: RULE_ALL_SOC-2\nProuve: RULE_ALL_SOC-1\n')), HAUTE_ABSENTE, 'Règles: moyenne, Prouve: haute');
   assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n'), 7), [], 'Prouve: en régime 7');
   assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n', 'Relecture: double\n')), [], 'Prouve: avec la ligne');
