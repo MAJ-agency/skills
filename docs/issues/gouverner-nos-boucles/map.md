@@ -331,6 +331,7 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | `session_012xRpgaTqmdXDH1hQDfxJYb` | ticket   | 119-121 | 3,27  | 228 962           |
 | `session_012xRpgbxwm1etqzNnA54HnK` | ticket   | 123    | 1,94   | 171 005           |
 | `session_012xRpgZn85fsbtT8FpRj93L` | capitaine | —     | 13,48  | 715 550           |
+| `session_012xRpgYuLPL1wwAHS1pQ3aX` | ticket   | 114    | 4,28   | 200 353           |
 
 La ligne de l'architecte est un relevé du 2026-11-13 à 11 h 45 UTC, session en cours (elle était à 9,20 $ et 289 647 tokens à 8 h 52) ; la cellule de coût ne porte qu'un montant, pour rester lisible par `couts.mjs`.
 
@@ -1614,3 +1615,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-28 — 18 h 50 UTC. `main` passé à `a5d6c98` (8.10.0, #188 de « périmètre figé ») : #189 en retard ; remise en 8.10.1 demandée (section sha256 `f89d44ec…`, arbre attendu `049dab1`), verdict et ordre à reposer au nouveau sommet. PR #191 : tour 1 non conforme, quatre écarts (« Ne jamais » de l'architecte, règle d'archivage coupée, gabarit de la carte, liste des gestes de la note), renvoyés à la session ; sa version suivra (8.10.2). Capitaine neuf à 748 k tokens et 21 $ en réveils à vide : à archiver après ce lot, et à ne relancer que sur un ordre posé.
 - 2026-11-28 — 18 h 56 UTC. PR #189 remise vérifiée (sommet `bf57b2b`, arbre `049dab1`, parents `56e3fd2` et `a5d6c98`, 8.10.1), `CodeQL` et `Analyze` verts ; verdict, ordre et label reposés. Accord avec « périmètre figé » : #189, puis sa #187 (documentation, label retiré en attendant), puis #191.
 - 2026-11-28 — 19 h 00 UTC. PR #191 : les quatre écarts corrigés au sommet `812708f`, delta lu par l'architecte, conforme. Remise sur `main` en 8.10.2 après #189 et #187.
+- 2026-11-28 — 19 h 12 UTC. PR #189 fusionnée : `552ba5a`, arbre égal au sommet ordonné `bf57b2b` (`049dab1`), parent `a5d6c98`, 8.10.1 ; session 114 archivée (coût ci-dessus) ; « périmètre figé » prévenu pour #187. Le capitaine a renvoyé #190 (PR d'un autre programme, en conflit).
