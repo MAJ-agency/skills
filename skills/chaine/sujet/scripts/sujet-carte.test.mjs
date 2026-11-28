@@ -235,7 +235,10 @@ test("gate tickets rouge sur le sommet : REFUS, sortie 9, rien de poussé, la de
   d.ecrire(CARTE, carte("demo", "\nDépassements: —"));
   const r = lancer(d, "demo");
   assert.equal(r.status, 9, r.stdout + r.stderr);
-  assert.match(r.stdout, new RegExp(`^REFUS : gate tickets rouge sur ${sommet} : ${CARTE.replace(/[.]/g, "\\.")} : cellule de ## Dépassements refusée ; corriger la carte, puis relancer$`, "m"));
+  assert.ok(
+    r.stdout.split("\n").includes(`REFUS : gate tickets rouge sur ${sommet} : ${CARTE} : cellule de ## Dépassements refusée ; corriger la carte, puis relancer`),
+    r.stdout,
+  );
   assert.equal(d.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], avant, "rien de poussé");
   assert.equal(worktrees(d), 1, d.git("worktree", "list"));
 });

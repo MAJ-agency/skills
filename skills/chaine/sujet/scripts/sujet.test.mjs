@@ -802,7 +802,7 @@ test("livrer, livraison complète, index périmé : le commit de régénération
   assert.equal(d.git("show", `${sommet}:docs/adr/README.md`), "- ADR_0001-x.md");
   const pr = teteDeLaPR(d);
   assert.equal(pr.champs.head, "sujet/demo");
-  assert.match(pr.champs.body, new RegExp(`^- ${REGENERE}$`, "m"));
+  assert.ok(pr.champs.body.split("\n").includes(`- ${REGENERE}`), pr.champs.body);
   assert.equal(d.git("branch", "--show-current"), "travail", "la branche d'avant rendue");
   assert.equal(d.git("status", "--porcelain"), "");
 });
@@ -931,7 +931,7 @@ test("livrer sans gh utilisable, livraison intermédiaire avec un commit de rég
   assert.equal(r.status, 14, r.stdout + r.stderr);
   const [, sha, tete] = /git push origin ([0-9a-f]{40}):refs\/heads\/(livraison\/demo-\d{8}-\d{4})/.exec(r.stdout) ?? [];
   assert.ok(sha, r.stdout);
-  assert.match(r.stdout, new RegExp(`head: "${tete}"`));
+  assert.ok(r.stdout.includes(`head: "${tete}"`), r.stdout);
   assert.equal(sujet(d, "--format=%s", sha), REGENERE);
   assert.equal(sujet(d, "--format=%P", sha), avant);
   assert.doesNotMatch(r.stdout, /git push origin origin\/sujet\/demo:/);
