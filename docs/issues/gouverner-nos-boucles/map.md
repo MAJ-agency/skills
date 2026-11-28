@@ -1638,3 +1638,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-28 — 22 h 09 UTC. PR #194 : quatre écarts corrigés au sommet `3745039`, delta lu par l'architecte, conforme ; remise en 8.10.5 après #193.
 - 2026-11-28 — 22 h 10 UTC. PR #193 fusionnée : `6c9bbcc`, arbre égal au sommet ordonné `f503001` (`a93756b`), parent `1da5b84`, 8.10.4 ; session 115 archivée (coût ci-dessus). Remise de #194 en 8.10.5 demandée (section sha256 `57c1c2eb…`, arbre attendu `ca00cc6`).
 - 2026-11-28 — 22 h 16 UTC. Tickets 108 et 109 livrés : PR #195 (sommet `620a501`, base `1da5b84`, 8.10.5 annoncée : collision avec #194, remise en 8.10.6 après elle). Tour 1 lancé (agent neuf, `/home/user/agents/pr195/`).
+- 2026-11-28 — 22 h 18 UTC. PR #194 (ticket 116, 8.10.5) : remise vérifiée (sommet `e1e426c`, arbre `ca00cc6`, parents `3745039` et `6c9bbcc`), `CodeQL` et `Analyze` verts ; verdict, ordre et label posés. Le capitaine en vie (réveil de 22 h 25) la prendra.
