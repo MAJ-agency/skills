@@ -9,7 +9,10 @@ Responsable: le produit (aucun nom de personne dans ce dépôt public)
 Architecte: session_012xRpgXxfn5diB9dcvjpSes (architecte de suite, ouverte le 2026-11-27 à 21 h 06 UTC par le produit sur un autre compte, mode « Auto », dépôts `skills`, `anchorpost`, `fedora`) ; avant elle session_01BxuG2z7ypDYopx6aF3M1sd (lancée le 2026-11-25 par la session mère session_01BxuG32BaRcgwrMvCr1hiet, architecte d'un autre programme)
 Objectif: les sous-agents de relecture et de criticité lancés par leur nom, sur des définitions du plugin qui fixent outils (lecture seule, ou aucun), modèle et contexte ; un repli pour une session dont l'instantané ne les a pas ; une version du plugin et sa note.
 Dépôts: `MAJ-agency/skills` (dossier `agents/`, `.claude-plugin/plugin.json`, skills `relecture`, `criticite`, `revue-de-ticket`, `revue-adversariale`, `architecte`, `chantier`) ; les projets le reçoivent par la mise à jour du plugin, sans rien reposer.
-Source: le prompt de lancement de cette session (2026-11-25), recopié dans `## Source` ci-dessous — entrée brute, ni spec ni décision.
+Source: le prompt de lancement de cette session (2026-11-25), recopié dans `
+- 2026-11-28 — Suite décidée par le produit : la PR #175 (programme « périmètre figé ») est arrivée au plafond des renvois par un push après l'ordre, puis par un ordre suivi d'un paragraphe. `architecte/SKILL.md` § 5 et le prompt d'une session de ticket (`lancement.md`) disent maintenant que le commentaire d'ordre ne porte que sa ligne et qu'un push l'annule (8.9.10). La #175, fermée, est remplacée par la #188.
+
+## Source` ci-dessous — entrée brute, ni spec ni décision.
 Capitaines: `skills` : session_012xRpgZn85fsbtT8FpRj93L (lancé le 2026-11-27 à 21 h 10 UTC sur le compte de l'architecte de suite, procédure d'un dépôt sans la chaîne, file au label, Sonnet ; il sert aussi « gouverner nos boucles ») ; sur le compte sortant, session_01BxuG2zbkutBrxsG2irw7br (lancé le 2026-11-27 à 18 h 53 UTC sur le compte de l'architecte sortant, procédure d'un dépôt sans la chaîne, file au label, Sonnet) ; avant lui session_01BxuG2zzeL4A2u7UmWKeD2S (archivé le 2026-11-25)
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 

@@ -2,6 +2,16 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 8.9.10 — 2026-11-28
+
+### Ce qui change
+
+- **Le commentaire d'ordre de fusion ne porte que sa ligne** (dépôt sans la chaîne) : `architecte/SKILL.md` § 5 et le prompt d'une session de ticket hors chantier (`architecte/references/lancement.md`) disent que le commentaire `à-fusionner au sommet <sha>` ne porte rien avant ni après (un résultat de test, une note vont dans un autre commentaire), et qu'un push après l'ordre l'annule. Cas vécu le 2026-11-28 : une PR saine portée au plafond des renvois par ces deux gestes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : le texte est lu dans le plugin.
+
 ## 8.9.9 — 2026-11-28
 
 ### Ce qui change
