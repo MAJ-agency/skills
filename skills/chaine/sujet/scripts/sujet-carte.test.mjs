@@ -2,7 +2,8 @@
 // `sujet/<nom>`, réservé aux mises à jour de la carte du chantier (un seul `*.map.md` par commit).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { depotJouet, script } from "./depot-jouet.mjs";
 
@@ -265,4 +266,21 @@ test("gate tickets vert : la carte est poussée ; en sortie 2 : « non joué »,
   assert.equal(a.status, 0, a.stdout + a.stderr);
   assert.match(a.stdout, /^gate tickets absent du sommet : non joué$/m);
   assert.equal(absent.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], absent.git("rev-parse", "HEAD"));
+});
+
+test("gate tickets : un worktree du sommet impossible refuse (9), rien de poussé, aucun fichier temporaire laissé", () => {
+  const d = depot({ gate: true });
+  const avant = d.git("rev-parse", "origin/sujet/demo");
+  d.ecrire(CARTE, carte("demo", "\nSessions: s1"));
+  d.commit("docs(demo): sessions");
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const faux = join(d.racine, "bin", "git");
+  writeFileSync(faux, `#!/bin/sh\nif [ "$1" = worktree ] && [ "$2" = add ]; then echo "fatal: disque plein" >&2; exit 128; fi\nexec ${JSON.stringify(vrai)} "$@"\n`);
+  chmodSync(faux, 0o755);
+  const temporaires = () => readdirSync(d.racine).filter((f) => f.startsWith("tmp."));
+  const r = lancer(d, "demo");
+  assert.equal(r.status, 9, r.stdout + r.stderr);
+  assert.match(r.stdout, /^REFUS : worktree du sommet impossible \(fatal: disque plein\)/m);
+  assert.equal(d.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], avant);
+  assert.deepEqual(temporaires(), []);
 });

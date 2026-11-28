@@ -131,7 +131,7 @@
 # (sa sortie sur stderr : la lire, corriger, jamais en sautant le hook ; le pre-push contrôle l'arbre de travail) · 4 refus corrigeable par l'auteur (sa
 # dernière ligne est le motif, `fusionner` : titre, commitlint, revue (en régime 8 : aucun tour validé pour le sommet),
 # lien symbolique sur un index généré, base ; `fusionner` et `relancer` : tête gardée, develop, main, la branche par défaut ou un sujet) · 6 arbre de travail pas
-# propre (`fusionner`, `rafraichir`, `regrouper`, `relancer` : à nettoyer par qui lance, jamais un renvoi de la PR,
+# propre (`fusionner`, `rafraichir`, `regrouper`, `relancer`, `livrer` : à nettoyer par qui lance, jamais un renvoi de la PR,
 # comme la sortie 6 de passer.sh) · 7 `fusionner` d'une PR fermée, en brouillon ou d'un sujet gelé (rien à
 # corriger : sautée), et en régime 8 d'une sous-PR dont la lecture est illisible (A-113) ou qui a perdu `à-fusionner`
 # juste avant la fusion ; 7 aussi pour `regrouper` d'une liste qui compte une PR de fourche (les autres sont regroupées) ; 7 aussi pour `fusionner` et `relancer` d'une sous-PR en passage chez un autre capitaine (son
@@ -323,7 +323,15 @@ sujet_livre() {
     phase=$(git show "refs/remotes/origin/develop:$f" | grep -m1 -E '^Phase ?:' | sed -E 's/^Phase ?: *//; s/[[:space:]]*$//') || true
     case "$phase" in 6-nettoyage* | fini*) return 0 ;; esac
   done < <(git ls-tree -r --name-only refs/remotes/origin/develop -- docs | grep -E '\.map\.md$' | grep -v '/gabarits/' || true)
-  git ls-remote --exit-code --heads origin "sujet/$nom" >/dev/null 2>&1 && return 1
+  # 0 : la branche est là, pas livré ; 2 : absente, la fusion de livraison décide ; toute autre sortie (réseau,
+  # proxy, droits) : pas livré, prudent (une panne lue « absente » ferait poser hors-sujet à un sujet vivant), et dit.
+  local present=0
+  git ls-remote --exit-code --heads origin "sujet/$nom" >/dev/null 2>&1 || present=$?
+  case $present in
+    0) return 1 ;;
+    2) ;;
+    *) echo "sujet/$nom : lecture de origin en échec (git ls-remote, sortie $present) : lu non livré" >&2; return 1 ;;
+  esac
   [ -n "$(git log refs/remotes/origin/develop --merges -1 --format=%H -E \
     --grep "^Sujet: sujet/${nom}\$" --grep "^Merge pull request #[0-9]+ from [^ ]+/sujet/${nom}\$")" ]
 }
@@ -1650,7 +1658,14 @@ livrer_prets() {
       echo "sujet/$nom prêt : livrerait « $titre » (--dry-run : aucune PR ouverte)"
     else
       # Sous-shell : `livrer` rend la tête d'avant par sa trappe EXIT ; une sortie non nulle arrête la boucle, comme avant.
-      (ETIQUETER=1 livrer "$nom" "$titre") || exit $?
+      # Hors de tout contexte `||`, `set -e` reposé dans le sous-shell (il hérite du `set +e` qui garde le code) :
+      # un `git switch` en échec y arrête la livraison.
+      local rc
+      set +e
+      (set -e; ETIQUETER=1 livrer "$nom" "$titre")
+      rc=$?
+      set -e
+      [ "$rc" -eq 0 ] || exit "$rc"
     fi
   done
 }
@@ -1766,6 +1781,13 @@ clore() {
 # part, dans un worktree détaché, jamais dans l'arbre de travail : la CI le jouera sur ce sommet. Un script `node` sans
 # dépendance, jamais `pnpm`. Sortie 0 : rien ; 2 (il ne peut pas se lancer) : dit, non joué ; autre : le worktree retiré
 # d'abord, puis le refus (sortie 9 de `carte <nom>`). Le worktree est retiré dans tous les cas.
+GATE_DOSSIER='' GATE_ERREUR=''
+retirer_gate_tickets() {
+  [ -z "$GATE_DOSSIER" ] || { git worktree remove --force "$GATE_DOSSIER/sommet" >/dev/null 2>&1 || true; rm -rf "$GATE_DOSSIER"; }
+  [ -z "$GATE_ERREUR" ] || rm -f "$GATE_ERREUR"
+  git worktree prune 2>/dev/null || true
+  GATE_DOSSIER='' GATE_ERREUR=''
+}
 gate_tickets_du_sommet() {
   local sommet=$1 dossier erreur statut=0 derniere
   if ! git cat-file -e "$sommet:scripts/verify/tickets.mjs" 2>/dev/null; then
@@ -1774,11 +1796,20 @@ gate_tickets_du_sommet() {
   fi
   dossier=$(mktemp -d)
   erreur=$(mktemp)
-  git worktree add -q --detach "$dossier/sommet" "$sommet" >/dev/null 2>"$erreur" ||
-    { rm -rf "$dossier"; refuser "worktree du sommet impossible ($(derniere_ligne "$erreur")) : gate tickets non joué, rien n'est poussé"; }
+  GATE_DOSSIER=$dossier GATE_ERREUR=$erreur
+  # Retire le worktree et ses fichiers si le gate est interrompu entre `worktree add` et `worktree remove`.
+  trap retirer_gate_tickets EXIT
+  trap 'retirer_gate_tickets; exit 130' INT
+  trap 'retirer_gate_tickets; exit 143' TERM
+  if ! git worktree add -q --detach "$dossier/sommet" "$sommet" >/dev/null 2>"$erreur"; then
+    derniere=$(derniere_ligne "$erreur")
+    retirer_gate_tickets
+    refuser "worktree du sommet impossible ($derniere) : gate tickets non joué, rien n'est poussé"
+  fi
   (cd "$dossier/sommet" && env -u PROJET_RACINE node scripts/verify/tickets.mjs) >&2 2>"$erreur" || statut=$?
   git worktree remove --force "$dossier/sommet" >/dev/null 2>&1 || true
   rm -rf "$dossier"
+  trap - EXIT INT TERM
   case $statut in
     0) rm -f "$erreur" ;;
     2) rm -f "$erreur"; echo "gate tickets non joué (sortie 2)" ;;

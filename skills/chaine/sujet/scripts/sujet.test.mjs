@@ -3,6 +3,7 @@
 // GitHub est simulé par le faux `gh` du dépôt jouet ; aucun réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { depotJouet, script } from "./depot-jouet.mjs";
@@ -567,6 +568,17 @@ test("livre : carte en 4-vague-2 sur develop, branche supprimée, fusion de livr
   assert.equal(sujetsDistants(d), "", "sujet/demo pas recréé");
 });
 
+test("livre : une lecture de origin en panne (git ls-remote sort en 128) n'est pas une branche absente : pas livré, la panne dite", () => {
+  const d = carteEnRetard();
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const faux = join(d.racine, "bin", "git");
+  writeFileSync(faux, `#!/bin/sh\nif [ "$1" = ls-remote ] && [ "$2" = --exit-code ]; then echo "fatal: unable to access origin: The requested URL returned error: 403" >&2; exit 128; fi\nexec ${JSON.stringify(vrai)} "$@"\n`);
+  chmodSync(faux, 0o755);
+  const r = d.lancer(SCRIPT, "livre", "demo");
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /sujet\/demo : lecture de origin en échec \(git ls-remote, sortie 128\) : lu non livré/);
+});
+
 test("livre : carte en 4-vague-2, branche présente (livraison intermédiaire) : pas livré, comme avant", () => {
   const d = carteEnRetard({ branche: true });
   assert.equal(d.lancer(SCRIPT, "livre", "demo").status, 1);
@@ -806,6 +818,24 @@ test("livrer-prets : le titre compte les sous-PR sans le commit de régénérati
   assert.ok(pr, r.stdout + r.stderr);
   assert.match(pr.champs.title, /— 3 sous-PR$/);
   assert.equal(sujet(d, "--format=%s", sujetDistant(d)), REGENERE);
+});
+
+test("livrer-prets : un git switch en échec dans livrer arrête tout, rien poussé ni étiqueté", () => {
+  const d = sujetIndexPerime("5-livraison");
+  d.branche("sujet/demo", "origin/sujet/demo", { [ticket("01")]: "# .01\n\nStatus: Fait — PR #3\nBlocked by: —\n" }, "feat(demo): .01 (#3)");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ pulls: [{ number: 3, title: "feat(demo): .01", head: "feat/x", base: "sujet/demo", labels: [], state: "closed", merged_at: "2026-11-20T00:00:00Z" }] });
+  // `git switch -C` refusé (branche prise ailleurs, droits, disque plein) : un faux git devant le vrai.
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const faux = join(d.racine, "bin", "git");
+  writeFileSync(faux, `#!/bin/sh\nif [ "$1" = switch ] && [ "$3" = -C ]; then echo "fatal: 'sujet/demo' is already used by worktree" >&2; exit 128; fi\nexec ${JSON.stringify(vrai)} "$@"\n`);
+  chmodSync(faux, 0o755);
+  const avant = sujetDistant(d);
+  const r = d.lancer(SCRIPT, "livrer-prets");
+  assert.notEqual(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(posts(d), [], "aucune PR ouverte, aucun label posé");
+  assert.equal(sujetDistant(d), avant, "rien poussé");
+  assert.equal(d.git("ls-remote", "--heads", "origin", "livraison/*"), "");
 });
 
 test("livrer, livraison intermédiaire, index périmé : la branche jetable porte le commit, origin/sujet/<nom> n'a pas bougé", () => {
