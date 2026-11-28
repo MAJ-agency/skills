@@ -75,9 +75,9 @@ pnpm check                                         # build · lint · typecheck 
 pnpm --filter @<scope>/<projet>-api dev            # puis curl localhost:3000/health
 ```
 
-Si la chaîne est posée (`scripts/docs/index-generes.json` existe), y ajouter l'entrée `{ "chemin": "apps/api/openapi.json", "commande": "pnpm --filter @<scope>/<projet>-api openapi:emit", "verification": "pnpm --filter @<scope>/<projet>-api openapi:check" }`.
-
 `openapi.json` est généré, jamais édité à la main, et **committé** : c'est le témoin que `openapi:check` compare aux schémas Zod à chaque `pnpm check`.
+
+Si la chaîne est posée (`scripts/docs/index-generes.json` existe), y ajouter l'entrée `{ "chemin": "apps/api/openapi.json", "commande": "pnpm --filter @<scope>/<projet>-api openapi:emit", "verification": "pnpm --filter @<scope>/<projet>-api openapi:check" }`.
 
 `openapi:check` est aussi ce qui fait charger les sources de `packages/contracts` **par Node**, en direct : si les contrats ont été posés avant l'API, **rejouer ici la sonde de barrel** de `socle-contrats` (son étape 3 : `src/probe-sujet.ts` ré-exporté avec l'extension `.ts`, `pnpm check`, retrait) — elle n'avait pas encore d'API pour prouver le chargement.
 

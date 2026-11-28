@@ -11,7 +11,7 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 - **Deux phrases corrigées** : `README.md` (un banc du plugin vit sous `scripts/` d'un skill que rien ne pose) et `CONTENU.md` (chaque cas de `regles.test.mjs` ne donne son régime et ses chemins sensibles que s'il en dépend).
 - **Deux pièges** dans `pieges.md` : le pre-push joue `pnpm run check` entier (le pousser en tâche de fond, délai d'au moins quinze minutes) ; commitlint avertit `footer-leading-blank` sur une ligne de référence au milieu d'un paragraphe.
 - **Le conducteur n'ouvre aucune PR de code vers `develop` hors du socle** (`A-265` (2)) : une puce de `chantier/SKILL.md` § « Ne jamais » ; un code à écrire est un ticket, qu'une fille livre.
-- **Précision sur 8.0.1** : une PR de fourche vers `develop` n'est pas marquée par `file.sh` (la marque ne vaut que vers un sujet) ; la boucle la prend « prête », `passer.sh` la saute en 7 avant tout fetch, et la boucle la met de côté pour son lancement (`sautees`) : elle ne bloque aucune autre PR, et chaque lancement de la boucle la relit et la saute de nouveau.
+- **Précision sur 8.0.1** : une PR de fourche vers `develop` n'est pas marquée par `file.sh` (la marque ne vaut que vers un sujet) ; la boucle la prend « prête » et `passer.sh` la saute en 7 avant tout fetch. La boucle la met de côté pour son lancement (`sautees`) : elle ne bloque aucune autre PR, et chaque lancement de la boucle la relit et la saute de nouveau.
 - Les bancs `scripts/chaine-seule.test.mjs` et `scripts/bascule.test.mjs` tiennent ces textes.
 
 ### Ce qu'un projet fait pour en profiter
