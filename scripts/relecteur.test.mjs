@@ -302,11 +302,13 @@ test("ticket 97 — un Relecteur s'arrête par l'archivage de sa session, jamais
   };
   parcourir("skills");
   assert.deepEqual(trouves.map(([c]) => c).sort(), [
+    "skills/chaine/architecte/SKILL.md",
     "skills/chaine/chantier/SKILL.md",
     "skills/chaine/relecteur/SKILL.md",
     "skills/chaine/relecteur/references/CONTENU.md",
   ]);
   for (const [c, l] of trouves) {
+    if (c.endsWith("architecte/SKILL.md")) assert.ok(l.includes("Un message dont l'ordre compte"), "architecte : la puce « Un message dont l'ordre compte »");
     if (c.endsWith("chantier/SKILL.md")) assert.ok(l.startsWith("2. **Interrompre les filles**"), "chantier : la ligne des filles");
     if (c.endsWith("relecteur/SKILL.md")) assert.ok(l.includes("n'arrête pas sa veille"), "relecteur : la puce « L'arrêter »");
   }

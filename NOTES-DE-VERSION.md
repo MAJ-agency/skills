@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 8.10.3 — 2026-11-28
+## 8.10.4 — 2026-11-28
 
 ### Ce qui change
 
@@ -15,6 +15,18 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 8.10.3 — 2026-11-28
+
+### Ce qui change
+
+- **Le conducteur apprend ce qu'une PR attend de lui par une ligne, et ne s'abonne à aucune PR** (ticket 100, `A-233`, `A-241` (1)) : `chantier/SKILL.md` § 6, point 0 ter, dit ce qui le réveille (son réveil de 45 minutes, les lignes du Relecteur, des filles, de l'architecte, du capitaine en réponse seulement), ce qui ne le réveille pas (une distribution), et qu'une ligne se traite dans le tour qu'elle ouvre, le gel d'abord, puis son contexte, puis la ligne lue à la source. « Ne jamais » interdit `subscribe_pr_activity`.
+- **Un message dont l'ordre compte part avec `priority: "next"`, jamais `now`** (ticket 103, `A-238`) : `architecte/SKILL.md` § 5 (une puce) et `chantier/SKILL.md` § 6 (point 4 bis) ; l'auteur vérifie ensuite à la source que le geste n'a pas eu lieu, et le fait défaire par un message s'il a eu lieu. Les autres messages restent sans `priority`.
+- Les bancs `scripts/bascule.test.mjs` et `scripts/relecteur.test.mjs` tiennent ces textes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : ce sont des textes de skills.
 
 ## 8.10.2 — 2026-11-28
 
