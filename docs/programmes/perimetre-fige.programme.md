@@ -4,7 +4,7 @@ Une PR de documentation déclare son périmètre à l'ouverture et le garde jusq
 
 ## Fiche
 
-Phase: suivi — tickets 1 et 2 fusionnés (#172, #173) ; ticket 3 rouvert dans une PR neuve (P-4) ; ticket 4 : retrait proposé au produit
+Phase: suivi — tickets 1 et 2 fusionnés (#172, #173) ; ticket 3 rouvert dans une PR neuve (P-4) ; ticket 4 retiré (P-5)
 Responsable: Guillaume Jauffret
 Architecte: session_012xRpgZFExW5jmAkFg9zCdF (session de suite, ouverte par le produit le 2026-11-27, mode « Auto », dépôts `skills`, `anchorpost`, `fedora` ; `essai-relecture-8` à ajouter pour le ticket 4) ; précédente : session_01BxuG31gJXv41A7jRRFEAWi
 Objectif: une règle du régime 8, écrite dans les skills et vérifiée par des bancs et par un essai réel — périmètre déclaré, corrections limitées aux constats du verdict, fait nouveau renvoyé en suite, décision de plafond écrite par l'architecte.
@@ -34,8 +34,11 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 - A-18 — (2026-11-28) L'ADR de la relecture indépendante (point 2) est amendée d'une phrase par le ticket 3, donnée dans la ligne de situation de son prompt : le Relecteur pose aussi `à-reprendre` sur un périmètre absent ou dépassé, sans session de relecture (A-2). Raison : la session du ticket 2 l'a relevé ; l'ADR n'est pas dans le périmètre du ticket 2.
 - A-19 — (2026-11-28) Les tickets 2 et 3 montent la version mineure, non la majeure. Raison : comme pour 8.4.0 à 8.7.0, un projet qui ne repose pas ses scripts ne voit rien changer, et un projet qui les repose le fait par une PR qu'il relit.
 - P-4 — (2026-11-28) PR #175 au plafond de trois renvois sans défaut de contenu : fermée, et le même travail rouvert dans une PR neuve sur la même branche, remise à jour avec `main`. Réponse du produit à la recommandation : « oui ok ».
+- P-5 — (2026-11-28) Le ticket 4 (essai réel sur `essai-relecture-8`) est retiré, `wontfix`. Raison : il demanderait une configuration CircleCI du dépôt d'essai, et les bancs des tickets 2 et 3 tiennent la mécanique ; la preuve se prend sur la première PR de documentation d'un projet en régime 8. Réponse du produit à la recommandation : « oui ok ».
 
 ## Fog
+
+- Preuve en conditions réelles (P-5) : la première PR de documentation d'un projet en régime 8, après la fusion du ticket 3, converge-t-elle avant le plafond ? À noter au journal, avec l'URL de la PR.
 
 - _(tranché, P-2)_ `Q-1` — Aux tours 2 et 3 d'une PR de documentation, un constat nouveau sur un texte inchangé depuis le tour précédent cesse-t-il de bloquer ? Recommandation : oui. Posée au produit le 2026-11-27.
 - _(tranché, P-3)_ `Q-2` — Les constats « écartés au tri » sont-ils transmis au tour suivant ? Recommandation : non. Posée au produit le 2026-11-27.
@@ -97,6 +100,7 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 - 2026-11-28 11 h 55 UTC — Capitaine de `skills` remplacé par l'architecte de « gouverner nos boucles » (contexte plein) : session_012xRpgaSTumhwvwbt1q5TzJ. `main` en 8.9.9 ; plus aucune PR de l'autre programme ouverte. #175 toujours au plafond ; décision du produit attendue depuis 05 h 30 UTC, rappelée à 06 h 31, 07 h 33, 09 h 37, 11 h 39.
 - 2026-11-28 — Le produit demande si l'essai (ticket 4) est encore utile, CircleCI demandant de la configuration par dépôt. Proposé : ticket 4 en `wontfix`, la preuve prise sur la première PR de documentation d'un projet en régime 8. Réponse attendue.
 - 2026-11-28 — P-4 : #175 fermée par l'architecte avec un commentaire ; la session du ticket 3 fusionne `main` (8.9.9), rejoue les tests et ouvre une PR neuve avec un ordre de la forme exacte.
+- 2026-11-28 — P-5 : ticket 4 retiré (`wontfix`, ligne sous `## Comments` du ticket) ; la preuve réelle passe au `## Fog`.
 
 ## Source
 
