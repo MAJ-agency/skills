@@ -421,3 +421,23 @@ test("le conducteur apprend ce qu'une PR attend de lui par une ligne, agit au to
   exiger(entre(texte, "## Ne jamais", "\n- Mener un grilling"), ["S'abonner aux événements d'une PR (`subscribe_pr_activity`) : les lignes des sessions le réveillent."], "chantier, Ne jamais");
   assert.equal(texte.split("\n").filter((l) => l.includes("subscribe_pr_activity")).length, 2, "subscribe_pr_activity : le point 0 ter et « Ne jamais » seulement");
 });
+
+test("un message dont l'ordre compte part avec priority next, jamais now, et son auteur vérifie à la source (ticket 103, A-238)", () => {
+  const arch = lire(`${C}/architecte/SKILL.md`);
+  const texte = lire(`${C}/chantier/SKILL.md`);
+  assert.ok(arch.split("\n").length <= 200 && texte.split("\n").length <= 200, "chaque skill sous 200 lignes");
+  const puce = entre(arch, "- **Un message dont l'ordre compte.**", "\n- **En régime 8, une PR livrée**");
+  exiger(puce, [
+    "part avec `priority: \"next\"`", "attendre une fusion avant d'ouvrir une PR", "changer la base d'une branche", "retirer un ticket d'une vague", "ne pas pousser",
+    "Tout autre message part sans `priority`.",
+    "**Jamais `priority: \"now\"`** pour empêcher un geste", "arrêter une session passe par `interrupt_session`", "hors Relecteur, qui ne s'arrête que par l'archivage (`A-229`)",
+    "n'est pas une règle neuve : il nomme le travail",
+    "**Après l'envoi**", "le geste se lit à la source (la PR, `git ls-remote`), jamais sur la réponse seule", "se fait défaire par la même voie (un message)", "se note au journal de la carte",
+  ], "architecte § 5, un message dont l'ordre compte");
+  assert.equal(puce.split("\n").length, 1, "une seule puce");
+  const suivi = entre(texte, "## 6. Suivi", "## Arrêter un chantier");
+  const p4 = entre(suivi, "4 bis. **Un message dont l'ordre compte**", "\n5. ");
+  exiger(p4, ["`priority: \"next\"`, jamais `now`", "vérifie ensuite à la source", "`architecte/SKILL.md` § 5"], "chantier § 6, point 4 bis");
+  assert.ok(!p4.includes("interrupt_session"), "le point 4 bis ne nomme pas interrupt_session");
+  assert.ok(suivi.indexOf("\n4. Une question de fille") < suivi.indexOf("4 bis.") && suivi.indexOf("4 bis.") < suivi.indexOf("\n5. "), "4 bis entre 4 et 5");
+});
