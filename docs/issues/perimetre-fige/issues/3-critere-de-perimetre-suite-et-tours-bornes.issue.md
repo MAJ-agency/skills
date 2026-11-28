@@ -1,6 +1,6 @@
 # La session de relecture juge le périmètre, renvoie en suite et borne les tours suivants (8.8.0 attendue, A-14)
 
-Status: Fait — PR #175
+Status: Fait — PR #188
 Type: task
 Modèle: opus — trois listes fermées de critères à étendre sous des bancs qui les comparent mot pour mot au régime 7, trois prompts repris par le plugin 8.4.0 où une seule entrée s'ajoute, une sous-commande neuve du script des gestes avec son banc sur dépôt jouet, et des phrases figées par leur texte à compléter sans les couper.
 Blocked by: 2
