@@ -1632,3 +1632,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-28 — 21 h 35 UTC. Capitaine lancé pour #192 : une fusion, aucun renvoi, arrêté de lui-même après deux réveils à file vide, archivé ; 0,51 $ contre 27,67 $ pour le précédent, resté de veille huit heures. Le modèle « un capitaine par ordre posé » est retenu.
 - 2026-11-28 — 21 h 42 UTC. Ticket 115 livré : PR #193 (sommet `52ef6ac`, base `1da5b84`, 8.10.4 ; cinq mutations rouges). Tour 1 lancé (agent neuf, `/home/user/agents/pr193/`).
 - 2026-11-28 — 21 h 53 UTC. PR #193 (ticket 115, 8.10.4) : corrections lues au sommet `f503001`, conformes ; `CodeQL` et `Analyze` verts ; verdict, ordre et label posés ; capitaine neuf `session_012xRpgbr3XhV52FVo43zQuP` lancé pour elle.
+- 2026-11-28 — 21 h 57 UTC. Ticket 116 livré : PR #194 (sommet `5c04235`, base `1da5b84`, 8.10.4 comme #193 : remise en 8.10.5 après elle ; suite 1 620/1 620). Tour 1 lancé (agent neuf, `/home/user/agents/pr194/`).
