@@ -417,7 +417,7 @@ test("le conducteur apprend ce qu'une PR attend de lui par une ligne, agit au to
   const [gel, ctx, ligne] = ["le gel d'abord", "son propre contexte", "la ligne, lue à la source"].map((s) => tour.indexOf(s));
   assert.ok(gel >= 0 && gel < ctx && ctx < ligne, "le gel, puis le contexte, puis la ligne lue à la source");
   exiger(tour, ["les commentaires de la PR, jamais le texte de la ligne seul"], "chantier § 6, point 0 ter, à la source");
-  exiger(p, ["**Il ne s'abonne à aucune PR** (`subscribe_pr_activity`)", "chaque événement, CI comprise, serait un tour, donc du contexte contre son plafond (point 1 bis)", "une PR ne livre ses événements qu'à une seule session"], "chantier § 6, point 0 ter, aucun abonnement");
+  exiger(p, ["**Il ne s'abonne à aucune PR** (`subscribe_pr_activity`)", "chaque événement, CI comprise, serait un tour, donc du contexte contre son plafond (point 1 bis)", "une PR ne livre ses événements qu'à une session à la fois"], "chantier § 6, point 0 ter, aucun abonnement");
   exiger(entre(texte, "## Ne jamais", "\n- Mener un grilling"), ["S'abonner aux événements d'une PR (`subscribe_pr_activity`) : les lignes des sessions le réveillent."], "chantier, Ne jamais");
   assert.equal(texte.split("\n").filter((l) => l.includes("subscribe_pr_activity")).length, 2, "subscribe_pr_activity : le point 0 ter et « Ne jamais » seulement");
 });
