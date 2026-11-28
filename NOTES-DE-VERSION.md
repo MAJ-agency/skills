@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 8.10.4 — 2026-11-28
+## 8.10.5 — 2026-11-28
 
 ### Ce qui change
 
@@ -18,6 +18,18 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - Un projet sans API retire l'entrée `apps/api/openapi.json` de son `scripts/docs/index-generes.json` s'il l'a ; un projet avec API n'a rien à faire.
 - Un projet repose `chantier` en mettant le plugin à jour : le skill se lit dans le plugin.
+
+## 8.10.4 — 2026-11-28
+
+### Ce qui change
+
+- **Un ticket qui prouve une règle haute exige désormais deux relectures et la ligne `Relecture: double`** (ticket 115, `A-262`, qui applique `A-200` (3) et `A-202` (4)), en régime 8 : le calcul « double relecture exigée » (`double-relecture.mjs`) et la règle 14 du gate `tickets` lisent la ligne `Prouve:` comme `Règles:` ; la cause rendue porte le motif `Prouve:`, une valeur mal formée est dite « illisible » avec le nom de la ligne, et la spec ne donne pas de `Prouve:` par héritage. `chantier/SKILL.md` et `chaine-de-production.md` (§ 3) le disent.
+- **La demande `À relire` dit le pied de page qu'elle tolère** : celui qu'ajoute une session cloud, exact, est retiré à la lecture ; un pied altéré fait que la demande n'est pas lue (`chaine-de-production.md`, § 5, étape 5).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/` (`/maj-skills:fusionner poser`) et `scripts/verify/` (`/maj-skills:tickets`) **ensemble** : le gate et le calcul restent d'accord.
+- Les tickets ouverts d'un projet qui citent déjà une règle haute sur `Prouve:` seront refusés par le gate à la repose, faute de `Relecture: double` ; leur nombre n'a pas été relevé, la ligne est à ajouter à chacun.
 
 ## 8.10.3 — 2026-11-28
 

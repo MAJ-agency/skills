@@ -109,7 +109,7 @@ test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les 
     "les lignes `Sensibles:` ne se remplissent qu'après l'accord, dans la PR de cadrage",
     "porte `Relecture: double`",
     "par **un ticket du chantier**, le premier quand d'autres en dépendent",
-    "En régime 8, un ticket qui cite sur sa ligne `Règles:` une règle de criticité haute porte `Relecture: double`",
+    "En régime 8, un ticket qui cite sur sa ligne `Règles:` ou `Prouve:` une règle de criticité haute porte `Relecture: double`",
     "En régime 8, un ticket qui crée un module d'authentification",
     "avec la section `## Fichiers sensibles` de la carte, dont l'accord se donne là, une fois",
     "sa relecture se demande comme celle d'une fille (`chaine-de-production.md` § 5, étape 5 : la ligne que rend `node scripts/chaine/demande.mjs --session <la sienne> --conducteur —`, puis `à-relire` par `issue_write`), jamais `à-fusionner` ; en régime 7, label `à-fusionner`",

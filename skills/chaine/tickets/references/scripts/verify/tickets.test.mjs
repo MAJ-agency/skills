@@ -619,6 +619,16 @@ test('lot 5c, régime 8 : `Label: contre-revue` n’est plus exigé ; un ticket 
   assert.deepEqual(erreurs(pret('', 'Règles: RULE_ALL_SOC-1\n', 'Relecture: double\n')), []);
   assert.deepEqual(erreurs(pret('', 'Règles: RULE_ALL_SOC-2\n')), [], 'moyenne');
   assert.deepEqual(erreurs(pret('', 'Règles: —\n')), []);
+  // `Prouve:` (A-262) : une règle haute prouvée, sans être réalisée, exige la même ligne.
+  const HAUTE_ABSENTE = ['régime 8 : ligne `Relecture: double` absente alors que le ticket cite RULE_ALL_SOC-1, règle de criticité haute (deux relectures indépendantes, A-90)'];
+  assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n')), HAUTE_ABSENTE, 'Prouve: haute, refusée');
+  // Sans ligne `Règles:`, l'écart se pose sur la ligne `Prouve:` (la 7e), pas sur la première ligne du fichier.
+  assert.deepEqual(controlerTicket({ nom, texte: pret('', 'Prouve: RULE_ALL_SOC-1\n'), existe, regleExiste, regime: 8, niveauDe }).erreurs.map((e) => e.ligne), [7], 'ligne de `Prouve:`');
+  assert.deepEqual(erreurs(pret('', 'Règles: RULE_ALL_SOC-2\nProuve: RULE_ALL_SOC-1\n')), HAUTE_ABSENTE, 'Règles: moyenne, Prouve: haute');
+  assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n'), 7), [], 'Prouve: en régime 7');
+  assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n', 'Relecture: double\n')), [], 'Prouve: avec la ligne');
+  assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-2\n')), [], 'Prouve: moyenne');
+  for (const status of ['Fait — PR #12', 'wontfix']) assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n').replace('ready-for-agent', status)), [], `Prouve:, ${status}`);
   assert.match(erreurs(pret('', 'Règles: RULE_ALL_SOC-3\n'))[0], /la criticité de RULE_ALL_SOC-3 ne se lit pas \(ligne 2 : x\) : lue comme haute/);
   for (const status of ['Fait — PR #12', 'wontfix'])
     assert.deepEqual(erreurs(pret('', 'Règles: RULE_ALL_SOC-1\n').replace('ready-for-agent', status)), [], `${status} : fermé`);
