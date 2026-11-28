@@ -2,6 +2,17 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 8.9.10 — 2026-11-28
+
+### Ce qui change
+
+- **Un garde du plugin pose un socle en « chaîne seule » et y joue `lint` et `check:contexte`** (ticket 114, `A-261`) : `poserLaChaineSeule` (`scripts/pose-du-socle.mjs`) pose la racine de `socle-monorepo` sans service et le socle de la chaîne, comme l'annexe du ticket 91 ; `scripts/socle-pose-passe-son-gate.test.mjs` y joue `lint`, le registre des coûts, le gel (les douze références attendues vers des briques non posées, ni plus ni moins) et `check:contexte`, tous verts. Le prochain gabarit qui rougit le lint ou `references-agent` d'un projet neuf rougit ici. Prettier n'y est pas joué.
+- `eslint`, `@eslint/js`, `globals` et `typescript-eslint` en dépendances de développement du plugin (`P-63`), aux bornes du gabarit : le jouet les lit par le lien de `node_modules`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : un garde du plugin seul, aucun fichier posé ne change.
+
 ## 8.9.9 — 2026-11-28
 
 ### Ce qui change
