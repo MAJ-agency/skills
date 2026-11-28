@@ -1617,3 +1617,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-28 — 19 h 00 UTC. PR #191 : les quatre écarts corrigés au sommet `812708f`, delta lu par l'architecte, conforme. Remise sur `main` en 8.10.2 après #189 et #187.
 - 2026-11-28 — 19 h 12 UTC. PR #189 fusionnée : `552ba5a`, arbre égal au sommet ordonné `bf57b2b` (`049dab1`), parent `a5d6c98`, 8.10.1 ; session 114 archivée (coût ci-dessus) ; « périmètre figé » prévenu pour #187. Le capitaine a renvoyé #190 (PR d'un autre programme, en conflit).
 - 2026-11-28 — 19 h 45 UTC. #187 (« périmètre figé ») fusionnée : `f81156b`. Remise de #191 en 8.10.2 demandée (section sha256 `8b31d486…`, arbre attendu `3b9896b`).
+- 2026-11-28 — 19 h 52 UTC. PR #191 (ticket 102, 8.10.2) : remise vérifiée (sommet `e260292`, arbre `3b9896b`, parents `812708f` et `f81156b`), `CodeQL` et `Analyze` verts ; verdict, ordre et label posés ; `bancs` en cours. « Périmètre figé » fini (#187 entrée).
