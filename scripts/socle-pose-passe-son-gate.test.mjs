@@ -42,6 +42,11 @@ test('le socle posé en « chaîne seule » passe son lint et son check:contexte
     const { poses, restes } = poserLaChaineSeule(projet);
     assert.ok(poses.length >= 150, `${poses.length} fichiers posés : la pose ne pose pas ce qu'elle croit`);
     assert.deepEqual(restes, [], 'placeholders restants dans les fichiers posés');
+    // La spec que la pose écrit elle-même, hors gabarit : ses titres en début de ligne, une seule fin de ligne.
+    const spec = readFileSync(join(projet, 'docs/features/socle/all/SPEC_ALL_SOC-1-socle.spec.md'), 'utf8');
+    assert.deepEqual(spec.split('\n').filter((l) => /^\s/.test(l)), [], 'la spec posée a des lignes indentées');
+    assert.match(spec, /^## Tickets$/m, 'la spec posée : « ## Tickets » en début de ligne');
+    assert.ok(spec.endsWith('.\n') && !spec.endsWith('\n\n'), 'la spec posée finit par une seule fin de ligne');
 
     // Le jouet lit les dépendances du plugin par un lien, comme `poserLeSocle` : aucune installation, aucun réseau. Le
     // `.gitignore` du gabarit écrit `node_modules/`, qui ne couvre pas un lien : `/node_modules` va dans `.git/info/exclude`,

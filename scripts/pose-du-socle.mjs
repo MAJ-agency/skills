@@ -218,16 +218,21 @@ export function poserLaChaineSeule(projet) {
     if (![1, 3, 7, 9].includes(n)) continue;
     poser(join(M, 'tickets', f), `docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.${String(n).padStart(2, '0')}.issue.md`);
   }
-  writeFileSync(join(projet, 'docs/features/socle/all/SPEC_ALL_SOC-1-socle.spec.md'), `# SPEC_ALL_SOC-1 — Socle du dépôt
-
-  ## Ce qu'on construit
-
-  La racine du monorepo et la chaîne de production, sans aucun service.
-
-  ## Tickets
-
-  SPEC_ALL_SOC-1.01, SPEC_ALL_SOC-1.03, SPEC_ALL_SOC-1.07 et SPEC_ALL_SOC-1.09.
-  `);
+  writeFileSync(
+    join(projet, 'docs/features/socle/all/SPEC_ALL_SOC-1-socle.spec.md'),
+    [
+      '# SPEC_ALL_SOC-1 — Socle du dépôt',
+      '',
+      "## Ce qu'on construit",
+      '',
+      'La racine du monorepo et la chaîne de production, sans aucun service.',
+      '',
+      '## Tickets',
+      '',
+      'SPEC_ALL_SOC-1.01, SPEC_ALL_SOC-1.03, SPEC_ALL_SOC-1.07 et SPEC_ALL_SOC-1.09.',
+      '',
+    ].join('\n'),
+  );
 
   // socle-chaine-de-production, étape 2.
   // 2.1 tickets poser.
