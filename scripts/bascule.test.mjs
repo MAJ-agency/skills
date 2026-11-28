@@ -412,7 +412,11 @@ test("le conducteur apprend ce qu'une PR attend de lui par une ligne, agit au to
     "le réveil de 45 minutes reste armé tel quel",
   ], "chantier § 6, point 0 ter, ce qui réveille");
   exiger(p, ["**Une ligne reçue se traite dans le tour qu'elle ouvre**"], "chantier § 6, point 0 ter, le tour de la ligne");
-  assert.ok(!p.includes("au réveil suivant, rien n'est à décider") || p.indexOf("Ne réveillent pas") < p.indexOf("au réveil suivant"), "le réveil suivant ne vaut que pour ce qui ne réveille pas");
+  const reveille = p.slice(0, p.indexOf("Ne réveillent pas"));
+  const pas = p.slice(p.indexOf("Ne réveillent pas"), p.indexOf("**Une ligne reçue"));
+  assert.ok(!reveille.includes("au réveil suivant") && pas.includes("au réveil suivant"), "« au réveil suivant » ne vaut que pour ce qui ne réveille pas");
+  exiger(reveille, ["sur ses propres PR par la ligne `Session:` de la demande, sur celles d'une fille par `Conducteur:`", "une demande `À relire` modifiée et écartée, la ligne de `signaler` à `Session:` et `Conducteur:` de la demande"], "chantier § 6, point 0 ter, les lignes du Relecteur");
+  exiger(pas, ["la note « Même contenu » (`noter`, aucune ligne : l'étiquette est déjà en place)"], "chantier § 6, point 0 ter, la note « Même contenu »");
   const tour = p.slice(p.indexOf("**Une ligne reçue"));
   const [gel, ctx, ligne] = ["le gel d'abord", "son propre contexte", "la ligne, lue à la source"].map((s) => tour.indexOf(s));
   assert.ok(gel >= 0 && gel < ctx && ctx < ligne, "le gel, puis le contexte, puis la ligne lue à la source");
