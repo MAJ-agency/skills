@@ -1,6 +1,6 @@
 # Le conducteur apprend ce qu'une PR attend de lui par une ligne, à l'instant ; il ne s'abonne à aucune PR, et le skill le dit
 
-Status: ready-for-agent
+Status: Fait — PR 192 (`1da5b84`, plugin 8.10.3)
 Type: défaut
 Modèle: sonnet — du texte dans `chantier/SKILL.md` et un banc de texte ; rien à coder ; la règle est la décision `A-233`, l'ordre d'un tour celle d'`A-241` (1). Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: 102

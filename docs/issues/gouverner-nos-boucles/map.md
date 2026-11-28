@@ -334,6 +334,7 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | `session_012xRpgYuLPL1wwAHS1pQ3aX` | ticket   | 114    | 4,28   | 200 353           |
 | `session_012xRpgaDFRGzXFxhSePyQ8C` | ticket   | 102    | 1,75   | 192 499           |
 | `session_012xRpgaSTumhwvwbt1q5TzJ` | capitaine | —     | 27,67  | 273 617           |
+| `session_012xRpgYjH9WUbMYZDLbkAfx` | ticket   | 100-103 | 2,23  | 198 952           |
 
 La ligne de l'architecte est un relevé du 2026-11-13 à 11 h 45 UTC, session en cours (elle était à 9,20 $ et 289 647 tokens à 8 h 52) ; la cellule de coût ne porte qu'un montant, pour rester lisible par `couts.mjs`.
 
@@ -1625,3 +1626,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-28 — 20 h 51 UTC. Tickets 100 et 103 livrés : PR #192 (sommet `dca0136`, base `967f17e`, 8.10.3, quatre commits). Tour 1 lancé (agent neuf, `/home/user/agents/pr192/`).
 - 2026-11-28 — 20 h 55 UTC. PR #192 : tour 1, ticket 103 conforme ; ticket 100, trois écarts (une ligne de la table absente du point 0 ter, les lignes du Relecteur sur ses propres PR non dites, une assertion toujours vraie), renvoyés à la session.
 - 2026-11-28 — 21 h 01 UTC. PR #192 (tickets 100 et 103, 8.10.3) : corrections lues au sommet `6565a9a`, conformes ; `CodeQL` et `Analyze` verts ; verdict, ordre et label posés. Capitaine neuf lancé pour elle : `session_012xRpgZfwFdNKYfGBRXJKhZ`, qui s'arrête de lui-même après deux réveils à file vide.
+- 2026-11-28 — 21 h 18 UTC. PR #192 fusionnée : `1da5b84`, arbre égal au sommet ordonné `6565a9a` (`1d4a231`), parent `967f17e`, 8.10.3 ; session 100-103 archivée (coût ci-dessus).

@@ -1,6 +1,6 @@
 # Un message qui doit arriver avant un geste part avec `priority: "next"`, et son auteur vérifie à la source que le geste n'a pas eu lieu
 
-Status: ready-for-agent
+Status: Fait — PR 192 (`1da5b84`, plugin 8.10.3)
 Type: défaut
 Modèle: sonnet — du texte dans `architecte/SKILL.md` et `chantier/SKILL.md`, et un banc de texte ; rien à coder ; la règle est la décision `A-238`. Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: 102
