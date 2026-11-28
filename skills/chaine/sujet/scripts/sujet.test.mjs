@@ -834,15 +834,18 @@ test("livrer : arbre pas propre, sortie 6, aucune PR ni branche poussée ; propr
   assert.equal(d.git("ls-remote", "--heads", "origin", "livraison/*"), "");
   assert.equal(sujetDistant(d), avant);
   assert.equal(d.lire("sale.md"), "sale\n");
-  d.git("clean", "-q", "-f");
-  d.git("switch", "-q", "-c", "travail", "origin/develop");
-  assert.equal(d.lancer(SCRIPT, "livrer", "demo", "feat(demo): x").status, 0);
-  assert.equal(d.git("branch", "--show-current"), "travail", "la branche d'avant rendue");
-  const detachee = d.git("rev-parse", "HEAD~0");
-  d.git("switch", "-q", "--detach", "HEAD");
-  assert.equal(d.lancer(SCRIPT, "livrer", "demo", "feat(demo): y").status, 0);
-  assert.equal(d.git("branch", "--show-current"), "", "tête détachée rendue détachée");
-  assert.equal(d.git("rev-parse", "HEAD"), detachee);
+  // Propre : livraisons complètes (deux livraisons intermédiaires dans la même minute viseraient la même branche jetable).
+  const p = sujetIndexPerime("5-livraison");
+  p.git("switch", "-q", "-c", "travail", "origin/develop");
+  const x = p.lancer(SCRIPT, "livrer", "demo", "feat(demo): x");
+  assert.equal(x.status, 0, x.stdout + x.stderr);
+  assert.equal(p.git("branch", "--show-current"), "travail", "la branche d'avant rendue");
+  const detachee = p.git("rev-parse", "HEAD");
+  p.git("switch", "-q", "--detach", "HEAD");
+  const y = p.lancer(SCRIPT, "livrer", "demo", "feat(demo): y");
+  assert.equal(y.status, 0, y.stdout + y.stderr);
+  assert.equal(p.git("branch", "--show-current"), "", "tête détachée rendue détachée");
+  assert.equal(p.git("rev-parse", "HEAD"), detachee);
 });
 
 test("livrer : une branche locale sujet/<nom> aux commits non poussés, sortie 4, aucune PR, le commit local intact", () => {
