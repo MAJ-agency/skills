@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 8.10.5 — 2026-11-28
+## 8.10.6 — 2026-11-28
 
 ### Ce qui change
 
@@ -15,6 +15,23 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 8.10.5 — 2026-11-28
+
+### Ce qui change
+
+- **Le gabarit `index-generes.json` ne nomme plus l'API qu'un projet n'a pas** (ticket 116, `A-263`) : l'entrée `apps/api/openapi.json` en est retirée ; l'étape 3 de `socle-chaine-de-production` l'écrit, entière, pour un projet qui a `apps/api/`, et l'étape 3 de `socle-nest-hexagonal` l'ajoute quand la chaîne est posée.
+- **Une phrase sur les index qui lisent un autre fichier généré** : leur `commande` le régénère d'abord (`prisma generate && …`), car `regenerer_index` la joue sur l'arbre de la fusion ; leur `verification` joue le banc qui verrait l'index faux (étape 3 et `CONTENU.md`).
+- **Deux phrases corrigées** : `README.md` (un banc du plugin vit sous `scripts/` d'un skill que rien ne pose) et `CONTENU.md` (chaque cas de `regles.test.mjs` ne donne son régime et ses chemins sensibles que s'il en dépend).
+- **Deux pièges** dans `pieges.md` : le pre-push joue `pnpm run check` entier (le pousser en tâche de fond, délai d'au moins quinze minutes) ; commitlint avertit `footer-leading-blank` sur une ligne de référence au milieu d'un paragraphe.
+- **Le conducteur n'ouvre aucune PR de code vers `develop` hors du socle** (`A-265` (2)) : une puce de `chantier/SKILL.md` § « Ne jamais » ; un code à écrire est un ticket, qu'une fille livre.
+- **Précision sur 8.0.1** : une PR de fourche vers `develop` n'est pas marquée par `file.sh` (la marque ne vaut que vers un sujet) ; la boucle la prend « prête » et `passer.sh` la saute en 7 avant tout fetch. La boucle la met de côté pour son lancement (`sautees`) : elle ne bloque aucune autre PR, et chaque lancement de la boucle la relit et la saute de nouveau.
+- Les bancs `scripts/chaine-seule.test.mjs` et `scripts/bascule.test.mjs` tiennent ces textes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet sans API retire l'entrée `apps/api/openapi.json` de son `scripts/docs/index-generes.json` s'il l'a ; un projet avec API n'a rien à faire.
+- Un projet repose `chantier` en mettant le plugin à jour : le skill se lit dans le plugin.
 
 ## 8.10.4 — 2026-11-28
 

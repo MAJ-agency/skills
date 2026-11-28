@@ -144,6 +144,7 @@ Un chantier se gèle d'une ligne : `Gel:` de la fiche de la carte (non vide, gel
 ## Ne jamais
 
 - Coder un ticket, fusionner une PR, remettre à jour la branche d'une fille.
+- Ouvrir une PR de code vers `develop` hors du socle : un code à écrire est un ticket, qu'une fille livre (`A-265`).
 - Contre-relire une PR, relayer ou résumer un constat, poser `à-fusionner` sur une PR en régime 8 (le Relecteur seul la pose ; une livraison de sujet exceptée), ou appeler `archive_session` (`P-62`).
 - Lancer une fille avant que les specs et ses `Blocked by:` soient fusionnés dans le sujet, ou lui faire « fusionner localement » une dépendance.
 - Recopier les règles dans un prompt de fille : elles vivent dans `chaine-de-production.md` § 5.
