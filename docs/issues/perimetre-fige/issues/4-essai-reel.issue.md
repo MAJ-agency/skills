@@ -1,6 +1,6 @@
 # L'essai réel du périmètre figé, sur `essai-relecture-8`
 
-Status: ready-for-agent
+Status: wontfix
 Type: task
 Modèle: sonnet — une repose de scripts déjà écrits, puis des gestes d'auteur dans un ordre donné sur deux PR de documentation ; rien à concevoir, tout l'attendu est écrit ici.
 Blocked by: 3
@@ -117,3 +117,4 @@ La session suit `docs/agents/chaine-de-production.md` § 5 du dépôt d'essai po
 - 2026-11-27 — Écrit par un sous-agent de l'architecte du programme « périmètre figé », d'après la spec validée (`P-2`, `P-3`). Rien n'est écrit dans `essai-relecture-8` : la spec `SPEC_ALL_ESS-2` et ses tickets sont une proposition (décision 3). Trois points reviennent à l'architecte avant le lancement : l'accord du produit sur `scripts/chaine/**` pour la repose, le dépôt sur lequel la session s'ouvre, et le fait que le second cas ne se force pas (décision 7).
 - 2026-11-27 — Versions lues par `A-14` (paragraphe sous l'en-tête), après une relecture indépendante des tickets 1 à 3.
 - 2026-11-27 — Corrigé après la seconde relecture : l'exception sur les étiquettes couvre aussi le retrait de `à-reprendre` sur ses propres PR, après la pose de `à-relire` (§ 5, étape 6). Les repères dans `MAJ-agency/essai-relecture-8` (chemins, identifiants `ADR_ALL_ARC-6`, `-7`, `-9`, carte `SPEC_ALL_ESS-1`, convention des tickets) ne se vérifient pas depuis `skills` : la session les relit à la source avant de commencer, et note ici tout écart.
+- 2026-11-28 — Retiré par le produit (programme, P-5) : l'essai demanderait une configuration CircleCI propre au dépôt d'essai, et les bancs des tickets 2 et 3 tiennent déjà la mécanique (dont la chronologie de la PR #6). La preuve en conditions réelles se prend sur la première PR de documentation d'un projet en régime 8 : l'architecte note sous la carte si elle converge avant le plafond.
