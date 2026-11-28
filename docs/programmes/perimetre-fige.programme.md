@@ -4,7 +4,7 @@ Une PR de documentation déclare son périmètre à l'ouverture et le garde jusq
 
 ## Fiche
 
-Phase: suivi — tickets 1 et 2 fusionnés (#172, #173) ; ticket 3 rouvert dans une PR neuve (P-4) ; ticket 4 retiré (P-5)
+Phase: fini — tickets 1 à 3 fusionnés (#172 8.6.0, #173 8.8.0, #188 8.10.0) ; ticket 4 retiré (P-5) ; preuve réelle au `## Fog`
 Responsable: Guillaume Jauffret
 Architecte: session_012xRpgZFExW5jmAkFg9zCdF (session de suite, ouverte par le produit le 2026-11-27, mode « Auto », dépôts `skills`, `anchorpost`, `fedora` ; `essai-relecture-8` à ajouter pour le ticket 4) ; précédente : session_01BxuG31gJXv41A7jRRFEAWi
 Objectif: une règle du régime 8, écrite dans les skills et vérifiée par des bancs et par un essai réel — périmètre déclaré, corrections limitées aux constats du verdict, fait nouveau renvoyé en suite, décision de plafond écrite par l'architecte.
@@ -17,7 +17,7 @@ Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Périmètre figé | `skills`, puis `essai-relecture-8` pour l'essai | [`perimetre-fige.spec.md`](../issues/perimetre-fige/perimetre-fige.spec.md) | sans carte de chantier (A-7) | l'architecte (A-7) | spec validée le 2026-11-27 ; PR #165 fusionnée le 2026-11-27 ; ticket 1 fusionné (#172, 8.6.0) ; tickets 1 et 2 fusionnés (#172 8.6.0, #173 8.8.0) ; ticket 3 : #175 fermée au plafond (P-4), PR neuve en préparation |
+| 1   | Périmètre figé | `skills`, puis `essai-relecture-8` pour l'essai | [`perimetre-fige.spec.md`](../issues/perimetre-fige/perimetre-fige.spec.md) | sans carte de chantier (A-7) | l'architecte (A-7) | spec validée le 2026-11-27 ; PR #165 fusionnée le 2026-11-27 ; ticket 1 fusionné (#172, 8.6.0) ; tickets 1 et 2 fusionnés (#172 8.6.0, #173 8.8.0) ; fini : tickets 1 à 3 fusionnés (#172, #173, #188) ; ticket 4 retiré (P-5) |
 
 ## Decisions-so-far
 
@@ -50,23 +50,21 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 | Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
 | ---- | ------ | ------- | ------ | ------------ | ------ |
 | architecte | — | session_01BxuG31gJXv41A7jRRFEAWi | — | — | — |
-| architecte (suite) | — | session_012xRpgZFExW5jmAkFg9zCdF | opus | — | — |
+| architecte (suite) | — | session_012xRpgZFExW5jmAkFg9zCdF | opus | 506 k | 55,70 (au 2026-11-28, 18 h 55 UTC) |
 | ticket 1 (archivée) | 1 | session_012xRpga5RtL9vtvNsYUD6Np | sonnet | 149 k | 2,12 |
 | ticket 2 (archivée) | 2 | session_012xRpgavCXiUbFQrAWtdNLG | opus | 405 k | 15,91 |
-| ticket 3 | 3 | session_012xRpgYw3Ki5Zn9ykjuB7kr | opus | — | — |
+| ticket 3 (archivée) | 3 | session_012xRpgYw3Ki5Zn9ykjuB7kr | opus | 381 k | 16,85 |
 | capitaine `skills` (doublon, archivé) | — | session_012xRpgZd6cEEptHdS4amcfr | sonnet | 112 k | 0,47 |
 
 ## Passation
 
-Écrite le 2026-11-27, le produit ayant demandé un prompt pour qu'un autre architecte reprenne.
+Mise à jour le 2026-11-28 à la fin du programme.
 
-- **Où en est le chantier.** La spec est validée par le produit (`P-1` à `P-3`). La carte et la spec sont dans la PR brouillon `MAJ-agency/skills#165` (branche `claude-jfrt-fam/great-lovelace-pwm6uo`, à jour avec `main` en 8.5.0). Aucun fichier de skill n'est modifié.
-- **Tickets.** Les quatre tickets sont écrits par un sous-agent et commités sous `docs/issues/perimetre-fige/issues/` (versions 8.6.0, 8.7.0, 8.8.0, puis l'essai). Ils ne sont pas relus : un agent neuf les relit avant tout lancement, et vérifie qu'ils portent A-10, A-11 et A-12, écrites après eux. Le rapport du sous-agent est résumé au journal.
-- **Suite, dans l'ordre.** Tickets relus par un agent neuf et corrigés ; PR #165 sortie du brouillon, sans sortir de son périmètre déclaré (carte, spec, tickets) ; commentaire `à-fusionner au sommet <sha>` puis label `à-fusionner` ; un capitaine lancé pour `skills` (procédure d'un dépôt sans la chaîne, `architecte/references/lancement.md`) ; ticket 1 lancé depuis `main`, puis les tickets 2 et 3 en série ; ticket 4 sur `essai-relecture-8`.
-- **Ce qui attend le produit.** Rien aujourd'hui. Avant le ticket 4 : l'accord du produit sur la repose des scripts dans `essai-relecture-8`, qui touche un chemin sensible (`scripts/chaine/**`).
-- **Sessions en vie.** Aucune session lancée par cet architecte, aucun réveil programmé, aucun suivi de PR.
-- **À transmettre au programme Atalian.** Deux passages de `atalian-offer-generator` provoquent un constat faux à chaque tour (`GLOSSARY.md:320`, ticket `.14:77`) : journal du 2026-11-27, A-9.
-- **Environnement de la session de suite.** Ouverte par le produit, en « Auto », sur `MAJ-agency/skills` ; `MAJ-agency/essai-relecture-8` pour le ticket 4.
+- **Où en est le chantier.** Fini. Tickets 1 à 3 fusionnés dans `main` : #172 (8.6.0), #173 (8.8.0), #188 (8.10.0, remplace la #175, P-4). Ticket 4 retiré (P-5).
+- **Ce qui attend le produit.** Rien. La PR de documentation #187 (cette carte, A-16 à A-19 dans la spec, le ticket 4 en `wontfix`) porte l'ordre de fusion.
+- **Suivi ouvert.** La preuve en conditions réelles (P-5, `## Fog`) : noter au journal la première PR de documentation d'un projet en régime 8 et si elle converge avant le plafond. À proposer au plugin : un ordre `à-fusionner au sommet <sha>` enrichi d'un paragraphe est refusé comme « sommet a bougé » ; le cas a mené la #175 au plafond (journal du 2026-11-28, 05 h 11).
+- **Sessions en vie.** Aucune lancée par ce programme. Le capitaine de `skills` (session_012xRpgaSTumhwvwbt1q5TzJ) est celui de « gouverner nos boucles ».
+- **Environnement d'une session de suite.** `MAJ-agency/skills` seul ; la carte vit sur `main` après la fusion de #187.
 
 ## Journal
 
@@ -101,6 +99,7 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 - 2026-11-28 — Le produit demande si l'essai (ticket 4) est encore utile, CircleCI demandant de la configuration par dépôt. Proposé : ticket 4 en `wontfix`, la preuve prise sur la première PR de documentation d'un projet en régime 8. Réponse attendue.
 - 2026-11-28 — P-4 : #175 fermée par l'architecte avec un commentaire ; la session du ticket 3 fusionne `main` (8.9.9), rejoue les tests et ouvre une PR neuve avec un ordre de la forme exacte.
 - 2026-11-28 — P-5 : ticket 4 retiré (`wontfix`, ligne sous `## Comments` du ticket) ; la preuve réelle passe au `## Fog`.
+- 2026-11-28 18 h 55 UTC — PR #188 fusionnée (`a5d6c98`, 8.10.0) ; arbre identique au sommet ordonné `0134c1b`, lu à la source. Session du ticket 3 archivée (aucun réveil ; 16,85 $). Fusion écrite à l'architecte de « gouverner nos boucles ». Programme fini ; #187 sortie du brouillon.
 
 ## Source
 
