@@ -4,7 +4,7 @@ Une PR de documentation déclare son périmètre à l'ouverture et le garde jusq
 
 ## Fiche
 
-Phase: suivi — tickets 1 et 2 fusionnés (#172, #173) ; ticket 3 au plafond des renvois (#175), décision du produit attendue ; ticket 4 attend l'accord du produit
+Phase: suivi — tickets 1 et 2 fusionnés (#172, #173) ; ticket 3 rouvert dans une PR neuve (P-4) ; ticket 4 : retrait proposé au produit
 Responsable: Guillaume Jauffret
 Architecte: session_012xRpgZFExW5jmAkFg9zCdF (session de suite, ouverte par le produit le 2026-11-27, mode « Auto », dépôts `skills`, `anchorpost`, `fedora` ; `essai-relecture-8` à ajouter pour le ticket 4) ; précédente : session_01BxuG31gJXv41A7jRRFEAWi
 Objectif: une règle du régime 8, écrite dans les skills et vérifiée par des bancs et par un essai réel — périmètre déclaré, corrections limitées aux constats du verdict, fait nouveau renvoyé en suite, décision de plafond écrite par l'architecte.
@@ -17,7 +17,7 @@ Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Périmètre figé | `skills`, puis `essai-relecture-8` pour l'essai | [`perimetre-fige.spec.md`](../issues/perimetre-fige/perimetre-fige.spec.md) | sans carte de chantier (A-7) | l'architecte (A-7) | spec validée le 2026-11-27 ; PR #165 fusionnée le 2026-11-27 ; ticket 1 fusionné (#172, 8.6.0) ; tickets 1 et 2 fusionnés (#172 8.6.0, #173 8.8.0) ; ticket 3 livré, PR #175, au plafond de trois renvois (décision du produit attendue) |
+| 1   | Périmètre figé | `skills`, puis `essai-relecture-8` pour l'essai | [`perimetre-fige.spec.md`](../issues/perimetre-fige/perimetre-fige.spec.md) | sans carte de chantier (A-7) | l'architecte (A-7) | spec validée le 2026-11-27 ; PR #165 fusionnée le 2026-11-27 ; ticket 1 fusionné (#172, 8.6.0) ; tickets 1 et 2 fusionnés (#172 8.6.0, #173 8.8.0) ; ticket 3 : #175 fermée au plafond (P-4), PR neuve en préparation |
 
 ## Decisions-so-far
 
@@ -33,6 +33,7 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 - A-17 — (2026-11-27) Le ticket 2 part de `main` après la fusion de la PR #170 du programme « gouverner nos boucles », relue à la source. Ordre d'entrée convenu : #169, #172, #170, #171. Raison : #170 modifie en profondeur `decision-relecteur.mjs`, `relecteur.mjs`, `relecteur/SKILL.md`, les deux `CONTENU.md`, l'étape 5 de `chaine-de-production.md` et `scripts/relecteur.test.mjs`, que le ticket 2 touche ; partir après elle évite de les recouper.
 - A-18 — (2026-11-28) L'ADR de la relecture indépendante (point 2) est amendée d'une phrase par le ticket 3, donnée dans la ligne de situation de son prompt : le Relecteur pose aussi `à-reprendre` sur un périmètre absent ou dépassé, sans session de relecture (A-2). Raison : la session du ticket 2 l'a relevé ; l'ADR n'est pas dans le périmètre du ticket 2.
 - A-19 — (2026-11-28) Les tickets 2 et 3 montent la version mineure, non la majeure. Raison : comme pour 8.4.0 à 8.7.0, un projet qui ne repose pas ses scripts ne voit rien changer, et un projet qui les repose le fait par une PR qu'il relit.
+- P-4 — (2026-11-28) PR #175 au plafond de trois renvois sans défaut de contenu : fermée, et le même travail rouvert dans une PR neuve sur la même branche, remise à jour avec `main`. Réponse du produit à la recommandation : « oui ok ».
 
 ## Fog
 
@@ -94,6 +95,8 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 - 2026-11-28 04 h 47 UTC — La #176 (« gouverner nos boucles ») entre à `c15f90a` et prend 8.9.0 : la session du ticket 3 est priée de fusionner `main` sans attendre le renvoi et de prendre 8.10.0. Recoupement dit à l'autre architecte : `scripts/bascule.test.mjs` seul (une assertion, A-18) avec son ticket 104.
 - 2026-11-28 05 h 11 UTC — PR #175 au plafond de trois renvois du capitaine (signalé par l'architecte de « définitions d'agents », relu à la source) : un conflit après #174, puis deux « le sommet a bougé », parce que les ordres de 04 h 30 et 05 h 05 de la session ajoutaient un paragraphe après la ligne `à-fusionner au sommet <sha>`. Au sommet `f709ea1` : 4 contrôles verts, aucun verdict. Question posée au produit (nouvelle PR, recommandée, ou fusion à la main). Fait à reprendre dans le skill : le prompt d'une session de ticket dit la forme exacte de l'ordre, mais une session l'a enrichie ; un banc ou un message de refus plus explicite l'éviterait.
 - 2026-11-28 11 h 55 UTC — Capitaine de `skills` remplacé par l'architecte de « gouverner nos boucles » (contexte plein) : session_012xRpgaSTumhwvwbt1q5TzJ. `main` en 8.9.9 ; plus aucune PR de l'autre programme ouverte. #175 toujours au plafond ; décision du produit attendue depuis 05 h 30 UTC, rappelée à 06 h 31, 07 h 33, 09 h 37, 11 h 39.
+- 2026-11-28 — Le produit demande si l'essai (ticket 4) est encore utile, CircleCI demandant de la configuration par dépôt. Proposé : ticket 4 en `wontfix`, la preuve prise sur la première PR de documentation d'un projet en régime 8. Réponse attendue.
+- 2026-11-28 — P-4 : #175 fermée par l'architecte avec un commentaire ; la session du ticket 3 fusionne `main` (8.9.9), rejoue les tests et ouvre une PR neuve avec un ordre de la forme exacte.
 
 ## Source
 
