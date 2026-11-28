@@ -236,9 +236,9 @@ test('régime 8 : sans `Label: contre-revue` un ticket prêt sensible passe ; un
   };
   const REGLE = (niveau) => `---\nkey: RULE_ALL_SOC-1\ncriticality:\n  level: ${niveau}\n---\n# Règle\n`;
   const HUIT = { '.claude/chaine.json': '{"cheminsSensibles":["apps/api/src/**/auth/**"],"relecture":{"depuis":"2026-11-21T09:00:00Z"}}\n' };
-  const ticket = (relecture) => PRET_SENSIBLE('').replace('Type: task\n', `Type: task\nRègles: RULE_ALL_SOC-1\n${relecture}`);
-  const depot = (niveau, relecture, outils = OUTILS) =>
-    depotJouet({ fichiers: { ...DETTE, ...HUIT, ...outils, 'docs/metier/regles/all/RULE_ALL_SOC-1.md': REGLE(niveau), 'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.01.issue.md': ticket(relecture) } });
+  const ticket = (relecture, ligne = 'Règles') => PRET_SENSIBLE('').replace('Type: task\n', `Type: task\n${ligne}: RULE_ALL_SOC-1\n${relecture}`);
+  const depot = (niveau, relecture, outils = OUTILS, ligne = 'Règles') =>
+    depotJouet({ fichiers: { ...DETTE, ...HUIT, ...outils, 'docs/metier/regles/all/RULE_ALL_SOC-1.md': REGLE(niveau), 'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.01.issue.md': ticket(relecture, ligne) } });
   const ok = lancer(depot('medium', ''));
   assert.equal(ok.status, 0, ok.stderr);
   const haute = lancer(depot('high', ''));
@@ -247,6 +247,12 @@ test('régime 8 : sans `Label: contre-revue` un ticket prêt sensible passe ; un
   assert.doesNotMatch(haute.stderr, /Label: contre-revue/);
   const double = lancer(depot('high', 'Relecture: double\n'));
   assert.equal(double.status, 0, double.stderr);
+  // `Prouve:` (A-262) : lue par le gate en ligne de commande comme `Règles:`.
+  const prouveHaute = lancer(depot('high', '', OUTILS, 'Prouve'));
+  assert.equal(prouveHaute.status, 1, prouveHaute.stdout + prouveHaute.stderr);
+  assert.match(prouveHaute.stderr, /SPEC_ALL_SOC-1-socle\.01\.issue\.md:\d+ : régime 8 : ligne `Relecture: double` absente alors que le ticket cite RULE_ALL_SOC-1, règle de criticité haute/);
+  const prouveDouble = lancer(depot('high', 'Relecture: double\n', OUTILS, 'Prouve'));
+  assert.equal(prouveDouble.status, 0, prouveDouble.stderr);
   const sans = lancer(depot('high', '', {}));
   assert.equal(sans.status, 2, sans.stdout + sans.stderr);
   assert.match(sans.stderr, /régime 8 et scripts\/chaine\/double-relecture\.mjs introuvable/);

@@ -109,7 +109,7 @@ test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les 
     "les lignes `Sensibles:` ne se remplissent qu'après l'accord, dans la PR de cadrage",
     "porte `Relecture: double`",
     "par **un ticket du chantier**, le premier quand d'autres en dépendent",
-    "En régime 8, un ticket qui cite sur sa ligne `Règles:` une règle de criticité haute porte `Relecture: double`",
+    "En régime 8, un ticket qui cite sur sa ligne `Règles:` ou `Prouve:` une règle de criticité haute porte `Relecture: double`",
     "En régime 8, un ticket qui crée un module d'authentification",
     "avec la section `## Fichiers sensibles` de la carte, dont l'accord se donne là, une fois",
     "sa relecture se demande comme celle d'une fille (`chaine-de-production.md` § 5, étape 5 : la ligne que rend `node scripts/chaine/demande.mjs --session <la sienne> --conducteur —`, puis `à-relire` par `issue_write`), jamais `à-fusionner` ; en régime 7, label `à-fusionner`",
@@ -121,7 +121,7 @@ test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les 
   exiger(entre(texte, "## 4. Phase 3", "## 5. Phase 4"), ["et redemande la relecture (`chaine-de-production.md` § 5, étape 6)."], "chantier § 4");
   const livraison = entre(texte, "## 7. Phase 5", "## Ne jamais");
   exiger(livraison, ["que le conducteur pose aussitôt en régime 8 (en régime 7 : `references/regime-7.md`)", "redevient une PR ordinaire : en régime 8, il pose alors `à-relire`", "les sessions de relecture de ses propres PR (rôle `relecture`, lues sur leurs distributions) et, sans programme, le Relecteur qu'il a lancé (rôle `relecteur`)", "avec celles de ses propres PR fusionnées"], "chantier § 7");
-  exiger(entre(texte, "## Ne jamais", "\n- Lancer une fille"), ["Contre-relire une PR, relayer ou résumer un constat, poser `à-fusionner` sur une PR en régime 8", "ou appeler `archive_session` (`P-62`)"], "chantier, Ne jamais");
+  exiger(entre(texte, "## Ne jamais", "\n- Lancer une fille"), ["Contre-relire une PR, relayer ou résumer un constat, poser `à-fusionner` sur une PR en régime 8", "ou appeler `archive_session` (`P-62`)", "Ouvrir une PR de code vers `develop` hors du socle : un code à écrire est un ticket, qu'une fille livre (`A-265`)."], "chantier, Ne jamais");
 });
 
 test("les skills fusionner et sujet nomment la commande de la demande, le README cite demande.mjs (ticket 120, A-241)", () => {
