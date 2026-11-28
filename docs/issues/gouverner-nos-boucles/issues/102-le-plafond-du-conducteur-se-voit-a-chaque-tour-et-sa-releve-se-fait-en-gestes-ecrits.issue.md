@@ -1,6 +1,6 @@
 # Le plafond du conducteur se lit à chaque tour, et l'architecte le lit aussi ; sa relève par un conducteur de suite se fait en gestes écrits
 
-Status: ready-for-agent
+Status: Fait — PR 191 (`967f17e`, plugin 8.10.2)
 Type: défaut
 Modèle: sonnet — du texte dans `chantier/SKILL.md` et `architecte/SKILL.md`, et un banc de texte ; rien à coder ; les règles sont les décisions `A-237` et `A-241` (1), (2) et (6). Le déclencheur de la relève (décision du produit à chaque fois, ou relève d'office) est une question posée au produit le 2026-11-27 (« La question ») : **tant que sa réponse n'est pas versée dans la spec, le ticket reste `needs-info` et ne se commence pas.** Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: 104
