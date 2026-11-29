@@ -7,7 +7,7 @@ Blocked by: —
 Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/socle-chaine-de-production/references/adr/ADR_ALL_ARC-N-relecture-independante.md`, `skills/chaine/architecte/SKILL.md`, `skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md`, `CONTEXT.md`, `scripts/bascule.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 
-Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique. Spec : [`../perimetre-fige.spec.md`](../perimetre-fige.spec.md) (fait 7, règle 6, décisions `A-5`, `A-7`, `A-8`, `A-14`, `P-1`). Premier ticket de la série : il part de `main` (plugin 8.5.0).
+Programme : [`../../../programmes/perimetre-fige.programme.md`](../../../programmes/perimetre-fige.programme.md). Spec : [`../perimetre-fige.spec.md`](../perimetre-fige.spec.md) (fait 7, règle 6, décisions `A-5`, `A-7`, `A-8`, `A-14`, `P-1`). Premier ticket de la série : il part de `main` (plugin 8.5.0).
 
 ## Le besoin
 
