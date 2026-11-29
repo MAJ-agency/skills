@@ -36,6 +36,7 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 - P-4 — (2026-11-28) PR #175 au plafond de trois renvois sans défaut de contenu : fermée, et le même travail rouvert dans une PR neuve sur la même branche, remise à jour avec `main`. Réponse du produit à la recommandation : « oui ok ».
 - P-5 — (2026-11-28) Le ticket 4 (essai réel sur `essai-relecture-8`) est retiré, `wontfix`. Raison : il demanderait une configuration CircleCI du dépôt d'essai, et les bancs des tickets 2 et 3 tiennent la mécanique ; la preuve se prend sur la première PR de documentation d'un projet en régime 8. Réponse du produit à la recommandation : « oui ok ».
 - P-6 — (2026-11-29) Une erreur de forme de l'ordre de fusion ne fait plus avancer une PR vers le plafond, et le capitaine en dit la vraie cause : ticket 5. Réponse du produit à la proposition : « ok ».
+- A-20 — (2026-11-29) Un commentaire d'un compte `OWNER`, `MEMBER` ou `COLLABORATOR`, non édité, qui n'est pas un renvoi du capitaine, dont le corps contient la chaîne `à-fusionner au sommet ` sans être un ordre de la forme exacte, est un « ordre mal formé » : ordre entre accents graves, texte avant la ligne, citation `> …`, paragraphe après (ticket 5, décision 3). Raison : P-6 veut qu'aucune erreur de forme n'avance une PR vers le plafond ; une fausse alerte (un commentaire qui cite l'ordre) ne coûte qu'un renvoi qui ne compte pas.
 
 ## Fog
 
