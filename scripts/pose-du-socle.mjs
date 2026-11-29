@@ -52,6 +52,8 @@ const VOISINS = [
   ['skills/monorepo/socle-tests/references/gabarits/stryker.regles.config.mjs', 'apps/api/stryker.regles.config.mjs'],
   ['skills/monorepo/socle-monorepo/references/racine/commitlint.config.mjs', 'commitlint.config.mjs'],
   ['skills/monorepo/socle-monorepo/references/husky/pre-push', '.husky/pre-push'],
+  // La config CircleCI du socle de la chaîne (étape 6) : `circleci-durcie.test.mjs` et `pr-titre.test.mjs` la lisent posée.
+  ['skills/chaine/socle-chaine-de-production/references/circleci/config.yml', '.circleci/config.yml'],
 ];
 
 /**
@@ -167,7 +169,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
   const T = join(RACINE, 'skills/chaine/tickets/references');
   const S = join(RACINE, 'skills/chaine');
   const DATE = '2026-11-23';
-  const ADR = { REGISTRE: 5, CHAINE: 6, SUJET: 7, RECETTE: 8, RELECTURE: 9 };
+  const ADR = { REGISTRE: 5, CHAINE: 6, SUJET: 7, RECETTE: 8, RELECTURE: 9, CI: 10 };
   const VALEURS = {
     PROJET: 'jouet', PROJET_SNAKE: 'jouet', SCOPE: 'jouet', TITRE: 'Jouet', DESCRIPTION: 'Dépôt jouet posé en chaîne seule.',
     LANGUE: 'français', DATE, DEPUIS: '2026-11-23T00:00:00Z',
@@ -278,11 +280,11 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
   poserDossier(join(C, 'scripts/verify'), 'scripts/verify');
   for (const f of ['pr-titre.mjs', 'pr-titre.test.mjs', 'develop.sh']) poser(join(C, 'scripts/github', f), `scripts/github/${f}`);
   poser(join(C, 'labels.sh'), 'scripts/github/labels.sh');
-  poser(join(C, 'ci/ci.yml'), '.github/workflows/ci.yml');
-  poser(join(C, 'ci/pr-titre.yml'), '.github/workflows/pr-titre.yml');
+  poserDossier(join(C, 'scripts/ci'), 'scripts/ci');
+  poser(join(C, 'circleci/config.yml'), '.circleci/config.yml');
   poser(join(C, 'docs-agents/chaine-de-production.md'), 'docs/agents/chaine-de-production.md');
   poser(join(C, 'docs-agents/pieges.md'), 'docs/agents/pieges.md');
-  for (const [cle, slug] of [['CHAINE', 'chaine-de-production'], ['SUJET', 'branches-de-sujet'], ['RECETTE', 'recette-humaine'], ['RELECTURE', 'relecture-independante']])
+  for (const [cle, slug] of [['CHAINE', 'chaine-de-production'], ['SUJET', 'branches-de-sujet'], ['RECETTE', 'recette-humaine'], ['RELECTURE', 'relecture-independante'], ['CI', 'ci-sur-circleci']])
     poser(join(C, `adr/ADR_ALL_ARC-N-${slug}.md`), `docs/adr/ADR_ALL_ARC-${ADR[cle]}-${slug}.md`, { n: ADR[cle] });
   {
     const inserer = (fichier, marqueur, fragment) => {
@@ -302,20 +304,23 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
     inserer('README.md', '<!-- socle:prerequis -->', 'readme-prerequis.md');
   }
   poser(join(C, 'admin.md'), 'docs/agents/chaine-admin.md');
-  // package.json : check:tickets (tickets), check:migrations-ordre (fusionner), check:settings (étape 2.4 bis) ;
-  // scripts/check.mjs : check:tickets après lint, check:settings après check:contexte.
+  // package.json : check:tickets (tickets, avec scripts/ci/ de l'étape 6), check:migrations-ordre (fusionner),
+  // check:settings (étape 2.4 bis), check:circleci (étape 6) ;
+  // scripts/check.mjs : check:tickets après lint, check:settings après check:contexte, check:circleci après check:settings.
   {
     const p = join(projet, 'package.json');
     const pkg = JSON.parse(readFileSync(p, 'utf8'));
-    pkg.scripts['check:tickets'] = 'node scripts/verify/tickets.mjs && node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs';
+    pkg.scripts['check:tickets'] = 'node scripts/verify/tickets.mjs && node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs scripts/ci/*.test.mjs';
     pkg.scripts['check:migrations-ordre'] = 'node scripts/chaine/migrations-ordre.mjs origin/develop HEAD';
     pkg.scripts['check:settings'] = 'node scripts/verify/settings-json.mjs';
+    pkg.scripts['check:circleci'] = 'node scripts/verify/circleci-valider.mjs';
     writeFileSync(p, `${JSON.stringify(pkg, null, 2)}\n`);
     const k = join(projet, 'scripts/check.mjs');
     let t = readFileSync(k, 'utf8');
     const etape = (nom, cmd, msg) => `  [\n    "${nom}",\n    "${cmd}",\n    "${msg}",\n  ],\n`;
     t = t.replace(/(  \[\n    "check:contexte",)/, `${etape('check:tickets', 'pnpm check:tickets', 'un ticket, une carte ou un banc de la chaîne est rouge : le message nomme le fichier.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:settings', 'pnpm check:settings', '.claude/settings.json ne tient pas le contrat des hooks : le message dit la ligne.')}$1`);
+    t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:circleci', 'pnpm check:circleci', '.circleci/config.yml n’est pas durcie ou CircleCI la refuse : le message nomme la ligne.')}$1`);
     writeFileSync(k, t);
   }
   if (anchorpost) {

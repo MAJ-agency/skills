@@ -26,11 +26,15 @@ const POSES = [
   ["skills/chaine/tickets/references/scripts/verify", "scripts/verify"],
 ];
 // Fichiers posés un à un, et non par dossier : de `references/scripts/github/`, le socle de la chaîne ne pose que
-// le check `PR titre`, avec son banc (étape 4 ter) ; `develop.sh` part seul, sans son banc (étape 9).
+// le check `PR titre`, avec son banc (étape 4 ter) ; `develop.sh` part seul, sans son banc (étape 9). Le check lit ses
+// entrées sous CircleCI par `scripts/ci/perimetre.mjs` (étape 6), et son banc lit le job `pr-titre` de la config posée.
 const SOCLE_GITHUB = "skills/chaine/socle-chaine-de-production/references/scripts/github";
+const SOCLE_CI = "skills/chaine/socle-chaine-de-production/references/scripts/ci";
 const FICHIERS_POSES = [
   [`${SOCLE_GITHUB}/pr-titre.mjs`, "scripts/github/pr-titre.mjs"],
   [`${SOCLE_GITHUB}/pr-titre.test.mjs`, "scripts/github/pr-titre.test.mjs"],
+  [`${SOCLE_CI}/perimetre.mjs`, "scripts/ci/perimetre.mjs"],
+  ["skills/chaine/socle-chaine-de-production/references/circleci/config.yml", ".circleci/config.yml"],
 ];
 // Fichiers de la racine du projet que les bancs posés lisent (socle-monorepo, TABLE-RACINE.md).
 const RACINE_PROJET = [
