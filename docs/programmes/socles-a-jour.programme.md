@@ -27,6 +27,7 @@ Les deux en parallèle (P-1).
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
 | 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #201, `2240dea`, 8.12.0) ; ticket 2 (fiche Anchorpost, A-30) fusionné (PR #200, `3c4a347`, 9.0.1) ; chantier livré |
+| 3   | Relecture : verdict après `/security-review` (hors chantier, A-39) | `skills` | — (ticket seul) | — | l'architecte | ticket relu, à lancer |
 | 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 fusionné (PR #204, `e40f745`, 9.1.0) ; ticket 3 (relance ou renvoi du capitaine, A-32) attend le sort de #182 |
 
 ## Decisions-so-far
@@ -47,6 +48,8 @@ Décisions de l'architecte :
 - A-30 — (2026-11-29) Le défaut de la fiche `.claude/rules/anchorpost.md` relevé sur Atalian (une pose verbatim échoue au gate `references-agent`) entre dans le chantier 1, ticket 2 : on corrige la fiche, pas le gate. Raison : l'objectif est qu'un projet neuf posé par les skills passe ses contrôles ; le gate n'est jamais assoupli.
 - A-31 — (2026-11-29) Le jeton de lecture garde `Contents: read` en plus de `Pull requests: read` (constat S15 de la revue de ticket de #198). Raison : jeton en lecture seule limité au dépôt, demandé par la règle 7 validée ; rien à retirer avant la première vraie exécution.
 - A-37 — (2026-11-29) La PR #203 (« le capitaine exige un pipeline CircleCI qui a vu la PR, sinon le déclenche », livrée par une session du programme « circleci » d'Anchorpost et remise à l'architecte) est fermée ; sa branche `fusionner-pipeline-circleci-verifie` est gardée. Raison : le défaut qu'elle traite est tenu sans jeton par #198 (A-14, A-21, A-25) ; le déclenchement d'un pipeline par l'API, avec jeton, relève du ticket CI 3 (A-32), qui pourra reprendre son code et son banc.
+- A-38 — (2026-11-29) Si GitHub refuse à une session la sortie du brouillon (vu sur `atalian-offer-generator`), elle ferme sa PR brouillon et en rouvre une hors brouillon depuis la même branche, puis pousse ; détail dans la spec `socles-ci-circleci` et le ticket CI 4. Raison : sans repli, la règle « sortir du brouillon, puis pousser » laisse une session incapable de finir seule.
+- A-39 — (2026-11-29) La session de relecture qui finit son tour sur le compte rendu de `/security-review`, sans verdict (vu deux fois sur `atalian-offer-generator#12`), reçoit une consigne explicite à l'endroit où elle lance la commande, dans son prompt et dans « Ne jamais » ; ticket hors chantier `relecture-c4`. Raison : remontée par l'architecte du programme Atalian ; c'est le skill `relecture` du plugin, que ce programme modifie déjà.
 - A-4 à A-12, A-22, A-23 (chantier 1) et A-13 à A-21, A-24 à A-27 (chantier 2) : écrites avec leur raison dans chaque spec, `## Décisions de conception`.
 
 ## Fog
@@ -97,3 +100,4 @@ Décisions de l'architecte :
 - 2026-11-29 16 h 51 UTC — #202 fusionnée (`7fc1a11`), arbre identique au sommet ordonné `eaf6a20`.
 - 2026-11-29 17 h 29 UTC — Ticket CI 2 livré : PR #204 (9.1.0), revue de ticket sans bloquant, 1705 bancs ; non éprouvé : `circleci config validate`, aucun pipeline réel. Fusionnée (`e40f745`), arbre identique au sommet ordonné `bcb9513` ; session archivée, son réveil supprimé.
 - 2026-11-29 18 h UTC — Reste au programme : le ticket CI 3, qui attend la PR #182 (hors programme, en conflit avec `main`). Le capitaine de `skills` reste en vie pour cette PR de documentation.
+- 2026-11-29 18 h UTC — Deux remontées de l'architecte Atalian prises au programme : la sortie du brouillon refusée par GitHub (ticket CI 4, A-38) et la relecture qui finit son tour après `/security-review` (ticket `relecture-c4`, A-39) ; chacun relu par un agent neuf et corrigé.
