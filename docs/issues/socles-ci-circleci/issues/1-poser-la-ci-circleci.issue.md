@@ -1,6 +1,6 @@
 # Le socle de la chaîne pose la CI CircleCI, un vert prouve une vérification
 
-Status: en cours — feat/socles-ci-circleci-1
+Status: Fait — PR #198
 Type: task
 Modèle: opus — généraliser un modèle éprouvé en gabarits paramétrés, corriger D1, adapter gates et bancs.
 Blocked by: —
