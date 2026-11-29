@@ -1,6 +1,6 @@
 # Une session qui dépasse son plafond est arrêtée, et une PR renvoyée trois fois attend un humain
 
-Status: ready-for-agent
+Status: Fait — PR 63 (`a742844`, plugin 4.2.0) ; l'arrêt au plafond est remplacé par un signalement (PR 73 et 74)
 Type: task
 Blocked by: 5
 Modèle: sonnet

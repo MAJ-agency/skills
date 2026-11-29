@@ -1,6 +1,6 @@
 # Le plugin déclare tous ses skills, et un banc tient chaque `SKILL.md` sous 200 lignes
 
-Status: ready-for-agent
+Status: Fait — PR 58 (`487de61`, plugin 4.2.0)
 Type: task
 Modèle: sonnet
 Fichiers chauds: `.claude-plugin/plugin.json`, `package.json`, `skills/monorepo/socle-monorepo/SKILL.md`

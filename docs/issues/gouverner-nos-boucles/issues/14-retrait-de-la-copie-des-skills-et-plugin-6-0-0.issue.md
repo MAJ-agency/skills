@@ -1,6 +1,6 @@
 # La copie des skills dans les projets se retire : workflow, commande, gate et refus du hook supprimés, plugin 6.0.0
 
-Status: ready-for-agent
+Status: Fait — PR 72 (`97d3ba7`, plugin 6.0.0)
 Type: feature
 Modèle: sonnet
 Blocked by: 13
