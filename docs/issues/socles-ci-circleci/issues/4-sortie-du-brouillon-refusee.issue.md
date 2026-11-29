@@ -1,6 +1,6 @@
 # Quand GitHub refuse la sortie du brouillon, la session rouvre sa PR hors brouillon
 
-Status: ready-for-agent
+Status: Fait — PR #211
 Type: task
 Modèle: sonnet — une règle de méthode et une case de la recette de l'admin, recopiées là où la méthode s'écrit, bancs de texte à l'appui ; la décision est prise (A-38).
 Blocked by: —
