@@ -1,6 +1,6 @@
 # La fiche `.claude/rules/anchorpost.md` posée telle quelle passe le gate `references-agent`
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Modèle: sonnet — quatre lignes d'une fiche à récrire, un banc à ajouter.
 Blocked by: —
@@ -31,3 +31,5 @@ Les autres chemins de la fiche existent dans un projet posé (relu par un agent 
 4. Plugin : version patch suivante de `main` à la livraison, avec sa note dans `NOTES-DE-VERSION.md` (ce qu'un projet qui a adapté sa fiche à la main peut faire : reposer la fiche).
 
 ## Comments
+
+- 2026-11-29 — fait (plugin 8.10.7). Décisions par défaut : l'option s'appelle `{ anchorpost }` de `poserLaChaineSeule`, le banc en joue deux poses (sans et avec) ; le manifeste posé y porte des valeurs fictives (« Un dépôt jouet. », « La MOA », « L'équipe ») ; l'index `anchorpost/anchorpost.json` est un bouchon `{ schema: "3", rules: [] }`. Avant la correction de la fiche, le banc rougissait sur les quatre entrées attendues (`SPEC_FNSMR_PAY-3.02`, `epics-assignments.json`, `identifiers-resolutions.json`, `scripts/verify/preuves.mjs`) ; après, vert avec les seules `GELEES_ATTENDUES`. Aucune entrée de dette, aucune exclusion par `CONVENTION`.
