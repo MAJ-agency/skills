@@ -1,6 +1,6 @@
 # Le capitaine ne fusionne pas sur un pipeline CircleCI qui n'a pas vu la PR : il en déclenche un
 
-Status: ready-for-agent
+Status: Fait — PR #203
 Type: task
 Modèle: opus
 Blocked by: —
