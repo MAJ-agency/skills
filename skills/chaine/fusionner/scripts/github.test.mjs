@@ -738,3 +738,55 @@ test("mentions_de_fusion : le contrat de l'arbre de travail ne compte pas, seul 
   d.commit("chore: contrat de la PR");
   verdict(mentions(d), "", "");
 });
+
+// `arbre_documentaire <testé> <squash>` (ascendance documentaire, skill `fusionner`) : le contrôle 12 vérifie, fichier par
+// fichier, l'arbre testé plus le seul delta documentaire du premier parent du squash. Les squash forgés ici sont ceux
+// qu'un GitHub fautif ou une fusion concurrente rendraient.
+test("arbre_documentaire : l'arbre testé plus la carte du sujet passe ; un écart hors du delta, ou une carte qui n'est pas celle du sujet, sort en 1", () => {
+  const d = depotJouet();
+  d.ecrire(".claude/chaine.json", JSON.stringify({ ascendanceDocumentaire: { chemins: ["docs/**/*.map.md"] } }));
+  d.ecrire("docs/c.map.md", "carte\n");
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  const teste = d.branche("feat/pr", "origin/develop", { "docs/x.md": "x\n" });
+  const sujet = d.branche("sujet/lot", "origin/develop", { "docs/c.map.md": "carte 2\n" });
+  const forger = (fichiers) => {
+    d.git("switch", "-q", "--detach", teste);
+    for (const [f, c] of Object.entries(fichiers)) d.ecrire(f, c);
+    d.git("add", "-A");
+    const arbre = d.git("write-tree");
+    d.git("reset", "-q", "--hard", teste);
+    return d.git("commit-tree", arbre, "-p", sujet, "-m", "squash");
+  };
+  const jouer = (squash) => fonction(d, 'arbre_documentaire "$1" "$2"', teste, squash);
+  let r = jouer(forger({ "docs/c.map.md": "carte 2\n" }));
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.stdout, "docs/c.map.md\n");
+  r = jouer(forger({ "docs/c.map.md": "carte 2\n", "apps/a.ts": "1\n" }));
+  assert.equal(r.status, 1, r.stdout);
+  assert.equal(r.stdout, "apps/a.ts diffère du testé hors du delta documentaire\n");
+  r = jouer(forger({ "docs/c.map.md": "carte forgée\n" }));
+  assert.equal(r.status, 1, r.stdout);
+  assert.equal(r.stdout, "docs/c.map.md : le squash ne porte pas la version du sujet\n");
+  r = jouer(forger({}));
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /docs\/c\.map\.md : le squash ne porte pas la version du sujet/);
+});
+
+test("delta_documentaire : désactivée sans contrat ni clé ; illisible sur une réf absente ; le delta en sortie, sur deux lignes", () => {
+  const d = depotJouet();
+  d.git("fetch", "-q", "origin");
+  const jouer = (a, b) => fonction(d, 'delta_documentaire "$1" "$2"', a, b);
+  assert.equal(jouer("origin/develop", "origin/develop").stdout, "désactivée\n");
+  d.ecrire(".claude/chaine.json", JSON.stringify({ ascendanceDocumentaire: { chemins: ["docs/"] } }));
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  const teste = d.branche("feat/pr", "origin/develop", { "apps/a.ts": "1\n" });
+  const cible = d.branche("sujet/lot", "origin/develop", { "docs/a b.md": "1\n", "docs/z.md": "2\n" });
+  const r = jouer(teste, cible);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, "documentaire\ndocs/a b.md\ndocs/z.md\n");
+  assert.match(jouer(teste, "origin/absente").stdout, /^illisible : « .* » ou « origin\/absente » introuvable\n$/);
+});

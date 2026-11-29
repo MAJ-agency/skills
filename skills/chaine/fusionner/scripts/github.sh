@@ -147,7 +147,8 @@ index_generes_regex() {
 # Règle d'ascendance (skill `fusionner`, « La règle d'ascendance ») : `<testé>` a-t-il été testé sur l'état de `<cible>` ?
 # Une seule fonction pour passer.sh (vers develop) et sujet.sh (vers un sujet) : deux copies de la règle avaient
 # divergé, et des PR en retard sur leur cible sont entrées sans que leur combinaison avec elle soit jamais testée
-# (`fedora`, 2026-11-18). Aucune exception pour la documentation : une PR en retard est mise à jour et retestée.
+# (`fedora`, 2026-11-18). Aucune exception pour la documentation : une PR en retard est mise à jour et retestée (une
+# sous-PR exceptée, sous l'ascendance documentaire qu'un projet règle : `delta_documentaire`, ci-dessous).
 # Ligne 1, le verdict :
 #   à-jour         <cible> est ancêtre de <testé> : la fusion porte l'arbre testé ;
 #   retard         sinon, et `git merge-tree --write-tree` (git ≥ 2.38) fusionne sans conflit ;
@@ -187,6 +188,120 @@ ascendance() {
   hors=$(grep -Ev "$regex" <<<"$fichiers" || true)
   if [ -z "$hors" ]; then echo conflit-index; else echo conflit; fi
   printf '%s\n' "$fichiers"
+}
+
+# Ascendance documentaire (skill `fusionner`, « Ascendance documentaire ») : un réglage du projet, désactivé par défaut,
+# la clé facultative `ascendanceDocumentaire` de `.claude/chaine.json`, lue sur origin/develop seulement (une PR ne s'accorde
+# pas elle-même la dispense, et un sujet ne la change pas pour ses sous-PR). Sa forme : un objet, `chemins` (motifs de
+# `cheminsSensibles` : `**/` des dossiers facultatifs, `**` tout, `*` un segment, `/` final un dossier ; sans casse),
+# `exclus` (mêmes motifs, retirés des chemins), `commande` (une commande du projet, jouée à la racine du worktree du
+# capitaine, la liste du delta sur l'entrée standard, un chemin par ligne, et `ASCENDANCE_BASE`, `ASCENDANCE_CIBLE`,
+# `ASCENDANCE_TESTE` en variables : 0 documentaire, 1 non, autre illisible) ; au moins `chemins` ou `commande`, les deux
+# s'ajoutent (un fichier doit passer l'un et l'autre). Aucune autre clé.
+# `delta_documentaire <testé> <cible>` : ce que <cible> apporte depuis son unique base de fusion avec <testé> n'est-il
+# que de la documentation ? Ligne 1, le verdict :
+#   désactivée            contrat ou clé absents ;
+#   documentaire          puis chaque fichier du delta, un par ligne ;
+#   non : <motif>         le delta porte autre chose (un fichier hors des chemins, refusé par la commande, un index
+#                         généré de develop ou de la cible, un chemin sensible de l'un ou de l'autre, le contrat ou la
+#                         liste des index, un fichier qui n'est pas ordinaire, ou un fichier que <testé> touche aussi),
+#                         ou plusieurs bases de fusion ;
+#   illisible : <motif>   réglage mal formé, contrat ou liste illisibles, git ou commande en échec.
+# Sortie toujours 0 : seul `documentaire` dispense d'une mise à jour ; tout le reste garde la règle d'ascendance.
+delta_documentaire() {
+  local teste=${1:-} cible=${2:-} contrat reglage motif bases base brut pr contrats listes commande rc erreur verdict
+  contrat=$(git show origin/develop:.claude/chaine.json 2>/dev/null) || { echo désactivée; return 0; }
+  reglage=$(jq -c 'if type == "object" and has("ascendanceDocumentaire") then .ascendanceDocumentaire else "∅" end' <<<"$contrat" 2>/dev/null) ||
+    { echo "illisible : .claude/chaine.json d'origin/develop n'est pas du JSON"; return 0; }
+  [ "$reglage" != '"∅"' ] || { echo désactivée; return 0; }
+  motif=$(jq -r 'def motifs(f): (f | type) == "array" and (f | all(type == "string" and . != "" and (explode | all(. >= 32 and . != 127))));
+    if type != "object" then "ascendanceDocumentaire n'"'"'est pas un objet"
+    elif (keys - ["chemins", "exclus", "commande"]) != [] then "clé inconnue : " + ((keys - ["chemins", "exclus", "commande"]) | join(", "))
+    elif has("chemins") and ((motifs(.chemins) | not) or (.chemins | length) == 0) then "chemins : une liste non vide de motifs textuels"
+    elif has("exclus") and (motifs(.exclus) | not) then "exclus : une liste de motifs textuels"
+    elif has("commande") and ((.commande | type) != "string" or .commande == "") then "commande : une chaîne non vide"
+    elif (has("chemins") or has("commande")) | not then "ni chemins ni commande"
+    else "" end' <<<"$reglage")
+  [ -z "$motif" ] || { echo "illisible : $motif"; return 0; }
+  git rev-parse -q --verify "$teste^{commit}" >/dev/null 2>&1 && git rev-parse -q --verify "$cible^{commit}" >/dev/null 2>&1 ||
+    { echo "illisible : « $teste » ou « $cible » introuvable"; return 0; }
+  bases=$(git merge-base --all "$teste" "$cible" 2>/dev/null) || { echo "illisible : git merge-base en échec"; return 0; }
+  [ "$(wc -l <<<"$bases")" = 1 ] && [ -n "$bases" ] || { echo "non : plusieurs bases de fusion"; return 0; }
+  base=$bases
+  # Le delta, en `--raw -z` : modes et chemins, sans détection des renommages (une suppression ne se cache pas).
+  brut=$(git diff --raw -z --no-renames --no-abbrev "$base" "$cible" | jq -Rsc 'split("\u0000") | .[:-1]') ||
+    { echo "illisible : git diff du delta en échec"; return 0; }
+  pr=$(git diff --name-only -z --no-renames "$base" "$teste" | jq -Rsc 'split("\u0000") | map(select(. != ""))') ||
+    { echo "illisible : git diff de la sous-PR en échec"; return 0; }
+  # Contrats et listes d'index : de develop et de la cible ; absents, vides ; présents et illisibles, illisible.
+  json_sur_ref() { if git cat-file -e "$1:$2" 2>/dev/null; then git show "$1:$2" | jq -c . 2>/dev/null; else echo '{}'; fi; }
+  contrats=$(jq -sc . <(json_sur_ref origin/develop .claude/chaine.json) <(json_sur_ref "$cible" .claude/chaine.json)) &&
+    [ "$(jq length <<<"$contrats")" = 2 ] || { echo "illisible : .claude/chaine.json de la cible illisible"; return 0; }
+  listes=$(jq -sc . <(json_sur_ref origin/develop scripts/docs/index-generes.json) <(json_sur_ref "$cible" scripts/docs/index-generes.json)) &&
+    [ "$(jq length <<<"$listes")" = 2 ] || { echo "illisible : liste des index générés illisible"; return 0; }
+  verdict=$(jq -nr --argjson brut "$brut" --argjson pr "$pr" --argjson reglage "$reglage" --argjson contrats "$contrats" --argjson listes "$listes" '
+    # `regexDuMotif` du gate `tickets` (chemins-sensibles.mjs) : la syntaxe de `cheminsSensibles`.
+    def regex_du_motif: (if endswith("/") then . + "**" else . end)
+      | [scan("\\*\\*/|\\*\\*|\\*|[.+?^${}()|\\[\\]\\\\]|[^*.+?^${}()|\\[\\]\\\\]+")]
+      | map(if . == "**/" then "(?:.*/)?" elif . == "**" then ".*" elif . == "*" then "[^/]*"
+            elif test("^[.+?^${}()|\\[\\]\\\\]$") then "\\" + . else . end)
+      | "^" + join("") + "$";
+    def touche($motifs): . as $f | any($motifs[]; . as $m | $f | test($m | regex_du_motif; "ip"));
+    def index_regex: gsub("\\."; "\\.") | gsub("\\*"; "[^/]+") | "^" + . + "$";
+    def chemins_index: [$listes[] | (.index // [])[]? | if type == "string" then . elif type == "object" then (.chemin // empty) else empty end | select(type == "string")];
+    ([range(0; $brut | length; 2) as $i | { meta: $brut[$i], chemin: $brut[$i + 1] }]) as $delta
+    | [$contrats[] | (.cheminsSensibles // [])[]? | select(type == "string" and . != "")] as $sensibles
+    | chemins_index as $index
+    | ($reglage.exclus // []) as $exclus
+    | if ($delta | length) == 0 then "non : la cible n'"'"'apporte rien"
+      else [$delta[] | .chemin as $f | (.meta | ltrimstr(":") | split(" ")) as $m
+        | if ($f | test("\n")) then "\($f | @json) : chemin à saut de ligne"
+          elif ([$m[0], $m[1]] | all(. == "100644" or . == "000000")) | not then "\($f) n'"'"'est pas un fichier ordinaire"
+          elif $f == ".claude/chaine.json" or $f == "scripts/docs/index-generes.json" then "\($f) gouverne la chaîne"
+          elif any($index[]; . as $i | $f | test($i | index_regex)) then "\($f) est un index généré"
+          elif $f | touche($sensibles) then "\($f) est un chemin sensible"
+          elif ($pr | index([$f])) != null then "\($f) est touché aussi par la sous-PR"
+          elif ($reglage | has("chemins")) and (($f | touche($reglage.chemins) | not) or ($f | touche($exclus))) then "\($f) n'"'"'est pas un chemin documentaire"
+          else empty end] as $refus
+        | if ($refus | length) > 0 then "non : " + ($refus | join(" ; "))
+          else "documentaire\n" + ([$delta[].chemin] | join("\n")) end
+      end') || { echo "illisible : classement du delta en échec"; return 0; }
+  if [ "${verdict%%$'\n'*}" = documentaire ] && commande=$(jq -r '.commande // ""' <<<"$reglage") && [ -n "$commande" ]; then
+    erreur=$(mktemp)
+    (cd "$(git rev-parse --show-toplevel)" && ASCENDANCE_BASE=$base ASCENDANCE_CIBLE=$(git rev-parse "$cible") ASCENDANCE_TESTE=$(git rev-parse "$teste") \
+      bash -c "$commande" <<<"$(sed -n '2,$p' <<<"$verdict")" >/dev/null 2>"$erreur") && rc=0 || rc=$?
+    motif=$({ grep . "$erreur" || true; } | tail -n 1 | masquer_url)
+    rm -f "$erreur"
+    case $rc in
+      0) ;;
+      1) echo "non : la commande du projet refuse le delta${motif:+ ($motif)}"; return 0 ;;
+      *) echo "illisible : la commande du projet sort en $rc${motif:+ ($motif)}"; return 0 ;;
+    esac
+  fi
+  printf '%s\n' "$verdict"
+}
+
+# Contrôle 12 en ascendance documentaire : `arbre_documentaire <testé> <squash>`, sortie 0 si l'arbre du squash est
+# l'arbre testé plus le seul delta documentaire du sujet où il est entré (son premier parent, la cible telle que GitHub
+# l'a prise) : ce delta est encore `documentaire` (`delta_documentaire`, commande comprise), chaque fichier qui diffère
+# entre le testé et le squash en est, et chaque fichier du delta porte au squash le blob et le mode de la cible, vérifiés
+# un à un. Sinon 1, le motif sur la sortie standard.
+arbre_documentaire() {
+  local teste=$1 squash=$2 parent verdict delta ecart f
+  parent=$(git rev-parse -q --verify "$squash^1^{commit}" 2>/dev/null) || { echo "premier parent du squash introuvable"; return 1; }
+  verdict=$(delta_documentaire "$teste" "$parent")
+  [ "${verdict%%$'\n'*}" = documentaire ] || { echo "delta du sujet pris par GitHub : ${verdict%%$'\n'*}"; return 1; }
+  delta=$(sed -n '2,$p' <<<"$verdict")
+  ecart=$(git -c core.quotePath=false diff --no-renames --name-only "$teste" "$squash") || { echo "diff du testé au squash illisible"; return 1; }
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    grep -qxF -- "$f" <<<"$delta" || { echo "$f diffère du testé hors du delta documentaire"; return 1; }
+  done <<<"$ecart"
+  while IFS= read -r f; do
+    [ "$(GIT_LITERAL_PATHSPECS=1 git ls-tree "$squash" -- "$f")" = "$(GIT_LITERAL_PATHSPECS=1 git ls-tree "$parent" -- "$f")" ] ||
+      { echo "$f : le squash ne porte pas la version du sujet"; return 1; }
+  done <<<"$delta"
+  printf '%s\n' "$delta"
 }
 
 # Fusion sans effet (skill `fusionner`, « Fusion sans effet ») : un hook du projet garde un fichier (une migration
