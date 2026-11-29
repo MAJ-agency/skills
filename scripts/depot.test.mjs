@@ -625,6 +625,8 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
     "L'ordre est le dernier commentaire `à-fusionner au sommet <sha>` qui suit ton dernier renvoi",
     "Trois de tes renvois ou plus sur la PR : elle est au plafond, tu ne la fusionnes pas",
     "Si P n'est pas le `head.sha` que tu viens de lire",
+    "l'ordre est mal formé : tu renvoies avec le commentaire `à-fusionner retiré par le capitaine : ordre mal formé : le commentaire d'ordre doit être la seule ligne « à-fusionner au sommet <sha> », sha complet (pied de page automatique toléré), sans autre texte ; écrire tout compte rendu dans un commentaire séparé, puis reposer l'ordre et le label`, label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois.",
+    "Un renvoi « ordre mal formé » (son corps commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : `) ne compte pas parmi ces trois ; cinq de ces renvois ou plus sur la PR : tu ne la fusionnes pas, tu la signales au produit une seule fois dans ton compte rendu et tu n'y touches plus.",
     "`author_association` est `OWNER`, `MEMBER` ou `COLLABORATOR` et dont `updated_at` est égal à `created_at`",
     "`get_check_runs`, toutes pages lues",
     "seuls comptent les statuts de la liste `statuses` : une liste vide n'est pas un contrôle en cours",
@@ -657,6 +659,7 @@ const FORME_ORDRE = "`à-fusionner au sommet <sha>`";
 const formesDuCapitaine = (procedure) => ({
   ordre: procedure.match(/`(à-fusionner au sommet) <sha>`/)?.[1],
   renvoi: procedure.match(/commence exactement par `(à-fusionner retiré par le capitaine : )`/)?.[1],
+  malForme: procedure.match(/commence exactement par `(à-fusionner retiré par le capitaine : ordre mal formé : )`/)?.[1],
   longueur: Number(procedure.match(/le sha complet \((\d+) caractères hexadécimaux/)?.[1]),
   associations: procedure.match(/`author_association` est ((?:`[A-Z_]+`(?:, | ou )?)+)/)?.[1].match(/[A-Z_]+/g) ?? [],
   pied: procedure.match(/suivie du pied de page [^:]*: une ligne vide, `---`, puis `([^`]+)`, rien d'autre/)?.[1],
@@ -666,6 +669,7 @@ const formesLues = () => {
   const formes = formesDuCapitaine(PROCEDURE_SANS_CHAINE());
   assert.equal(formes.ordre, "à-fusionner au sommet", "lancement.md : la forme `à-fusionner au sommet <sha>` est introuvable dans la procédure");
   assert.ok(formes.renvoi, "lancement.md : la forme des renvois (« commence exactement par `à-fusionner retiré par le capitaine : ` ») est introuvable");
+  assert.ok(formes.malForme, "lancement.md : le début du renvoi « ordre mal formé » (« commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : ` ») est introuvable");
   assert.ok(formes.longueur > 0, "lancement.md : la longueur du sha complet est introuvable dans la procédure");
   assert.ok(formes.associations.length > 0, "lancement.md : les `author_association` admises sont introuvables dans la procédure");
   assert.ok(formes.pied, "lancement.md : la forme (b) de l'ordre, la ligne suivie du pied de page des sessions cloud, est introuvable dans la procédure");
@@ -677,11 +681,13 @@ const formesLues = () => {
 // L'ordre, forme (a) ou (b) : la ligne seule, ou la ligne et le pied de page lu dans la procédure, sans autre variante
 // que les fins de ligne `\r\n` du pied, si la procédure les admet.
 const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const lireFil = ({ ordre, renvoi, longueur, associations, pied, crlf }, fil) => {
+const lireFil = ({ ordre, renvoi, malForme, longueur, associations, pied, crlf }, fil) => {
   const fin = crlf ? "\\r?\\n" : "\\n";
   const motif = new RegExp(`^${ordre} ([0-9a-f]{${longueur}})(?:${fin}${fin}---${fin}${echapper(pied ?? "")})?$`);
   let sha = null;
   let renvois = 0;
+  let renvoisMalFormes = 0;
+  let ordreMalForme = false;
   let renvoiEdite = false;
   for (const c of fil) {
     if (!associations.includes(c.author_association)) continue;
@@ -690,18 +696,29 @@ const lireFil = ({ ordre, renvoi, longueur, associations, pied, crlf }, fil) => 
       if (t.startsWith(renvoi)) renvoiEdite = true;
       continue;
     }
-    if (t.startsWith(renvoi)) {
+    if (t.startsWith(malForme)) {
+      renvoisMalFormes += 1;
+      sha = null;
+      ordreMalForme = false;
+    } else if (t.startsWith(renvoi)) {
       renvois += 1;
       sha = null;
-    } else sha = t.match(motif)?.[1] ?? sha;
+      ordreMalForme = false;
+    } else if (t.includes(`${ordre} `)) {
+      // le dernier commentaire qui contient la chaîne décide : un ordre exact, ou un ordre mal formé
+      sha = t.match(motif)?.[1] ?? null;
+      ordreMalForme = sha === null;
+    }
   }
-  return { sha, renvois, renvoiEdite };
+  return { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite };
 };
 // Ticket 20 : une tête qui n'est pas l'ordre est renvoyée, sans exception (le banc du bloc de texte, en fin de fichier, le tient).
 const decider = (formes, fil, tete) => {
-  const { sha, renvois, renvoiEdite } = lireFil(formes, fil);
+  const { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite } = lireFil(formes, fil);
   if (renvoiEdite) return "renvoi-edite";
   if (renvois >= 3) return "plafond";
+  if (renvoisMalFormes >= 5) return "mal-forme-au-produit";
+  if (ordreMalForme) return "ordre-mal-forme";
   if (sha === null) return "sommet-bouge";
   if (sha === tete) return "fusion";
   return "sommet-bouge";
@@ -738,13 +755,14 @@ test("le commentaire au sommet : le dernier de la forme fait foi, sha complet, d
     `> à-fusionner au sommet ${A}`,
     `\`à-fusionner au sommet ${A}\``,
     `à-fusionner au sommet \`${A}\``,
-    `à-fusionner  au sommet ${A}`,
-    `À-fusionner au sommet ${A}`,
-    `a-fusionner au sommet ${A}`,
     `à-fusionner au sommet ${A}\nsuite`,
     `à-fusionner au sommet ${A}0`,
   ])
-    assert.equal(decider(formes, [dit(voisin)], A), "sommet-bouge", `forme voisine prise pour un ordre : ${JSON.stringify(voisin)}`);
+    assert.equal(decider(formes, [dit(voisin)], A), "ordre-mal-forme", `forme voisine qui contient la chaîne : ordre mal formé, jamais un ordre : ${JSON.stringify(voisin)}`);
+  for (const voisin of [`à-fusionner  au sommet ${A}`, `À-fusionner au sommet ${A}`, `a-fusionner au sommet ${A}`])
+    assert.equal(decider(formes, [dit(voisin)], A), "sommet-bouge", `forme voisine sans la chaîne : aucun ordre : ${JSON.stringify(voisin)}`);
+  assert.equal(decider(formes, [ordre(A), dit(`à-fusionner au sommet ${A}\nsuite`)], A), "ordre-mal-forme", "un ordre exact puis un ordre mal formé : le dernier décide");
+  assert.equal(decider(formes, [dit(`à-fusionner au sommet ${A}\nsuite`), ordre(A)], A), "fusion", "un ordre mal formé puis un ordre exact : le dernier décide");
 });
 
 test("le plafond : les renvois du capitaine se comptent dans le fil, un renvoi délie l'ordre qui le précède", () => {
@@ -764,7 +782,20 @@ test("le plafond : les renvois du capitaine se comptent dans le fil, un renvoi d
     "fusion",
     "une forme voisine de renvoi ne compte pas",
   );
+  const malForme = renvoi("ordre mal formé : le commentaire d'ordre doit être la seule ligne");
+  const mal175 = dit(`à-fusionner au sommet ${A}\n\nrelu : compte rendu`);
+  assert.equal(decider(formes, [renvoi("a"), renvoi("b"), malForme, malForme, ordre(A)], A), "fusion", "deux renvois comptés seulement : sous le plafond");
+  assert.equal(decider(formes, [malForme, malForme, malForme, malForme, malForme, ordre(A)], A), "mal-forme-au-produit", "cinq renvois « ordre mal formé » : au produit");
+  assert.equal(decider(formes, [malForme, malForme, malForme, malForme, ordre(A)], A), "fusion", "quatre renvois « ordre mal formé » : hors du plafond");
+  assert.equal(decider(formes, [ordre(A), malForme], A), "sommet-bouge", "un renvoi « ordre mal formé » délie l'ordre qui le précède");
+  assert.equal(decider(formes, [renvoi("conflit"), mal175, malForme, mal175, malForme, ordre(A)], A), "fusion", "la suite de la #175 rejouée : fusion, et non plafond");
   assert.equal(lireFil(formes, [ordre(A), ordre(B)]).renvois, 0, "l'ordre réécrit par le capitaine après une mise à jour n'est pas un renvoi");
+});
+
+test("le cas de la #175 : un ordre suivi d'un paragraphe est un ordre mal formé, renvoyé hors du plafond", () => {
+  const formes = formesLues();
+  const pied = "\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_";
+  assert.equal(decider(formes, [dit(`à-fusionner au sommet ${A}\n\nCompte rendu : tout est livré.${pied}`)], A), "ordre-mal-forme");
 });
 
 test("le capitaine d'un dépôt sans la chaîne n'a ni `gh` ni timeline, et le commentaire au sommet n'est le geste que du dépôt sans la chaîne", () => {
@@ -785,6 +816,10 @@ test("le capitaine d'un dépôt sans la chaîne n'a ni `gh` ni timeline, et le c
   const commentaire = ticket.indexOf(FORME_ORDRE);
   const label = ticket.indexOf("puis poser `à-fusionner`", commentaire);
   assert.ok(commentaire >= 0 && label > commentaire, "lancement.md : le prompt d'une session de ticket ne fait pas écrire le commentaire au sommet, puis poser le label");
+  assert.ok(
+    ticket.includes("Le commentaire d'ordre ne porte que la ligne d'ordre (le pied de page automatique d'une session cloud est toléré) ; tout compte rendu va dans un commentaire séparé, écrit avant l'ordre."),
+    "lancement.md : le prompt d'une session de ticket ne dit pas que l'ordre ne porte que sa ligne, le compte rendu allant dans un commentaire séparé, écrit avant",
+  );
   assert.ok(ticket.includes("puis poser `à-fusionner` ; avec `Label: contre-revue`, ni l'un ni l'autre."), "lancement.md : le prompt d'une session de ticket ne dit plus qu'avec `Label: contre-revue` la session ne pose ni le commentaire ni le label");
 });
 
@@ -827,11 +862,11 @@ test("le pied de page des sessions cloud : l'ordre qui le porte vaut, un pied al
     `> ${L}${PIED}`,
     `${L}\nà-fusionner au sommet ${B}${PIED}`,
     `relu, puis :\n${L}${PIED}`,
-    `${A.slice(0, 7)}${PIED}`,
     `à-fusionner au sommet ${A.slice(0, 7)}${PIED}`,
-    PIED.trim(),
   ])
-    assert.equal(decider(formes, [dit(altere)], A), "sommet-bouge", `pied de page altéré pris pour un ordre : ${JSON.stringify(altere)}`);
+    assert.equal(decider(formes, [dit(altere)], A), "ordre-mal-forme", `pied de page altéré : ordre mal formé, jamais un ordre : ${JSON.stringify(altere)}`);
+  for (const sansChaine of [`${A.slice(0, 7)}${PIED}`, PIED.trim()])
+    assert.equal(decider(formes, [dit(sansChaine)], A), "sommet-bouge", `ni la chaîne ni un ordre : ${JSON.stringify(sansChaine)}`);
   const renvoi = (motif) => dit(`${formes.renvoi}${motif}${PIED}`);
   assert.equal(decider(formes, [dit(`${L}${PIED}`), renvoi("conflit")], A), "sommet-bouge", "un renvoi qui porte le pied de page délie l'ordre");
   assert.equal(decider(formes, [renvoi("a"), renvoi("b"), renvoi("c"), dit(`${L}${PIED}`)], A), "plafond", "trois renvois qui portent le pied de page : au produit");
