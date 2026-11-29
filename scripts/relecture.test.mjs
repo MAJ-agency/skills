@@ -2444,13 +2444,18 @@ test("A-223, une PR de mise à jour sans conflit ni retouche (liste vide) : `dis
 
 test("la session de relecture ne finit pas son tour sur le compte rendu de `/security-review` : la phrase est dans la puce `C4`, dans la puce « Sortie 0 » de gestes.md, et « Ne jamais » l'interdit", () => {
   const PHRASE = "**Le compte rendu de `/security-review` n'est pas la fin du tour : la session joue aussitôt la seconde ligne (`revenir`), puis le tri (étape 7) et le verdict (étape 8), dans le même tour, sans s'arrêter ni attendre.**";
-  const puce = (texte, debut) => {
+  const puce = (brut, debut) => {
+    const texte = brut.replace(/\r\n/g, "\n");
     const i = texte.indexOf(debut);
     assert.ok(i >= 0, `${debut} : la puce`);
     const suiteTexte = texte.slice(i + 1);
     const fin = suiteTexte.search(/^- /m);
     return plat(fin === -1 ? suiteTexte : suiteTexte.slice(0, fin));
   };
+  // Entrées piégées du découpage (S19) : CRLF, dernière puce sans fin de ligne, puce voisine qui ne doit pas être lue.
+  assert.equal(puce("- **A** un\r\n  deux\r\n- **B** trois", "- **A**"), " **A** un deux ");
+  assert.equal(puce("- **A** un\n- **B** trois", "- **B**"), " **B** trois");
+  assert.equal(puce("- **A** un\n-- **Autre** deux\n- **B** trois", "- **A**"), " **A** un -- **Autre** deux ");
   const skill = lire(`${SKILL}/SKILL.md`);
   const etape5 = skill.split(/^## /m).find((s) => s.startsWith("Étape 5 "));
   assert.ok(etape5, "SKILL.md : la section « Étape 5 »");
