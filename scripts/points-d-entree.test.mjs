@@ -4,7 +4,7 @@
 // faire : un contrôle qui ne tourne pas passe pour vert.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -28,16 +28,22 @@ const SCRIPTS = [
   { nom: "double-relecture", fichier: "skills/chaine/fusionner/scripts/double-relecture.mjs", args: [], statut: 21, sortie: /^illisible\n$/m },
   { nom: "demande", fichier: "skills/chaine/fusionner/scripts/demande.mjs", args: [], statut: 2, sortie: /usage : node demande\.mjs/ },
   { nom: "relecteur", fichier: "skills/chaine/relecteur/scripts/relecteur.mjs", args: [], statut: 2, sortie: /relecteur : usage : relecteur\.mjs passe/ },
+  // La couche 2 du banc du dépôt public (ticket 125) : `env` vide son secret, que `SANS_GIT` recopierait de
+  // l'environnement du banc ; sans secret, elle sort en 2 avec son message.
+  { nom: "depot-public-mots", fichier: "scripts/depot-public-mots.mjs", args: [], env: { DEPOT_PUBLIC_MOTS: "" }, statut: 2, sortie: /^le secret DEPOT_PUBLIC_MOTS manque ou est vide/m },
   { nom: "chemins-sensibles", fichier: "skills/chaine/revue-adversariale/scripts/chemins-sensibles.mjs", args: ["--garde"], statut: 2, sortie: /^usage : chemins-sensibles\.mjs --garde --base/ },
 ];
 
 const tmp = mkdtempSync(join(tmpdir(), "entree-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
-// Un dépôt git vide : c'est le dossier de travail de chaque essai.
+// Un dépôt git, dont l'index ne liste qu'un fichier jouet : c'est le dossier de travail de chaque essai. Le
+// fichier porte le mot fictif `ZZQX` : si la couche 2 lisait un secret qui le liste, elle sortirait en 1, pas en 2.
 const depot = join(tmp, "depot");
 mkdirSync(depot);
 spawnSync("git", ["init", "-q", depot], { env: SANS_GIT });
+writeFileSync(join(depot, "jouet.md"), "ZZQX\n");
+spawnSync("git", ["add", "jouet.md"], { cwd: depot, env: SANS_GIT });
 
 /**
  * Le chemin par lequel on lance `script`, pour chacun des six accès. Le script est posé comme chez un projet :
@@ -71,7 +77,7 @@ for (const script of SCRIPTS) {
     test(`${script.nom} agit quand on le lance : ${nom}`, () => {
       const r = spawnSync(process.execPath, [...options, chemin, ...script.args], {
         cwd: depot,
-        env: { ...SANS_GIT, CLAUDE_PROJECT_DIR: depot, CLAUDE_ENV_FILE: "", ...env },
+        env: { ...SANS_GIT, CLAUDE_PROJECT_DIR: depot, CLAUDE_ENV_FILE: "", ...(script.env ?? {}), ...env },
         input: script.entree ?? "",
         encoding: "utf8",
         timeout: 60_000,
