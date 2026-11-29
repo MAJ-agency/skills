@@ -1,0 +1,15 @@
+# pnpm check du jouet posé en chaîne seule, patch retouché appliqué (plugin 8.3.1, sha256 00365efa…), après son premier commit
+ 10:14:01 up  1:29,  0 user,  load average: 1.06, 3.23, 6.18
+▶ build  (turbo run build)
+▶ lint  (eslint .)
+▶ check:tickets  (pnpm check:tickets)
+▶ check:contexte  (pnpm check:contexte)
+▶ check:settings  (pnpm check:settings)
+▶ typecheck  (turbo run typecheck)
+▶ test  (turbo run test)
+▶ check:cycles  (turbo run check:cycles)
+▶ check:gates  (turbo run check:gates)
+✔ check — 9 étapes vertes en 571 s.
+sortie 0
+10:23:32
+ 10:23:32 up  1:39,  0 user,  load average: 1.16, 2.14, 4.38

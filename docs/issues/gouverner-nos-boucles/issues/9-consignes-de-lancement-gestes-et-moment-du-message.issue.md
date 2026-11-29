@@ -1,6 +1,6 @@
 # Les consignes de lancement disent des gestes, et la fille écrit dès sa PR livrée
 
-Status: ready-for-agent
+Status: Fait — PR 66 (`0a39329`, plugin 5.0.1)
 Type: task
 Modèle: sonnet
 Fichiers chauds: `skills/chaine/architecte/references/lancement.md`, `skills/chaine/chantier/SKILL.md`, `skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md`, `.claude-plugin/plugin.json`

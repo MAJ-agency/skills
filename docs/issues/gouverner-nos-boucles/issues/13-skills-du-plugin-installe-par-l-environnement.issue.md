@@ -1,6 +1,6 @@
 # Les skills de la chaîne viennent du plugin installé par l'environnement
 
-Status: ready-for-agent
+Status: Fait — PR 70 (`cf83baf`, plugin 5.0.2)
 Type: feature
 Modèle: sonnet
 Blocked by: 12

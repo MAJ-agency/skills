@@ -1,6 +1,6 @@
 # Une session lancée par une autre part en mode « auto », et les outils de session sont autorisés d'avance
 
-Status: ready-for-agent
+Status: Fait — PR 67 (`1446a13`, plugin 5.0.2)
 Type: task
 Modèle: sonnet
 Fichiers chauds: `skills/chaine/architecte/references/lancement.md`, `skills/chaine/chantier/SKILL.md`, `.claude/settings.json`, `skills/monorepo/socle-monorepo/references/racine/.claude/settings.json`, `.claude-plugin/plugin.json`
