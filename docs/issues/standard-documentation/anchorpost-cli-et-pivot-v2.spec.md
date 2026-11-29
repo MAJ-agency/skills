@@ -22,7 +22,7 @@ Le paquet est hors ligne (`ARC-13`) : il lit et écrit dans le dépôt, ne parle
 | domaines    | `docs/methode/nomenclature.md`, tableau « Registre des trigrammes » | colonnes Trigramme, Sujet (le nom affiché)                                              |
 | preuves     | tous les fichiers de tests du dépôt                              | étiquettes `[RULE_<CTX>_<TRI>-<n>]` dans les titres de `it`, `test`, `describe`            |
 
-Un contexte dont les sources ne sont pas à la place conventionnelle déclare dans le manifeste (`contexts[].rules`, `.features`, `.requests`). **Un contexte n'a qu'une forme** : un dossier de fichiers par règle. La forme `rules.json` n'est lue que par `migrate`.
+Un contexte dont les sources ne sont pas à la place conventionnelle le déclare dans le manifeste (`contexts[].rules`, `.features`, `.requests`). **Un contexte n'a qu'une forme** : un dossier de fichiers par règle. La forme `rules.json` n'est lue que par `migrate`.
 
 Le dossier de contexte `all/` existe toujours. Le contexte s'écrit en minuscules dans les dossiers et le manifeste (`nord`), en majuscules dans les identifiants (`NORD`) ; la CLI fait la correspondance.
 

@@ -77,7 +77,7 @@ Base : `origin/main` à `5ccead9` (plugin **7.10.0**, **597 tests**). Les lignes
 
 ### Remèdes écartés
 
-- **Garder la nomination et ajouter « sous réserve que le contrôle l'accepte »** : une procédure qui dépend d'une humeur du classifieur. Le label existe déjà et la file lit.
+- **Garder la nomination et ajouter « sous réserve que le contrôle l'accepte »** : une procédure qui dépend d'une humeur du classifieur. Le label existe déjà et la file le lit.
 - **Faire confirmer la fusion par le produit à chaque PR nommée** : une autorisation, que le produit a demandé de ne plus recevoir (`chaine-de-production.md` § 2, « Une autorisation n'est pas une question »).
 
 ## À faire, dans l'ordre

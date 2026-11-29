@@ -61,7 +61,7 @@ Décisions du produit, prises le 2026-11-17 au lancement de la suite du chantier
   - **entrée invalide** (`invalid`) : « la donnée est mal formée ou incomplète, l'application ne peut pas répondre et la rejette » ;
   - **refus** (`refusal`) : « la donnée est correcte, c'est la règle qui interdit ».
     La définition du cas normal est celle que le standard emploie déjà ; les trois autres sont celles du produit. Elles entrent dans `RULE_ALL_ANC-26` (candidate) et dans `GLOSSARY.md`. Pour départager deux genres : un cas limite reçoit une réponse correcte ; une entrée invalide n'en reçoit pas, parce que la donnée ne se lit pas ; un refus en reçoit une, et c'est « non ».
-- `P-32` (même carte) — **Pour une règle moyenne ou haute, tous les cas limites, toutes les entrées invalides et tous les refus ont leur test.** Cela **confirme `RULE_ALL_ANC-28`** telle qu'elle est écrite (« ses cas attendus disent le cas normal, les cas limites, les entrées invalides et les refus, et chacun a une preuve ») et la grille du § 2, sans rien y changer. « Tous » se lit comme la règle lit : tous les cas attendus que la règle déclare. Ce qui garantit qu'aucun cas n'est oublié reste, pour une règle haute, la réponse à chacune des dix familles ; pour une règle moyenne, rien de plus qu'aujourd'hui (la revue de ticket, critère `T3`, § 8). La règle basse n'est pas touchée.
+- `P-32` (même carte) — **Pour une règle moyenne ou haute, tous les cas limites, toutes les entrées invalides et tous les refus ont leur test.** Cela **confirme `RULE_ALL_ANC-28`** telle qu'elle est écrite (« ses cas attendus disent le cas normal, les cas limites, les entrées invalides et les refus, et chacun a une preuve ») et la grille du § 2, sans rien y changer. « Tous » se lit comme la règle le lit : tous les cas attendus que la règle déclare. Ce qui garantit qu'aucun cas n'est oublié reste, pour une règle haute, la réponse à chacune des dix familles ; pour une règle moyenne, rien de plus qu'aujourd'hui (la revue de ticket, critère `T3`, § 8). La règle basse n'est pas touchée.
 
 **Qui fixe la criticité** : tranché le même jour par `P-36`, voir l'amendement (2) ci-dessous.
 
@@ -157,7 +157,7 @@ Les cas, repris du texte validé le 2026-11-13 (`RULE_ALL_ANC-24` : la criticit�
 5. Une règle sans criticité propre, et dont aucune feature qui la déclare n'a de criticité fixée — qu'elle ait des features ou non —, est « à classer » (`P-29`) : l'index n'écrit pas de criticité.
 6. Chaque criticité écrite dans l'index dit qui l'a fixée, `agent` ou une personne, et sa raison (`P-36`). Pour une origine `feature`, c'est `agent` si chaque feature qui donne le niveau l'a reçu d'un agent, sinon la première personne, dans l'ordre des features.
 
-L'index dit, pour chaque règle classée, le niveau, son origine (`declared` ou `feature`) et, pour `feature`, les features qui donnent ce niveau. `declared` reprend le mot de l'origine d'un module (`EpicOrigin` : la règle dit elle-même) et `feature` aussi (une feature qui la déclare en `Règles:`) : un lecteur de l'index lit les deux origines de la même façon.
+L'index dit, pour chaque règle classée, le niveau, son origine (`declared` ou `feature`) et, pour `feature`, les features qui donnent ce niveau. `declared` reprend le mot de l'origine d'un module (`EpicOrigin` : la règle le dit elle-même) et `feature` aussi (une feature qui la déclare en `Règles:`) : un lecteur de l'index lit les deux origines de la même façon.
 
 Amendement du 2026-11-18 (SPEC_ALL_ANC-5.37) — l'index recopie les deux gestes de l'en-tête :
 

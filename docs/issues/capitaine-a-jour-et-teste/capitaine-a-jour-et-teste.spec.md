@@ -71,7 +71,7 @@ Une PR peut entrer alors que la combinaison « PR + dernier état de la branche 
   - aucun événement depuis 60 minutes alors qu'elle devait travailler.
 
   Ce contrôle s'écrit dans `architecte/SKILL.md` § 5 et `chantier/SKILL.md` § 6. Raison : `send_later` survit au conteneur, une attente active non.
-- `A-12` — **Le premier geste d'une session lancée est de charger `send_message`** (défaut 5), par `ToolSearch` `select:mcp__claude-code-remote__send_message`. Si l'outil est absent, elle dit dans sa première réponse et s'arrête ; son lanceur le voit au relevé de `A-11`. Ce geste s'écrit dans les trois blocs de `lancement.md` et dans le gabarit de `chaine-de-production.md` § 5.
+- `A-12` — **Le premier geste d'une session lancée est de charger `send_message`** (défaut 5), par `ToolSearch` `select:mcp__claude-code-remote__send_message`. Si l'outil est absent, elle le dit dans sa première réponse et s'arrête ; son lanceur le voit au relevé de `A-11`. Ce geste s'écrit dans les trois blocs de `lancement.md` et dans le gabarit de `chaine-de-production.md` § 5.
 - `A-13` — **Le contexte d'une session se lit par `get_session`, jamais dans ce qu'elle annonce** (défaut 6). C'est une phrase dans `chantier/SKILL.md`, à côté de la mesure qui existe déjà.
 - `A-14` — **`ticket-libre.mjs` lit les fichiers des PR ouvertes** (défaut 7), en REST (`pulls/<n>/files`). Une PR ouverte qui ajoute ou modifie le fichier du ticket le rend « OCCUPÉ ». Une branche distante dont la PR est fermée ne compte plus, et le repli par recherche ne retient que les PR ouvertes, sur l'identifiant entier.
 - `A-15` — **Les défauts de la ligne 8, chacun corrigé à la source.**

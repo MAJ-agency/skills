@@ -8,7 +8,7 @@ Fichiers chauds: `.github/workflows/recopier-skills.yml`, `scripts/recopier-skil
 
 ## Le besoin
 
-`P-24`, 2026-11-14 : le dépôt `skills` est public, le script de l'environnement de chaque projet installe plugin dans toute session, et `P-20` tombe. La décision le dit : « le workflow, la commande de copie, le manifeste, le gate `skills-recopies` et le refus d'éditer la copie n'ont plus d'objet ». Les tickets 11 et 12 les ont posés ; ils sont dans `main` à `809d62e`.
+`P-24`, 2026-11-14 : le dépôt `skills` est public, le script de l'environnement de chaque projet installe le plugin dans toute session, et `P-20` tombe. La décision le dit : « le workflow, la commande de copie, le manifeste, le gate `skills-recopies` et le refus d'éditer la copie n'ont plus d'objet ». Les tickets 11 et 12 les ont posés ; ils sont dans `main` à `809d62e`.
 
 Aujourd'hui, un push sur `main` qui touche `.claude-plugin/plugin.json` lance `.github/workflows/recopier-skills.yml`, qui recopierait les skills dans `anchorpost` et le premier projet et y ouvrirait une PR ; le socle pose dans chaque projet un gate `skills-recopies` et un hook qui refuse d'éditer un dossier de `.claude/skills/` nommé par un manifeste. Le `.gitignore` du gabarit, lui, ignore `.claude/skills/` : un skill propre au projet (`P-21`) ne se commite qu'en forçant.
 

@@ -78,7 +78,7 @@ Une branche de travail partie d'`origin/main`. Chaque test est vu rouge avant le
 
 ### 1. Les règles pures (`cov/coverage-diff-regles.test.mjs`)
 
-- « suiteSurBaseCible : un import relatif ou par alias du fichier, de son dossier à index ou de son module voisin cible fichier ; un import de type, d'un autre fichier ou d'un dossier qui a un fichier frère ne le cible pas »
+- « suiteSurBaseCible : un import relatif ou par alias du fichier, de son dossier à index ou de son module voisin cible le fichier ; un import de type, d'un autre fichier ou d'un dossier qui a un fichier frère ne le cible pas »
 - « referenceDuDiff : la fusion recalculée gagne ; base develop inchangée ; develop illisible, la base et la note ; HEAD contient develop et la base non, develop ; sinon la base »
 
 Rouges sur `main` : les deux fonctions n'existent pas.
@@ -133,7 +133,7 @@ Les tests l. 79-151 (fusion recalculée, sous-PR, PR vers develop) ne changent p
 
 | Surface | Preuve |
 | --- | --- |
-| `suiteSurBaseCible` : import relatif, alias, dossier à index, module voisin, import de type | `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff-regles.test.mjs` « suiteSurBaseCible : un import relatif ou par alias du fichier, de son dossier à index ou de son module voisin cible fichier ; un import de type, d'un autre fichier ou d'un dossier qui a un fichier frère ne le cible pas » |
+| `suiteSurBaseCible` : import relatif, alias, dossier à index, module voisin, import de type | `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff-regles.test.mjs` « suiteSurBaseCible : un import relatif ou par alias du fichier, de son dossier à index ou de son module voisin cible le fichier ; un import de type, d'un autre fichier ou d'un dossier qui a un fichier frère ne le cible pas » |
 | `referenceDuDiff` : ordre fusion, develop, base, note | idem, « referenceDuDiff : la fusion recalculée gagne ; base develop inchangée ; develop illisible, la base et la note ; HEAD contient develop et la base non, develop ; sinon la base » |
 | Avertissement sans base, échec sinon, garde `GITHUB_ACTIONS` | `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff.test.mjs` « sans DATABASE_URL, un fichier que seule une suite sur base cible passe en avertissement, sortie 0 », « sans DATABASE_URL, un fichier non couvert qu'aucune suite sur base ne cible échoue, comme avant », « avec DATABASE_URL, le même fichier non couvert échoue, sans avertissement », « sous GitHub Actions sans DATABASE_URL, aucun avertissement : le fichier échoue » |
 | Repli sur `origin/develop` à la réception | idem, « réception de develop dont la fusion a develop pour premier parent : lue contre origin/develop, aucun fichier de develop ne compte », « réception de develop précédée d'une retouche : lue contre origin/develop », « origin/develop illisible : pas de repli, la sortie le dit », « un sujet qui a avancé depuis la fusion : plus de fusion recalculée, repli sur origin/develop, les fichiers de develop ne comptent plus », « la fusion d'essai de GitHub (refs/pull/N/merge) n'est pas une mise à jour reconnue : repli sur origin/develop » |

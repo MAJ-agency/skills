@@ -22,7 +22,7 @@ Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spe
 **Quand le ticket est fait** :
 
 1. L'architecte et le conducteur relèvent l'état de leurs sessions en vie au plus toutes les 60 minutes, par `get_session`, et signalent une session coupée.
-2. Toute session lancée (conducteur, capitaine, session de ticket, fille de chantier) charge `send_message` en premier geste. Sans lui, elle dit dans sa première réponse et s'arrête.
+2. Toute session lancée (conducteur, capitaine, session de ticket, fille de chantier) charge `send_message` en premier geste. Sans lui, elle le dit dans sa première réponse et s'arrête.
 3. Le contexte d'une session se lit par `get_session`, jamais dans ce qu'elle annonce.
 4. Chaque prompt porte, juste après la ligne « Intangibles », une ligne à part : « Commits : jamais `git commit --amend` ; une correction est un commit de plus. »
 

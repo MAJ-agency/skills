@@ -93,7 +93,7 @@ Une branche de travail partie d'`origin/main` au lancement. Chaque banc est vu r
 1. **« pris : une PR ouverte ajoute le fichier du ticket, sans l'identifiant ni dans son titre ni dans sa branche »**. Attendu : sortie 1, `PRIS`, la ligne nomme la PR et le fichier. **Rouge sur `main`** : sortie 0, `LIBRE` (le cas `<spec du projet>.45`).
 2. **« pris : une PR ouverte ajoute le même numéro sous un autre slug »**. **Rouge sur `main`** : `LIBRE`.
 3. **« libre : une PR ouverte qui supprime le fichier, ou l'archive, ne prend rien »**. Vert sur `main` ; il garde la règle.
-4. **« libre : la branche distante d'une PR fermée ne prend plus le ticket ; sans PR, elle prend toujours »**. Attendu : sortie 0 et la ligne d'information pour la première ; sortie 1 pour une branche sans PR. **Rouge sur `main`** : sortie 1 pour la première.
+4. **« libre : la branche distante d'une PR fermée ne prend plus le ticket ; sans PR, elle le prend toujours »**. Attendu : sortie 0 et la ligne d'information pour la première ; sortie 1 pour une branche sans PR. **Rouge sur `main`** : sortie 1 pour la première.
 5. **« sans gh, le repli fait lire les fichiers des PR ouvertes et ne retient que l'identifiant entier »**. Attendu : sortie 3, la ligne `search_pull_requests(…, query: "SPEC_ALL_SOC-1.03 is:open")` d'aujourd'hui, puis `get_files` et le motif du fichier. **Rouge sur `main`** : ni `get_files` ni motif.
 
 Les tests de la l. 10 à la l. 54 restent verts sans changer : sans `gh` (PATH réduit à `git` et `node`), les branches comptent par prudence, comme aujourd'hui.
@@ -132,7 +132,7 @@ Les tests de la l. 10 à la l. 54 restent verts sans changer : sans `gh` (PATH r
 | PR ouverte qui ajoute le fichier, sans identifiant | `ticket-libre.test.mjs` « pris : une PR ouverte ajoute le fichier du ticket, sans l'identifiant ni dans son titre ni dans sa branche » |
 | Même numéro, autre slug | `ticket-libre.test.mjs` « pris : une PR ouverte ajoute le même numéro sous un autre slug » |
 | Suppression et archivage ne prennent rien | `ticket-libre.test.mjs` « libre : une PR ouverte qui supprime le fichier, ou l'archive, ne prend rien » |
-| Branche d'une PR fermée ignorée, branche sans PR comptée | `ticket-libre.test.mjs` « libre : la branche distante d'une PR fermée ne prend plus le ticket ; sans PR, elle prend toujours » |
+| Branche d'une PR fermée ignorée, branche sans PR comptée | `ticket-libre.test.mjs` « libre : la branche distante d'une PR fermée ne prend plus le ticket ; sans PR, elle le prend toujours » |
 | Repli sans `gh` | `ticket-libre.test.mjs` « sans gh, le repli fait lire les fichiers des PR ouvertes et ne retient que l'identifiant entier » |
 | Scripts posés dans un projet | `scripts/poses.test.mjs` (rejoue `scripts/docs/` posé, `socle-monorepo` compris) |
 

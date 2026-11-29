@@ -837,7 +837,7 @@ Joué le 2026-11-16 dans un `git worktree` jetable de `76d90c7`, puis rejoué da
 **Non joué** :
 
 - **GitHub réel** : que `gh api …/pulls?head={owner}:sujet/<nom>` filtre sur la tête comme le faux `gh` (l'idiome est celui de `passer.sh:149`) ; qu'une suppression de `sujet/*` passe, ces branches n'étant pas protégées (`sujet/SKILL.md`, « Branches fusionnées »).
-- **Le proxy d'une session cloud** : qu'il refuse bien la suppression, comme le disent `chantier/SKILL.md:117` et `fusionner/SKILL.md:77`. Le banc simule refus du distant par un `pre-receive`, pas le proxy ; la sortie 3 et son message sont les mêmes.
+- **Le proxy d'une session cloud** : qu'il refuse bien la suppression, comme le disent `chantier/SKILL.md:117` et `fusionner/SKILL.md:77`. Le banc simule le refus du distant par un `pre-receive`, pas le proxy ; la sortie 3 et son message sont les mêmes.
 - **La fenêtre de course après la relecture** (décision 5) : non testable, non fermée.
 - **La livraison intermédiaire réelle** : que la carte de develop porte `6-nettoyage` ou `fini` après une livraison de ce genre. Le banc pose la carte sur develop ; le flux de `chantier/SKILL.md` § 7 (phase `6-nettoyage` par une PR docs vers develop) est ce que la commande suppose.
 

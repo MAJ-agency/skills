@@ -67,11 +67,11 @@ Les deux s'emboîtent sans se contredire, **le second qui passe rebase** : ce ti
 - si ce ticket passe d'abord, le ticket 1 n'a plus rien à faire sur cette étape ; sa surface « aucun `${{` dans un `run:` » doit être revérifiée (`grep -nE '^\s*run:.*\$\{\{' skills/**/ci/*.yml`, vide) et le ticket **fermé** (`Status: Fait — PR #<n>`, n° de la PR de ce ticket, avec la mention « subsumé par le n° 44 » sous `## Comments`) ;
 - si le ticket 1 passe d'abord, ce ticket remplace la ligne `run:` du ticket 1 par celle ci-dessus et garde son `env:`.
 
-Aucun des deux ne **bloque** l'autre. La session de ce ticket lit le ticket 1 avant d'écrire, et le ferme si elle subsume.
+Aucun des deux ne **bloque** l'autre. La session de ce ticket lit le ticket 1 avant d'écrire, et le ferme si elle le subsume.
 
 ### Ce qui ne se reporte pas (propre au deuxième projet)
 
-- Les runners « le deuxième projet-rapide » et le volume `/travail` : c'est la raison pour laquelle deuxième projet **interdit `filter:`** au checkout du job (le clone partiel écrirait `remote.origin.promisor` dans un `.git` gardé d'un job à l'autre, et les jobs suivants hériteraient du filtre sans jeton pour rapatrier les arbres). Le gabarit tourne sur `ubuntu-24.04`, clone neuf à chaque job, et son job `qualite` n'a pas de `filter:` : rien à interdire, et le commentaire du deuxième projet ne se reporte pas.
+- Les runners « le deuxième projet-rapide » et le volume `/travail` : c'est la raison pour laquelle le deuxième projet **interdit `filter:`** au checkout du job (le clone partiel écrirait `remote.origin.promisor` dans un `.git` gardé d'un job à l'autre, et les jobs suivants hériteraient du filtre sans jeton pour rapatrier les arbres). Le gabarit tourne sur `ubuntu-24.04`, clone neuf à chaque job, et son job `qualite` n'a pas de `filter:` : rien à interdire, et le commentaire du deuxième projet ne se reporte pas.
 - Le job `commits` séparé et sa condition `push` : le gabarit a une étape, pour les seules PR (`if: github.event_name == 'pull_request'`). Le script garde la plage d'un push (`--de` `--a` sans `--hors`) parce que son banc la couvre, mais le gabarit ne l'appelle pas ainsi.
 - `pnpm dlx --package=@commitlint/cli@… --package=@commitlint/config-conventional@…` : le deuxième projet n'installe pas les dépendances dans ce job. Le gabarit a joué `pnpm install --frozen-lockfile` plus haut dans `qualite`.
 - `scripts/check.sh`, l'index Anchorpost, `required-checks`, les numéros `<spec du projet>.17`, le modèle `scripts/deploy/gel.mjs`, la phrase sur `ADR_ALL_ARC-4`.
@@ -477,7 +477,7 @@ Attendu : « No findings to report » (joué sur `76d90c7`, avant et après : `m
 | réf introuvable, usage invalide | « réf introuvable ou usage invalide : sortie 2 expliquée » |
 | point d'entrée par lien symbolique (aussi sous `--preserve-symlinks-main`), espace et accent | « point d'entrée : lancé par un lien symbolique (aussi sous --preserve-symlinks-main), depuis un dossier à espace et accent, une plage fautive sort en 1 » |
 | le banc n'écrit pas dans le dépôt réel (`GIT_DIR` hérité d'un hook) | « banc isolé : un GIT_DIR hérité (hook pre-push) ne fait écrire aucun git du banc dans le dépôt visé » |
-| le gabarit appelle script | `grep -n "commits-a-relire" skills/chaine/socle-chaine-de-production/references/ci/ci.yml` rend l'étape ; aucun `${{` dans un `run:` du fichier |
+| le gabarit appelle le script | `grep -n "commits-a-relire" skills/chaine/socle-chaine-de-production/references/ci/ci.yml` rend l'étape ; aucun `${{` dans un `run:` du fichier |
 | le banc tourne posé à plat | `scripts/poses.test.mjs` « les bancs posés à plat sous scripts/chaine/ tournent hors du plugin » reste vert (il pose tout `skills/chaine/fusionner/scripts`) |
 | la version | `git diff origin/main -- .claude-plugin/plugin.json` ne montre que `"version"` |
 
