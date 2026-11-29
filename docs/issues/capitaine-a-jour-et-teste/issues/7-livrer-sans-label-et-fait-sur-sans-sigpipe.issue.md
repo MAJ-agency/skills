@@ -8,13 +8,13 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/sujet/scripts/sujet.sh`, `skills/chaine/sujet/scripts/sujet.test.mjs`, `skills/chaine/fusionner/scripts/fusionner.test.mjs`, `skills/chaine/sujet/SKILL.md`, `skills/chaine/sujet/references/CONTENU.md`, `skills/chaine/chantier/SKILL.md`, `skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 7 (décision `A-15`, défaut 8) ; [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), point A5 (déjà couvert par `A-15`) et `A-21` (ticket 9, qui réécrit la lecture GitHub de `github.sh`). Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`, `## Fog` pour le catalogue des gates). Base : `origin/main` après la fusion du ticket 1 (plugin **7.16.0** visé par lui ; `4a45634` en 7.15.0, **738 tests**, avant lui). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 7 (décision `A-15`, défaut 8) ; [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), point A5 (déjà couvert par `A-15`) et `A-21` (ticket 9, qui réécrit la lecture GitHub de `github.sh`). Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`, `## Fog` pour le catalogue des gates). Base : `origin/main` après la fusion du ticket 1 (plugin **7.16.0** visé par lui ; `4a45634` en 7.15.0, **738 tests**, avant lui). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Trois défauts « toujours vrais »** (défaut 8 de la demande, relevés sur `fedora` et chez Iroki) :
+**Trois défauts « toujours vrais »** (défaut 8 de la demande, relevés sur le deuxième projet et chez le premier projet) :
 
-- **`livrer` étiquette lui-même** la PR de livraison (`sujet.sh:870-871`, `poser_label "$n" à-fusionner`). Une livraison qui touche un chemin sensible doit attendre la contre-revue (remontée A5 d'Iroki) : le label part avant. Et `livrer` ouvre la PR par `gh api` : dans une session cloud sans `gh` utilisable, la commande échoue sans rien dire d'utile. Pire : la vérification des sous-PR ouvertes (l. 848-849) lit une réponse vide comme « des sous-PR visent encore `sujet/<nom>` » (sortie 4, motif faux).
+- **`livrer` étiquette lui-même** la PR de livraison (`sujet.sh:870-871`, `poser_label "$n" à-fusionner`). Une livraison qui touche un chemin sensible doit attendre la contre-revue (remontée A5 du premier projet) : le label part avant. Et `livrer` ouvre la PR par `gh api` : dans une session cloud sans `gh` utilisable, la commande échoue sans rien dire d'utile. Pire : la vérification des sous-PR ouvertes (l. 848-849) lit une réponse vide comme « des sous-PR visent encore `sujet/<nom>` » (sortie 4, motif faux).
 - **`demarrer` refuse à tort** un ticket dont le bloquant est fait. `fait_sur` (l. 189) lit le statut par `git show | grep -m1 | grep -qiE`, sous `set -o pipefail` (l. 100) : sur un fichier plus long que le tampon d'un tube, `grep -m1` s'arrête au premier statut, `git show` reçoit SIGPIPE, le tube sort en 141, et le bloquant passe pour « pas encore fait ». Rejoué le 2026-11-18 sur un fichier de 1 Mo : 141 à chaque essai.
 - **`github.sh:216`** (« integer expression expected ») : absorbé par le ticket 9 (la Décision 1 (`lire_github`) et la ligne `checks_exiges` (`github.sh:212-218`) du tableau « Où » du ticket 9, prouvées par son banc 2).
 
@@ -40,7 +40,7 @@ Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spe
 | `skills/chaine/fusionner/scripts/fusionner.test.mjs` | 1189-1235 (`GESTES`, « livrer intermédiaire ») | Inchangé : il attend une sortie 0 et le pre-push joué ; il ne compte pas le label. À rejouer. |
 | `skills/chaine/sujet/SKILL.md` | 46 | « À la main, pour livrer plus tôt ou un sujet `sujet-manuel` : `livrer <nom> "…"` » + « La PR s'ouvre sans `à-fusionner` : le poser après la relecture qu'elle demande (contre-revue si elle touche un chemin sensible), `issue_write` en session cloud. Sans `gh` utilisable, `livrer` sort en 14 : ouvrir la PR par l'outil GitHub MCP avec le titre et le corps du fichier qu'il nomme. » |
 | `skills/chaine/sujet/SKILL.md` | 34 (sorties) | 14, pour `livrer`. |
-| `skills/chaine/sujet/references/CONTENU.md` | § `livrer` | La raison : le label est un ordre de fusion, il se pose après la relecture, comme pour toute PR (remontée d'Iroki) ; `livrer-prets`, geste du capitaine sur des sous-PR déjà relues, étiquette seul. |
+| `skills/chaine/sujet/references/CONTENU.md` | § `livrer` | La raison : le label est un ordre de fusion, il se pose après la relecture, comme pour toute PR (remontée du premier projet) ; `livrer-prets`, geste du capitaine sur des sous-PR déjà relues, étiquette seul. |
 | `skills/chaine/chantier/SKILL.md` | 112 (§ 7, point 1) | « proposer au produit `sujet.sh livrer <nom> "<titre>"` » + « ; la PR s'ouvre sans `à-fusionner`, que le conducteur pose après sa contre-revue si elle touche un chemin sensible (§ 6, point 5), sinon tout de suite ». |
 | `skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md` | 39 (§ 2, point 6, « Livraison intermédiaire ») | Après « demander `sujet.sh livrer <nom> "<titre>"` » : « (PR ouverte sans `à-fusionner`, posé après sa relecture) ». |
 | Version | voir « 3. La version et la note » | `.claude-plugin/plugin.json:3`, `NOTES-DE-VERSION.md`. |
@@ -125,7 +125,7 @@ Tests existants rejoués sans changement : `sujet.test.mjs:319` (dry-run), `:344
   3. Dans la même PR, reporter dans `docs/agents/chaine-de-production.md` (§ 2, point 6) la précision du gabarit : la PR d'une livraison intermédiaire s'ouvre sans `à-fusionner`.
   4. Relancer le capitaine une fois cette PR entrée dans develop (`livrer-prets` est joué par la boucle, qui prend les scripts de develop au tour suivant ; rien à recopier pour la veille).
 
-  **Iroki** : sa remontée A5 (le label posé avant la contre-revue) est corrigée ici. Son `sujet.sh` a divergé de 1 820 lignes : reposer remplace sa version ; sinon, son conducteur reporte à la main le retrait du label dans `livrer`, `ETIQUETER=1` dans `livrer_prets`, la sortie 14 et le nouveau `fait_sur`.
+  **Le premier projet** : sa remontée A5 (le label posé avant la contre-revue) est corrigée ici. Son `sujet.sh` a divergé de 1 820 lignes : reposer remplace sa version ; sinon, son conducteur reporte à la main le retrait du label dans `livrer`, `ETIQUETER=1` dans `livrer_prets`, la sortie 14 et le nouveau `fait_sur`.
   ```
 
 ## Surfaces
@@ -163,13 +163,13 @@ Tests existants rejoués sans changement : `sujet.test.mjs:319` (dry-run), `:344
 ## Hors périmètre
 
 - `github.sh:216` : ticket 9 (la Décision 1 (`lire_github`) et la ligne `checks_exiges` (`github.sh:212-218`) du tableau « Où » du ticket 9, prouvées par son banc 2).
-- Le catalogue des gates absent du gabarit des index générés : `## Fog` de la carte du programme, tant que sa source n'est pas retrouvée chez `fedora`.
+- Le catalogue des gates absent du gabarit des index générés : `## Fog` de la carte du programme, tant que sa source n'est pas retrouvée chez le deuxième projet.
 - Le refus du pre-push classé par la trace de husky (`A-22`), qui touche aussi `livrer` : ticket 9.
 - Les autres gestes de `sujet.sh` qui appellent `gh` (`ouvrir --specs`, `regrouper`, `clore`) : `recibler_specs` (l. 483-490) a déjà son repli MCP ; les autres sont des gestes du capitaine.
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634`, et sur `develop` d'Iroki (`e3dbd235`). Écarts avec la spec et choix à confirmer :
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634`, et sur `develop` du premier projet (`e3dbd235`). Écarts avec la spec et choix à confirmer :
   - **`livrer-prets` étiquette toujours** : `A-15` dit « `livrer` ne pose plus `à-fusionner` », sans parler de `livrer-prets`, qui l'appelle (l. 1112). Sans label, ses livraisons ne seraient fusionnées par personne. Le ticket garde le label pour le seul geste du capitaine (`ETIQUETER=1`). **À confirmer par l'architecte** ; l'autre voie (le conducteur pose le label de chaque livraison) changerait `chantier/SKILL.md` § 7.
   - **`github.sh:216` absorbé par le ticket 9** (la Décision 1 (`lire_github`) et la ligne `checks_exiges` (`github.sh:212-218`) du tableau « Où » du ticket 9, prouvées par son banc 2), au lieu d'être « validé avant comparaison » ici : la spec du chantier 2 place ce lot après le ticket 9 (« Les lots 2 à 4 et 7 du chantier 1 se placent après le ticket 9 »), qui réécrit la fonction entière. Le ticket 9, écrit en parallèle, le dit aussi de son côté et en porte le banc.
   - **Code 14** : `grep -E '(sortir|exit|return) 1[2-9]'` ne rend rien dans `sujet.sh` sur `4a45634` ; le 12 est pris par le ticket 1 (arbre du squash différent), le 13 par le ticket 8 (préparation du capitaine en échec, `veille.sh`), le 10 signifie « arrêt demandé » dans `boucle.sh`. Un code distinct dans toute la chaîne évite qu'un `VEILLE ARRÊTÉE` ou une ligne du skill se lise de deux façons.
@@ -183,4 +183,4 @@ Tests existants rejoués sans changement : `sujet.test.mjs:319` (dry-run), `:344
   - Appelé par `livrer-prets` sans `gh` : la sortie 14 interrompt la boucle des sujets (le capitaine a `gh`) ; non traité.
   - Banc ajouté en plus des quatre : lecture des sous-PR vide avec `gh` connecté (panne simulée), rouge sous la mutation « lecture non validée » (le banc 3, `compteIllisible`, ne l'atteint pas : `user` échoue avant).
   - Mutations jouées, toutes rouges : `fait_sur` en `grep -m1 | grep -q` (banc SIGPIPE) ; label posé sans `ETIQUETER` (banc « sans à-fusionner ») ; `livrer_prets` sans `ETIQUETER=1` (« livrer-prets ouvre la PR… » et « livrer refuse un sujet gelé… ») ; sous-PR non validées comme nombre (banc de lecture vide).
-  - Contre-relecture de l'architecte, mineures reprises : branche jetable non poussée quand `gh` est déjà inutilisable (poussée puis retirée si le POST est refusé) ; cause lue dans le libellé (`gh absent`, `compte illisible (…)`, `POST refusé (…)`), sortie de `gh` masquée ; fichier d'erreur par `mktemp` ; note Iroki (son `fait_sur` est déjà corrigé, son `livrer` porte e2e et brouillons) ; sortie 14 rangée dans l'ordre. Option `refusPost` ajoutée au faux `gh`.
+  - Contre-relecture de l'architecte, mineures reprises : branche jetable non poussée quand `gh` est déjà inutilisable (poussée puis retirée si le POST est refusé) ; cause lue dans le libellé (`gh absent`, `compte illisible (…)`, `POST refusé (…)`), sortie de `gh` masquée ; fichier d'erreur par `mktemp` ; note le premier projet (son `fait_sur` est déjà corrigé, son `livrer` porte e2e et brouillons) ; sortie 14 rangée dans l'ordre. Option `refusPost` ajoutée au faux `gh`.

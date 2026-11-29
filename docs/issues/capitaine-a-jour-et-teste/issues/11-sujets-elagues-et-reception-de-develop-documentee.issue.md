@@ -2,17 +2,17 @@
 
 Status: Fait — PR #129
 Type: défaut
-Modèle: sonnet — un `--prune` limité à un refspec, une ligne d'avertissement, un message de refus réécrit et une section de skill tirée d'un paragraphe existant, sur le modèle du correctif d'Iroki et de ses bancs ; aucune conception.
+Modèle: sonnet — un `--prune` limité à un refspec, une ligne d'avertissement, un message de refus réécrit et une section de skill tirée d'un paragraphe existant, sur le modèle du correctif du premier projet et de ses bancs ; aucune conception.
 Blocked by: 9 et 7 (`skills/chaine/sujet/scripts/sujet.sh` et `skills/chaine/fusionner/scripts/sujet-fusionner.test.mjs` sont des fichiers chauds des deux, après le ticket 1 : partir de `main` après leur fusion). Le ticket 16 passe après celui-ci (`sujet.sh` partagé, `A-43`).
 Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/sujet/scripts/sujet.sh`, `skills/chaine/sujet/scripts/sujet-refs.test.mjs`, `skills/chaine/fusionner/scripts/sujet-fusionner.test.mjs`, `skills/chaine/sujet/SKILL.md`, `skills/chaine/sujet/references/CONTENU.md`, `scripts/depot.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 11 (points A6 pour sa part documentaire, B7, B8 ; décision `A-23` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), points 6, 7 et 8. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**), puis les tickets 1, 8, 9 et 7 fusionnés. Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), ticket 11 (points A6 pour sa part documentaire, B7, B8 ; décision `A-23` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-d-un-projet.md`](../sources/2026-11-18-remontees-d-un-projet.md), points 6, 7 et 8. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**), puis les tickets 1, 8, 9 et 7 fusionnés. Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Le défaut, B7.** `carte` (`suj/sujet.sh:120-123`) rapatrie les sujets par `git fetch -q origin develop '+refs/heads/sujet/*:refs/remotes/origin/sujet/*'`, sans `--prune`. Un sujet supprimé du distant (livré, puis clos) garde sa ref `origin/sujet/<nom>` dans le clone : `etat` le montre encore ouvert, `carte` et `de` lisent encore ses tickets, `demarrer` cherche encore une spec sur lui (l. 394). Le fetch échoue en silence (`2>/dev/null || true`) : les refs locales sont alors lues sans que rien ne le dise. Iroki l'a corrigé (`SPEC_ALL_SOC-4.79`, #643, `2ed7be6f`, `scripts/chaine/sujet.sh:142-147` d'`origin/develop`) ; ses scripts ont divergé : le correctif se **réécrit** ici.
+**Le défaut, B7.** `carte` (`suj/sujet.sh:120-123`) rapatrie les sujets par `git fetch -q origin develop '+refs/heads/sujet/*:refs/remotes/origin/sujet/*'`, sans `--prune`. Un sujet supprimé du distant (livré, puis clos) garde sa ref `origin/sujet/<nom>` dans le clone : `etat` le montre encore ouvert, `carte` et `de` lisent encore ses tickets, `demarrer` cherche encore une spec sur lui (l. 394). Le fetch échoue en silence (`2>/dev/null || true`) : les refs locales sont alors lues sans que rien ne le dise. Le premier projet l'a corrigé (`<spec du projet>.79`, #643, `2ed7be6f`, `scripts/chaine/sujet.sh:142-147` d'`origin/develop`) ; ses scripts ont divergé : le correctif se **réécrit** ici.
 
 **Le défaut, B8 et A6.** Une réception de `develop` dans un sujet faite en plusieurs fusions successives est refusée (`suj/sujet.sh:609`, « une seule fusion de develop dans <base>, son premier commit, puis des retouches l'une après l'autre ; jamais une seconde fusion »), sans dire comment refaire. La recette et le corps attendu d'une PR de réception (« Retouches », section de revue quand une retouche touche du code) sont dans l'en-tête du script (l. 548-573) et dans un seul long paragraphe de `sujet/SKILL.md:34`, où personne ne les trouve.
 
@@ -59,7 +59,7 @@ Règles à lire : l'en-tête de `suj/sujet.sh` (l. 1-99 et 548-573), et `sujet/S
 
 ## Décisions
 
-Tenues (spec et programme) : `A-23` (élagage limité à `sujet/*`, fetch avant toute lecture de `branches_sujet`, recette dans le refus, réception documentée dans `sujet/SKILL.md` avec son corps type), `A-34`. Hors périmètre de `A-23`, gardé hors du plugin : la voie `chore/<nom>-recoit-develop` d'Iroki ; la branche du plugin reste `maj/<nom>` (en-tête de `sujet.sh`, l. 553-554).
+Tenues (spec et programme) : `A-23` (élagage limité à `sujet/*`, fetch avant toute lecture de `branches_sujet`, recette dans le refus, réception documentée dans `sujet/SKILL.md` avec son corps type), `A-34`. Hors périmètre de `A-23`, gardé hors du plugin : la voie `chore/<nom>-recoit-develop` du premier projet ; la branche du plugin reste `maj/<nom>` (en-tête de `sujet.sh`, l. 553-554).
 
 Précisions du ticket :
 
@@ -137,7 +137,7 @@ Dans `scripts/depot.test.mjs`, un test : « sujet/SKILL.md a la section Recevoir
   2. Reposer les scripts, dans une PR du projet : `/maj-skills:sujet poser` (`sujet.sh`, `sujet-refs.test.mjs`). Aucune clé de contrat.
   3. Relancer le capitaine une fois cette PR entrée dans develop : la boucle prend `sujet.sh` de develop au tour suivant ; la veille, elle, appelle `file.sh` de sa copie : nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée.
 
-  **Iroki**, hors du plugin : son correctif #643 (`scripts/chaine/sujet.sh:142-147`, banc `sujet-refs-elaguees.test.mjs`) est remplacé par la repose. Sa voie de réception `chore/<nom>-recoit-develop` reste la sienne : la recette du plugin nomme `maj/<nom>`.
+  **Le premier projet**, hors du plugin : son correctif #643 (`scripts/chaine/sujet.sh:142-147`, banc `sujet-refs-elaguees.test.mjs`) est remplacé par la repose. Sa voie de réception `chore/<nom>-recoit-develop` reste la sienne : la recette du plugin nomme `maj/<nom>`.
   ```
 
 ## Surfaces
@@ -168,14 +168,14 @@ Dans `scripts/depot.test.mjs`, un test : « sujet/SKILL.md a la section Recevoir
 ## Hors périmètre
 
 - Le check `pr-titre` et sa lecture de la PR de réception : ticket 16.
-- La voie `chore/<nom>-recoit-develop` d'Iroki, ses noms de branche.
+- La voie `chore/<nom>-recoit-develop` du premier projet, ses noms de branche.
 - `sujet.sh livrer` et `fait_sur` : lot 7.
 - La repose dans les projets : chacun la fait d'après la note de version.
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, après relecture de `sujet.sh`, `sujet/SKILL.md`, `refus.sh` et des bancs sur `4a45634`, et du correctif d'Iroki #643 (`2ed7be6f`). Écarts avec la spec et choix à confirmer :
-  - **« Refs locales lues sans fetch (l. 119, 129, 144-154, 394) »** : dans le plugin, chacune de ces lectures suit déjà, dans le même processus, le fetch de `carte` (`sujet_du_ticket` → `carte` pour `demarrer`, l. 158 ; `etat`, l. 1031 ; `livrer_prets`, l. 1087 ; `declarations_multiples` et `carte_lue` ne sont appelées qu'après lui). Le constat vaut pour les scripts d'Iroki, qui ont divergé. Il reste deux trous : pas d'élagage, et un fetch en échec muet ; le ticket les ferme, et le banc 3 garde l'ordre « fetch, puis lecture » commande par commande.
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, après relecture de `sujet.sh`, `sujet/SKILL.md`, `refus.sh` et des bancs sur `4a45634`, et du correctif de la PR #643 du premier projet (`2ed7be6f`). Écarts avec la spec et choix à confirmer :
+  - **« Refs locales lues sans fetch (l. 119, 129, 144-154, 394) »** : dans le plugin, chacune de ces lectures suit déjà, dans le même processus, le fetch de `carte` (`sujet_du_ticket` → `carte` pour `demarrer`, l. 158 ; `etat`, l. 1031 ; `livrer_prets`, l. 1087 ; `declarations_multiples` et `carte_lue` ne sont appelées qu'après lui). Le constat vaut pour les scripts du premier projet, qui ont divergé. Il reste deux trous : pas d'élagage, et un fetch en échec muet ; le ticket les ferme, et le banc 3 garde l'ordre « fetch, puis lecture » commande par commande.
   - **A6, « la règle n'est écrite que dans l'en-tête du script »** : elle est aussi dans `sujet/SKILL.md:34`, mais au milieu d'un paragraphe de 600 mots, sans corps type. Le ticket la sort dans une section.
   - **Fichiers chauds partagés avec le ticket 16**, qui ajoute à `sujet.sh` une commande `a-juger` : tranché (`A-43`), le 16 passe après celui-ci.
 - 2026-11-18 — Retouché après relecture (`A-43`) : le ticket 16 passe après celui-ci.
@@ -184,4 +184,4 @@ Dans `scripts/depot.test.mjs`, un test : « sujet/SKILL.md a la section Recevoir
   - Bancs : un fichier `sujet-refs.test.mjs` à quatre tests, comme demandé ; le banc 2 supprime aussi `autre/x` du distant, sans quoi un `fetch --prune origin` entier (mutation) ne le rendait pas rouge. Le test « deux fusions » de `sujet-fusionner.test.mjs` lit la dernière ligne de la sortie ; il a été écrit après le code (vu rouge par mutation : recette retirée du motif).
   - Section « Recevoir develop dans un sujet » placée après « Commandes », avant « Geler un chantier » ; la recette y est un bloc de code, et le paragraphe de « Commandes » garde les sorties de `fusionner` et renvoie à la section. Le test de `depot.test.mjs` borne la section à « Geler un chantier », car le corps type contient des titres `## `.
   - Renvoi dans l'en-tête de `sujet.sh` : une ligne avant « PR de mise à jour d'un sujet ». Le motif du premier parent gagne aussi le renvoi au skill.
-- 2026-11-19 — Contre-relecture de l'architecte (sommet `dfdd64f`), corrigée : B1 la recette utilisait `git fetch origin develop sujet/<nom>`, qui ne crée ni ne met à jour `origin/sujet/<nom>` dans un clone `--single-branch` ; elle prend des refspecs explicites (message de refus, section du skill, en-tête de `sujet.sh`), banc : la recette extraite du motif est jouée dans un clone `--single-branch` (vue rouge avant). Mineurs : note Iroki réécrite (il ne repose pas `sujet.sh`) ; le skill dit que seul le refus « plusieurs fusions » donne la recette ; `renvoyer.sh` dit de refaire dans une nouvelle PR pour ce refus (test ajouté) ; `boucle.sh` renvoie à la section du skill. Les poses de `fusionner` (`boucle.sh`, `renvoyer.sh`) entrent dans la note de version.
+- 2026-11-19 — Contre-relecture de l'architecte (sommet `dfdd64f`), corrigée : B1 la recette utilisait `git fetch origin develop sujet/<nom>`, qui ne crée ni ne met à jour `origin/sujet/<nom>` dans un clone `--single-branch` ; elle prend des refspecs explicites (message de refus, section du skill, en-tête de `sujet.sh`), banc : la recette extraite du motif est jouée dans un clone `--single-branch` (vue rouge avant). Mineurs : note le premier projet réécrite (il ne repose pas `sujet.sh`) ; le skill dit que seul le refus « plusieurs fusions » donne la recette ; `renvoyer.sh` dit de refaire dans une nouvelle PR pour ce refus (test ajouté) ; `boucle.sh` renvoie à la section du skill. Les poses de `fusionner` (`boucle.sh`, `renvoyer.sh`) entrent dans la note de version.

@@ -9,7 +9,7 @@ Fichiers chauds: `skills/chaine/architecte/references/lancement.md`, `skills/cha
 
 Décision `P-19` du produit (carte du programme, [`../map.md`](../map.md)) : il ne valide plus aucune autorisation technique, ni dans une session qu'il ouvre, ni dans celles qu'un architecte ou un conducteur lance.
 
-Deux faits relevés le 2026-11-13. Une session de ticket créée sans mode de permission est restée bloquée sur une demande d'autorisation pour écrire à l'architecte (`send_message`) : aucun gabarit de lancement ne nomme de mode. Et seul le dépôt `fedora` autorise d'avance les outils de session dans son `.claude/settings.json` ; `skills`, `anchorpost` et `iroki-monorepo` ne le font pas.
+Deux faits relevés le 2026-11-13. Une session de ticket créée sans mode de permission est restée bloquée sur une demande d'autorisation pour écrire à l'architecte (`send_message`) : aucun gabarit de lancement ne nomme de mode. Et seul le dépôt le deuxième projet autorise d'avance les outils de session dans son `.claude/settings.json` ; `skills`, `anchorpost` et le premier projet ne le font pas.
 
 Quand le ticket est fait, les trois gabarits de lancement demandent le mode « auto », ce dépôt autorise d'avance les cinq outils de session, et le gabarit de réglages que le socle pose dans un projet aussi.
 
@@ -26,8 +26,8 @@ Lignes de `origin/main` à `0a39329` (2026-11-13).
 
 ## Décisions
 
-- `P-19` de la carte. Les cinq noms de règle écrits sous `## Où` font foi (ce sont ceux du dépôt `fedora`, absent de la session).
-- La recopie dans `anchorpost` et `iroki-monorepo` se fait par un ticket de chacun de ces dépôts : ce ticket n'y touche pas.
+- `P-19` de la carte. Les cinq noms de règle écrits sous `## Où` font foi (ce sont ceux du dépôt le deuxième projet, absent de la session).
+- La recopie dans `anchorpost` et le premier projet se fait par un ticket de chacun de ces dépôts : ce ticket n'y touche pas.
 - Aucune autre règle d'autorisation n'est ajoutée, et `add_repo` n'en fait pas partie : la façon dont une session lancée reçoit les skills est une question ouverte du produit (`Q19` de la carte).
 - Correctif sans changement de comportement d'un script : version de correctif, modèle sonnet.
 

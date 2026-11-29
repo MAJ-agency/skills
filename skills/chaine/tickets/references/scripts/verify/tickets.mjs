@@ -47,7 +47,7 @@
  *      exigée » (`scripts/chaine/double-relecture.mjs`, skill fusionner, exigé en régime 8 : sortie 2 sans lui) ;
  *  15. `Prouve:`, chaque ligne de l'en-tête : les règles qu'un ticket prouve sans les réaliser, lues comme `Règles:` (règle
  *      10) ; jamais une règle que `Règles:` cite aussi ; `Prouve: —` est refusée (K3 de la preuve suffisante) ;
- *  16. la preuve suffisante (K3, `SPEC_ALL_ANC-5` § 8) : quand l'index commis `anchorpost/anchorpost.json` est au pivot 3
+ *  16. la preuve suffisante (K3, spec de la preuve suffisante, § 8) : quand l'index commis `anchorpost/anchorpost.json` est au pivot 3
  *      (`"schema": "3"`), un ticket `ready-for-agent` (hors dette) dont `Règles:` ou `Prouve:` cite une règle sans
  *      criticité, sans cas attendu, ou absente de l'index, ou dont `## Surfaces` ne nomme pas chaque cas attendu de ces
  *      règles (`RULE_…#<cas>`), est refusé si l'index dit `project.sufficiency: enforce`, signalé sinon (`observe`, le

@@ -10,7 +10,7 @@ Fichiers chauds: `skills/chaine/revue-adversariale/scripts/diff-revue.sh`, `skil
 
 ## Le besoin
 
-`diff-revue.sh` prépare le diff que relisent la revue adversariale et la revue de ticket. Deux défauts, relevés en comparant au plugin 6.0.0 la copie qu'un projet Prisma et Jest (fedora) avait corrigée de son côté, et toujours là :
+`diff-revue.sh` prépare le diff que relisent la revue adversariale et la revue de ticket. Deux défauts, relevés en comparant au plugin 6.0.0 la copie qu'un projet Prisma et Jest (le deuxième projet) avait corrigée de son côté, et toujours là :
 
 - **Un fetch en échec est ignoré.** `skills/chaine/revue-adversariale/scripts/diff-revue.sh:15` : `git fetch -q origin "${base#origin/}" 2>/dev/null || true`. Distant injoignable : la revue porte sur une base périmée, sans que personne le sache. Le script fetche aussi une base qui n'est pas `origin/…` (`HEAD~3`, un sha), en vain.
 - **Un diff vide est accepté.** `diff-revue.sh:23-29` écrit `diff.patch` et sort en 0 quel qu'en soit le contenu, alors que `revue-adversariale/SKILL.md:34` dit « Fini quand `diff.patch` existe, non vide ». Une session peut lancer un sous-agent sur rien et conclure « aucun écart ».
@@ -41,7 +41,7 @@ Le bloc de `:25-28` appelle `diff-revue.sh` ; à `:30`, après « pour une sous-
 
 ### 5. La version — `.claude-plugin/plugin.json:3`
 
-Le correctif qui suit la version de `origin/main` à l'ouverture de la PR : 7.3.0 si le ticket 17 a posé cette version, donc **7.3.1**. Critère du `README.md:179` : « Patch pour une correction » ; le script rejoint ce que son skill promet déjà (« non vide »), aucun script, skill ni gabarit n'est ajouté, aucune clé de `.claude/chaine.json` ne bouge. Si la session devait ajouter un autre code de sortie que 1, elle le dit à l'architecte avant de choisir la version.
+Le correctif qui suit la version de `origin/main` à l'ouverture de la PR : 7.3.0 si le ticket 17 a posé cette version, donc **7.3.1**. Critère du `README.md:179` : « Patch pour une correction » ; le script rejoint ce que son skill promet déjà (« non vide »), aucun script, skill ni gabarit n'est ajouté, aucune clé de `.claude/chaine.json` ne bouge. Si la session devait ajouter un autre code de sortie que 1, elle dit à l'architecte avant de choisir la version.
 
 ### Fichiers partagés avec le ticket 17, lignes disjointes
 

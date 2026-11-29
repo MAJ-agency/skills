@@ -8,7 +8,7 @@
  * script relève le plus grand n porté par un nom de fichier (`RULE_ALL_LIC-3.md`, sans slug ;
  * `SPEC_ALL_LIC-12-<slug>.spec.md`, ses tickets et sa carte) dans l'arbre de travail et sur les
  * branches distantes `origin/sujet/*` et `origin/docs/*` (next-id-branches.mjs), et affiche n + 1.
- * Une règle existante garde ses zéros : `RULE_FNSMR_LIC-05` se compte comme 5.
+ * Une règle existante garde ses zéros : `RULE_NORD_LIC-05` se compte comme 5.
  *
  * Sources, dans l'ordre : le `fetch` (develop s'il existe sur le distant, `sujet/*` et `docs/*`), puis l'arbre
  * de travail, `origin/develop`, `origin/sujet/*`, `origin/docs/*` et les fichiers des PR ouvertes

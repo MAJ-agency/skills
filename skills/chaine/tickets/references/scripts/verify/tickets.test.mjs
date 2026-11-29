@@ -31,13 +31,13 @@ const {
 } = await module('verify/tickets-regles.mjs');
 
 const NOM = 'SPEC_ALL_SOC-1-socle.06.issue.md';
-const EXISTANTS = new Set(['SPEC_ALL_SOC-1.05', 'SPEC_ALL_SOC-1.06', 'SPEC_FNSMR_STR-6.01']);
+const EXISTANTS = new Set(['SPEC_ALL_SOC-1.05', 'SPEC_ALL_SOC-1.06', 'SPEC_NORD_STR-6.01']);
 const existe = (id) => EXISTANTS.has(id);
 const PRET = `# SPEC_ALL_SOC-1.06 — Tableau\n\nStatus: ready-for-agent\nType: task\nBlocked by: 05\nModèle: sonnet\nFichiers chauds: —\n\n## Le besoin\n\nDu texte.\n\n## Où\n\n- \`scripts/docs/avancement.mjs\`\n\n## Décisions\n\n- Pourcentage = tickets faits.\n\n## Surfaces\n\n| surface | preuve |\n\n## Vérification\n\n\`node --test\`\n`;
 
 test("l'identifiant se lit dans le nom du fichier", () => {
   assert.equal(identifiant(NOM), 'SPEC_ALL_SOC-1.06');
-  assert.equal(identifiant('SPEC_FFSB_STR-1-secteurs-drome.01.issue.md'), 'SPEC_FFSB_STR-1.01');
+  assert.equal(identifiant('SPEC_EST_STR-1-secteurs-drome.01.issue.md'), 'SPEC_EST_STR-1.01');
   assert.equal(identifiant('notes.md'), null);
   assert.ok(estArchive('docs/x/all/issues/archive/SPEC_ALL_SOC-1-socle.01.issue.md'));
 });
@@ -50,7 +50,7 @@ test('vocabulaire fermé de Status', () => {
 test('Blocked by : identifiants complets partout, numéros courts en tête seulement', () => {
   assert.deepEqual(ticketsCites('05', 'SPEC_ALL_SOC-1.06'), ['SPEC_ALL_SOC-1.05']);
   assert.deepEqual(ticketsCites('01, .03 (raison)', 'SPEC_ALL_SOC-1.06'), ['SPEC_ALL_SOC-1.01', 'SPEC_ALL_SOC-1.03']);
-  assert.deepEqual(ticketsCites('SPEC_FNSMR_STR-6.01 puis 10 adhérents', 'SPEC_ALL_SOC-1.06'), ['SPEC_FNSMR_STR-6.01']);
+  assert.deepEqual(ticketsCites('SPEC_NORD_STR-6.01 puis 10 adhérents', 'SPEC_ALL_SOC-1.06'), ['SPEC_NORD_STR-6.01']);
 });
 
 test('un ticket prêt conforme passe ; sans section ou sans modèle, il est refusé', () => {
@@ -352,29 +352,29 @@ test('Type: absent, hors vocabulaire ou vide est refusé ; gelé dans la dette, 
   assert.equal(controlerTicket({ nom: NOM, texte: ticket('Status: needs-triage', '## Décisions\n\nType: task\n'), existe }).erreurs.length, 1, 'le corps n’est pas un en-tête');
 });
 
-const REGISTRE = new Set(['RULE_ALL_LIC-3', 'RULE_FNSMR_LIC-05']);
+const REGISTRE = new Set(['RULE_ALL_LIC-3', 'RULE_NORD_LIC-05']);
 const regleExiste = (id) => REGISTRE.has(id);
-const NOM_FNSMR = 'SPEC_FNSMR_STR-6-secteurs.02.issue.md';
-const avecRegles = (ligne, nom = NOM_FNSMR) => messages(controlerTicket({ nom, texte: ticket(`Status: needs-triage\nType: task\n${ligne}`), existe, regleExiste }));
+const NOM_NORD = 'SPEC_NORD_STR-6-secteurs.02.issue.md';
+const avecRegles = (ligne, nom = NOM_NORD) => messages(controlerTicket({ nom, texte: ticket(`Status: needs-triage\nType: task\n${ligne}`), existe, regleExiste }));
 
 test('Règles: virgules ou espaces, accents graves ou non ; seuls des identifiants de règle complets', () => {
-  assert.deepEqual(reglesCitees('RULE_ALL_LIC-3, RULE_FNSMR_LIC-05'), { cites: ['RULE_ALL_LIC-3', 'RULE_FNSMR_LIC-05'], malformes: [] });
-  assert.deepEqual(reglesCitees('`RULE_ALL_LIC-3` `RULE_FNSMR_LIC-05`,RULE_ALL_LIC-3'), { cites: ['RULE_ALL_LIC-3', 'RULE_FNSMR_LIC-05'], malformes: [] });
+  assert.deepEqual(reglesCitees('RULE_ALL_LIC-3, RULE_NORD_LIC-05'), { cites: ['RULE_ALL_LIC-3', 'RULE_NORD_LIC-05'], malformes: [] });
+  assert.deepEqual(reglesCitees('`RULE_ALL_LIC-3` `RULE_NORD_LIC-05`,RULE_ALL_LIC-3'), { cites: ['RULE_ALL_LIC-3', 'RULE_NORD_LIC-05'], malformes: [] });
   assert.deepEqual(reglesCitees('LIC-3, SPEC_ALL_SOC-1 voir rule_all_lic-3').malformes, ['LIC-3', 'SPEC_ALL_SOC-1', 'voir', 'rule_all_lic-3']);
 });
 
 test('Règles: existante passe ; absente, d’un autre contexte, mal formée ou vide est refusée', () => {
-  assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3, `RULE_FNSMR_LIC-05`'), []);
+  assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3, `RULE_NORD_LIC-05`'), []);
   assert.deepEqual(avecRegles('Règles : RULE_ALL_LIC-3'), [], 'la typographie française « Règles : » est un en-tête');
-  assert.deepEqual(avecRegles('Règles: RULE_FNSMR_LIC-7'), ["Règles cite RULE_FNSMR_LIC-7, absente du registre (docs/metier/regles/fnsmr/RULE_FNSMR_LIC-7.md)"]);
-  assert.deepEqual(avecRegles('Règles: RULE_FNSMR_LIC-5'), ["Règles cite RULE_FNSMR_LIC-5, absente du registre (docs/metier/regles/fnsmr/RULE_FNSMR_LIC-5.md)"], 'un identifiant s’écrit avec ses zéros');
-  assert.deepEqual(avecRegles('Règles: RULE_FNSMR_LIC-05', NOM), ['Règles cite RULE_FNSMR_LIC-05, du contexte FNSMR : un ticket du contexte ALL ne cite que des règles de ALL']);
-  assert.match(avecRegles('Règles: RULE_FFSA_LIC-1')[0], /du contexte FFSA : un ticket du contexte FNSMR ne cite que des règles de FNSMR ou de ALL/);
+  assert.deepEqual(avecRegles('Règles: RULE_NORD_LIC-7'), ["Règles cite RULE_NORD_LIC-7, absente du registre (docs/metier/regles/nord/RULE_NORD_LIC-7.md)"]);
+  assert.deepEqual(avecRegles('Règles: RULE_NORD_LIC-5'), ["Règles cite RULE_NORD_LIC-5, absente du registre (docs/metier/regles/nord/RULE_NORD_LIC-5.md)"], 'un identifiant s’écrit avec ses zéros');
+  assert.deepEqual(avecRegles('Règles: RULE_NORD_LIC-05', NOM), ['Règles cite RULE_NORD_LIC-05, du contexte NORD : un ticket du contexte ALL ne cite que des règles de ALL']);
+  assert.match(avecRegles('Règles: RULE_SUD_LIC-1')[0], /du contexte SUD : un ticket du contexte NORD ne cite que des règles de NORD ou de ALL/);
   assert.match(avecRegles('Règles: LIC-3')[0], /Règles cite « LIC-3 », qui n'est pas un identifiant de règle complet/);
   assert.match(avecRegles('Règles: RULE_ALL_LIC-3, voir la section 3')[0], /« voir »/);
   assert.deepEqual(avecRegles('Règles:'), ['ligne `Règles:` vide : citer au moins une règle, ou retirer la ligne']);
   assert.deepEqual(avecRegles(''), [], 'sans ligne `Règles:`, rien à vérifier');
-  assert.match(avecRegles('Règles: RULE_FNSMR_LIC-05', 'notes.issue.md')[0], /pas d'identifiant lisible, seules les règles de ALL/);
+  assert.match(avecRegles('Règles: RULE_NORD_LIC-05', 'notes.issue.md')[0], /pas d'identifiant lisible, seules les règles de ALL/);
   assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3', 'notes.issue.md'), []);
 });
 
@@ -396,14 +396,14 @@ test('Règles: `—` seul dit que le ticket ne réalise aucune règle et passe ;
   assert.match(avecRegles('Règles: —\nRègles: RULE_ALL_LIC-3').join(' | '), /Règles: — .*une autre ligne `Règles:`/);
   assert.match(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: —').join(' | '), /Règles: — .*une autre ligne `Règles:`/);
   assert.match(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: voir plus bas').join(' | '), /« voir »/, 'la seconde ligne est jugée');
-  assert.match(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: RULE_FNSMR_LIC-7').join(' | '), /RULE_FNSMR_LIC-7, absente du registre/);
-  assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: RULE_FNSMR_LIC-05'), [], 'deux lignes bien formées passent');
+  assert.match(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: RULE_NORD_LIC-7').join(' | '), /RULE_NORD_LIC-7, absente du registre/);
+  assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: RULE_NORD_LIC-05'), [], 'deux lignes bien formées passent');
   // A-165 (1, 3) : `Règles:` se lit comme `Sensibles:`, puce étoile comprise, dans l'en-tête seul, fin de ligne CRLF ôtée.
   assert.match(avecRegles('Règles: —\n* Règles: RULE_ALL_LIC-3').join(' | '), /Règles: — .*une autre ligne `Règles:`/, 'puce étoile');
   assert.match(avecRegles('* Règles: voir plus bas').join(' | '), /« voir »/);
-  const corps = messages(controlerTicket({ nom: NOM_FNSMR, texte: ticket('Status: needs-triage\nType: task\nRègles: RULE_ALL_LIC-3', '\n## Contexte\n\nRègles: pas une ligne d’en-tête\n'), existe, regleExiste }));
+  const corps = messages(controlerTicket({ nom: NOM_NORD, texte: ticket('Status: needs-triage\nType: task\nRègles: RULE_ALL_LIC-3', '\n## Contexte\n\nRègles: pas une ligne d’en-tête\n'), existe, regleExiste }));
   assert.deepEqual(corps, [], 'une ligne `Règles:` du corps n’est pas jugée');
-  const crlf = controlerTicket({ nom: NOM_FNSMR, texte: '# x\r\n\r\nStatus: needs-triage\r\nType: task\r\nRègles: pas une règle\r\n', existe, regleExiste });
+  const crlf = controlerTicket({ nom: NOM_NORD, texte: '# x\r\n\r\nStatus: needs-triage\r\nType: task\r\nRègles: pas une règle\r\n', existe, regleExiste });
   assert.ok(crlf.erreurs.length > 0 && crlf.erreurs.every((e) => e.ligne === 5), `CRLF : la ligne mal formée est lue et refusée, à sa ligne : ${JSON.stringify(crlf.erreurs)}`);
   assert.match(crlf.erreurs[0].message, /« pas »/);
 });
@@ -673,7 +673,7 @@ test('K3 : la ligne Prouve: se lit comme Règles: (identifiant complet, registre
     "Prouve cite « LIC-3 », qui n'est pas un identifiant de règle complet (`RULE_<CTX>_<TRI>-<n>`, `RULE_ALL_LIC-3`) ; rien d'autre sur la ligne",
     'Prouve cite RULE_ALL_SOC-9, absente du registre (docs/metier/regles/all/RULE_ALL_SOC-9.md)',
   ]);
-  assert.deepEqual(k3Juger(k3({ prouve: 'Prouve: RULE_FNSMR_SOC-1\n' })).erreurs, ['Prouve cite RULE_FNSMR_SOC-1, du contexte FNSMR : un ticket du contexte ALL ne cite que des règles de ALL']);
+  assert.deepEqual(k3Juger(k3({ prouve: 'Prouve: RULE_NORD_SOC-1\n' })).erreurs, ['Prouve cite RULE_NORD_SOC-1, du contexte NORD : un ticket du contexte ALL ne cite que des règles de ALL']);
   assert.deepEqual(k3Juger(k3({ prouve: 'Prouve:\n' })).erreurs, ['ligne `Prouve:` vide : citer au moins une règle, ou retirer la ligne']);
   assert.deepEqual(k3Juger(k3({ prouve: 'Prouve: —\n' })).erreurs, ["Prouve: — ne dit rien : citer les règles que le ticket prouve sans les réaliser, ou retirer la ligne"]);
   assert.deepEqual(k3Juger(k3({ regles: 'Règles: RULE_ALL_SOC-1, RULE_ALL_SOC-3\n', prouve: 'Prouve: RULE_ALL_SOC-2, RULE_ALL_SOC-1\n' })).erreurs, [

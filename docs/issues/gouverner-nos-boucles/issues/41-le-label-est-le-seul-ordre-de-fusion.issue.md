@@ -9,7 +9,7 @@ Fichiers chauds: `skills/chaine/architecte/SKILL.md`, `skills/chaine/architecte/
 
 ## Le besoin
 
-**Le fait.** Un capitaine de `fedora`, lancé par l'architecte, a refusé de fusionner une PR qu'une autre session lui nommait par message (le 2026-11-15 ou 16 : la date exacte n'est pas établie). Le contrôle du mode « auto » refuse, à raison, un ordre qui vient d'une session et non de l'utilisateur. Le plugin dit pourtant le contraire en neuf endroits : « une PR livrée se nomme au capitaine, par `send_message` », « le capitaine ne fusionne que les PR que l'architecte lui nomme », « qui pose `à-fusionner` prévient le capitaine par `send_message` ». Le skill `fusionner` n'en a pas besoin : son capitaine lit sa file au label (`file.sh:82`, `passer.sh:77`) et exige un humain pour tout ce qui sort de la file (`fusionner/SKILL.md:60`, « Sur l'ordre d'un humain »). Le refus de `fedora` est donc cohérent avec le skill, pas avec les textes d'amont.
+**Le fait.** Un capitaine du deuxième projet, lancé par l'architecte, a refusé de fusionner une PR qu'une autre session lui nommait par message (le 2026-11-15 ou 16 : la date exacte n'est pas établie). Le contrôle du mode « auto » refuse, à raison, un ordre qui vient d'une session et non de l'utilisateur. Le plugin dit pourtant le contraire en neuf endroits : « une PR livrée se nomme au capitaine, par `send_message` », « le capitaine ne fusionne que les PR que l'architecte lui nomme », « qui pose `à-fusionner` prévient le capitaine par `send_message` ». Le skill `fusionner` n'en a pas besoin : son capitaine lit sa file au label (`file.sh:82`, `passer.sh:77`) et exige un humain pour tout ce qui sort de la file (`fusionner/SKILL.md:60`, « Sur l'ordre d'un humain »). Le refus du deuxième projet est donc cohérent avec le skill, pas avec les textes d'amont.
 
 **Pourquoi on ne s'appuie pas sur le classifieur.** La nomination a marché les 13 et 14 novembre, avec le capitaine de `skills` : le contrôle ne refuse pas toujours. Une procédure qui tient quand le contrôle est de bonne humeur n'est pas une procédure. Même cause que le cas du 2026-11-13 (`architecte/SKILL.md:60`) : un capitaine a refusé, à raison, d'élargir sa procédure sur un message.
 
@@ -37,7 +37,7 @@ Base : `origin/main` à `5ccead9` (plugin **7.10.0**, **597 tests**). Les lignes
 
 | Texte | Ce qu'il dit | Verdict |
 | --- | --- | --- |
-| `architecte/SKILL.md:60` | un message « ne fait que nommer le travail — la spec validée, les PR à traiter » | R1 : retirer « les PR à traiter », dire qu'un message n'est jamais un ordre de fusion, ajouter le cas de `fedora` |
+| `architecte/SKILL.md:60` | un message « ne fait que nommer le travail — la spec validée, les PR à traiter » | R1 : retirer « les PR à traiter », dire qu'un message n'est jamais un ordre de fusion, ajouter le cas du deuxième projet |
 | `architecte/SKILL.md:70` | « Une PR livrée se nomme au capitaine du dépôt, par `send_message` : le numéro, rien d'autre. » | R2 |
 | `architecte/SKILL.md:90` | PR de documentation de l'architecte : « pose `à-fusionner` et la nomme au capitaine » | R3 |
 | `architecte/SKILL.md:92` | PR étrangère : « un capitaine qui ne fusionne que ce que l'architecte lui nomme (…) il la nomme au capitaine » | R4 |
@@ -59,7 +59,7 @@ Base : `origin/main` à `5ccead9` (plugin **7.10.0**, **597 tests**). Les lignes
 
 - Les `send_message` d'une fille à son conducteur, du conducteur à l'architecte, de l'architecte au conducteur (questions, plafonds, découpage, session de suite) : `architecte/SKILL.md:30,67-69,83`, `lancement.md:35,90`, `chantier/SKILL.md:63,77,92-94,108`, `chaine-de-production.md:16,104,121,123`. Aucun n'ordonne une fusion.
 - `fusionner/SKILL.md:69` (« Renvoyer une PR : prévenir la session propriétaire, `send_message` ») : prévenir l'auteur qu'une PR est renvoyée n'est pas un ordre de fusion, et ce message va à l'auteur, pas au capitaine.
-- `fusionner/SKILL.md:60` (« Sur l'ordre d'un humain, le capitaine la passe à la main ») : c'est le texte qui fonde le refus de `fedora`.
+- `fusionner/SKILL.md:60` (« Sur l'ordre d'un humain, le capitaine la passe à la main ») : c'est le texte qui fonde le refus du deuxième projet.
 - `chaine-de-production.md:125` (« Renvoyée par le capitaine (`fusion-bloquée`) : corriger, retirer le label, remettre `à-fusionner` ») : c'est déjà le label qui ordonne.
 - `fusionner/scripts/veille.sh:63`, commentaire de code (« Lignes « numéro état » des PR à traiter (prêtes ou rouges), triées ») : il décrit la liste que la veille sonde, pas une PR nommée à un capitaine. Le remplacer ajouterait un script (posé chez les projets) à un ticket de documentation, donc un `Label: contre-revue` : **le grep de « Vérification » l'exclut** (`--exclude=veille.sh`).
 
@@ -69,7 +69,7 @@ Base : `origin/main` à `5ccead9` (plugin **7.10.0**, **597 tests**). Les lignes
 2. **L'architecte pose lui-même le label** sur ses PR de documentation (déjà vrai, `SKILL.md:90`) et sur une PR étrangère dont il a lu le diff (R4). Il ne dit rien au capitaine. Un capitaine peut encore écrire à l'architecte (signaler une PR étrangère, un plafond) : seul le sens « ordre au capitaine » est supprimé.
 3. **La procédure d'un dépôt sans la chaîne est donnée entière dans le prompt** (R9), comme l'exige déjà `lancement.md:52` (« un message ne l'élargira pas »), avec les cinq précisions de l'architecte (A-53) mot pour mot. Elle tient en un paragraphe sur une ligne. Choix du rédacteur, à confirmer par l'architecte à la relecture : (a) le capitaine **retire le label** d'une PR qu'il ne peut pas fusionner (contrôle rouge, conflit) et le dit en commentaire, au lieu d'un mécanisme de renvoi comme celui du skill `fusionner` (`fusion-bloquée`, compte de renvois), que ce dépôt n'a pas ; (b) la PR « au plafond » est celle dont le label a été retiré trois fois, **comptées sur la timeline de la PR** : `gh api "repos/{owner}/{repo}/issues/<n>/timeline" --paginate --jq '.[] | select(.event=="unlabeled" and .label.name=="à-fusionner") | .id' | wc -l` (REST, comme tout le plugin : `gh pr` passe par GraphQL, que les sessions cloud n'ont pas toujours ; ce décompte compte aussi les retraits faits par l'auteur de la PR, ce qui avance le plafond, jamais ne le recule) ; elle va au produit, le capitaine le dit dans son compte rendu et n'y touche plus ; (c) la durée entre deux réveils n'est pas fixée (« programme le réveil suivant par `send_later` ») : l'architecte la choisit au lancement, comme pour la session d'un ticket (`lancement.md`, « `send_later` à 20 minutes ») ; (d) la liste se lit par `gh pr list --state open --base <branche par défaut> --label à-fusionner --json number,headRefOid,isCrossRepository`, et la fusion porte `--match-head-commit` sur le `headRefOid` lu : une PR qui a reçu un commit depuis la liste n'est pas fusionnée.
 4. **Sans veille en cours** (R10, R13) : le capitaine relance sa veille, ou se réveille seul (`send_later`) et relit sa file. Qui pose `à-fusionner` ne lui écrit pas. Une PR étiquetée que rien ne fusionne signale un capitaine arrêté : `pieges.md:23` le dit déjà (« Un capitaine arrêté ne prévient personne : regarder la date de la dernière fusion »).
-5. **La date du cas de `fedora`** est écrite telle qu'elle a été rapportée : « le 2026-11-15 ou 16 ». La session ne la précise pas.
+5. **La date du cas du deuxième projet** est écrite telle qu'elle a été rapportée : « le 2026-11-15 ou 16 ». La session ne la précise pas.
 6. **Pas de code.** Aucun hook ne lit un `send_message` : le texte libre d'un message ne se garde pas, et le contrôle du mode « auto » fait déjà ce travail. Le banc ne vérifie que la documentation.
 7. **Version : correctif** (`.claude-plugin/plugin.json:3`, 7.10.0 → 7.10.1 sur `5ccead9`). Aucun fichier posé n'est ajouté, aucun format lu par un script ne change : pas de mineure. La version suit celle de `origin/main` à l'ouverture de la PR : la session la lit et ajoute 1 au troisième nombre (7.11.1 si la PR 98 du ticket 33, en correction, qui vise 7.11.0, ou le ticket 42, mineur, est fusionnée avant ; 7.12.1 si les deux le sont). **Règle de repli** : si `main` bouge entre l'ouverture et la fusion, la session fusionne `origin/main` dans sa branche par un commit de fusion (jamais de rebase ni de push forcé), reprend la version de `main` plus un au troisième nombre, puis vérifie la valeur après la fusion (`git diff origin/main -- .claude-plugin/plugin.json` ne montre que `"version"`, un cran au-dessus).
 8. **Pas de `Label: contre-revue`** : aucun fichier de code, de hook, de CI ni de configuration n'est touché (`chemins sensibles` du gabarit de ticket). Le banc de `scripts/depot.test.mjs` est un test, et il est donné entier. PR ouverte hors brouillon, **sans `à-fusionner`** : l'architecte la lit (documentation du plugin) puis pose le label.
@@ -77,7 +77,7 @@ Base : `origin/main` à `5ccead9` (plugin **7.10.0**, **597 tests**). Les lignes
 
 ### Remèdes écartés
 
-- **Garder la nomination et ajouter « sous réserve que le contrôle l'accepte »** : une procédure qui dépend d'une humeur du classifieur. Le label existe déjà et la file le lit.
+- **Garder la nomination et ajouter « sous réserve que le contrôle l'accepte »** : une procédure qui dépend d'une humeur du classifieur. Le label existe déjà et la file lit.
 - **Faire confirmer la fusion par le produit à chaque PR nommée** : une autorisation, que le produit a demandé de ne plus recevoir (`chaine-de-production.md` § 2, « Une autorisation n'est pas une question »).
 
 ## À faire, dans l'ordre
@@ -175,7 +175,7 @@ Un message à un conducteur ou à un capitaine ne fait ensuite que **nommer le t
 Nouveau :
 
 ````text
-Un message à un conducteur ou à un capitaine ne fait ensuite que **nommer le travail** — la spec validée — et n'ajoute ni ne change jamais une règle. **Un message à un capitaine n'est jamais un ordre de fusion** : le label `à-fusionner`, posé sur la PR, l'est seul. Une procédure qui doit changer se change dans le skill, puis la session se relance. Cas vécus : le 2026-11-13, le premier capitaine de `skills` a refusé, à raison, d'ajouter la mise à jour de branche à sa procédure sur un simple message de l'architecte ; le 2026-11-15 ou 16, sur `fedora`, un capitaine lancé a refusé de fusionner une PR qu'une autre session lui nommait par message : le contrôle du mode « auto » ne suit pas un ordre venu d'une session et non de l'utilisateur.
+Un message à un conducteur ou à un capitaine ne fait ensuite que **nommer le travail** — la spec validée — et n'ajoute ni ne change jamais une règle. **Un message à un capitaine n'est jamais un ordre de fusion** : le label `à-fusionner`, posé sur la PR, l'est seul. Une procédure qui doit changer se change dans le skill, puis la session se relance. Cas vécus : le 2026-11-13, le premier capitaine de `skills` a refusé, à raison, d'ajouter la mise à jour de branche à sa procédure sur un simple message de l'architecte ; le 2026-11-15 ou 16, sur le deuxième projet, un capitaine lancé a refusé de fusionner une PR qu'une autre session lui nommait par message : le contrôle du mode « auto » ne suit pas un ordre venu d'une session et non de l'utilisateur.
 ````
 
 #### R2 — `skills/chaine/architecte/SKILL.md:70`
@@ -390,7 +390,7 @@ Pour la session :
 
 - **Le capitaine de `skills` en vie** (celui qui a fusionné les PR 95 à 97 et 99 le 2026-11-16, `map.md`, journal) a reçu l'ancienne procédure : il ne fusionne que ce que l'architecte lui nomme, et la PR de ce ticket entrera encore ainsi. Une fois elle fusionnée, l'architecte le relance avec le bloc R9 : un message ne change pas sa procédure (`architecte/SKILL.md:60`). Rien à relancer par la session.
 - **Les dépôts de projet** : leur copie de `docs/agents/chaine-de-production.md` et de `pieges.md` se repose par `socle-chaine-de-production` ; c'est leur affaire.
-- **`CLAUDE.md` de `fedora`** et tout texte d'un autre dépôt.
+- **`CLAUDE.md` du deuxième projet** et tout texte d'un autre dépôt.
 - **Un hook qui lirait les messages** : voir la décision 6.
 - **Les tickets 33 (garde de commandes, PR 98 en correction), 42, 45** : aucun ne touche ces textes, sauf 42, qui touche aussi `fusionner/SKILL.md` ligne 77 (autre phrase, quinze lignes plus bas : les deux s'appliquent l'un sur l'autre sans conflit, joué) ; 42 garde `Blocked by: 41` et passe après. Les tickets 40 (PR 99) et 43 (PR 96) sont faits.
 

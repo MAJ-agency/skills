@@ -1,16 +1,16 @@
-# Le job « Messages de commit » ne juge, sur une PR, que les commits absents de develop : `commits-a-relire.mjs` (report de `fedora` #1935), posé avec `fusionner` dans `scripts/chaine/`, appelé par l'étape de `ci.yml` du socle
+# Le job « Messages de commit » ne juge, sur une PR, que les commits absents de develop : `commits-a-relire.mjs` (report de la PR #1935 du deuxième projet), posé avec `fusionner` dans `scripts/chaine/`, appelé par l'étape de `ci.yml` du socle
 
 Status: Fait — PR #97
 Type: défaut
 Label: contre-revue
-Modèle: sonnet — un script et son banc donnés entiers (ils existent, éprouvés, sur `fedora`), une étape de `ci.yml` réécrite, quatre phrases de documentation et la version ; tout est joué sur une copie jetable de `origin/main` (voir « Vérification »). Rien à concevoir.
-Blocked by: — (`fedora` #1935, la PR dont ce ticket est le report, est **fusionnée** : 2026-11-16 à 13 h 47 UTC, par le produit, sur `develop` de `fedora`. Le ticket attendait cette fusion ; trié par l'architecte le 2026-11-16 : prêt ; zéro commit jugé sur une PR de develop vers main, décision retenue)
+Modèle: sonnet — un script et son banc donnés entiers (ils existent, éprouvés, sur le deuxième projet), une étape de `ci.yml` réécrite, quatre phrases de documentation et la version ; tout est joué sur une copie jetable de `origin/main` (voir « Vérification »). Rien à concevoir.
+Blocked by: — (la PR #1935 du deuxième projet, la PR dont ce ticket est le report, est **fusionnée** : 2026-11-16 à 13 h 47 UTC, par le produit, sur `develop` du deuxième projet. Le ticket attendait cette fusion ; trié par l'architecte le 2026-11-16 : prêt ; zéro commit jugé sur une PR de develop vers main, décision retenue)
 Dépendances: —
 Fichiers chauds: `skills/chaine/socle-chaine-de-production/references/ci/ci.yml`, `skills/chaine/fusionner/scripts/commits-a-relire.mjs` (créé), `skills/chaine/fusionner/scripts/commits-a-relire.test.mjs` (créé), `skills/chaine/fusionner/SKILL.md`, `skills/chaine/fusionner/references/CONTENU.md`, `skills/chaine/socle-chaine-de-production/references/CONTENU.md`, `.claude-plugin/plugin.json`
 
 ## Le besoin
 
-Report de `fedora` #1935 (« fix(ci): job commits, sur une PR seuls les commits absents de develop sont jugés », ticket `SPEC_ALL_INF-14.17` de `fedora`), décision A-52 de l'architecte (carte, « Retours de `fedora` », 2026-11-16).
+Report de la PR #1935 du deuxième projet (« fix(ci): job commits, sur une PR seuls les commits absents de develop sont jugés », ticket `<spec du projet>.17` du deuxième projet), décision A-52 de l'architecte (carte, « Retours du deuxième projet », 2026-11-16).
 
 **Le défaut, présent dans le gabarit.** `skills/chaine/socle-chaine-de-production/references/ci/ci.yml:39-41`, étape « Messages de commit » du job `qualite`, sur une PR :
 
@@ -18,27 +18,27 @@ Report de `fedora` #1935 (« fix(ci): job commits, sur une PR seuls les commits 
 run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
 ```
 
-`commitlint --from X --to Y` juge `git log X..Y`, soit **tous** les commits de la tête qui ne sont pas dans la base. Pour une PR vers `develop` ou vers `main`, c'est la liste voulue. Pour une **PR de mise à jour d'un sujet** (base `sujet/<nom>`, tête = le sujet plus la fusion de develop, forme que le ticket 36 a ouverte et que le ticket 40 prolonge), la liste contient **les commits de develop** que la fusion apporte. Ils ont été jugés à leur entrée dans develop, et on ne les réécrit pas. Un seul ancien en-tête hors règle dans develop (sur `fedora` : un en-tête de 131 caractères, commit de #1856) et **toute PR de mise à jour reste rouge**, sans aucune retouche possible de l'auteur, sauf à étendre à la main la liste d'exceptions `EN_TETES_HISTORIQUES` de `commitlint.config.mjs`.
+`commitlint --from X --to Y` juge `git log X..Y`, soit **tous** les commits de la tête qui ne sont pas dans la base. Pour une PR vers `develop` ou vers `main`, c'est la liste voulue. Pour une **PR de mise à jour d'un sujet** (base `sujet/<nom>`, tête = le sujet plus la fusion de develop, forme que le ticket 36 a ouverte et que le ticket 40 prolonge), la liste contient **les commits de develop** que la fusion apporte. Ils ont été jugés à leur entrée dans develop, et on ne les réécrit pas. Un seul ancien en-tête hors règle dans develop (sur le deuxième projet : un en-tête de 131 caractères, commit de #1856) et **toute PR de mise à jour reste rouge**, sans aucune retouche possible de l'auteur, sauf à étendre à la main la liste d'exceptions `EN_TETES_HISTORIQUES` de `commitlint.config.mjs`.
 
-Rejoué ici sur un dépôt jouet (develop avec un commit `d2`, `sujet/x` parti avant `d2`, branche de mise à jour `maj` = fusion de develop dans le sujet, puis une retouche) : `git rev-list origin/sujet/x..HEAD` rend `retouche`, `merge develop` **et `d2`** ; avec `^origin/develop` en plus, `retouche` et `merge develop`. Le `commitlint` réel n'est pas installé dans la copie jetable : la liste de commits, seule chose qui change, est établie par git (`--from/--to` est `X..Y`) ; le banc ci-dessous joue un faux `commitlint`, comme celui de `fedora`.
+Rejoué ici sur un dépôt jouet (develop avec un commit `d2`, `sujet/x` parti avant `d2`, branche de mise à jour `maj` = fusion de develop dans le sujet, puis une retouche) : `git rev-list origin/sujet/x..HEAD` rend `retouche`, `merge develop` **et `d2`** ; avec `^origin/develop` en plus, `retouche` et `merge develop`. Le `commitlint` réel n'est pas installé dans la copie jetable : la liste de commits, seule chose qui change, est établie par git (`--from/--to` est `X..Y`) ; le banc ci-dessous joue un faux `commitlint`, comme celui du deuxième projet.
 
-**Second défaut, constaté sur `fedora`** : le journal du job était coupé avant l'erreur (`--verbose` sur une plage longue, sortie perdue au `process.exit`). Le script rend la sortie par `writeSync`. Même cause que le ticket 45 pour `coverage-diff` (là, rejoué : voir ce ticket).
+**Second défaut, constaté sur le deuxième projet** : le journal du job était coupé avant l'erreur (`--verbose` sur une plage longue, sortie perdue au `process.exit`). Le script rend la sortie par `writeSync`. Même cause que le ticket 45 pour `coverage-diff` (là, rejoué : voir ce ticket).
 
-### État de `fedora` #1935, relu le 2026-11-16
+### État de la PR #1935 du deuxième projet, relu le 2026-11-16
 
-`MAJ-agency/fedora`, PR 1935, `state: closed`, `merged: true`, `merged_at: 2026-11-16T13:47:44Z`, base `develop`, tête `ci/spec-all-inf-14-17-commits-hors-develop`, 3 commits, 6 fichiers (422 lignes ajoutées, 7 retirées). **Le diff de fusion fait foi, pas la description de la PR** : la description dit encore « checkout `fetch-depth: 0` + `filter: tree:0` », alors que le ticket de la PR et son diff disent que le clone partiel a été **retiré après contre-revue** (voir « Ce qui ne se reporte pas »).
+Le deuxième projet, PR 1935, `state: closed`, `merged: true`, `merged_at: 2026-11-16T13:47:44Z`, base `develop`, tête `ci/spec-all-inf-14-17-commits-hors-develop`, 3 commits, 6 fichiers (422 lignes ajoutées, 7 retirées). **Le diff de fusion fait foi, pas la description de la PR** : la description dit encore « checkout `fetch-depth: 0` + `filter: tree:0` », alors que le ticket de la PR et son diff disent que le clone partiel a été **retiré après contre-revue** (voir « Ce qui ne se reporte pas »).
 
 ## Où
 
 Base : `origin/main` à `76d90c7`, plugin **7.9.1**, **528 tests**. La session retrouve chaque ancrage par son texte.
 
-### Ce que fait `fedora` (le diff de #1935)
+### Ce que fait le deuxième projet (le diff de #1935)
 
 - `.github/workflows/ci.yml`, job `commits` (séparé de leurs autres jobs) : `fetch-depth: 0` (au lieu de 100), variable `HORS: ${{ github.event_name == 'pull_request' && 'origin/develop' || '' }}`, et `pnpm dlx --package=@commitlint/cli@… --package=@commitlint/config-conventional@… node scripts/ci/commits-a-relire.mjs --de "$DE" --a "$A" ${HORS:+--hors "$HORS"}` à la place de `commitlint --from "$DE" --to "$A" --verbose`.
 - `scripts/ci/commits-a-relire.mjs` (nouveau, 129 lignes) : `git rev-list --reverse <tête> ^<base> ^<hors>`, refus d'un clone superficiel (sortie 2), vérification des réfs, **un processus `commitlint` par commit** (message sur stdin), journal et récapitulatif par `writeSync`, point d'entrée `estPointEntree` (le correctif du ticket 43).
 - `scripts/ci/commits-a-relire.test.mjs` (nouveau, huit tests sur dépôt jouet ; le report en compte neuf, voir la décision 1, faux `commitlint` par la variable `COMMITLINT`).
 - `scripts/check.sh` : le banc entre dans `pnpm check`.
-- Le ticket (`SPEC_ALL_INF-14-ci.17.issue.md`), l'index Anchorpost.
+- Le ticket (`<spec du projet>-ci.17.issue.md`), l'index Anchorpost.
 
 ### Où cela vit dans le socle, comment cela est posé
 
@@ -67,29 +67,29 @@ Les deux s'emboîtent sans se contredire, **le second qui passe rebase** : ce ti
 - si ce ticket passe d'abord, le ticket 1 n'a plus rien à faire sur cette étape ; sa surface « aucun `${{` dans un `run:` » doit être revérifiée (`grep -nE '^\s*run:.*\$\{\{' skills/**/ci/*.yml`, vide) et le ticket **fermé** (`Status: Fait — PR #<n>`, n° de la PR de ce ticket, avec la mention « subsumé par le n° 44 » sous `## Comments`) ;
 - si le ticket 1 passe d'abord, ce ticket remplace la ligne `run:` du ticket 1 par celle ci-dessus et garde son `env:`.
 
-Aucun des deux ne **bloque** l'autre. La session de ce ticket lit le ticket 1 avant d'écrire, et le ferme si elle le subsume.
+Aucun des deux ne **bloque** l'autre. La session de ce ticket lit le ticket 1 avant d'écrire, et le ferme si elle subsume.
 
-### Ce qui ne se reporte pas (propre à `fedora`)
+### Ce qui ne se reporte pas (propre au deuxième projet)
 
-- Les runners « fedora-rapide » et le volume `/travail` : c'est la raison pour laquelle `fedora` **interdit `filter:`** au checkout du job (le clone partiel écrirait `remote.origin.promisor` dans un `.git` gardé d'un job à l'autre, et les jobs suivants hériteraient du filtre sans jeton pour rapatrier les arbres). Le gabarit tourne sur `ubuntu-24.04`, clone neuf à chaque job, et son job `qualite` n'a pas de `filter:` : rien à interdire, et le commentaire de `fedora` ne se reporte pas.
+- Les runners « le deuxième projet-rapide » et le volume `/travail` : c'est la raison pour laquelle deuxième projet **interdit `filter:`** au checkout du job (le clone partiel écrirait `remote.origin.promisor` dans un `.git` gardé d'un job à l'autre, et les jobs suivants hériteraient du filtre sans jeton pour rapatrier les arbres). Le gabarit tourne sur `ubuntu-24.04`, clone neuf à chaque job, et son job `qualite` n'a pas de `filter:` : rien à interdire, et le commentaire du deuxième projet ne se reporte pas.
 - Le job `commits` séparé et sa condition `push` : le gabarit a une étape, pour les seules PR (`if: github.event_name == 'pull_request'`). Le script garde la plage d'un push (`--de` `--a` sans `--hors`) parce que son banc la couvre, mais le gabarit ne l'appelle pas ainsi.
-- `pnpm dlx --package=@commitlint/cli@… --package=@commitlint/config-conventional@…` : `fedora` n'installe pas les dépendances dans ce job. Le gabarit a joué `pnpm install --frozen-lockfile` plus haut dans `qualite`.
-- `scripts/check.sh`, l'index Anchorpost, `required-checks`, les numéros `SPEC_ALL_INF-14.17`, le modèle `scripts/deploy/gel.mjs`, la phrase sur `ADR_ALL_ARC-4`.
+- `pnpm dlx --package=@commitlint/cli@… --package=@commitlint/config-conventional@…` : le deuxième projet n'installe pas les dépendances dans ce job. Le gabarit a joué `pnpm install --frozen-lockfile` plus haut dans `qualite`.
+- `scripts/check.sh`, l'index Anchorpost, `required-checks`, les numéros `<spec du projet>.17`, le modèle `scripts/deploy/gel.mjs`, la phrase sur `ADR_ALL_ARC-4`.
 - `EN_TETES_HISTORIQUES` : **reste** dans `commitlint.config.mjs` du socle (`racine/commitlint.config.mjs:15`, aujourd'hui vide) ; elle sert encore à la livraison d'un sujet et aux commits qui entrent dans develop.
 
 ### Ce que le report change pour un projet
 
 - **PR vers `develop`** : inchangé (la base est déjà develop).
 - **PR de mise à jour d'un sujet** (base `sujet/…`) : ne relit plus develop.
-- **PR de `develop` vers `main`** (livraison) : **zéro commit jugé**, tous sont dans `origin/develop`. Décision de l'architecte de `fedora` (2026-11-16), reprise : sans elle, cette PR resterait rouge sur le moindre ancien en-tête. Conséquence : un titre hors règle entré dans develop n'est jamais rejugé ; le gabarit ne juge que les PR, pas les pushs. Un commit entre dans develop par une PR vers develop (jugée là) ou par une sous-PR squashée dont le titre est contrôlé par `sujet.sh` avant fusion.
+- **PR de `develop` vers `main`** (livraison) : **zéro commit jugé**, tous sont dans `origin/develop`. Décision de l'architecte du deuxième projet (2026-11-16), reprise : sans elle, cette PR resterait rouge sur le moindre ancien en-tête. Conséquence : un titre hors règle entré dans develop n'est jamais rejugé ; le gabarit ne juge que les PR, pas les pushs. Un commit entre dans develop par une PR vers develop (jugée là) ou par une sous-PR squashée dont le titre est contrôlé par `sujet.sh` avant fusion.
 - **Un projet déjà posé** : son `ci.yml` n'est pas réécrit par ce ticket. La ligne de `admin.md` du socle ou du `README` qui dit comment reprendre un gabarit de CI suffit, s'il y en a une ; sinon rien.
 
 ## Décisions
 
-1. **Un script, repris de `fedora` presque à l'identique**, donné entier ci-dessous. Écarts : (a) l'en-tête cite `scripts/chaine/` ; (b) le banc **retire ses dossiers temporaires** (`after` de `node:test`, convention du ticket 31 ; `fedora` n'en retire aucun) ; (c) `fileURLToPath(import.meta.url)` à la place de `import.meta.dirname` (plus portable) ; (d) pas de référence à un ticket de `fedora` ; (e) **le banc est isolé du dépôt réel** : un `pre-push` lancé depuis un worktree exporte `GIT_DIR` (et `GIT_INDEX_FILE`), et le banc de `fedora` en héritait : rejoué avec un `GIT_DIR` visant un dépôt leurre, **8 rouges sur 8 et des écritures dans le leurre** (`user.email` et `user.name` du dépôt jetable écrits dans son `config`). Le banc retire donc `GIT_*` de `process.env` au chargement (les `git` que le module lance dans le processus, par `commitsAJuger`, comme ceux de `g()`, de `lancer()` et du `spawnSync` du point d'entrée), pose `GIT_CONFIG_GLOBAL=/dev/null` et `GIT_CONFIG_NOSYSTEM=1`, comme `depot-jouet.mjs` et `poses.test.mjs`, et un neuvième test le prouve : il rejoue le banc dans un processus enfant avec un `GIT_DIR` et un `GIT_INDEX_FILE` visant un dépôt leurre, et exige un code 0 et un leurre **inchangé** (fichiers, tailles, dates, `config` et `HEAD`). Sans le retrait, ce test est rouge (joué).
-2. **Sur une PR, toujours `--hors origin/develop`**, quelle que soit la base (décision de `fedora`, reprise).
+1. **Un script, repris du deuxième projet presque à l'identique**, donné entier ci-dessous. Écarts : (a) l'en-tête cite `scripts/chaine/` ; (b) le banc **retire ses dossiers temporaires** (`after` de `node:test`, convention du ticket 31 ; le deuxième projet n'en retire aucun) ; (c) `fileURLToPath(import.meta.url)` à la place de `import.meta.dirname` (plus portable) ; (d) pas de référence à un ticket du deuxième projet ; (e) **le banc est isolé du dépôt réel** : un `pre-push` lancé depuis un worktree exporte `GIT_DIR` (et `GIT_INDEX_FILE`), et le banc du deuxième projet en héritait : rejoué avec un `GIT_DIR` visant un dépôt leurre, **8 rouges sur 8 et des écritures dans le leurre** (`user.email` et `user.name` du dépôt jetable écrits dans son `config`). Le banc retire donc `GIT_*` de `process.env` au chargement (les `git` que le module lance dans le processus, par `commitsAJuger`, comme ceux de `g()`, de `lancer()` et du `spawnSync` du point d'entrée), pose `GIT_CONFIG_GLOBAL=/dev/null` et `GIT_CONFIG_NOSYSTEM=1`, comme `depot-jouet.mjs` et `poses.test.mjs`, et un neuvième test le prouve : il rejoue le banc dans un processus enfant avec un `GIT_DIR` et un `GIT_INDEX_FILE` visant un dépôt leurre, et exige un code 0 et un leurre **inchangé** (fichiers, tailles, dates, `config` et `HEAD`). Sans le retrait, ce test est rouge (joué).
+2. **Sur une PR, toujours `--hors origin/develop`**, quelle que soit la base (décision du deuxième projet, reprise).
 3. **Un clone superficiel est refusé**, sortie 2 : jamais une liste tronquée. Le job `qualite` clone à profondeur 0 ; le refus protège un projet qui réglerait autrement son checkout.
-4. **Le point d'entrée** suit l'idiome A-50 du ticket 43 : les deux chemins résolus, `realpathSync(fileURLToPath(urlModule)) === realpathSync(chemin)`, dans un `try`, faux en cas d'erreur. Ce script le porte déjà, sous la forme exportée `estPointEntree(urlModule, chemin)` que son banc teste (ce n'est pas la forme sans paramètre du ticket 43, qui est locale à chaque script : l'écart est voulu, le banc appelle la fonction) ; le test « point d'entrée » joue le script par un lien symbolique, **sous `--preserve-symlinks-main`**, et depuis un dossier à espace et accent. La forme de `fedora` (`urlModule === pathToFileURL(realpathSync(chemin)).href`) y est rouge : elle sort en 0 sous le réglage. **Aucun ordre imposé** entre 43 et 44 ; le script du 43 ne le compte pas (il est écrit avec l'idiome, pas à ajouter à son banc).
+4. **Le point d'entrée** suit l'idiome A-50 du ticket 43 : les deux chemins résolus, `realpathSync(fileURLToPath(urlModule)) === realpathSync(chemin)`, dans un `try`, faux en cas d'erreur. Ce script le porte déjà, sous la forme exportée `estPointEntree(urlModule, chemin)` que son banc teste (ce n'est pas la forme sans paramètre du ticket 43, qui est locale à chaque script : l'écart est voulu, le banc appelle la fonction) ; le test « point d'entrée » joue le script par un lien symbolique, **sous `--preserve-symlinks-main`**, et depuis un dossier à espace et accent. La forme du deuxième projet (`urlModule === pathToFileURL(realpathSync(chemin)).href`) y est rouge : elle sort en 0 sous le réglage. **Aucun ordre imposé** entre 43 et 44 ; le script du 43 ne le compte pas (il est écrit avec l'idiome, pas à ajouter à son banc).
 5. **Version** : patch du plugin (`7.9.2` à l'écriture, à recaler sur `main` : les tickets 40, 43 et 45 la montent aussi).
 
 ## À faire, dans l'ordre
@@ -477,7 +477,7 @@ Attendu : « No findings to report » (joué sur `76d90c7`, avant et après : `m
 | réf introuvable, usage invalide | « réf introuvable ou usage invalide : sortie 2 expliquée » |
 | point d'entrée par lien symbolique (aussi sous `--preserve-symlinks-main`), espace et accent | « point d'entrée : lancé par un lien symbolique (aussi sous --preserve-symlinks-main), depuis un dossier à espace et accent, une plage fautive sort en 1 » |
 | le banc n'écrit pas dans le dépôt réel (`GIT_DIR` hérité d'un hook) | « banc isolé : un GIT_DIR hérité (hook pre-push) ne fait écrire aucun git du banc dans le dépôt visé » |
-| le gabarit appelle le script | `grep -n "commits-a-relire" skills/chaine/socle-chaine-de-production/references/ci/ci.yml` rend l'étape ; aucun `${{` dans un `run:` du fichier |
+| le gabarit appelle script | `grep -n "commits-a-relire" skills/chaine/socle-chaine-de-production/references/ci/ci.yml` rend l'étape ; aucun `${{` dans un `run:` du fichier |
 | le banc tourne posé à plat | `scripts/poses.test.mjs` « les bancs posés à plat sous scripts/chaine/ tournent hors du plugin » reste vert (il pose tout `skills/chaine/fusionner/scripts`) |
 | la version | `git diff origin/main -- .claude-plugin/plugin.json` ne montre que `"version"` |
 
@@ -499,5 +499,5 @@ Dans une copie jetable de `origin/main` : `git worktree add --detach <dossier je
 ## Comments
 
 - 2026-11-16 — **Fait** : PR 97, fusionnée `0860466`, plugin 7.9.4. Contre-relue conforme avec réserves (13 scénarios adverses fermés ; banc isolé de `GIT_*`, vrai dépôt jamais écrit). Non joués : `zizmor`, le vrai `commitlint` sur stdin, la CI réelle d'un projet posé. Ferme le ticket 1 de `pose-du-socle`.
-- 2026-11-16 — Rédigé le jour même de la fusion de `fedora` #1935 (13 h 47 UTC). `needs-triage` : l'architecte décide du tri. Le script et son banc ont été retapés depuis le diff de la PR (écarts listés en décision 1), joués sur une copie de `fa7d3eb` : 8 verts sur 8 avec le script, rouge sans. La description de la PR (`filter: tree:0`) est périmée : c'est le diff de fusion qui fait foi.
+- 2026-11-16 — Rédigé le jour même de la fusion de la PR #1935 du deuxième projet (13 h 47 UTC). `needs-triage` : l'architecte décide du tri. Le script et son banc ont été retapés depuis le diff de la PR (écarts listés en décision 1), joués sur une copie de `fa7d3eb` : 8 verts sur 8 avec le script, rouge sans. La description de la PR (`filter: tree:0`) est périmée : c'est le diff de fusion qui fait foi.
 - 2026-11-16 (relecture) — Recalé sur `76d90c7` (7.9.1, 528 tests). Corrigé : le banc n'était pas isolé de `GIT_*` (rejoué : 8 rouges et écritures dans un dépôt leurre ; neuvième test ajouté, rouge sans l'isolation) ; idiome du point d'entrée aligné sur A-50 (deux chemins résolus, cas `--preserve-symlinks-main` au banc) ; commande `zizmor` écrite, après substitution des placeholders ; clôture du ticket 1 en `Fait — PR #<n>` ; paragraphe des bancs de `fusionner/references/CONTENU.md` nommé.

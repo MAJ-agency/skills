@@ -8,14 +8,14 @@
 
 Un dépôt du socle cite ses objets par un identifiant court, sans chemin : dans les tickets, les commits, les tests, les autres documents, et dans Anchorpost, qui lit le dépôt pour la MOA. Trois objets différents vivaient sous la même forme `<TRI>-<n>` : une règle métier (`LIC-3`), une spec (`ANC-1`), une ADR (`BEN-1`). La méthode promettait que « `LIC-3` désigne toujours une règle », mais rien ne l'empêchait : dans deux projets, un même identifiant désignait une règle **et** une spec ou une ADR, et le script qui lit le contexte d'un ticket ne pouvait pas les distinguer.
 
-Deux autres besoins sont venus d'Anchorpost. Une règle appartient à un **contexte** (le socle `all`, ou une fédération), et deux contextes peuvent porter le même identifiant de règle (`LIC-05` chez FNSMR et chez FFSA) : la citation devait dire le contexte. Et le lecteur de la MOA doit comprendre un identifiant sans ouvrir le dépôt.
+Deux autres besoins sont venus d'Anchorpost. Une règle appartient à un **contexte** (le socle `all`, ou un client), et deux contextes peuvent porter le même identifiant de règle (`LIC-05` chez NORD et chez SUD) : la citation devait dire le contexte. Et le lecteur de la MOA doit comprendre un identifiant sans ouvrir le dépôt.
 
 ## Décision
 
 **Tout identifiant s'écrit `<TYPE>_<CTX>_<TRI>-<n>`** : le type (`RULE`, `SPEC`, `ADR`, `DSG`, `DOC`, `REQ`), le contexte (`ALL` toujours écrit pour ce qui vaut partout), le trigramme du sujet, le numéro. Un ticket porte l'identifiant de sa spec suivi de `.NN`.
 
-- Le type dit **ce que c'est** : `RULE_ALL_ANC-1` et `SPEC_ALL_ANC-1` coexistent sans se confondre, et aucun trigramme n'a dû être renommé.
-- Le contexte dit **pour qui** : `RULE_FNSMR_LIC-05` et `RULE_FFSA_LIC-05` sont deux règles. `ALL` s'écrit toujours, même dans un projet à un seul contexte.
+- Le type dit **ce que c'est** : `RULE_ALL_XYZ-1` et `SPEC_ALL_XYZ-1` coexistent sans se confondre, et aucun trigramme n'a dû être renommé.
+- Le contexte dit **pour qui** : `RULE_NORD_LIC-05` et `RULE_SUD_LIC-05` sont deux règles. `ALL` s'écrit toujours, même dans un projet à un seul contexte.
 - Le trigramme dit **de quoi ça parle**, et vient toujours du registre de `nomenclature.md`. `ARC` reste le trigramme des décisions transverses.
 - Le numéro est unique par type, contexte et trigramme. Un identifiant existant **ne se renomme pas**, même s'il porte des zéros de tête, sauf pour résoudre une collision de sigles avant la première lecture par Anchorpost.
 - **Le nom du fichier porte l'identifiant complet.** Un `grep` trouve tout.
@@ -37,7 +37,7 @@ La règle opérationnelle complète vit dans [`../methode/nomenclature.md`](../m
 
 **Coûts.** Des noms plus longs partout, y compris dans les noms de tests. Les dépôts déjà écrits migrent : la commande `anchorpost migrate` réécrit les identifiants dans tout l'arbre, et les scripts du skill `tickets` changent de grammaire.
 
-**Risque et parade.** Un contexte écrit sous deux graphies (`FNSMR`, `Fnsmr`). La parade : majuscules dans l'identifiant, minuscules dans le nom du dossier, et le gate des tickets qui refuse une autre forme.
+**Risque et parade.** Un contexte écrit sous deux graphies (`NORD`, `Nord`). La parade : majuscules dans l'identifiant, minuscules dans le nom du dossier, et le gate des tickets qui refuse une autre forme.
 
 ## Liens
 

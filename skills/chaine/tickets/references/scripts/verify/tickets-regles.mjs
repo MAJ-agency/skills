@@ -548,7 +548,7 @@ export function ecartsRegles(valeur, { contexte, regleExiste, nom = 'Règles' })
 }
 
 /**
- * La preuve suffisante d'un ticket prêt (K3, `SPEC_ALL_ANC-5` § 8) : chaque règle que ses lignes `Règles:` et `Prouve:`
+ * La preuve suffisante d'un ticket prêt (K3, spec de la preuve suffisante, § 8) : chaque règle que ses lignes `Règles:` et `Prouve:`
  * citent a une criticité et des cas attendus dans l'index commis, et `## Surfaces` nomme chacun de ces cas
  * (`RULE_…#<cas>`), avec la preuve qui le portera.
  * `suffisance` : `null` quand l'index n'est pas au pivot 3 (absent, ou d'un autre `schema`) : rien n'est jugé ; sinon
@@ -694,7 +694,7 @@ export function controlerTicket({
   if (pret && !gele) {
     for (const e of ecartsFormatPret(texte, cheminsSensibles, { regime }))
       erreurs.push({ ligne: status.ligne, message: `ready-for-agent : ${e} (docs/agents/chaine-de-production.md § 3)` });
-    // K3 : en `enforce` un refus, en `observe` un avertissement, sans index au pivot 3 rien (SPEC_ALL_ANC-5 § 8, A-22).
+    // K3 : en `enforce` un refus, en `observe` un avertissement, sans index au pivot 3 rien (spec de la preuve suffisante, § 8, A-22).
     const ids = [...new Set([...regles, ...prouve].flatMap((r) => (r.valeur === '—' ? [] : reglesCitees(r.valeur).cites)))].filter(regleExiste);
     for (const e of ecartsSuffisance({ ids, surfaces: sections(lignes).get('Surfaces'), suffisance })) {
       const message = `ready-for-agent : preuve suffisante (${suffisance.mode}) : ${e}`;

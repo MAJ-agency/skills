@@ -4,7 +4,7 @@ Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'histor
 
 ## Le problème
 
-Une PR peut entrer alors que la combinaison « PR + dernier état de la branche cible » n'a jamais été testée. Le 2026-11-18, sur `fedora` (plugin 7.14.0), deux sous-PR entrées en retard sur leur sujet ont apporté chacune le même import ; l'erreur n'est apparue qu'à la PR suivante. Vers `develop`, deux PR ont été squashées sur un `develop` que leur sommet testé ne contenait pas, malgré le réglage « strict » de GitHub. Le même jour, d'autres défauts de la chaîne ont fait perdre des heures : une PR en conflit bloquée sans issue, deux capitaines qui prennent la même PR, des sessions coupées que personne n'a vues.
+Une PR peut entrer alors que la combinaison « PR + dernier état de la branche cible » n'a jamais été testée. Le 2026-11-18, sur le deuxième projet (plugin 7.14.0), deux sous-PR entrées en retard sur leur sujet ont apporté chacune le même import ; l'erreur n'est apparue qu'à la PR suivante. Vers `develop`, deux PR ont été squashées sur un `develop` que leur sommet testé ne contenait pas, malgré le réglage « strict » de GitHub. Le même jour, d'autres défauts de la chaîne ont fait perdre des heures : une PR en conflit bloquée sans issue, deux capitaines qui prennent la même PR, des sessions coupées que personne n'a vues.
 
 ## Faits relevés à la source (`main` de `skills` à `4a45634`, plugin 7.15.0)
 
@@ -71,7 +71,7 @@ Une PR peut entrer alors que la combinaison « PR + dernier état de la branche 
   - aucun événement depuis 60 minutes alors qu'elle devait travailler.
 
   Ce contrôle s'écrit dans `architecte/SKILL.md` § 5 et `chantier/SKILL.md` § 6. Raison : `send_later` survit au conteneur, une attente active non.
-- `A-12` — **Le premier geste d'une session lancée est de charger `send_message`** (défaut 5), par `ToolSearch` `select:mcp__claude-code-remote__send_message`. Si l'outil est absent, elle le dit dans sa première réponse et s'arrête ; son lanceur le voit au relevé de `A-11`. Ce geste s'écrit dans les trois blocs de `lancement.md` et dans le gabarit de `chaine-de-production.md` § 5.
+- `A-12` — **Le premier geste d'une session lancée est de charger `send_message`** (défaut 5), par `ToolSearch` `select:mcp__claude-code-remote__send_message`. Si l'outil est absent, elle dit dans sa première réponse et s'arrête ; son lanceur le voit au relevé de `A-11`. Ce geste s'écrit dans les trois blocs de `lancement.md` et dans le gabarit de `chaine-de-production.md` § 5.
 - `A-13` — **Le contexte d'une session se lit par `get_session`, jamais dans ce qu'elle annonce** (défaut 6). C'est une phrase dans `chantier/SKILL.md`, à côté de la mesure qui existe déjà.
 - `A-14` — **`ticket-libre.mjs` lit les fichiers des PR ouvertes** (défaut 7), en REST (`pulls/<n>/files`). Une PR ouverte qui ajoute ou modifie le fichier du ticket le rend « OCCUPÉ ». Une branche distante dont la PR est fermée ne compte plus, et le repli par recherche ne retient que les PR ouvertes, sur l'identifiant entier.
 - `A-15` — **Les défauts de la ligne 8, chacun corrigé à la source.**
@@ -104,5 +104,5 @@ Les lots 1 à 4 et 7 touchent `fus/github.sh`, `fus/passer.sh` et `suj/sujet.sh`
 
 ## Hors périmètre
 
-- La repose dans les projets (`fedora`, `anchorpost`, `iroki-monorepo`) : chacun la fait par sa propre session, d'après la note de version.
-- Vérifier sur `fedora` pourquoi GitHub a accepté un squash que « strict » aurait dû refuser. L'hypothèse est un compte qui contourne la règle. Le lot 1 rend la question sans effet, puisque le capitaine vérifie lui-même.
+- La repose dans les projets (le deuxième projet, `anchorpost`, le premier projet) : chacun la fait par sa propre session, d'après la note de version.
+- Vérifier sur le deuxième projet pourquoi GitHub a accepté un squash que « strict » aurait dû refuser. L'hypothèse est un compte qui contourne la règle. Le lot 1 rend la question sans effet, puisque le capitaine vérifie lui-même.

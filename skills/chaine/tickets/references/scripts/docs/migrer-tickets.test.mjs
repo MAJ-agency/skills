@@ -76,7 +76,7 @@ const ANCIENS = {
   'docs/features/socle/issues/archive/SOC-1-socle.01.issue.md': '# SOC-1.01 — Modéliser\n\nStatus: Fait — PR #4\nType: grilling\n',
   'docs/features/suite/SOC-12-suite.spec.md': '# SOC-12 — La suite, après SOC-1\n',
   'docs/features/suite/issues/SOC-12-suite.01.issue.md': '# SOC-12.01\n\nStatus: needs-triage\nBlocked by: SOC-1.03\n',
-  'docs/adr/ADR_ALL_ARC-2-isolation.md': '# ADR_ALL_ARC-2\n\nDécidé pour SOC-1 (ticket SOC-1.03), repris de ALL-SOC-1 et de SPEC_FNSMR_SOC-1.\n',
+  'docs/adr/ADR_ALL_ARC-2-isolation.md': '# ADR_ALL_ARC-2\n\nDécidé pour SOC-1 (ticket SOC-1.03), repris de ALL-SOC-1 et de SPEC_NORD_SOC-1.\n',
 };
 
 test('forme <TRI>-<n> sans contexte : le numéro, le slug et l’index sont gardés, tout passe sous <ctx>/, archive comprise', () => {
@@ -109,20 +109,20 @@ test('forme <TRI>-<n> : les mentions de la spec migrée sont réécrites partout
   assert.match(lire(d, `${ALL}/issues/archive/SPEC_ALL_SOC-1-socle.01.issue.md`), /^# SPEC_ALL_SOC-1\.01 — Modéliser\n\nStatus: Fait — PR #4\nType: grilling\n$/);
   assert.equal(lire(d, 'docs/features/suite/SOC-12-suite.spec.md'), '# SOC-12 — La suite, après SPEC_ALL_SOC-1\n');
   assert.match(lire(d, 'docs/features/suite/issues/SOC-12-suite.01.issue.md'), /^# SOC-12\.01\n\nStatus: needs-triage\nBlocked by: SPEC_ALL_SOC-1\.03\n$/);
-  assert.equal(lire(d, 'docs/adr/ADR_ALL_ARC-2-isolation.md'), '# ADR_ALL_ARC-2\n\nDécidé pour SPEC_ALL_SOC-1 (ticket SPEC_ALL_SOC-1.03), repris de ALL-SOC-1 et de SPEC_FNSMR_SOC-1.\n');
+  assert.equal(lire(d, 'docs/adr/ADR_ALL_ARC-2-isolation.md'), '# ADR_ALL_ARC-2\n\nDécidé pour SPEC_ALL_SOC-1 (ticket SPEC_ALL_SOC-1.03), repris de ALL-SOC-1 et de SPEC_NORD_SOC-1.\n');
 });
 
 test('forme <CTX>-<TRI>-<n>, le contexte dans le préfixe et le dossier déjà là : rangée sous le même identifiant', () => {
   const d = depotJouet({
     fichiers: {
-      'docs/features/fof/fnsmr/FNSMR-FOF-11-formules.spec.md': '# FNSMR-FOF-11\n',
-      'docs/features/fof/fnsmr/issues/FNSMR-FOF-11-formules.04.issue.md': '# FNSMR-FOF-11.04\n\nStatus: needs-triage\n',
+      'docs/features/fof/nord/NORD-FOF-11-formules.spec.md': '# NORD-FOF-11\n',
+      'docs/features/fof/nord/issues/NORD-FOF-11-formules.04.issue.md': '# NORD-FOF-11.04\n\nStatus: needs-triage\n',
     },
   });
-  const r = lancer(d, ['fof', 'FNSMR', 'FOF', '--appliquer']);
+  const r = lancer(d, ['fof', 'NORD', 'FOF', '--appliquer']);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(lire(d, 'docs/features/fof/fnsmr/SPEC_FNSMR_FOF-11-formules.spec.md'), '# SPEC_FNSMR_FOF-11\n');
-  assert.equal(lire(d, 'docs/features/fof/fnsmr/issues/SPEC_FNSMR_FOF-11-formules.04.issue.md'), '# SPEC_FNSMR_FOF-11.04\n\nStatus: needs-triage\nType: task\n');
+  assert.equal(lire(d, 'docs/features/fof/nord/SPEC_NORD_FOF-11-formules.spec.md'), '# SPEC_NORD_FOF-11\n');
+  assert.equal(lire(d, 'docs/features/fof/nord/issues/SPEC_NORD_FOF-11-formules.04.issue.md'), '# SPEC_NORD_FOF-11.04\n\nStatus: needs-triage\nType: task\n');
 });
 
 test('une feature sans identifiant prend le numéro après les anciens <TRI>-<n> pas encore migrés', () => {

@@ -8,11 +8,11 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/monorepo/socle-monorepo/references/racine/.claude/rules/tests.md`, `skills/monorepo/socle-tests/references/gabarits/exemple.jour-metier.spec.ts`, `skills/monorepo/socle-tests/SKILL.md`, `skills/monorepo/socle-tests/references/CONTENU.md`, `scripts/tests-et-heure.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 15 (point C15, décision `A-27` ; `A-33` pour l'interdit des termes d'Iroki ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), point 15. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), ticket 15 (point C15, décision `A-27` ; `A-33` pour l'interdit des termes du premier projet ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-d-un-projet.md`](../sources/2026-11-18-remontees-d-un-projet.md), point 15. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Le défaut vécu chez Iroki.** Le seed et des tests en base cassent selon le jour, la date ou l'heure du run. Trois cas, corrigés un par un :
+**Le défaut vécu chez le premier projet.** Le seed et des tests en base cassent selon le jour, la date ou l'heure du run. Trois cas, corrigés un par un :
 
 - un test lit le jour UTC (`toISOString().slice(0, 10)`) là où le code juge le jour local : faux entre minuit et une heure, deux heures l'été ;
 - des tests cherchent dans le seed partagé une donnée « d'aujourd'hui », ou une année écrite en dur (`/^D-2026-/`) ;
@@ -43,16 +43,16 @@ Lignes relues sur `4a45634`.
 
 Qui lit ces textes : toute session qui touche un test dans un projet (`tests.md` est chargée par chemin : `paths:` l. 2-7) ; le gabarit, par renvoi depuis la fiche, comme `exemple.property.spec.ts` l'est à la l. 51.
 
-**Références d'Iroki, pour le comportement seulement** (rien de leur texte n'entre dans le plugin) :
+**Références du premier projet, pour le comportement seulement** (rien de leur texte n'entre dans le plugin) :
 
-- `SPEC_ALL_SOC-4.74`, PR #622 (`d34523d0`) : `apps/api/src/db/seed.ts`, le dernier passage du jour finit à minuit ; `apps/api/src/db/seed.db.spec.ts:660-671`, un `test.each` à heures posées (10:00, 23:45, 23:59, 00:15).
-- `SPEC_ALL_ENT-6.49`, PR #638 (`ec3ae481`) : `apps/api/src/utils/tests/seed-planning-today.ts` (le jour local d'un instant, et le seed amorcé depuis un `now` passé en paramètre), son test `seed-planning-today.spec.ts` (minuit franchi l'hiver et l'été), et `apps/api/src/recette/contrats.db.spec.ts:290` (l'année en dur remplacée par un motif de forme).
+- `<spec du projet>.74`, PR #622 (`d34523d0`) : `apps/api/src/db/seed.ts`, le dernier passage du jour finit à minuit ; `apps/api/src/db/seed.db.spec.ts:660-671`, un `test.each` à heures posées (10:00, 23:45, 23:59, 00:15).
+- `<spec du projet>.49`, PR #638 (`ec3ae481`) : `apps/api/src/utils/tests/seed-planning-today.ts` (le jour local d'un instant, et le seed amorcé depuis un `now` passé en paramètre), son test `seed-planning-today.spec.ts` (minuit franchi l'hiver et l'été), et `apps/api/src/recette/contrats.db.spec.ts:290` (l'année en dur remplacée par un motif de forme).
 
 Règles à lire : `tests.md` en entier, `exemple.property.spec.ts`.
 
 ## Décisions
 
-Tenue (spec) : `A-27` — une règle en trois points dans `.claude/rules/tests.md` du socle, et un gabarit dans `socle-tests` ; « le fuseau est celui du métier, et « Paris » est propre à Iroki ».
+Tenue (spec) : `A-27` — une règle en trois points dans `.claude/rules/tests.md` du socle, et un gabarit dans `socle-tests` ; « le fuseau est celui du métier, et « Paris » est propre au premier projet ».
 
 Précisions du ticket :
 
@@ -89,7 +89,7 @@ Dans `scripts/tests-et-heure.test.mjs` (joué par le glob `scripts/*.test.mjs` d
 - par la lecture à plat (comme `exiger`), dans `tests.md` : le titre `## Le jour et l'heure`, et le début gras de chacun des trois points (Décision 1) ;
 - le gabarit existe, et porte `EXAMPLE_TIME_ZONE`, `clock` et `it.each` ;
 - `socle-tests/SKILL.md` et `socle-tests/references/CONTENU.md` nomment `exemple.jour-metier.spec.ts` ;
-- ni `tests.md` ni le gabarit ne contiennent `Paris` ni `Iroki` (insensible à la casse).
+- ni `tests.md` ni le gabarit ne contiennent `Paris` ni `<projet>` (insensible à la casse).
 
 **Rouge sur `main`** : la section et le gabarit n'existent pas.
 
@@ -116,7 +116,7 @@ Dans `scripts/tests-et-heure.test.mjs` (joué par le glob `scripts/*.test.mjs` d
   3. Si socle-tests est posé, recopier `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-tests/references/gabarits/exemple.jour-metier.spec.ts` dans `docs/agents/gabarits/`.
   4. Écrire le fuseau du métier comme une constante du domaine, s'il ne l'est pas déjà.
 
-  **Iroki** : sa fiche porte la même ligne d'une phrase. Il recopie la section, avec son propre fuseau du métier ; ses correctifs (#622, #638) appliquent déjà les trois points.
+  **Le premier projet** : sa fiche porte la même ligne d'une phrase. Il recopie la section, avec son propre fuseau du métier ; ses correctifs (#622, #638) appliquent déjà les trois points.
   ```
 
 ## Surfaces
@@ -146,8 +146,8 @@ Dans `scripts/tests-et-heure.test.mjs` (joué par le glob `scripts/*.test.mjs` d
 - Un gate qui refuserait `new Date()` ou `toISOString().slice(0, 10)` dans le code : la règle se lit, elle n'est pas outillée ici.
 - Le port d'horloge du socle Nest (`IClock`, `clock.spi.ts`) : inchangé.
 - La phrase de la fiche sur `coverage-diff` (l. 41), que le ticket 12 laisse telle quelle.
-- La repose chez Iroki : son conducteur la fait d'après la note.
+- La repose chez le premier projet : son conducteur la fait d'après la note.
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634` et sur `develop` d'Iroki. Écarts avec la spec : aucun. `tests.md:29` est exact. La fiche des tests est celle du gabarit de `socle-monorepo` (`references/racine/.claude/rules/tests.md`), seul `.claude/rules/tests.md` du plugin ; le gabarit, lui, va dans `socle-tests`, comme `A-27` le dit.
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634` et sur `develop` du premier projet. Écarts avec la spec : aucun. `tests.md:29` est exact. La fiche des tests est celle du gabarit de `socle-monorepo` (`references/racine/.claude/rules/tests.md`), seul `.claude/rules/tests.md` du plugin ; le gabarit, lui, va dans `socle-tests`, comme `A-27` le dit.

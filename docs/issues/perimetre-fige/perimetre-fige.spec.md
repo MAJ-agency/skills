@@ -4,7 +4,7 @@ Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'histor
 
 ## Le problème
 
-En régime 8, une PR de documentation est relue par des sessions de relecture indépendantes. Au troisième tour refusé, elle atteint le plafond et attend une décision. Sur `MAJ-agency/atalian-offer-generator`, les PR de documentation #5 et #6 ont atteint ce plafond et ont été fusionnées à la main, sans verdict validé.
+En régime 8, une PR de documentation est relue par des sessions de relecture indépendantes. Au troisième tour refusé, elle atteint le plafond et attend une décision. Sur le troisième projet, les PR de documentation #5 et #6 ont atteint ce plafond et ont été fusionnées à la main, sans verdict validé.
 
 Les constats des relecteurs étaient fondés. La relecture ne convergeait pas parce que le contenu relu changeait d'un tour à l'autre, et parce que rien ne bornait ce qu'un tour pouvait relever.
 

@@ -59,7 +59,7 @@ test('refusEdition refuse une migration déjà livrée et laisse écrire une nou
 // l'accord du produit (ligne `Sensibles:` du ticket), comme tout chemin sensible : un skill du projet est une consigne
 // que toute session suit, celles de relecture comprises.
 test('refusEdition et .claude/skills : laissé éditable en régime 7 ; en régime 8, sous `.claude/**` sensible, refusé sans la ligne `Sensibles:`, permis par elle', () => {
-  const skills = ['.claude/skills/chantier/SKILL.md', '.claude/skills/maj-skills.json', '.claude/skills/parcours-federation/SKILL.md'];
+  const skills = ['.claude/skills/chantier/SKILL.md', '.claude/skills/maj-skills.json', '.claude/skills/parcours-client/SKILL.md'];
   for (const c of skills) assert.equal(refusEdition(c, nouvelle), null, c);
   for (const c of skills) assert.equal(refusEdition(c, { ...nouvelle, regime8: false, sensibles: ['.claude/**'] }), null, `${c} : régime 7, chemin sensible`);
   const huit = { ...nouvelle, regime8: true, sensibles: ['.claude/**'] };
@@ -1496,7 +1496,7 @@ test('ticket 17 : les commandes ordinaires de la chaîne passent toujours', () =
     'git commit --gpg-sign="$k" -m x',
     'git -c user.name="$n" commit -m x',
     "bash <<'EOF'\ngit commit -m \"fix -n x\"\nEOF",
-    // Iroki #652, « ce qui parle de core.hooksPath sans le poser passe », sauf ses trois refus nouveaux (## Comments du ticket).
+    // Une PR d'un projet, « ce qui parle de core.hooksPath sans le poser passe », sauf ses trois refus nouveaux (## Comments du ticket).
     'git config --get core.hooksPath',
     'git config get core.hooksPath',
     'git commit -m "refuse git -c core.hooksPath=/x commit"',
@@ -1649,7 +1649,7 @@ test('ticket 17 : recherche adversariale — chaque contournement trouvé sur le
   // Le push par un programme interne vers un sujet était déjà ouvert sur main.
   refusees(['/usr/lib/git-core/git-push origin HEAD:sujet/x', 'env -C /tmp/git-w /usr/lib/git-core/git-push origin HEAD:sujet/x'], SUJET);
   refusees(['git-push origin :', 'git -c remote.origin.mirror=true push origin', 'git push {origin,HEAD:sujet/x}'], PUSH_ILLISIBLE);
-  // Une substitution de processus rend un seul chemin : elle n'est pas découpée, elle passe en valeur (Iroki la refusait).
+  // Une substitution de processus rend un seul chemin : elle n'est pas découpée, elle passe en valeur (un projet la refusait).
   passent(['git -C <(echo a b) commit -m x', 'git commit -m x -- -*', 'set -euo pipefail', 'set -x', 'git -C "$X" push origin feat/x', 'man git-commit', 'git -c core.pager=cat log -1', 'timeout 5 git commit -m "fix -n"', 'timeout --foreground 5 pnpm test', 'sudo -u "$u" git status', 'git -c core.pager="less -FRX" log', 'git reset HEAD@{1}', 'git commit -m x -- {a,b}.ts']);
 });
 
@@ -1681,9 +1681,9 @@ test('ticket 17 : /security-review — chaque contournement confirmé sur un dé
   passent(['git commit -m "$*"', 'git -C "${dir}" status', 'git config --show-origin core.hooksPath', 'env -u X pnpm test', 'set -euo pipefail; git status', 'echo "$@"']);
 });
 
-// ——— Le banc d'Iroki (#652), repris : chaque forme gardée, chaque divergence nommée avec sa décision ———
+// ——— Le banc d'un projet, repris : chaque forme gardée, chaque divergence nommée avec sa décision ———
 
-/** Chaque commande est refusée, quelle qu'en soit la raison (les raisons d'Iroki ne sont pas celles du plugin). */
+/** Chaque commande est refusée, quelle qu'en soit la raison (les raisons de ce projet ne sont pas celles du plugin). */
 function refuseesQuelleQueSoitLaRaison(commandes) {
   for (const c of commandes) assert.equal(decisionCommande(c, enBranche)?.decision, 'refuser', `devrait être refusée : ${c}`);
 }

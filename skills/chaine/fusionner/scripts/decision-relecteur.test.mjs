@@ -1188,7 +1188,7 @@ test('périmètre — seule la première déclaration compte : une seconde, plus
   assert.deepEqual(joue({ commentaires: fil(PERIM('docs/a.md'), PERIM('docs/'), DEMANDE()), perimetre: DOC(['docs/a.md', 'docs/b.md']) }), DEPASSE('docs/b.md'));
 });
 
-test('périmètre — la PR #6 (atalian-offer-generator) : un tour refusé, puis une ADR que ni `Fichiers:` ni un bloquant ne nomment : aucun tour neuf', () => {
+test('périmètre — une PR de documentation d'un projet : un tour refusé, puis une ADR que ni `Fichiers:` ni un bloquant ne nomment : aucun tour neuf', () => {
   const adr = 'docs/adr/ADR_ALL_ARC-13-perimetre.md';
   const commentaires = fil(PERIM('docs/a.md, GLOSSARY.md'), DEMANDE(), D(1, V1, ['r1']), REFUS(1, 'r1', V1), DEMANDE(V2));
   const g = joue({ commentaires, tete: V2, perimetre: DOC(['docs/a.md', adr], ['docs/a.md', adr]) });

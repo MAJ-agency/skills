@@ -12,7 +12,7 @@ Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spe
 
 ## Le besoin
 
-**Le défaut vécu le 2026-11-18 sur `fedora`** (plugin 7.14.0). Deux sous-PR (#1968, #1979) sont entrées dans leur sujet alors qu'elles étaient en retard sur lui. Elles ont apporté chacune le même import, et l'erreur (« Duplicate identifier ») n'est apparue qu'à la PR suivante (#1969), puis sur #1971. Vers `develop`, #1986 a été squashée sur un `develop` que son sommet testé ne contenait pas (#1985 venait d'entrer), malgré le réglage « strict » de GitHub ; même cas la veille avec #1961. Dans les deux cas, la combinaison « PR + dernier état de la branche cible » n'avait jamais été testée.
+**Le défaut vécu le 2026-11-18 sur le deuxième projet** (plugin 7.14.0). Deux sous-PR (#1968, #1979) sont entrées dans leur sujet alors qu'elles étaient en retard sur lui. Elles ont apporté chacune le même import, et l'erreur (« Duplicate identifier ») n'est apparue qu'à la PR suivante (#1969), puis sur #1971. Vers `develop`, #1986 a été squashée sur un `develop` que son sommet testé ne contenait pas (#1985 venait d'entrer), malgré le réglage « strict » de GitHub ; même cas la veille avec #1961. Dans les deux cas, la combinaison « PR + dernier état de la branche cible » n'avait jamais été testée.
 
 **Quand le ticket est fait** (décisions du produit `P-1` et `P-6`) :
 
@@ -156,7 +156,7 @@ Sans lui, aucun banc ne montre le défaut. Aujourd'hui, la fusion du faux ne ref
 - **Arbre de la fusion comme GitHub** : le commit de squash ou de merge prend l'arbre de `git merge-tree --write-tree <base> <sha>`. Quand la base est ancêtre du sommet, c'est l'arbre du sommet, comme aujourd'hui. En conflit, le faux répond `gh: Pull Request is not mergeable (HTTP 405)`.
 - **Checks par commit** : une clé de `checks` qui est un sha complet prime sur `#<n>` (qui ne vaut que pour la tête courante de la PR, comme aujourd'hui), puis sur `*`. Un état peut être une liste (`["IN_PROGRESS", "SUCCESS"]`), consommée **par sha** : le faux compte les lectures des `check-runs` de chaque commit (`lectures[<sha>]` dans l'état) et rend l'élément de ce rang, le dernier une fois la liste épuisée. Deux sommets qui lisent la même entrée `*` ont chacun leur compte.
 - **`pendantCi`** : une liste de déplacements `{ lectures, branche, vers }`, joués dans l'ordre. À la `lectures`-ième lecture des `check-runs` depuis le déplacement précédent, le faux joue `update-ref refs/heads/<branche> <vers>` dans le dépôt nu, puis retire le déplacement de l'état. C'est la cible qui bouge pendant la CI ; le banc a poussé `vers` sur une branche à part.
-- **`avantFusion`** : `{ branche, vers }`, joué au `PUT` avant le contrôle « strict » et le calcul de l'arbre, puis retiré. C'est une fusion concurrente que GitHub a acceptée, le cas de `fedora`.
+- **`avantFusion`** : `{ branche, vers }`, joué au `PUT` avant le contrôle « strict » et le calcul de l'arbre, puis retiré. C'est une fusion concurrente que GitHub a acceptée, le cas du deuxième projet.
 - La réponse du `PUT` garde `{ merged: true, sha }`.
 
 Tests dans `suj/faux-gh.test.mjs`, un par ajout. Puis `pnpm test` complet : les 738 tests restent verts. Un test qui rougit a reposé sur un squash d'une tête en retard sur sa base : le nommer dans la PR avant d'y toucher.

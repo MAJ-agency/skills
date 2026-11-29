@@ -2,19 +2,19 @@
 
 Status: Fait — PR #114
 Type: défaut
-Modèle: sonnet — deux règles pures à ajouter à `coverage-diff-regles.mjs` sur le modèle de celles qui y sont, deux points d'appel dans `coverage-diff.mjs`, et des bancs sur dépôt jouet avec un faux Vitest ; le correctif d'Iroki sert de référence de comportement.
+Modèle: sonnet — deux règles pures à ajouter à `coverage-diff-regles.mjs` sur le modèle de celles qui y sont, deux points d'appel dans `coverage-diff.mjs`, et des bancs sur dépôt jouet avec un faux Vitest ; le correctif du premier projet sert de référence de comportement.
 Blocked by: —
 Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff.mjs`, `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff-regles.mjs`, `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff.test.mjs`, `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff-regles.test.mjs`, `skills/monorepo/socle-tests/references/CONTENU.md`, `skills/monorepo/socle-tests/SKILL.md`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 12 (points C9 et C10, décision `A-24` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), points 9 et 10. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests** ; `coverage-diff.test.mjs` 10 tests, `coverage-diff-regles.test.mjs` 12 tests). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), ticket 12 (points C9 et C10, décision `A-24` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-d-un-projet.md`](../sources/2026-11-18-remontees-d-un-projet.md), points 9 et 10. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests** ; `coverage-diff.test.mjs` 10 tests, `coverage-diff-regles.test.mjs` 12 tests). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Deux défauts vécus chez Iroki.**
+**Deux défauts vécus chez le premier projet.**
 
-- **Sans base locale, le pre-push échoue sur un repository.** Le capitaine d'Iroki tourne sur une machine recyclée, sans `DATABASE_URL`. `coverage-diff` ne joue alors pas les suites `*.db.spec.ts` (`coverage-diff.mjs:275`). Un fichier qu'elles seules couvrent sort à 0 %, et le pre-push échoue (l. 305-319), alors que la CI, qui a Postgres, l'aurait jugé vert.
+- **Sans base locale, le pre-push échoue sur un repository.** Le capitaine du premier projet tourne sur une machine recyclée, sans `DATABASE_URL`. `coverage-diff` ne joue alors pas les suites `*.db.spec.ts` (`coverage-diff.mjs:275`). Un fichier qu'elles seules couvrent sort à 0 %, et le pre-push échoue (l. 305-319), alors que la CI, qui a Postgres, l'aurait jugé vert.
 - **La réception de develop dans un sujet remesure le code de develop.** Le plugin le sait déjà pour une forme : la PR de mise à jour dont le premier commit est la fusion de develop dans le sujet (`fusionRecalculee`, l. 105-123, depuis 7.10.1). Toute autre forme se mesure contre la base entière : une fusion dont le premier parent est develop, une retouche avant la fusion, un sujet qui a avancé depuis, la fusion d'essai de GitHub. Le code apporté par develop y compte comme du code neuf.
 
 **Quand le ticket est fait :**
@@ -44,16 +44,16 @@ Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 12 (po
 
 Appelants réels : `.husky/pre-push` du projet (`pnpm run check:coverage --base-auto`, `SKILL.md:31`), le job CI qui a Postgres (`--base "origin/$BASE"` avec `DATABASE_URL`, `SKILL.md:32`), et le pre-push lancé par `passer.sh` et `sujet.sh` du capitaine quand ils poussent une mise à jour.
 
-**Références, à réécrire et jamais à copier** (les scripts d'Iroki ont divergé : ils n'ont pas `fusionRecalculee`), sur `develop` d'Iroki :
+**Références, à réécrire et jamais à copier** (les scripts du premier projet ont divergé : ils n'ont pas `fusionRecalculee`), sur `develop` du premier projet :
 
-- C9, `SPEC_ALL_SOC-4.77`, PR #633 (`ba743007`) : `scripts/verify/coverage-diff-regles.mjs:196-243` (`importsDe`, `suiteSurBaseCible`) ; `scripts/verify/coverage-diff.mjs:269-308` (`suitesSurBase`, `sansBase`) et `:330-378` (classement, marque, lignes `AVERTISSEMENT`) ; banc `scripts/verify/coverage-diff-sans-base.test.mjs` (son faux Vitest, l. 17-31).
-- C10, `SPEC_ALL_SOC-4.82`, PR #649 (`232b8b0d`) : `scripts/verify/coverage-diff-regles.mjs:172-194` (`referenceDuDiff`) ; `scripts/verify/coverage-diff.mjs:123-157` ; banc `scripts/verify/coverage-diff-reception-develop.test.mjs`.
+- C9, `<spec du projet>.77`, PR #633 (`ba743007`) : `scripts/verify/coverage-diff-regles.mjs:196-243` (`importsDe`, `suiteSurBaseCible`) ; `scripts/verify/coverage-diff.mjs:269-308` (`suitesSurBase`, `sansBase`) et `:330-378` (classement, marque, lignes `AVERTISSEMENT`) ; banc `scripts/verify/coverage-diff-sans-base.test.mjs` (son faux Vitest, l. 17-31).
+- C10, `<spec du projet>.82`, PR #649 (`232b8b0d`) : `scripts/verify/coverage-diff-regles.mjs:172-194` (`referenceDuDiff`) ; `scripts/verify/coverage-diff.mjs:123-157` ; banc `scripts/verify/coverage-diff-reception-develop.test.mjs`.
 
 Règles à lire : l'en-tête de `cov/coverage-diff.mjs` (l. 1-42) et `cov/coverage-diff-regles.mjs` en entier.
 
 ## Décisions
 
-Tenue (spec) : `A-24` — un fichier couvert seulement par des suites sur base passe en avertissement quand `DATABASE_URL` manque, la CI juge ; à la réception de develop, `fusionRecalculee` reste et le critère d'Iroki s'y ajoute en repli (HEAD contient `origin/develop`, la base non : diff contre `origin/develop`).
+Tenue (spec) : `A-24` — un fichier couvert seulement par des suites sur base passe en avertissement quand `DATABASE_URL` manque, la CI juge ; à la réception de develop, `fusionRecalculee` reste et le critère du premier projet s'y ajoute en repli (HEAD contient `origin/develop`, la base non : diff contre `origin/develop`).
 
 Précisions du ticket :
 
@@ -78,14 +78,14 @@ Une branche de travail partie d'`origin/main`. Chaque test est vu rouge avant le
 
 ### 1. Les règles pures (`cov/coverage-diff-regles.test.mjs`)
 
-- « suiteSurBaseCible : un import relatif ou par alias du fichier, de son dossier à index ou de son module voisin cible le fichier ; un import de type, d'un autre fichier ou d'un dossier qui a un fichier frère ne le cible pas »
+- « suiteSurBaseCible : un import relatif ou par alias du fichier, de son dossier à index ou de son module voisin cible fichier ; un import de type, d'un autre fichier ou d'un dossier qui a un fichier frère ne le cible pas »
 - « referenceDuDiff : la fusion recalculée gagne ; base develop inchangée ; develop illisible, la base et la note ; HEAD contient develop et la base non, develop ; sinon la base »
 
 Rouges sur `main` : les deux fonctions n'existent pas.
 
 ### 2. Les bancs sur dépôt jouet (`cov/coverage-diff.test.mjs`)
 
-Un faux Vitest, écrit par le banc dans `apps/api/node_modules/.bin/vitest` du dépôt jouet (c'est celui que `vitestBin` prend, l. 224-227) : il écrit, pour chaque fichier de `related`, une entrée istanbul à zéro dans `--coverage.reportsDirectory`, et imprime ` Test Files  1 passed (1)`. Modèle : le faux Vitest d'Iroki (`coverage-diff-sans-base.test.mjs:17-31`). Le paquet du dépôt porte `vitest.db.config.ts`, et `node_modules` est ignoré par `.gitignore`. `DATABASE_URL` et `GITHUB_ACTIONS` sont retirées de l'environnement du banc, sauf quand un test les pose.
+Un faux Vitest, écrit par le banc dans `apps/api/node_modules/.bin/vitest` du dépôt jouet (c'est celui que `vitestBin` prend, l. 224-227) : il écrit, pour chaque fichier de `related`, une entrée istanbul à zéro dans `--coverage.reportsDirectory`, et imprime ` Test Files  1 passed (1)`. Modèle : le faux Vitest du premier projet (`coverage-diff-sans-base.test.mjs:17-31`). Le paquet du dépôt porte `vitest.db.config.ts`, et `node_modules` est ignoré par `.gitignore`. `DATABASE_URL` et `GITHUB_ACTIONS` sont retirées de l'environnement du banc, sauf quand un test les pose.
 
 Tests nouveaux, titres à garder tels quels :
 
@@ -126,14 +126,14 @@ Les tests l. 79-151 (fusion recalculée, sous-PR, PR vers develop) ne changent p
   2. Dans une PR du projet, recopier depuis `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-tests/references/scripts/verify/` vers `scripts/verify/` : `coverage-diff.mjs`, `coverage-diff-regles.mjs`, `coverage-diff.test.mjs` et `coverage-diff-regles.test.mjs`. Aucune commande `poser` : socle-tests se met à jour pièce par pièce (`SKILL.md:16`).
   3. Vérifier que l'étape de couverture de la CI porte `DATABASE_URL` (`SKILL.md:32`) : c'est elle qui juge ce que le pre-push signale.
 
-  **Iroki** : ses deux correctifs (#633 et #649) sont déjà chez lui, sous une autre forme, sans `fusionRecalculee`. Recopier les fichiers du plugin remplace son `referenceDuDiff` et son `suiteSurBaseCible`, et y ajoute la fusion recalculée. À faire en une PR qui garde ses deux bancs (`coverage-diff-sans-base.test.mjs`, `coverage-diff-reception-develop.test.mjs`) et les rejoue contre les fichiers du plugin ; un message qui diffère se nomme dans la PR.
+  **Le premier projet** : ses deux correctifs (#633 et #649) sont déjà chez lui, sous une autre forme, sans `fusionRecalculee`. Recopier les fichiers du plugin remplace son `referenceDuDiff` et son `suiteSurBaseCible`, et y ajoute la fusion recalculée. À faire en une PR qui garde ses deux bancs (`coverage-diff-sans-base.test.mjs`, `coverage-diff-reception-develop.test.mjs`) et les rejoue contre les fichiers du plugin ; un message qui diffère se nomme dans la PR.
   ```
 
 ## Surfaces
 
 | Surface | Preuve |
 | --- | --- |
-| `suiteSurBaseCible` : import relatif, alias, dossier à index, module voisin, import de type | `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff-regles.test.mjs` « suiteSurBaseCible : un import relatif ou par alias du fichier, de son dossier à index ou de son module voisin cible le fichier ; un import de type, d'un autre fichier ou d'un dossier qui a un fichier frère ne le cible pas » |
+| `suiteSurBaseCible` : import relatif, alias, dossier à index, module voisin, import de type | `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff-regles.test.mjs` « suiteSurBaseCible : un import relatif ou par alias du fichier, de son dossier à index ou de son module voisin cible fichier ; un import de type, d'un autre fichier ou d'un dossier qui a un fichier frère ne le cible pas » |
 | `referenceDuDiff` : ordre fusion, develop, base, note | idem, « referenceDuDiff : la fusion recalculée gagne ; base develop inchangée ; develop illisible, la base et la note ; HEAD contient develop et la base non, develop ; sinon la base » |
 | Avertissement sans base, échec sinon, garde `GITHUB_ACTIONS` | `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff.test.mjs` « sans DATABASE_URL, un fichier que seule une suite sur base cible passe en avertissement, sortie 0 », « sans DATABASE_URL, un fichier non couvert qu'aucune suite sur base ne cible échoue, comme avant », « avec DATABASE_URL, le même fichier non couvert échoue, sans avertissement », « sous GitHub Actions sans DATABASE_URL, aucun avertissement : le fichier échoue » |
 | Repli sur `origin/develop` à la réception | idem, « réception de develop dont la fusion a develop pour premier parent : lue contre origin/develop, aucun fichier de develop ne compte », « réception de develop précédée d'une retouche : lue contre origin/develop », « origin/develop illisible : pas de repli, la sortie le dit », « un sujet qui a avancé depuis la fusion : plus de fusion recalculée, repli sur origin/develop, les fichiers de develop ne comptent plus », « la fusion d'essai de GitHub (refs/pull/N/merge) n'est pas une mise à jour reconnue : repli sur origin/develop » |
@@ -157,11 +157,11 @@ Les tests l. 79-151 (fusion recalculée, sous-PR, PR vers develop) ne changent p
 - Les seuils, le périmètre (`IN_SCOPE`, `OUT_OF_SCOPE`) et `baseAuto` : inchangés.
 - La fiche `.claude/rules/tests.md` du socle (`socle-monorepo`), que le ticket 15 touche : sa phrase sur `DATABASE_URL` (l. 41) reste vraie.
 - La préparation de la base du capitaine (ticket 8) : elle rendra la base au capitaine ; l'avertissement reste pour une session sans base.
-- La repose chez Iroki : son conducteur la fait d'après la note.
+- La repose chez le premier projet : son conducteur la fait d'après la note.
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634` et sur `develop` d'Iroki. Écarts avec la spec :
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634` et sur `develop` du premier projet. Écarts avec la spec :
   - La spec situe `fusionRecalculee` aux l. 108-122 ; la fonction est aux l. 112-123, son commentaire aux l. 105-111. Les l. 275 et 305-319 sont exactes.
   - La spec ne dit pas que deux tests existants changent de sens (l. 153 et l. 165) : le repli s'y applique. Le ticket les réécrit, sans les supprimer.
   - La garde `GITHUB_ACTIONS` (Décision 2) est un ajout du ticket, par défaut prudent : `A-24` suppose une CI qui a la base. À confirmer à la contre-relecture.

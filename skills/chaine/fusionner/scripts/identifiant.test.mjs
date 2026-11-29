@@ -17,7 +17,7 @@ const lancer = (args, input = "", script = SCRIPT) =>
 
 test("lire : une spec ou un ticket, en majuscules ; tout le reste sort en 1 sans rien écrire", () => {
   assert.equal(lancer(["lire", "spec_all_soc-1.03"]).stdout, "SPEC_ALL_SOC-1.03\n");
-  assert.equal(lancer(["lire", "SPEC_FNSMR_PAY-3"]).stdout, "SPEC_FNSMR_PAY-3\n");
+  assert.equal(lancer(["lire", "SPEC_NORD_PAY-3"]).stdout, "SPEC_NORD_PAY-3\n");
   for (const autre of ["SOC-1.03", "ALL-FOF-12", "RULE_ALL_LIC-3", "demo", "sujet/demo", ""]) {
     const r = lancer(["lire", autre]);
     assert.equal(r.status, 1, autre);
@@ -39,7 +39,7 @@ test("ticket-de-pr : le titre d'abord, sinon la branche, sinon rien", () => {
 });
 
 test("tickets : les tickets cités dans un texte, un par ligne", () => {
-  assert.equal(lancer(["tickets"], "SPEC_ALL_SOC-1.01, puis SPEC_FNSMR_PAY-3.02 ; 05 et SOC-1.04 non\n").stdout, "SPEC_ALL_SOC-1.01\nSPEC_FNSMR_PAY-3.02\n");
+  assert.equal(lancer(["tickets"], "SPEC_ALL_SOC-1.01, puis SPEC_NORD_PAY-3.02 ; 05 et SOC-1.04 non\n").stdout, "SPEC_ALL_SOC-1.01\nSPEC_NORD_PAY-3.02\n");
   assert.equal(lancer(["tickets"], "05, 07\n").stdout, "");
 });
 

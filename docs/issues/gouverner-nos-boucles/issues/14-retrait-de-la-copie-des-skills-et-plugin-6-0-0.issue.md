@@ -8,9 +8,9 @@ Fichiers chauds: `.github/workflows/recopier-skills.yml`, `scripts/recopier-skil
 
 ## Le besoin
 
-`P-24`, 2026-11-14 : le dépôt `skills` est public, le script de l'environnement de chaque projet installe le plugin dans toute session, et `P-20` tombe. La décision le dit : « le workflow, la commande de copie, le manifeste, le gate `skills-recopies` et le refus d'éditer la copie n'ont plus d'objet ». Les tickets 11 et 12 les ont posés ; ils sont dans `main` à `809d62e`.
+`P-24`, 2026-11-14 : le dépôt `skills` est public, le script de l'environnement de chaque projet installe plugin dans toute session, et `P-20` tombe. La décision le dit : « le workflow, la commande de copie, le manifeste, le gate `skills-recopies` et le refus d'éditer la copie n'ont plus d'objet ». Les tickets 11 et 12 les ont posés ; ils sont dans `main` à `809d62e`.
 
-Aujourd'hui, un push sur `main` qui touche `.claude-plugin/plugin.json` lance `.github/workflows/recopier-skills.yml`, qui recopierait les skills dans `anchorpost` et `iroki-monorepo` et y ouvrirait une PR ; le socle pose dans chaque projet un gate `skills-recopies` et un hook qui refuse d'éditer un dossier de `.claude/skills/` nommé par un manifeste. Le `.gitignore` du gabarit, lui, ignore `.claude/skills/` : un skill propre au projet (`P-21`) ne se commite qu'en forçant.
+Aujourd'hui, un push sur `main` qui touche `.claude-plugin/plugin.json` lance `.github/workflows/recopier-skills.yml`, qui recopierait les skills dans `anchorpost` et le premier projet et y ouvrirait une PR ; le socle pose dans chaque projet un gate `skills-recopies` et un hook qui refuse d'éditer un dossier de `.claude/skills/` nommé par un manifeste. Le `.gitignore` du gabarit, lui, ignore `.claude/skills/` : un skill propre au projet (`P-21`) ne se commite qu'en forçant.
 
 Quand le ticket est fait, rien de la copie ne reste dans ce dépôt ni dans ce que le socle pose ; un projet posé par le socle commite ses propres skills sous `.claude/skills/` ; le plugin est en 6.0.0, une seule montée pour les tickets 13 et 14.
 
@@ -22,7 +22,7 @@ Lignes de `origin/main` à `809d62e` (2026-11-14, plugin 5.0.2), toutes relues. 
 
 - `.github/workflows/recopier-skills.yml`
 - `scripts/recopier-skills.mjs` et son banc `scripts/recopier-skills.test.mjs` (13 tests)
-- `scripts/recopie-projets.json` (`anchorpost` et `iroki-monorepo`)
+- `scripts/recopie-projets.json` (`anchorpost` et le premier projet)
 - `docs/agents/recopie-des-skills.md`
 - `R/scripts/verify/skills-recopies.mjs`, `R/scripts/verify/skills-recopies-regles.mjs` et `R/scripts/verify/skills-recopies.test.mjs` (9 tests)
 
@@ -31,7 +31,7 @@ Lignes de `origin/main` à `809d62e` (2026-11-14, plugin 5.0.2), toutes relues. 
 `garde-fichiers.mjs` (ligne 24) appelle `refusEdition(chemin, { migrationExistante })` sans clé de la copie : il ne change pas.
 
 - `regles.mjs` : lignes 28 et 29 (`MANIFESTE_SKILLS` et sa JSDoc) supprimées, et une seule des deux lignes vides qui les entourent (27 et 30), pour ne pas en laisser deux de suite ; dans la JSDoc de `refusEdition` (lignes 46 à 49), le type du second argument redevient `{ migrationExistante: (chemin: string) => boolean, migrations?: string }` et les lignes `skillsRecopies` et `versionSkills` partent ; lignes 56 et 57 (les deux valeurs par défaut) et 63 à 69 (le bloc du refus) supprimées. Plus rien sous `.claude/skills/` n'est refusé.
-- `regles.test.mjs` : ligne 5 (le commentaire) et ligne 6 (`copie`) supprimées ; lignes 7 et 8, `livree` et `nouvelle` sans `...copie`. Le test des lignes 17 à 23 devient « refusEdition laisse éditer .claude/skills : les skills du plugin vivent hors du dépôt, ceux du projet sont à lui » : `refusEdition` rend `null` pour `.claude/skills/chantier/SKILL.md`, `.claude/skills/maj-skills.json` et `.claude/skills/parcours-federation/SKILL.md`, avec `nouvelle`.
+- `regles.test.mjs` : ligne 5 (le commentaire) et ligne 6 (`copie`) supprimées ; lignes 7 et 8, `livree` et `nouvelle` sans `...copie`. Le test des lignes 17 à 23 devient « refusEdition laisse éditer .claude/skills : les skills du plugin vivent hors du dépôt, ceux du projet sont à lui » : `refusEdition` rend `null` pour `.claude/skills/chantier/SKILL.md`, `.claude/skills/maj-skills.json` et `.claude/skills/parcours-client/SKILL.md`, avec `nouvelle`.
 
 ### 3. Le gate `skills-recopies` dans ce que pose le socle
 
@@ -59,7 +59,7 @@ Lignes de `origin/main` à `809d62e` (2026-11-14, plugin 5.0.2), toutes relues. 
 
 Ligne 3 : `"version": "6.0.0"`. Règle du `README.md`, « Ajouter un skill », étape 4 (ligne 180) : « Patch pour une correction, mineure pour un skill ou un gabarit ajouté, majeure quand un skill existant change de contrat ». La majeure tient à ce ticket seul : le socle de la chaîne ne pose plus le gate `skills-recopies` ni le refus d'éditer `.claude/skills/`, le contrat `gatesRapides` de `.claude/chaine.json` perd une entrée, et les projets qui recevaient la copie par PR (workflow et commande de copie retirés) ne la reçoivent plus ; un projet qui comptait sur l'un d'eux doit l'apprendre par la version. Le ticket 13 change la consigne de lecture des skills sans retirer de contrat ; il n'a plus de part sur les plafonds (sortie le 2026-11-14 vers une autre session), et la version n'en dépend pas. Précédent : le ticket 8, `4.2.0` vers `5.0.0`. Une seule montée, dans ce ticket, comme les tickets 5 à 8 (`A-1`) : le ticket 13 ne la touche pas.
 
-**Le déclenchement du workflow.** `recopier-skills.yml` se lance sur un push de `main` qui touche `.claude-plugin/plugin.json`. GitHub lit les workflows dans le commit poussé : le squash de ce ticket monte la version **et** supprime le fichier du workflow, donc aucun workflow de recopie n'existe à ce commit et rien ne se lance. C'est la raison de monter la version ici et non au ticket 13 : un ticket 13 qui l'aurait montée aurait lancé la recopie, qui, avec le secret `RECOPIE_TOKEN`, aurait rouvert sur `anchorpost` la PR d'une copie que `P-24` retire (et échoué sur `iroki-monorepo`). La version doit donc arriver dans le même commit que la suppression : ne pas la monter dans un commit à part poussé avant.
+**Le déclenchement du workflow.** `recopier-skills.yml` se lance sur un push de `main` qui touche `.claude-plugin/plugin.json`. GitHub lit les workflows dans le commit poussé : le squash de ce ticket monte la version **et** supprime le fichier du workflow, donc aucun workflow de recopie n'existe à ce commit et rien ne se lance. C'est la raison de monter la version ici et non au ticket 13 : un ticket 13 qui l'aurait montée aurait lancé la recopie, qui, avec le secret `RECOPIE_TOKEN`, aurait rouvert sur `anchorpost` la PR d'une copie que `P-24` retire (et échoué sur le premier projet). La version doit donc arriver dans le même commit que la suppression : ne pas la monter dans un commit à part poussé avant.
 
 **Risque de séquencement.** Si une autre session (celle qui refait les contrôles de session) fusionne sur `main` un commit qui touche `.claude-plugin/plugin.json` avant ce ticket, `recopier-skills.yml` se déclenche encore : il échoue à sa première étape si le secret `RECOPIE_TOKEN` n'existe pas, sinon il ouvre des PR de recopie dans les projets. Consigne : avant de sortir sa PR du brouillon, la session de ce ticket vérifie la version portée par `origin/main` (`git show origin/main:.claude-plugin/plugin.json`). Si elle n'est plus 5.0.2 : elle garde 6.0.0 si la version de `main` est inférieure, sinon elle l'écrit à l'architecte et s'arrête.
 
@@ -91,8 +91,8 @@ Ligne 3 : `"version": "6.0.0"`. Règle du `README.md`, « Ajouter un skill », �
 
 - **Le séquencement avec la session des contrôles de session** : si elle fusionne avant ce ticket un commit qui touche `.claude-plugin/plugin.json`, le workflow de recopie se déclenche encore ; la consigne est au point 6, « Risque de séquencement ».
 - Le secret `RECOPIE_TOKEN` de ce dépôt et le jeton qu'il porte : à supprimer et révoquer par l'admin après la fusion (réglage GitHub, pas un fichier).
-- Les dépôts de projet : le retrait de la copie d'`anchorpost` (PR 121 : `.claude/skills/<nom>/`, le manifeste, ses exclusions d'`eslint` et de `prettier`, le gate `skills-recopies`, le refus du hook), la première copie d'`iroki-monorepo` qui n'a plus lieu (`P-23` se reprend), le `.gitignore` de chaque projet.
-- `fedora` : son lot se reprend après `P-24`, par d'autres tickets.
+- Les dépôts de projet : le retrait de la copie d'`anchorpost` (PR 121 : `.claude/skills/<nom>/`, le manifeste, ses exclusions d'`eslint` et de `prettier`, le gate `skills-recopies`, le refus du hook), la première copie du premier projet qui n'a plus lieu (`P-23` se reprend), le `.gitignore` de chaque projet.
+- Le deuxième projet : son lot se reprend après `P-24`, par d'autres tickets.
 - Le point d'extension de `sujet.sh` qui appelle un script du projet (`A-41`).
 - **Les plafonds et le passage de main de l'architecte, du conducteur et des filles** (`P-25` et la refonte des contrôles de session), menés par une autre session : ce ticket ne touche ni `skills/chaine/chantier/SKILL.md`, ni `plafonds.mjs` et son banc, ni les trois fichiers du gate `tickets`. Il partage avec elle deux fichiers, à des lignes distinctes : `R/chaine.json`, dont il ne retire que la ligne 19 et la virgule de la ligne 18 (pas le `$comment` de la ligne 2), et `R/CONTENU.md`, dont il ne change que la ligne 13 (pas la ligne 5).
 

@@ -11,7 +11,7 @@ Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'histor
 
 ## Le besoin
 
-En régime 8, une PR refusée trois fois atteint le plafond et attend une `Décision de plafond`. Quand l'auteur de la PR est l'architecte, les skills renvoient cette décision au produit (fait 7). Le produit a dit que l'architecte a le droit de l'écrire lui-même (`P-1`). La PR `atalian-offer-generator#6` a été fusionnée à la main, sans ce commentaire.
+En régime 8, une PR refusée trois fois atteint le plafond et attend une `Décision de plafond`. Quand l'auteur de la PR est l'architecte, les skills renvoient cette décision au produit (fait 7). Le produit a dit que l'architecte a le droit de l'écrire lui-même (`P-1`). La PR #6 du troisième projet a été fusionnée à la main, sans ce commentaire.
 
 **Quand le ticket est fait :**
 
@@ -25,7 +25,7 @@ En régime 8, une PR refusée trois fois atteint le plafond et attend une `Déci
 
 ## Où
 
-Tout est lu dans le dépôt le 2026-11-27, sur la branche `claude-jfrt-fam/great-lovelace-pwm6uo`, à jour avec `main` (plugin 8.5.0). Les lignes de skill dépassent souvent mille caractères : chaque citation donne le passage à chercher dans la ligne.
+Tout est lu dans le dépôt le 2026-11-27, sur la branche de cadrage de ce programme, à jour avec `main` (plugin 8.5.0). Les lignes de skill dépassent souvent mille caractères : chaque citation donne le passage à chercher dans la ligne.
 
 - **`skills/chaine/socle-chaine-de-production/references/adr/ADR_ALL_ARC-N-relecture-independante.md`**, l. 18, point 5 : « **Trois tours refusés au plus.** Au-delà, la décision de plafond : l'architecte pour une PR d'une fille ou du conducteur, le produit pour une PR de l'architecte ; sans programme, le conducteur pour une PR d'une fille quand la cause est technique, le produit sinon ; qui décide en informe le produit. Un bloquant se corrige avec son test, ou se conteste ; l'arbitre n'est jamais l'auteur. » Le passage « le produit pour une PR de l'architecte » change. La dernière phrase reste.
 - **`skills/chaine/architecte/SKILL.md`**, § 5 (« ## 5. Le suivi : les cartes, les questions, le découpage », l. 70), l. 76, puce « - **En régime 8, une PR livrée** ». Trois passages de cette ligne :

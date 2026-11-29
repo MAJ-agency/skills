@@ -9,8 +9,8 @@ Le _pourquoi_ de cette règle, avec ses alternatives écartées, vit dans [`ADR_
 ## La grammaire
 
 ```
-<TYPE>_<CTX>_<TRI>-<n>            RULE_ALL_LIC-3 · SPEC_FNSMR_PAY-3 · ADR_ALL_ARC-11
-<TYPE>_<CTX>_<TRI>-<n>.<NN>       SPEC_FNSMR_PAY-3.02   (un ticket)
+<TYPE>_<CTX>_<TRI>-<n>            RULE_ALL_LIC-3 · SPEC_NORD_PAY-3 · ADR_ALL_ARC-11
+<TYPE>_<CTX>_<TRI>-<n>.<NN>       SPEC_NORD_PAY-3.02   (un ticket)
 ```
 
 | Partie   | Ce qu'elle dit                                  | Forme                                             |
@@ -38,21 +38,21 @@ Un ticket n'a pas de type à lui : il n'existe pas sans sa spec (`SPEC_ALL_LIC-1
 
 ### Le contexte
 
-Un projet a des **contextes** : des partitions de ses règles et de ses features. `ALL` existe toujours : c'est le socle, ce qui vaut pour tout le projet. Un projet qui sert une seule organisation n'a que `ALL`, et l'écrit quand même : `RULE_ALL_LIC-3`, jamais `LIC-3`. Dans un projet qui sert plusieurs fédérations, chaque fédération est un contexte (`FNSMR`, `FFSA`). Un client n'est pas un contexte : un projet qui a plusieurs clients et un seul produit n'a que `ALL`.
+Un projet a des **contextes** : des partitions de ses règles et de ses features. `ALL` existe toujours : c'est le socle, ce qui vaut pour tout le projet. Un projet qui sert une seule organisation n'a que `ALL`, et l'écrit quand même : `RULE_ALL_LIC-3`, jamais `LIC-3`. Dans un projet qui sert plusieurs clients, chaque client est un contexte (`NORD`, `SUD`). Un client n'est pas un contexte : un projet qui a plusieurs clients et un seul produit n'a que `ALL`.
 
-Le contexte s'écrit en majuscules dans l'identifiant et en minuscules dans les noms de dossiers (`all/`, `fnsmr/`). La liste des contextes d'un projet est dans son manifeste Anchorpost s'il en a un, sinon dans ce fichier, sous le registre des trigrammes.
+Le contexte s'écrit en majuscules dans l'identifiant et en minuscules dans les noms de dossiers (`all/`, `nord/`). La liste des contextes d'un projet est dans son manifeste Anchorpost s'il en a un, sinon dans ce fichier, sous le registre des trigrammes.
 
-Une **règle de socle instanciée** par un contexte (`RULE_FNSMR_MUT-05` qui instancie `RULE_ALL_MUT-01`) le déclare dans son en-tête (`instanceOf`), et hérite des preuves du socle tant qu'elle n'en a pas en propre.
+Une **règle de socle instanciée** par un contexte (`RULE_NORD_MUT-05` qui instancie `RULE_ALL_MUT-01`) le déclare dans son en-tête (`instanceOf`), et hérite des preuves du socle tant qu'elle n'en a pas en propre.
 
 ### Le trigramme
 
-Le trigramme désigne le **sujet** : un domaine métier (`LIC` licences, `PLA` planning) ou un sujet technique (`ARC` transverse, `WEB` client web). Il vient toujours du registre, et il a **de deux à quatre lettres**. **Un sigle a un seul sens dans tout le dépôt**, tous contextes confondus : un sigle commun à plusieurs contextes (`LIC` dans chaque fédération) désigne partout le même sujet. Deux sujets différents ne partagent jamais un sigle : voir [Résoudre une collision de sigles](#résoudre-une-collision-de-sigles). Un même trigramme sert aux règles, aux specs, aux ADR et aux documents de ce sujet : le type les distingue, pas le trigramme. `ARC` reste le trigramme des décisions transverses, celles qui n'appartiennent à aucun sujet : `ADR_ALL_ARC-11`.
+Le trigramme désigne le **sujet** : un domaine métier (`LIC` licences, `PLA` planning) ou un sujet technique (`ARC` transverse, `WEB` client web). Il vient toujours du registre, et il a **de deux à quatre lettres**. **Un sigle a un seul sens dans tout le dépôt**, tous contextes confondus : un sigle commun à plusieurs contextes (`LIC` dans chaque client) désigne partout le même sujet. Deux sujets différents ne partagent jamais un sigle : voir [Résoudre une collision de sigles](#résoudre-une-collision-de-sigles). Un même trigramme sert aux règles, aux specs, aux ADR et aux documents de ce sujet : le type les distingue, pas le trigramme. `ARC` reste le trigramme des décisions transverses, celles qui n'appartiennent à aucun sujet : `ADR_ALL_ARC-11`.
 
 ---
 
 ## Pourquoi
 
-Un identifiant se cite **partout** sans chemin : tickets, commits, conversations, tests, autres documents. Il doit donc être unique, stable, et lisible seul. La forme à trois parties garantit les trois : le type empêche qu'une règle et une spec portent le même nom (`RULE_ALL_ANC-1` et `SPEC_ALL_ANC-1` coexistent), le contexte empêche que deux fédérations se confondent (`RULE_FNSMR_LIC-05` et `RULE_FFSA_LIC-05` sont deux règles), et personne n'a besoin d'un registre pour lire un identifiant.
+Un identifiant se cite **partout** sans chemin : tickets, commits, conversations, tests, autres documents. Il doit donc être unique, stable, et lisible seul. La forme à trois parties garantit les trois : le type empêche qu'une règle et une spec portent le même nom (`RULE_ALL_XYZ-1` et `SPEC_ALL_XYZ-1` coexistent), le contexte empêche que deux clients se confondent (`RULE_NORD_LIC-05` et `RULE_SUD_LIC-05` sont deux règles), et personne n'a besoin d'un registre pour lire un identifiant.
 
 **L'arborescence ne porte plus que le rangement ; le nom porte l'identité.** Un fichier peut déménager, sa citation reste juste.
 
@@ -112,7 +112,7 @@ Le nom du fichier porte l'identifiant complet. Un `grep` de l'identifiant trouve
 | ADR, design, guide      | `ADR_<CTX>_<TRI>-<n>-<slug>.md`, `DSG_…`, `DOC_…`           |
 | demande                 | `REQ_<CTX>_<TRI>-<n>-<slug>.md`                             |
 
-Le slug est en kebab-case minuscule, dans la langue du titre. Le nom de branche d'un ticket reprend l'identifiant en minuscules, tirets bas et points devenus tirets : `feat/spec-fnsmr-pay-3-02-<nom>`.
+Le slug est en kebab-case minuscule, dans la langue du titre. Le nom de branche d'un ticket reprend l'identifiant en minuscules, tirets bas et points devenus tirets : `feat/spec-nord-pay-3-02-<nom>`.
 
 ### Hors nomenclature
 
@@ -162,7 +162,7 @@ Un projet suivi par Anchorpost tient cette liste dans `anchorpost/manifest.json`
 
 ## Résoudre une collision de sigles
 
-**Le constat.** Deux domaines différents portent le même sigle, souvent dans deux contextes : `DIS` pour les sanctions dans une fédération et pour les disciplines sportives dans une autre. Un sigle **partagé** par plusieurs contextes est le cas normal, tant qu'il garde le même sens partout (`LIC` dans chaque fédération).
+**Le constat.** Deux domaines différents portent le même sigle, souvent dans deux contextes : `DIS` pour les sanctions dans un contexte et pour les disciplines dans un autre. Un sigle **partagé** par plusieurs contextes est le cas normal, tant qu'il garde le même sens partout (`LIC` dans chaque client).
 
 **La règle.** Avant de créer un sigle, **préférer un domaine existant** du registre. Si la collision est réelle, le sigle reste au domaine le plus répandu ; l'autre domaine reçoit un nouveau sigle de deux à quatre lettres, une lettre changée ou une quatrième ajoutée (`DIS` → `DISC`), inscrit au registre **avant** tout fichier qui le porte.
 
@@ -218,10 +218,10 @@ Ce n'est pas une question à poser : c'est une étape, visible dans le diff. Ce 
 
 Toujours par l'identifiant complet, jamais par le chemin :
 
-> ✅ « conforme à `ADR_ALL_ARC-2` », « implémente `RULE_FNSMR_LIC-05` »
+> ✅ « conforme à `ADR_ALL_ARC-2` », « implémente `RULE_NORD_LIC-05` »
 > ❌ « conforme à `docs/adr/0002-transactions.md` », « implémente `LIC-05` »
 
-Un lien Markdown vers le fichier est bienvenu **en plus** de l'identifiant, jamais à sa place. Un test qui prouve une règle porte son identifiant entre crochets en tête de son nom : `it('[RULE_FNSMR_LIC-05] …')` (`.claude/rules/tests.md`).
+Un lien Markdown vers le fichier est bienvenu **en plus** de l'identifiant, jamais à sa place. Un test qui prouve une règle porte son identifiant entre crochets en tête de son nom : `it('[RULE_NORD_LIC-05] …')` (`.claude/rules/tests.md`).
 
 **Quand une production contredit une ADR existante, le dire explicitement** plutôt que de l'écraser en silence :
 

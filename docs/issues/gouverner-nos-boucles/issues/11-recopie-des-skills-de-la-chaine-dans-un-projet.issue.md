@@ -62,12 +62,12 @@ Lignes de `origin/main` à `1446a13` (2026-11-14). Tous les fichiers sont nouvea
   "$comment": "Projets qui reçoivent la copie des skills de la chaîne. Ajouter un projet : docs/agents/recopie-des-skills.md.",
   "projets": [
     { "depot": "MAJ-agency/anchorpost", "branche": "develop" },
-    { "depot": "MAJ-agency/iroki-monorepo", "branche": "develop" }
+    { "depot": "le premier projet", "branche": "develop" }
   ]
 }
 ```
 
-`fedora` n'y est pas : sa chaîne est d'une version antérieure, il entre dans la liste après son alignement.
+Le deuxième projet n'y est pas : sa chaîne est d'une version antérieure, il entre dans la liste après son alignement.
 
 ### Le workflow : `.github/workflows/recopier-skills.yml`
 
