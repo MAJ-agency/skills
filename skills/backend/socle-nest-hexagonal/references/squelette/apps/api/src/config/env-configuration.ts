@@ -44,8 +44,8 @@ const EnvSchema = z
     // Deux rôles PostgreSQL : le runtime en rôle restreint, les migrations en
     // rôle propriétaire. Elle vaut même sans RLS — cette séparation
     // reste utile pour elle-même : le runtime n'a pas à pouvoir modifier le schéma.
-    DATABASE_URL: z.string().url(),
-    DATABASE_MIGRATOR_URL: z.string().url(),
+    DATABASE_URL: z.url(),
+    DATABASE_MIGRATOR_URL: z.url(),
     CORS_ORIGIN: z.string(),
     JWT_ACCESS_SECRET: z.string().min(16),
     CSRF_HMAC_SECRET: z.string().min(16),
@@ -56,7 +56,7 @@ const EnvSchema = z
     for (const field of ["JWT_ACCESS_SECRET", "CSRF_HMAC_SECRET"] as const) {
       if (cfg[field].length < MIN_SECRET_PROD) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: [field],
           message: `${field} doit faire au moins ${MIN_SECRET_PROD} caractères en production.`,
         });
@@ -64,7 +64,7 @@ const EnvSchema = z
     }
     if (!cfg.CORS_ORIGIN.startsWith("https://")) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["CORS_ORIGIN"],
         message:
           "CORS_ORIGIN doit être une origine https:// explicite en production (le check CSRF Origin en dépend).",
