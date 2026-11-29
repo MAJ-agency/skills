@@ -18,13 +18,21 @@ const exiger = (chemin, phrases) => {
 test("mobile en CI : la référence porte les sept points, le ticket gabarit 15 y renvoie, et rien d'un projet n'y entre", () => {
   assert.ok(existsSync(join(RACINE, REFERENCE)), `${REFERENCE} : absent`);
   const texte = readFileSync(join(RACINE, REFERENCE), "utf8");
-  for (const jeton of ["cores: 4", "ram-size: 4096M", "stopApp: false", "hide_error_dialogs", "am_anr", "am_crash", "events", "timeout-minutes", "paths", "timeout: 30000", "optional: true"]) {
+  // Sous CircleCI (ticket 2 de « socles CI CircleCI ») : `paths` et `timeout-minutes`, propres à Actions, sortent de la liste ;
+  // `events` (le tampon logcat) et `optional: true` (le sous-flux Maestro) sont de la méthode ; `no_output_timeout`, l'extrait du § 5.
+  for (const jeton of ["cores: 4", "ram-size: 4096M", "stopApp: false", "hide_error_dialogs", "am_anr", "am_crash", "events", "timeout: 30000", "optional: true", "no_output_timeout"]) {
     assert.ok(texte.includes(jeton), `${REFERENCE} : « ${jeton} » absent`);
   }
   exiger(REFERENCE, [
     "juge le diff de toute la PR",
     "un ANR ou un crash de l'app rend le run rouge",
+    "L'émulateur Android sous CircleCI est **à éprouver sur un premier projet**",
+    "l'artefact, `store_artifacts`",
+    "Le tri passe par le job `perimetre` et la commande `sauter-si`",
+    "Un job arrêté vert publie son statut",
   ]);
+  assert.equal((texte.match(/^\*\*Sous CircleCI\.\*\*/gm) ?? []).length, 7, `${REFERENCE} : chaque point dit ce qui vaut sous CircleCI`);
+  assert.doesNotMatch(texte, /reactivecircus|actions\/upload-artifact|timeout-minutes|if: failure\(\)/, `${REFERENCE} : plus d'extrait d'Actions`);
   exiger(`${MOB}/tickets/15-parcours-sur-appareil.issue.md`, ["MOBILE_CI.md"]);
   exiger(`${MOB}/CONTENU.md`, ["docs/MOBILE_CI.md"]);
   const interdits = texte.match(/iroki|majagency|etxen|SOC-4\.|ARC-19|close-anr/gi) ?? [];
