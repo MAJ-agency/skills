@@ -151,14 +151,17 @@ export function jouerEnGroupe(args, { cwd, env, borne }) {
 }
 
 // Pose, sous `projet` (un dossier vide), un dépôt « chaîne seule » : `socle-monorepo` sans aucun service (ni api, ni web,
-// ni mobile, ni tests ; mono-tenant, sans rôles, sans Anchorpost), puis `socle-chaine-de-production` (avec `tickets
+// ni mobile, ni tests ; mono-tenant, sans rôles, sans Anchorpost sauf l'option `{ anchorpost: true }`), puis `socle-chaine-de-production` (avec `tickets
 // poser`, `revue-adversariale poser`, l'étape 0 de `fusionner`, `sujet poser`, l'étape 0 de `relecture`), sans graphify
 // ni skills Matt Pocock (le repli de l'étape 4 : `references/agents/*`). Portée de l'annexe du ticket 91
 // (`poser-chaine-seule.mjs`, A-261) sans en changer les gestes. Elle recopie les SKILL.md à la main : rien ne la tient
 // alignée sur eux ; un geste qu'ils écrivent en prose et qu'elle ne suit pas lui échappe.
 // Ne commite rien et n'installe rien : `git init`, les dépendances et `git add -A` sont joués par l'appelant.
 // Rend `{ poses, restes }` : les fichiers posés (chemins du projet) et ceux où reste un placeholder `{{…}}`.
-export function poserLaChaineSeule(projet) {
+// Option `anchorpost` : y ajoute ce que disent les étapes 3 à 5 de `skills/chaine/anchorpost/SKILL.md` (le manifeste, un
+// bouchon de l'index, le gate relais, la fiche d'écriture, le routage, la recette de l'administrateur) ; la CLI n'est pas
+// installée, l'index est un bouchon.
+export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
   const M = join(RACINE, 'skills/monorepo/socle-monorepo/references');
   const C = join(RACINE, 'skills/chaine/socle-chaine-de-production/references');
   const T = join(RACINE, 'skills/chaine/tickets/references');
@@ -314,6 +317,37 @@ export function poserLaChaineSeule(projet) {
     t = t.replace(/(  \[\n    "check:contexte",)/, `${etape('check:tickets', 'pnpm check:tickets', 'un ticket, une carte ou un banc de la chaîne est rouge : le message nomme le fichier.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:settings', 'pnpm check:settings', '.claude/settings.json ne tient pas le contrat des hooks : le message dit la ligne.')}$1`);
     writeFileSync(k, t);
+  }
+  if (anchorpost) {
+    const A = join(S, 'anchorpost/references');
+    // Étape 3 : le manifeste, ses placeholders libres remplis ; l'index est un bouchon (la CLI n'est pas installée).
+    VALEURS['Une phrase pour la MOA : ce que le projet fait, pour qui.'] = 'Un dépôt jouet.';
+    VALEURS['MOA du projet'] = 'La MOA';
+    VALEURS['équipe de construction'] = "L'équipe";
+    VALEURS['Le socle : ce qui vaut pour tout le projet. Facultatif.'] = 'Le socle.';
+    const libre = (texte) => texte.replace(/\{\{([^}]+)\}\}/g, (m, k) => VALEURS[k] ?? m);
+    mkdirSync(join(projet, 'anchorpost'), { recursive: true });
+    writeFileSync(join(projet, 'anchorpost/manifest.json'), libre(substituer(readFileSync(join(A, 'manifest.json'), 'utf8'))));
+    writeFileSync(join(projet, 'anchorpost/anchorpost.json'), `${JSON.stringify({ schema: '3', rules: [] }, null, 2)}\n`);
+    poses.push('anchorpost/manifest.json', 'anchorpost/anchorpost.json');
+    // Étape 4 : l'index généré, le gate relais, `chaine.json`, `check.mjs` et `package.json`.
+    const indexes = join(projet, 'scripts/docs/index-generes.json');
+    const lesIndex = JSON.parse(readFileSync(indexes, 'utf8'));
+    lesIndex.index.push({ chemin: 'anchorpost/anchorpost.json', commande: 'pnpm anchorpost:index' });
+    writeFileSync(indexes, `${JSON.stringify(lesIndex, null, 2)}\n`);
+    poser(join(A, 'scripts/verify/anchorpost.mjs'), 'scripts/verify/anchorpost.mjs');
+    const contratChemin = join(projet, '.claude/chaine.json');
+    const contrat = JSON.parse(readFileSync(contratChemin, 'utf8'));
+    contrat.gatesRapides.push('scripts/verify/anchorpost.mjs');
+    contrat.cheminsSensibles.push('anchorpost/manifest.json');
+    writeFileSync(contratChemin, `${JSON.stringify(contrat, null, 2)}\n`);
+    // Étape 5 : la fiche d'écriture, posée telle quelle, puis le routage et la recette de l'administrateur.
+    poser(join(A, 'rules/anchorpost.md'), '.claude/rules/anchorpost.md');
+    const claude = join(projet, 'CLAUDE.md');
+    const routage = readFileSync(join(A, 'fragments/claude-md-routing.md'), 'utf8').replace(/\n*$/, '\n');
+    writeFileSync(claude, readFileSync(claude, 'utf8').replace('<!-- socle:routing -->', `${routage}<!-- socle:routing -->`));
+    const admin = join(projet, 'docs/agents/chaine-admin.md');
+    writeFileSync(admin, `${readFileSync(admin, 'utf8').replace(/\n*$/, '\n\n')}${readFileSync(join(A, 'fragments/admin.md'), 'utf8')}`);
   }
   const restes = [];
   const parcourir = (d) => {

@@ -31,7 +31,10 @@ const GELEES_ATTENDUES = [
 const BORNE = 120_000;
 const cle = ([fichier, reference]) => `${fichier} → ${reference}`;
 
-test('le socle posé en « chaîne seule » passe son lint et son check:contexte', { timeout: 600_000 }, async () => {
+// Une pose avec Anchorpost (ticket versions 2, A-30) : la fiche `.claude/rules/anchorpost.md` posée telle quelle ne
+// rougit pas le gate `references-agent`, et n'ajoute aucune entrée aux références gelées.
+for (const anchorpost of [false, true])
+test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : ''} passe son lint et son check:contexte`, { timeout: 600_000 }, async () => {
   const racine = mkdtempSync(join(tmpdir(), 'socle-pose-gate-'));
   try {
     const projet = join(racine, 'projet');
@@ -39,7 +42,7 @@ test('le socle posé en « chaîne seule » passe son lint et son check:contexte
     mkdirSync(projet);
     mkdirSync(temporaire);
 
-    const { poses, restes } = poserLaChaineSeule(projet);
+    const { poses, restes } = poserLaChaineSeule(projet, { anchorpost });
     assert.ok(poses.length >= 150, `${poses.length} fichiers posés : la pose ne pose pas ce qu'elle croit`);
     assert.deepEqual(restes, [], 'placeholders restants dans les fichiers posés');
     // La spec que la pose écrit elle-même, hors gabarit : ses titres en début de ligne, une seule fin de ligne.
