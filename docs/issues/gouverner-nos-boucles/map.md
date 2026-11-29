@@ -340,8 +340,8 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | session du ticket 116 du 2026-11-28 | ticket   | 116    | 1,41   | 163 787           |
 | session des tickets 108 et 109 du 2026-11-28 | ticket   | 108-109 | 9,95  | 348 675           |
 | capitaine skills du 2026-11-28 (3) | capitaine | —     | 6,39   | 355 231           |
-| capitaine `skills` du 2026-11-29 (à la demande, archivé, doublon du capitaine de « socles à jour ») | — | capitaine skills du 2026-11-29 (2) | sonnet | 137 k | 0,56 |
-| ticket 111 du 2026-11-29 (archivée) | 111 | session du ticket 111 du 2026-11-29 | opus | 520 k | 35,96 |
+| capitaine skills du 2026-11-29 (2) | capitaine de `skills` (Sonnet ; à la demande, archivé, doublon du capitaine de « socles à jour ») | — | 0,56 | 137 k |
+| session du ticket 111 du 2026-11-29 | ticket (Opus, archivée) | 111 | 35,96 | 520 k |
 
 La ligne de l'architecte est un relevé du 2026-11-13 à 11 h 45 UTC, session en cours (elle était à 9,20 $ et 289 647 tokens à 8 h 52) ; la cellule de coût ne porte qu'un montant, pour rester lisible par `couts.mjs`.
 
