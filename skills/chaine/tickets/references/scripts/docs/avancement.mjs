@@ -182,7 +182,7 @@ function ci(sha) {
       ),
       // Le dernier statut de chaque contexte (`statuses[]` de la vue combinée), ramené au vocabulaire des check-runs.
       ...lire(
-        `repos/{owner}/{repo}/commits/${sha}/status`,
+        `repos/{owner}/{repo}/commits/${sha}/status?per_page=100`,
         '.statuses[] | {"success": "success", "failure": "failure", "error": "failure", "pending": "en cours"}[.state] // "en cours"',
       ),
     ];

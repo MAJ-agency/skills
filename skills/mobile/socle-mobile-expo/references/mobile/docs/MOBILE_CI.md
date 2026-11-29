@@ -109,7 +109,7 @@ Le script est un petit fichier du projet (`scripts/ci/<nom>.mjs`) avec son banc 
 
 **Règle.** Le rouge se lit dans le journal du job. Pour chaque flux en échec : les dernières commandes Maestro avec leur statut et leur erreur (fichiers `commands-*.json` du `--debug-output` et de `~/.maestro/tests/`), l'écran réel à l'échec (`uiautomator dump`, ses `text`, `resource-id`, `content-desc`), le `logcat` de JS et des erreurs, la fin du journal de l'API. Puis l'artefact, sur un échec seulement.
 
-**Sous CircleCI.** Le diagnostic est une étape `when: on_fail` ; l'artefact, `store_artifacts`.
+**Sous CircleCI.** Le diagnostic est une étape `when: on_fail` ; l'artefact, `store_artifacts`, qui n'a pas d'option `when:` et se joue même après une étape en échec (pas après une annulation ni à la durée maximale du job).
 
 ```yaml
 - run:

@@ -142,7 +142,7 @@ const r = JSON.parse(readFileSync(process.env.FAUX_GH_REPONSES, 'utf8'));
 let corps;
 if (route.includes('/pulls?')) corps = /[?&]page=1(&|$)/.test(route) ? r.pulls : [];
 else if (route.endsWith('/check-runs?per_page=100')) corps = { check_runs: [] };
-else if (route.endsWith('/status')) corps = { statuses: r.statuts[route.split('/').at(-2)] ?? [] };
+else if (route.endsWith('/status?per_page=100')) corps = { statuses: r.statuts[route.split('/').at(-2)] ?? [] };
 else process.exit(1);
 process.stdout.write(execFileSync('jq', ['-r', filtre], { input: JSON.stringify(corps), encoding: 'utf8' }));
 `;
