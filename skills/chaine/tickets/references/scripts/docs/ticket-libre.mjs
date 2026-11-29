@@ -14,7 +14,7 @@
  *      PR brouillon) ;
  *   3. les PR ouvertes dont le titre porte l'identifiant, dont la branche le porte, ou dont les
  *      fichiers ajoutent ou modifient celui du ticket (`pr-ouvertes.mjs`, `gh api` en REST :
- *      `SPEC_ALL_INF-26.45` a été pris deux fois, sa PR ne le citait ni dans le titre ni dans la
+ *      `SPEC_ALL_XYZ-1.45` a été pris deux fois, sa PR ne le citait ni dans le titre ni dans la
  *      branche). Sans `gh` authentifié (session cloud), le script ne conclut pas : il donne les
  *      recherches à faire par l'outil GitHub MCP.
  *
@@ -28,7 +28,7 @@ import { lirePrOuvertes, prDeBranche } from './pr-ouvertes.mjs';
 
 const id = (process.argv[2] ?? '').toUpperCase();
 if (!lireTicket(id)) {
-  console.error('Usage : node scripts/docs/ticket-libre.mjs <SPEC>.<NN>   (ex. SPEC_ALL_SOC-1.03, SPEC_FNSMR_PAY-3.02)');
+  console.error('Usage : node scripts/docs/ticket-libre.mjs <SPEC>.<NN>   (ex. SPEC_ALL_SOC-1.03, SPEC_NORD_PAY-3.02)');
   process.exit(2);
 }
 const dansBranche = (branche) => branchePorte(branche, id);

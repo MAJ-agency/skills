@@ -3,7 +3,7 @@
  * GraphQL, refusé depuis les sessions cloud). `ticket-libre.mjs` l'utilise, `next-id` la réutilisera : un
  * ticket ou une spec que la PR d'une autre session ajoute n'est visible ni sur develop ni sur
  * une branche de sujet, et ni son titre ni sa branche ne portent toujours l'identifiant
- * (`SPEC_ALL_INF-26.45` a été pris deux fois).
+ * (`SPEC_ALL_XYZ-1.45` a été pris deux fois).
  *
  * Le module rend, l'appelant dit : aucune sortie sur la console. `gh` est injecté pour les tests
  * (une fonction qui reçoit la liste des arguments et rend la sortie) ; il ne lève jamais vers

@@ -25,7 +25,7 @@ Le standard est écrit dans les gabarits (`SKILL.md` de `tickets`, `nomenclature
 
 | Surface                         | Preuve                                                                                   |
 | ------------------------------- | ---------------------------------------------------------------------------------------- |
-| grammaire                       | `identifiants.test.mjs` : chaque type, un ticket, une règle à zéros (`RULE_FNSMR_LIC-05`), les refus (`LIC-3`, `SOC-1`, `SPEC_SOC-1`) |
+| grammaire                       | `identifiants.test.mjs` : chaque type, un ticket, une règle à zéros (`RULE_NORD_LIC-05`), les refus (`LIC-3`, `SOC-1`, `SPEC_SOC-1`) |
 | numérotation                    | `next-id` sur un dépôt jouet avec `RULE_ALL_LIC-3.md` et `SPEC_ALL_LIC-12-…spec.md` rend `4` et `13` |
 | réservation, avancement, vagues | les bancs existants, fixtures migrées                                                    |
 | migration                       | `migrer-tickets.test.mjs` : ancienne forme du socle et forme `<TRI>-<n>` sans contexte   |
@@ -39,7 +39,7 @@ Le standard est écrit dans les gabarits (`SKILL.md` de `tickets`, `nomenclature
 
 Livré dans une seule PR vers `main`, plugin passé en 4.0.0 (le contrat du skill `tickets` change).
 
-- **La grammaire en un seul module**, `identifiants.mjs` : les six types, `lireIdentifiant`, `REGLE`, `DEMANDE`, `identifiantDeLaRegle`, `identifiantDeLaDemande`, `identifiantDuFichier`, `dossierDuContexte`, `slug` et son inverse `identifiantDeBranche`, `ticketDeLaPr`. Une règle existante garde ses zéros (`RULE_FNSMR_LIC-05`, comptée 5). `LIC-3`, `SOC-1`, `SPEC_SOC-1` sont refusés.
+- **La grammaire en un seul module**, `identifiants.mjs` : les six types, `lireIdentifiant`, `REGLE`, `DEMANDE`, `identifiantDeLaRegle`, `identifiantDeLaDemande`, `identifiantDuFichier`, `dossierDuContexte`, `slug` et son inverse `identifiantDeBranche`, `ticketDeLaPr`. Une règle existante garde ses zéros (`RULE_NORD_LIC-05`, comptée 5). `LIC-3`, `SOC-1`, `SPEC_SOC-1` sont refusés.
 - **`next-id.mjs <TYPE> <CTX> <TRI>`** : le plus grand `n` par type, contexte et trigramme, lu dans les noms de fichiers de l'arbre et des branches `sujet/*` et `docs/*` ; une règle sans slug est vue. Sert `ADR ALL ARC` pour `socle-monorepo`.
 - **`ticket-libre`, `avancement`, `avancement-regles`, `vagues`, `archiver-tickets`, `couts`, le gate `tickets.mjs`** : aucun n'écrit plus la grammaire de son côté, tout vient d'`identifiants.mjs`.
 - **`migrer-tickets.mjs <feature> <CTX> <TRI>`** : seul script qui lit une ancienne forme. Il range sous `<feature>/<ctx>/`, pose `Type: task` sur un ticket sans `Type:`, et convertit aussi `<TRI>-<n>-<slug>` (et `<CTX>-<TRI>-<n>`) en gardant le numéro, mentions réécrites, fichiers `.map.md`, `.analyse.md` et `.question.md` emmenés avec leur spec.

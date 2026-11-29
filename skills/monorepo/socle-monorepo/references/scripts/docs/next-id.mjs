@@ -8,7 +8,7 @@
  * script relève le plus grand n porté par un nom de fichier (`RULE_ALL_LIC-3.md`, sans slug ;
  * `SPEC_ALL_LIC-12-<slug>.spec.md`, ses tickets et sa carte) dans l'arbre de travail et sur les
  * branches distantes `origin/sujet/*` et `origin/docs/*` (next-id-branches.mjs), et affiche n + 1.
- * Une règle existante garde ses zéros : `RULE_FNSMR_LIC-05` se compte comme 5.
+ * Une règle existante garde ses zéros : `RULE_NORD_LIC-05` se compte comme 5.
  *
  * Sources, dans l'ordre : le `fetch` (develop s'il existe sur le distant, `sujet/*` et `docs/*`), puis l'arbre
  * de travail, `origin/develop`, `origin/sujet/*`, `origin/docs/*` et les fichiers des PR ouvertes
@@ -18,7 +18,7 @@
  * Usage : node scripts/docs/next-id.mjs SPEC ALL SOC     → 2
  *         node scripts/docs/next-id.mjs RULE ALL LIC     → 4
  *         node scripts/docs/next-id.mjs ADR ALL ARC      → 7
- *         node scripts/docs/next-id.mjs SPEC_ALL_SOC-4   → 79 (prochain index de ticket de la spec, sur deux chiffres : 01 à 99)
+ *         node scripts/docs/next-id.mjs SPEC_ALL_SOC-1   → 79 (prochain index de ticket de la spec, sur deux chiffres : 01 à 99)
  */
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +35,7 @@ const spec = args.length === 1 && estSpec(args[0]) ? args[0] : null;
 if (!demande && !spec) {
   console.error(
     `Usage : node scripts/docs/next-id.mjs <TYPE> <CTX> <TRI>   (ex. SPEC ALL SOC, RULE ALL LIC, ADR ALL ARC ; TYPE parmi ${TYPES.join(', ')})\n` +
-      '        node scripts/docs/next-id.mjs <SPEC>   (ex. SPEC_ALL_SOC-4 : prochain index de ticket de la spec)',
+      '        node scripts/docs/next-id.mjs <SPEC>   (ex. SPEC_ALL_SOC-1 : prochain index de ticket de la spec)',
   );
   process.exit(2);
 }

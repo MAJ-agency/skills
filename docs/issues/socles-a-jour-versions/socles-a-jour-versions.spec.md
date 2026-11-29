@@ -4,7 +4,7 @@ Programme : [`../../programmes/socles-a-jour.programme.md`](../../programmes/soc
 
 ## Le problème
 
-Un projet neuf posé par les skills socles part avec des versions vieilles d'une à trois majeures (vitest 2, TypeScript 5.7, pnpm 9, Expo SDK 57, Zod 3…). La première montée qu'un robot propose casse : sur `atalian-offer-generator`, vitest 2 → 4 ne démarrait pas, car vitest 4 attend vite en dépendance optionnelle (peer) et aucun `package.json` ne le déclarait ; seul un vite 5 restait résolu. Le produit y a accordé `vite ^7` en devDependency.
+Un projet neuf posé par les skills socles part avec des versions vieilles d'une à trois majeures (vitest 2, TypeScript 5.7, pnpm 9, Expo SDK 57, Zod 3…). La première montée qu'un robot propose casse : sur le troisième projet, vitest 2 → 4 ne démarrait pas, car vitest 4 attend vite en dépendance optionnelle (peer) et aucun `package.json` ne le déclarait ; seul un vite 5 restait résolu. Le produit y a accordé `vite ^7` en devDependency.
 
 ## Faits établis
 
@@ -49,5 +49,5 @@ Relevé du 2026-11-29 sur `main` (plugin 8.10.6), registre npm et nodejs.org : [
 
 ## Hors périmètre
 
-- Les projets existants (atalian, fedora, anchorpost…) : ils montent par leurs propres tickets.
+- Les projets existants (le troisième projet, le deuxième projet, anchorpost…) : ils montent par leurs propres tickets.
 - La CI (chantier 2).
