@@ -43,6 +43,6 @@ Le premier modèle arrêtait tous les jobs verts sur une PR en brouillon ou une 
 ## Conséquences
 
 - Un jeton GitHub en lecture (dépôt seul, _Pull requests: read_, _Contents: read_) vit dans le contexte `{{PROJET}}-github-lecture` ; il expire au bout d'un an et se renouvelle à la main.
-- Une PR en brouillon est rouge : c'est voulu. Une session qui pousse avant d'ouvrir sa PR la voit rouge si la PR n'est pas ouverte dans les 3 minutes : elle pousse de nouveau après l'ouverture.
+- Une PR en brouillon est rouge : c'est voulu. Une session qui pousse avant d'ouvrir sa PR la voit rouge si la PR n'est pas ouverte dans les 3 minutes : elle pousse de nouveau après l'ouverture. Si GitHub lui refuse la sortie du brouillon, elle rouvre sa PR hors brouillon (étape 5 de la méthode), puis pousse.
 - `pnpm check` gagne `check:circleci` ; en local, sans la CLI CircleCI, la validation est sautée et le dit.
 - Le capitaine et les outils qui lisent les checks lisent les statuts de commit autant que les check-runs : leur adaptation suit la pose.

@@ -41,3 +41,6 @@ Constat du 2026-11-29, relayé par l'architecte du programme Atalian : sur `atal
 Le capitaine (ticket 3). Les projets existants : ils reçoivent la règle par la repose.
 
 ## Comments
+
+- Décision prise par défaut (la consigne d'écriture du dépôt interdit tout nom de projet dans les fichiers livrés) : la note de version 9.1.1 dit « un projet où ce droit manque déjà » et ne nomme pas le projet cité au point 4 ; la vérification de l'admin le couvre sans le nommer.
+- Un test de contexte (`scripts/references-posees.test.mjs`, `scripts/socle-pose-passe-son-gate.test.mjs`) échoue sans `pnpm install` : ce n'est pas une régression, `node_modules` manque dans une session neuve.
