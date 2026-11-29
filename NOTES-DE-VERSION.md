@@ -2,6 +2,17 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.0.1 — 2026-11-29
+
+### Ce qui change
+
+- **La fiche `.claude/rules/anchorpost.md` posée telle quelle passe le gate `references-agent`** (ticket versions 2, `A-30`) : quatre lignes de `skills/chaine/anchorpost/references/rules/anchorpost.md` citaient un identifiant ou un chemin qu'un projet n'a pas forcément (`SPEC_FNSMR_PAY-3.02`, `anchorpost/identifiers-resolutions.json`, `scripts/verify/preuves.mjs`, `anchorpost/epics-assignments.json`) et le gate les refusait, sans dette possible. Le premier devient le gabarit `SPEC_<CTX>_<TRI>-<n>.<NN>`, les deux fichiers optionnels sont nommés « s'il existe », le script de preuves se dit « posé par `socle-tests` ».
+- Le banc `scripts/socle-pose-passe-son-gate.test.mjs` joue aussi une pose avec Anchorpost (option `anchorpost` de `poserLaChaineSeule`) : le gate y est vert avec les seules références gelées déjà attendues. Le gate n'est pas assoupli.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer la fiche (`anchorpost`, étape 5) ; un projet qui l'a adaptée à la main y reporte ces quatre lignes.
+
 ## 9.0.0 — 2026-11-29
 
 Majeure : le socle de la chaîne ne pose plus la même CI (`A-19` de la spec « CI CircleCI posée par le socle de la chaîne »).
