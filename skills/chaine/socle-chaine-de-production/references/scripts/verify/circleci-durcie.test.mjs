@@ -58,3 +58,16 @@ test('fins de ligne CRLF, dernière ligne sans fin, options groupées et --outpu
     assert.deepEqual(ecarts(`${bloc}            echo "${somme}  /tmp/x.tgz" | sha256sum -c -\n`), [], `${option} vérifié`);
   }
 });
+
+test('curl : -o collé, plusieurs -o, dernière ligne sans fin vérifiés ; --output-dir et une option sans o ne sont pas des sorties', () => {
+  const bloc = (cmd) => `      - run:\n          command: |\n            ${cmd}`;
+  const verifie = (f) => `\n            echo "${somme}  ${f}" | sha256sum -c -`;
+  for (const cmd of ['curl -o/tmp/x.tgz https://e/x', 'curl -fsSLo/tmp/x.tgz https://e/x']) {
+    assert.equal(ecarts(bloc(cmd)).length, 1, `${cmd}, dernière ligne sans fin`);
+    assert.deepEqual(ecarts(bloc(cmd) + verifie('/tmp/x.tgz')), [], `${cmd} vérifié`);
+  }
+  const deux = bloc('curl -o /tmp/a.tgz https://e/a -o /tmp/b.tgz https://e/b') + verifie('/tmp/a.tgz');
+  assert.deepEqual(ecarts(deux).map((e) => e.replace(/^ligne \d+ : /, '')), ['/tmp/b.tgz téléchargé sans vérification sha256sum -c'], 'le second -o compte');
+  assert.deepEqual(ecarts(bloc('curl -fsSL --output-dir /tmp -O https://e/x')), [], '--output-dir n’est pas un fichier de sortie');
+  assert.deepEqual(ecarts(bloc('curl -fsSL https://e/x | tar xz')), [], 'aucune option de sortie');
+});

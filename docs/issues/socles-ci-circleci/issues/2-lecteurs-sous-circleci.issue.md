@@ -7,7 +7,7 @@ Blocked by: 1
 Dépendances: aucune nouvelle
 Fichiers chauds: `skills/chaine/fusionner/scripts/boucle.sh`, `skills/chaine/fusionner/scripts/file.sh`, `skills/chaine/fusionner/scripts/github.sh`, `skills/chaine/fusionner/scripts/checks-exiges-vides.test.mjs`, `skills/chaine/chantier/SKILL.md`, `skills/chaine/tickets/references/scripts/docs/avancement.mjs`, `skills/monorepo/socle-tests/**` (`mutation.yml`, SKILL.md, `coverage-diff.mjs`, `preuves.mjs`, ADR tests-sans-infrastructure ; `SKILL.md` et `coverage-diff.mjs` touchés aussi par le ticket du chantier 1 : le second des deux livré se remet à jour avec `main`, A-3 du programme), `skills/mobile/socle-mobile-expo/references/mobile/docs/MOBILE_CI.md`, `scripts/mobile-en-ci.test.mjs`, `scripts/preuve-suffisante-socle-tests.test.mjs`
 
-Programme : [`../../../programmes/socles-a-jour.programme.md`](../../../programmes/socles-a-jour.programme.md). Spec : [`../socles-ci-circleci.spec.md`](../socles-ci-circleci.spec.md) (faits 4 et 5, règles 4 et 5, A-13, A-15, A-16, A-19, A-24, A-27). Part de `main` après la fusion du ticket 1.
+Programme : [`../../../programmes/socles-a-jour.programme.md`](../../../programmes/socles-a-jour.programme.md). Spec : [`../socles-ci-circleci.spec.md`](../socles-ci-circleci.spec.md) (faits 4 et 5, règles 4 et 5, A-13, A-15, A-16, A-19, A-24, A-27, A-29). Part de `main` après la fusion du ticket 1.
 
 ## Le besoin
 

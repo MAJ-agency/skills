@@ -49,8 +49,11 @@ export function ecarts(texte) {
     const bloc = [];
     while (j < lignes.length && (lignes[j].trim() === '' || lignes[j].match(/^\s*/)[0].length > base)) bloc.push(lignes[j++]);
     const texteBloc = bloc.join('\n').replace(/\\\n\s*/g, ' ');
-    // `-o f`, `-o=f` n'existe pas en curl ; `-fsSLo f` (options groupées finissant par o), `--output f`, `--output=f`.
-    const telechargements = [...texteBloc.matchAll(/curl\b[^\n]*?\s(?:-[a-zA-Z]*o|--output)(?:\s+|=)(\S+)/g)].map((t) => t[1]).filter((f) => f !== '/dev/null');
+    // Chaque commande curl (jusqu'à `|`, `;`, `&&` ou la fin de ligne), chacun de ses fichiers de sortie : `-o f`, `-of`,
+    // options groupées finissant par o (`-fsSLo f`, `-fsSLof`), `--output f`, `--output=f` ; jamais `--output-dir`.
+    const telechargements = [...texteBloc.matchAll(/\bcurl\b([^|;&\n]*)/g)]
+      .flatMap((c) => [...c[1].matchAll(/(?:^|\s)(?:--output(?:=|\s+)|-[a-zA-Z]*o\s*)([^\s-]\S*)/g)].map((t) => t[1]))
+      .filter((f) => f !== '/dev/null');
     for (const f of telechargements)
       if (!bloc.some((l) => l.includes(f) && /\b[0-9a-f]{64}\b/.test(l) && /sha256sum -c/.test(l)))
         sortie.push(`ligne ${i + 1} : ${f} téléchargé sans vérification sha256sum -c`);
