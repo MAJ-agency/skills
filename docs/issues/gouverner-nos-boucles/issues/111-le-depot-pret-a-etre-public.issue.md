@@ -1,6 +1,6 @@
 # Le dépôt prêt à être public : plus de nom de client, de personne ni d'identifiant de session dans ce que `main` porte
 
-Status: ready-for-agent
+Status: Fait — PR #209 (91b3505, plugin 9.3.0)
 Type: tâche
 Modèle: opus
 Blocked by: —

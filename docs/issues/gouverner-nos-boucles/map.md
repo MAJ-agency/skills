@@ -341,6 +341,7 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | `session_012xRpgbYhjz2pnvDQgmPC1P` | ticket   | 108-109 | 9,95  | 348 675           |
 | `session_012xRpgbr3XhV52FVo43zQuP` | capitaine | —     | 6,39   | 355 231           |
 | capitaine `skills` du 2026-11-29 (à la demande, archivé, doublon du capitaine de « socles à jour ») | — | session_012xRpgcQVAY2dHL1juQ5mGE | sonnet | 137 k | 0,56 |
+| ticket 111 du 2026-11-29 (archivée) | 111 | session_012xRpgbbA5qUMndXFguevDQ | opus | 520 k | 35,96 |
 
 La ligne de l'architecte est un relevé du 2026-11-13 à 11 h 45 UTC, session en cours (elle était à 9,20 $ et 289 647 tokens à 8 h 52) ; la cellule de coût ne porte qu'un montant, pour rester lisible par `couts.mjs`.
 
@@ -1655,3 +1656,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-29 19 h 05 UTC — PR #209 (ticket 111, PR1, 9.2.0) livrée ; main passé à c62602c (#205, « périmètre figé » rouvert, ticket 5) : la session fusionne main et garde la carte de ce programme (sommet bd8e428, delta lu, conforme) ; cartes des programmes vivants au ticket 124. Contre-relecture tour 1 en cours. Architecte de « périmètre figé » informé : le second entré se remet sur main (chevauchement `lancement.md`, `depot.test.mjs`).
 - 2026-11-29 19 h 20 UTC — #209 tour 1 traité (fa30ff6, delta lu, conforme). Main à 95f7565 (#207, « socles à jour ») : conflit sur sa carte, programme vivant → carte de main gardée, ticket 124 ; nom du troisième client réintroduit par #207 dans trois fichiers, retiré à la remise. Ordre convenu : #208 d'abord, #209 remise en 9.3.0. Architecte de « socles à jour » informé.
 - 2026-11-29 19 h 55 UTC — #208 fusionnée (3fe8a77, 9.2.0) par le capitaine de « socles à jour », contrôles verts : conforme. #209 remise en 9.3.0 (c76547d, arbre 3b20e5e vérifié, parents 63c0680 et 3fe8a77), CodeQL vert ; verdict conforme, ordre et label posés. Mon capitaine à la demande archivé (doublon : celui de « socles à jour » tient la file de `skills` au label) ; #211 (9.2.1) en concurrence, son architecte prévenu des notes et de `plugin.json` d'après #209.
+- 2026-11-29 20 h 20 UTC — #209 fusionnée (`91b3505`, 9.3.0) par le capitaine de « socles à jour » ; arbre de main `3b20e5e` identique au sommet ordonné `c76547d`, parent `3fe8a77`, lu à la source. Session du ticket 111 archivée (aucun réveil ; 35,96 $). Ticket 111 en `Fait`. Suite : ticket 124 (PR2) sur l'arbre de main.
