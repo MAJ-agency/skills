@@ -57,6 +57,8 @@ Relevé du 2026-11-29 (lecture seule) sur `atalian-offer-generator` develop (`f2
 - A-35 — (2026-11-29) Le paramètre `cible` du job `mutation` est un paramètre de pipeline de type `enum` (`regles`, `noyau`, défaut `regles`), lu par des `when:` de workflow ou de job, jamais interpolé dans un `run:`. Le job porte `resource_class: large`, et l'étape Stryker `no_output_timeout: 60m`. Raison : la règle 3 du gate `circleci-durcie` (aucune valeur interpolée dans une commande).
 - A-36 — (2026-11-29) `preuves.mjs` écrit le rapport entier sur la sortie standard sous `CIRCLECI=true` seulement ; en local (pre-push, fin de tour), rien ne change. Raison : sous CircleCI, le journal du job tient lieu du résumé du job d'Actions ; en local, la sortie du gate reste celle d'aujourd'hui.
 
+- A-38 — (2026-11-29) Si GitHub refuse à la session la sortie du brouillon (constaté sur `atalian-offer-generator`), elle ferme sa PR brouillon et en ouvre une neuve hors brouillon depuis la même branche, puis pousse ; l'admin vérifie le droit à la pose (`admin.md`). La neuve reprend base, titre, corps et étiquettes ; tout se fait dans le même tour, du commentaire de renvoi sur l'ancienne à `Status: Fait — PR #<n>` et au push. Elle suit le régime de sa propre date d'ouverture ; si GitHub refuse aussi la fermeture, la session s'arrête et l'écrit à qui l'a lancée. Ticket 4. Raison : sans repli, la règle 3 laisse une session incapable de finir seule ; ouvrir une PR hors brouillon demande moins de droits que la sortie du brouillon, et le push qui suit crée le pipeline qui compte.
+
 ## Hors périmètre
 
 - La CI du dépôt `skills` (fait 6).
