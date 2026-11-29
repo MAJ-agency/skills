@@ -3,6 +3,7 @@
 // GitHub est simulé par le faux `gh` du dépôt jouet ; aucun réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { depotJouet, script } from "./depot-jouet.mjs";
@@ -528,6 +529,127 @@ test("sujet livre : une fusion faite sur GitHub (message par défaut) compte, un
   assert.equal(d.lancer(SCRIPT, "livre", "demo").status, 1, "sujet/demo n'est pas sujet/demo-2");
 });
 
+// Ticket 108 (A-246) : la carte entre dans develop avec la livraison, dans la phase où elle était (`4-vague-2`).
+// Branche du sujet supprimée et fusion de livraison dans develop : livré, quelle que soit la phase de la carte.
+// `fusion` : la livraison entre par le message par défaut de GitHub ; sans elle, la carte arrive par un commit
+// ordinaire. `branche` : sujet/demo reste (livraison intermédiaire).
+function carteEnRetard({ fusion = true, branche = false } = {}) {
+  const d = depotJouet();
+  d.ecrire(SPEC, "# SPEC_ALL_DEM-1\n\nSujet: sujet/demo\n");
+  d.ecrire(ticket("01"), "# .01\n\nStatus: Fait — PR #1\nBlocked by: —\n");
+  d.commit("docs: spec");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  const carte = {
+    "docs/features/demo/all/SPEC_ALL_DEM-1-demo.map.md": "# carte\n\nSujet: sujet/demo\n\nPhase: 4-vague-2\n",
+  };
+  if (fusion) {
+    d.branche("sujet/demo", "origin/develop", carte, "docs(demo): carte (#1)");
+    d.git("switch", "-q", "develop");
+    d.git("merge", "-q", "--no-ff", "-m", "Merge pull request #3 from org/sujet/demo", "sujet/demo");
+    d.git("push", "-q", "origin", "develop");
+    if (!branche) d.git("push", "-q", "origin", ":refs/heads/sujet/demo");
+  } else {
+    d.branche("develop", "origin/develop", carte, "docs(demo): carte");
+  }
+  // Un ticket ajouté après la livraison, sur develop.
+  d.branche("develop", "origin/develop", { [ticket("02")]: "# .02\n\nStatus: ready-for-agent\nBlocked by: —\n" }, "docs: .02");
+  d.git("fetch", "-q", "--prune", "origin");
+  d.git("switch", "-q", "-c", "feat/spec-all-dem-1-02-travail", "origin/develop");
+  return d;
+}
+
+test("livre : carte en 4-vague-2 sur develop, branche supprimée, fusion de livraison : livré ; demarrer d'un ticket ajouté ensuite part de develop", () => {
+  const d = carteEnRetard();
+  assert.equal(d.lancer(SCRIPT, "livre", "demo").status, 0, "livré, quelle que soit la phase de la carte");
+  const r = demarrer(d, "SPEC_ALL_DEM-1.02");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^base=develop$/m);
+  assert.match(r.stdout, /déjà livré/);
+  assert.equal(sujetsDistants(d), "", "sujet/demo pas recréé");
+});
+
+test("livre : une lecture de origin en panne (git ls-remote sort en 128) n'est pas une branche absente : pas livré, la panne dite", () => {
+  const d = carteEnRetard();
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const faux = join(d.racine, "bin", "git");
+  writeFileSync(faux, `#!/bin/sh\nif [ "$1" = ls-remote ] && [ "$2" = --exit-code ]; then echo "fatal: unable to access origin: The requested URL returned error: 403" >&2; exit 128; fi\nexec ${JSON.stringify(vrai)} "$@"\n`);
+  chmodSync(faux, 0o755);
+  const r = d.lancer(SCRIPT, "livre", "demo");
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /sujet\/demo : lecture de origin en échec \(git ls-remote, sortie 128\) : lu non livré/);
+});
+
+test("livre : carte en 4-vague-2, branche présente (livraison intermédiaire) : pas livré, comme avant", () => {
+  const d = carteEnRetard({ branche: true });
+  assert.equal(d.lancer(SCRIPT, "livre", "demo").status, 1);
+});
+
+test("livre : carte en 4-vague-2, branche absente, aucune fusion de livraison dans develop : pas livré", () => {
+  const d = carteEnRetard({ fusion: false });
+  assert.equal(sujetsDistants(d), "");
+  assert.equal(d.lancer(SCRIPT, "livre", "demo").status, 1);
+});
+
+// A-256 (6) : une série dont le sujet choisi est livré est sautée ; la série suivante est regroupée au même appel.
+// Série « spec SPEC_ALL_DEM-2 » (#21, #22) : une PR fermée de la spec a visé sujet/demo, livré, carte en retard.
+// Série « spec SPEC_ALL_DEM-1 » (#1, #2, #3) : nouvelle, elle ouvre sujet/spec-all-dem-1. « DEM-2 » passe avant.
+function seriesAvecSujetLivre() {
+  const d = carteEnRetard();
+  const pr = (number, head, autres = {}) => ({
+    number,
+    title: `feat(demo): ${head}`,
+    head,
+    base: "develop",
+    labels: [],
+    ...autres,
+  });
+  d.github({
+    pulls: [
+      pr(20, "feat/spec-all-dem-2-01-a", { base: "sujet/demo", state: "closed", merged_at: "2026-11-20T00:00:00Z" }),
+      pr(21, "feat/spec-all-dem-2-02-b"),
+      pr(22, "feat/spec-all-dem-2-03-c"),
+      pr(1, "feat/spec-all-dem-1-01-a"),
+      pr(2, "feat/spec-all-dem-1-02-b"),
+      pr(3, "feat/spec-all-dem-1-03-c"),
+    ],
+  });
+  return d;
+}
+
+test("regrouper-series saute la série au sujet livré (carte en retard) et regroupe la suivante ; regrouper à la main refuse (4)", () => {
+  const d = seriesAvecSujetLivre();
+  const r = d.lancer(SCRIPT, "regrouper-series");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /sujet\/demo/, "rien de journalisé pour la série sautée");
+  const bases = Object.fromEntries(d.etat().pulls.map((p) => [p.number, p.base]));
+  assert.deepEqual(bases, {
+    20: "sujet/demo",
+    21: "develop",
+    22: "develop",
+    1: "sujet/spec-all-dem-1",
+    2: "sujet/spec-all-dem-1",
+    3: "sujet/spec-all-dem-1",
+  });
+  assert.doesNotMatch(sujetsDistants(d), /sujet\/demo$/m, "sujet/demo pas recréé");
+  const main = d.lancer(SCRIPT, "regrouper", "demo", "21");
+  assert.equal(main.status, 4, main.stdout + main.stderr);
+  assert.match(main.stdout, /sujet\/demo est livré/);
+  assert.doesNotMatch(sujetsDistants(d), /sujet\/demo$/m);
+});
+
+test("regrouper-series --dry-run : le saut d'une série au sujet livré se dit sur la sortie d'erreur, rien sur la sortie standard pour elle", () => {
+  const d = seriesAvecSujetLivre();
+  const r = d.lancer(SCRIPT, "regrouper-series", "--dry-run");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const [, prs] = r.stderr.match(/^sujet\/demo livré : PR ([#0-9 ]+) laissées vers develop \(hors-sujet\)$/m) ?? [];
+  assert.equal(numeros(prs ?? ""), "#21 #22", r.stderr);
+  assert.doesNotMatch(r.stderr, /^série/m);
+  const lignes = r.stdout.trim().split("\n");
+  assert.equal(lignes.length, 1, r.stdout);
+  assert.match(lignes[0], /^série « spec SPEC_ALL_DEM-1 » → sujet\/spec-all-dem-1 : /);
+  assert.deepEqual(d.journal().filter((e) => e.methode !== "GET"), []);
+});
+
 // une livraison intermédiaire ne met pas la branche du sujet en jeu.
 function sujetAvecCarte(phase) {
   const d = depotJouet();
@@ -644,6 +766,178 @@ test("livrer en phase 4 : un POST refusé (422) sort en 14 avec sa cause et reti
   assert.equal(r.status, 14, r.stdout + r.stderr);
   assert.match(r.stdout, /PR NON OUVERTE \(POST refusé \(gh: Validation Failed \(HTTP 422\)\)\)/);
   assert.equal(d.git("ls-remote", "--heads", "origin", "livraison/*"), "");
+});
+
+// Ticket 109 (A-248, A-256 (7)) : `livrer` régénère les index de la tête qu'il va livrer, avant d'ouvrir la PR.
+// Sujet `demo` dont l'index (docs/adr/README.md, la liste des ADR du jouet) est périmé : une sous-PR a ajouté un ADR
+// sans le régénérer. `tickets` : un ticket fait, que `livrer-prets` voit « prêt à livrer ».
+const REGENERE = "docs: régénère les index avant la livraison";
+function sujetIndexPerime(phase) {
+  const d = sujetAvecCarte(phase);
+  d.branche("sujet/demo", "origin/sujet/demo", { "docs/adr/ADR_0001-x.md": "# ADR 1\n" }, "docs(demo): adr (#2)");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  return d;
+}
+const sommetDe = (d, ref) => d.git("ls-remote", "origin", `refs/heads/${ref}`).split(/\s/)[0];
+const sujetDistant = (d) => sommetDe(d, "sujet/demo");
+const sujet = (d, ...a) => d.git("show", "-s", ...a);
+const hookPrePush = (d, corps) => {
+  const dir = join(d.racine, "hooks-livrer");
+  d.git("config", "core.hooksPath", dir);
+  d.ecrire("../hooks-livrer/pre-push", `#!/bin/sh\n${corps}\n`);
+  chmodSync(join(dir, "pre-push"), 0o755);
+};
+const posts = (d) => d.journal().filter((e) => e.methode === "POST");
+
+test("livrer, livraison complète, index périmé : le commit de régénération est sur origin/sujet/<nom> avant la PR, que le corps liste ; la branche d'avant rendue", () => {
+  const d = sujetIndexPerime("5-livraison");
+  const avant = sujetDistant(d);
+  d.git("switch", "-q", "-c", "travail", "origin/develop");
+  const r = d.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const sommet = sujetDistant(d);
+  assert.notEqual(sommet, avant);
+  assert.equal(sujet(d, "--format=%s", sommet), REGENERE);
+  assert.equal(sujet(d, "--format=%P", sommet), avant, "un seul commit de plus, sur le sommet lu");
+  assert.equal(d.git("show", `${sommet}:docs/adr/README.md`), "- ADR_0001-x.md");
+  const pr = teteDeLaPR(d);
+  assert.equal(pr.champs.head, "sujet/demo");
+  assert.ok(pr.champs.body.split("\n").includes(`- ${REGENERE}`), pr.champs.body);
+  assert.equal(d.git("branch", "--show-current"), "travail", "la branche d'avant rendue");
+  assert.equal(d.git("status", "--porcelain"), "");
+});
+
+test("livrer-prets : le titre compte les sous-PR sans le commit de régénération", () => {
+  const d = sujetIndexPerime("5-livraison");
+  d.branche("sujet/demo", "origin/sujet/demo", { [ticket("01")]: "# .01\n\nStatus: Fait — PR #3\nBlocked by: —\n" }, "feat(demo): .01 (#3)");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ pulls: [{ number: 3, title: "feat(demo): .01", head: "feat/x", base: "sujet/demo", labels: [], state: "closed", merged_at: "2026-11-20T00:00:00Z" }] });
+  const r = d.lancer(SCRIPT, "livrer-prets");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const pr = teteDeLaPR(d);
+  assert.ok(pr, r.stdout + r.stderr);
+  assert.match(pr.champs.title, /— 3 sous-PR$/);
+  assert.equal(sujet(d, "--format=%s", sujetDistant(d)), REGENERE);
+});
+
+test("livrer-prets : un git switch en échec dans livrer arrête tout, rien poussé ni étiqueté", () => {
+  const d = sujetIndexPerime("5-livraison");
+  d.branche("sujet/demo", "origin/sujet/demo", { [ticket("01")]: "# .01\n\nStatus: Fait — PR #3\nBlocked by: —\n" }, "feat(demo): .01 (#3)");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ pulls: [{ number: 3, title: "feat(demo): .01", head: "feat/x", base: "sujet/demo", labels: [], state: "closed", merged_at: "2026-11-20T00:00:00Z" }] });
+  // `git switch -C` refusé (branche prise ailleurs, droits, disque plein) : un faux git devant le vrai.
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const faux = join(d.racine, "bin", "git");
+  writeFileSync(faux, `#!/bin/sh\nif [ "$1" = switch ] && [ "$3" = -C ]; then echo "fatal: 'sujet/demo' is already used by worktree" >&2; exit 128; fi\nexec ${JSON.stringify(vrai)} "$@"\n`);
+  chmodSync(faux, 0o755);
+  const avant = sujetDistant(d);
+  const r = d.lancer(SCRIPT, "livrer-prets");
+  assert.notEqual(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(posts(d), [], "aucune PR ouverte, aucun label posé");
+  assert.equal(sujetDistant(d), avant, "rien poussé");
+  assert.equal(d.git("ls-remote", "--heads", "origin", "livraison/*"), "");
+});
+
+test("livrer, livraison intermédiaire, index périmé : la branche jetable porte le commit, origin/sujet/<nom> n'a pas bougé", () => {
+  const d = sujetIndexPerime("4-vague-2");
+  const avant = sujetDistant(d);
+  const r = d.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison intermédiaire");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const pr = teteDeLaPR(d);
+  assert.match(pr.champs.head, /^livraison\/demo-\d{8}-\d{4}$/);
+  const jetable = sommetDe(d, pr.champs.head);
+  assert.equal(sujet(d, "--format=%s", jetable), REGENERE);
+  assert.equal(sujet(d, "--format=%P", jetable), avant);
+  assert.equal(sujetDistant(d), avant, "sujet/demo n'est pas poussé");
+  assert.equal(d.git("rev-parse", "refs/heads/sujet/demo"), avant, "aucun commit local laissé sur sujet/demo");
+  assert.equal(d.git("rev-parse", "HEAD"), d.git("rev-parse", "origin/develop"), "la tête détachée d'avant rendue");
+});
+
+test("livrer : arbre pas propre, sortie 6, aucune PR ni branche poussée ; propre, la tête d'avant est rendue, branche puis tête détachée", () => {
+  const d = sujetIndexPerime("4-vague-2");
+  const avant = sujetDistant(d);
+  d.ecrire("sale.md", "sale\n");
+  const r = d.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison intermédiaire");
+  assert.equal(r.status, 6, r.stdout + r.stderr);
+  assert.match(r.stdout, /arbre de travail pas propre.*aucune PR ouverte/);
+  assert.deepEqual(posts(d), []);
+  assert.equal(d.git("ls-remote", "--heads", "origin", "livraison/*"), "");
+  assert.equal(sujetDistant(d), avant);
+  assert.equal(d.lire("sale.md"), "sale\n");
+  // Propre : livraisons complètes (deux livraisons intermédiaires dans la même minute viseraient la même branche jetable).
+  const p = sujetIndexPerime("5-livraison");
+  p.git("switch", "-q", "-c", "travail", "origin/develop");
+  const x = p.lancer(SCRIPT, "livrer", "demo", "feat(demo): x");
+  assert.equal(x.status, 0, x.stdout + x.stderr);
+  assert.equal(p.git("branch", "--show-current"), "travail", "la branche d'avant rendue");
+  const detachee = p.git("rev-parse", "HEAD");
+  p.git("switch", "-q", "--detach", "HEAD");
+  const y = p.lancer(SCRIPT, "livrer", "demo", "feat(demo): y");
+  assert.equal(y.status, 0, y.stdout + y.stderr);
+  assert.equal(p.git("branch", "--show-current"), "", "tête détachée rendue détachée");
+  assert.equal(p.git("rev-parse", "HEAD"), detachee);
+});
+
+test("livrer : une branche locale sujet/<nom> aux commits non poussés, sortie 4, aucune PR, le commit local intact", () => {
+  const d = sujetIndexPerime("5-livraison");
+  const avant = sujetDistant(d);
+  d.git("switch", "-q", "-C", "sujet/demo", "origin/sujet/demo");
+  d.ecrire("docs/local.md", "local\n");
+  d.commit("docs: local");
+  const local = d.git("rev-parse", "HEAD");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const r = d.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(r.stdout, /commits locaux non poussés sur sujet\/demo : rien n'est livré/);
+  assert.deepEqual(posts(d), []);
+  assert.equal(d.git("rev-parse", "refs/heads/sujet/demo"), local);
+  assert.equal(sujetDistant(d), avant);
+});
+
+test("livrer : la régénération refusée par le pre-push sort en 3 ; le sujet qui bouge pendant la livraison, en 5 ; aucune PR", () => {
+  const refus = sujetIndexPerime("5-livraison");
+  const avant = sujetDistant(refus);
+  hookPrePush(refus, 'echo "pre-push jouet : refus" >&2\necho "husky - pre-push script failed (code 1)"\nexit 1');
+  const r = refus.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison");
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /aucune PR ouverte/);
+  assert.deepEqual(posts(refus), []);
+  assert.equal(sujetDistant(refus), avant);
+  assert.equal(refus.git("status", "--porcelain"), "");
+
+  const course = sujetIndexPerime("5-livraison");
+  const ailleurs = course.git("rev-parse", "origin/develop");
+  hookPrePush(course, `git --git-dir=${JSON.stringify(course.origine)} update-ref refs/heads/sujet/demo ${ailleurs}\nexit 1`);
+  const c = course.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison");
+  assert.equal(c.status, 5, c.stdout + c.stderr);
+  assert.match(c.stdout, /a bougé.*aucune PR ouverte/);
+  assert.deepEqual(posts(course), []);
+});
+
+test("livrer sans gh utilisable, livraison complète : le commit de régénération est poussé avant la sortie 14", () => {
+  const d = sujetIndexPerime("5-livraison");
+  d.github({ pulls: [], compteIllisible: true });
+  const r = d.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison");
+  assert.equal(r.status, 14, r.stdout + r.stderr);
+  assert.equal(sujet(d, "--format=%s", sujetDistant(d)), REGENERE);
+  assert.deepEqual(posts(d), []);
+});
+
+test("livrer sans gh utilisable, livraison intermédiaire avec un commit de régénération : la consigne nomme son sha, rien de poussé", () => {
+  const d = sujetIndexPerime("4-vague-2");
+  const avant = sujetDistant(d);
+  d.github({ pulls: [], compteIllisible: true });
+  const r = d.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison intermédiaire");
+  assert.equal(r.status, 14, r.stdout + r.stderr);
+  const [, sha, tete] = /git push origin ([0-9a-f]{40}):refs\/heads\/(livraison\/demo-\d{8}-\d{4})/.exec(r.stdout) ?? [];
+  assert.ok(sha, r.stdout);
+  assert.ok(r.stdout.includes(`head: "${tete}"`), r.stdout);
+  assert.equal(sujet(d, "--format=%s", sha), REGENERE);
+  assert.equal(sujet(d, "--format=%P", sha), avant);
+  assert.doesNotMatch(r.stdout, /git push origin origin\/sujet\/demo:/);
+  assert.equal(d.git("ls-remote", "--heads", "origin", "livraison/*"), "");
+  assert.equal(sujetDistant(d), avant);
+  assert.deepEqual(posts(d), []);
 });
 
 // =============================================================================

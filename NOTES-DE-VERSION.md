@@ -21,6 +21,74 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 - **Un humain** crée un jeton personnel CircleCI et le pose sous `CIRCLECI_TOKEN` dans l'environnement de la session du capitaine (skill `fusionner`, « Relance CircleCI »). Sans lui, rien ne change.
 - **Le produit** répond aux questions de `references/lots.md` avant que la boucle compose des lots.
 
+## 8.10.6 — 2026-11-28
+
+### Ce qui change
+
+- **Un sujet livré ne se rouvre plus quand sa carte est en retard** (ticket 108, `A-246`, `A-256` (6)) : `sujet.sh livre` (`sujet_livre`) dit livré, quelle que soit la phase de la carte, un sujet dont la branche est absente d'`origin` et dont la fusion de livraison est dans `develop` ; la carte en `6-nettoyage` ou `fini` suffit toujours, et une livraison intermédiaire, branche gardée, reste un sujet vivant. `demarrer` place un ticket ajouté après la livraison sur `develop` (`hors-sujet`), `regrouper` refuse le sujet (sortie 4), et `regrouper-series` saute la série dont le sujet choisi est livré, sans arrêter les suivantes (le saut se dit sur la sortie d'erreur en `--dry-run` seulement). La carte avance alors sur `develop` par des PR de documentation, sans passer en `6-nettoyage` avant la fin (`chantier/SKILL.md` § 7, point 1).
+- **`clore` dit le proxy** (`A-247`) : une suppression refusée dont la sortie du push porte `HTTP 403` sort en 3 avec « refusée par le proxy de la session (HTTP 403) », et la consigne de la jouer d'un poste local ; `chantier/SKILL.md` § 7, point 4 : les branches restantes s'écrivent dans la carte, à la ligne `Branches à supprimer d'un poste local :` de la PR qui passe en `Phase: fini`, et se nomment à l'architecte (au produit sans programme).
+- **`livrer` régénère les index de la tête qu'il livre** (ticket 109, `A-248`, `A-256` (7)) : arbre de travail propre exigé (sortie 6), branche locale `sujet/<nom>` aux commits non poussés refusée (sortie 4), tête d'avant rendue à la sortie ; s'ils changent, le commit `docs: régénère les index avant la livraison` part sur `sujet/<nom>` avant la PR (livraison complète, sans `gh` aussi) ou sur la branche jetable (intermédiaire ; sans `gh`, la consigne nomme son sha). Régénération, hook ou push refusés : 3, 5 ou 11, aucune PR ouverte. Le titre de `livrer-prets` ne compte pas ce commit.
+- **`carte <nom>` joue le gate `tickets`** (`A-249`, `A-256` (8)) : `scripts/verify/tickets.mjs` sur le sommet qui part, dans un worktree détaché retiré dans tous les cas ; rouge : `REFUS`, sortie 9, rien de poussé ; sa sortie 2, ou le gate absent du sommet : dit, non joué, la carte part.
+- Les bancs `sujet.test.mjs`, `sujet-clore.test.mjs`, `sujet-carte.test.mjs`, `fusionner.test.mjs` et `scripts/bascule.test.mjs` tiennent ces comportements ; le dépôt jouet pose un faux gate `tickets`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `sujet.sh` (`sujet poser`).
+
+## 8.10.5 — 2026-11-28
+
+### Ce qui change
+
+- **Le gabarit `index-generes.json` ne nomme plus l'API qu'un projet n'a pas** (ticket 116, `A-263`) : l'entrée `apps/api/openapi.json` en est retirée ; l'étape 3 de `socle-chaine-de-production` l'écrit, entière, pour un projet qui a `apps/api/`, et l'étape 3 de `socle-nest-hexagonal` l'ajoute quand la chaîne est posée.
+- **Une phrase sur les index qui lisent un autre fichier généré** : leur `commande` le régénère d'abord (`prisma generate && …`), car `regenerer_index` la joue sur l'arbre de la fusion ; leur `verification` joue le banc qui verrait l'index faux (étape 3 et `CONTENU.md`).
+- **Deux phrases corrigées** : `README.md` (un banc du plugin vit sous `scripts/` d'un skill que rien ne pose) et `CONTENU.md` (chaque cas de `regles.test.mjs` ne donne son régime et ses chemins sensibles que s'il en dépend).
+- **Deux pièges** dans `pieges.md` : le pre-push joue `pnpm run check` entier (le pousser en tâche de fond, délai d'au moins quinze minutes) ; commitlint avertit `footer-leading-blank` sur une ligne de référence au milieu d'un paragraphe.
+- **Le conducteur n'ouvre aucune PR de code vers `develop` hors du socle** (`A-265` (2)) : une puce de `chantier/SKILL.md` § « Ne jamais » ; un code à écrire est un ticket, qu'une fille livre.
+- **Précision sur 8.0.1** : une PR de fourche vers `develop` n'est pas marquée par `file.sh` (la marque ne vaut que vers un sujet) ; la boucle la prend « prête » et `passer.sh` la saute en 7 avant tout fetch. La boucle la met de côté pour son lancement (`sautees`) : elle ne bloque aucune autre PR, et chaque lancement de la boucle la relit et la saute de nouveau.
+- Les bancs `scripts/chaine-seule.test.mjs` et `scripts/bascule.test.mjs` tiennent ces textes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet sans API retire l'entrée `apps/api/openapi.json` de son `scripts/docs/index-generes.json` s'il l'a ; un projet avec API n'a rien à faire.
+- Un projet repose `chantier` en mettant le plugin à jour : le skill se lit dans le plugin.
+
+## 8.10.4 — 2026-11-28
+
+### Ce qui change
+
+- **Un ticket qui prouve une règle haute exige désormais deux relectures et la ligne `Relecture: double`** (ticket 115, `A-262`, qui applique `A-200` (3) et `A-202` (4)), en régime 8 : le calcul « double relecture exigée » (`double-relecture.mjs`) et la règle 14 du gate `tickets` lisent la ligne `Prouve:` comme `Règles:` ; la cause rendue porte le motif `Prouve:`, une valeur mal formée est dite « illisible » avec le nom de la ligne, et la spec ne donne pas de `Prouve:` par héritage. `chantier/SKILL.md` et `chaine-de-production.md` (§ 3) le disent.
+- **La demande `À relire` dit le pied de page qu'elle tolère** : celui qu'ajoute une session cloud, exact, est retiré à la lecture ; un pied altéré fait que la demande n'est pas lue (`chaine-de-production.md`, § 5, étape 5).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/` (`/maj-skills:fusionner poser`) et `scripts/verify/` (`/maj-skills:tickets`) **ensemble** : le gate et le calcul restent d'accord.
+- Les tickets ouverts d'un projet qui citent déjà une règle haute sur `Prouve:` seront refusés par le gate à la repose, faute de `Relecture: double` ; leur nombre n'a pas été relevé, la ligne est à ajouter à chacun.
+
+## 8.10.3 — 2026-11-28
+
+### Ce qui change
+
+- **Le conducteur apprend ce qu'une PR attend de lui par une ligne, et ne s'abonne à aucune PR** (ticket 100, `A-233`, `A-241` (1)) : `chantier/SKILL.md` § 6, point 0 ter, dit ce qui le réveille (son réveil de 45 minutes, les lignes du Relecteur, des filles, de l'architecte, du capitaine en réponse seulement), ce qui ne le réveille pas (une distribution), et qu'une ligne se traite dans le tour qu'elle ouvre, le gel d'abord, puis son contexte, puis la ligne lue à la source. « Ne jamais » interdit `subscribe_pr_activity`.
+- **Un message dont l'ordre compte part avec `priority: "next"`, jamais `now`** (ticket 103, `A-238`) : `architecte/SKILL.md` § 5 (une puce) et `chantier/SKILL.md` § 6 (point 4 bis) ; l'auteur vérifie ensuite à la source que le geste n'a pas eu lieu, et le fait défaire par un message s'il a eu lieu. Les autres messages restent sans `priority`.
+- Les bancs `scripts/bascule.test.mjs` et `scripts/relecteur.test.mjs` tiennent ces textes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : ce sont des textes de skills.
+
+## 8.10.2 — 2026-11-28
+
+### Ce qui change
+
+- **Le plafond du conducteur se lit à chaque tour** (ticket 102, `A-237`, `A-241` (1), (2)) : `chantier/SKILL.md` § 6, point 0, met le gel d'abord, puis son propre contexte (`get_session` sans argument, comparé à `contextePilote`), puis le motif du tour (réveil, ligne, message) ; le premier tour, où `used_tokens` peut valoir 0, se tient court. Celui des filles reste relevé à chaque réveil.
+- **L'architecte relève aussi le contexte de chaque conducteur** à son contrôle de vie, après les quatre signes ; atteint et absent de `## Dépassements`, il se traite comme un plafond signalé.
+- **La relève d'un conducteur est d'office** (`P-63` (3)) : au premier moment calme (aucune de ses propres PR en relecture, aucune vague en cours de lancement), le produit informé en une ligne, en six gestes écrits (`chantier/SKILL.md` § 6, point 1 bis) : (1) l'ancien écrit la passation (PR ouvertes, coût, prompt du successeur sans programme), supprime ses réveils et écrit « relève prête » ; (2) l'architecte lance le conducteur de suite, ou, sans programme, le produit l'ouvre depuis l'application ; (3) le conducteur de suite reprend (ligne `Conducteur:`, filles prévenues, PR de l'ancien passées), puis l'ancien est nommé « à archiver » ; (4) sans programme, l'ancien Relecteur est archivé avant le neuf ; (5) dans un programme, les lignes en échec vers l'ancien sont relayées par l'architecte ; (6) le prompt du successeur sans programme. Un conducteur relevé s'archive sur sa ligne « à archiver », ses PR passées.
+- Le banc `scripts/bascule.test.mjs` tient ces textes ; le titre du § 6 suit.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : ce sont des textes de skills. La ligne du plafond du conducteur de `chaine-de-production.md` (table des coûts) se met à jour à la repose de `socle-chaine-de-production`.
+
 ## 8.10.1 — 2026-11-28
 
 ### Ce qui change
