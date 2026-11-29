@@ -6,15 +6,16 @@
  *       (depuis le paquet muté ; lit reports/mutation/mutation.json)
  *
  * La mesure est datée (`--date`, par défaut le jour UTC du passage) ; `--mesure` l'écrit en JSON (`{ date, regles:
- * [{ regle, criticite, tues, survivants, score }] }`), pour que le workflow la publie en artefact ; `--precedente` lit
+ * [{ regle, criticite, tues, survivants, score }] }`), pour que le job la publie en artefact ; `--precedente` lit
  * celle du passage précédent et la synthèse dit chaque baisse de score d'une règle moyenne (`RULE_ALL_ANC-29` : « pour
  * une règle moyenne, la mesure ne baisse plus »), sans rien refuser. Une règle dont aucun mutant n'est atteint par un
  * test rejoué (ses preuves sont sur base, ou ne tournent pas sous Stryker) est « non mesurée », jamais « 0 % ». La
  * mesure ne vit ni dans l'index ni dans le dépôt (`SPEC_ALL_ANC-5`, `A-26`).
  *
- * Joué après `mutation:regles`, et par le workflow `Mutation` dans une étape `always()` qui redirige
- * la sortie vers `$GITHUB_STEP_SUMMARY` : un passage interrompu (délai dépassé, Stryker tué) dit en
- * clair « pas de rapport » au lieu de n'écrire rien. Périmètre vide (pas d'index Anchorpost) : le dit,
+ * Joué après `mutation:regles`, et par le job CircleCI `mutation` (workflow `push`, develop) dans une étape
+ * `when: always` dont la sortie va dans le journal du job : un passage interrompu (délai dépassé, Stryker tué) dit
+ * en clair « pas de rapport » au lieu de n'écrire rien. Sans jeton CircleCI, le job ne relit pas la mesure
+ * précédente : il passe `--precedente` sur un fichier absent, et la synthèse dit qu'aucune baisse ne se juge. Périmètre vide (pas d'index Anchorpost) : le dit,
  * ce n'est pas une interruption. Sortie 0 (2 sur un usage faux) : le rouge d'un passage vient de Stryker.
  * Variable : `PROJET_RACINE` (racine du dépôt ; par défaut, deux dossiers au-dessus du script).
  * Pas de plancher en V1 : la synthèse nomme les assertions qui manquent, elle ne refuse rien.
