@@ -1,0 +1,276 @@
+# CI de la chaîne de production sur CircleCI (skill socle-chaine-de-production, ADR « CI sur CircleCI »).
+# Mode d'emploi de l'admin : docs/agents/chaine-admin.md.
+#
+# CE QU'IL FAUT SAVOIR DE CIRCLECI
+#   - L'organisation CircleCI est de type OAuth : chaque push de chaque branche crée un pipeline
+#     (déclencheur « All pushes »), qui ne sait rien de la PR. Ouvrir une PR ou la sortir du brouillon
+#     ne crée AUCUN pipeline : seul un push en crée un. D'où la méthode : la PR sort du brouillon,
+#     PUIS le dernier push. « Only build pull requests » reste DÉCOCHÉ (sinon plus aucun workflow ne
+#     démarre).
+#   - Un job absent du pipeline ne publie AUCUN statut sur GitHub : un check exigé resterait en
+#     attente. Chaque job fait donc partie du pipeline ; il lit le périmètre (commande `sauter-si`) et
+#     s'arrête, vert, s'il n'a rien à vérifier (`circleci-agent step halt`).
+#   - Un vert prouve une vérification. `perimetre` (scripts/ci/perimetre.mjs) lit la PR de la branche
+#     dans l'API GitHub et échoue, ROUGE, quand rien ne serait vérifié : PR en brouillon, ou branche
+#     toujours sans PR après 3 minutes de relecture. Une branche `sujet/*` ou `livraison/*` sans PR se
+#     vérifie contre develop, sans attendre. Seule une PR vers une base hors develop, main et `sujet/`
+#     s'arrête verte. Rouge, `perimetre` ne lance aucun autre job : la PR reste rouge.
+#   - Chaque job est un check `ci/circleci: <nom>`. Les workflows `pr` et `push` portent les mêmes
+#     noms : `develop` exige ceux de `pr` (sauf `pr-titre`, jamais exigé : le
+#     capitaine reste le juge), `main` ceux de `push`, sans `perimetre`.
+#   - Pas de relance de la CI par le capitaine : une PR rouge est renvoyée à sa session, qui corrige
+#     et pousse. Jamais de commit vide pour relancer la CI.
+#   - Le cache est commun à toutes les branches et immuable : une clé déjà prise n'est jamais réécrite.
+#   - Les conteneurs de service n'ont pas de contrôle de santé : on attend que le port réponde.
+#   - `checkout` fait un clone superficiel : `method: full` là où l'historique et la base de fusion
+#     servent ; `commits` complète l'historique s'il le faut.
+#
+# DURCISSEMENT (`pnpm check:circleci` : gate circleci-durcie, puis `circleci config validate`)
+#   - Toute image est épinglée par son empreinte (`@sha256:…`), version en clair avant.
+#   - Aucun orbe : rien à épingler, rien à faire auditer.
+#   - Aucune valeur que l'auteur d'une PR contrôle (`pipeline.event.github.*`, nom de branche) n'est
+#     interpolée par `<< … >>` ; les scripts la lisent dans l'environnement ou dans l'API.
+#   - Fichiers téléchargés (CLI CircleCI) vérifiés par leur somme SHA-256.
+#   - Le seul secret est le jeton GitHub en lecture du contexte `{{PROJET}}-github-lecture`, porté par
+#     les seuls jobs `perimetre` et `pr-titre` du workflow `pr`.
+version: 2.1
+
+executors:
+  node:
+    parameters:
+      taille:
+        type: string
+        default: medium
+    docker:
+      # cimg/node:26.13.1 : la Node de .nvmrc (26), npm, git, jq, curl ; sans corepack (Node 25 et suivantes ne
+      # l'embarquent plus) : pnpm 12 s'installe par npm, puis passe de lui-même au packageManager.
+      - image: cimg/node:26.13.1@sha256:a39bdc3768d19a96b3b8bbf7a31f50cea3b76e81c3071d0112c2186b4d6e4d1c
+    resource_class: << parameters.taille >>
+    environment: &env-commun
+      TURBO_TELEMETRY_DISABLED: "1"
+
+  pile-test:
+    docker:
+      - image: cimg/node:26.13.1@sha256:a39bdc3768d19a96b3b8bbf7a31f50cea3b76e81c3071d0112c2186b4d6e4d1c
+      - image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        environment:
+          POSTGRES_USER: {{PROJET_SNAKE}}
+          POSTGRES_PASSWORD: {{PROJET_SNAKE}}
+          POSTGRES_DB: {{PROJET_SNAKE}}_test
+    resource_class: medium
+    environment:
+      <<: *env-commun
+      DATABASE_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
+      DATABASE_MIGRATOR_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
+
+commands:
+  # Le job s'arrête, vert, si le périmètre dit qu'il n'a rien à vérifier. `drapeaux` : clés de
+  # ci/perimetre.json qui doivent toutes valoir true. Avant tout checkout : un job arrêté ne coûte que
+  # le démarrage de son conteneur.
+  sauter-si:
+    parameters:
+      drapeaux:
+        type: string
+    steps:
+      - attach_workspace:
+          at: /tmp/espace
+      - run:
+          name: Périmètre (arrêt, vert, s'il n'y a rien à vérifier)
+          environment:
+            DRAPEAUX: << parameters.drapeaux >>
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            jq -r '.notes[]' "$f"
+            for d in $DRAPEAUX; do
+              if [ "$(jq -r --arg d "$d" '.[$d]' "$f")" != true ]; then
+                echo "Rien à vérifier ici ($d : faux). Job arrêté, statut vert."
+                circleci-agent step halt
+                exit 0
+              fi
+            done
+
+  installer:
+    steps:
+      - run:
+          name: pnpm 12 (npm global, puis le packageManager)
+          command: |
+            sudo npm install --global pnpm@12
+            pnpm --version
+            pnpm config set store-dir ~/.pnpm-store
+      - restore_cache:
+          name: Magasin pnpm (cache)
+          keys:
+            - pnpm-v1-{{ arch }}-{{ checksum "pnpm-lock.yaml" }}
+            - pnpm-v1-{{ arch }}-
+      - run:
+          name: pnpm install
+          command: pnpm install --frozen-lockfile
+      - save_cache:
+          name: Magasin pnpm (mise en cache)
+          key: pnpm-v1-{{ arch }}-{{ checksum "pnpm-lock.yaml" }}
+          paths:
+            - ~/.pnpm-store
+
+  # develop et la base vérifiée, lue dans le périmètre, jamais dans une valeur interpolée.
+  branches-de-base:
+    steps:
+      - run:
+          name: Branches de base (develop et base vérifiée)
+          command: |
+            BASE=$(jq -r .base /tmp/espace/ci/perimetre.json)
+            git fetch --quiet --force origin "+refs/heads/develop:refs/remotes/origin/develop" \
+              "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+
+jobs:
+  # Ce que le pipeline vérifie (scripts/ci/perimetre.mjs). Rouge quand rien ne serait vérifié : les
+  # autres jobs ne démarrent pas, et c'est son échec qui bloque la fusion.
+  perimetre:
+    executor:
+      name: node
+      taille: small
+    steps:
+      - checkout
+      - run:
+          name: Périmètre des changements
+          environment:
+            EVENEMENT: << pipeline.event.name >>
+          command: node scripts/ci/perimetre.mjs
+      - persist_to_workspace:
+          root: /tmp/espace-sortie
+          paths:
+            - ci
+
+  # Miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes
+  # qui lisent la documentation (CHECK_DOC_SEULE=1). Puis, sur une PR vers develop, l'ordre des migrations.
+  qualite:
+    executor:
+      name: node
+      taille: large
+    steps:
+      - sauter-si:
+          drapeaux: pret
+      - checkout:
+          method: full
+      - installer
+      # CLI CircleCI, pour `circleci config validate` dans `pnpm check:circleci` ; somme SHA-256 vérifiée.
+      - run:
+          name: CLI CircleCI 1.18.0
+          command: |
+            curl -fsSL -o /tmp/circleci.tgz \
+              https://github.com/CircleCI-Public/circleci-cli/releases/download/v1.18.0/circleci-cli_1.18.0_linux_amd64.tar.gz
+            echo "74880b19c86bc8d7eea23dcc0816cc2d7e318f33173724db0060f988ad967c8e  /tmp/circleci.tgz" | sha256sum -c -
+            mkdir -p "$HOME/bin"
+            tar xzf /tmp/circleci.tgz -C "$HOME/bin" circleci
+            echo 'export PATH="$HOME/bin:$PATH"' >> "$BASH_ENV"
+      - branches-de-base
+      - run:
+          name: pnpm check
+          command: |
+            CHECK_DOC_SEULE=$([ "$(jq -r .doc /tmp/espace/ci/perimetre.json)" = true ] && echo 1 || echo 0)
+            export CHECK_DOC_SEULE
+            pnpm check
+      # Même calcul que le capitaine (scripts/chaine/passer.sh) : l'auteur voit le refus avant lui.
+      - run:
+          name: Ordre des migrations (PR vers develop)
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            [ "$(jq -r .evenement "$f")" = pr ] && [ "$(jq -r .base "$f")" = develop ] ||
+              { echo "Hors PR vers develop : contrôle sauté"; exit 0; }
+            pnpm check:migrations-ordre
+
+  # Jumeau CI du hook commit-msg : PR → les commits hors develop ; push → ceux du premier parent. Avec
+  # `pnpm install` puis `pnpm exec` : commitlint cherche `@commitlint/config-conventional` dans le
+  # node_modules du dépôt (un `pnpm dlx` y échoue). `commits-a-relire.mjs` refuse un clone superficiel :
+  # l'historique est complété avant.
+  commits:
+    executor: node
+    steps:
+      - sauter-si:
+          drapeaux: pret
+      - checkout
+      - installer
+      - run:
+          name: commitlint
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            DE=$(jq -r .de "$f"); A=$(jq -r .a "$f"); HORS=$(jq -r .hors "$f"); BASE=$(jq -r .base "$f")
+            [ -n "$DE" ] || { echo "Premier commit de la branche : rien à relire"; exit 0; }
+            [ "$(git rev-parse --is-shallow-repository)" = false ] || git fetch --quiet --unshallow origin
+            git fetch --quiet --force origin "+refs/heads/develop:refs/remotes/origin/develop" "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+            pnpm exec node scripts/chaine/commits-a-relire.mjs --de "$DE" --a "$A" ${HORS:+--hors "$HORS"}
+
+  # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
+  test-db:
+    executor: pile-test
+    steps:
+      - sauter-si:
+          drapeaux: pret code
+      - checkout
+      - installer
+      # Pas de contrôle de santé sur les services CircleCI : Postgres n'ouvre son port TCP qu'une fois son
+      # initialisation terminée.
+      - run:
+          name: Postgres prêt
+          command: |
+            for _ in $(seq 1 90); do (echo > /dev/tcp/localhost/5432) 2> /dev/null && exit 0; sleep 2; done
+            echo "Postgres injoignable sur localhost:5432"
+            exit 1
+      - run:
+          name: Suites Postgres de l'API (test:db)
+          command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api test:db
+
+  # Le titre et la description, comme le capitaine (scripts/github/pr-titre.mjs) : non exigé, il montre
+  # le refus plus tôt. Les entrées sont lues dans l'API GitHub par le numéro de la PR du périmètre,
+  # jamais interpolées.
+  pr-titre:
+    executor: node
+    steps:
+      - sauter-si:
+          drapeaux: pret titre
+      - checkout:
+          method: full
+      - installer
+      - branches-de-base
+      - run:
+          name: Titre et description, comme le capitaine
+          command: |
+            PR_NUMERO=$(jq -r .pr /tmp/espace/ci/perimetre.json)
+            export PR_NUMERO
+            node scripts/github/pr-titre.mjs
+
+workflows:
+  # Toute branche autre que develop et main (push d'une organisation OAuth, ou pipeline déclenché à la
+  # main) ; ou un événement de PR vers develop, main ou un sujet (si l'organisation passe un jour à
+  # l'application GitHub). La PR est lue par la branche.
+  pr:
+    when: >-
+      (pipeline.event.name == "pull_request" and
+      (pipeline.event.github.pull_request.base.ref == "develop" or pipeline.event.github.pull_request.base.ref == "main"
+      or pipeline.event.github.pull_request.base.ref starts-with "sujet/"))
+      or (pipeline.event.name != "pull_request" and pipeline.git.branch != "develop" and pipeline.git.branch != "main")
+    jobs:
+      - perimetre:
+          context: [{{PROJET}}-github-lecture]
+      - qualite:
+          requires: [perimetre]
+      - commits:
+          requires: [perimetre]
+      - test-db:
+          requires: [perimetre]
+      - pr-titre:
+          context: [{{PROJET}}-github-lecture]
+          requires: [perimetre]
+
+  # Fusion sur develop ou main, ou pipeline déclenché à la main sur l'une d'elles : tout, le diff n'est
+  # pas lu. Mêmes noms de jobs que `pr` : `main` exige ceux-ci, sans `perimetre`.
+  push:
+    when: >-
+      pipeline.event.name != "pull_request" and (pipeline.git.branch == "develop" or pipeline.git.branch == "main")
+    jobs:
+      - perimetre
+      - qualite:
+          requires: [perimetre]
+      - commits:
+          requires: [perimetre]
+      - test-db:
+          requires: [perimetre]

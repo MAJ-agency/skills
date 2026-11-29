@@ -5,15 +5,11 @@
 // `mutation-regles.test.mjs` sans `apps/api/`, A-257) n'y entre pas ; sa raison est écrite dans le banc.
 // Jamais posé dans un projet.
 
-export const SAUTES = Object.freeze([
-  Object.freeze({
-    banc: "scripts/github/pr-titre.test.mjs",
-    nom: "le workflow donne PR_OUVERTE, la date d’ouverture de la PR, comme les autres entrées : par `env:`",
-    raison: "le workflow vit sous .github/workflows/ dans un projet ; le banc ne le lit que dans le plugin",
-  }),
-]);
+// Vide depuis la CI sur CircleCI : le seul saut (le workflow `pr-titre.yml` lu dans le plugin) est parti avec son gabarit ;
+// le banc de `pr-titre` lit le job `pr-titre` de la config CircleCI, posée ou dans le plugin, sans saut.
+export const SAUTES = Object.freeze([]);
 
-/** Les entrées dont le banc est dans `bancs`, triées par banc puis par nom. */
-export function sautesAttendus(bancs) {
-  return SAUTES.filter((s) => bancs.includes(s.banc)).sort((a, b) => (a.banc < b.banc ? -1 : a.banc > b.banc ? 1 : a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0));
+/** Les entrées de `liste` (SAUTES par défaut) dont le banc est dans `bancs`, triées par banc puis par nom. */
+export function sautesAttendus(bancs, liste = SAUTES) {
+  return liste.filter((s) => bancs.includes(s.banc)).sort((a, b) => (a.banc < b.banc ? -1 : a.banc > b.banc ? 1 : a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0));
 }
