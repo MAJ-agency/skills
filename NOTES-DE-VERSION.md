@@ -18,6 +18,16 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 ### Ce qu'un projet fait pour en profiter
 
 - Rien n'est obligatoire : un projet existant n'est pas touché. Un projet qui monte à la main reprend les versions ci-dessus, déclare `vite` à côté de `vitest`, installe `@vitest/coverage-v8` à la version de son vitest, et déplace `link-workspace-packages` et `engine-strict` de `.npmrc` vers `pnpm-workspace.yaml` avant de passer à pnpm 11 ou 12.
+- **L'ascendance documentaire, un réglage du projet désactivé par défaut** (cas vécu sur `fedora` le 2026-11-29, qui avait dû interdire les cartes sur le sujet pendant une mise à jour, décision A-65 de son programme) : sous la clé facultative `ascendanceDocumentaire` de `.claude/chaine.json` (`chemins`, `exclus`, `commande`), lue sur `origin/develop` seulement, `sujet.sh fusionner` squashe sans mise à jour ni nouvelle CI une sous-PR dont les checks exigés sont verts sur son sommet, quand son sujet, en retard sans conflit, n'apporte depuis sa base que de la documentation déclarée : fichiers ordinaires sous les `chemins` et hors des `exclus`, acceptés par la `commande`, ni index générés, ni chemins sensibles, ni le contrat ou la liste des index, ni fichiers d'outillage (manifestes, verrou, configuration d'outils), ni touchés par la sous-PR ; la `commande` se joue dans un worktree d'`origin/develop` ; le gate `tickets` du projet est rejoué, vert, sur la combinaison, puis sur le squash. La sortie le dit (`ASCENDANCE DOCUMENTAIRE : …`), comme la ligne `FUSIONNÉE` de la boucle.
+- **Le contrôle 12 sous ce réglage** : arbre du squash = arbre testé + le seul delta documentaire du sujet pris par GitHub, vérifié sha pour sha (l'arbre de `git merge-tree` du sommet et du sujet) puis fichier par fichier (`arbre_documentaire`, `github.sh`) ; sinon sortie 12, `ARBRE DIFFÉRENT`, comme avant.
+- **Tout le reste garde la règle d'ascendance**, le motif dit (`ascendance documentaire écartée (…)`) : réglage ou contrat illisible, delta mêlé de code, conflit d'index, gate rouge ou non joué. Les PR vers develop, les PR de mise à jour d'un sujet et `relancer` ne changent pas ; le réglage vaut aux deux régimes.
+- Les bancs `sujet-fusionner.test.mjs` et `github.test.mjs` tiennent ces comportements.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/` (`/maj-skills:fusionner poser`, avec `sujet poser`) : `github.sh`, `sujet.sh` et `boucle.sh` changent ensemble.
+- Pour l'activer, une PR vers `develop` (chemin sensible `.claude/**`) ajoute à `.claude/chaine.json` : `"ascendanceDocumentaire": { "chemins": ["docs/**/*.map.md"] }`, les seules cartes de chantier. N'y déclarer que ce qu'aucun gate ne lit en combinaison avec le code : la source d'un index généré, ou ce qu'un gate du projet relie au code, reste dehors (skill `fusionner`, « Ascendance documentaire »).
+- Sans rien faire, rien ne change.
 
 ## 8.10.6 — 2026-11-28
 
