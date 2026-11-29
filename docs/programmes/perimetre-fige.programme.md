@@ -4,7 +4,7 @@ Une PR de documentation déclare son périmètre à l'ouverture et le garde jusq
 
 ## Fiche
 
-Phase: suivi — ticket 5 (ordre mal formé, P-6)
+Phase: suivi — ticket 5 (ordre mal formé, P-6) en cours
 Responsable: Guillaume Jauffret
 Architecte: session_012xRpgZFExW5jmAkFg9zCdF (session de suite, ouverte par le produit le 2026-11-27, mode « Auto », dépôts `skills`, `anchorpost`, `fedora` ; `essai-relecture-8` à ajouter pour le ticket 4) ; précédente : session_01BxuG31gJXv41A7jRRFEAWi
 Objectif: une règle du régime 8, écrite dans les skills et vérifiée par des bancs et par un essai réel — périmètre déclaré, corrections limitées aux constats du verdict, fait nouveau renvoyé en suite, décision de plafond écrite par l'architecte.
@@ -55,6 +55,7 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 | architecte (suite) | — | session_012xRpgZFExW5jmAkFg9zCdF | opus | 506 k | 55,70 (au 2026-11-28, 18 h 55 UTC) |
 | ticket 1 (archivée) | 1 | session_012xRpga5RtL9vtvNsYUD6Np | sonnet | 149 k | 2,12 |
 | ticket 2 (archivée) | 2 | session_012xRpgavCXiUbFQrAWtdNLG | opus | 405 k | 15,91 |
+| ticket 5 | 5 | session_012xRpgZtVpAyrJGx1LsArFB | sonnet | — | — |
 | ticket 3 (archivée) | 3 | session_012xRpgYw3Ki5Zn9ykjuB7kr | opus | 381 k | 16,85 |
 | capitaine `skills` (doublon, archivé) | — | session_012xRpgZd6cEEptHdS4amcfr | sonnet | 112 k | 0,47 |
 
@@ -103,6 +104,7 @@ Mise à jour le 2026-11-28 à la fin du programme.
 - 2026-11-28 — P-5 : ticket 4 retiré (`wontfix`, ligne sous `## Comments` du ticket) ; la preuve réelle passe au `## Fog`.
 - 2026-11-28 18 h 55 UTC — PR #188 fusionnée (`a5d6c98`, 8.10.0) ; arbre identique au sommet ordonné `0134c1b`, lu à la source. Session du ticket 3 archivée (aucun réveil ; 16,85 $). Fusion écrite à l'architecte de « gouverner nos boucles ». Programme fini ; #187 sortie du brouillon.
 - 2026-11-29 — P-6 : ticket 5 écrit (`docs/issues/perimetre-fige/issues/5-ordre-mal-forme.issue.md`), à relire par un agent neuf avant son lancement.
+- 2026-11-29 18 h 30 UTC — #205 (ticket 5) fusionnée (`c62602c`), arbre identique au sommet ordonné. Ticket 5 lancé depuis `main` (session_012xRpgZtVpAyrJGx1LsArFB, sonnet), 9.2.0 attendue.
 
 ## Source
 
