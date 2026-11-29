@@ -1,6 +1,6 @@
 # Monter les versions posées par les sept socles, peers déclarés, prouvé sur un dépôt jouet
 
-Status: ready-for-agent
+Status: Fait — PR #201
 Type: task
 Modèle: sonnet — relevé déjà fait, décisions prises dans la spec (A-4 à A-12, A-22, A-23) ; travail de gabarits et de preuve.
 Blocked by: —
