@@ -1,6 +1,6 @@
 # La documentation du programme en cours entre sur `main`, sans session ni nom, et les cartes vivantes passent au libellé
 
-Status: ready-for-agent
+Status: Fait — PR #212 (8e2d779, plugin 9.3.2)
 Type: tâche
 Modèle: opus
 Label: contre-revue
