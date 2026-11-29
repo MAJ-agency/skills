@@ -192,3 +192,6 @@ Le texte nu « coupé en deux entrées » : ce n'est pas Prettier qui le coupe, 
 - Le coût sur un grand dépôt réel ; Windows ; un dépôt `sha256` ; `git` antérieur à `--show-scope`.
 - `map.md` (consigne).
 - Hors des cinq fichiers : la décision 16 du ticket (`60-double-relecture-exigee.issue.md`, copie de l'architecte) décrit encore le lecteur d'avant `A-143` (« le commentaire de chaque ligne retiré avant de les joindre ») ; non relue au-delà.
+
+
+- 2026-11-29 — `presque-plie.mjs`, cité plus haut, est retiré de `main` (`A-277`) ; dans l'historique au gel `84b61f8`.

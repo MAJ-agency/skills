@@ -50,7 +50,7 @@ Les PR 44 et 56 sont ouvertes et hors de ce programme : on n'y touche pas.
 ## Quoi faire, dans l'ordre
 
 1. **PR 146.**
-   - Premier tour de contre-relecture par un agent neuf, Opus en effort extra, sur `d1679f3`. Il rejoue d'abord les essais X1 à X17 du relecteur du ticket, publiés sous `66-annexes/relecture-tour-1/` : `essais.test.mjs`, `essais2.test.mjs` et `mes-mutations.mjs` ; la variable `APRES` doit désigner l'arbre de `main` avec le patch appliqué.
+   - Premier tour de contre-relecture par un agent neuf, Opus en effort extra, sur `d1679f3`. Il rejoue d'abord les essais X1 à X17 du relecteur du ticket, publiés sous `66-annexes/relecture-tour-1/` : `essais.test.mjs` (retiré de `main` le 2026-11-29 (`A-277`), dans l'historique au gel `84b61f8`), `essais2.test.mjs` et `mes-mutations.mjs` ; la variable `APRES` doit désigner l'arbre de `main` avec le patch appliqué.
    - Il attaque ensuite `relecteur.mjs` : la veille de 25 minutes, `distribuer` avec un sommet ou un couple périmé, le `flock`, un hook posé, un `pnpm install` en échec, une PR fermée ou de fourche, un verdict édité, le plafond d'`A-89` avec un refus sur un autre sommet, la reprise après arbitrage, les causes d'« illisible ».
    - Il vérifie que les textes joués par une session Sonnet ne laissent aucun geste à improviser. Il joue un échantillon de 20 mutations de l'annexe et en écrit 15 à lui.
    - Puis viennent le verdict, les retouches et la mutation 24 en un commit, puis le second tour par **le même agent**.

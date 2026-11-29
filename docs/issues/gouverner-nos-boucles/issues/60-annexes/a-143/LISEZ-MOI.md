@@ -22,7 +22,7 @@ D'où elles viennent : 142 des 182 d'avant et des 34 du contre-relecteur (`../co
 
 ## `essais/` : les deux générateurs étendus aux formes d'un formateur
 
-`presque-plie.mjs` et `structure-plie.mjs` sont `presque.mjs` et `structure.mjs` de `../contre-relecture-484e991/essais/`, étendus aux mappages et listes pliés de Prettier (formes intactes aux retraits exacts, puis abîmées). Ils se jouent à côté de `ref.mjs`, dans une copie privée de ce dossier-là, avec `en-tetes.mjs` de l'annexe un cran au-dessus :
+`presque-plie.mjs` (retiré de `main` le 2026-11-29 (`A-277`), dans l'historique au gel `84b61f8`) et `structure-plie.mjs` sont `presque.mjs` (retiré de `main` le 2026-11-29 (`A-277`), dans l'historique au gel `84b61f8`) et `structure.mjs` de `../contre-relecture-484e991/essais/`, étendus aux mappages et listes pliés de Prettier (formes intactes aux retraits exacts, puis abîmées). Ils se jouent à côté de `ref.mjs`, dans une copie privée de ce dossier-là, avec `en-tetes.mjs` de l'annexe un cran au-dessus :
 
 ```bash
 cp -r ../contre-relecture-484e991 <privé>/essai && cp ../en-tetes.mjs <privé>/ && cp essais/*.mjs <privé>/essai/essais/

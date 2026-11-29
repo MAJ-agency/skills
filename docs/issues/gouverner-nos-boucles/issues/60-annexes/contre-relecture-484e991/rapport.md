@@ -268,7 +268,7 @@ Les quatre comptes visés sont à zéro. « Autre écart » compte toute différ
 
 La dernière colonne n'est pas un écart : le prototype et la bibliothèque y lisent la même chose, et seul un schéma strict refuserait le fichier (`validation:` sans `status`, une clé de plus sous `criticality`). La règle y compte comme la bibliothèque la lit ; aucune de ces lectures ne peut rendre « non exigée » à tort.
 
-`presque.mjs` écrit un en-tête dans les seules formes admises, puis l'abîme d'un caractère (inséré, retiré, remplacé) ou d'une torsion visée (plus de blanc après les deux-points, une ligne plus profonde après une valeur, une clé en double ou presque, un retrait décalé, un indicateur devant une valeur, un flux plié, une chaîne non refermée, un scalaire en bloc). Un cinquième des tirages n'est pas abîmé : 119 861 en-têtes intacts, tous lus par le prototype, aucun refusé par `yaml`.
+`presque.mjs` (retiré de `main` le 2026-11-29 (`A-277`), dans l'historique au gel `84b61f8`) écrit un en-tête dans les seules formes admises, puis l'abîme d'un caractère (inséré, retiré, remplacé) ou d'une torsion visée (plus de blanc après les deux-points, une ligne plus profonde après une valeur, une clé en double ou presque, un retrait décalé, un indicateur devant une valeur, un flux plié, une chaîne non refermée, un scalaire en bloc). Un cinquième des tirages n'est pas abîmé : 119 861 en-têtes intacts, tous lus par le prototype, aucun refusé par `yaml`.
 
 Deux formes ne viennent pas du tirage, mais de la lecture des règles de la bibliothèque, et un tirage ne les aurait pas trouvées. Le prototype les refuse (`cas/liste-blanche-cles.txt`) :
 
