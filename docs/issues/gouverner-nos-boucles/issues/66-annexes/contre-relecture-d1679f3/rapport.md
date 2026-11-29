@@ -217,3 +217,5 @@ Aucun bloquant, aucun à corriger.
 | R4 | la liste des causes des lignes à l'architecte n'a ni « create_session en échec » ni la forme d'une commande coupée sans code | `SKILL.md` (« Les lignes ») |
 | R5 | une veille relancée rejoue sans pause : 12 et « autre » s'arrêtent sur une coupure de quelques secondes, et 9 se répète sans borne | `relecteur.mjs` (`veille`), `SKILL.md` (« Les sorties », la ligne 9) |
 | R6 | le banc des textes n'exige pas les phrases de R1 et R2 à leur place (E1, E2 survivent) | `scripts/relecteur.test.mjs` |
+
+- 2026-11-29 — `../ticket-66.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : il ne s'applique plus tel quel sur `5bf4f39` et ne rend plus l'arbre `f314f83e…` cité ici ; il reste une preuve à lire, l'original est dans l'historique au gel `84b61f8`.
