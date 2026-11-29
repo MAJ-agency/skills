@@ -1505,7 +1505,7 @@ test("passer.sh : une livraison intermédiaire dont un fichier sous un index par
 });
 
 // ── Règle d'ascendance : la cible qui bouge pendant la CI, l'arbre du squash différent de l'arbre testé ──────────
-// Le défaut vécu sur `fedora` (2026-11-18) : #1986 squashée sur un develop que son sommet testé ne contenait pas,
+// Le défaut vécu sur un projet (2026-11-18) : une PR squashée sur un develop que son sommet testé ne contenait pas,
 // malgré le réglage « strict » de GitHub.
 const fusionsDe = (d, n) => d.journal().filter((e) => e.methode === "PUT" && e.route === `pulls/${n}/merge`);
 const shaDe = (d, n) => JSON.parse(fusionsDe(d, n)[0].entree).sha;
@@ -2226,7 +2226,7 @@ test("passer.sh : le passage de A finit entre l'éligibilité et la prise du ver
   }
 });
 
-// ── Fusion sans effet (ticket 3 de capitaine-a-jour-et-teste, A-8) : un `commit-msg` de banc, comme celui de `fedora`,
+// ── Fusion sans effet (ticket 3 de capitaine-a-jour-et-teste, A-8) : un `commit-msg` de banc, comme celui d'un projet,
 // refuse un commit qui touche le schéma Prisma sans migration ni `[sans-migration:` dans son message. Les commits de
 // fixture se font avant la pose des hooks. ─────────────────────────────────────────────────────────────────────────
 const SCHEMA = "prisma/schema.prisma";

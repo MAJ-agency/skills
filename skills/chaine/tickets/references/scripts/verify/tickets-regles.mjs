@@ -350,7 +350,8 @@ export function contexteEnTokens(texte) {
 /**
  * Plafonds de `## Coût` : une ligne dont le rôle est jugé (`fille`, `conducteur` ; pas `architecte`, P-25) qui
  * atteint son plafond de contexte (l'égalité compte) exige une ligne dans `## Dépassements` pour la même
- * session. Le coût ne se juge pas : la colonne « Coût $ » n'est pas lue ici.
+ * session : la clé est le libellé de la colonne « Session » (« fille 3 du 2026-11-29 »), une égalité de cellules,
+ * jamais un identifiant de session. Le coût ne se juge pas : la colonne « Coût $ » n'est pas lue ici.
  * Tout autre rôle n'est pas jugé (`capitaine`, `relecture` : une session de relecture d'une PR) ; une cellule « Contexte max » vide, `—`, `à relever` ou au gabarit
  * non plus ; toute autre forme illisible sur un rôle jugé est une erreur de la carte.
  */
@@ -379,7 +380,7 @@ function plafondsDeLaCarte({ nom, lignes, corps, plafonds }) {
     if (mesures.length === 0 || (session && couvertes.has(session))) continue;
     erreurs.push({
       ligne,
-      message: `carte ${nom} : \`## Coût\`, session ${session || '(sans identifiant)'} (${role}) : ${mesures.join(' ; ')}, sans ligne dans \`## Dépassements\` pour cette session (le plafond se signale au produit, sa décision s'y écrit)`,
+      message: `carte ${nom} : \`## Coût\`, session « ${session || '(sans libellé)'} » (${role}) : ${mesures.join(' ; ')}, sans ligne dans \`## Dépassements\` sous ce libellé (le plafond se signale au produit, sa décision s'y écrit)`,
     });
   }
   return erreurs;
@@ -547,7 +548,7 @@ export function ecartsRegles(valeur, { contexte, regleExiste, nom = 'Règles' })
 }
 
 /**
- * La preuve suffisante d'un ticket prêt (K3, `SPEC_ALL_ANC-5` § 8) : chaque règle que ses lignes `Règles:` et `Prouve:`
+ * La preuve suffisante d'un ticket prêt (K3, spec de la preuve suffisante, § 8) : chaque règle que ses lignes `Règles:` et `Prouve:`
  * citent a une criticité et des cas attendus dans l'index commis, et `## Surfaces` nomme chacun de ces cas
  * (`RULE_…#<cas>`), avec la preuve qui le portera.
  * `suffisance` : `null` quand l'index n'est pas au pivot 3 (absent, ou d'un autre `schema`) : rien n'est jugé ; sinon
@@ -577,7 +578,7 @@ export function ecartsSuffisance({ ids, surfaces, suffisance }) {
 
 /**
  * Écarts d'un défaut `Fait` : chaque test nommé par la colonne « Preuve » de `## Surfaces` existe et
- * est actif (`testExiste(fichier, titre) → 'actif' | 'désactivé' | 'absent'`). La promesse de `ANC-11` :
+ * est actif (`testExiste(fichier, titre) → 'actif' | 'désactivé' | 'absent'`). La promesse du standard, pour un défaut :
  * un défaut est résolu par des tests nommés, un test désactivé ne prouve rien (refus, pas alerte).
  */
 export function ecartsDefautFait(lignes, testExiste) {
@@ -693,7 +694,7 @@ export function controlerTicket({
   if (pret && !gele) {
     for (const e of ecartsFormatPret(texte, cheminsSensibles, { regime }))
       erreurs.push({ ligne: status.ligne, message: `ready-for-agent : ${e} (docs/agents/chaine-de-production.md § 3)` });
-    // K3 : en `enforce` un refus, en `observe` un avertissement, sans index au pivot 3 rien (SPEC_ALL_ANC-5 § 8, A-22).
+    // K3 : en `enforce` un refus, en `observe` un avertissement, sans index au pivot 3 rien (spec de la preuve suffisante, § 8, A-22).
     const ids = [...new Set([...regles, ...prouve].flatMap((r) => (r.valeur === '—' ? [] : reglesCitees(r.valeur).cites)))].filter(regleExiste);
     for (const e of ecartsSuffisance({ ids, surfaces: sections(lignes).get('Surfaces'), suffisance })) {
       const message = `ready-for-agent : preuve suffisante (${suffisance.mode}) : ${e}`;
@@ -716,8 +717,8 @@ const phaseValide = (v) => /^(1-grilling|2-decoupage|3-specs-en-fusion|4-vague-[
  * Contrôle de la fiche d'une carte de chantier (`*.map.md` portant une ligne `Sujet:`). Une carte
  * sans ligne `Sujet:` n'est pas une carte de chantier : ignorée (`carte: false`). Une carte peut couvrir
  * plusieurs sujets (`Sujet: sujet/a, sujet/b`) ; un ticket n'en nomme qu'un.
- * La fiche nomme `Responsable:` (une personne, jamais un identifiant de session) et `Conducteur:` (la
- * session qui mène le chantier) ; `Architecte:` (la session du programme) est facultative.
+ * La fiche nomme `Responsable:` (une personne, jamais un identifiant de session) et `Conducteur:` (le
+ * rôle qui mène le chantier, par son libellé) ; `Architecte:` (l'architecte du programme, par son libellé) est facultative.
  * `ficheGelee` : carte d'avant ces deux lignes, gelée dans la clé `fiches` de la dette ; pour elle
  * l'ancienne règle vaut seule, `Architecte:` non vide, et ses dépassements ne sont pas jugés.
  * `plafonds` : ceux du contrat (`lirePlafonds`) ; null, aucun plafond contrôlé.
@@ -752,7 +753,7 @@ export function controlerCarte({ nom, texte, ficheGelee = false, plafonds = null
       erreurs.push({ ligne: responsable.ligne, message: `carte ${nom} : \`Responsable:\` « ${responsable.valeur} » : un identifiant de session ; attendu une personne` });
     const conducteur = chercher(lignes, CONDUCTEUR);
     if (!conducteur || conducteur.valeur === '')
-      erreurs.push({ ligne: conducteur?.ligne ?? 1, message: `carte ${nom} : \`Conducteur:\` absent ou vide (la session qui mène le chantier)` });
+      erreurs.push({ ligne: conducteur?.ligne ?? 1, message: `carte ${nom} : \`Conducteur:\` absent ou vide (le rôle qui mène le chantier, par son libellé)` });
   }
   const m = phase && /^(?:4-vague-([1-9]\d*)|5-livraison|6-nettoyage|fini)/.exec(phase.valeur);
   if (m && !corps.has('Coût')) erreurs.push({ ligne: phase.ligne, message: `carte ${nom} : section \`## Coût\` absente (obligatoire dès 4-vague-1)` });

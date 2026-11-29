@@ -6,11 +6,11 @@
  * règle « à classer ») et les fichiers de code qui la réalisent (`code`, champ du standard). Le périmètre est
  * l'union des `code` des règles qui ont des preuves : `proven` au schéma 2 ; `proven` et `partial` au schéma 3,
  * où « prouvée » demande chaque cas attendu prouvé et où une règle qui a des preuves sans être prouvée est
- * « partielle » (`SPEC_ALL_ANC-5` § 2) : ses tests existent, leur force se mesure (§ 7, `RULE_ALL_ANC-29`).
+ * « partielle » (spec de la preuve suffisante, § 2) : ses tests existent, leur force se mesure (§ 7, règle de la mesure par règle).
  *
  * Ce module lit le JSON lui-même : il n'importe pas le paquet `@maj-agency/anchorpost`. Aucun
  * identifiant n'y est analysé : une clé de règle est portée telle que l'index l'écrit, zéros de tête
- * compris (`RULE_FNSMR_LIC-05`), et l'ordre est celui de l'index, qui est trié et stable.
+ * compris (`RULE_NORD_LIC-05`), et l'ordre est celui de l'index, qui est trié et stable.
  *
  * Sans index, ou d'un autre schéma : périmètre vide, la raison est dite, sortie 0. Le standard vaut
  * pour tous les projets, Anchorpost est une option par-dessus.

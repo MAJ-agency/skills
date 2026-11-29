@@ -2,7 +2,7 @@
 
 ## `manifest.json`
 
-Le squelette du manifeste, écrit à la main par un humain et jamais généré après `init`. Il porte ce que les sources ne disent pas : le nom et le pitch du projet, ses publics, ses contextes (identifiant, nom, chemin des sources quand il sort de la convention, plancher), ses regroupements EPIC facultatifs (un domaine qu'aucun ne liste va dans « Technique », avec un avertissement ; `@maj-agency/anchorpost` ≥ 1.1.0), les documents à rendre tels quels, la table nom → rôle. Clés en anglais, comme le schéma pivot d'Anchorpost (`ANC-2`, version 3, CLI ≥ 2.0.0) : un seul vocabulaire des fichiers du projet jusqu'à l'écran. Le plancher compte les règles prouvées et les partielles (`floor { date, proven, partial }`), et `sufficiency` vaut `observe` jusqu'à la décision du produit.
+Le squelette du manifeste, écrit à la main par un humain et jamais généré après `init`. Il porte ce que les sources ne disent pas : le nom et le pitch du projet, ses publics, ses contextes (identifiant, nom, chemin des sources quand il sort de la convention, plancher), ses regroupements EPIC facultatifs (un domaine qu'aucun ne liste va dans « Technique », avec un avertissement ; `@maj-agency/anchorpost` ≥ 1.1.0), les documents à rendre tels quels, la table nom → rôle. Clés en anglais, comme le schéma pivot d'Anchorpost (la spec du schéma pivot du produit, version 3, CLI ≥ 2.0.0) : un seul vocabulaire des fichiers du projet jusqu'à l'écran. Le plancher compte les règles prouvées et les partielles (`floor { date, proven, partial }`), et `sufficiency` vaut `observe` jusqu'à la décision du produit.
 
 ## `rules/anchorpost.md`
 

@@ -7,10 +7,10 @@
  *
  * La mesure est datée (`--date`, par défaut le jour UTC du passage) ; `--mesure` l'écrit en JSON (`{ date, regles:
  * [{ regle, criticite, tues, survivants, score }] }`), pour que le job la publie en artefact ; `--precedente` lit
- * celle du passage précédent et la synthèse dit chaque baisse de score d'une règle moyenne (`RULE_ALL_ANC-29` : « pour
+ * celle du passage précédent et la synthèse dit chaque baisse de score d'une règle moyenne (règle de la mesure par règle du standard : « pour
  * une règle moyenne, la mesure ne baisse plus »), sans rien refuser. Une règle dont aucun mutant n'est atteint par un
  * test rejoué (ses preuves sont sur base, ou ne tournent pas sous Stryker) est « non mesurée », jamais « 0 % ». La
- * mesure ne vit ni dans l'index ni dans le dépôt (`SPEC_ALL_ANC-5`, `A-26`).
+ * mesure ne vit ni dans l'index ni dans le dépôt (spec de la preuve suffisante, `A-26`).
  *
  * Joué après `mutation:regles`, et par le job CircleCI `mutation` (workflow `push`, develop) dans une étape
  * `when: always` dont la sortie va dans le journal du job : un passage interrompu (délai dépassé, Stryker tué) dit

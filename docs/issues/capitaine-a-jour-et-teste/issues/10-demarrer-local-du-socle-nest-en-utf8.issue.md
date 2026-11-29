@@ -2,17 +2,17 @@
 
 Status: Fait — PR #116
 Type: défaut
-Modèle: sonnet — un script shell court à corriger sur un modèle existant (le correctif d'Iroki, à réécrire), et un banc à faux binaires sur le patron de `scripts/pre-commit-socle.test.mjs` ; aucune conception.
+Modèle: sonnet — un script shell court à corriger sur un modèle existant (le correctif du premier projet, à réécrire), et un banc à faux binaires sur le patron de `scripts/pre-commit-socle.test.mjs` ; aucune conception.
 Blocked by: —
 Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/backend/socle-nest-hexagonal/references/squelette/scripts/db/demarrer-local.sh`, `skills/backend/socle-nest-hexagonal/references/CONTENU.md`, `scripts/demarrer-local-socle.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 10 (point A1, décision `A-19`, part gabarit ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), point 1. Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**, `pnpm test` vert). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), ticket 10 (point A1, décision `A-19`, part gabarit ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-d-un-projet.md`](../sources/2026-11-18-remontees-d-un-projet.md), point 1. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**, `pnpm test` vert). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Le défaut vécu chez Iroki.** Une session cloud démarre sur une machine en locale C/POSIX. Le gabarit `demarrer-local.sh` du socle Nest y lance `initdb`, puis `createdb`, sans encodage. PostgreSQL choisit alors `SQL_ASCII`. Sur une telle base, `normalize(…)` échoue, et le pre-push échoue avec lui. La base de la machine recyclée du capitaine d'Iroki était en `SQL_ASCII`. Iroki l'a corrigé chez lui (`SPEC_ALL_SOC-4.34`) ; tout projet qui adopte le socle Nest garde le défaut.
+**Le défaut vécu chez le premier projet.** Une session cloud démarre sur une machine en locale C/POSIX. Le gabarit `demarrer-local.sh` du socle Nest y lance `initdb`, puis `createdb`, sans encodage. PostgreSQL choisit alors `SQL_ASCII`. Sur une telle base, `normalize(…)` échoue, et le pre-push échoue avec lui. La base de la machine recyclée du capitaine du premier projet était en `SQL_ASCII`. Le premier projet l'a corrigé chez lui (`<spec du projet>.34`) ; tout projet qui adopte le socle Nest garde le défaut.
 
 **Quand le ticket est fait :**
 
@@ -39,12 +39,12 @@ Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 10 (po
 
 Appelants réels du script dans les projets : le script de l'environnement cloud (`skills/chaine/socle-chaine-de-production/references/admin.md:22`, avec `|| true`), les commandes des index générés (`nest/tickets/4-couche-base-de-donnees.issue.md:18`, `:26`), et à la main (`nest/fragments/readme-commandes.md:6`). Plus tard, la clé `preparerCapitaine` du capitaine (ticket 8).
 
-**Référence, à réécrire et jamais à copier** : le correctif d'Iroki, `SPEC_ALL_SOC-4.34`, PR #486 (`0e97d710`) puis #495 (`0623fdd1`, messages de refus), sur `develop` :
+**Référence, à réécrire et jamais à copier** : le correctif du premier projet, `<spec du projet>.34`, PR #486 (`0e97d710`) puis #495 (`0623fdd1`, messages de refus), sur `develop` :
 
 - `scripts/db/demarrer-local.sh:12-18` (en-tête), `:76-102` (`prefixe_pg`, `encodage_de`, `verifier_base_utf8`), `:144-154` (locale et `initdb`), `:169-184` (serveur existant, `createdb`) ;
 - son banc, `scripts/db/demarrer-local.test.mjs:1-151`.
 
-Ses messages citent `pnpm --filter @iroki/iroki-api db:migrate` : rien de cela n'entre dans le gabarit. Le gabarit ne connaît pas encore la commande de migration du projet (le ticket gabarit 4 la pose) ; le message dit « puis rejouer les migrations du projet ». Iroki a aussi ajouté `COMPOSE_FICHIER` pour son banc ; le gabarit n'en a pas besoin (voir Décision 4).
+Ses messages citent `pnpm --filter @<projet>/<projet>-api db:migrate` : rien de cela n'entre dans le gabarit. Le gabarit ne connaît pas encore la commande de migration du projet (le ticket gabarit 4 la pose) ; le message dit « puis rejouer les migrations du projet ». Le premier projet a aussi ajouté `COMPOSE_FICHIER` pour son banc ; le gabarit n'en a pas besoin (voir Décision 4).
 
 Règles à lire : l'en-tête du script (l. 1-14), et `scripts/pre-commit-socle.test.mjs` en entier.
 
@@ -80,7 +80,7 @@ Tests, titres à garder tels quels :
 1. « demarrer-local du socle : initdb reçoit --encoding=UTF8 et la locale C.UTF-8 » — **rouge sur `main`** (l. 112 sans encodage).
 2. « demarrer-local du socle : locale C.UTF-8 absente, repli sur --no-locale, encodage UTF8 gardé, dit au journal » — rouge sur `main`.
 3. « demarrer-local du socle : createdb reçoit -E UTF8 -T template0 » — rouge sur `main` (l. 128).
-4. « demarrer-local du socle : base existante en SQL_ASCII, sortie 6, commandes à copier, jamais de DROP » — sortie 6, la ligne `DROP DATABASE` dans le message, aucun appel journalisé ne contient `DROP`, aucun `createdb` ; le message ne contient ni `iroki` ni `--filter` — rouge sur `main` (sortie 0).
+4. « demarrer-local du socle : base existante en SQL_ASCII, sortie 6, commandes à copier, jamais de DROP » — sortie 6, la ligne `DROP DATABASE` dans le message, aucun appel journalisé ne contient `DROP`, aucun `createdb` ; le message ne contient ni le premier projet ni `--filter` — rouge sur `main` (sortie 0).
 5. « demarrer-local du socle : serveur initialisé en SQL_ASCII, sortie 6, arrêt et suppression à copier » — rouge sur `main`.
 6. « demarrer-local du socle : base existante en UTF8, rien n'est recréé » — vert sur `main` aussi : c'est la non-régression, dite comme telle dans la PR.
 
@@ -106,7 +106,7 @@ Le script, dans l'ordre des lignes du tableau « Où ». `bash -n` dessus. Puis 
   2. Dans une PR du projet, recopier `~/.claude/plugins/marketplaces/maj/skills/backend/socle-nest-hexagonal/references/squelette/scripts/db/demarrer-local.sh` sur `scripts/db/demarrer-local.sh`, tel quel (il n'a aucun marqueur à substituer). Aucune commande `poser` : le socle Nest se pose une fois.
   3. Lancer `bash scripts/db/demarrer-local.sh`. S'il sort en 6, suivre les commandes qu'il imprime, puis rejouer les migrations. Le script de l'environnement cloud l'appelle avec `|| true` (`admin.md`) : un refus y passe inaperçu, il se voit au premier appel de la session.
 
-  **Iroki** : rien à reposer. Son script (`SPEC_ALL_SOC-4.34`, #486 et #495) fait déjà tout cela, avec `COMPOSE_FICHIER` et son banc en plus ; le gabarit ne doit pas l'écraser.
+  **Le premier projet** : rien à reposer. Son script (`<spec du projet>.34`, #486 et #495) fait déjà tout cela, avec `COMPOSE_FICHIER` et son banc en plus ; le gabarit ne doit pas l'écraser.
   ```
 
 ## Surfaces
@@ -134,13 +134,13 @@ Le script, dans l'ordre des lignes du tableau « Où ». `bash -n` dessus. Puis 
 ## Hors périmètre
 
 - La clé `preparerCapitaine` et la veille du capitaine (ticket 8) : la commande de préparation appartient au projet.
-- Ce qui est propre à Iroki : migrer depuis `develop` seul, refuser une migration absente de `develop`.
+- Ce qui est propre au premier projet : migrer depuis `develop` seul, refuser une migration absente de `develop`.
 - Le chemin Docker, `compose.yaml`, et le ticket gabarit 4 (couche base de données).
 - Une repose automatique dans les projets : chacun la fait d'après la note.
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634` et sur `develop` d'Iroki. Écarts avec la spec :
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634` et sur `develop` du premier projet. Écarts avec la spec :
   - Lignes citées (`demarrer-local.sh`, l. 112 et 128) : exactes.
-  - `A-19` ne nomme que les deux options d'encodage. Le ticket y ajoute la locale (Décision 1), sans laquelle `--encoding=UTF8` échoue sous une locale d'un autre encodage, et le refus d'une base existante hors UTF8 (Décision 2), sans lequel un projet qui repose le gabarit garde sa base en `SQL_ASCII` sans le voir. Les deux viennent du correctif d'Iroki (#486, #495). À confirmer à la contre-relecture.
+  - `A-19` ne nomme que les deux options d'encodage. Le ticket y ajoute la locale (Décision 1), sans laquelle `--encoding=UTF8` échoue sous une locale d'un autre encodage, et le refus d'une base existante hors UTF8 (Décision 2), sans lequel un projet qui repose le gabarit garde sa base en `SQL_ASCII` sans le voir. Les deux viennent du correctif du premier projet (#486, #495). À confirmer à la contre-relecture.
   - Le gabarit n'avait aucun banc. Le ticket en pose un à la racine du plugin, sur le modèle de `scripts/pre-commit-socle.test.mjs`.

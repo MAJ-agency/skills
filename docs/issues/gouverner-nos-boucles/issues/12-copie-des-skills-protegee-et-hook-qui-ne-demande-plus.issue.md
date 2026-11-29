@@ -12,7 +12,7 @@ Deux décisions du produit changent les gabarits que le socle pose dans un proje
 
 `P-20`, troisième pièce : dans un projet, la copie des skills de la chaîne ne se modifie pas à la main. Le hook d'agent refuse son édition comme il refuse celle d'un index généré, un contrôle de `pnpm check` refuse une copie qui diffère de sa version déclarée, et une ligne de `CLAUDE.md` le dit. La copie et son manifeste, `.claude/skills/maj-skills.json`, sont posés par `scripts/recopier-skills.mjs` (ticket 11, déjà dans `main`).
 
-`P-19`, troisième travail : le produit ne valide plus aucune autorisation technique. Aujourd'hui le hook **demande** à un humain avant une dépendance nouvelle et devant un `git push` illisible. Le dépôt `iroki-monorepo` a déjà changé ce comportement dans sa copie (son ticket `SPEC_ALL_SOC-4.23`, fait) : le hook refuse, dit quoi faire, et n'écrit plus jamais de demande. Ce ticket reporte ce changement dans le gabarit.
+`P-19`, troisième travail : le produit ne valide plus aucune autorisation technique. Aujourd'hui le hook **demande** à un humain avant une dépendance nouvelle et devant un `git push` illisible. Le dépôt du premier projet a déjà changé ce comportement dans sa copie (son ticket `<spec du projet>.23`, fait) : le hook refuse, dit quoi faire, et n'écrit plus jamais de demande. Ce ticket reporte ce changement dans le gabarit.
 
 Quand le ticket est fait, le gabarit du hook refuse l'édition de la copie et ne rend plus jamais « demander », un gate nouveau contrôle la copie contre son manifeste, et la prose du plugin ne dit plus que le hook demande.
 
@@ -77,7 +77,7 @@ Chaque phrase qui dit que le hook demande devient un refus. Les neuf endroits :
 
 | Surface | Preuve |
 | --- | --- |
-| refus d'éditer la copie | `regles.test.mjs`, toujours avec `skillsRecopies` et `versionSkills` passés : avec `['chantier']` et `'5.0.2'`, `.claude/skills/chantier/SKILL.md` et `.claude/skills/maj-skills.json` rendent le texte du refus, version comprise ; `.claude/skills/parcours-federation/SKILL.md` et `.claude/skills/chantier-bis/x.md` rendent `null` ; avec `[]`, `.claude/skills/chantier/SKILL.md` et `.claude/skills/maj-skills.json` rendent `null` |
+| refus d'éditer la copie | `regles.test.mjs`, toujours avec `skillsRecopies` et `versionSkills` passés : avec `['chantier']` et `'5.0.2'`, `.claude/skills/chantier/SKILL.md` et `.claude/skills/maj-skills.json` rendent le texte du refus, version comprise ; `.claude/skills/parcours-client/SKILL.md` et `.claude/skills/chantier-bis/x.md` rendent `null` ; avec `[]`, `.claude/skills/chantier/SKILL.md` et `.claude/skills/maj-skills.json` rendent `null` |
 | le hook ne demande plus | `grep -n "demander\|soumises à l'humain\|demandent toujours\|demande pour toute\|on demande\|'ask'" skills/chaine/socle-chaine-de-production/references/agent/regles.mjs skills/chaine/socle-chaine-de-production/references/agent/garde-commandes.mjs` ne rend rien ; `permissionDecision` n'apparaît plus que dans le test qui affirme son absence ; `regles.test.mjs` et `garde-commandes.test.mjs` verts |
 | le gate `settings-json` | le cas nouveau de `settings-json.test.mjs` |
 | le gate de la copie | `skills-recopies.test.mjs` : copie intacte, code 0 ; fichier modifié, supprimé, ou ajouté dans un dossier recopié, code 1 avec le chemin nommé ; skill propre au projet sans effet ; sans manifeste, code 0 ; manifeste invalide, code 1 ; et le test joué dans ce dépôt seulement : après `scripts/recopier-skills.mjs`, code 0 |

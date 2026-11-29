@@ -8,11 +8,11 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/fusionner/scripts/veille.sh`, `skills/chaine/fusionner/scripts/veille.test.mjs`, `skills/chaine/fusionner/scripts/boucle.sh`, `skills/chaine/fusionner/scripts/boucle-outils.test.mjs`, `skills/chaine/fusionner/SKILL.md`, `skills/chaine/fusionner/references/CONTENU.md`, `skills/chaine/socle-chaine-de-production/references/chaine.json`, `skills/chaine/socle-chaine-de-production/references/CONTENU.md`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 8 (points A1 et A2, décisions `A-19` pour la part du capitaine, `A-20` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), points 1 et 2. Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**), puis le ticket 1 fusionné (7.16.0 visée). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), ticket 8 (points A1 et A2, décisions `A-19` pour la part du capitaine, `A-20` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-d-un-projet.md`](../sources/2026-11-18-remontees-d-un-projet.md), points 1 et 2. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**), puis le ticket 1 fusionné (7.16.0 visée). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Le défaut vécu chez Iroki** (16 au 18 novembre). La plateforme recycle la machine du capitaine plusieurs fois par jour. La session perd alors sa base locale, et le pre-push de la mise à jour échoue ensuite (coverage-diff sans base). Une base recréée en `SQL_ASCII` a cassé `normalize()`, et une migration de sujet restée en base a cassé `db:migrate`. Rien, dans le plugin, ne prépare l'environnement du capitaine : `veille.sh` lance la boucle sans autre geste. Par ailleurs, la limite de 2 h des tâches de fond tue la veille au milieu d'un passage : sa durée par défaut est de 110 minutes (`veille.sh:22`, `:30`), et elle n'est testée qu'avant chaque sonde (`veille.sh:78-80`). Une boucle lancée à la 109ᵉ minute enchaîne les passages jusqu'à ce que la tâche soit tuée, et laisse une PR à moitié mise à jour.
+**Le défaut vécu chez le premier projet** (16 au 18 novembre). La plateforme recycle la machine du capitaine plusieurs fois par jour. La session perd alors sa base locale, et le pre-push de la mise à jour échoue ensuite (coverage-diff sans base). Une base recréée en `SQL_ASCII` a cassé `normalize()`, et une migration de sujet restée en base a cassé `db:migrate`. Rien, dans le plugin, ne prépare l'environnement du capitaine : `veille.sh` lance la boucle sans autre geste. Par ailleurs, la limite de 2 h des tâches de fond tue la veille au milieu d'un passage : sa durée par défaut est de 110 minutes (`veille.sh:22`, `:30`), et elle n'est testée qu'avant chaque sonde (`veille.sh:78-80`). Une boucle lancée à la 109ᵉ minute enchaîne les passages jusqu'à ce que la tâche soit tuée, et laisse une PR à moitié mise à jour.
 
 **Quand le ticket est fait** (`A-19`, `A-20`) :
 
@@ -57,7 +57,7 @@ Règles à lire : `fusionner/SKILL.md` § « Boucle » (l. 40-66), et l'en-tête
 
 ## Décisions
 
-Tenues (spec et programme) : `A-19` (clé `preparerCapitaine`, redémarrage reconnu par `boot_id`, échec = arrêt sans fusion, contenu de la commande au projet), `A-20` (75 minutes, marge de 40, option `--marge`), `A-34` (la note dit ce qu'Iroki repose). Le gabarit `demarrer-local.sh` en UTF8 est le ticket 10, pas celui-ci.
+Tenues (spec et programme) : `A-19` (clé `preparerCapitaine`, redémarrage reconnu par `boot_id`, échec = arrêt sans fusion, contenu de la commande au projet), `A-20` (75 minutes, marge de 40, option `--marge`), `A-34` (la note dit ce que le premier projet repose). Le gabarit `demarrer-local.sh` en UTF8 est le ticket 10, pas celui-ci.
 
 Précisions du ticket :
 
@@ -141,7 +141,7 @@ Tous **rouges sur `main`** (sauf la seconde moitié du banc 7, `--duree 0.04`, v
   3. Si la machine du capitaine perd un environnement à son recyclage (base locale), ajouter à `.claude/chaine.json` la clé `"preparerCapitaine": "<commande>"`, dans la même PR ou une autre (`.claude/**` est un chemin sensible : contre-revue). Un projet du socle Nest peut y mettre `bash scripts/db/demarrer-local.sh`.
   4. Relancer le capitaine une fois cette PR entrée dans develop : `bash scripts/chaine/boucle.sh --arreter`, nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée, sans `--duree 110` si le lancement le portait.
 
-  **Iroki**, hors du plugin : sa commande de préparation (base en UTF8, migrée depuis `develop` seul, refus d'une migration absente de `develop`) s'écrit chez lui, puis se déclare dans `preparerCapitaine`.
+  **Le premier projet**, hors du plugin : sa commande de préparation (base en UTF8, migrée depuis `develop` seul, refus d'une migration absente de `develop`) s'écrit chez lui, puis se déclare dans `preparerCapitaine`.
   ```
 
 ## Surfaces
@@ -177,13 +177,13 @@ Tous **rouges sur `main`** (sauf la seconde moitié du banc 7, `--duree 0.04`, v
 
 - Le gabarit `demarrer-local.sh` du socle Nest en UTF8 : ticket 10.
 - La panne de GitHub et le refus du pre-push : ticket 9.
-- Ce qui est propre à Iroki : sa commande de préparation, le contrôle de ses migrations.
+- Ce qui est propre au premier projet : sa commande de préparation, le contrôle de ses migrations.
 - La durée d'un passage lui-même : depuis le ticket 1, un passage peut attendre jusqu'à trois CI de 60 minutes. La marge de 40 minutes couvre le passage ordinaire, pas ce cas (voir `## Comments`).
 - La repose dans les projets : chacun la fait d'après la note de version.
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, après relecture de `veille.sh`, `boucle.sh`, `github.sh` et de `fusionner/SKILL.md` sur `4a45634`, et des remontées d'Iroki. Écarts avec la spec et choix à confirmer :
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, après relecture de `veille.sh`, `boucle.sh`, `github.sh` et de `fusionner/SKILL.md` sur `4a45634`, et des remontées du premier projet. Écarts avec la spec et choix à confirmer :
   - **`boucle.sh` est un fichier chaud de plus** que la spec ne nommait pas : la veille ne voit les passages qu'entre deux boucles, et une boucle lancée juste avant la fin enchaîne les passages. Sans contrôle dans la boucle, la marge de `A-20` ne tient pas.
   - **« Il reste moins de 40 minutes »** se lit ici par rapport à la limite de 2 h, pas à la durée de la veille : la raison de `A-20` est la limite des tâches de fond. Avec 75 et 40, aucun passage après la 80ᵉ minute.
   - **« Au démarrage »** de `A-19` : la préparation se joue quand le `boot_id` diffère de la valeur gardée, absente comprise, donc au premier démarrage sur une machine et après chaque redémarrage, mais pas à chaque relance de la veille sur la même machine. C'est la raison de `A-19` contre un marqueur de `$TMPDIR` et contre une préparation à chaque tour.

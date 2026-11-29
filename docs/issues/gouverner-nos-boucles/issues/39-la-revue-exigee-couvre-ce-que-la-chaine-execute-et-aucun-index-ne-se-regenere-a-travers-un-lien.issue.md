@@ -509,9 +509,9 @@ index bce9072..f76eddd 100644
 +});
 +
 +test('exigeRevue : un chemin sensible du projet, lu dans la base, l’exige ; un contrat de base illisible l’exige pour tout chemin', () => {
-+  const base = { ...revueExigee.SANS_BASE, sensibles: ['infra/**', 'federations/*/droits.json'] };
-+  for (const f of ['infra/main.tf', 'Infra/Main.tf', '"infra/a\\"b.tf"', 'federations/x/droits.json']) assert.equal(exigeRevue([f], base), true, f);
-+  assert.equal(exigeRevue(['federations/x/regles.json'], base), false);
++  const base = { ...revueExigee.SANS_BASE, sensibles: ['infra/**', 'clients/*/droits.json'] };
++  for (const f of ['infra/main.tf', 'Infra/Main.tf', '"infra/a\\"b.tf"', 'clients/x/droits.json']) assert.equal(exigeRevue([f], base), true, f);
++  assert.equal(exigeRevue(['clients/x/regles.json'], base), false);
 +  assert.equal(exigeRevue(['infra/main.tf']), false, 'sans base : le plancher seul');
 +  const illisible = { ...revueExigee.SANS_BASE, illisible: 'contrat de origin/develop illisible (x)' };
 +  assert.equal(exigeRevue(['docs/README.md'], illisible), true);

@@ -89,7 +89,7 @@ Format retenu : MADR simplifié. Le minimum viable d'une ADR est un paragraphe ;
 ## Langage
 
 **licence** — licence :
-Le titre annuel délivré par la fédération à une personne physique.
+Le titre annuel délivré par l'organisation à une personne physique.
 _Éviter_ : carte, permis, adhésion
 
 **holder** — titulaire :
