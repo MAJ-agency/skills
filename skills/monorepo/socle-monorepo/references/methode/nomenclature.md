@@ -38,7 +38,7 @@ Un ticket n'a pas de type à lui : il n'existe pas sans sa spec (`SPEC_ALL_LIC-1
 
 ### Le contexte
 
-Un projet a des **contextes** : des partitions de ses règles et de ses features. `ALL` existe toujours : c'est le socle, ce qui vaut pour tout le projet. Un projet qui sert une seule organisation n'a que `ALL`, et l'écrit quand même : `RULE_ALL_LIC-3`, jamais `LIC-3`. Dans un projet qui sert plusieurs clients, chaque client est un contexte (`NORD`, `SUD`). Un client n'est pas un contexte : un projet qui a plusieurs clients et un seul produit n'a que `ALL`.
+Un projet a des **contextes** : des partitions de ses règles et de ses features. `ALL` existe toujours : c'est le socle, ce qui vaut pour tout le projet. Un projet qui sert une seule organisation n'a que `ALL`, et l'écrit quand même : `RULE_ALL_LIC-3`, jamais `LIC-3`. Dans un projet qui sert plusieurs organisations, chacune avec ses propres règles, chaque organisation est un contexte (`NORD`, `SUD`). Un client n'est pas un contexte : un projet qui a plusieurs clients et un seul produit n'a que `ALL`.
 
 Le contexte s'écrit en majuscules dans l'identifiant et en minuscules dans les noms de dossiers (`all/`, `nord/`). La liste des contextes d'un projet est dans son manifeste Anchorpost s'il en a un, sinon dans ce fichier, sous le registre des trigrammes.
 
@@ -46,13 +46,13 @@ Une **règle de socle instanciée** par un contexte (`RULE_NORD_PAY-05` qui inst
 
 ### Le trigramme
 
-Le trigramme désigne le **sujet** : un domaine métier (`LIC` licences, `PLA` planning) ou un sujet technique (`ARC` transverse, `WEB` client web). Il vient toujours du registre, et il a **de deux à quatre lettres**. **Un sigle a un seul sens dans tout le dépôt**, tous contextes confondus : un sigle commun à plusieurs contextes (`LIC` dans chaque client) désigne partout le même sujet. Deux sujets différents ne partagent jamais un sigle : voir [Résoudre une collision de sigles](#résoudre-une-collision-de-sigles). Un même trigramme sert aux règles, aux specs, aux ADR et aux documents de ce sujet : le type les distingue, pas le trigramme. `ARC` reste le trigramme des décisions transverses, celles qui n'appartiennent à aucun sujet : `ADR_ALL_ARC-11`.
+Le trigramme désigne le **sujet** : un domaine métier (`LIC` licences, `PLA` planning) ou un sujet technique (`ARC` transverse, `WEB` client web). Il vient toujours du registre, et il a **de deux à quatre lettres**. **Un sigle a un seul sens dans tout le dépôt**, tous contextes confondus : un sigle commun à plusieurs contextes (`LIC` dans chaque contexte) désigne partout le même sujet. Deux sujets différents ne partagent jamais un sigle : voir [Résoudre une collision de sigles](#résoudre-une-collision-de-sigles). Un même trigramme sert aux règles, aux specs, aux ADR et aux documents de ce sujet : le type les distingue, pas le trigramme. `ARC` reste le trigramme des décisions transverses, celles qui n'appartiennent à aucun sujet : `ADR_ALL_ARC-11`.
 
 ---
 
 ## Pourquoi
 
-Un identifiant se cite **partout** sans chemin : tickets, commits, conversations, tests, autres documents. Il doit donc être unique, stable, et lisible seul. La forme à trois parties garantit les trois : le type empêche qu'une règle et une spec portent le même nom (`RULE_ALL_XYZ-1` et `SPEC_ALL_XYZ-1` coexistent), le contexte empêche que deux clients se confondent (`RULE_NORD_LIC-05` et `RULE_SUD_LIC-05` sont deux règles), et personne n'a besoin d'un registre pour lire un identifiant.
+Un identifiant se cite **partout** sans chemin : tickets, commits, conversations, tests, autres documents. Il doit donc être unique, stable, et lisible seul. La forme à trois parties garantit les trois : le type empêche qu'une règle et une spec portent le même nom (`RULE_ALL_XYZ-1` et `SPEC_ALL_XYZ-1` coexistent), le contexte empêche que deux contextes se confondent (`RULE_NORD_LIC-05` et `RULE_SUD_LIC-05` sont deux règles), et personne n'a besoin d'un registre pour lire un identifiant.
 
 **L'arborescence ne porte plus que le rangement ; le nom porte l'identité.** Un fichier peut déménager, sa citation reste juste.
 
@@ -162,7 +162,7 @@ Un projet suivi par Anchorpost tient cette liste dans `anchorpost/manifest.json`
 
 ## Résoudre une collision de sigles
 
-**Le constat.** Deux domaines différents portent le même sigle, souvent dans deux contextes : `DIS` pour les sanctions dans un contexte et pour les disciplines dans un autre. Un sigle **partagé** par plusieurs contextes est le cas normal, tant qu'il garde le même sens partout (`LIC` dans chaque client).
+**Le constat.** Deux domaines différents portent le même sigle, souvent dans deux contextes : `DIS` pour les sanctions dans un contexte et pour les disciplines dans un autre. Un sigle **partagé** par plusieurs contextes est le cas normal, tant qu'il garde le même sens partout (`LIC` dans chaque contexte).
 
 **La règle.** Avant de créer un sigle, **préférer un domaine existant** du registre. Si la collision est réelle, le sigle reste au domaine le plus répandu ; l'autre domaine reçoit un nouveau sigle de deux à quatre lettres, une lettre changée ou une quatrième ajoutée (`DIS` → `DISC`), inscrit au registre **avant** tout fichier qui le porte.
 

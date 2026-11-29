@@ -8,7 +8,7 @@
 
 Un dépôt du socle cite ses objets par un identifiant court, sans chemin : dans les tickets, les commits, les tests, les autres documents, et dans Anchorpost, qui lit le dépôt pour la MOA. Trois objets différents vivaient sous la même forme `<TRI>-<n>` : une règle métier (`LIC-3`), une spec (`ANC-1`), une ADR (`BEN-1`). La méthode promettait que « `LIC-3` désigne toujours une règle », mais rien ne l'empêchait : dans deux projets, un même identifiant désignait une règle **et** une spec ou une ADR, et le script qui lit le contexte d'un ticket ne pouvait pas les distinguer.
 
-Deux autres besoins sont venus d'Anchorpost. Une règle appartient à un **contexte** (le socle `all`, ou un client), et deux contextes peuvent porter le même identifiant de règle (`LIC-05` chez NORD et chez SUD) : la citation devait dire le contexte. Et le lecteur de la MOA doit comprendre un identifiant sans ouvrir le dépôt.
+Deux autres besoins sont venus d'Anchorpost. Une règle appartient à un **contexte** (le socle `all`, ou une organisation servie), et deux contextes peuvent porter le même identifiant de règle (`LIC-05` chez NORD et chez SUD) : la citation devait dire le contexte. Et le lecteur de la MOA doit comprendre un identifiant sans ouvrir le dépôt.
 
 ## Décision
 
