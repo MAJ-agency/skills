@@ -42,16 +42,16 @@ test("introuvable, archivé, ou demandé à l'ancienne forme", () => {
 test("un ticket vivant seulement sur une branche de sujet est lu, dans le dossier d'un autre contexte", async () => {
   const d = depotJouet();
   d.git('checkout', '-q', '-b', 'sujet/fof');
-  const chemin = 'docs/features/fof/fnsmr/issues/SPEC_FNSMR_FOF-11-x.04.issue.md';
+  const chemin = 'docs/features/fof/nord/issues/SPEC_NORD_FOF-11-x.04.issue.md';
   const { mkdirSync, writeFileSync } = await import('node:fs');
-  mkdirSync(`${d.travail}/docs/features/fof/fnsmr/issues`, { recursive: true });
+  mkdirSync(`${d.travail}/docs/features/fof/nord/issues`, { recursive: true });
   writeFileSync(`${d.travail}/${chemin}`, '# x\n\nStatus: ready-for-agent\n');
   d.git('add', '-A');
   d.git('commit', '-q', '-m', 'docs: ticket');
   d.git('push', '-q', 'origin', 'HEAD:refs/heads/sujet/fof');
-  const r = lancer(d, 'spec_fnsmr_fof-11.04');
+  const r = lancer(d, 'spec_nord_fof-11.04');
   assert.equal(r.status, 3, r.stderr);
-  assert.match(r.stdout, /SPEC_FNSMR_FOF-11\.04 — docs\/features\/fof\/fnsmr\/issues\/SPEC_FNSMR_FOF-11-x\.04\.issue\.md/);
+  assert.match(r.stdout, /SPEC_NORD_FOF-11\.04 — docs\/features\/fof\/nord\/issues\/SPEC_NORD_FOF-11-x\.04\.issue\.md/);
 });
 
 /**

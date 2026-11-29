@@ -14,10 +14,10 @@ Le prompt exact du sous-agent, à liste fermée, sur le modèle de la revue adve
 
 Les définitions sont copiées des règles d'Anchorpost, qui fixent le standard, le 2026-11-17 :
 
-- les trois niveaux : `RULE_ALL_ANC-24` ;
-- les quatre genres de cas : `RULE_ALL_ANC-26` ;
-- la portée, métier ou technique : `RULE_ALL_ANC-27` ;
-- ce qu'une règle doit déclarer selon son niveau, et les dix familles : `RULE_ALL_ANC-28`.
+- les trois niveaux : la règle des niveaux du standard ;
+- les quatre genres de cas : la règle des genres de cas ;
+- la portée, métier ou technique : la règle de la portée ;
+- ce qu'une règle doit déclarer selon son niveau, et les dix familles : la règle des déclarations par niveau.
 
 Une famille peut rester en question : un essai réel du skill, joué sur une règle d'exemple, a rendu 20 à 26 cas, différents d'une passe à l'autre, dont des comportements que ni l'énoncé ni la spec ne portaient ; le prompt ne fabrique donc pas de réponse à une famille que les textes ne tranchent pas.
 

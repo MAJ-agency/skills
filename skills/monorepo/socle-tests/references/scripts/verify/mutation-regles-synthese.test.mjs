@@ -28,7 +28,7 @@ const versDepot = (c) => `apps/api/${c}`;
 test("la synthèse range les survivants par règle puis par fichier, triés par ligne, avec le score", () => {
   const md = synthese(
     [
-      { regle: "RULE_FNSMR_LIC-05", fichiers: ["apps/api/src/a.ts"] },
+      { regle: "RULE_NORD_LIC-05", fichiers: ["apps/api/src/a.ts"] },
       { regle: "RULE_ALL_LIC-2", fichiers: ["apps/api/src/b.ts"] },
     ],
     stryker,
@@ -36,7 +36,7 @@ test("la synthèse range les survivants par règle puis par fichier, triés par 
   );
   assert.match(md, /^# Mutation sur les règles prouvées/);
   assert.match(md, /2 règle\(s\), 2 fichier\(s\)\. Score : 50 % \(2 tués, 2 survivants\)/);
-  const a = md.indexOf("## RULE_FNSMR_LIC-05 — 2 survivant(s)");
+  const a = md.indexOf("## RULE_NORD_LIC-05 — 2 survivant(s)");
   const b = md.indexOf("## RULE_ALL_LIC-2 — aucun survivant");
   assert.ok(a > 0 && b > a, "l'ordre des règles est celui de l'entrée, les zéros sont gardés");
   assert.ok(md.indexOf("ligne 7 :") < md.indexOf("ligne 12 :"), "les survivants sont triés par ligne");
@@ -85,7 +85,7 @@ function projet({ index, rapport }) {
   }
   return racine;
 }
-const indexJouet = { schema: "2", rules: [regle("RULE_FNSMR_LIC-05", "proven", ["apps/api/src/a.ts", "apps/api/src/gone.ts", "apps/api/src/b.controller.ts"])] };
+const indexJouet = { schema: "2", rules: [regle("RULE_NORD_LIC-05", "proven", ["apps/api/src/a.ts", "apps/api/src/gone.ts", "apps/api/src/b.controller.ts"])] };
 
 test("la synthèse liste le hors périmètre avec son motif, ou dit « Aucun. »", () => {
   const md = synthese([{ regle: "RULE_ALL_LIC-1", fichiers: ["a.ts"] }], { files: {} }, undefined, [{ regle: "RULE_ALL_LIC-1", chemin: "b.controller.ts", motif: "hors périmètre de la mutation (…)" }]);
@@ -122,11 +122,11 @@ test("index et rapport : la synthèse par règle, chemins ramenés à la racine,
     rapport: { files: { "src/a.ts": { mutants: [{ mutatorName: "EqualityOperator", status: "Survived", replacement: "a <= b", location: { start: { line: 4 } } }, { mutatorName: "Block", status: "Killed", location: { start: { line: 1 } } }] } } },
   });
   const t = texteDuPaquet(racine, join(racine, "apps/api"));
-  assert.match(t, /## RULE_FNSMR_LIC-05 — 1 survivant\(s\)/);
+  assert.match(t, /## RULE_NORD_LIC-05 — 1 survivant\(s\)/);
   assert.match(t, /- `apps\/api\/src\/a\.ts` — 1 survivant\(s\)\n  - ligne 4 : EqualityOperator → `a <= b` \(survécu\)/);
   assert.match(t, /Score : 50 %/);
-  assert.match(t, /RULE_FNSMR_LIC-05 : `apps\/api\/src\/gone\.ts` — absent du dépôt/);
-  assert.match(t, /RULE_FNSMR_LIC-05 : `apps\/api\/src\/b\.controller\.ts` — hors périmètre de la mutation/);
+  assert.match(t, /RULE_NORD_LIC-05 : `apps\/api\/src\/gone\.ts` — absent du dépôt/);
+  assert.match(t, /RULE_NORD_LIC-05 : `apps\/api\/src\/b\.controller\.ts` — hors périmètre de la mutation/);
 });
 
 test("une clé de règle ou un nom de mutant hostile ne casse pas la mise en forme", () => {
@@ -141,7 +141,7 @@ test("une clé de règle ou un nom de mutant hostile ne casse pas la mise en for
 
 // La criticité posée par une fonction : aucun texte du plugin ne la montre en ligne (scripts/depot.test.mjs).
 const niveauDeclare = (level) => ({ level, origin: "declared" });
-// K6 de la preuve suffisante (SPEC_ALL_ANC-5 § 7, RULE_ALL_ANC-29) : la mesure datée, par règle, avec sa criticité ;
+// K6 de la preuve suffisante (spec de la preuve suffisante, § 7, règle de la mesure par règle) : la mesure datée, par règle, avec sa criticité ;
 // « non mesurée », jamais « 0 % » ; la baisse d'une règle moyenne dite d'un passage à l'autre, sans rien refuser.
 import { baisses, lireMesure, lireOptions, mesure } from "./mutation-regles-synthese.mjs";
 import { readFileSync } from "node:fs";

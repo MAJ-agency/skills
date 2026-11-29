@@ -8,11 +8,11 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/fusionner/scripts/github.sh`, `skills/chaine/fusionner/scripts/github.test.mjs`, `skills/chaine/fusionner/scripts/passer.sh`, `skills/chaine/sujet/scripts/sujet.sh`, `skills/chaine/fusionner/scripts/fusionner.test.mjs`, `skills/chaine/fusionner/scripts/sujet-fusionner.test.mjs`, `skills/chaine/socle-chaine-de-production/references/chaine.json`, `skills/chaine/socle-chaine-de-production/references/CONTENU.md`, `skills/chaine/fusionner/SKILL.md`, `skills/chaine/fusionner/references/CONTENU.md`, `scripts/depot.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 3 (décision `A-8`, défaut 2). Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Ticket 1 : [`1-regle-d-ascendance-avant-chaque-fusion.issue.md`](1-regle-d-ascendance-avant-chaque-fusion.issue.md). Base : `origin/main` après la fusion du ticket 1 (plugin **7.16.0** visé par lui ; `4a45634` en 7.15.0, **738 tests**, avant lui). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 3 (décision `A-8`, défaut 2). Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Ticket 1 : [`1-regle-d-ascendance-avant-chaque-fusion.issue.md`](1-regle-d-ascendance-avant-chaque-fusion.issue.md). Base : `origin/main` après la fusion du ticket 1 (plugin **7.16.0** visé par lui ; `4a45634` en 7.15.0, **738 tests**, avant lui). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Le défaut vécu sur `fedora`** (défaut 2 de la demande). `develop` reçoit un commentaire dans `schema.prisma`, par une PR dont le commit porte `[sans-migration: <raison>]`. Le hook `commit-msg` du projet exige, sur tout commit qui touche `schema.prisma`, une migration ou cette mention. Quand le capitaine fusionne ensuite `develop` dans une PR (ou dans un sujet, ou un sujet dans une sous-PR), son commit de fusion touche `schema.prisma` et porte le message par défaut de git : le hook le refuse, la mise à jour sort en 3, et la PR reste bloquée. Le hook appartient au projet ; le plugin ne connaît ni Prisma ni la mention.
+**Le défaut vécu sur le deuxième projet** (défaut 2 de la demande). `develop` reçoit un commentaire dans `schema.prisma`, par une PR dont le commit porte `[sans-migration: <raison>]`. Le hook `commit-msg` du projet exige, sur tout commit qui touche `schema.prisma`, une migration ou cette mention. Quand le capitaine fusionne ensuite `develop` dans une PR (ou dans un sujet, ou un sujet dans une sous-PR), son commit de fusion touche `schema.prisma` et porte le message par défaut de git : le hook le refuse, la mise à jour sort en 3, et la PR reste bloquée. Le hook appartient au projet ; le plugin ne connaît ni Prisma ni la mention.
 
 **Quand le ticket est fait** :
 
@@ -61,7 +61,7 @@ Règles à lire : l'en-tête de `fus/passer.sh` (l. 1-55) et le § « Le contrat
 
 ## Décisions
 
-Tenues : `A-8` (une clé de contrat générique, vérifiée par diff ; gabarit vide ; l'entrée Prisma dans la note), `A-16` (une note par version, qui dit ce qu'un projet fait), `A-34` (ce que repose Iroki, dans la note).
+Tenues : `A-8` (une clé de contrat générique, vérifiée par diff ; gabarit vide ; l'entrée Prisma dans la note), `A-16` (une note par version, qui dit ce qu'un projet fait), `A-34` (ce que repose le premier projet, dans la note).
 
 1. **Deux fonctions de `github.sh`.**
    - `mentions_de_fusion <réf>` : appelée avant la fusion, la branche à fusionner sur `HEAD`.
@@ -95,7 +95,7 @@ Une branche de travail partie d'`origin/main`, ticket 1 fusionné. Chaque banc e
 
 **Rouge sur `main`** : la fonction n'existe pas.
 
-`fus/fusionner.test.mjs`, avec les hooks de banc (`hooks(d)`, l. 1023-1050) et un `commit-msg` de banc de plus, écrit par le test : il refuse un commit qui touche `prisma/schema.prisma` sans fichier sous `prisma/migrations/` et sans `[sans-migration:` dans son message (comme le hook de `fedora`). Les commits de fixture se font avant la pose des hooks.
+`fus/fusionner.test.mjs`, avec les hooks de banc (`hooks(d)`, l. 1023-1050) et un `commit-msg` de banc de plus, écrit par le test : il refuse un commit qui touche `prisma/schema.prisma` sans fichier sous `prisma/migrations/` et sans `[sans-migration:` dans son message (comme le hook du deuxième projet). Les commits de fixture se font avant la pose des hooks.
 
 1. **« passer.sh : develop n'apporte qu'un commentaire au schéma, la fusion porte la mention du contrat et passe le commit-msg »**. Attendu : sortie 0, `FUSIONNÉE`, le commit de fusion de la branche de la PR porte la mention. **Rouge sur `main`** : sortie 3, « fusion de develop refusée (hook git ou fichier non suivi) ».
 2. **« passer.sh : sans fusionsSansEffet, la même fusion est refusée par le hook comme avant »**. Attendu : sortie 3, la sortie du hook sur stderr, aucune fusion en cours. Vert sur `main` : il garde le comportement.
@@ -150,7 +150,7 @@ Ils restent verts sans changer : `fusionner.test.mjs:1055` (conflit d'index sous
      Le chemin du schéma est celui du projet ; l'expression est celle de `grep -E` (POSIX étendue : `[[:space:]]`, jamais `\s`).
   4. Relancer le capitaine une fois cette PR entrée dans develop : la boucle prend les scripts de develop au tour suivant ; la veille tourne sur une copie : `bash scripts/chaine/boucle.sh --arreter`, nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée (skill `fusionner` § « Boucle »).
 
-  **Iroki** : son `.husky/commit-msg` n'exige aucune mention de migration ; rien à ajouter au contrat. Reposer `passer.sh`, `sujet.sh` et `github.sh` remplace ses versions, qui ont divergé (`github.sh` de 539 lignes) : la repose est celle de 7.16.0, ce ticket n'en ajoute pas.
+  **Le premier projet** : son `.husky/commit-msg` n'exige aucune mention de migration ; rien à ajouter au contrat. Reposer `passer.sh`, `sujet.sh` et `github.sh` remplace ses versions, qui ont divergé (`github.sh` de 539 lignes) : la repose est celle de 7.16.0, ce ticket n'en ajoute pas.
   ```
 
 ## Surfaces
@@ -190,14 +190,14 @@ Ils restent verts sans changer : `fusionner.test.mjs:1055` (conflit d'index sous
 - Le hook du projet, et la mention exacte qu'il attend : à chaque projet.
 - Les commits qui ne sont pas des fusions : `docs: régénère les index après mise à jour avec develop` (`passer.sh:256`, `sujet.sh:824`) ne touche que des index générés.
 - L'avance rapide d'une PR de mise à jour (`avancer_sujet`) : aucun commit du capitaine.
-- La repose dans `fedora` et l'ajout de son entrée : sa session, d'après la note.
+- La repose dans le deuxième projet et l'ajout de son entrée : sa session, d'après la note.
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634`, et sur `develop` d'Iroki (`e3dbd235`). Écarts avec la spec :
-  - **Changement réel : pas d'arrêt.** `A-8` dit « sinon, il s'arrête en disant quel fichier porte un changement réel ». Une migration livrée dans develop arrive avec son changement de schéma, et le commit de fusion du capitaine porte les deux : le hook de `fedora` l'accepte aujourd'hui. S'arrêter bloquerait toute PR à chaque migration de develop. Le ticket garde « en disant quel fichier », sans l'arrêt : le hook juge (Décision 3). **À confirmer par l'architecte.**
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634`, et sur `develop` du premier projet (`e3dbd235`). Écarts avec la spec :
+  - **Changement réel : pas d'arrêt.** `A-8` dit « sinon, il s'arrête en disant quel fichier porte un changement réel ». Une migration livrée dans develop arrive avec son changement de schéma, et le commit de fusion du capitaine porte les deux : le hook du deuxième projet l'accepte aujourd'hui. S'arrêter bloquerait toute PR à chaque migration de develop. Le ticket garde « en disant quel fichier », sans l'arrêt : le hook juge (Décision 3). **À confirmer par l'architecte.**
   - **Le diff se calcule avant la fusion** (`merge-tree`), pas sur le commit déjà fait : la mention doit être dans le message au moment où `commit-msg` le juge. Le résultat est le même que « diff entre le sommet de la branche avant la fusion et le résultat ».
-  - **Pas de `--no-commit`** : sur une fusion propre, `git merge` ne joue pas le `pre-commit` du projet ; `git merge --no-commit` suivi de `git commit` le jouerait (lint-staged, formatage entré dans la fusion, déjà vu sur `fedora` #1918 et #1919). D'où `git merge -m`.
+  - **Pas de `--no-commit`** : sur une fusion propre, `git merge` ne joue pas le `pre-commit` du projet ; `git merge --no-commit` suivi de `git commit` le jouerait (lint-staged, formatage entré dans la fusion, déjà vu sur la PR #1918 du deuxième projet et #1919). D'où `git merge -m`.
   - **Le contrat se lit sur `origin/develop`** : la spec ne disait pas où. Le worktree du capitaine porte la branche de la PR pendant la fusion.
   - **`relancer`** (`sujet.sh:885`) : la spec la citait ; le ticket 2 la fait passer par `mettre_a_jour_sous_pr`. Si le ticket 2 n'est pas fusionné au lancement de celui-ci, la fusion de `relancer` passe aussi par `fusionner_avec`.
 - 2026-11-18 — Repris après une relecture neuve (« pas prêt »), décision de l'architecte : le diff ne se lit qu'après le premier `@@` (une ligne `-- ` ou `++ ` du contenu n'est plus prise pour un en-tête), avec son cas au banc ; `grep -xE` ; `git diff --no-textconv --no-ext-diff --no-color` ; `fichier` lu comme chemin littéral (`:(literal)`) ; `mention` qui commence par `#` refusée ; quatre fusions, et non cinq (`passer.sh:220`, `sujet.sh:518`, `:866`, `:954` sur la PR 115).
@@ -208,4 +208,4 @@ Ils restent verts sans changer : `fusionner.test.mjs:1055` (conflit d'index sous
   - **Arbre de fusion illisible** (git < 2.38) : aucune mention, motif sur la sortie d'erreur, sortie 0 ; la fusion suit son chemin.
   - **Mentions identiques** de deux entrées : écrites une fois.
   - **Mineure de la relecture** : le banc de la ligne entière porte une expression sans ancre (`[[:space:]]*//.*|}`) et une ligne `model B { // x` qui ne doit pas correspondre ; la mutation « `grep -E` sans `-x` » le rend rouge.
-- 2026-11-19 — Contre-relecture de l'architecte (conforme), mineures portées : `|| true` sur l'arbre de `merge-tree` (sous `pipefail`, une fusion en conflit ailleurs faisait sortir l'appelant), avec son banc ; note de version (`github.sh` d'Iroki de 549 lignes, paragraphe **Fedora** : le hook lit tout le message) ; la recette de la PR de mise à jour d'un sujet par une session (`sujet/SKILL.md`, en-tête et sortie 4 de `sujet.sh`) fusionne par `fusionner_avec`, avec son banc ; « quatre fusions » de la ligne `Modèle:` harmonisé avec les trois de main.
+- 2026-11-19 — Contre-relecture de l'architecte (conforme), mineures portées : `|| true` sur l'arbre de `merge-tree` (sous `pipefail`, une fusion en conflit ailleurs faisait sortir l'appelant), avec son banc ; note de version (`github.sh` du premier projet de 549 lignes, paragraphe **Le deuxième projet** : le hook lit tout le message) ; la recette de la PR de mise à jour d'un sujet par une session (`sujet/SKILL.md`, en-tête et sortie 4 de `sujet.sh`) fusionne par `fusionner_avec`, avec son banc ; « quatre fusions » de la ligne `Modèle:` harmonisé avec les trois de main.

@@ -36,4 +36,4 @@ Livré : `contexte-ticket.mjs` lit chaque identifiant par `identifiants.mjs` et 
 ## Comments
 
 - 2026-11-10 — Ouvert à la clôture du grilling (ticket `1`).
-- 2026-11-10 — Fait. Décisions par défaut : `T3` vise la ligne `Règles:`, et à défaut de ligne les règles citées par le ticket ; une demande `REQ` se cherche sous `docs/demandes/<ctx>/` ; un ticket cité se cherche archive comprise et le dit ; `criteres-documentation.md` garde « ou `rules.json` » tant que Fedora n'a pas migré (hors « Où »).
+- 2026-11-10 — Fait. Décisions par défaut : `T3` vise la ligne `Règles:`, et à défaut de ligne les règles citées par le ticket ; une demande `REQ` se cherche sous `docs/demandes/<ctx>/` ; un ticket cité se cherche archive comprise et le dit ; `criteres-documentation.md` garde « ou `rules.json` » tant que le deuxième projet n'a pas migré (hors « Où »).

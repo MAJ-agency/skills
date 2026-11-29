@@ -225,7 +225,7 @@ test("projet sans index : le niveau se lit dans l'en-tête de chaque fichier de 
 
 test("seul un fichier `docs/metier/regles/<ctx>/<RULE_…>.md` de la racine est le fichier d'une règle", () => {
   const jouet = 'apps/cli/test/fixtures/depot/docs/metier/regles/all/RULE_ALL_FAC-16.md';
-  const ailleurs = 'docs/metier/regles/fnsmr/RULE_ALL_FAC-16.md';
+  const ailleurs = 'docs/metier/regles/nord/RULE_ALL_FAC-16.md';
   // La vraie règle, haute, est dans l'arbre et hors du diff : ses homonymes ne sont pas son fichier.
   const arbre = { [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_NUE }), [jouet]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_NUE }), [ailleurs]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_NUE }), 'docs/metier/regles/all/notes.md': 'criticality: high' };
   for (const avecIndex of [{}, { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]) }])
@@ -1138,8 +1138,8 @@ test("lecture en temps linéaire : trois en-têtes hostiles de 300 000 caractèr
 
 test("l'index : `rules[].key`, `criticality.level`, `code`, `validation.status`, aux pivots 2 et 3", () => {
   for (const schema of ['2', '3']) {
-    const regles = reglesDeLIndex(index([entree('RULE_FNSMR_LIC-05', { niveau: 'high', origin: 'feature', code: ['a.ts'], statut: 'obsolete' }), entree('RULE_ALL_FAC-1')], schema));
-    assert.deepEqual(regles.get('rule_fnsmr_lic-05'), { cle: 'RULE_FNSMR_LIC-05', niveau: 'high', code: ['a.ts'], enVigueur: false });
+    const regles = reglesDeLIndex(index([entree('RULE_NORD_LIC-05', { niveau: 'high', origin: 'feature', code: ['a.ts'], statut: 'obsolete' }), entree('RULE_ALL_FAC-1')], schema));
+    assert.deepEqual(regles.get('rule_nord_lic-05'), { cle: 'RULE_NORD_LIC-05', niveau: 'high', code: ['a.ts'], enVigueur: false });
     assert.deepEqual(regles.get('rule_all_fac-1'), { cle: 'RULE_ALL_FAC-1', niveau: null, code: [], enVigueur: true });
   }
   assert.throws(() => reglesDeLIndex('[]'), Illisible);

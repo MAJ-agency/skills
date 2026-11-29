@@ -36,7 +36,7 @@ test('faux gh : des appels concurrents, lectures comprises, ne perdent aucune é
 });
 
 // Le faux doit refuser et fusionner comme GitHub, sans quoi aucun banc ne montre une PR fusionnée en retard sur sa
-// base (le défaut vécu sur `fedora` le 2026-11-18) : « strict », arbre de la fusion, checks par commit et en liste,
+// base (le défaut vécu sur un projet le 2026-11-18) : « strict », arbre de la fusion, checks par commit et en liste,
 // cible qui bouge pendant la CI (`pendantCi`), fusion concurrente juste avant la nôtre (`avantFusion`).
 const { depotJouet } = await import('./depot-jouet.mjs');
 const { spawnSync } = await import('node:child_process');

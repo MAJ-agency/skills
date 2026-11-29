@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "maj",
-  "owner": { "name": "Guillaume Jauffret" },
+  "owner": { "name": "MAJ-agency" },
   "description": "Skills d'ingénierie maison, installables comme plugin Claude Code.",
   "plugins": [
     {

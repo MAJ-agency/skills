@@ -154,7 +154,7 @@ test("boucle.sh : la sortie 8 ne renvoie pas la PR (MISE À JOUR, aucun label ni
 
 // Une sous-PR en conflit avec son sujet n'a pas de CI (GitHub ne lance pas les workflows d'une PR qu'il ne sait pas
 // fusionner) : `relancer` lit la règle d'ascendance avant toute fusion. Sur des index générés seuls, la branche est mise
-// à jour comme par `fusionner` ; hors index, sortie 2 avec les fichiers, branche intacte (défaut 1, #1969 sur `fedora`).
+// à jour comme par `fusionner` ; hors index, sortie 2 avec les fichiers, branche intacte (défaut 1, une PR d'un projet).
 const sansChecks = (conflit) => {
   const f = sousPrEnConflit(conflit);
   f.d.github({ checks: {} });
@@ -876,7 +876,7 @@ test("fusionner : une PR de mise à jour d'une autre forme que « la fusion, pui
   }
 });
 
-// Comme une sous-PR : des en-têtes de ticket exigés par le gate (cas de fedora #1920) n'exigent pas de revue.
+// Comme une sous-PR : des en-têtes de ticket exigés par le gate (cas d'une PR d'un projet) n'exigent pas de revue.
 test("fusionner : une retouche de documentation après la fusion entre sans revue, sans pnpm install ni formateur", () => {
   const entete = "# SPEC_ALL_DEM-1.01\n\nStatus: en cours\nResponsable: session_a\nConducteur: session_b\nDépendances: —\n";
   const { d, sommet } = miseAJour({ avantPush: retouche({ [TICKET]: entete }, "docs(demo): en-têtes exigés par le gate") });
@@ -888,7 +888,7 @@ test("fusionner : une retouche de documentation après la fusion entre sans revu
   assert.doesNotMatch(pnpmJoue(d), /exec prettier/);
 });
 
-// Le pre-commit de la session formate parfois ce qu'il indexe dans la fusion (fedora #1918, #1919) : ce formatage ne
+// Le pre-commit de la session formate parfois ce qu'il indexe dans la fusion (deux PR d'un projet) : ce formatage ne
 // se prouve plus, la fusion n'apporte que la résolution ; la session le met dans une retouche, après elle.
 test("fusionner : une fusion qui écrit hors des fichiers en conflit est refusée (formatage compris), même avec une section de revue, sans rien exécuter", () => {
   for (const resolution of [
@@ -1084,7 +1084,7 @@ test("refus.sh : une sortie 3 sans motif lisible se dit « refusée en sortie 3 
 });
 
 // ── Règle d'ascendance : une sous-PR en retard sur son sujet n'entre qu'après mise à jour et retest ──────────────
-// Le défaut vécu sur `fedora` (2026-11-18) : #1968 et #1979 squashées en retard sur leur sujet, chacune avec le même
+// Le défaut vécu sur un projet (2026-11-18) : deux PR squashées en retard sur leur sujet, chacune avec le même
 // import ; la combinaison « sous-PR + dernier sujet » n'avait jamais été testée.
 const misesAJour = (d, n) => d.journal().filter((e) => e.methode === "PUT" && e.route === `pulls/${n}/merge`);
 const shaFusionne = (d, n) => JSON.parse(misesAJour(d, n)[0].entree).sha;
@@ -1494,7 +1494,7 @@ test("boucle.sh : une PR de mise à jour ouverte derrière une sous-PR plus anci
 // ── Ascendance documentaire (skill `fusionner`) : réglée par le projet (`ascendanceDocumentaire` de .claude/chaine.json,
 // lue sur develop), une sous-PR verte sur son sommet, dont le sujet n'apporte depuis sa base que de la documentation,
 // entre sans mise à jour ni nouvelle CI ; le contrôle 12 vérifie l'arbre testé plus ce seul delta, fichier par fichier.
-// Tout autre cas garde la règle d'ascendance. Le défaut vécu sur `fedora` (2026-11-29) : chaque carte poussée sur le
+// Tout autre cas garde la règle d'ascendance. Le défaut vécu sur un projet (2026-11-29) : chaque carte poussée sur le
 // sujet faisait payer une seconde CI complète (11 à 27 minutes) à toutes les sous-PR en file.
 const CARTE_DOC = "docs/chantier/lot.map.md";
 const REGLAGE_DOC = { chemins: ["docs/**/*.map.md"] };

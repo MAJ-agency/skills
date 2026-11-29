@@ -153,7 +153,7 @@ test("le gabarit de lancement du Relecteur : une phrase d'ouverture en mots (jam
   assert.equal(relecteur[2], pour(capitaine.find((l) => l.startsWith("Skills : "))));
   assert.equal(relecteur[3], pour(capitaine.find((l) => l.startsWith("Version : "))));
   assert.equal(relecteur[4], "<les deux lignes des consignes du produit, telles quelles, puis la ligne « Commits : »>");
-  exigerDans("skills/chaine/architecte/references/lancement.md", ["`tags` `[\"role:relecteur\"]`", "`effort` `\"medium\"`", "l'inscrit sur la ligne `Relecteurs:` de la carte", "(ligne du chantier, `Capitaines:` ou `Relecteurs:`)"]);
+  exigerDans("skills/chaine/architecte/references/lancement.md", ["`tags` `[\"role:relecteur\"]`", "`effort` `\"medium\"`", "l'inscrit sur la ligne `Relecteurs:` de la carte, par son libellé", "(ligne du chantier, `Capitaines:` ou `Relecteurs:`)"]);
 });
 
 test("le prompt d'une session de relecture commence par une phrase en mots (jamais « / »), et porte les consignes du produit telles que lancement.md les donne", () => {
@@ -173,8 +173,8 @@ test("le prompt d'une session de relecture commence par une phrase en mots (jama
 });
 
 test("les cartes nomment le Relecteur : `Relecteurs:` dans la fiche d'un programme, `Relecteur:` dans celle d'un chantier", () => {
-  assert.match(lire("skills/chaine/tickets/references/gabarits/programme.md"), /^Capitaines: .+\nRelecteurs: \{\{par dépôt : session_id du Relecteur \(régime 8\), ou « absent »\}\}$/m);
-  assert.match(lire("skills/chaine/tickets/references/gabarits/carte.map.md"), /^Capitaine: .+\nRelecteur: \{\{session_id du Relecteur du dépôt \(régime 8\), ou « absent »\}\}$/m);
+  assert.match(lire("skills/chaine/tickets/references/gabarits/programme.md"), /^Capitaines: .+\nRelecteurs: \{\{par dépôt : « Relecteur <dépôt> du <date> » \(régime 8\), ou « absent »\}\}$/m);
+  assert.match(lire("skills/chaine/tickets/references/gabarits/carte.map.md"), /^Capitaine: .+\nRelecteur: \{\{« Relecteur <dépôt> du <date> » \(régime 8\), ou « absent »\}\}$/m);
 });
 
 test("fusionner/references/CONTENU.md décrit les trois calculs de la relecture (A-137)", () => {
