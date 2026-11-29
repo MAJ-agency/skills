@@ -41,7 +41,7 @@ Décisions de l'architecte :
 - A-2 — Les modèles des dépôts tiers ne sont pas recopiés dans `skills` (dépôt public, fichiers d'un projet client) : la session du ticket les attache en lecture, et le relevé lui est remis par message (A-20). Raison : une session lancée par `create_session` ne reçoit que le dépôt `skills`.
 - A-3 — La première PR livrée prend la version suivante de `main`, l'autre se remet à jour avec `main` et prend la suivante. Raison : les deux chantiers touchent les mêmes fichiers de version du plugin.
 
-- A-4 à A-12, A-22, A-23 (chantier 1) et A-13 à A-21, A-24 (chantier 2) : écrites avec leur raison dans chaque spec, `## Décisions de conception`.
+- A-4 à A-12, A-22, A-23 (chantier 1) et A-13 à A-21, A-24 à A-27 (chantier 2) : écrites avec leur raison dans chaque spec, `## Décisions de conception`.
 
 ## Fog
 
@@ -64,3 +64,4 @@ Décisions de l'architecte :
 - 2026-11-29 — Programme ouvert par l'architecte du programme Atalian. Plugin installé 8.10.6, marketplace 8.10.6. `graphify` présent, plugin présent, outils de session chargés. Ajout de `fedora` refusé par le contrôle des permissions ; `atalian-offer-generator` (develop, `f26b4a2`) et `anchorpost` (`32091c3`) clonés en lecture. Deux relevés lancés en sous-agents.
 - 2026-11-29 — Relevés rendus. Versions : vitest 5 exige vite en peer obligatoire ; TypeScript 7 sans API compilateur ; nestjs-zod bloque NestJS 12 ; plugins ESLint plafonnés à 9 ; deux React dans un monorepo posé. CircleCI : deux défauts du modèle, D1 (un brouillon laisse un vert qui n'a rien vérifié, la sortie du brouillon ne relance rien) et D2 (le capitaine ne relance que par l'API Actions). Le capitaine de `skills` du programme « gouverner nos boucles » est archivé. Deux specs écrites, trois tickets ; validation demandée au produit.
 - 2026-11-29 — Première relecture des tickets par un agent neuf : 4 bloquants (dépôt jouet sans GitHub, fiche des dépendances absente, gate des checks exigés inexistant, branches du capitaine rouges sous la règle D1) et 13 à corriger, tranchés (A-21 à A-24) ; corrections par un sous-agent (`891ee30`) ; seconde relecture par un agent neuf.
+- 2026-11-29 — Seconde relecture par un agent neuf : 3 bloquants (livraison d'un sujet sans push, place de `check:circleci`, alignement d'`installer`) et 13 à corriger, tranchés (A-25 à A-27, A-7, A-8, A-11, A-17, A-23 précisées) ; corrections `f9dda9b`. Tickets versions 1 et CI 1 prêts, en attente de la validation des specs par le produit.
