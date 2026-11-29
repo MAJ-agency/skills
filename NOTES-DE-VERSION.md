@@ -22,7 +22,7 @@ Mineure : le dépôt prêt à être public (ticket 111 de « gouverner nos boucl
 
 L'historique git n'est pas réécrit. Les anciens commits de `main` gardent tout ce qui est retiré ici, lisibles par `git log -p`, un clone complet et GitHub, cartes retirées comprises ; les messages de commit gardent leurs lignes d'attribution à identifiant de session, et chaque commit son auteur ; les branches déjà poussées, les PR, leurs corps et leurs commentaires ne sont pas touchés ; les attributions des commits à venir et les commentaires de PR à identifiant sont hors de l'arbre.
 
-### Ce qu'un projet fait
+### Ce qu'un projet fait pour en profiter
 
 Reposer les gabarits `carte.map.md` et `programme.md` du skill `tickets`, et écrire ses cartes au libellé ; une carte déjà écrite avec des identifiants n'est pas refusée par le gate (il compare des cellules), mais sa colonne « Session » se récrit au libellé à la prochaine ligne de `## Dépassements`, la clé devant être la même dans les deux sections.
 
