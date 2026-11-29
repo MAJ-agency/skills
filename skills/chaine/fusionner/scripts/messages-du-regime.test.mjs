@@ -94,7 +94,7 @@ test("sujet.sh demarrer : en régime 8, demander la relecture, jamais `à-fusion
   const huit = sujetDemo(HUIT);
   const r = huit.lancer(SUJET, "demarrer", "SPEC_ALL_DEM-1.01");
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /régime 8 : relecture indépendante ; PR hors brouillon, puis le dernier push \(il crée le pipeline qui compte\), demander la relecture : le commentaire .* ; puis l'étiquette à-relire,\njamais à-fusionner : le Relecteur la pose sur un verdict validé, puis le capitaine la fusionne dans sujet\/demo/);
+  assert.match(r.stdout, /régime 8 : relecture indépendante ; PR hors brouillon \(si GitHub refuse la sortie du brouillon : fermer la PR et la rouvrir hors brouillon, chaine-de-production\.md § 5\), puis le dernier push \(il crée le pipeline qui compte\), demander la relecture : le commentaire .* ; puis l'étiquette à-relire,\njamais à-fusionner : le Relecteur la pose sur un verdict validé, puis le capitaine la fusionne dans sujet\/demo/);
   assert.doesNotMatch(r.stdout, /label à-fusionner dès le push/);
   demandeLue(r.stdout);
   const sept = sujetDemo({ cheminsSensibles: [] });

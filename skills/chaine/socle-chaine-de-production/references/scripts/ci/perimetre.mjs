@@ -94,7 +94,7 @@ export function verdict(pr, branche, manuel) {
   if (pr.draft && !manuel)
     return {
       etat: 'rouge',
-      note: `PR #${pr.number} en brouillon : rien n'est vérifié. La sortir du brouillon, puis pousser (aucun pipeline ne part à la sortie du brouillon).`,
+      note: `PR #${pr.number} en brouillon : rien n'est vérifié. La sortir du brouillon, puis pousser (aucun pipeline ne part à la sortie du brouillon) ; si GitHub refuse la sortie du brouillon : fermer la PR et la rouvrir hors brouillon (chaine-de-production.md § 5, étape 5).`,
     };
   if (!baseVerifiee(pr.base.ref))
     return { etat: 'arret', note: `PR #${pr.number} vers ${pr.base.ref} : base hors develop, main et sujet/, rien à vérifier.` };
