@@ -2,7 +2,7 @@
 // les textes que les skills posent, lus à plat comme dans `depot.test.mjs` (blancs et sauts de ligne réduits à une
 // espace : une phrase exigée peut changer de ligne, une phrase glissée au milieu d'un passage le rompt).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -17,7 +17,7 @@ const exiger = (chemin, phrases) => {
 };
 
 // K2 et K6 de la preuve suffisante (SPEC_ALL_ANC-5 § 5, § 7 et § 8) : la grille par criticité de la fiche des tests,
-// l'étiquette de cas, et le workflow de mutation qui date sa mesure, la publie et relit la précédente.
+// l'étiquette de cas ; le job de mutation, plus bas.
 test("la fiche des tests porte la grille par criticité, l'étiquette de cas et le niveau du bout en bout d'une CLI", () => {
   const FICHE_TESTS = "skills/monorepo/socle-monorepo/references/racine/.claude/rules/tests.md";
   exiger(FICHE_TESTS, [
@@ -49,7 +49,8 @@ test("le relais preuves dit qu'il sort en 2 quand la CLI est un paquet de l'espa
     // Constat 1 du tour 2 : contre develop, la comparaison ne voit pas ce que la mise à jour défait du sujet ; la CI le juge.
     // Constat 1 du tour 3 : contre le sujet, ni le gate ni la CI ne voient ce qu'elle défait de develop ; la livraison le juge.
     "Au pre-push et en fin de tour, une branche de mise à jour d'un sujet se compare à la plus proche de ses deux bases, jamais à la fusion recalculée de `coverage-diff`, et chacune a son angle mort : le sujet quand il a plus de commits que develop n'en apporte, la base de la CI, qui ne voit pas plus que le gate ce que la mise à jour défait de develop (une règle, un cas, une criticité remis comme sur le sujet) : la livraison du sujet, comparée à develop, le juge ; sinon develop, qui ne voit pas ce que la mise à jour défait du sujet (une règle, un cas, une criticité remis comme sur develop) : la CI, qui compare à la cible de la PR, le juge.",
-    "Dans le job de qualité, sur `pull_request`, le rapport de preuves : `node scripts/verify/preuves.mjs --base \"origin/$BASE\"` (même `env:`, `fetch-depth: 0`)",
+    // Ticket 2 de « socles CI CircleCI » : le rapport de preuves s'insère dans le job `qualite` de la config CircleCI.
+    "au marqueur `# socle-tests:qualite-apres` (dans `qualite`, après `pnpm check`, avant l'ordre des migrations) : le rapport de preuves, `node scripts/verify/preuves.mjs --base \"origin/$BASE\"`, la base lue de même, sur une PR seule",
     "dans un dépôt où la CLI est un paquet de l'espace de travail et non une dépendance installée (le dépôt de la CLI elle-même), ce fichier n'existe pas et le relais sort en 2, au pre-push comme en fin de tour ; ce dépôt l'adapte à la pose, comme son relais `anchorpost.mjs`.",
   ]);
   // Constat 2 du tour 3 : le catalogue du skill dit les deux bases comme SKILL.md, et les quatre imports comme la note.
@@ -65,41 +66,82 @@ test("le relais preuves dit qu'il sort en 2 quand la CLI est un paquet de l'espa
   ]);
 });
 
-test("le workflow de mutation date sa mesure, la publie en artefact et relit la précédente, sans expression dans un run:", () => {
-  const MUTATION = "skills/monorepo/socle-tests/references/ci/mutation.yml";
-  const texte = readFileSync(join(RACINE, MUTATION), "utf8");
-  exiger(MUTATION, [
-    "permissions: contents: read actions: read",
-    "name: mesure-regles path: apps/api/reports/mutation/mesure-regles.json",
-    "run: node ../../scripts/verify/mutation-regles-synthese.mjs --mesure reports/mutation/mesure-regles.json --precedente \"$RUNNER_TEMP/precedente/mesure-regles.json\" >> \"$GITHUB_STEP_SUMMARY\"",
-    // Décision 3 du ticket 88 : le dernier artefact de ce nom, et un appel ou un téléchargement en échec ne fait pas
-    // échouer le passage (`bash -e`) : la synthèse dit qu'il n'y a pas de mesure précédente lisible.
-    "gh api \"repos/$GITHUB_REPOSITORY/actions/artifacts?name=mesure-regles&per_page=30\"",
-    "][0].workflow_run.id // empty') || id=''",
-    "gh run download \"$id\" -n mesure-regles -D \"$RUNNER_TEMP/precedente\" || echo \"mesure précédente illisible\"",
-    // Décision 3 du ticket 88 : `gh` authentifié par le jeton du job, le dernier artefact non expiré de la branche par défaut.
-    "if: env.CIBLE == 'regles' env: GH_TOKEN: ${{ github.token }} BRANCHE: ${{ github.event.repository.default_branch }}",
-    "select(.expired == false and .workflow_run.head_branch == env.BRANCHE)",
-    // Décision 4 : publiée même après un échec, gardée 90 jours.
-    "- name: Mesure datée if: env.CIBLE == 'regles' && always() uses: actions/upload-artifact@",
-    "name: mesure-regles path: apps/api/reports/mutation/mesure-regles.json if-no-files-found: ignore retention-days: 90",
-  ]);
-  // Chaque ligne d'un `run:`, la sienne et celles de son bloc (`run: |`, plus indentées que la clé).
-  const runs = [];
+// Ticket 2 de « socles CI CircleCI » (A-16, A-33 à A-35) : la mutation est un job CircleCI du workflow `push`, sur
+// develop seule, que `socle-tests` insère dans la config du socle de la chaîne à ses marqueurs. Sans jeton CircleCI, la
+// mesure précédente n'est pas relue : la synthèse joue `--precedente` sur un fichier absent.
+const CIRCLECI_TESTS = "skills/monorepo/socle-tests/references/circleci";
+/** Chaque ligne d'une commande (`command:`, la sienne et celles de son bloc `command: |`, plus indentées que la clé). */
+const commandes = (texte) => {
+  const out = [];
   let bloc = -1;
   for (const l of texte.split("\n")) {
     const retrait = /^\s*/.exec(l)[0].length;
     if (bloc >= 0 && l.trim() !== "" && retrait <= bloc) bloc = -1;
-    if (bloc >= 0) runs.push(l);
-    const cle = /^(\s*)(?:- )?run:(.*)$/.exec(l);
+    if (bloc >= 0) out.push(l);
+    const cle = /^(\s*)command:(.*)$/.exec(l);
     if (cle) {
-      runs.push(l);
+      out.push(l);
       if (cle[2].trim() === "|") bloc = cle[1].length;
     }
   }
-  assert.ok(runs.some((l) => l.includes("gh run download")), `${MUTATION} : le bloc d'un run: est lu`);
-  assert.deepEqual(runs.filter((l) => l.includes("${{")), [], `${MUTATION} : une expression dans un run:`);
-  assert.ok(texte.indexOf("name: Mesure précédente") < texte.indexOf("name: Mutation des règles qui ont des preuves"), "la mesure précédente se lit avant que la nouvelle ne soit publiée");
+  return out;
+};
+
+test("le job mutation (CircleCI) : regles à chaque push de develop, noyau à la demande par le paramètre cible, synthèse dans le journal, mesure en artefact, sans mesure précédente", () => {
+  const MUTATION = `${CIRCLECI_TESTS}/mutation.yml`;
+  const texte = readFileSync(join(RACINE, MUTATION), "utf8");
+  exiger(MUTATION, [
+    "mutation: executor: name: node taille: large",
+    "- when: condition: equal: [noyau, << pipeline.parameters.cible >>] steps: - run: name: Mutation du noyau no_output_timeout: 60m command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation",
+    "- when: condition: equal: [regles, << pipeline.parameters.cible >>] steps: - run: name: Mutation des règles qui ont des preuves no_output_timeout: 60m command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation:regles",
+    // A-33 : un fichier absent, la synthèse écrit « Pas de mesure précédente lisible : aucune baisse ne se juge. »
+    "name: Synthèse par règle when: always working_directory: apps/api command: node ../../scripts/verify/mutation-regles-synthese.mjs --mesure reports/mutation/mesure-regles.json --precedente /tmp/aucune-mesure-precedente.json",
+    "- store_artifacts: path: apps/api/reports/mutation",
+  ]);
+  assert.doesNotMatch(texte, /GITHUB_STEP_SUMMARY|actions\/|gh run|gh api|workflow_dispatch|schedule/, `${MUTATION} : plus rien d'Actions`);
+  const lignesCommandes = commandes(texte);
+  assert.ok(lignesCommandes.some((l) => l.includes("mutation-regles-synthese.mjs")), `${MUTATION} : les commandes sont lues`);
+  assert.deepEqual(lignesCommandes.filter((l) => l.includes("<<")), [], `${MUTATION} : un paramètre interpolé dans une commande (A-35)`);
   assert.ok(texte.indexOf("name: Mutation des règles qui ont des preuves") < texte.indexOf("name: Synthèse par règle"), "la synthèse lit le rapport de la mutation");
-  assert.ok(texte.indexOf("name: Synthèse par règle") < texte.indexOf("name: Mesure datée"), "la mesure se publie après que la synthèse l'a écrite");
+  assert.ok(texte.indexOf("name: Synthèse par règle") < texte.indexOf("- store_artifacts:"), "la mesure se publie après que la synthèse l'a écrite");
+  exiger(`${CIRCLECI_TESTS}/parametres.yml`, ["parameters: cible: type: enum enum: [regles, noyau] default: regles"]);
+  exiger(`${CIRCLECI_TESTS}/workflow-push.yml`, ["- mutation: requires: [perimetre] filters: branches: only: develop"]);
+  // La couverture et les preuves : sur une PR seule, la base lue dans le périmètre, jamais interpolée.
+  exiger(`${CIRCLECI_TESTS}/test-db-apres.yml`, [
+    "- branches-de-base - run: name: Couverture du diff (PR)",
+    '[ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : couverture du diff sautée"; exit 0; } BASE=$(jq -r .base "$f") pnpm check:coverage --base "origin/$BASE"',
+  ]);
+  exiger(`${CIRCLECI_TESTS}/qualite-apres.yml`, [
+    '[ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : rapport de preuves sauté"; exit 0; } BASE=$(jq -r .base "$f") node scripts/verify/preuves.mjs --base "origin/$BASE"',
+  ]);
+  assert.ok(!existsSync(join(RACINE, "skills/monorepo/socle-tests/references/ci")), "le workflow Actions mutation.yml n'est plus posé");
+});
+
+test("la config du socle de la chaîne, où socle-tests insère ses étapes, passe circleci-durcie ; mutation au workflow push seul, sur develop ; sans apps/api, ni cible ni mutation", async () => {
+  const { insererSocleTests } = await import("./pose-du-socle.mjs");
+  const { ecarts } = await import(join(RACINE, "skills/chaine/socle-chaine-de-production/references/scripts/verify/circleci-durcie.mjs"));
+  const gabarit = readFileSync(join(RACINE, "skills/chaine/socle-chaine-de-production/references/circleci/config.yml"), "utf8");
+  for (const lieu of ["parametres", "jobs", "workflow-push", "test-db-apres", "qualite-apres"])
+    assert.match(gabarit, new RegExp(`^ *# socle-tests:${lieu}$`, "m"), `marqueur ${lieu} du gabarit (A-34)`);
+  const config = insererSocleTests(gabarit);
+  assert.deepEqual(ecarts(config), [], "circleci-durcie sur la config insérée");
+  const workflows = config.slice(config.indexOf("\nworkflows:"));
+  const pr = workflows.slice(0, workflows.indexOf("\n  push:"));
+  const push = workflows.slice(workflows.indexOf("\n  push:"));
+  assert.doesNotMatch(pr, /- mutation/, "mutation n'est jamais un check exigé : absent du workflow pr");
+  assert.match(push, /^ {6}- mutation:\n {10}requires: \[perimetre\]\n {10}filters:\n {12}branches:\n {14}only: develop$/m);
+  assert.match(config, /^version: 2\.1\n(?:#.*\n)*parameters:\n {2}cible:\n {4}type: enum\n/m, "cible, paramètre de pipeline de premier niveau");
+  assert.match(config, /^ {2}mutation:\n {4}executor:\n/m);
+  const testDb = config.slice(config.indexOf("\n  test-db:\n"), config.indexOf("\n  pr-titre:"));
+  assert.match(testDb, /- checkout:\n {10}method: full\n/, "la couverture du diff lit l'historique");
+  assert.doesNotMatch(testDb, /- checkout\n/);
+  assert.ok(testDb.indexOf("name: Suites Postgres de l'API (test:db)") < testDb.indexOf("name: Couverture du diff (PR)"), "la couverture après test:db");
+  const qualite = config.slice(config.indexOf("\n  qualite:\n"), config.indexOf("\n  commits:"));
+  assert.ok(qualite.indexOf("pnpm check\n") < qualite.indexOf("name: Rapport de preuves (PR)"), "les preuves après pnpm check");
+  assert.ok(qualite.indexOf("name: Rapport de preuves (PR)") < qualite.indexOf("name: Ordre des migrations"), "avant l'ordre des migrations");
+  const sansApi = insererSocleTests(gabarit, { api: false });
+  assert.deepEqual(ecarts(sansApi), []);
+  assert.doesNotMatch(sansApi, /^parameters:|^ {2}mutation:|- mutation:/m, "sans apps/api : ni cible ni mutation");
+  assert.match(sansApi, /name: Couverture du diff \(PR\)/);
+  assert.throws(() => insererSocleTests(gabarit.replace("# socle-tests:jobs", "")), /marqueur « # socle-tests:jobs » absent/);
 });
