@@ -64,10 +64,10 @@ Substituer les placeholders dans tout ce qui vient d'être copié.
 pnpm install
 pnpm check                                             # lint · typecheck · cycles · gates (check:bundle = expo export)
 pnpm --filter @<scope>/<projet>-mobile test            # api-error, query-keys
-pnpm --filter @<scope>/<projet>-mobile doctor          # expo-doctor : versions natives cohérentes
+pnpm --filter @<scope>/<projet>-mobile run doctor          # expo-doctor : versions natives cohérentes
 ```
 
-`expo-doctor` signale **un** contrôle en échec, attendu : « Modifying the metro.config.js is dangerous ». C'est le prix d'un monorepo pnpm (`watchFolders`, liens symboliques) ; tout autre contrôle en échec est un vrai problème.
+`run doctor` et non `doctor` : `pnpm doctor` est une commande de pnpm 12, qui masque le script du paquet. `expo-doctor` signale **un** contrôle en échec, attendu : « Modifying the metro.config.js is dangerous ». C'est le prix d'un monorepo pnpm (`watchFolders`, liens symboliques) ; tout autre contrôle en échec est un vrai problème.
 
 Le bundle est la preuve sans appareil : `expo export --platform android` traverse Metro (résolution du monorepo pnpm), NativeWind et Babel. S'il échoue sur la résolution d'un module natif, activer `node-linker=hoisted` dans le `.npmrc` racine (le commentaire ajouté le dit), refaire `pnpm install`, relancer.
 
