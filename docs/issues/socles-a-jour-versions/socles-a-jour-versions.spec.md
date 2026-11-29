@@ -1,6 +1,6 @@
 # Versions des socles
 
-Programme : [`../../programmes/socles-a-jour.programme.md`](../../programmes/socles-a-jour.programme.md), chantier 1. État : écrite le 2026-11-29, en attente de validation par le produit.
+Programme : [`../../programmes/socles-a-jour.programme.md`](../../programmes/socles-a-jour.programme.md), chantier 1. État : validée par le produit le 2026-11-29 (`P-2`).
 
 ## Le problème
 

@@ -4,7 +4,7 @@ Les skills socles posent un projet neuf avec des outils à jour et une CI qui to
 
 ## Fiche
 
-Phase: spec — les deux specs écrites, validation demandée au produit le 2026-11-29
+Phase: suivi — specs validées le 2026-11-29 (P-2) ; tickets versions 1 et CI 1 lancés
 Responsable: Guillaume Jauffret
 Architecte: session_012xRpgY28PcJUfmR4Lg2MKV (lancée le 2026-11-29 par l'architecte du programme Atalian, session_012xRpgb5F17FY3VXCRhGVRk, par qui passent les questions au produit ; mode « Auto » ; dépôts `skills`, `atalian-offer-generator` et `anchorpost` en lecture)
 Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
@@ -26,14 +26,15 @@ Les deux en parallèle (P-1).
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec écrite, validation demandée ; ticket 1 écrit |
-| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec écrite, validation demandée ; tickets 1 et 2 écrits (2 après 1) |
+| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 à lancer |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 à lancer, ticket 2 après lui |
 
 ## Decisions-so-far
 
 Décisions du produit :
 
 - P-1 — (2026-11-29, avant l'ouverture) Option A : deux chantiers en parallèle, « Versions des socles » sur Sonnet, « CI CircleCI » sur Opus. Une version qui ne passe pas reste, avec sa raison écrite. Toute dépendance optionnelle qu'un outil exige est déclarée explicitement.
+- P-2 — (2026-11-29) Les deux specs sont validées : « oui », lancer les deux chantiers. Le produit a aussi accepté qu'un ticket du programme Atalian corrige le défaut des brouillons (D1) dans `atalian-offer-generator` ; c'est l'architecte Atalian qui l'ouvre.
 
 Décisions de l'architecte :
 
@@ -65,3 +66,4 @@ Décisions de l'architecte :
 - 2026-11-29 — Relevés rendus. Versions : vitest 5 exige vite en peer obligatoire ; TypeScript 7 sans API compilateur ; nestjs-zod bloque NestJS 12 ; plugins ESLint plafonnés à 9 ; deux React dans un monorepo posé. CircleCI : deux défauts du modèle, D1 (un brouillon laisse un vert qui n'a rien vérifié, la sortie du brouillon ne relance rien) et D2 (le capitaine ne relance que par l'API Actions). Le capitaine de `skills` du programme « gouverner nos boucles » est archivé. Deux specs écrites, trois tickets ; validation demandée au produit.
 - 2026-11-29 — Première relecture des tickets par un agent neuf : 4 bloquants (dépôt jouet sans GitHub, fiche des dépendances absente, gate des checks exigés inexistant, branches du capitaine rouges sous la règle D1) et 13 à corriger, tranchés (A-21 à A-24) ; corrections par un sous-agent (`891ee30`) ; seconde relecture par un agent neuf.
 - 2026-11-29 — Seconde relecture par un agent neuf : 3 bloquants (livraison d'un sujet sans push, place de `check:circleci`, alignement d'`installer`) et 13 à corriger, tranchés (A-25 à A-27, A-7, A-8, A-11, A-17, A-23 précisées) ; corrections `f9dda9b`. Tickets versions 1 et CI 1 prêts, en attente de la validation des specs par le produit.
+- 2026-11-29 11 h 52 UTC — Réponse du produit, relayée par l'architecte Atalian : « oui » (P-2). Specs validées.
