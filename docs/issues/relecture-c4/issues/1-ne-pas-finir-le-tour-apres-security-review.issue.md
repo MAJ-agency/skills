@@ -1,6 +1,6 @@
 # Après `/security-review`, la session de relecture continue jusqu'à son verdict
 
-Status: ready-for-agent
+Status: Fait — PR #210
 Type: task
 Modèle: sonnet — une consigne explicite à écrire à trois endroits, un banc de texte ; la décision est prise (A-39).
 Blocked by: —
