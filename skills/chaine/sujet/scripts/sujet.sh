@@ -475,7 +475,7 @@ refuser_si_gele() {
 # Régime 8 (A-97, lot 5c) : ce que la session fait une fois sa PR poussée, vers <base> (develop ou sujet/<nom>). Écrit
 # quand la base porte la clé `relecture` : la PR qui part maintenant sera en régime 8.
 demande_de_relecture() {
-  echo "régime 8 : relecture indépendante ; le dernier push fait, PR hors brouillon, demander la relecture : $DEMANDE_DE_RELECTURE ; puis l'étiquette à-relire,"
+  echo "régime 8 : relecture indépendante ; PR hors brouillon, puis le dernier push (il crée le pipeline qui compte), demander la relecture : $DEMANDE_DE_RELECTURE ; puis l'étiquette à-relire,"
   echo "jamais à-fusionner : le Relecteur la pose sur un verdict validé, puis le capitaine la fusionne dans $1 quand sa CI est verte."
 }
 

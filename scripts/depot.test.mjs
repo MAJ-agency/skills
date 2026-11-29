@@ -1329,34 +1329,54 @@ test("ticket 18 : la ligne /security-review des deux gabarits de section se lit 
   }
 });
 
-// Ticket 16 : le check `PR titre` du socle lit un titre et un corps écrits par l'auteur de la PR. Son workflow, posé
-// dans les projets, se contrôle ici comme ceux du dépôt : jamais d'expression dans un `run:`, actions épinglées.
-const PR_TITRE_YML = "skills/chaine/socle-chaine-de-production/references/ci/pr-titre.yml";
-test("le workflow pr-titre du socle : pull_request vers develop et sujet/**, types avec edited, permissions en lecture, actions épinglées, valeurs de l'événement par env et jamais dans run, jamais pull_request_target", () => {
-  const w = readFileSync(join(RACINE, PR_TITRE_YML), "utf8");
-  assert.match(w, /^on:\r?\n {2}pull_request:\r?\n {4}branches: \['develop', 'sujet\/\*\*'\]\r?\n/m, "pull_request vers develop et sujet/**");
-  const types = /^ {4}types: \[([^\]]*)\]/m.exec(w)?.[1].split(",").map((t) => t.trim()) ?? [];
-  for (const t of ["opened", "edited", "reopened", "ready_for_review", "synchronize"]) assert.ok(types.includes(t), `types: ${t} attendu`);
-  assert.doesNotMatch(w, /pull_request_target/, "jamais pull_request_target");
-  assert.doesNotMatch(w, /^\s+push:/m, "pas de déclencheur push");
-  assert.match(w, /^permissions:\r?\n {2}contents: read\r?\n(?! {2}\S)/m, "permissions : contents: read, et rien d'autre");
-  assert.ok(!aLigne(w, /write/), "aucune permission en écriture");
-  assert.match(w, /^concurrency:\r?\n {2}group: .*pull_request\.number.*\r?\n {2}cancel-in-progress: true/m, "concurrence par PR");
-  assert.match(w, /if: \$\{\{ !github\.event\.pull_request\.draft \}\}/, "sauté sur un brouillon");
-  assert.match(w, /fetch-depth: 0, persist-credentials: false/);
-  assert.ok(nombreActions(w) >= 3, "checkout, pnpm, node");
-  assert.deepEqual(actionsMalEpinglees(w), []);
-  // Les mêmes actions, aux mêmes empreintes, que la CI du socle.
-  const ci = readFileSync(join(RACINE, "skills/chaine/socle-chaine-de-production/references/ci/ci.yml"), "utf8");
-  const uses = (t) => new Set([...t.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]));
-  for (const u of uses(w)) assert.ok(uses(ci).has(u), `${u} : pas l'empreinte de ci.yml`);
-  assert.deepEqual(runAvecExpression(w), [], "aucune expression dans un run:");
-  assert.ok(commande(w, "pnpm install --frozen-lockfile"));
-  assert.ok(aLigne(w, /^\s+run: node scripts\/github\/pr-titre\.mjs$/));
-  for (const [v, champ] of [["PR_TITRE", "title"], ["PR_CORPS", "body"], ["PR_NUMERO", "number"], ["PR_BASE", "base.ref"], ["PR_TETE", "head.ref"], ["PR_SOMMET", "head.sha"]])
-    assert.ok(aLigne(w, new RegExp(`^\\s+${v}: \\$\\{\\{ github\\.event\\.pull_request\\.${champ.replace(".", "\\.")} \\}\\}$`)), `${v} par env:`);
-  // Le titre et le corps n'apparaissent que dans env:.
-  assert.equal(lignes(w).filter((l) => /pull_request\.(title|body)/.test(l)).length, 2);
+// Socle CI CircleCI, ticket 1 : le socle de la chaîne pose CircleCI, plus GitHub Actions. Sa config se juge ici : gabarit
+// durci, mêmes noms de jobs dans les workflows `pr` et `push`, jeton de lecture sur `perimetre` et `pr-titre` seuls,
+// aucun nom de projet. Les lignes qui jugent la CI du dépôt `skills` lui-même (Actions) restent plus haut.
+const SOCLE = "skills/chaine/socle-chaine-de-production";
+const CIRCLECI = `${SOCLE}/references/circleci/config.yml`;
+test("le socle de la chaîne pose CircleCI : plus de gabarit Actions, config durcie, mêmes jobs dans pr et push, jeton de lecture sur perimetre et pr-titre seuls", async () => {
+  assert.ok(!existsSync(join(RACINE, `${SOCLE}/references/ci`)), "les gabarits ci/ci.yml et ci/pr-titre.yml ne sont plus posés");
+  const w = readFileSync(join(RACINE, CIRCLECI), "utf8");
+  const { ecarts } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/circleci-durcie.mjs`));
+  assert.deepEqual(ecarts(w), [], "gate circleci-durcie");
+  assert.doesNotMatch(w, /^orbs:/m);
+  assert.doesNotMatch(w, /zizmor|\.github\/workflows/, "zizmor n'est plus posé (A-13)");
+  assert.doesNotMatch(w, /mutation/, "le job mutation relève du ticket 2");
+  assert.doesNotMatch(w, /atalian|anchorpost|fedora/i, "aucun nom de projet");
+  const workflows = w.slice(w.indexOf("\nworkflows:"));
+  // Chaque workflow (clé à deux espaces), jusqu'au suivant ou la fin : la liste de ses jobs, dans l'ordre.
+  const jobs = {};
+  for (const m of workflows.matchAll(/^ {2}(\S+):\n([\s\S]*?)(?=^ {2}\S|$(?![\s\S]))/gm)) jobs[m[1]] = [...m[2].matchAll(/^ {6}- ([a-z-]+)/gm)].map((x) => x[1]);
+  assert.deepEqual(jobs.pr, ["perimetre", "qualite", "commits", "test-db", "pr-titre"]);
+  assert.deepEqual(jobs.push, ["perimetre", "qualite", "commits", "test-db"]);
+  assert.deepEqual(jobs.push, jobs.pr.filter((j) => j !== "pr-titre"), "mêmes noms dans les deux workflows (A-27)");
+  const contexte = [...workflows.matchAll(/^ {6}- ([a-z-]+):\n {10}context: \[\{\{PROJET\}\}-github-lecture\]$/gm)].map((m) => m[1]);
+  assert.deepEqual(contexte, ["perimetre", "pr-titre"], "le jeton de lecture sur perimetre et pr-titre du workflow pr seuls");
+  assert.equal((w.match(/context:/g) ?? []).length, 2);
+  // Chaque job du workflow pr lit le périmètre et s'arrête vert sans rien à vérifier, perimetre excepté.
+  const definitions = w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:"));
+  for (const j of ["qualite", "commits", "test-db", "pr-titre"]) {
+    // Le corps du job : de sa clé à la clé suivante, lu ligne à ligne (aucun motif bâti sur une variable).
+    const lignesDef = definitions.split("\n");
+    const debut = lignesDef.indexOf(`  ${j}:`);
+    assert.ok(debut >= 0, `${j} : job absent`);
+    const fin = lignesDef.findIndex((l, i) => i > debut && /^ {2}\S/.test(l));
+    const corps = lignesDef.slice(debut + 1, fin < 0 ? undefined : fin).join("\n");
+    assert.match(corps, /^ {6}- sauter-si:\n {10}drapeaux: pret\b/m, `${j} : sauter-si sur pret`);
+  }
+  assert.match(w, /circleci-agent step halt/, "arrêt vert de la commande sauter-si");
+  assert.match(definitions, /node scripts\/ci\/perimetre\.mjs/);
+  assert.match(definitions, /CHECK_DOC_SEULE=/);
+  assert.match(definitions, /pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "le paquet API paramétré");
+  assert.match(w, /POSTGRES_DB: \{\{PROJET_SNAKE\}\}_test/, "la base de test paramétrée");
+  assert.match(definitions, /git fetch --quiet --unshallow origin/, "commits complète un clone superficiel");
+  assert.match(definitions, /pnpm exec node scripts\/chaine\/commits-a-relire\.mjs/, "commitlint par pnpm exec, jamais pnpm dlx");
+  assert.deepEqual(w.split("\n").filter((l) => !/^\s*#/.test(l) && /pnpm dlx/.test(l)), [], "aucune commande en pnpm dlx");
+});
+
+test("le contrat du socle protège la CI CircleCI : .circleci/** et scripts/ci/** dans cheminsSensibles", () => {
+  const contrat = JSON.parse(readFileSync(join(RACINE, `${SOCLE}/references/chaine.json`), "utf8"));
+  for (const c of [".circleci/**", "scripts/ci/**"]) assert.ok(contrat.cheminsSensibles.includes(c), c);
 });
 
 // Ticket 20 de capitaine-a-jour-et-teste (A-48, P-6) : le capitaine d'un dépôt sans la chaîne renvoie une PR
@@ -1400,7 +1420,7 @@ const DISENT_LE_RETRAIT = new Map([
   [
     `${REF}/CONTENU.md`,
     [
-      "Un cinquième, `ADR_ALL_ARC-N-codeowners.md`, est marqué retiré (décision du produit du 2026-11-18) et ne se pose plus : il ne sert qu'à mettre à jour l'ADR d'un projet qui l'a reçue. `retrait-codeowners.md` est la marche à suivre de ce retrait, lue depuis le skill et jamais posée.",
+      "Un sixième, `ADR_ALL_ARC-N-codeowners.md`, est marqué retiré (décision du produit du 2026-11-18) et ne se pose plus : il ne sert qu'à mettre à jour l'ADR d'un projet qui l'a reçue. `retrait-codeowners.md` est la marche à suivre de ce retrait, lue depuis le skill et jamais posée.",
       "La protection des branches (dont « Block force pushes », « Restrict deletions » et aucune liste de contournement ; « Require review from Code Owners » ne se coche pas), la suppression automatique",
     ],
   ],
@@ -1492,7 +1512,7 @@ test("CODEOWNERS n'est plus nommé que là où le plugin dit qu'il est retiré",
   const combien = NOMBRES[poses.length - 1];
   exiger(`${SOCLE_CHAINE}/SKILL.md`, [`la méthode docs/agents/chaine-de-production.md et ${combien.toLowerCase()} ADR`, `\`node scripts/docs/next-id.mjs ADR ALL ARC\` ${combien.toLowerCase()} fois, de suite`, ...poses.map((f) => `${f}\``)]);
   exiger(`${REF}/CONTENU.md`, [`${combien} gabarits, numérotés à l'installation`]);
-  exiger("README.md", [`une CI minimale, la méthode et ${combien.toLowerCase()} ADR |`, `labels, CI, méthode, ${combien.toLowerCase()} ADR, fragments, liste admin`]);
+  exiger("README.md", [`la CI CircleCI (un vert prouve une vérification), la méthode et ${combien.toLowerCase()} ADR |`, `labels, CI, méthode, ${combien.toLowerCase()} ADR, fragments, liste admin`]);
 });
 
 test("le socle retire CODEOWNERS d'un projet déjà posé : le fichier seulement s'il porte l'en-tête du générateur, l'ADR marquée retirée, la règle de GitHub jamais cochée", () => {
