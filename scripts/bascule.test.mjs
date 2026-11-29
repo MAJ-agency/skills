@@ -375,7 +375,7 @@ test("le plafond du conducteur se lit à chaque tour, par lui et par l'architect
   assert.ok(releve.indexOf("Au premier moment calme") < releve.indexOf("     1. **"), "le moment calme avant le geste 1");
   exiger(g(1, "     2. **"), ["`## Passation`", "**ses propres PR ouvertes**", "**sa ligne de coût**", "aussi écrite dans `## Coût`", "le prompt de son successeur", "`sujet.sh carte <nom>`", "supprime ses propres réveils (`list_triggers`, `delete_trigger`)", "écrit « relève prête » à l'architecte", "finit son tour sans autre geste"], "relève, geste 1");
   exiger(g(2, "     3. **"), ["Dans un programme, l'architecte lance le conducteur de suite", "« conducteur de suite de <ancien> »", "Sans programme, le produit l'ouvre depuis l'application", "en mode « Auto »"], "relève, geste 2");
-  exiger(g(3, "     4. **"), ["la ligne `Conducteur:` de la fiche à son libellé (`sujet.sh carte`)", "son identifiant écrit à chaque fille en vie (`send_message`, après `get_session` sur elle)", "les PR ouvertes de l'ancien passent à lui", "l'ancien est nommé « à archiver »", "après la reprise"], "relève, geste 3");
+  exiger(g(3, "     4. **"), ["la ligne `Conducteur:` de la fiche à son libellé (`sujet.sh carte` ; relevé le jour même, il ajoute un rang, « conducteur <chantier> du <date> (2) » : jamais le libellé de l'ancien", "son identifiant écrit à chaque fille en vie (`send_message`, après `get_session` sur elle)", "les PR ouvertes de l'ancien passent à lui", "l'ancien est nommé « à archiver »", "après la reprise"], "relève, geste 3");
   const g4 = g(4, "     5. **");
   exiger(g4, ["« Relecteur <id> à archiver : relève du conducteur »", "attend que `get_session` le dise archivé, puis en lance un neuf"], "relève, geste 4");
   assert.ok(g4.indexOf("attend que `get_session` le dise archivé") < g4.indexOf("en lance un neuf"), "archivé avant le neuf");
@@ -478,7 +478,7 @@ test("une carte ne nomme une session que par son libellé, et la retrouve par li
     "Capitaine: {{« capitaine <dépôt> du <date> », ou « absent »}}",
     "Relecteur: {{« Relecteur <dépôt> du <date> » (régime 8), ou « absent »}}",
   ], "carte.map.md, fiche");
-  exiger(carte, ["La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> »", "C'est aussi la clé de la section des dépassements."], "carte.map.md, Coût");
+  exiger(carte, ["La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> »", "C'est aussi la clé de la section des dépassements : une session qui en suit une autre du même libellé (conducteur de suite, fille relancée le même jour) ajoute un rang"], "carte.map.md, Coût");
   exiger(entre(programme, "## Fiche", "## Chantiers"), [
     "Responsable: {{la personne qui répond du programme — un nom de personne, jamais l'identifiant d'une session}}",
     "Architecte: {{« architecte <programme> du <date> » : la session en cours, par son libellé}}",

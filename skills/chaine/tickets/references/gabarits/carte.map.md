@@ -34,7 +34,7 @@ Gel:
 
 ## Coût
 
-<!-- Rôles : fille, conducteur, architecte, capitaine, relecture (une session de relecture d'une PR). Le gate `tickets` ne juge au plafond que fille et conducteur. La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> » (« fille 3 du 2026-11-29 », « conducteur demo du 2026-11-29 »), jamais son identifiant ; on la retrouve par `list_sessions` et ses étiquettes. C'est aussi la clé de la section des dépassements. -->
+<!-- Rôles : fille, conducteur, architecte, capitaine, relecture (une session de relecture d'une PR). Le gate `tickets` ne juge au plafond que fille et conducteur. La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> » (« fille 3 du 2026-11-29 », « conducteur demo du 2026-11-29 »), jamais son identifiant ; on la retrouve par `list_sessions` et ses étiquettes. C'est aussi la clé de la section des dépassements : une session qui en suit une autre du même libellé (conducteur de suite, fille relancée le même jour) ajoute un rang, « conducteur demo du 2026-11-29 (2) », jamais le libellé de la précédente. -->
 
 | Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
 | ---- | ------ | ------- | ------ | ------------ | ------ |
