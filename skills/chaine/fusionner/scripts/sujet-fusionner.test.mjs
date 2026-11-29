@@ -1570,13 +1570,15 @@ test("ascendance documentaire : sans réglage, ou réglage illisible, la règle 
   }
 });
 
-test("ascendance documentaire : un delta qui n'est pas que de la documentation garde la règle d'ascendance (code mêlé, index généré, chemin sensible, contrat, fichier de la sous-PR, lien symbolique, exclus)", () => {
+test("ascendance documentaire : un delta qui n'est pas que de la documentation garde la règle d'ascendance (code mêlé, index généré, chemin sensible, contrat, liste des index, outillage, fichier de la sous-PR, exclus)", () => {
   const large = { ascendanceDocumentaire: { chemins: ["**"] }, cheminsSensibles: [".claude/**"] };
   const cas = [
     [{ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte 2\n", "apps/a.ts": "export const a = 1;\n" }, {}, /apps\/a\.ts n'est pas un chemin documentaire/],
     [large, { "docs/adr/ADR_ALL_ARC-1-a.md": "# 1\n", "docs/adr/README.md": "- ADR_ALL_ARC-1-a.md\n" }, {}, /docs\/adr\/README\.md est un index généré/],
     [large, { ".claude/settings.json": "{}\n" }, {}, /\.claude\/settings\.json est un chemin sensible/],
     [large, { "scripts/docs/index-generes.json": '{"index":[]}' }, {}, /scripts\/docs\/index-generes\.json gouverne la chaîne/],
+    [large, { ".claude/chaine.json": JSON.stringify({ ascendanceDocumentaire: { chemins: ["**"] } }) }, {}, /\.claude\/chaine\.json gouverne la chaîne/],
+    [large, { "pnpm-lock.yaml": "lockfileVersion: 9\n" }, {}, /pnpm-lock\.yaml est un fichier d'outillage/],
     [
       { ascendanceDocumentaire: { chemins: ["docs/"] } },
       { [CARTE_DOC]: "sujet\n2\n3\n4\n5\n6\n7\n" },
@@ -1712,4 +1714,21 @@ test("ascendance documentaire : une carte poussée pendant la CI d'une sous-PR �
       assert.equal(d.git("rev-parse", "origin/sujet/lot^{tree}"), d.git("rev-parse", `${shaFusionne(d, 80)}^{tree}`));
     }
   }
+});
+
+test("ascendance documentaire : annoncée au premier contrôle, puis du code sur le sujet pendant la CI : mise à jour, et la boucle ne dit pas l'ascendance", () => {
+  const f = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" });
+  const code = f.d.branche("autre", "origin/sujet/lot", { "apps/a.ts": "export const a = 1;\n" });
+  f.d.git("switch", "-q", "--detach", "origin/develop");
+  // Troisième lecture des checks : les deux premières sont celles de la file, avant `sujet.sh fusionner` ; l'annonce
+  // l'assure (le premier contrôle a lu la carte seule).
+  f.d.github({ pendantCi: [{ lectures: 3, branche: "sujet/lot", vers: code }] });
+  f.d.publierChaine();
+  const r = f.d.lancer(BOUCLE);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^\[#80\] ASCENDANCE DOCUMENTAIRE : #80 en retard/m, "annoncée au premier contrôle");
+  assert.match(r.stdout, /sujet\/lot a bougé pendant la CI : nouvelle mise à jour \(1 sur 2\)/);
+  assert.match(r.stdout, /^\[#80\] FUSIONNÉE dans sujet\/lot\s*$/m);
+  assert.doesNotMatch(r.stdout, /FUSIONNÉE dans sujet\/lot \(ASCENDANCE/);
+  assert.notEqual(shaFusionne(f.d, 80), f.ancien, "le PUT porte le sommet mis à jour");
 });

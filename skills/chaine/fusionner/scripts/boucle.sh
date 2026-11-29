@@ -587,7 +587,7 @@ traiter_sujets() {
         [ "$rc" != 7 ] || geste="$geste$(date_du_verrou "$n" "$sortie")"
         case "$rc" in
           # Ascendance documentaire (skill fusionner) : la ligne dit ce qui a été sauté.
-          0) if grep -q '^ASCENDANCE DOCUMENTAIRE : ' "$sortie"; then
+          0) if grep -q '^#[0-9]* fusionnée dans .* (ASCENDANCE DOCUMENTAIRE : ' "$sortie"; then
                echo "[#$n] FUSIONNÉE dans ${etat%% :*} (ASCENDANCE DOCUMENTAIRE : sans mise à jour ni nouvelle CI, le sujet n'apportait que de la documentation)"
              else echo "[#$n] FUSIONNÉE dans ${etat%%:*}"; fi ;;
           # Checks rouges, conflit avec le sujet, hook : le motif est celui de sujet.sh, jamais un conflit supposé.

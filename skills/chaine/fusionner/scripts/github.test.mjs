@@ -742,7 +742,7 @@ test("mentions_de_fusion : le contrat de l'arbre de travail ne compte pas, seul 
 // `arbre_documentaire <testé> <squash>` (ascendance documentaire, skill `fusionner`) : le contrôle 12 vérifie, fichier par
 // fichier, l'arbre testé plus le seul delta documentaire du premier parent du squash. Les squash forgés ici sont ceux
 // qu'un GitHub fautif ou une fusion concurrente rendraient.
-test("arbre_documentaire : l'arbre testé plus la carte du sujet passe ; un écart hors du delta, ou une carte qui n'est pas celle du sujet, sort en 1", () => {
+test("arbre_documentaire : l'arbre testé plus la carte du sujet passe ; un écart hors du delta, une carte qui n'est pas celle du sujet ou absente, sort en 1", () => {
   const d = depotJouet();
   d.ecrire(".claude/chaine.json", JSON.stringify({ ascendanceDocumentaire: { chemins: ["docs/**/*.map.md"] } }));
   d.ecrire("docs/c.map.md", "carte\n");
@@ -765,13 +765,13 @@ test("arbre_documentaire : l'arbre testé plus la carte du sujet passe ; un éca
   assert.equal(r.stdout, "docs/c.map.md\n");
   r = jouer(forger({ "docs/c.map.md": "carte 2\n", "apps/a.ts": "1\n" }));
   assert.equal(r.status, 1, r.stdout);
-  assert.equal(r.stdout, "apps/a.ts diffère du testé hors du delta documentaire\n");
+  assert.match(r.stdout, /^arbre du squash ≠ combinaison du testé et du sujet \([0-9a-f]+\)\n$/);
   r = jouer(forger({ "docs/c.map.md": "carte forgée\n" }));
   assert.equal(r.status, 1, r.stdout);
-  assert.equal(r.stdout, "docs/c.map.md : le squash ne porte pas la version du sujet\n");
+  assert.match(r.stdout, /^arbre du squash ≠ combinaison du testé et du sujet/);
   r = jouer(forger({}));
   assert.equal(r.status, 1, r.stdout);
-  assert.match(r.stdout, /docs\/c\.map\.md : le squash ne porte pas la version du sujet/);
+  assert.match(r.stdout, /^arbre du squash ≠ combinaison du testé et du sujet/);
 });
 
 test("delta_documentaire : désactivée sans contrat ni clé ; illisible sur une réf absente ; le delta en sortie, sur deux lignes", () => {
@@ -789,4 +789,45 @@ test("delta_documentaire : désactivée sans contrat ni clé ; illisible sur une
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, "documentaire\ndocs/a b.md\ndocs/z.md\n");
   assert.match(jouer(teste, "origin/absente").stdout, /^illisible : « .* » ou « origin\/absente » introuvable\n$/);
+});
+
+// Les cas de bord du classement, sur un jouet : `teste` part de develop, `cible` y apporte `fichiers` (null : supprimé ;
+// { lien } : lien symbolique ; { exec } : exécutable).
+function deltaJouet(reglage, fichiers, avant) {
+  const d = depotJouet();
+  d.ecrire(".claude/chaine.json", typeof reglage === "string" ? reglage : JSON.stringify({ ascendanceDocumentaire: reglage }));
+  d.ecrire("docs/vieux.md", "vieux\n");
+  avant?.(d);
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  const teste = d.branche("feat/pr", "origin/develop", { "apps/a.ts": "1\n" });
+  d.git("switch", "-q", "-C", "sujet/lot", "origin/develop");
+  for (const [f, c] of Object.entries(fichiers)) {
+    if (c === null) d.git("rm", "-q", f);
+    else if (c.exec) { d.ecrire(f, c.exec); chmodSync(join(d.travail, f), 0o755); }
+    else d.ecrire(f, c);
+  }
+  d.commit("docs: delta");
+  d.git("push", "-q", "origin", "HEAD:refs/heads/sujet/lot");
+  d.git("fetch", "-q", "origin");
+  return { d, jouer: () => fonction(d, 'delta_documentaire "$1" origin/sujet/lot', teste).stdout };
+}
+
+test("delta_documentaire : une suppression est documentaire ; un exécutable, un chemin à guillemet, un exclus (même sans chemins) ne le sont pas", () => {
+  assert.equal(deltaJouet({ chemins: ["docs/"] }, { "docs/vieux.md": null }).jouer(), "documentaire\ndocs/vieux.md\n");
+  assert.match(deltaJouet({ chemins: ["docs/"] }, { "docs/x.sh": { exec: "echo\n" } }).jouer(), /^non : docs\/x\.sh n'est pas un fichier ordinaire\n$/);
+  assert.match(deltaJouet({ chemins: ["docs/"] }, { 'docs/a"b.md': "1\n" }).jouer(), /^non : "docs\/a\\"b\.md" : chemin à caractère de contrôle, guillemet ou barre oblique inverse\n$/);
+  assert.match(deltaJouet({ commande: "cat >/dev/null", exclus: ["docs/prive/"] }, { "docs/prive/x.md": "1\n" }).jouer(), /^non : docs\/prive\/x\.md n'est pas un chemin documentaire\n$/);
+  assert.equal(deltaJouet("{ pas du json", { "docs/x.md": "1\n" }).jouer(), "illisible : .claude/chaine.json d'origin/develop n'est pas du JSON\n");
+});
+
+test("delta_documentaire : la commande se joue sur origin/develop, jamais sur l'arbre du capitaine (qui peut porter la branche d'une PR)", () => {
+  const { d, jouer } = deltaJouet({ chemins: ["docs/"], commande: "node scripts/doc.mjs" }, { "docs/x.md": "1\n" }, (d) =>
+    d.ecrire("scripts/doc.mjs", "process.exit(1);\n"),
+  );
+  // L'arbre de travail porte une version qui accepterait tout : elle n'est pas lue.
+  d.ecrire("scripts/doc.mjs", "process.exit(0);\n");
+  assert.equal(jouer(), "non : la commande du projet refuse le delta\n");
+  assert.equal(d.git("worktree", "list").split("\n").length, 1, "le worktree de la commande est retiré");
 });

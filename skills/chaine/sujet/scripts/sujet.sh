@@ -955,27 +955,19 @@ combinaison_de() {
   git commit-tree "$arbre" -p "$1" -p "$2" -m "combinaison (ascendance documentaire)" 2>/dev/null
 }
 # Le gate `tickets` du projet (`scripts/verify/tickets.mjs`, skill `tickets`) sur une combinaison, dans un worktree
-# détaché retiré à la sortie : sortie 0 vert, ou gate absent de la combinaison (rien à jouer) ; sinon 1, et
-# `GATE_COMBINAISON` dit pourquoi (rouge, ou non joué : sa sortie 2, un worktree impossible). La trappe du verrou du
-# passage reste la seule trappe EXIT : le worktree se retire dans le corps, et `git worktree prune` le rattrape sinon.
+# détaché (`jouer_dans_worktree` de github.sh : les dépendances du capitaine liées, le worktree retiré) : sortie 0 vert,
+# ou gate absent de la combinaison (rien à jouer) ; sinon 1, et `GATE_COMBINAISON` dit pourquoi (rouge, ou non joué :
+# sa sortie 2, un worktree impossible).
 GATE_COMBINAISON=''
 gate_tickets_de_la_combinaison() {
-  local commit=$1 dossier statut=0
+  local commit=$1 statut=0
   GATE_COMBINAISON=''
   git cat-file -e "$commit:scripts/verify/tickets.mjs" 2>/dev/null || return 0
-  dossier=$(mktemp -d)
-  if ! git worktree add -q --detach "$dossier/c" "$commit" >/dev/null 2>&1; then
-    rm -rf "$dossier"
-    GATE_COMBINAISON='non joué (worktree impossible)'
-    return 1
-  fi
-  (cd "$dossier/c" && env -u PROJET_RACINE node scripts/verify/tickets.mjs) >/dev/null 2>&1 || statut=$?
-  git worktree remove --force "$dossier/c" >/dev/null 2>&1 || true
-  rm -rf "$dossier"
-  git worktree prune 2>/dev/null || true
+  jouer_dans_worktree "$commit" 'node scripts/verify/tickets.mjs' </dev/null >/dev/null 2>&1 || statut=$?
   case $statut in
     0) return 0 ;;
     2) GATE_COMBINAISON='non joué (sortie 2)' ;;
+    125) GATE_COMBINAISON='non joué (worktree impossible)' ;;
     *) GATE_COMBINAISON="rouge (sortie $statut)" ;;
   esac
   return 1
@@ -1219,6 +1211,11 @@ fusionner() {
     local verifie
     if ! verifie=$(arbre_documentaire "$sommet" "$squash"); then
       echo "ASCENDANCE DOCUMENTAIRE : #$n : $verifie"
+      sortir 12 "$(signaler_arbre_different "$n" "$sommet" "$squash")"
+    fi
+    # Le sujet a pu recevoir une autre carte entre le contrôle et la fusion : le gate `tickets` se rejoue sur le squash.
+    if ! gate_tickets_de_la_combinaison "$squash"; then
+      echo "ASCENDANCE DOCUMENTAIRE : #$n : gate tickets $GATE_COMBINAISON sur le squash"
       sortir 12 "$(signaler_arbre_different "$n" "$sommet" "$squash")"
     fi
     echo "#$n fusionnée dans $base (ASCENDANCE DOCUMENTAIRE : arbre du squash = arbre testé + $(wc -l <<<"$verifie") fichier(s) documentaire(s) de $base, vérifiés un à un)"
