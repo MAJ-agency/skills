@@ -360,7 +360,7 @@ function projetCircleci() {
 /** Joue le check sous CIRCLECI=true, sans GITHUB_ACTIONS ni entrées PR_* autres que celles données. */
 function checkCircleci(d, chemin, api, env) {
   const e = { ...d.env, CIRCLECI: 'true', DEPOT: 'o/d', GITHUB_TOKEN_LECTURE: 'jeton-de-banc', GITHUB_API_URL: api.url, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' };
-  for (const v of ['GITHUB_ACTIONS', 'PR_TITRE', 'PR_NUMERO', 'PR_BASE', 'PR_TETE', 'PR_SOMMET', 'PR_CORPS', 'PR_OUVERTE', 'CIRCLE_SHA1']) delete e[v];
+  for (const v of ['GITHUB_ACTIONS', 'PR_TITRE', 'PR_NUMERO', 'PR_BASE', 'PR_TETE', 'PR_SOMMET', 'PR_CORPS', 'PR_OUVERTE', 'CIRCLE_SHA1', 'CIRCLE_BRANCH']) delete e[v];
   for (const [v, x] of Object.entries(env)) if (x !== null) e[v] = x;
   return new Promise((fin) => {
     const enfant = spawn(process.execPath, [chemin], { cwd: d.travail, env: e });
@@ -380,16 +380,16 @@ test('sous CircleCI : les entrées sont lues dans l’API GitHub par PR_NUMERO, 
   const api = await fausseApi({ 12: pr(12, 'feat(demo): x', 'feat/x', sommet, null), 13: pr(13, 'feat(demo): x', 'feat/x', sommet, REVUE), 14: pr(14, 'docs(demo): y', 'docs/y', doc, '') });
   try {
     const chemin = projetCircleci();
-    const refus = await checkCircleci(d, chemin, api, { PR_NUMERO: '12', CIRCLE_SHA1: sommet });
+    const refus = await checkCircleci(d, chemin, api, { PR_NUMERO: '12', CIRCLE_SHA1: sommet, CIRCLE_BRANCH: 'feat/x' });
     assert.equal(refus.status, 1, refus.stdout + refus.stderr);
     assert.deepEqual(motifs(refus), [motifCapitaine(d, 'apps/x.ts\n', '', 'feat(demo): x')], 'le motif exact du capitaine, corps nul lu vide');
     assert.ok(api.vues.every((v) => v.auth === 'Bearer jeton-de-banc'), 'le jeton de lecture');
     assert.ok(api.vues.some((v) => v.url === '/repos/o/d/pulls/12'));
-    const revue = await checkCircleci(d, chemin, api, { PR_NUMERO: '13', CIRCLE_SHA1: sommet });
+    const revue = await checkCircleci(d, chemin, api, { PR_NUMERO: '13', CIRCLE_SHA1: sommet, CIRCLE_BRANCH: 'feat/x' });
     assert.equal(revue.status, 0, revue.stdout + revue.stderr);
     assert.match(revue.stdout, CONFORME);
-    // Sans CIRCLE_SHA1, le sommet est celui de la PR.
-    const docs = await checkCircleci(d, chemin, api, { PR_NUMERO: '14' });
+    // Sans CIRCLE_SHA1, le sommet est le HEAD local (docs/y, la dernière branche du jouet), jamais celui de l'API.
+    const docs = await checkCircleci(d, chemin, api, { PR_NUMERO: '14', CIRCLE_BRANCH: 'docs/y' });
     assert.equal(docs.status, 0, docs.stdout + docs.stderr);
     assert.match(docs.stdout, CONFORME);
   } finally {
@@ -410,10 +410,10 @@ test('sous CircleCI : PR_OUVERTE lue dans l’API (created_at) décide du régim
   });
   try {
     const chemin = projetCircleci();
-    const apres = await checkCircleci(d, chemin, api, { PR_NUMERO: '21', CIRCLE_SHA1: sommet });
+    const apres = await checkCircleci(d, chemin, api, { PR_NUMERO: '21', CIRCLE_SHA1: sommet, CIRCLE_BRANCH: 'feat/z' });
     assert.equal(apres.status, 0, apres.stdout + apres.stderr);
     assert.match(apres.stdout, /régime 8/);
-    const avant = await checkCircleci(d, chemin, api, { PR_NUMERO: '22', CIRCLE_SHA1: sommet });
+    const avant = await checkCircleci(d, chemin, api, { PR_NUMERO: '22', CIRCLE_SHA1: sommet, CIRCLE_BRANCH: 'feat/z' });
     assert.equal(avant.status, 1, avant.stdout + avant.stderr);
   } finally {
     await api.fermer();
@@ -426,17 +426,40 @@ test('sous CircleCI : PR_NUMERO absent ou mal formé sort en 2, une PR illisible
   try {
     const chemin = projetCircleci();
     for (const n of [null, '', 'null', '0']) {
-      const r = await checkCircleci(d, chemin, api, { PR_NUMERO: n });
+      const r = await checkCircleci(d, chemin, api, { PR_NUMERO: n, CIRCLE_BRANCH: 'feat/x' });
       assert.equal(r.status, 2, `${n} : ${r.stdout}${r.stderr}`);
       assert.match(r.stderr, /PR_NUMERO absent ou mal formé/);
     }
-    const illisible = await checkCircleci(d, chemin, api, { PR_NUMERO: '99' });
+    const illisible = await checkCircleci(d, chemin, api, { PR_NUMERO: '99', CIRCLE_BRANCH: 'feat/x' });
     assert.equal(illisible.status, 3, illisible.stdout + illisible.stderr);
     assert.match(illisible.stderr, /la PR #99 ne se lit pas dans l'API GitHub : API GitHub pulls\/99 : 404/);
-    const sansJeton = await checkCircleci(d, chemin, api, { PR_NUMERO: '99', GITHUB_TOKEN_LECTURE: '' });
+    const sansJeton = await checkCircleci(d, chemin, api, { PR_NUMERO: '99', CIRCLE_BRANCH: 'feat/x', GITHUB_TOKEN_LECTURE: '' });
     assert.equal(sansJeton.status, 3);
     assert.match(sansJeton.stderr, /GITHUB_TOKEN_LECTURE absent/);
     assert.doesNotMatch(illisible.stdout + sansJeton.stdout, CONFORME);
+  } finally {
+    await api.fermer();
+  }
+});
+
+test('sous CircleCI : aucune valeur de l’API ne devient un argument de git ou de sujet.sh — tête et base vérifiées, sinon 2 ou 3', async () => {
+  const d = depotJouet();
+  const sommet = d.branche('feat/x', 'origin/develop', { 'apps/x.ts': 'export const x = 1;\n' }, 'feat: x');
+  const pr = (base, tete) => ({ number: 31, title: 'feat(demo): x', body: REVUE, base: { ref: base }, head: { ref: tete, sha: 'f'.repeat(40) }, created_at: '2026-11-29T10:00:00Z' });
+  const api = await fausseApi({ 31: pr('develop', 'feat/x'), 32: pr('develop; touch /tmp/pr-titre-injecte', 'feat/x'), 33: pr('develop', 'feat/autre'), 34: pr('sujet/inconnu', 'feat/x') });
+  try {
+    const chemin = projetCircleci();
+    // Le sommet de l'API (fff…) est ignoré : celui du pipeline juge.
+    const ok = await checkCircleci(d, chemin, api, { PR_NUMERO: '31', CIRCLE_SHA1: sommet, CIRCLE_BRANCH: 'feat/x' });
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    for (const [n, motif] of [['32', /n'est pas une branche de origin/], ['34', /n'est pas une branche de origin/], ['33', /n'a pas pour tête la branche du pipeline/]]) {
+      const r = await checkCircleci(d, chemin, api, { PR_NUMERO: n, CIRCLE_SHA1: sommet, CIRCLE_BRANCH: 'feat/x' });
+      assert.equal(r.status, 3, `${n} : ${r.stdout}${r.stderr}`);
+      assert.match(r.stderr, motif);
+    }
+    const sansBranche = await checkCircleci(d, chemin, api, { PR_NUMERO: '31', CIRCLE_SHA1: sommet });
+    assert.equal(sansBranche.status, 2);
+    assert.match(sansBranche.stderr, /CIRCLE_BRANCH absent/);
   } finally {
     await api.fermer();
   }

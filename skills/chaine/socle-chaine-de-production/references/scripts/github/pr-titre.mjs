@@ -24,10 +24,11 @@
 // Refs `origin/develop` et `origin/<base>` déjà là (`checkout` en `method: full`, puis `branches-de-base`) : aucun appel
 // réseau hors de la lecture des entrées sous CircleCI.
 //
-// Sous CircleCI (`CIRCLECI=true`, job `pr-titre` de .circleci/config.yml) : seul PR_NUMERO vient du job (le numéro lu
-// par `perimetre`) ; les autres entrées sont lues dans l'API GitHub (`pulls/<n>`) avec le jeton GITHUB_TOKEN_LECTURE du
-// contexte `<dépôt>-github-lecture` (`github` et `depot` de `../ci/perimetre.mjs`), jamais interpolées dans une commande.
-// PR_SOMMET y vaut CIRCLE_SHA1, le sommet que le pipeline vérifie. Une lecture impossible : 3.
+// Sous CircleCI (`CIRCLECI=true`, job `pr-titre` de .circleci/config.yml) : PR_NUMERO vient du job (le numéro lu par
+// `perimetre`) ; le titre, le corps et la date d'ouverture sont lus dans l'API GitHub (`pulls/<n>`) avec le jeton
+// GITHUB_TOKEN_LECTURE du contexte `<dépôt>-github-lecture` (`github` et `depot` de `../ci/perimetre.mjs`). Aucune valeur
+// de l'API n'entre dans la ligne de commande d'un sous-processus : la tête est CIRCLE_BRANCH, le sommet CIRCLE_SHA1, la
+// base une branche de origin lue par git (`entreesDeCircleci`). Une lecture impossible : 3.
 //
 // Outils : `../chaine/sujet.sh` et `../chaine/revue-exigee.mjs` dans un projet (`scripts/github/` → `scripts/chaine/`) ;
 // dans le plugin, `../../../../sujet/scripts/sujet.sh` et `../../../../fusionner/scripts/revue-exigee.mjs`. En CI
@@ -112,11 +113,19 @@ function estLivraison(sujet, e) {
 }
 
 /**
- * Sous CircleCI, les entrées de la PR PR_NUMERO lues dans l'API GitHub : l'environnement complété, PR_SOMMET au sommet
- * vérifié (CIRCLE_SHA1). PR_NUMERO absent ou mal formé : 2 ; lecture impossible : 3.
+ * Sous CircleCI, les entrées de la PR PR_NUMERO. Le titre, le corps et la date d'ouverture sont lus dans l'API GitHub : ils
+ * ne vont qu'à des fonctions JavaScript et à l'entrée standard de commitlint, jamais dans la ligne de commande d'un
+ * sous-processus. Ce qui devient un argument de git ou de `sujet.sh` ne vient jamais de l'API :
+ *   - PR_NUMERO, le numéro que le job `perimetre` a écrit, entier ;
+ *   - PR_SOMMET, le sommet du pipeline (CIRCLE_SHA1, sinon `git rev-parse HEAD` local) ;
+ *   - PR_TETE, la branche du pipeline (CIRCLE_BRANCH) ; la tête que l'API donne doit être celle-là ;
+ *   - PR_BASE, prise dans la liste fermée des branches de `origin` que git connaît (`git for-each-ref`), égale à la base
+ *     que l'API donne ; absente : 3, le fetch d'abord.
+ * PR_NUMERO absent ou mal formé, CIRCLE_BRANCH absent : 2 ; lecture impossible ou désaccord avec l'API : 3.
  */
 async function entreesDeCircleci(env) {
   if (!/^[1-9][0-9]*$/.test(env.PR_NUMERO ?? '')) echouer(2, 'PR titre : PR_NUMERO absent ou mal formé (le numéro lu par le job perimetre)');
+  if (!env.CIRCLE_BRANCH) echouer(2, 'PR titre : CIRCLE_BRANCH absent (la branche du pipeline)');
   let pr;
   try {
     const { github } = await import('../ci/perimetre.mjs');
@@ -124,13 +133,25 @@ async function entreesDeCircleci(env) {
   } catch (err) {
     echouer(3, `PR titre : la PR #${env.PR_NUMERO} ne se lit pas dans l'API GitHub : ${err.message}`);
   }
+  if (pr.head?.ref !== env.CIRCLE_BRANCH)
+    echouer(3, `PR titre : la PR #${env.PR_NUMERO} n'a pas pour tête la branche du pipeline (${env.CIRCLE_BRANCH}) : le check ne conclut pas`);
+  const refs = lancer('git', ['for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin/']);
+  if (refs.status !== 0) lectureEchouee('git for-each-ref refs/remotes/origin/', refs);
+  const base = lignes(refs.stdout).find((b) => b === pr.base?.ref);
+  if (base === undefined) echouer(3, `PR titre : la base de la PR #${env.PR_NUMERO} n'est pas une branche de origin que ce clone connaît (fetch d'abord) : le check ne conclut pas`);
+  let sommet = env.CIRCLE_SHA1 ?? '';
+  if (sommet === '') {
+    const tete = lancer('git', ['rev-parse', 'HEAD']);
+    if (tete.status !== 0) lectureEchouee('git rev-parse HEAD', tete);
+    sommet = tete.stdout.trim();
+  }
   return {
     ...env,
     PR_TITRE: pr.title ?? '',
     PR_CORPS: pr.body ?? '',
-    PR_BASE: pr.base?.ref ?? '',
-    PR_TETE: pr.head?.ref ?? '',
-    PR_SOMMET: env.CIRCLE_SHA1 || (pr.head?.sha ?? ''),
+    PR_BASE: base,
+    PR_TETE: env.CIRCLE_BRANCH,
+    PR_SOMMET: sommet,
     PR_OUVERTE: pr.created_at ?? '',
   };
 }

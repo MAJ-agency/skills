@@ -195,7 +195,21 @@ export async function executer({ env, git, chercher, attendre, chemins, delai = 
       },
     };
 
-  const base = v.base;
+  // La base devient un argument de git : elle est prise dans la liste fermée des branches de origin (`git ls-remote`),
+  // jamais telle que l'API la donne. Absente du distant : rouge, rien n'est vérifié.
+  const connues = git('ls-remote', '--heads', 'origin')
+    .split('\n')
+    .map((l) => l.split('\trefs/heads/')[1])
+    .filter(Boolean);
+  const base = connues.find((b) => b === v.base);
+  if (base === undefined)
+    return {
+      code: 1,
+      resultat: {
+        evenement: 'pr', pr: v.pr?.number ?? null, base: '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '',
+        pret: false, code: false, doc: false, titre: false, notes: [`Base ${JSON.stringify(v.base)} absente des branches de origin : rien n'est vérifié.`],
+      },
+    };
   git('fetch', '--quiet', '--force', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`);
   const fusion = git('merge-base', `origin/${base}`, tete);
   const fichiers = git('diff', '--name-only', '--no-renames', fusion, tete).split('\n').filter(Boolean);

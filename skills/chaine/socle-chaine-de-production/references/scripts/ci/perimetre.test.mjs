@@ -160,6 +160,7 @@ function fauxGit(fichiers = ['apps/a.ts']) {
     if (args[0] === 'rev-parse') return args[1] === 'HEAD' ? 't'.repeat(40) : 'p'.repeat(40);
     if (args[0] === 'merge-base') return 'm'.repeat(40);
     if (args[0] === 'diff') return fichiers.join('\n');
+    if (args[0] === 'ls-remote') return ['develop', 'main', 'sujet/a', 'sujet/refonte'].map((b) => `${'0'.repeat(40)}\trefs/heads/${b}`).join('\n');
     return '';
   };
   return { git, appels };
@@ -232,4 +233,16 @@ test('github : un dépôt mal formé n’entre dans aucune URL, refusé avant to
     assert.equal(DEPOT_VALIDE.test(d), false, d);
   await assert.rejects(github('pulls/1', { GITHUB_TOKEN_LECTURE: 'j', DEPOT: 'a/b?x=1', GITHUB_API_URL: 'http://127.0.0.1:9' }), /dépôt mal formé/);
   await assert.rejects(github('pulls/1', { DEPOT: 'a/b' }), /GITHUB_TOKEN_LECTURE absent/);
+});
+
+test('executer : la base que l’API donne n’entre dans git que si origin la connaît ; sinon rouge, aucun fetch', async () => {
+  const g = fauxGit();
+  const r = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: g.git, chercher: async () => pr(false, 'sujet/x; rm -rf /'), attendre: immediat, chemins });
+  assert.equal(r.code, 1);
+  assert.match(r.resultat.notes[0], /absente des branches de origin/);
+  assert.ok(!g.appels.some((a) => a.startsWith('fetch') || a.startsWith('merge-base')), g.appels.join(' ; '));
+  const connue = fauxGit();
+  const ok = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: connue.git, chercher: async () => pr(false, 'sujet/a'), attendre: immediat, chemins });
+  assert.equal(ok.code, 0);
+  assert.ok(connue.appels.includes('fetch --quiet --force origin +refs/heads/sujet/a:refs/remotes/origin/sujet/a'));
 });
