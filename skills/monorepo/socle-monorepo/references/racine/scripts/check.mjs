@@ -6,7 +6,13 @@
 // Critère de découpe : le besoin d'infrastructure, pas la nature de l'étape. Tout
 // ce qui tourne sans base ni service est ici ; `*.db.spec.ts` (script test:db)
 // tourne en CI avec Postgres. Voir docs/methode/pare-feu-ci.md.
+//
+// Mode documentation seule (CHECK_DOC_SEULE=1, posé par la CI quand le diff ne touche que de la
+// documentation, d'après la liste blanche de scripts/chemins-documentation.json) : seules les étapes
+// nommées par sa clé `etapes` tournent, celles qui lisent la documentation. Une liste absente ou
+// illisible joue tout. Le hook pre-push, lui, joue toujours tout.
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const steps = [
   [
@@ -46,8 +52,30 @@ const steps = [
   ],
 ];
 
+function etapesDeLaDocumentation() {
+  try {
+    const liste = JSON.parse(
+      readFileSync(new URL("./chemins-documentation.json", import.meta.url), "utf8"),
+    );
+    return Array.isArray(liste.etapes) ? new Set(liste.etapes) : null;
+  } catch {
+    return null;
+  }
+}
+const docSeule = process.env.CHECK_DOC_SEULE === "1";
+const documentation = docSeule ? etapesDeLaDocumentation() : null;
+const retenues = documentation
+  ? steps.filter(([name]) => documentation.has(name))
+  : steps;
+if (docSeule)
+  console.log(
+    documentation
+      ? `check — documentation seule : ${retenues.map(([name]) => name).join(", ")}.`
+      : "check — documentation seule demandée, mais scripts/chemins-documentation.json illisible : toutes les étapes.",
+  );
+
 const start = Date.now();
-for (const [name, command, hint] of steps) {
+for (const [name, command, hint] of retenues) {
   console.log(`\n▶ ${name}  (${command})`);
   const r = spawnSync(command, { shell: true, stdio: "inherit" });
   if (r.status !== 0) {
@@ -58,5 +86,5 @@ for (const [name, command, hint] of steps) {
   }
 }
 console.log(
-  `\n✔ check — ${steps.length} étapes vertes en ${Math.round((Date.now() - start) / 1000)} s.`,
+  `\n✔ check — ${retenues.length} étapes vertes en ${Math.round((Date.now() - start) / 1000)} s.`,
 );

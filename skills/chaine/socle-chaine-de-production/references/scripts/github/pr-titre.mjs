@@ -21,11 +21,18 @@
 // capitaine. En régime 8, la section de revue et sa ligne `/security-review` ne sont plus exigées (le verdict de la
 // session de relecture les remplace, et le capitaine le juge à son passage) : le check rend les motifs du capitaine en
 // régime 8 (`motifsDuCapitaine`, `regime: 8`). La clé mal formée, ou PR_OUVERTE illisible quand elle est lue : 3.
-// Refs `origin/develop` et `origin/<base>` déjà là (actions/checkout, `fetch-depth: 0`) : aucun appel réseau.
+// Refs `origin/develop` et `origin/<base>` déjà là (`checkout` en `method: full`, puis `branches-de-base`) : aucun appel
+// réseau hors de la lecture des entrées sous CircleCI.
+//
+// Sous CircleCI (`CIRCLECI=true`, job `pr-titre` de .circleci/config.yml) : seul PR_NUMERO vient du job (le numéro lu
+// par `perimetre`) ; les autres entrées sont lues dans l'API GitHub (`pulls/<n>`) avec le jeton GITHUB_TOKEN_LECTURE du
+// contexte `<dépôt>-github-lecture` (`github` et `depot` de `../ci/perimetre.mjs`), jamais interpolées dans une commande.
+// PR_SOMMET y vaut CIRCLE_SHA1, le sommet que le pipeline vérifie. Une lecture impossible : 3.
 //
 // Outils : `../chaine/sujet.sh` et `../chaine/revue-exigee.mjs` dans un projet (`scripts/github/` → `scripts/chaine/`) ;
 // dans le plugin, `../../../../sujet/scripts/sujet.sh` et `../../../../fusionner/scripts/revue-exigee.mjs`. En CI
-// (`GITHUB_ACTIONS=true`), seul le chemin du projet vaut : un outil absent rend le check rouge, sans repli.
+// (`GITHUB_ACTIONS=true` ou `CIRCLECI=true`), seul le chemin du projet vaut : un outil absent rend le check rouge, sans
+// repli.
 //
 // Sorties : 0 conforme · 1 au moins un motif, chacun sur une ligne `✗ <motif>` de la sortie d'erreur · 2 entrée absente
 // ou mal formée · 3 lecture impossible (outil absent, refs absentes, clone superficiel, git ou outil en échec) : jamais
@@ -104,16 +111,42 @@ function estLivraison(sujet, e) {
   return lectureEchouee('sujet.sh est-livraison', r);
 }
 
+/**
+ * Sous CircleCI, les entrées de la PR PR_NUMERO lues dans l'API GitHub : l'environnement complété, PR_SOMMET au sommet
+ * vérifié (CIRCLE_SHA1). PR_NUMERO absent ou mal formé : 2 ; lecture impossible : 3.
+ */
+async function entreesDeCircleci(env) {
+  if (!/^[1-9][0-9]*$/.test(env.PR_NUMERO ?? '')) echouer(2, 'PR titre : PR_NUMERO absent ou mal formé (le numéro lu par le job perimetre)');
+  let pr;
+  try {
+    const { github } = await import('../ci/perimetre.mjs');
+    pr = await github(`pulls/${env.PR_NUMERO}`, env);
+  } catch (err) {
+    echouer(3, `PR titre : la PR #${env.PR_NUMERO} ne se lit pas dans l'API GitHub : ${err.message}`);
+  }
+  return {
+    ...env,
+    PR_TITRE: pr.title ?? '',
+    PR_CORPS: pr.body ?? '',
+    PR_BASE: pr.base?.ref ?? '',
+    PR_TETE: pr.head?.ref ?? '',
+    PR_SOMMET: env.CIRCLE_SHA1 || (pr.head?.sha ?? ''),
+    PR_OUVERTE: pr.created_at ?? '',
+  };
+}
+
 async function principal() {
-  const enCI = process.env.GITHUB_ACTIONS === 'true';
-  const e = entrees(process.env);
+  const circleci = process.env.CIRCLECI === 'true';
+  const enCI = process.env.GITHUB_ACTIONS === 'true' || circleci;
+  const env = circleci ? await entreesDeCircleci(process.env) : process.env;
+  const e = entrees(env);
   const { sujet, revue } = outils(enCI);
   const { motifsDuCapitaine, lireBase, regimeDeLaPr } = await import(pathToFileURL(revue).href);
   // Clone superficiel : merge-base faux, dit tel quel (jamais « refs absentes »).
   const superficiel = lancer('git', ['rev-parse', '--is-shallow-repository']);
   if (superficiel.status !== 0) lectureEchouee('git rev-parse --is-shallow-repository', superficiel);
   if (superficiel.stdout.trim() !== 'false')
-    echouer(3, 'PR titre : clone superficiel, merge-base faux : le check ne conclut pas ; git fetch --unshallow d’abord (actions/checkout : fetch-depth: 0)');
+    echouer(3, 'PR titre : clone superficiel, merge-base faux : le check ne conclut pas ; git fetch --unshallow d’abord (CircleCI : `checkout` en `method: full`)');
   const versSujet = e.base.startsWith('sujet/');
   const motifs = [];
   const notes = [];
@@ -153,7 +186,7 @@ async function principal() {
 
   if (fichiers !== null) {
     const base = lireBase(`origin/${e.base}`);
-    const lu = regimeDeLaPr({ base: e.base, ouverte: process.env.PR_OUVERTE });
+    const lu = regimeDeLaPr({ base: e.base, ouverte: env.PR_OUVERTE });
     if (lu.illisible) echouer(3, `PR titre : le régime ne se lit pas (${lu.illisible}) : le check ne conclut pas`);
     if (lu.regime === 8) notes.push('régime 8 : la relecture se lit dans le verdict de la session de relecture, pas dans la description (section de revue non exigée)');
     for (const liste of fichiers)

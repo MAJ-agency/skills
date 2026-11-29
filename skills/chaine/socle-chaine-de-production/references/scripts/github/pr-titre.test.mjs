@@ -2,8 +2,9 @@
 // ses fonctions (`revue-exigee.mjs`, `sujet.sh a-juger`, `sujet.sh est-livraison`). Aucun réseau : le faux `pnpm` du
 // jouet tient lieu de commitlint.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +22,8 @@ const CONFORME = /Titre et description conformes : le capitaine les acceptera\./
 /** Joue le check dans le clone de travail du jouet ; `ci` : GITHUB_ACTIONS=true. `null` retire la variable. */
 function check(d, entrees, { ci = false, script: chemin = CHECK } = {}) {
   const env = { ...d.env, GITHUB_ACTIONS: ci ? 'true' : '' };
-  for (const v of ['PR_TITRE', 'PR_NUMERO', 'PR_BASE', 'PR_TETE', 'PR_SOMMET', 'PR_CORPS', 'PR_OUVERTE']) delete env[v];
+  // Sous CircleCI, le banc hérite de CIRCLECI=true : le check lirait ses entrées dans l'API. Retiré, comme GITHUB_ACTIONS.
+  for (const v of ['PR_TITRE', 'PR_NUMERO', 'PR_BASE', 'PR_TETE', 'PR_SOMMET', 'PR_CORPS', 'PR_OUVERTE', 'CIRCLECI', 'CIRCLE_SHA1']) delete env[v];
   if (!ci) delete env.GITHUB_ACTIONS;
   const valeurs = { PR_NUMERO: '12', PR_CORPS: '', ...entrees };
   for (const [v, x] of Object.entries(valeurs)) if (x !== null) env[v] = x;
@@ -303,9 +305,136 @@ test('une variable d’entrée manque : sortie 2 ; un corps vide n’en est pas 
   }
 });
 
-// Le workflow posé avec le check (`ci/pr-titre.yml` du socle) : la date d'ouverture, que le régime lit (lot 5a). Posé dans
-// un projet, le workflow vit sous `.github/workflows/` : le banc ne le lit que dans le plugin.
-test('le workflow donne PR_OUVERTE, la date d’ouverture de la PR, comme les autres entrées : par `env:`', { skip: !existsSync(new URL('../../ci/pr-titre.yml', import.meta.url)) }, () => {
-  const yml = readFileSync(new URL('../../ci/pr-titre.yml', import.meta.url), 'utf8');
-  assert.match(yml, /^ {10}PR_OUVERTE: \$\{\{ github\.event\.pull_request\.created_at \}\}$/m);
+// Le job `pr-titre` de la config CircleCI (posée, ou le gabarit du plugin) : workflow `pr` seul, contexte du jeton de
+// lecture, après `perimetre`, arrêté sans PR lue (`titre`), PR_NUMERO lu dans le périmètre, jamais une valeur de la PR
+// interpolée. Aucun saut : la config se lit dans le projet comme dans le plugin.
+const CONFIG = [new URL('../../.circleci/config.yml', import.meta.url), new URL('../../circleci/config.yml', import.meta.url)].find(existsSync);
+test('le job pr-titre de CircleCI : workflow pr seul, contexte du jeton de lecture, après perimetre, PR_NUMERO du périmètre', () => {
+  assert.ok(CONFIG, 'config CircleCI introuvable');
+  const yml = readFileSync(CONFIG, 'utf8');
+  const job = /^ {2}pr-titre:\n([\s\S]*?)(?=^ {2}\S|^\S)/m.exec(yml.slice(yml.indexOf('\njobs:')))?.[1] ?? '';
+  assert.match(job, /drapeaux: pret titre/, 'arrêté vert sans PR lue');
+  assert.match(job, /method: full/, 'historique complet');
+  assert.match(job, /PR_NUMERO=\$\(jq -r \.pr \/tmp\/espace\/ci\/perimetre\.json\)/);
+  assert.match(job, /node scripts\/github\/pr-titre\.mjs/);
+  assert.doesNotMatch(yml, /<<\s*pipeline\.(event\.github|git\.branch)/, 'aucune valeur de la PR interpolée');
+  const workflows = yml.slice(yml.indexOf('\nworkflows:'));
+  const pr = /^ {2}pr:\n([\s\S]*?)(?=^ {2}push:)/m.exec(workflows)?.[1] ?? '';
+  assert.match(pr, /- pr-titre:\n\s+context: \[[^\]]+-github-lecture\]\n\s+requires: \[perimetre\]/);
+  assert.doesNotMatch(workflows.slice(workflows.indexOf('\n  push:')), /pr-titre/, 'pas dans le workflow push');
+});
+
+/** Une fausse API GitHub sur 127.0.0.1 : `pulls/<n>` rend `prs[n]`, sinon 404 ; les requêtes sont notées. */
+async function fausseApi(prs) {
+  const vues = [];
+  const serveur = createServer((req, res) => {
+    vues.push({ url: req.url, auth: req.headers.authorization });
+    const n = /^\/repos\/o\/d\/pulls\/(\d+)$/.exec(req.url)?.[1];
+    if (n && prs[n]) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(prs[n]));
+    } else {
+      res.writeHead(404);
+      res.end('{}');
+    }
+  });
+  await new Promise((r) => serveur.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${serveur.address().port}`, vues, fermer: () => new Promise((r) => serveur.close(r)) };
+}
+
+/** Un projet : pr-titre.mjs sous scripts/github/, perimetre.mjs sous scripts/ci/, les outils du capitaine sous scripts/chaine/. */
+function projetCircleci() {
+  if (PROJET) return CHECK;
+  const projet = dossierTemporaire('pr-titre-circleci-');
+  for (const skill of ['fusionner', 'sujet', 'revue-adversariale', 'revue-de-ticket'])
+    cpSync(fileURLToPath(new URL(`../../../../${skill}/scripts/`, import.meta.url)), join(projet, 'scripts', 'chaine'), { recursive: true });
+  mkdirSync(join(projet, 'scripts', 'github'), { recursive: true });
+  copyFileSync(CHECK, join(projet, 'scripts', 'github', 'pr-titre.mjs'));
+  cpSync(fileURLToPath(new URL('../ci/', import.meta.url)), join(projet, 'scripts', 'ci'), { recursive: true });
+  return join(projet, 'scripts', 'github', 'pr-titre.mjs');
+}
+
+/** Joue le check sous CIRCLECI=true, sans GITHUB_ACTIONS ni entrées PR_* autres que celles données. */
+function checkCircleci(d, chemin, api, env) {
+  const e = { ...d.env, CIRCLECI: 'true', DEPOT: 'o/d', GITHUB_TOKEN_LECTURE: 'jeton-de-banc', GITHUB_API_URL: api.url, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' };
+  for (const v of ['GITHUB_ACTIONS', 'PR_TITRE', 'PR_NUMERO', 'PR_BASE', 'PR_TETE', 'PR_SOMMET', 'PR_CORPS', 'PR_OUVERTE', 'CIRCLE_SHA1']) delete e[v];
+  for (const [v, x] of Object.entries(env)) if (x !== null) e[v] = x;
+  return new Promise((fin) => {
+    const enfant = spawn(process.execPath, [chemin], { cwd: d.travail, env: e });
+    let stdout = '';
+    let stderr = '';
+    enfant.stdout.on('data', (x) => (stdout += x));
+    enfant.stderr.on('data', (x) => (stderr += x));
+    enfant.on('close', (status) => fin({ status, stdout, stderr }));
+  });
+}
+
+test('sous CircleCI : les entrées sont lues dans l’API GitHub par PR_NUMERO, avec le jeton de lecture, et jugées comme le capitaine', async () => {
+  const d = depotJouet();
+  const sommet = d.branche('feat/x', 'origin/develop', { 'apps/x.ts': 'export const x = 1;\n' }, 'feat: x');
+  const doc = d.branche('docs/y', 'origin/develop', { 'docs/y.md': 'y\n' }, 'docs: y');
+  const pr = (n, titre, tete, sha, body) => ({ number: n, title: titre, body, base: { ref: 'develop' }, head: { ref: tete, sha }, created_at: '2026-11-29T10:00:00Z' });
+  const api = await fausseApi({ 12: pr(12, 'feat(demo): x', 'feat/x', sommet, null), 13: pr(13, 'feat(demo): x', 'feat/x', sommet, REVUE), 14: pr(14, 'docs(demo): y', 'docs/y', doc, '') });
+  try {
+    const chemin = projetCircleci();
+    const refus = await checkCircleci(d, chemin, api, { PR_NUMERO: '12', CIRCLE_SHA1: sommet });
+    assert.equal(refus.status, 1, refus.stdout + refus.stderr);
+    assert.deepEqual(motifs(refus), [motifCapitaine(d, 'apps/x.ts\n', '', 'feat(demo): x')], 'le motif exact du capitaine, corps nul lu vide');
+    assert.ok(api.vues.every((v) => v.auth === 'Bearer jeton-de-banc'), 'le jeton de lecture');
+    assert.ok(api.vues.some((v) => v.url === '/repos/o/d/pulls/12'));
+    const revue = await checkCircleci(d, chemin, api, { PR_NUMERO: '13', CIRCLE_SHA1: sommet });
+    assert.equal(revue.status, 0, revue.stdout + revue.stderr);
+    assert.match(revue.stdout, CONFORME);
+    // Sans CIRCLE_SHA1, le sommet est celui de la PR.
+    const docs = await checkCircleci(d, chemin, api, { PR_NUMERO: '14' });
+    assert.equal(docs.status, 0, docs.stdout + docs.stderr);
+    assert.match(docs.stdout, CONFORME);
+  } finally {
+    await api.fermer();
+  }
+});
+
+test('sous CircleCI : PR_OUVERTE lue dans l’API (created_at) décide du régime 8', async () => {
+  const d = depotJouet();
+  d.ecrire('.claude/chaine.json', `${JSON.stringify({ cheminsSensibles: ['apps/**'], relecture: { depuis: '2026-11-17T09:00:00Z' } })}\n`);
+  d.commit('chore: contrat');
+  d.git('push', '-q', 'origin', 'HEAD:develop');
+  d.git('fetch', '-q', 'origin');
+  const sommet = d.branche('feat/z', 'origin/develop', { 'apps/z.ts': 'export const z = 1;\n' }, 'feat: z');
+  const api = await fausseApi({
+    21: { number: 21, title: 'feat(demo): z', body: '', base: { ref: 'develop' }, head: { ref: 'feat/z', sha: sommet }, created_at: '2026-11-29T10:00:00Z' },
+    22: { number: 22, title: 'feat(demo): z', body: '', base: { ref: 'develop' }, head: { ref: 'feat/z', sha: sommet }, created_at: '2026-11-10T10:00:00Z' },
+  });
+  try {
+    const chemin = projetCircleci();
+    const apres = await checkCircleci(d, chemin, api, { PR_NUMERO: '21', CIRCLE_SHA1: sommet });
+    assert.equal(apres.status, 0, apres.stdout + apres.stderr);
+    assert.match(apres.stdout, /régime 8/);
+    const avant = await checkCircleci(d, chemin, api, { PR_NUMERO: '22', CIRCLE_SHA1: sommet });
+    assert.equal(avant.status, 1, avant.stdout + avant.stderr);
+  } finally {
+    await api.fermer();
+  }
+});
+
+test('sous CircleCI : PR_NUMERO absent ou mal formé sort en 2, une PR illisible dans l’API en 3, jamais un vert', async () => {
+  const d = depotJouet();
+  const api = await fausseApi({});
+  try {
+    const chemin = projetCircleci();
+    for (const n of [null, '', 'null', '0']) {
+      const r = await checkCircleci(d, chemin, api, { PR_NUMERO: n });
+      assert.equal(r.status, 2, `${n} : ${r.stdout}${r.stderr}`);
+      assert.match(r.stderr, /PR_NUMERO absent ou mal formé/);
+    }
+    const illisible = await checkCircleci(d, chemin, api, { PR_NUMERO: '99' });
+    assert.equal(illisible.status, 3, illisible.stdout + illisible.stderr);
+    assert.match(illisible.stderr, /la PR #99 ne se lit pas dans l'API GitHub : API GitHub pulls\/99 : 404/);
+    const sansJeton = await checkCircleci(d, chemin, api, { PR_NUMERO: '99', GITHUB_TOKEN_LECTURE: '' });
+    assert.equal(sansJeton.status, 3);
+    assert.match(sansJeton.stderr, /GITHUB_TOKEN_LECTURE absent/);
+    assert.doesNotMatch(illisible.stdout + sansJeton.stdout, CONFORME);
+  } finally {
+    await api.fermer();
+  }
 });
