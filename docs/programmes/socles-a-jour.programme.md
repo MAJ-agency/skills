@@ -27,7 +27,7 @@ Les deux en parallèle (P-1).
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
 | 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #201, `2240dea`, 8.12.0) ; ticket 2 (fiche Anchorpost, A-30) lancé (session_012xRpgZrU25LhwEaAne8QwC) |
-| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 livré (PR #198, 9.0.0), renvoyé sur CodeQL rouge ; ticket 2 après lui |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 précisé ; ticket 3 (relance ou renvoi du capitaine, A-32) attend le sort de #182 |
 
 ## Decisions-so-far
 
@@ -50,7 +50,8 @@ Décisions de l'architecte :
 
 ## Fog
 
-- La PR #182 (`feat(fusionner): relance CircleCI des jobs rouges…`, 8.11.0, hors programme, ouverte, sans label) relance les jobs CircleCI rouges, quand A-15 et le ticket CI 2 renvoient sans relance : à confronter avant de lancer le ticket CI 2.
+- _(tranché, A-32)_ La PR #182 (hors programme, ouverte, sans label, 9.1.0) relance les workflows CircleCI rouges avec un jeton `CIRCLECI_TOKEN` ; le ticket CI 3 attend qu'elle soit fusionnée ou fermée.
+- Le job `mutation` sous CircleCI ne signale plus une baisse de score (A-33) tant qu'aucun jeton CircleCI n'est posé.
 
 - La CI du dépôt `skills` (GitHub Actions) a encore tourné le 2026-11-28 (PR #195 : bancs, CodeQL verts) : elle ne bloque pas ce programme ; à surveiller.
 - `test-db` d'atalian est vert en 22 s sur sa PR #8 : a-t-il vraiment tourné ? (relevé CircleCI, non vérifié).
@@ -63,7 +64,7 @@ Décisions de l'architecte :
 | architecte | — | session_012xRpgY28PcJUfmR4Lg2MKV | opus | — | — |
 | capitaine `skills` | — | session_012xRpgc1dF6PZQaSjQQPG1D | sonnet | — | — |
 | ticket versions 1 (archivée) | versions 1 | session_012xRpgbq6U7azcPyQAjR5ua | sonnet | 355 k | 11,41 |
-| ticket CI 1 | CI 1 | session_012xRpgc7ZB8xjAPmnnV1N2s | opus | — | — |
+| ticket CI 1 (archivée) | CI 1 | session_012xRpgc7ZB8xjAPmnnV1N2s | opus | 533 k | 35,51 |
 | ticket versions 2 | versions 2 | session_012xRpgZrU25LhwEaAne8QwC | sonnet | — | — |
 
 ## Passation
@@ -86,3 +87,4 @@ Décisions de l'architecte :
 - 2026-11-29 13 h 52 UTC — #200 (versions 2) renvoyée par le capitaine pour conflit avec `main` (#199, hors programme, 8.11.0) ; la session n'a été prévenue qu'à 14 h 25, au relevé de l'architecte.
 - 2026-11-29 14 h 10 UTC — Ticket versions 1 livré : PR #201 (8.12.0) ; preuve sur un dépôt jouet posé par les skills, Node 26.13.1 et pnpm 12.23.0, `pnpm check` vert, gate de couverture qui mord, 1656 bancs ; limites : `expo install --check` et expo-doctor hors ligne, étapes GitHub sautées. Constats : pnpm 12 ne lit plus `.npmrc` (réglages dans `pnpm-workspace.yaml`), Node 26 sans corepack (`npm install --global pnpm@12`), `pnpm doctor` devenu une commande de pnpm (`pnpm run doctor`). Fusionnée (`2240dea`), arbre identique au sommet ordonné `1ecaa10` ; session archivée.
 - 2026-11-29 14 h 30 UTC — Alerte CodeQL de #198 lue par le produit : `js/command-line-injection`, critique, `pr-titre.mjs` l. 87 (valeurs de l'API GitHub passées en arguments). Corrigée par la session (tête, sommet et base pris dans git et l'environnement CircleCI, contrôlés contre l'API) : CodeQL vert au sommet `ab56e86` ; `main` fusionnée, `cimg/node:26.13.1` épinglée et `installer` par `sudo npm install --global pnpm@12`, vérifiés sous Docker (A-17).
+- 2026-11-29 15 h 3x UTC — #198 fusionnée (`fa5319c`, 9.0.0), arbre identique au sommet ordonné `3a48551` ; session CI 1 archivée. #200 réordonnée à `3d8ff7f` (9.0.1). Ticket CI 2 précisé par un sous-agent ; le recoupement avec la PR #182 est tranché (A-32) : le volet capitaine devient le ticket 3 ; A-33 (mutation sans mesure précédente).

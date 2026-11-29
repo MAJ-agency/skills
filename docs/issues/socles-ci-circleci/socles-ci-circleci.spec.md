@@ -51,6 +51,9 @@ Relevé du 2026-11-29 (lecture seule) sur `atalian-offer-generator` develop (`f2
 - A-28 — Modèle du ticket 1 : `atalian-offer-generator` ne s'attache pas à la session du ticket ; elle travaille sur la PR `anchorpost#434`, les faits 1 à 3 et le relevé abrégé de l'architecte ; ce qui reste non éprouvé se note dans la PR. Raison : A-20, l'accès refusé ne se contourne pas.
 - A-29 — Aucun ruleset de checks sur `sujet/*` : un ruleset « Require status checks to pass » s'applique aussi aux pushes directs, et refuserait les commits neufs que le capitaine pousse sur `sujet/<nom>` sans PR (`sujet.sh` : fusion d'une sous-PR, mise à jour avec develop). Les sous-PR vers un sujet restent jugées par le capitaine sur leurs statuts ; la livraison du sujet vers `develop` passe les checks de `develop`. Remplace la part `sujet/*` de A-27 et des règles 5 et 7. Raison : le choix prudent de la session du ticket 1, retenu par l'architecte.
 
+- A-32 — (2026-11-29) A-15 amendée : sous CircleCI, avec un jeton `CIRCLECI_TOKEN` dans l'environnement du capitaine, une PR rouge est relancée une fois (la PR #182, hors programme, le fait) ; sans jeton, ou rouge après la relance, elle est renvoyée avec le contrôle nommé, jamais laissée rouge dans la file. Le volet « capitaine » sort du ticket 2 et devient le ticket 3, qui attend le sort de #182. Raison : #182 recoupe la même fonction (`traiter_rouges`) ; la relance évite un renvoi sur un rouge passager quand le jeton existe, le renvoi garde la file vivante sans lui.
+- A-33 — (2026-11-29) Sous CircleCI, le job `mutation` ne relit pas la mesure précédente (il faudrait un jeton CircleCI) : sa synthèse dit « aucune mesure précédente ». Le signalement d'une baisse de score promis par l'ADR `score-de-mutation` est perdu jusqu'à ce qu'un jeton soit posé ; noté au brouillard de la carte. Raison : même cause que A-32, et le score reste mesuré à chaque push de develop.
+
 ## Hors périmètre
 
 - La CI du dépôt `skills` (fait 6).
