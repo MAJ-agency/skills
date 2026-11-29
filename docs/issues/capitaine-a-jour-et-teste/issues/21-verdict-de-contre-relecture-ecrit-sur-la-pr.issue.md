@@ -8,7 +8,7 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/architecte/references/lancement.md`, `skills/chaine/architecte/SKILL.md`, `scripts/depot.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (Journal du 2026-11-19, 09 h 35 et 15 h 20 UTC ; décision `A-48`). Demandé par le produit le 2026-11-19.
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (Journal du 2026-11-19, 09 h 35 et 15 h 20 UTC ; décision `A-48`). Demandé par le produit le 2026-11-19.
 
 ## Le besoin
 

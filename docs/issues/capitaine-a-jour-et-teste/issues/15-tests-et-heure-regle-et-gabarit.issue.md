@@ -8,7 +8,7 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/monorepo/socle-monorepo/references/racine/.claude/rules/tests.md`, `skills/monorepo/socle-tests/references/gabarits/exemple.jour-metier.spec.ts`, `skills/monorepo/socle-tests/SKILL.md`, `skills/monorepo/socle-tests/references/CONTENU.md`, `scripts/tests-et-heure.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 15 (point C15, décision `A-27` ; `A-33` pour l'interdit des termes d'Iroki ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), point 15. Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 15 (point C15, décision `A-27` ; `A-33` pour l'interdit des termes d'Iroki ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), point 15. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 

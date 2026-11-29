@@ -350,7 +350,8 @@ export function contexteEnTokens(texte) {
 /**
  * Plafonds de `## Coût` : une ligne dont le rôle est jugé (`fille`, `conducteur` ; pas `architecte`, P-25) qui
  * atteint son plafond de contexte (l'égalité compte) exige une ligne dans `## Dépassements` pour la même
- * session. Le coût ne se juge pas : la colonne « Coût $ » n'est pas lue ici.
+ * session : la clé est le libellé de la colonne « Session » (« fille 3 du 2026-11-29 »), une égalité de cellules,
+ * jamais un identifiant de session. Le coût ne se juge pas : la colonne « Coût $ » n'est pas lue ici.
  * Tout autre rôle n'est pas jugé (`capitaine`, `relecture` : une session de relecture d'une PR) ; une cellule « Contexte max » vide, `—`, `à relever` ou au gabarit
  * non plus ; toute autre forme illisible sur un rôle jugé est une erreur de la carte.
  */
@@ -379,7 +380,7 @@ function plafondsDeLaCarte({ nom, lignes, corps, plafonds }) {
     if (mesures.length === 0 || (session && couvertes.has(session))) continue;
     erreurs.push({
       ligne,
-      message: `carte ${nom} : \`## Coût\`, session ${session || '(sans identifiant)'} (${role}) : ${mesures.join(' ; ')}, sans ligne dans \`## Dépassements\` pour cette session (le plafond se signale au produit, sa décision s'y écrit)`,
+      message: `carte ${nom} : \`## Coût\`, session « ${session || '(sans libellé)'} » (${role}) : ${mesures.join(' ; ')}, sans ligne dans \`## Dépassements\` sous ce libellé (le plafond se signale au produit, sa décision s'y écrit)`,
     });
   }
   return erreurs;
@@ -716,8 +717,8 @@ const phaseValide = (v) => /^(1-grilling|2-decoupage|3-specs-en-fusion|4-vague-[
  * Contrôle de la fiche d'une carte de chantier (`*.map.md` portant une ligne `Sujet:`). Une carte
  * sans ligne `Sujet:` n'est pas une carte de chantier : ignorée (`carte: false`). Une carte peut couvrir
  * plusieurs sujets (`Sujet: sujet/a, sujet/b`) ; un ticket n'en nomme qu'un.
- * La fiche nomme `Responsable:` (une personne, jamais un identifiant de session) et `Conducteur:` (la
- * session qui mène le chantier) ; `Architecte:` (la session du programme) est facultative.
+ * La fiche nomme `Responsable:` (une personne, jamais un identifiant de session) et `Conducteur:` (le
+ * rôle qui mène le chantier, par son libellé) ; `Architecte:` (l'architecte du programme, par son libellé) est facultative.
  * `ficheGelee` : carte d'avant ces deux lignes, gelée dans la clé `fiches` de la dette ; pour elle
  * l'ancienne règle vaut seule, `Architecte:` non vide, et ses dépassements ne sont pas jugés.
  * `plafonds` : ceux du contrat (`lirePlafonds`) ; null, aucun plafond contrôlé.
@@ -752,7 +753,7 @@ export function controlerCarte({ nom, texte, ficheGelee = false, plafonds = null
       erreurs.push({ ligne: responsable.ligne, message: `carte ${nom} : \`Responsable:\` « ${responsable.valeur} » : un identifiant de session ; attendu une personne` });
     const conducteur = chercher(lignes, CONDUCTEUR);
     if (!conducteur || conducteur.valeur === '')
-      erreurs.push({ ligne: conducteur?.ligne ?? 1, message: `carte ${nom} : \`Conducteur:\` absent ou vide (la session qui mène le chantier)` });
+      erreurs.push({ ligne: conducteur?.ligne ?? 1, message: `carte ${nom} : \`Conducteur:\` absent ou vide (le rôle qui mène le chantier, par son libellé)` });
   }
   const m = phase && /^(?:4-vague-([1-9]\d*)|5-livraison|6-nettoyage|fini)/.exec(phase.valeur);
   if (m && !corps.has('Coût')) erreurs.push({ ligne: phase.ligne, message: `carte ${nom} : section \`## Coût\` absente (obligatoire dès 4-vague-1)` });

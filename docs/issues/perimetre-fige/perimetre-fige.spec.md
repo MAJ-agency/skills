@@ -1,6 +1,6 @@
 # PR de documentation à périmètre figé
 
-Programme : [`../../programmes/perimetre-fige.programme.md`](../../programmes/perimetre-fige.programme.md). État : validée par le produit le 2026-11-27 (`P-2`, `P-3`).
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique. État : validée par le produit le 2026-11-27 (`P-2`, `P-3`).
 
 ## Le problème
 

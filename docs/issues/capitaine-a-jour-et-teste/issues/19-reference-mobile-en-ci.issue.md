@@ -8,7 +8,7 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/mobile/socle-mobile-expo/references/mobile/docs/MOBILE_CI.md`, `skills/mobile/socle-mobile-expo/references/tickets/15-parcours-sur-appareil.issue.md`, `skills/mobile/socle-mobile-expo/references/CONTENU.md`, `scripts/mobile-en-ci.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 19 (points E20 et E21, décision `A-33` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), points 20 et 21. Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 19 (points E20 et E21, décision `A-33` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), points 20 et 21. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 

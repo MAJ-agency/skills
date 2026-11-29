@@ -8,7 +8,7 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/architecte/SKILL.md`, `skills/chaine/architecte/references/lancement.md`, `skills/chaine/chantier/SKILL.md`, `skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md`, `scripts/depot.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 5 (décisions `A-11` à `A-13`, défauts 4, 5 et 6) ; [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), `A-30` (D19, « jamais d'amend » dans les consignes des sessions ; la garde qui refuse `--amend` est au ticket 18). Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` au lancement (`4a45634` en 7.15.0, **738 tests**, quand ce ticket a été écrit). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 5 (décisions `A-11` à `A-13`, défauts 4, 5 et 6) ; [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), `A-30` (D19, « jamais d'amend » dans les consignes des sessions ; la garde qui refuse `--amend` est au ticket 18). Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` au lancement (`4a45634` en 7.15.0, **738 tests**, quand ce ticket a été écrit). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 

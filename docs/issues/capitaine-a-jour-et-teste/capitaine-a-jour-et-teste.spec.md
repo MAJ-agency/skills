@@ -1,6 +1,6 @@
 # Capitaine à jour et testé — spec du chantier 1
 
-Programme : [`../../programmes/capitaine-a-jour-et-teste.programme.md`](../../programmes/capitaine-a-jour-et-teste.programme.md). Décisions du produit : `P-1`, `P-2`, `P-4` et `P-6` (2026-11-18 ; `P-3` remplacée par `P-6`). État : **validée par le produit le 2026-11-18** (`P-4`) ; un ticket par lot ci-dessous, le lot 1 en premier, lancés par l'architecte (`A-17`).
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique. Décisions du produit : `P-1`, `P-2`, `P-4` et `P-6` (2026-11-18 ; `P-3` remplacée par `P-6`). État : **validée par le produit le 2026-11-18** (`P-4`) ; un ticket par lot ci-dessous, le lot 1 en premier, lancés par l'architecte (`A-17`).
 
 ## Le problème
 

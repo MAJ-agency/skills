@@ -8,7 +8,7 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/sujet/scripts/sujet.sh`, `skills/chaine/sujet/scripts/sujet-refs.test.mjs`, `skills/chaine/fusionner/scripts/sujet-fusionner.test.mjs`, `skills/chaine/sujet/SKILL.md`, `skills/chaine/sujet/references/CONTENU.md`, `scripts/depot.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 11 (points A6 pour sa part documentaire, B7, B8 ; décision `A-23` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), points 6, 7 et 8. Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**), puis les tickets 1, 8, 9 et 7 fusionnés. Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 11 (points A6 pour sa part documentaire, B7, B8 ; décision `A-23` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), points 6, 7 et 8. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests**), puis les tickets 1, 8, 9 et 7 fusionnés. Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 

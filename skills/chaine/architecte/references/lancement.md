@@ -36,7 +36,7 @@ Ce que le conducteur fait de ce prompt est écrit dans `chantier/SKILL.md` ; le 
 - la phrase d'ouverture porte l'argument du skill (`chantier/SKILL.md` § 0, point 1) : le nom du sujet, sans `sujet/`, le même que la ligne « Sujet : » du prompt ; au premier lancement, ce nom ne trouve encore rien sur `origin` (ni branche `sujet/<nom>` ni carte) : le conducteur passe au cadrage (§ 0, point 3), avec la spec et les lignes du prompt ; relancé sur ce nom, un conducteur de suite reprend à la phase écrite dans la carte ;
 - l'architecte nommé lui fait reconnaître qu'il est **dans un programme** : il commence au découpage, sans grilling, et ne parle jamais au produit (« Où commence ce skill, à qui parle cette session ») ;
 - une vague donnée dans le prompt vaut **validée** ; ce qui manque encore (le responsable, une échéance) revient à l'architecte en **un seul** `send_message` (§ 1). Le responsable et l'échéance du chantier, quand la carte du programme les a, s'écrivent donc dans la ligne de situation ;
-- une carte de chantier déjà ouverte par l'architecte reçoit du conducteur sa ligne `Conducteur:` (§ 1, « Fiche »).
+- une carte de chantier déjà ouverte par l'architecte reçoit du conducteur sa ligne `Conducteur:`, par son libellé (§ 1, « Fiche »).
 
 ## Le capitaine d'un dépôt
 
@@ -65,7 +65,7 @@ Les interdits d'une procédure donnée dans un prompt s'écrivent comme des **ge
 
 ## Le Relecteur d'un dépôt
 
-Le Relecteur aiguille la relecture indépendante des PR du régime 8 (skill `relecteur`). Un par dépôt : l'architecte le lance en même temps que le capitaine, l'inscrit sur la ligne `Relecteurs:` de la carte, et n'en lance pas un second tant que `get_session` dit vivante la session que cette ligne nomme ; remplacer un Relecteur : « Archiver un Relecteur » d'abord. Il n'a rien à faire tant qu'aucune PR n'est en régime 8 : sa veille tourne, et ne le réveille pas.
+Le Relecteur aiguille la relecture indépendante des PR du régime 8 (skill `relecteur`). Un par dépôt : l'architecte le lance en même temps que le capitaine, l'inscrit sur la ligne `Relecteurs:` de la carte, par son libellé, et n'en lance pas un second tant que `list_sessions` rend une session vivante dont `tags` contient `role:relecteur`, au titre de ce dépôt ; remplacer un Relecteur : « Archiver un Relecteur » d'abord. Il n'a rien à faire tant qu'aucune PR n'est en régime 8 : sa veille tourne, et ne le réveille pas.
 
 `create_session` : `title` « `<Projet> — Relecteur` » ; `tags` `["role:relecteur"]` ; `source_url` le dépôt ; `model` Sonnet, sauf tant que le produit impose un modèle à toutes les sessions (jusqu'au 2026-11-23) : alors ce modèle ; `effort` `"medium"` ; `permission_mode` `"auto"`.
 
@@ -77,7 +77,7 @@ Version : juste après la ligne « Outils : », avant tout autre geste, hors l'i
 <les deux lignes des consignes du produit, telles quelles, puis la ligne « Commits : »>
 ```
 
-La procédure du Relecteur est celle du skill `relecteur` : ce prompt ne la recopie pas. Un dépôt sans la chaîne n'a pas de Relecteur. Sans programme, le conducteur le lance de même, au lancement de son chantier, s'il n'y en a pas pour le dépôt, et sa carte le nomme sur sa ligne `Relecteur:` ; la ligne « Architecte : » porte alors l'identifiant du conducteur. Sans programme, le conducteur ne peut pas archiver : pour remplacer ou arrêter un Relecteur il écrit au produit « Relecteur <id> à archiver : <raison> », et n'en lance pas de neuf avant que `get_session` le dise archivé.
+La procédure du Relecteur est celle du skill `relecteur` : ce prompt ne la recopie pas. Un dépôt sans la chaîne n'a pas de Relecteur. Sans programme, le conducteur le lance de même, au lancement de son chantier, s'il n'y en a pas pour le dépôt, et sa carte le nomme sur sa ligne `Relecteur:`, par son libellé ; la ligne « Architecte : » porte alors l'identifiant du conducteur. Sans programme, le conducteur ne peut pas archiver : pour remplacer ou arrêter un Relecteur il écrit au produit « Relecteur <id> à archiver : <raison> », et n'en lance pas de neuf avant que `get_session` le dise archivé.
 
 ## La session d'un ticket hors chantier
 
@@ -116,12 +116,12 @@ Un capitaine d'un dépôt sans la chaîne, dont la procédure est dans le prompt
 
 ## Après le lancement
 
-- La session dans la carte du programme (ligne du chantier, `Capitaines:` ou `Relecteurs:`), une ligne au journal, commit et push.
+- La session dans la carte du programme, par son libellé (ligne du chantier, `Capitaines:` ou `Relecteurs:`), une ligne au journal, commit et push.
 - `send_later` à 20 minutes, puis `get_session` : `blocked` ou `failed` se lit par `list_events` (`kinds: ["assistant"]`) — un skill absent s'y voit même quand son `send_message` n'est pas arrivé.
-- Puis la session entre dans le contrôle de vie (`SKILL.md` § 5) tant que la carte la nomme en vie. Un premier message « send_message absent » se lit au relevé de 20 minutes (`list_events`) : l'architecte relance la session une fois, puis le dit au produit.
+- Puis la session entre dans le contrôle de vie (`SKILL.md` § 5) tant que `list_sessions` la rend en vie sous ses étiquettes. Un premier message « send_message absent » se lit au relevé de 20 minutes (`list_events`) : l'architecte relance la session une fois, puis le dit au produit.
 - `permission_mode` : une session lancée ne peut pas avoir un mode plus permissif que celle qui la lance, donc le produit ouvre l'architecte en mode « Auto ». Une session créée par `create_session` n'a qu'un dépôt ; un architecte de programme à plusieurs dépôts n'a pas, lui, le `.claude/settings.json` d'un dépôt (ni hook ni outil autorisé d'office) : il reste en « Auto » et fait écrire dans chaque autre dépôt par une session lancée sur lui (`SKILL.md` § 1). Si `create_session` refuse ce mode, l'architecte le dit au produit et ne relance pas dans un autre mode.
 - Le premier message de la session dit la version qu'elle suit (ligne « Version : ») ; s'il ne la dit pas, ou s'il dit suivre une version plus ancienne que celle du marketplace sans en avoir lu les fichiers, l'architecte le note au journal et lui répond de jouer sa ligne « Version : ».
 - Un skill absent : la ligne au journal, le produit prévenu, rien de contourné (`SKILL.md` § 5).
 - **Archiver un capitaine** du skill `fusionner`, quand plus aucun ordre n'est attendu avant plusieurs heures : d'abord sa garde, `delete_trigger` sur le `trigger_id` que le capitaine a noté, ou, s'il ne le donne plus, `list_triggers` et `delete_trigger` sur « Garde de la veille du capitaine » dont `persistent_session_id` est la session de ce capitaine, jamais sur le seul nom, que porte la garde de chaque capitaine du compte (une garde qui sonne réveille une session archivée ; aucune sous ce nom, ou `delete_trigger` qui la dit introuvable : le capitaine l'a déjà supprimée, rien de plus) ; puis `archive_session`.
-- **Archiver un Relecteur**, pour le remplacer ou parce qu'il s'est arrêté (« Relecteur arrêté : <cause> ») : relever son coût (une ligne dans `## Coût` de la carte du programme), supprimer ses réveils (`list_triggers`, les entrées dont `persistent_session_id` est cette session, `delete_trigger` ; aucune : rien de plus), puis `archive_session`, et lire `get_session` qui le dit archivé ; ensuite, s'il est remplacé, lancer le neuf et changer la ligne `Relecteurs:` (`Relecteur:` dans la carte d'un chantier sans programme), jamais l'inverse ; sans question au produit (`A-232`), par `archive_session` seul (skill `relecteur`, « L'arrêter »).
+- **Archiver un Relecteur**, pour le remplacer ou parce qu'il s'est arrêté (« Relecteur arrêté : <cause> ») : relever son coût (une ligne dans `## Coût` de la carte du programme), supprimer ses réveils (`list_triggers`, les entrées dont `persistent_session_id` est cette session, `delete_trigger` ; aucune : rien de plus), puis `archive_session`, et lire `get_session` qui le dit archivé ; ensuite, s'il est remplacé, lancer le neuf et changer la ligne `Relecteurs:` (`Relecteur:` dans la carte d'un chantier sans programme) au libellé du neuf, jamais l'inverse ; sans question au produit (`A-232`), par `archive_session` seul (skill `relecteur`, « L'arrêter »).
 - Ensuite, un message à cette session ne fait que **nommer le travail** (une spec validée) ; il n'ajoute ni ne change jamais une règle, et n'ordonne jamais une fusion : `à-fusionner` seul.

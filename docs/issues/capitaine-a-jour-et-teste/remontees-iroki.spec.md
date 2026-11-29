@@ -1,6 +1,6 @@
 # Remontées d'Iroki — spec du chantier 2
 
-Programme : [`../../programmes/capitaine-a-jour-et-teste.programme.md`](../../programmes/capitaine-a-jour-et-teste.programme.md). Source : [`sources/2026-11-18-remontees-iroki.md`](sources/2026-11-18-remontees-iroki.md), 21 points envoyés par le conducteur d'Iroki et transmis par le produit le 2026-11-18. État : **validée par le produit le 2026-11-18** (`P-5`). Les tickets se numérotent à la suite des lots 1 à 7 du chantier 1 ([`capitaine-a-jour-et-teste.spec.md`](capitaine-a-jour-et-teste.spec.md)).
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique. Source : [`sources/2026-11-18-remontees-iroki.md`](sources/2026-11-18-remontees-iroki.md), 21 points envoyés par le conducteur d'Iroki et transmis par le produit le 2026-11-18. État : **validée par le produit le 2026-11-18** (`P-5`). Les tickets se numérotent à la suite des lots 1 à 7 du chantier 1 ([`capitaine-a-jour-et-teste.spec.md`](capitaine-a-jour-et-teste.spec.md)).
 
 ## Le problème
 

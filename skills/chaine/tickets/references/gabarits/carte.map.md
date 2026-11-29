@@ -7,16 +7,16 @@ Sujet: sujet/{{nom}}
 ## Fiche
 
 Phase: 1-grilling
-Responsable: {{la personne qui répond du chantier — un nom, jamais un session_id}}
-Architecte: {{session_id de l'architecte du programme — ou retirer la ligne si le chantier n'a pas de programme}}
-Conducteur: {{session_id de la session qui mène le chantier}}
+Responsable: {{la personne qui répond du chantier — un nom de personne, jamais l'identifiant d'une session}}
+Architecte: {{« architecte <programme> du <date> » — ou retirer la ligne si le chantier n'a pas de programme ; jamais un identifiant de session}}
+Conducteur: {{« conducteur <chantier> du <date> », jamais un identifiant de session}}
 Objectif: {{une phrase}}
 Échéance: {{date ou aucune}}
 Grilling: {{complet | court | aucun}}
 Filles par vague: {{n}}
 Migrations: {{horodatages réservés, séparés par des virgules (AAAAMMJJHHMM, AAAAMMJJHHMM ; AAAAMMJJHHMMSS pour des migrations Prisma) — ou « — » ; ligne lue par check:tickets, jamais deux cartes ouvertes sur le même horodatage}}
-Capitaine: {{session_id ou « absent »}}
-Relecteur: {{session_id du Relecteur du dépôt (régime 8), ou « absent »}}
+Capitaine: {{« capitaine <dépôt> du <date> », ou « absent »}}
+Relecteur: {{« Relecteur <dépôt> du <date> » (régime 8), ou « absent »}}
 Gel:
 
 ## Decisions-so-far
@@ -34,7 +34,7 @@ Gel:
 
 ## Coût
 
-<!-- Rôles : fille, conducteur, architecte, capitaine, relecture (une session de relecture d'une PR). Le gate `tickets` ne juge au plafond que fille et conducteur. -->
+<!-- Rôles : fille, conducteur, architecte, capitaine, relecture (une session de relecture d'une PR). Le gate `tickets` ne juge au plafond que fille et conducteur. La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> » (« fille 3 du 2026-11-29 », « conducteur demo du 2026-11-29 »), jamais son identifiant ; on la retrouve par `list_sessions` et ses étiquettes. C'est aussi la clé de la section des dépassements. -->
 
 | Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
 | ---- | ------ | ------- | ------ | ------------ | ------ |

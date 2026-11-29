@@ -136,7 +136,7 @@ const FICHE_CARTE = (lignes) => `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPh
 
 test('dette des fiches : gelée une fois, jamais agrandie, élaguée quand la carte nomme son responsable et son conducteur', () => {
   const ancienne = 'docs/features/socle/all/SPEC_ALL_SOC-1-socle.map.md';
-  const d = depotJouet({ fichiers: { ...DETTE, [ancienne]: FICHE_CARTE('Architecte: session_x\nConducteur: session_z\n') } });
+  const d = depotJouet({ fichiers: { ...DETTE, [ancienne]: FICHE_CARTE('Architecte: architecte demo du 2026-11-29\nConducteur: conducteur socle du 2026-11-28\n') } });
   const lireDette = () => JSON.parse(readFileSync(join(d.travail, 'scripts/verify/tickets-dette.json'), 'utf8'));
   const avant = lancer(d);
   assert.equal(avant.status, 1);
@@ -155,15 +155,15 @@ test('dette des fiches : gelée une fois, jamais agrandie, élaguée quand la ca
   assert.match(lancer(d).stderr, /`Architecte:` absent ou vide/);
   // Une carte nouvelle n'entre jamais dans la dette.
   const nouvelle = 'docs/features/socle/all/SPEC_ALL_SOC-2-autre.map.md';
-  writeFileSync(join(d.travail, ancienne), FICHE_CARTE('Architecte: session_x\n'));
-  writeFileSync(join(d.travail, nouvelle), FICHE_CARTE('Architecte: session_x\n'));
+  writeFileSync(join(d.travail, ancienne), FICHE_CARTE('Architecte: architecte demo du 2026-11-29\n'));
+  writeFileSync(join(d.travail, nouvelle), FICHE_CARTE('Architecte: architecte demo du 2026-11-29\n'));
   d.git('add', '-A');
   const r2 = lancer(d);
   assert.equal(r2.status, 1);
   assert.match(r2.stderr, /SPEC_ALL_SOC-2-autre\.map\.md:1 : carte SPEC_ALL_SOC-2-autre\.map\.md : `Responsable:` absent ou vide/);
   assert.doesNotMatch(r2.stderr, /SPEC_ALL_SOC-1-socle\.map\.md/);
-  writeFileSync(join(d.travail, nouvelle), FICHE_CARTE('Responsable: Camille Martin\nConducteur: session_y\n'));
-  writeFileSync(join(d.travail, ancienne), FICHE_CARTE('Responsable: Camille Martin\nConducteur: session_z\n'));
+  writeFileSync(join(d.travail, nouvelle), FICHE_CARTE('Responsable: Camille Martin\nConducteur: conducteur socle du 2026-11-29\n'));
+  writeFileSync(join(d.travail, ancienne), FICHE_CARTE('Responsable: Camille Martin\nConducteur: conducteur socle du 2026-11-28\n'));
   const r3 = lancer(d);
   assert.equal(r3.status, 0, r3.stderr);
   assert.match(r3.stdout, /1 entrée\(s\) éteinte\(s\)/);
@@ -188,12 +188,12 @@ test('scripts/docs/identifiants.mjs absent : sortie 2, la grammaire du socle nom
 test('gate complet : une fille au-delà du plafond sans dépassement écrit est refusée, la carte et la session nommées', () => {
   const carte = 'docs/features/socle/all/SPEC_ALL_SOC-1-socle.map.md';
   const cout = (suite = '') =>
-    `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: 4-vague-1\nResponsable: Camille Martin\nConducteur: session_z\n\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| --- | --- | --- | --- | --- | --- |\n| fille | SPEC_ALL_SOC-1.01 | session_f | sonnet | 410 k | 25,00 |\n${suite}`;
+    `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: 4-vague-1\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-28\n\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| --- | --- | --- | --- | --- | --- |\n| fille | SPEC_ALL_SOC-1.01 | fille 3 du 2026-11-29 | sonnet | 410 k | 25,00 |\n${suite}`;
   const d = depotJouet({ fichiers: { ...DETTE, '.claude/chaine.json': '{}\n', [carte]: cout() } });
   const r = lancer(d);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /SPEC_ALL_SOC-1-socle\.map\.md:\d+ : carte SPEC_ALL_SOC-1-socle\.map\.md : `## Coût`, session session_f \(fille\) : contexte 410000 tokens ≥ plafond 400000/);
-  writeFileSync(join(d.travail, carte), cout('\n## Dépassements\n\n| Session | Ticket | Mesure | Décision du produit | Date |\n| --- | --- | --- | --- | --- |\n| session_f | SPEC_ALL_SOC-1.01 | 410 k | accepté | 2026-11-13 |\n'));
+  assert.match(r.stderr, /SPEC_ALL_SOC-1-socle\.map\.md:\d+ : carte SPEC_ALL_SOC-1-socle\.map\.md : `## Coût`, session « fille 3 du 2026-11-29 » \(fille\) : contexte 410000 tokens ≥ plafond 400000/);
+  writeFileSync(join(d.travail, carte), cout('\n## Dépassements\n\n| Session | Ticket | Mesure | Décision du produit | Date |\n| --- | --- | --- | --- | --- |\n| fille 3 du 2026-11-29 | SPEC_ALL_SOC-1.01 | 410 k | accepté | 2026-11-13 |\n'));
   d.git('add', '-A');
   const ok = lancer(d);
   assert.equal(ok.status, 0, ok.stderr);
@@ -214,7 +214,7 @@ test('gate complet : `Sensibles:` ou `Relecture:` mal formée est refusée avec 
   const corps = (enTete) => `# x\n\nStatus: needs-triage\nType: task\n${enTete}`;
   const carte = 'docs/features/socle/all/SPEC_ALL_SOC-1-socle.map.md';
   const finie =
-    '# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: fini\nResponsable: Camille Martin\nConducteur: session_z\n\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| --- | --- | --- | --- | --- | --- |\n| relecture | SPEC_ALL_SOC-1.01 | session_r | sonnet | 900 k | 2,00 |\n';
+    '# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: fini\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-28\n\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| --- | --- | --- | --- | --- | --- |\n| relecture | SPEC_ALL_SOC-1.01 | relecture PR 7 du 2026-11-29 | sonnet | 900 k | 2,00 |\n';
   const ok = depotJouet({ fichiers: { ...DETTE, '.claude/chaine.json': '{}\n', [carte]: finie, [ticket]: corps('Sensibles: scripts/chaine/passer.sh, scripts/agent/** — accord de Camille Martin, 2026-11-18\nRelecture: double\nRègles: —\n') } });
   const r = lancer(ok);
   assert.equal(r.status, 0, r.stderr);

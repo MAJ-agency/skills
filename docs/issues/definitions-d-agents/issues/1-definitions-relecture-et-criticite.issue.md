@@ -7,7 +7,7 @@ Blocked by: —
 Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `agents/axe-de-relecture.md`, `agents/classeur-de-criticite.md`, `.claude-plugin/plugin.json`, `scripts/agents.test.mjs`, `skills/chaine/relecture/SKILL.md`, `skills/chaine/relecture/references/prompt-regles.md`, `skills/chaine/relecture/references/prompt-ticket.md`, `skills/chaine/relecture/references/prompt-documentation.md`, `skills/chaine/relecture/references/prompt-tickets.md`, `skills/chaine/relecture/references/prompt-regles-metier.md`, `skills/chaine/relecture/references/verdict.md`, `skills/chaine/relecture/references/cas-limites.md`, `skills/chaine/relecture/references/CONTENU.md`, `skills/chaine/criticite/SKILL.md`, `skills/chaine/criticite/references/CONTENU.md`, `scripts/depot.test.mjs`, `scripts/relecture.test.mjs`, `CONTEXT.md`, `NOTES-DE-VERSION.md`, `README.md`, `graphify-out/`
 
-Programme : [`../../../programmes/definitions-d-agents.programme.md`](../../../programmes/definitions-d-agents.programme.md). Spec : [`../definitions-d-agents.spec.md`](../definitions-d-agents.spec.md) (faits établis 1 à 6, décisions `A-1` à `A-12`). Rédigé sur l'option recommandée de `P-1` (contexte sans `CLAUDE.md`) ; si le produit répond non, `omitClaudeMd: true` sort des deux définitions et du banc, et `A-11` se rediscute ; le reste du ticket tient.
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique. Spec : [`../definitions-d-agents.spec.md`](../definitions-d-agents.spec.md) (faits établis 1 à 6, décisions `A-1` à `A-12`). Rédigé sur l'option recommandée de `P-1` (contexte sans `CLAUDE.md`) ; si le produit répond non, `omitClaudeMd: true` sort des deux définitions et du banc, et `A-11` se rediscute ; le reste du ticket tient.
 
 ## Le besoin
 
