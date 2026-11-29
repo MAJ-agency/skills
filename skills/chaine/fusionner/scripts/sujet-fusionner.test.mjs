@@ -1732,3 +1732,16 @@ test("ascendance documentaire : annoncée au premier contrôle, puis du code sur
   assert.doesNotMatch(r.stdout, /FUSIONNÉE dans sujet\/lot \(ASCENDANCE/);
   assert.notEqual(shaFusionne(f.d, 80), f.ancien, "le PUT porte le sommet mis à jour");
 });
+
+test("ascendance documentaire : le gate tickets se rejoue sur le squash ; une carte rouge arrivée au moment de la fusion sort en 12, la PR commentée", () => {
+  const f = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" }, { avant: (d) => d.poserGateTickets() });
+  const rouge = f.d.branche("autre", "origin/sujet/lot", { [CARTE_DOC]: "# carte\n\nGATE-ROUGE\n" });
+  f.d.git("switch", "-q", "--detach", "origin/develop");
+  f.d.github({ avantFusion: { branche: "sujet/lot", vers: rouge } });
+  const r = f.d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 12, r.stdout + r.stderr);
+  assert.match(r.stdout, /ASCENDANCE DOCUMENTAIRE : #80 fusionnée dans sujet\/lot \([0-9a-f]+\), mais gate tickets rouge \(sortie 1\) sur le squash : la boucle s'arrête/);
+  const commentaires = horsPassage(f.d).filter((e) => e.route === "issues/80/comments" && e.methode === "POST");
+  assert.ok(commentaires.some((e) => (e.champs?.body ?? "").includes("<!-- gate-squash-documentaire-capitaine -->")), "la PR est commentée");
+  assert.ok(horsPassage(f.d).some((e) => e.methode === "DELETE" && /issues\/80\/labels\//.test(e.route)), "à-fusionner retiré");
+});
