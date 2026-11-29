@@ -31,7 +31,8 @@
 # vingtaine de sujets rafraîchis en tête de chaque lancement, plus de deux heures d'attente pour une livraison prête
 # en tête de file). Une livraison prête attend au plus une mise à jour de sujet. Un sujet actif est mis à jour par sa livraison
 # (passer.sh) ou par `sujet.sh fusionner` quand une sous-PR apporte du develop plus récent.
-# Règle d'ascendance (skill `fusionner`) : une sous-PR en retard sur son sujet (documentation comprise), ou en
+# Règle d'ascendance (skill `fusionner`) : une sous-PR en retard sur son sujet (documentation comprise, hors
+# ascendance documentaire réglée par le projet : squashée sans mise à jour, la ligne FUSIONNÉE le dit), ou en
 # conflit avec lui sur des index générés seuls, n'est pas renvoyée : `sujet.sh fusionner` la met à jour, régénère,
 # pousse et attend la CI du nouveau sommet, puis la squashe ; si cette CI ne finit pas, sortie 8 (MISE À JOUR) :
 # elle repasse au tour suivant. Une sous-PR sans CI, ou « prête (en conflit) » (GitHub ne lance pas la CI d'une PR en
@@ -621,7 +622,10 @@ traiter_sujets() {
         geste="sortie $rc de fusionner"
         [ "$rc" != 7 ] || geste="$geste$(date_du_verrou "$n" "$sortie")"
         case "$rc" in
-          0) echo "[#$n] FUSIONNÉE dans ${etat%%:*}" ;;
+          # Ascendance documentaire (skill fusionner) : la ligne dit ce qui a été sauté.
+          0) if grep -q '^#[0-9]* fusionnée dans .* (ASCENDANCE DOCUMENTAIRE : ' "$sortie"; then
+               echo "[#$n] FUSIONNÉE dans ${etat%% :*} (ASCENDANCE DOCUMENTAIRE : sans mise à jour ni nouvelle CI, le sujet n'apportait que de la documentation)"
+             else echo "[#$n] FUSIONNÉE dans ${etat%%:*}"; fi ;;
           # Checks rouges, conflit avec le sujet, hook : le motif est celui de sujet.sh, jamais un conflit supposé.
           3) bash "$outils/refus.sh" "$n" "$sortie" 3 ;;
           4) bash "$outils/refus.sh" "$n" "$sortie" ;; # corrigeable (titre, revue, base) : renvoyée

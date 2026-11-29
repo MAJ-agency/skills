@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 8.10.7 — 2026-11-28
+## 8.11.1 — 2026-11-29
 
 ### Ce qui change
 
@@ -15,6 +15,21 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 8.11.0 — 2026-11-29
+
+### Ce qui change
+
+- **L'ascendance documentaire, un réglage du projet désactivé par défaut** (cas vécu sur `fedora` le 2026-11-29, qui avait dû interdire les cartes sur le sujet pendant une mise à jour, décision A-65 de son programme) : sous la clé facultative `ascendanceDocumentaire` de `.claude/chaine.json` (`chemins`, `exclus`, `commande`), lue sur `origin/develop` seulement, `sujet.sh fusionner` squashe sans mise à jour ni nouvelle CI une sous-PR dont les checks exigés sont verts sur son sommet, quand son sujet, en retard sans conflit, n'apporte depuis sa base que de la documentation déclarée : fichiers ordinaires sous les `chemins` et hors des `exclus`, acceptés par la `commande`, ni index générés, ni chemins sensibles, ni le contrat ou la liste des index, ni fichiers d'outillage (manifestes, verrou, configuration d'outils), ni touchés par la sous-PR ; la `commande` se joue dans un worktree d'`origin/develop` ; le gate `tickets` du projet est rejoué, vert, sur la combinaison, puis sur le squash. La sortie le dit (`ASCENDANCE DOCUMENTAIRE : …`), comme la ligne `FUSIONNÉE` de la boucle.
+- **Le contrôle 12 sous ce réglage** : arbre du squash = arbre testé + le seul delta documentaire du sujet pris par GitHub, vérifié sha pour sha (l'arbre de `git merge-tree` du sommet et du sujet) puis fichier par fichier (`arbre_documentaire`, `github.sh`) ; sinon sortie 12, `ARBRE DIFFÉRENT`, comme avant.
+- **Tout le reste garde la règle d'ascendance**, le motif dit (`ascendance documentaire écartée (…)`) : réglage ou contrat illisible, delta mêlé de code, conflit d'index, gate rouge ou non joué. Les PR vers develop, les PR de mise à jour d'un sujet et `relancer` ne changent pas ; le réglage vaut aux deux régimes.
+- Les bancs `sujet-fusionner.test.mjs` et `github.test.mjs` tiennent ces comportements.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/` (`/maj-skills:fusionner poser`, avec `sujet poser`) : `github.sh`, `sujet.sh` et `boucle.sh` changent ensemble.
+- Pour l'activer, une PR vers `develop` (chemin sensible `.claude/**`) ajoute à `.claude/chaine.json` : `"ascendanceDocumentaire": { "chemins": ["docs/**/*.map.md"] }`, les seules cartes de chantier. N'y déclarer que ce qu'aucun gate ne lit en combinaison avec le code : la source d'un index généré, ou ce qu'un gate du projet relie au code, reste dehors (skill `fusionner`, « Ascendance documentaire »).
+- Sans rien faire, rien ne change.
 
 ## 8.10.6 — 2026-11-28
 
