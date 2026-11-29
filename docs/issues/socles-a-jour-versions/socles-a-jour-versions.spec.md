@@ -1,0 +1,51 @@
+# Versions des socles
+
+Programme : [`../../programmes/socles-a-jour.programme.md`](../../programmes/socles-a-jour.programme.md), chantier 1. État : écrite le 2026-11-29, en attente de validation par le produit.
+
+## Le problème
+
+Un projet neuf posé par les skills socles part avec des versions vieilles d'une à trois majeures (vitest 2, TypeScript 5.7, pnpm 9, Expo SDK 57, Zod 3…). La première montée qu'un robot propose casse : sur `atalian-offer-generator`, vitest 2 → 4 ne démarrait pas, car vitest 4 attend vite en dépendance optionnelle (peer) et aucun `package.json` ne le déclarait ; seul un vite 5 restait résolu. Le produit y a accordé `vite ^7` en devDependency.
+
+## Faits établis
+
+Relevé du 2026-11-29 sur `main` (plugin 8.10.6), registre npm et nodejs.org : [`releve-2026-11-29.md`](releve-2026-11-29.md) (chaque occurrence en fichier:ligne, les peers de chaque dernière majeure, les tests qui figent des versions). Ce qui pèse sur les choix :
+
+1. vitest est posé en `^2.1.8` en cinq endroits ; vite n'est déclaré nulle part. La dernière est vitest 5.1.2 : vite y est un peer **obligatoire** (`^6.4||^7||^8`), Node `^22.12||^24||>=26`. Le message de `coverage-diff.mjs` installe `@vitest/coverage-v8` sans version, dont le peer est le vitest exact de même numéro.
+2. TypeScript 7.0.2 n'expose plus l'API compilateur classique : `tests-creux.mjs` (`require("typescript")`) casse, typescript-eslint 8 demande `<6.1.0`, `@nestjs/schematics` 12 demande `^6`. La seule majeure acceptée par tous est la 6.
+3. nestjs-zod 5.6.0 n'accepte que `@nestjs/common ^10||^11` : NestJS 12 est bloqué tant qu'il garde ce peer. Il accepte Zod 4.
+4. ESLint 10 : `eslint-plugin-import` 2.32.0 et `eslint-plugin-jsx-a11y` 6.10.2 plafonnent à ESLint 9.
+5. Web et mobile résolvent deux React différents (19.3.x et 19.2.3 exact). Expo SDK 58 attend React 19.3.0 et React Native 0.88.1 ; les versions `latest` de reanimated et worklets dépassent son bundle. NativeWind 5 n'est qu'en rc.
+6. pnpm est figé en 9.15.4 (dernière : 12.23.0) ; Node : `.nvmrc` 24, `engines >=22`, `@types/node ^22`, LTS active 26.13.1. Plusieurs dernières versions demandent Node ≥ 22.12, jusqu'à `^22.22.3||^24.15`.
+7. Aucun test du dépôt ne fige les versions des `package.json` gabarits ; `socle-pose-passe-son-gate.test.mjs` lint les gabarits avec l'ESLint et le TypeScript du dépôt lui-même.
+
+## Ce qui change, vu par le produit
+
+- Un projet neuf posé par les socles part avec la dernière majeure de chaque outil, quand elles fonctionnent ensemble.
+- Une version qui ne peut pas monter reste à la sienne, et la raison est écrite là où elle est posée (et dans la note de version) : on sait pourquoi, et quand la relever.
+- Toute dépendance optionnelle qu'un outil exige pour démarrer est déclarée dans le `package.json` du projet : une montée proposée par un robot ne casse plus pour ça.
+- La preuve : un monorepo neuf, posé par les skills de bout en bout, passe `pnpm check`.
+
+## Règles
+
+1. **Dernière majeure compatible.** Chaque version posée par les sept socles (`socle-monorepo`, `socle-tests`, `socle-nest-hexagonal`, `socle-web-next`, `socle-mobile-expo`, `socle-contrats`, `socle-chaine-de-production`) monte à la dernière majeure stable qui fonctionne avec les autres ; les plages restent en `^` sauf là où l'outil impose une version exacte (bundle Expo).
+2. **Une version qui reste a sa raison.** Écrite en une ligne à côté de la version (commentaire du gabarit, ou ligne du SKILL.md), avec la condition qui la débloquera.
+3. **Peers déclarés.** Toute dépendance optionnelle (peer, `peerDependenciesMeta.optional` compris) qu'un outil posé exige pour fonctionner est déclarée explicitement dans le `package.json` gabarit qui pose l'outil. La règle s'écrit dans les règles posées par `socle-monorepo` (là où vivent les règles de dépendances du projet).
+4. **Prouvé sur un dépôt jouet.** Un monorepo neuf, posé par les skills (racine, api, web, mobile, contrats, tests, chaîne), installé et passé par `pnpm check` vert ; la commande et sa sortie dans la PR.
+5. **Une seule version par outil dans le monorepo** (React, `@types/react`, TypeScript, Zod) : web et mobile alignés sur la version que le bundle Expo impose.
+
+## Décisions de conception
+
+- A-4 — TypeScript monte en 6, pas en 7. Raison : fait 2 ; la 7 casse `tests-creux.mjs` et typescript-eslint. À relever quand typescript-eslint accepte la 7 et que `tests-creux` lit l'AST autrement.
+- A-5 — NestJS reste en 11 tant que nestjs-zod n'accepte pas 12. Raison : fait 3.
+- A-6 — ESLint reste en 9 si les plugins posés plafonnent encore à 9 le jour du ticket ; sinon 10. Raison : fait 4 ; le ticket le vérifie au registre.
+- A-7 — vitest monte à la dernière (5), avec vite déclaré en devDependency dans chaque paquet qui pose vitest, et `@vitest/coverage-v8` à la même version que vitest, y compris dans le message de `coverage-diff.mjs`. Raison : fait 1 et règle 3.
+- A-8 — Node : `.nvmrc`, `engines` et `@types/node` alignés sur une même majeure, la plus haute que toute la chaîne accepte (26 si `@nestjs/schematics` et les autres l'acceptent, sinon 24) ; `engines` porte le minimum réel (ex. `>=22.12`). pnpm monte à la dernière majeure, avec `onlyBuiltDependencies` pour les paquets qui compilent à l'installation (`@swc/core`, esbuild…). Raison : fait 6 ; le ticket le prouve sur le dépôt jouet.
+- A-9 — Expo monte au SDK 58 avec les versions de son `bundledNativeModules.json`, jamais `latest` ; NativeWind reste en 4 / Tailwind 3 tant que NativeWind 5 est en rc. Raison : fait 5.
+- A-10 — Le dépôt `skills` monte aussi son propre TypeScript et ESLint quand c'est nécessaire pour linter les gabarits (fait 7) ; ce n'est pas une dépendance nouvelle. Une dépendance **nouvelle** dans le `package.json` du dépôt `skills` attend l'accord humain : la session l'écrit à l'architecte et ne l'ajoute pas. vite et les peers déclarés dans les **gabarits** sont couverts par P-1.
+- A-11 — Ce chantier ne touche pas à la CI (fichiers `ci/`, `.circleci/`, `MOBILE_CI.md`) : c'est le chantier 2. Il touche les `package.json` gabarits, `.nvmrc`, `packageManager`, les SKILL.md et les règles. Raison : les deux chantiers vont en parallèle (P-1).
+- A-12 — Version du plugin : mineure suivante de `main` à la livraison (A-3). Raison : un projet existant n'est pas touché ; un projet neuf part à jour.
+
+## Hors périmètre
+
+- Les projets existants (atalian, fedora, anchorpost…) : ils montent par leurs propres tickets.
+- La CI (chantier 2).

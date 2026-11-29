@@ -4,7 +4,7 @@ Les skills socles posent un projet neuf avec des outils à jour et une CI qui to
 
 ## Fiche
 
-Phase: grilling — relevés des deux chantiers en cours (versions posées par les socles ; modèle CircleCI)
+Phase: spec — les deux specs écrites, validation demandée au produit le 2026-11-29
 Responsable: Guillaume Jauffret
 Architecte: session_012xRpgY28PcJUfmR4Lg2MKV (lancée le 2026-11-29 par l'architecte du programme Atalian, session_012xRpgb5F17FY3VXCRhGVRk, par qui passent les questions au produit ; mode « Auto » ; dépôts `skills`, `atalian-offer-generator` et `anchorpost` en lecture)
 Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
@@ -26,8 +26,8 @@ Les deux en parallèle (P-1).
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Versions des socles | `skills` | à écrire | sans carte de chantier (A-1) | l'architecte (A-1) | relevé en cours |
-| 2   | CI CircleCI du socle de la chaîne | `skills` | à écrire | sans carte de chantier (A-1) | l'architecte (A-1) | relevé en cours |
+| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec écrite, validation demandée ; ticket 1 écrit |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec écrite, validation demandée ; tickets 1 et 2 écrits (2 après 1) |
 
 ## Decisions-so-far
 
@@ -38,11 +38,15 @@ Décisions du produit :
 Décisions de l'architecte :
 
 - A-1 — Pas de conducteur ni de sujet : des tickets hors chantier lancés par l'architecte, comme dans les programmes précédents de `skills`. Raison : le dépôt `skills` n'a pas la chaîne (ni `develop`, ni `.claude/chaine.json`).
-- A-2 — Les modèles des dépôts tiers sont relevés par l'architecte et recopiés dans la spec du chantier 2 (extraits et chemins). Raison : une session lancée par `create_session` ne reçoit que le dépôt `skills`.
+- A-2 — Les modèles des dépôts tiers ne sont pas recopiés dans `skills` (dépôt public, fichiers d'un projet client) : la session du ticket les attache en lecture, et le relevé lui est remis par message (A-20). Raison : une session lancée par `create_session` ne reçoit que le dépôt `skills`.
 - A-3 — La première PR livrée prend la version suivante de `main`, l'autre se remet à jour avec `main` et prend la suivante. Raison : les deux chantiers touchent les mêmes fichiers de version du plugin.
+
+- A-4 à A-12 (chantier 1) et A-13 à A-20 (chantier 2) : écrites avec leur raison dans chaque spec, `## Décisions de conception`.
 
 ## Fog
 
+- La CI du dépôt `skills` (GitHub Actions) a encore tourné le 2026-11-28 (PR #195 : bancs, CodeQL verts) : elle ne bloque pas ce programme ; à surveiller.
+- `test-db` d'atalian est vert en 22 s sur sa PR #8 : a-t-il vraiment tourné ? (relevé CircleCI, non vérifié).
 - `fedora` n'est pas lisible par cette session : ce que son `.circleci/config.yml` et ADR_ALL_ARC-89 apportent de plus qu'atalian reste à confirmer.
 
 ## Coût
@@ -58,3 +62,4 @@ Décisions de l'architecte :
 ## Journal
 
 - 2026-11-29 — Programme ouvert par l'architecte du programme Atalian. Plugin installé 8.10.6, marketplace 8.10.6. `graphify` présent, plugin présent, outils de session chargés. Ajout de `fedora` refusé par le contrôle des permissions ; `atalian-offer-generator` (develop, `f26b4a2`) et `anchorpost` (`32091c3`) clonés en lecture. Deux relevés lancés en sous-agents.
+- 2026-11-29 — Relevés rendus. Versions : vitest 5 exige vite en peer obligatoire ; TypeScript 7 sans API compilateur ; nestjs-zod bloque NestJS 12 ; plugins ESLint plafonnés à 9 ; deux React dans un monorepo posé. CircleCI : deux défauts du modèle, D1 (un brouillon laisse un vert qui n'a rien vérifié, la sortie du brouillon ne relance rien) et D2 (le capitaine ne relance que par l'API Actions). Le capitaine de `skills` du programme « gouverner nos boucles » est archivé. Deux specs écrites, trois tickets ; validation demandée au produit.
