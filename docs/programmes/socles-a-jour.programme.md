@@ -4,7 +4,7 @@ Les skills socles posent un projet neuf avec des outils à jour et une CI qui to
 
 ## Fiche
 
-Phase: suivi — chantier 1 livré (#201, #200) ; chantier 2 : tickets 1 et 2 livrés (#198, #204, 9.1.0), ticket 3 en attente de la PR #182 (hors programme)
+Phase: suivi — chantier 1 livré (#201, #200) ; chantier 2 : tickets 1, 2 et 4 livrés (#198, #204, #211, 9.3.2), ticket 3 en attente de la PR #182 (hors programme) ; ticket hors chantier `relecture-c4` livré (#210, 9.3.1)
 Responsable: le responsable du produit
 Architecte: architecte socles-a-jour du 2026-11-29 (lancée le 2026-11-29 par l'architecte du programme du troisième projet, architecte du troisième projet du 2026-11-29, par qui passent les questions au produit ; mode « Auto » ; dépôts `skills`, le troisième projet et `anchorpost` en lecture)
 Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
@@ -27,7 +27,7 @@ Les deux en parallèle (P-1).
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
 | 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #201, `2240dea`, 8.12.0) ; ticket 2 (fiche Anchorpost, A-30) fusionné (PR #200, `3c4a347`, 9.0.1) ; chantier livré |
-| 3   | Relecture : verdict après `/security-review` (hors chantier, A-39) | `skills` | — (ticket seul) | — | l'architecte | ticket relu, à lancer |
+| 3   | Relecture : verdict après `/security-review` (hors chantier, A-39) | `skills` | — (ticket seul) | — | l'architecte | fusionné (PR #210, 9.3.1) |
 | 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 fusionné (PR #204, `e40f745`, 9.1.0) ; ticket 3 (relance ou renvoi du capitaine, A-32) attend le sort de #182 |
 
 ## Decisions-so-far
@@ -65,12 +65,14 @@ Décisions de l'architecte :
 
 | Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
 | ---- | ------ | ------- | ------ | ------------ | ------ |
-| architecte | — | architecte socles-a-jour du 2026-11-29 | opus | 569 k | 46,35 (au 2026-11-29, 18 h UTC) |
-| capitaine `skills` | — | capitaine skills du 2026-11-29 | sonnet | 346 k | 3,73 (au 2026-11-29, 17 h UTC) |
+| architecte | — | architecte socles-a-jour du 2026-11-29 | opus | 768 k | 65,60 (au 2026-11-29, 22 h 50 UTC) |
+| capitaine `skills` | — | capitaine skills du 2026-11-29 | sonnet | 571 k | 8,74 (au 2026-11-29, 22 h 30 UTC) |
 | ticket versions 1 (archivée) | versions 1 | session du ticket socles-a-jour versions 1 du 2026-11-29 | sonnet | 355 k | 11,41 |
 | ticket CI 1 (archivée) | CI 1 | session du ticket socles-a-jour CI 1 du 2026-11-29 | opus | 533 k | 35,51 |
 | ticket versions 2 (archivée) | versions 2 | session du ticket socles-a-jour versions 2 du 2026-11-29 | sonnet | 192 k | 2,84 |
 | ticket CI 2 (archivée) | CI 2 | session du ticket socles-a-jour CI 2 du 2026-11-29 | opus | 382 k | 16,85 |
+| ticket CI 4 (archivée) | CI 4 | session du ticket socles-a-jour CI 4 du 2026-11-29 | sonnet | 244 k | 4,21 |
+| ticket relecture-c4 (archivée) | relecture-c4 1 | session du ticket relecture-c4 1 du 2026-11-29 | sonnet | 237 k | 3,60 |
 
 ## Passation
 
@@ -101,3 +103,8 @@ Décisions de l'architecte :
 - 2026-11-29 17 h 29 UTC — Ticket CI 2 livré : PR #204 (9.1.0), revue de ticket sans bloquant, 1705 bancs ; non éprouvé : `circleci config validate`, aucun pipeline réel. Fusionnée (`e40f745`), arbre identique au sommet ordonné `bcb9513` ; session archivée, son réveil supprimé.
 - 2026-11-29 18 h UTC — Reste au programme : le ticket CI 3, qui attend la PR #182 (hors programme, en conflit avec `main`). Le capitaine de `skills` reste en vie pour cette PR de documentation.
 - 2026-11-29 18 h UTC — Deux remontées de l'architecte du troisième projet prises au programme : la sortie du brouillon refusée par GitHub (ticket CI 4, A-38) et la relecture qui finit son tour après `/security-review` (ticket `relecture-c4`, A-39) ; chacun relu par un agent neuf et corrigé.
+- 2026-11-29 19 h 15 UTC — #207 fusionnée, arbre identique au sommet ordonné. Sessions des tickets CI 4 et `relecture-c4` lancées (sonnet, 9.1.0 suivie).
+- 2026-11-29 19 h 15 UTC — L'architecte d'un autre programme prépare `skills` à devenir public (#209) : plus aucun identifiant de session, nom de client ni nom de personne dans le dépôt ; consigne passée aux deux sessions en cours.
+- 2026-11-29 21 h 20 UTC — #210 (`relecture-c4`, 9.3.1) fusionnée après un renvoi pour conflit, arbre identique au sommet ordonné ; session archivée.
+- 2026-11-29 22 h 05 UTC — #211 (CI 4, 9.3.2) fusionnée après deux renvois pour conflit (#209, #210), arbre identique au sommet ordonné ; l'autre programme a retiré sa PR de carte de la file pour lui éviter un troisième renvoi ; session archivée. Le repli de la sortie du brouillon n'a pas été joué en vrai : GitHub l'a acceptée sur `skills`.
+- 2026-11-29 22 h 50 UTC — Reste : le ticket CI 3, qui attend la PR #182. Le capitaine de `skills` est archivé après la fusion de cette PR de carte.
