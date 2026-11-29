@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 8.13.0 — 2026-11-29
+## 9.1.0 — 2026-11-29
 
 ### Ce qui change
 
@@ -20,6 +20,29 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 - **Reposer** `boucle.sh`, `veille.sh` et `lot.sh` avec leurs bancs (`fusionner poser`), et `faux-gh.mjs` (`sujet poser`), dans une PR du projet. `curl` doit être sur le poste du capitaine.
 - **Un humain** crée un jeton personnel CircleCI et le pose sous `CIRCLECI_TOKEN` dans l'environnement de la session du capitaine (skill `fusionner`, « Relance CircleCI »). Sans lui, rien ne change.
 - **Le produit** répond aux questions de `references/lots.md` avant que la boucle compose des lots.
+
+## 9.0.0 — 2026-11-29
+
+Majeure : le socle de la chaîne ne pose plus la même CI (`A-19` de la spec « CI CircleCI posée par le socle de la chaîne »).
+
+### Ce qui change
+
+- **Le socle de la chaîne pose CircleCI, plus GitHub Actions** (ticket 1 de « socles CI CircleCI », règle 1) : `.circleci/config.yml` (gabarit `references/circleci/config.yml`, sans orbe, images épinglées par empreinte, paramétré par le nom du dépôt, le scope et le paquet API), `scripts/ci/perimetre.mjs` et son banc, les gates `circleci-durcie` et `circleci-valider` (`pnpm check:circleci`, inséré par la pose dans `package.json` et `scripts/check.mjs` après `check:settings`) et l'ADR « CI sur CircleCI ». Cinq jobs, chacun un statut `ci/circleci: <job>` : `perimetre`, `qualite`, `commits`, `test-db`, `pr-titre` dans le workflow `pr` ; les quatre premiers, de mêmes noms, dans le workflow `push` de develop et main. `ci/ci.yml`, `ci/pr-titre.yml` et zizmor ne sont plus posés (`A-13`).
+- **Un vert prouve une vérification** (défaut D1, règle 3, `A-21`, `A-25`) : `perimetre` est rouge sur une PR en brouillon, et sur une branche toujours sans PR après 3 minutes de relecture (« aucune PR : pousser après l'ouverture de la PR ») ; une branche `sujet/*` ou `livraison/*` sans PR se vérifie contre develop, sans attendre ; seule une PR vers une base hors develop, main et `sujet/` s'arrête verte.
+- **La méthode s'inverse** : la PR sort du brouillon, **puis** le dernier push (au plus tard la ligne `Status: Fait — PR #<n>`) crée le pipeline qui compte ; jamais de commit vide pour relancer la CI. Écrit dans `chaine-de-production.md` § 5, `sujet.sh` (message du régime 8), `sujet/SKILL.md`, `chantier/SKILL.md` et `references/regime-7.md`, `issue-tracker.md` de `tickets`, `revue-de-ticket/SKILL.md` et le fragment `claude-md-fusion.md`.
+- **Le check `PR titre` devient le job `pr-titre`**, non exigé (`A-24`) : sous `CIRCLECI=true`, `pr-titre.mjs` lit ses entrées dans l'API GitHub par le numéro de PR du périmètre et le jeton `GITHUB_TOKEN_LECTURE`.
+- **`check.mjs` de `socle-monorepo` gagne le mode `CHECK_DOC_SEULE`** (`A-26`) : sur un diff de documentation seule, seules les étapes de la clé `etapes` de `scripts/chemins-documentation.json` (posé avec lui, au projet) tournent ; la liste blanche des chemins de documentation est dans le même fichier. Il ne suppose rien de la chaîne.
+- **L'image et pnpm suivent 8.12.0** : `cimg/node:26.13.1`, épinglée par empreinte ; la commande `installer` installe pnpm 12 par `npm install --global pnpm@12` (Node 26 n'embarque plus corepack), puis `pnpm install --frozen-lockfile` passe au `packageManager`.
+- **`.circleci/**` et `scripts/ci/**` sont des chemins sensibles** du contrat (règle 6) ; `scripts/ci/` entre dans le bloc `socle:poses-du-plugin` de `.prettierignore`.
+- **La recette de l'admin est celle de CircleCI** (règle 7, `A-27`) : jeton GitHub en lecture (un an), contexte `<dépôt>-github-lecture` restreint au projet, projet en « All pushes » avec « Only build pull requests » décoché, annulation des workflows redondants, secrets refusés aux fourches, puis les checks exigés après un premier pipeline vert : ceux du workflow `pr` sur `develop` (sans `pr-titre`), ceux du workflow `push` sur `main` (sans `perimetre`). Aucun ruleset de checks sur `sujet/*` : il refuserait les pushes directs du capitaine.
+- Les bancs `scripts/depot.test.mjs`, `scripts/pose-du-socle.mjs`, `scripts/poses.test.mjs`, `scripts/socle-pose-passe-son-gate.test.mjs` (`check:circleci` joué dans le dépôt « chaîne seule »), `scripts/check-doc-seule.test.mjs` (nouveau) et `scripts/sautes-admis.mjs` (vide : plus aucun saut admis) exigent CircleCI.
+
+### Ce qu'un projet fait pour en profiter
+
+- **La bascule, par un ticket du projet** (chemin sensible) : poser `.circleci/config.yml`, `scripts/ci/`, `scripts/verify/circleci-*.mjs`, `check:circleci`, `scripts/ci/*.test.mjs` dans `check:tickets`, `scripts/chemins-documentation.json` et le mode `CHECK_DOC_SEULE` de `scripts/check.mjs`, reposer `scripts/github/pr-titre.mjs`, ajouter `.circleci/**` et `scripts/ci/**` à `cheminsSensibles` et `scripts/ci/` au bloc `socle:poses-du-plugin`, l'ADR « CI sur CircleCI » ; retirer `.github/workflows/ci.yml` et `pr-titre.yml` une fois les checks CircleCI exigés.
+- **La recette de l'admin** : la case « CI CircleCI » de `docs/agents/chaine-admin.md`, dans son ordre ; les checks exigés se basculent après un premier pipeline vert, et les anciens checks d'Actions se retirent en même temps.
+- **La méthode** : reposer `chaine-de-production.md` et le fragment de `CLAUDE.md` ; une session sort sa PR du brouillon avant son dernier push.
+- Le capitaine et les lecteurs de checks (fusionner, chantier, tickets, socle-tests) suivent par le ticket 2.
 
 ## 8.12.0 — 2026-11-29
 

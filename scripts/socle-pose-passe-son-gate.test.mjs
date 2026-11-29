@@ -54,6 +54,7 @@ test('le socle posé en « chaîne seule » passe son lint et son check:contexte
     const env = { ...environnementDeBanc(), TMPDIR: temporaire, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
     delete env.NODE_PATH;
     delete env.GARDER_JOUETS;
+    delete env.CIRCLECI;
     // Le binaire d'ESLint allume le cache de compilation de Node, qui s'écrit sous TMPDIR (`node-compile-cache/`) : coupé,
     // pour que TMPDIR ne garde que ce que les scripts du socle y laisseraient.
     env.NODE_DISABLE_COMPILE_CACHE = '1';
@@ -102,6 +103,13 @@ test('le socle posé en « chaîne seule » passe son lint et son check:contexte
 
     const contexte = await jouer('check:contexte', scripts['check:contexte']);
     assert.equal(contexte.status, 0, `check:contexte : ${dire(contexte)}`);
+
+    // La CI posée (étape 6) : `check:circleci` joue `circleci-durcie` sur la `.circleci/config.yml` substituée, puis, hors CI
+    // et sans la CLI CircleCI sur le PATH, annonce le saut de `circleci config validate`.
+    const circleci = await jouer('check:circleci', scripts['check:circleci']);
+    assert.equal(circleci.status, 0, `check:circleci : ${dire(circleci)}`);
+    assert.match(circleci.stdout, /circleci-durcie: 1 fichier\(s\) durci\(s\)/, dire(circleci));
+    assert.match(circleci.stdout, /CLI circleci absente hors CI/, dire(circleci));
 
     // Chaque geste retire ce qu'il crée (A-258).
     assert.deepEqual(readdirSync(temporaire), [], 'dossiers laissés dans TMPDIR');

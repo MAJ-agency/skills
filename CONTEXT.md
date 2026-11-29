@@ -88,6 +88,14 @@ _Avoid_: PR de doc, PR sans code
 Ce qu'une PR de documentation déclare contenir avant sa première demande de relecture : ses fichiers, ses décisions, ses sujets ; un commentaire `Périmètre — <objet>`, jamais modifié.
 _Avoid_: scope, portée
 
+**Périmètre de CI**:
+Ce qu'un pipeline CircleCI vérifie, calculé par le job `perimetre` (`scripts/ci/perimetre.mjs`) et lu par les autres jobs : PR prête ou non, code ou documentation seule ; rouge quand rien ne serait vérifié. Sans lien avec le **Périmètre** déclaré par une PR de documentation.
+_Avoid_: périmètre (seul, pour la CI)
+
+**Documentation seule**:
+Un diff dont chaque fichier est sous un préfixe de la liste blanche `scripts/chemins-documentation.json` ; la CI n'y joue que les étapes de `pnpm check` qui lisent la documentation (`CHECK_DOC_SEULE=1`). Plus étroite que la **PR de documentation** : une règle, une spec ou un gabarit n'en sont jamais.
+_Avoid_: doc seule, diff de doc
+
 **Suite**:
 Un commentaire `Suite — <objet> — <ticket ou PR>` où l'auteur d'une PR de documentation cite le ticket ou la PR qui reçoit ce qu'il retire ou ce qu'un constat révèle hors de son périmètre ; au tri, la session de relecture classe « renvoyé en suite » un bloquant dont la levée demande une décision, un fait ou un fichier hors du périmètre déclaré, quand une suite nomme un ticket ou une PR qui existe.
 _Avoid_: report, reliquat
