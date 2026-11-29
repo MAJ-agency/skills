@@ -52,9 +52,45 @@ const VOISINS = [
   ['skills/monorepo/socle-tests/references/gabarits/stryker.regles.config.mjs', 'apps/api/stryker.regles.config.mjs'],
   ['skills/monorepo/socle-monorepo/references/racine/commitlint.config.mjs', 'commitlint.config.mjs'],
   ['skills/monorepo/socle-monorepo/references/husky/pre-push', '.husky/pre-push'],
-  // La config CircleCI du socle de la chaîne (étape 6) : `circleci-durcie.test.mjs` et `pr-titre.test.mjs` la lisent posée.
+  // La config CircleCI du socle de la chaîne (étape 6) : `circleci-durcie.test.mjs` et `pr-titre.test.mjs` la lisent posée,
+  // avec ce que `socle-tests` y insère (`insererSocleTests`), comme dans un projet réel.
   ['skills/chaine/socle-chaine-de-production/references/circleci/config.yml', '.circleci/config.yml'],
 ];
+export const CONFIG_CIRCLECI = '.circleci/config.yml';
+const FRAGMENTS_SOCLE_TESTS = 'skills/monorepo/socle-tests/references/circleci';
+
+/**
+ * La config CircleCI du socle de la chaîne, avec ce que `socle-tests` y insère à la pose (son étape 2, point 4 ; A-34 de
+ * la spec « CI CircleCI ») : chaque fragment de `references/circleci/` juste avant son marqueur `# socle-tests:<lieu>`,
+ * qui reste en place ; le `- checkout` de `test-db` devient `checkout: method: full` (la couverture du diff lit
+ * l'historique). Sans `apps/api/` (`api: false`), ni le paramètre `cible`, ni le job `mutation`, ni sa place au
+ * workflow `push`. Un marqueur absent (la ligne exacte, sans rien d'autre que son retrait), ou un `test-db` sans
+ * `- checkout`, lève : la pose s'arrête. Une config en CRLF est rendue en CRLF ; un fragment en CRLF ou sans fin de
+ * ligne entre en LF, une fin de ligne et une seule. `lireFragment` (par défaut, le fichier du skill) sert aux bancs.
+ */
+export function insererSocleTests(config, { api = true, lireFragment = (f) => readFileSync(join(RACINE, FRAGMENTS_SOCLE_TESTS, f), 'utf8') } = {}) {
+  const lire = (f) => lireFragment(f).replace(/\r\n?/g, '\n').replace(/\n*$/, '\n');
+  const crlf = config.includes('\r\n');
+  const avant = (texte, lieu, fragment) => {
+    const m = new RegExp(`^ *# socle-tests:${lieu}$`, 'm').exec(texte);
+    if (!m) throw new Error(`${CONFIG_CIRCLECI} : marqueur « # socle-tests:${lieu} » absent`);
+    return texte.slice(0, m.index) + fragment + texte.slice(m.index);
+  };
+  let t = config.replace(/\r\n?/g, '\n');
+  const debut = t.indexOf('\n  test-db:\n');
+  const fin = t.indexOf('# socle-tests:test-db-apres', debut);
+  const job = debut < 0 || fin < 0 ? '' : t.slice(debut, fin);
+  if (!job.includes('\n      - checkout\n')) throw new Error(`${CONFIG_CIRCLECI} : le job test-db n'a pas de « - checkout » avant son marqueur`);
+  t = t.slice(0, debut) + job.replace('\n      - checkout\n', '\n      - checkout:\n          method: full\n') + t.slice(fin);
+  t = avant(t, 'test-db-apres', lire('test-db-apres.yml'));
+  t = avant(t, 'qualite-apres', lire('qualite-apres.yml'));
+  if (api) {
+    t = avant(t, 'parametres', lire('parametres.yml'));
+    t = avant(t, 'jobs', `${lire('mutation.yml')}\n`);
+    t = avant(t, 'workflow-push', lire('workflow-push.yml'));
+  }
+  return crlf ? t.replace(/\n/g, '\r\n') : t;
+}
 
 /**
  * Pose le projet jouet sous `projet` (un dossier vide) au régime `regime` (8 ou 7). Rend `{ bancs, fautes }` : les bancs
@@ -88,6 +124,8 @@ export function poserLeSocle(projet, { regime }) {
   for (const [dossier, vers] of dossiers) poserLeDossier(dossier, vers);
   for (const [dossier, vers] of VOISINS_PAR_DOSSIER) poserLeDossier(dossier, vers);
   for (const [source, destination] of VOISINS) poser(source, destination);
+  // `socle-tests` insère ses étapes dans la config posée ; le jouet a `apps/api/` (les gabarits Stryker, ci-dessus).
+  writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), 'utf8')));
 
   const contrat = JSON.parse(readFileSync(join(RACINE, CONTRAT), 'utf8'));
   if (regime === 8) contrat.relecture.depuis = '2026-11-22T00:00:00Z';

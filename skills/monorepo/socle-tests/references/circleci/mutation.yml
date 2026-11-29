@@ -1,0 +1,41 @@
+  # Score de mutation (socle-tests, ADR « score de mutation »), au workflow `push`, sur develop seule ; jamais un
+  # check exigé (absent du workflow `pr`). `cible` (paramètre de pipeline) : `regles` à chaque push de develop, la
+  # mutation des règles qui ont des preuves, sans plancher ; `noyau` sur un pipeline lancé à la main, le plancher du
+  # noyau critique. Sans index Anchorpost, `regles` reste vert, ne mute rien et le dit. La synthèse par règle va dans
+  # le journal du job, la mesure datée et les rapports en artefacts. La mesure précédente n'est pas relue (il faudrait
+  # un jeton CircleCI) : la synthèse dit « Pas de mesure précédente lisible : aucune baisse ne se juge. »
+  mutation:
+    executor:
+      name: node
+      taille: large # resource_class: large
+    steps:
+      - sauter-si:
+          drapeaux: pret
+      - checkout
+      - installer
+      - when:
+          condition:
+            equal: [noyau, << pipeline.parameters.cible >>]
+          steps:
+            - run:
+                name: Mutation du noyau
+                no_output_timeout: 60m
+                command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation
+      - when:
+          condition:
+            equal: [regles, << pipeline.parameters.cible >>]
+          steps:
+            - run:
+                name: Mutation des règles qui ont des preuves
+                no_output_timeout: 60m
+                command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation:regles
+            # `when: always` : un passage interrompu (délai, Stryker tué) dit « pas de rapport » au lieu de se taire.
+            # `--precedente` sur un fichier absent : la synthèse dit qu'aucune baisse ne se juge.
+            - run:
+                name: Synthèse par règle
+                when: always
+                working_directory: apps/api
+                command: node ../../scripts/verify/mutation-regles-synthese.mjs --mesure reports/mutation/mesure-regles.json --precedente /tmp/aucune-mesure-precedente.json
+      - store_artifacts:
+          path: apps/api/reports/mutation
+          destination: mutation

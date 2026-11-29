@@ -1,0 +1,6 @@
+      # Mutation (socle-tests) : develop seule, après le périmètre.
+      - mutation:
+          requires: [perimetre]
+          filters:
+            branches:
+              only: develop

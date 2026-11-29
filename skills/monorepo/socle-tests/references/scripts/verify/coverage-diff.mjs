@@ -26,8 +26,8 @@
  *      rapport istanbul `coverage-final.json`, `coverage.include` (les fichiers du diff : depuis vitest 4,
  *      `coverage.all` n'existe plus) pour qu'un fichier qu'aucune suite ne charge apparaisse à zéro. Si le paquet a un `vitest.db.config.ts` et que
  *      `DATABASE_URL` est définie, les suites sur base sont jouées aussi et les deux rapports
- *      additionnés : un repository n'est prouvé que contre Postgres. Sans `DATABASE_URL` (et hors GitHub
- *      Actions), elles ne sont pas jouées : un fichier en échec qu'une suite `*.db.spec.ts` du paquet cible
+ *      additionnés : un repository n'est prouvé que contre Postgres. Sans `DATABASE_URL` (et hors CI :
+ *      `CIRCLECI` ou `GITHUB_ACTIONS` à `true`), elles ne sont pas jouées : un fichier en échec qu'une suite `*.db.spec.ts` du paquet cible
  *      (import relatif ou alias du tsconfig, lu dans les sources) passe en avertissement, `⚠`, sortie 0 s'il
  *      n'y a pas d'autre échec ; la CI, qui a Postgres, le juge.
  *   3. Verdict par fichier (seuils de `coverage-diff-regles.mjs`) :
@@ -327,8 +327,9 @@ function aliasDuPaquet(pkg) {
 }
 
 const aConfigBase = (pkg) => existsSync(join(ROOT, pkg, "vitest.db.config.ts"));
-// Sans base locale (jamais sous GitHub Actions, qui doit l'avoir), les suites sur base ne sont pas jouées.
-const paquetsSansBase = process.env.DATABASE_URL || process.env.GITHUB_ACTIONS === "true" ? [] : [...parPaquet.keys()].filter(aConfigBase);
+// Sans base locale (jamais en CI, CircleCI ou GitHub Actions, qui doit l'avoir), les suites sur base ne sont pas jouées.
+const enCi = process.env.CIRCLECI === "true" || process.env.GITHUB_ACTIONS === "true";
+const paquetsSansBase = process.env.DATABASE_URL || enCi ? [] : [...parPaquet.keys()].filter(aConfigBase);
 if (paquetsSansBase.length) {
   dire(
     `\n  ⚠ suites sur base non jouées (*.db.spec.ts) : DATABASE_URL absente (${paquetsSansBase.join(", ")}). ` +

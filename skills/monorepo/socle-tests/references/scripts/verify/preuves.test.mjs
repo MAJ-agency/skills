@@ -85,7 +85,7 @@ const lancer = (r, args = [], env = {}) =>
   spawnSync(process.execPath, [join(r, "scripts/verify/preuves.mjs"), ...args], {
     cwd: r,
     encoding: "utf8",
-    env: { ...ENV, PROJET_RACINE: undefined, PRE_PUSH_REFS: undefined, GITHUB_STEP_SUMMARY: undefined, ...env },
+    env: { ...ENV, PROJET_RACINE: undefined, PRE_PUSH_REFS: undefined, GITHUB_STEP_SUMMARY: undefined, CIRCLECI: undefined, ...env },
   });
 const appels = (r) => (existsSync(join(r, "talon.args")) ? readFileSync(join(r, "talon.args"), "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
 
@@ -232,6 +232,24 @@ test("la sortie de la CLI est rendue : 1 sur un écart en enforce, 0 en observe 
   const observe = lancer(depot({ rapport: { sufficiency: "observe", touched: [{}], gaps: [ecart], warnings: [] } }));
   assert.equal(observe.status, 0);
   assert.match(observe.stdout, /avertissement \(observe\) case-without-proof RULE_ALL_LIC-3#lien-expire/);
+});
+
+// A-36 de la spec « CI CircleCI » : sous CircleCI, le journal du job tient lieu du résumé d'Actions ; en local, rien ne change.
+test("sous CIRCLECI=true seulement, le rapport entier suit le résumé sur la sortie standard ; en local, le résumé seul, un seul passage de la CLI", () => {
+  const ci = depot();
+  const s = lancer(ci, ["--base", "origin/develop"], { CIRCLECI: "true" });
+  assert.equal(s.status, 0, s.stderr);
+  assert.match(s.stdout, /^preuves : base origin\/develop, mode jugé observe ;[^\n]*\n(?:.*\n)*?\nRapport de preuves entier \(anchorpost compare\) :\n\n# Rapport de preuves\n/);
+  assert.deepEqual(appels(ci), [["compare", "--base", "origin/develop", "--json"], ["compare", "--base", "origin/develop"]]);
+  const local = depot();
+  const l = lancer(local, ["--base", "origin/develop"]);
+  assert.equal(l.status, 0, l.stderr);
+  assert.doesNotMatch(l.stdout, /Rapport de preuves/);
+  assert.deepEqual(appels(local), [["compare", "--base", "origin/develop", "--json"]]);
+  for (const valeur of ["false", "1", ""]) {
+    const autre = depot();
+    assert.doesNotMatch(lancer(autre, ["--base", "origin/develop"], { CIRCLECI: valeur }).stdout, /Rapport de preuves/, `CIRCLECI=${valeur}`);
+  }
 });
 
 test("sous GitHub Actions, le rapport entier en markdown s'ajoute au résumé du job ; la sortie reste celle du passage JSON", () => {
