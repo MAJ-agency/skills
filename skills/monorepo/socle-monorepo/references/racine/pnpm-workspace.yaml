@@ -1,3 +1,26 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# pnpm ≥ 11 ne lit plus ces deux réglages dans `.npmrc` : ils vivent ici.
+linkWorkspacePackages: true
+engineStrict: false
+
+# Versions uniques dans le monorepo (règle « une seule version par outil ») : tous les paquets qui déclarent
+# l'un de ces outils écrivent `catalog:`, jamais une plage. react, react-dom et @types/react suivent le bundle
+# de l'Expo SDK 58 (`bundledNativeModules.json`) ; typescript reste en 6 tant que typescript-eslint et
+# `tests-creux` n'acceptent pas la 7 ; zod est en 4.
+catalog:
+  react: 19.3.0
+  react-dom: 19.3.0
+  "@types/react": ~19.3.3
+  typescript: ^6.0.3
+  zod: ^4.6.7
+
+# Scripts de build des dépendances (clé de pnpm ≥ 11, remplaçante d'`onlyBuiltDependencies`) : seuls ceux-ci
+# s'exécutent à l'installation, et `false` refuse en le disant (`@scarf/scarf` n'envoie qu'une télémétrie).
+# Un paquet nouveau qui a un script de build s'ajoute ici, à la main : `pnpm install` échoue tant qu'il manque.
+allowBuilds:
+  "@scarf/scarf": false
+  "@swc/core": true
+  esbuild: true

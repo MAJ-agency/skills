@@ -20,7 +20,10 @@
 #                         fois : avant le premier contrôle d'ascendance, puis juste avant la fusion, A-105), puis la
 #                         règle d'ascendance (`ascendance` de github.sh) : en conflit avec le sujet hors index, renvoi
 #                         avant toute CI ; en retard, documentation comprise, ou en conflit d'index seul, mise à jour
-#                         avec le sujet et poussée ; puis, trois tours au plus : CI exigée attendue sur le sommet
+#                         avec le sujet et poussée (sauf l'ascendance documentaire, réglée par le projet : un sujet qui
+#                         n'apporte que la documentation déclarée, `ASCENDANCE DOCUMENTAIRE`, aucune mise à jour, la CI
+#                         du sommet fait foi, et le contrôle 12 admet ce seul delta, vérifié fichier par fichier) ;
+#                         puis, trois tours au plus : CI exigée attendue sur le sommet
 #                         (`attendre_ci`), sujet relu, contrôle refait, squash sur `à-jour` seulement, et arbre du squash
 #                         comparé à l'arbre testé (lancé par le capitaine pour une sous-PR étiquetée `à-fusionner`) ;
 #                         PR de mise à jour (la fusion de develop dans le sujet, conflit résolu, puis des
@@ -943,6 +946,33 @@ verdict_avant_fusion() {
   echo "#$n : verdict relu juste avant la fusion ($(head -n 1 <<<"$revu"))"
 }
 
+# Ascendance documentaire : la combinaison d'un sommet et de son sujet, un commit local jamais poussé (l'arbre de
+# `git merge-tree --write-tree`, le sommet et le sujet pour parents), sur lequel le gate `tickets` se joue. Sans conflit
+# seulement : sortie 1 sinon.
+combinaison_de() {
+  local arbre
+  arbre=$(git merge-tree --write-tree --no-messages "$1" "$2" 2>/dev/null | sed -n 1p) && [ -n "$arbre" ] || return 1
+  git commit-tree "$arbre" -p "$1" -p "$2" -m "combinaison (ascendance documentaire)" 2>/dev/null
+}
+# Le gate `tickets` du projet (`scripts/verify/tickets.mjs`, skill `tickets`) sur une combinaison, dans un worktree
+# détaché (`jouer_dans_worktree` de github.sh : les dépendances du capitaine liées, le worktree retiré) : sortie 0 vert,
+# ou gate absent de la combinaison (rien à jouer) ; sinon 1, et `GATE_COMBINAISON` dit pourquoi (rouge, ou non joué :
+# sa sortie 2, un worktree impossible).
+GATE_COMBINAISON=''
+gate_tickets_de_la_combinaison() {
+  local commit=$1 statut=0
+  GATE_COMBINAISON=''
+  git cat-file -e "$commit:scripts/verify/tickets.mjs" 2>/dev/null || return 0
+  jouer_dans_worktree "$commit" 'node scripts/verify/tickets.mjs' </dev/null >/dev/null 2>&1 || statut=$?
+  case $statut in
+    0) return 0 ;;
+    2) GATE_COMBINAISON='non joué (sortie 2)' ;;
+    125) GATE_COMBINAISON='non joué (worktree impossible)' ;;
+    *) GATE_COMBINAISON="rouge (sortie $statut)" ;;
+  esac
+  return 1
+}
+
 fusionner() {
   local eligibilite=0
   [ "${1:-}" != --eligibilite ] || { eligibilite=1; shift; }
@@ -1083,7 +1113,7 @@ fusionner() {
     git_masque fetch -q origin "$base"
   fi
   # Règle d'ascendance (skill `fusionner`, « La règle d'ascendance ») : la sous-PR n'entre que testée sur l'état du
-  # sujet où elle entre, documentation comprise. Premier contrôle avant toute lecture de checks : un conflit se renvoie
+  # sujet où elle entre, documentation comprise (hors ascendance documentaire, ci-dessous). Premier contrôle avant toute lecture de checks : un conflit se renvoie
   # sans attendre la CI ; une sous-PR en retard est mise à jour et poussée, et c'est la CI du nouveau sommet qui compte.
   # Puis trois tours au plus : attendre la CI du sommet, relire le sujet, contrôler ; squash sur `à-jour` seulement.
   local verdict pousse=0 tour rouges statut
@@ -1100,9 +1130,37 @@ fusionner() {
     mettre_a_jour_sous_pr "$n" "$base" "$tete" "$sommet"
     sommet=$SOMMET_POUSSE
     pousse=1
+    documentaire=0
+  }
+  # Ascendance documentaire (skill `fusionner`, « Ascendance documentaire ») : sur `retard` seulement, et si le projet l'a
+  # réglée, une sous-PR dont le sujet n'apporte depuis sa base que de la documentation garde son sommet : sa CI y est
+  # attendue, verte, et le squash se fait sans mise à jour ni nouvelle CI. Tout autre cas garde la règle d'ascendance.
+  local documentaire=0 delta_doc=''
+  essayer_documentaire() {
+    local lu fusion
+    documentaire=0
+    lu=$(delta_documentaire "$sommet" "origin/$base")
+    case ${lu%%$'\n'*} in
+      documentaire) ;;
+      désactivée) return 1 ;;
+      *) echo "#$n : ascendance documentaire écartée (${lu%%$'\n'*}) : règle d'ascendance"; return 1 ;;
+    esac
+    # Le gate `tickets` lit la documentation : il se joue sur la combinaison (le sommet et le sujet), que personne n'a
+    # testée. Rouge, ou qui ne peut pas se lancer : la règle d'ascendance.
+    fusion=$(combinaison_de "$sommet" "origin/$base") || { echo "#$n : ascendance documentaire écartée (combinaison illisible) : règle d'ascendance"; return 1; }
+    if ! gate_tickets_de_la_combinaison "$fusion"; then
+      echo "#$n : ascendance documentaire écartée (gate tickets $GATE_COMBINAISON sur la combinaison de $(git rev-parse --short "$sommet") et $base) : règle d'ascendance"
+      return 1
+    fi
+    documentaire=1
+    # Dit une fois par delta : relu à chaque contrôle, le même delta ne se redit pas.
+    [ "$(sed -n '2,$p' <<<"$lu")" != "$delta_doc" ] || return 0
+    delta_doc=$(sed -n '2,$p' <<<"$lu")
+    echo "ASCENDANCE DOCUMENTAIRE : #$n en retard sur $base de la seule documentation ($(grep -c . <<<"$delta_doc") fichier(s) : $(paste -sd , <<<"$delta_doc" | sed 's/,/, /g')) : aucune mise à jour, la CI du sommet $(git rev-parse --short "$sommet") fait foi"
   }
   controler
-  [ "${verdict%%$'\n'*}" = à-jour ] || mettre_a_jour
+  if [ "${verdict%%$'\n'*}" = retard ] && essayer_documentaire; then :
+  elif [ "${verdict%%$'\n'*}" != à-jour ]; then mettre_a_jour; fi
   for tour in 1 2 3; do
     rafraichir_passage
     rouges=$(attendre_ci "$n" "$sommet") && statut=0 || statut=$?
@@ -1122,7 +1180,8 @@ fusionner() {
     # Refspec explicite : un clone `--single-branch` ne met pas à jour origin/<sujet> sur un simple fetch.
     git_masque fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base"
     controler
-    [ "${verdict%%$'\n'*}" != à-jour ] || break
+    [ "${verdict%%$'\n'*}" != à-jour ] || { documentaire=0; break; }
+    [ "${verdict%%$'\n'*}" != retard ] || ! essayer_documentaire || break
     [ "$tour" -lt 3 ] || sortir 5 "$base a bougé trois fois pendant la CI de #$n : reprise au tour suivant, aucun renvoi"
     echo "$base a bougé pendant la CI : nouvelle mise à jour ($tour sur 2)"
     mettre_a_jour
@@ -1146,6 +1205,30 @@ fusionner() {
   git_masque fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base"
   squash=$(sed -n 1p <<<"$squash")
   git cat-file -e "$squash^{commit}" 2>/dev/null || squash=''
+  if [ "$documentaire" = 1 ] && [ -n "$squash" ]; then
+    # Contrôle 12 en ascendance documentaire : arbre du squash = arbre testé + le seul delta documentaire du sujet pris
+    # par GitHub, vérifié fichier par fichier (`arbre_documentaire` de github.sh).
+    local verifie
+    if ! verifie=$(arbre_documentaire "$sommet" "$squash"); then
+      echo "ASCENDANCE DOCUMENTAIRE : #$n : $verifie"
+      sortir 12 "$(signaler_arbre_different "$n" "$sommet" "$squash")"
+    fi
+    # Le sujet a pu recevoir une autre carte entre le contrôle et la fusion : le gate `tickets` se rejoue sur le squash,
+    # déjà entré. Rouge : sortie 12, la PR commentée, la boucle s'arrête, un humain examine ; non joué : une panne côté
+    # capitaine (11), la fusion dite.
+    if ! gate_tickets_de_la_combinaison "$squash"; then
+      case $GATE_COMBINAISON in
+        rouge*)
+          commenter "$n" "$(printf '<!-- gate-squash-documentaire-capitaine -->\nLe capitaine a squashé cette PR sous l'"'"'ascendance documentaire (`%s`), mais le **gate `tickets` est %s sur le squash** : le sujet a reçu une autre documentation entre le contrôle et la fusion. La boucle s'"'"'est arrêtée : un humain examine (`node scripts/verify/tickets.mjs` sur `%s`).\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_' "$squash" "$GATE_COMBINAISON" "$squash")" ||
+            echo "#$n : commentaire « gate tickets rouge sur le squash » NON posé (gh refusé) : le poser à la main" >&2
+          retirer_label "$n" à-fusionner
+          sortir 12 "ASCENDANCE DOCUMENTAIRE : #$n fusionnée dans $base ($squash), mais gate tickets $GATE_COMBINAISON sur le squash : la boucle s'arrête, un humain examine" ;;
+        *) sortir 11 "ASCENDANCE DOCUMENTAIRE : #$n fusionnée dans $base ($squash), gate tickets $GATE_COMBINAISON sur le squash : côté capitaine, aucun renvoi, à rejouer à la main" ;;
+      esac
+    fi
+    echo "#$n fusionnée dans $base (ASCENDANCE DOCUMENTAIRE : arbre du squash = arbre testé + $(grep -c . <<<"$verifie") fichier(s) documentaire(s) de $base, vérifiés un à un)"
+    return 0
+  fi
   if [ -z "$squash" ] || [ "$(git rev-parse "$squash^{tree}")" != "$(git rev-parse "$sommet^{tree}")" ]; then
     sortir 12 "$(signaler_arbre_different "$n" "$sommet" "$squash")"
   fi

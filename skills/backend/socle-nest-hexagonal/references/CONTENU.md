@@ -9,6 +9,8 @@ Inventaire des gabarits du socle API, avec la raison d'être de chacun. À lire 
 
 ## Squelette de code — `squelette/`
 
+**Version qui reste en arrière : NestJS 11**, pas 12 (nestjs-zod 5.6 n'accepte que `@nestjs/common ^10 || ^11` ; à relever quand nestjs-zod publie une version qui accepte Nest 12, `@nestjs/*`, `@nestjs/swagger` et `@nestjs/testing` ensemble). `postgres:16` reste (`compose.yaml` et l'image de CI bougent ensemble). `vite` est déclaré à côté de `vitest` (peer obligatoire de vitest 5), et `unplugin-swc` 2 le résout.
+
 Ce qui démarre, et pourquoi c'est là plutôt qu'ailleurs.
 
 - **`main.ts`** — `rawBody` (vérifier une signature de webhook sur l'octet exact ; l'ajouter après coup est une régression silencieuse), `cookieParser`, `ZodValidationPipe` global, `DomainErrorFilter` global, CORS, Swagger **hors production seulement**. `trust proxy` **non configuré**, avec le commentaire qui explique quand et comment le régler.

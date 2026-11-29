@@ -18,7 +18,7 @@
 | [`docs/methode/conception.md`](docs/methode/conception.md)     | modules profonds, TDD, revue, relecture indépendante                                        |
 | [`docs/methode/pare-feu-ci.md`](docs/methode/pare-feu-ci.md)   | les invariants vérifiés par la machine                                                      |
 | [`GLOSSARY.md`](GLOSSARY.md)                                   | le langage ubiquitaire (glossaire, et rien d'autre)                                         |
-| [`.claude/rules/`](.claude/rules/)                             | fiches transverses chargées par chemin — `tests.md` pour tout test ou configuration de test |
+| [`.claude/rules/`](.claude/rules/)                             | fiches transverses chargées par chemin — `tests.md` pour tout test ou configuration de test, `dependances.md` pour tout `package.json` |
 
 <!-- socle:routing -->
 

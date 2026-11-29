@@ -13,6 +13,7 @@ Majeure : le socle de la chaîne ne pose plus la même CI (`A-19` de la spec « 
 - **La méthode s'inverse** : la PR sort du brouillon, **puis** le dernier push (au plus tard la ligne `Status: Fait — PR #<n>`) crée le pipeline qui compte ; jamais de commit vide pour relancer la CI. Écrit dans `chaine-de-production.md` § 5, `sujet.sh` (message du régime 8), `sujet/SKILL.md`, `chantier/SKILL.md` et `references/regime-7.md`, `issue-tracker.md` de `tickets`, `revue-de-ticket/SKILL.md` et le fragment `claude-md-fusion.md`.
 - **Le check `PR titre` devient le job `pr-titre`**, non exigé (`A-24`) : sous `CIRCLECI=true`, `pr-titre.mjs` lit ses entrées dans l'API GitHub par le numéro de PR du périmètre et le jeton `GITHUB_TOKEN_LECTURE`.
 - **`check.mjs` de `socle-monorepo` gagne le mode `CHECK_DOC_SEULE`** (`A-26`) : sur un diff de documentation seule, seules les étapes de la clé `etapes` de `scripts/chemins-documentation.json` (posé avec lui, au projet) tournent ; la liste blanche des chemins de documentation est dans le même fichier. Il ne suppose rien de la chaîne.
+- **L'image et pnpm suivent 8.12.0** : `cimg/node:26.13.1`, épinglée par empreinte ; la commande `installer` installe pnpm 12 par `npm install --global pnpm@12` (Node 26 n'embarque plus corepack), puis `pnpm install --frozen-lockfile` passe au `packageManager`.
 - **`.circleci/**` et `scripts/ci/**` sont des chemins sensibles** du contrat (règle 6) ; `scripts/ci/` entre dans le bloc `socle:poses-du-plugin` de `.prettierignore`.
 - **La recette de l'admin est celle de CircleCI** (règle 7, `A-27`) : jeton GitHub en lecture (un an), contexte `<dépôt>-github-lecture` restreint au projet, projet en « All pushes » avec « Only build pull requests » décoché, annulation des workflows redondants, secrets refusés aux fourches, puis les checks exigés après un premier pipeline vert : ceux du workflow `pr` sur `develop` (sans `pr-titre`), ceux du workflow `push` sur `main` (sans `perimetre`). Aucun ruleset de checks sur `sujet/*` : il refuserait les pushes directs du capitaine.
 - Les bancs `scripts/depot.test.mjs`, `scripts/pose-du-socle.mjs`, `scripts/poses.test.mjs`, `scripts/socle-pose-passe-son-gate.test.mjs` (`check:circleci` joué dans le dépôt « chaîne seule »), `scripts/check-doc-seule.test.mjs` (nouveau) et `scripts/sautes-admis.mjs` (vide : plus aucun saut admis) exigent CircleCI.
@@ -23,6 +24,38 @@ Majeure : le socle de la chaîne ne pose plus la même CI (`A-19` de la spec « 
 - **La recette de l'admin** : la case « CI CircleCI » de `docs/agents/chaine-admin.md`, dans son ordre ; les checks exigés se basculent après un premier pipeline vert, et les anciens checks d'Actions se retirent en même temps.
 - **La méthode** : reposer `chaine-de-production.md` et le fragment de `CLAUDE.md` ; une session sort sa PR du brouillon avant son dernier push.
 - Le capitaine et les lecteurs de checks (fusionner, chantier, tickets, socle-tests) suivent par le ticket 2.
+
+## 8.12.0 — 2026-11-29
+
+### Ce qui change
+
+- **Les sept socles posent la dernière majeure de chaque outil qui fonctionne avec les autres** (programme « socles à jour », chantier 1) : Node 26 (`.nvmrc` ; `engines` `^22.22.3 || ^24.15.0 || >=26.0.0`, le plancher réel de la chaîne), `@types/node` 26, pnpm 12.23.0, vitest 5, vite 8, TypeScript 6, Zod 4 (`z.url()`, `z.flattenError`, `code: "custom"`), nestjs-zod 5.6, dotenv 18, unplugin-swc 2, commitlint 21, lint-staged 17, globals 17, `@hookform/resolvers` 7, Expo SDK 58 (React 19.3.0, React Native 0.88.1, reanimated 4.7.1, worklets 0.13.0, gesture-handler ~3.3.0 : les valeurs de son `bundledNativeModules.json`, jamais `latest`).
+- **Les peers qu'un outil exige sont déclarés** : `vite` à côté de `vitest` dans chaque paquet qui teste (vitest 5 ne l'embarque plus), `@vitest/coverage-v8` à la version du vitest **installé** (`socle-tests` la lit dans `vitest/package.json` ; le message de `coverage-diff.mjs` aussi, et la nomme), `@expo/log-box` au mobile. Une fiche nouvelle, `.claude/rules/dependances.md` (`paths: ["**/package.json"]`), pose la règle et son pourquoi.
+- **Une seule version de React, react-dom, `@types/react`, TypeScript et Zod** : catalogue pnpm dans `pnpm-workspace.yaml`, `catalog:` dans tous les paquets qui les déclarent.
+- **pnpm 12** : `linkWorkspacePackages` et `engineStrict` passent de `.npmrc` (supprimé, plus lu) à `pnpm-workspace.yaml` ; les scripts de build s'autorisent par `allowBuilds` (`@swc/core`, `esbuild`) et `@scarf/scarf` est refusé. Node 25 et suivantes n'embarquent plus corepack : le README de la racine dit `npm install --global pnpm@12`, puis pnpm passe de lui-même à la version de `packageManager`. `pnpm doctor` est devenu une commande de pnpm : le script `doctor` du mobile se joue par `pnpm run doctor`.
+- **TypeScript 6** : `moduleResolution: Node16` pour l'API et les paquets, plus de `baseUrl` (les `paths` portent leur `./`), `noUncheckedSideEffectImports: false` au mobile (`import "@/global.css"`). `coverage-diff.mjs` n'envoie plus `--coverage.all` (retirée depuis vitest 4). `eslint-plugin-import`, jamais importé, n'est plus posé au web.
+- **Les versions qui restent, et pourquoi** (la condition qui les relèvera est écrite dans le `CONTENU.md` du skill) : NestJS 11 (nestjs-zod 5.6 n'accepte pas Nest 12) ; ESLint 9 (`eslint-plugin-jsx-a11y` 6.10 plafonne à 9) ; TypeScript 6, pas 7 (l'API compilateur que lit `tests-creux.mjs` a disparu, typescript-eslint 8 demande `<6.1`) ; NativeWind 4 / Tailwind 3 (NativeWind 5 est en rc) ; reanimated, worklets et gesture-handler au bundle du SDK 58 ; `postgres:16` ; `@maj-agency/anchorpost` en `^2.0.3`.
+- **Preuve** : un monorepo neuf posé par les skills (racine, contrats, api, web, mobile, tests, chaîne), Node 26.13.1 et pnpm 12.23.0, `pnpm install` sans avertissement de peer, `pnpm check` vert en 10 étapes ; `check:coverage` refuse une ligne ajoutée à un fichier sans test (« aucun test n'exécute ce fichier ») et accepte la retouche d'un fichier testé.
+- Le `package.json` du dépôt monte ses propres `typescript` (6), `globals` (17) et `typescript-eslint` pour linter les gabarits avec ce qu'ils posent ; `pnpm-lock.yaml` régénéré avec pnpm 10.28.0, celui de la CI du dépôt.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien n'est obligatoire : un projet existant n'est pas touché. Un projet qui monte à la main reprend les versions ci-dessus, déclare `vite` à côté de `vitest`, installe `@vitest/coverage-v8` à la version de son vitest, et déplace `link-workspace-packages` et `engine-strict` de `.npmrc` vers `pnpm-workspace.yaml` avant de passer à pnpm 11 ou 12.
+
+## 8.11.0 — 2026-11-29
+
+### Ce qui change
+
+- **L'ascendance documentaire, un réglage du projet désactivé par défaut** (cas vécu sur `fedora` le 2026-11-29, qui avait dû interdire les cartes sur le sujet pendant une mise à jour, décision A-65 de son programme) : sous la clé facultative `ascendanceDocumentaire` de `.claude/chaine.json` (`chemins`, `exclus`, `commande`), lue sur `origin/develop` seulement, `sujet.sh fusionner` squashe sans mise à jour ni nouvelle CI une sous-PR dont les checks exigés sont verts sur son sommet, quand son sujet, en retard sans conflit, n'apporte depuis sa base que de la documentation déclarée : fichiers ordinaires sous les `chemins` et hors des `exclus`, acceptés par la `commande`, ni index générés, ni chemins sensibles, ni le contrat ou la liste des index, ni fichiers d'outillage (manifestes, verrou, configuration d'outils), ni touchés par la sous-PR ; la `commande` se joue dans un worktree d'`origin/develop` ; le gate `tickets` du projet est rejoué, vert, sur la combinaison, puis sur le squash. La sortie le dit (`ASCENDANCE DOCUMENTAIRE : …`), comme la ligne `FUSIONNÉE` de la boucle.
+- **Le contrôle 12 sous ce réglage** : arbre du squash = arbre testé + le seul delta documentaire du sujet pris par GitHub, vérifié sha pour sha (l'arbre de `git merge-tree` du sommet et du sujet) puis fichier par fichier (`arbre_documentaire`, `github.sh`) ; sinon sortie 12, `ARBRE DIFFÉRENT`, comme avant.
+- **Tout le reste garde la règle d'ascendance**, le motif dit (`ascendance documentaire écartée (…)`) : réglage ou contrat illisible, delta mêlé de code, conflit d'index, gate rouge ou non joué. Les PR vers develop, les PR de mise à jour d'un sujet et `relancer` ne changent pas ; le réglage vaut aux deux régimes.
+- Les bancs `sujet-fusionner.test.mjs` et `github.test.mjs` tiennent ces comportements.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/` (`/maj-skills:fusionner poser`, avec `sujet poser`) : `github.sh`, `sujet.sh` et `boucle.sh` changent ensemble.
+- Pour l'activer, une PR vers `develop` (chemin sensible `.claude/**`) ajoute à `.claude/chaine.json` : `"ascendanceDocumentaire": { "chemins": ["docs/**/*.map.md"] }`, les seules cartes de chantier. N'y déclarer que ce qu'aucun gate ne lit en combinaison avec le code : la source d'un index généré, ou ce qu'un gate du projet relie au code, reste dehors (skill `fusionner`, « Ascendance documentaire »).
+- Sans rien faire, rien ne change.
 
 ## 8.10.6 — 2026-11-28
 
