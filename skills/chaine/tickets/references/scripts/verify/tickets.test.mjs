@@ -571,7 +571,7 @@ test('la clé de `## Dépassements` est le libellé : de deux filles du même jo
   assert.equal(refus.length, 1);
   assert.match(refus[0].message, /session « fille 4 du 2026-11-29 » \(fille\) : contexte 420000 tokens ≥ plafond 400000, sans ligne dans `## Dépassements` sous ce libellé/);
   assert.equal(refus[0].ligne, COUT(trois, quatre).split('\n').indexOf(quatre) + 1);
-  // Les deux lignes écrites : aucune n'est refusée.
+  // La clé est une égalité de cellules : chaque fille couverte par sa propre ligne, le même jour n'en confond aucune.
   assert.deepEqual(juger(COUT(trois, quatre) + DEPASSEMENTS('| fille 3 du 2026-11-29 | 3 | 410 k | accepté | 2026-11-29 |', '| fille 4 du 2026-11-29 | 4 | 420 k | accepté | 2026-11-29 |')), []);
 });
 

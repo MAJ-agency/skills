@@ -1391,7 +1391,7 @@ test('le périmètre rejoué : sans demande neuve, jouer tient à-reprendre sans
   assert.deepEqual([g.regle, g.geste, g.tour], [6, 'distribuer', 1]);
 });
 
-test('périmètre — une PR de documentation d'un projet : un tour refusé, puis un commit qui ajoute une ADR que ni `Fichiers:` ni un bloquant ne nomment ; aucun tour neuf', () => {
+test('périmètre — une PR de documentation d\'un projet : un tour refusé, puis un commit qui ajoute une ADR que ni `Fichiers:` ni un bloquant ne nomment ; aucun tour neuf', () => {
   const d = monter();
   const adr = 'docs/adr/ADR_ALL_ARC-13-perimetre-fige.md';
   const { tete } = tour1Refuse(d, { 'docs/a.md': 'a corrigé\n', [adr]: '# ADR\n' });
