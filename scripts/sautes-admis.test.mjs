@@ -10,4 +10,10 @@ test("`sautesAttendus` rend les entrées des seuls bancs donnés, triées par ba
   assert.deepEqual(sautesAttendus(["scripts/github/pr-titre.test.mjs"]), [], "le test du workflow pr-titre.yml n'est plus sauté");
   assert.deepEqual(sautesAttendus(["scripts/chaine/autre.test.mjs"]), []);
   assert.deepEqual(sautesAttendus([]), []);
+  // Le filtre et le tri, sur une liste donnée : ce que les deux gardes liraient si un saut était admis.
+  const s = (banc, nom) => ({ banc, nom, raison: "r" });
+  const liste = [s("b.test.mjs", "z"), s("a.test.mjs", "y"), s("b.test.mjs", "x"), s("c.test.mjs", "w")];
+  assert.deepEqual(sautesAttendus(["b.test.mjs", "a.test.mjs"], liste), [s("a.test.mjs", "y"), s("b.test.mjs", "x"), s("b.test.mjs", "z")]);
+  assert.deepEqual(sautesAttendus(["d.test.mjs"], liste), []);
+  assert.deepEqual(sautesAttendus([], liste), []);
 });

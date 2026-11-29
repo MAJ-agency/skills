@@ -9,7 +9,7 @@
 // le banc de `pr-titre` lit le job `pr-titre` de la config CircleCI, posée ou dans le plugin, sans saut.
 export const SAUTES = Object.freeze([]);
 
-/** Les entrées dont le banc est dans `bancs`, triées par banc puis par nom. */
-export function sautesAttendus(bancs) {
-  return SAUTES.filter((s) => bancs.includes(s.banc)).sort((a, b) => (a.banc < b.banc ? -1 : a.banc > b.banc ? 1 : a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0));
+/** Les entrées de `liste` (SAUTES par défaut) dont le banc est dans `bancs`, triées par banc puis par nom. */
+export function sautesAttendus(bancs, liste = SAUTES) {
+  return liste.filter((s) => bancs.includes(s.banc)).sort((a, b) => (a.banc < b.banc ? -1 : a.banc > b.banc ? 1 : a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0));
 }

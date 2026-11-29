@@ -52,30 +52,30 @@ const steps = [
   ],
 ];
 
-function etapesDeLaDocumentation() {
+function documentationSteps() {
   try {
-    const liste = JSON.parse(
+    const list = JSON.parse(
       readFileSync(new URL("./chemins-documentation.json", import.meta.url), "utf8"),
     );
-    return Array.isArray(liste.etapes) ? new Set(liste.etapes) : null;
+    return Array.isArray(list.etapes) ? new Set(list.etapes) : null;
   } catch {
     return null;
   }
 }
-const docSeule = process.env.CHECK_DOC_SEULE === "1";
-const documentation = docSeule ? etapesDeLaDocumentation() : null;
-const retenues = documentation
-  ? steps.filter(([name]) => documentation.has(name))
+const docOnly = process.env.CHECK_DOC_SEULE === "1";
+const docSteps = docOnly ? documentationSteps() : null;
+const selected = docSteps
+  ? steps.filter(([name]) => docSteps.has(name))
   : steps;
-if (docSeule)
+if (docOnly)
   console.log(
-    documentation
-      ? `check — documentation seule : ${retenues.map(([name]) => name).join(", ")}.`
+    docSteps
+      ? `check — documentation seule : ${selected.map(([name]) => name).join(", ")}.`
       : "check — documentation seule demandée, mais scripts/chemins-documentation.json illisible : toutes les étapes.",
   );
 
 const start = Date.now();
-for (const [name, command, hint] of retenues) {
+for (const [name, command, hint] of selected) {
   console.log(`\n▶ ${name}  (${command})`);
   const r = spawnSync(command, { shell: true, stdio: "inherit" });
   if (r.status !== 0) {
@@ -86,5 +86,5 @@ for (const [name, command, hint] of retenues) {
   }
 }
 console.log(
-  `\n✔ check — ${retenues.length} étapes vertes en ${Math.round((Date.now() - start) / 1000)} s.`,
+  `\n✔ check — ${selected.length} étapes vertes en ${Math.round((Date.now() - start) / 1000)} s.`,
 );

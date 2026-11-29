@@ -13,7 +13,7 @@
 // (GITHUB_TOKEN_LECTURE, contexte CircleCI `<dépôt>-github-lecture`). Décision (`verdict`) :
 //   - push sur develop ou main : tout est vérifié ;
 //   - PR prête vers develop, main ou `sujet/…` : vérifiée contre sa base ;
-//   - PR en brouillon : ROUGE (un pipeline déclenché à la main la vérifie) ;
+//   - PR en brouillon : ROUGE (seul un pipeline déclenché par l'API, `api`, à la main, la vérifie) ;
 //   - branche sans PR : la PR est relue pendant au plus 3 minutes (`lirePr`) ; toujours aucune : ROUGE ;
 //   - branche `sujet/…` ou `livraison/…` sans PR : vérifiée contre develop, sans attendre ;
 //   - PR vers une autre base : arrêt vert (`pret` faux), seul vert sans vérification.
@@ -146,34 +146,17 @@ function lireChemins() {
   }
 }
 
-/** Le résultat d'une vérification contre `base` : diff depuis le merge-base, plage des commits. */
-function verifierContre({ base, pr, tete, note }) {
-  git('fetch', '--quiet', '--force', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`);
-  const fusion = git('merge-base', `origin/${base}`, tete);
-  const fichiers = git('diff', '--name-only', '--no-renames', fusion, tete).split('\n').filter(Boolean);
-  const d = decider(fichiers, lireChemins());
-  return {
-    evenement: 'pr',
-    pr: pr?.number ?? null,
-    base,
-    base_sha: pr?.base.sha ?? fusion,
-    tete_sha: tete,
-    de: pr?.base.sha ?? fusion,
-    a: tete,
-    hors: 'origin/develop',
-    pret: true,
-    code: d.code,
-    doc: d.doc,
-    titre: pr !== null && (base === 'develop' || base.startsWith('sujet/')),
-    notes: [note, d.note],
-  };
-}
-
-async function principal(env = process.env) {
-  const branche = env.CIRCLE_BRANCH;
+/**
+ * Le périmètre du pipeline, toutes dépendances injectées (tests) : rend `{ code, resultat }`, `code` 1 quand rien ne
+ * serait vérifié (rouge), 0 sinon. `git(...args)` rend la sortie de git ; `chercher()` la PR ouverte de la branche ou
+ * null ; `attendre(ms)` une promesse ; `chemins` la liste de documentation (undefined : contrôle complet). Seul un
+ * pipeline déclenché par l'API (`api`, à la main) vérifie un brouillon : un nom d'événement inconnu ou vide ne l'excuse pas.
+ */
+export async function executer({ env, git, chercher, attendre, chemins, delai = ATTENTE_MS, pas = PAS_MS }) {
+  const branche = env.CIRCLE_BRANCH ?? '';
   const tete = env.CIRCLE_SHA1 || git('rev-parse', 'HEAD');
-  const evenement = env.EVENEMENT;
-  const manuel = evenement !== 'push' && evenement !== 'pull_request';
+  const evenement = env.EVENEMENT ?? '';
+  const manuel = evenement === 'api';
 
   if (mode(evenement, branche) === 'push') {
     // La plage poussée, approchée par le premier parent (squash : le commit ; merge d'un sujet : ses commits).
@@ -183,32 +166,66 @@ async function principal(env = process.env) {
     } catch {
       /* premier commit : rien à relire */
     }
-    return ecrire({
-      evenement: 'push', pr: null, base: branche, base_sha: de, tete_sha: tete, de, a: tete, hors: '',
-      pret: true, code: true, doc: false, titre: false, notes: [`Push sur ${branche} : contrôle complet.`],
-    });
+    return {
+      code: 0,
+      resultat: {
+        evenement: 'push', pr: null, base: branche, base_sha: de, tete_sha: tete, de, a: tete, hors: '',
+        pret: true, code: true, doc: false, titre: false, notes: [`Push sur ${branche} : contrôle complet.`],
+      },
+    };
   }
 
-  const [proprietaire] = depot(env).split('/');
+  const pr = await lirePr({ branche, chercher, attendre, delai, pas });
+  const v = verdict(pr, branche, manuel);
+  if (v.etat !== 'verifier')
+    return {
+      code: v.etat === 'rouge' ? 1 : 0,
+      resultat: {
+        evenement: 'pr', pr: pr?.number ?? null, base: pr?.base.ref ?? '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '',
+        pret: false, code: false, doc: false, titre: false, notes: [v.note],
+      },
+    };
+
+  const base = v.base;
+  git('fetch', '--quiet', '--force', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`);
+  const fusion = git('merge-base', `origin/${base}`, tete);
+  const fichiers = git('diff', '--name-only', '--no-renames', fusion, tete).split('\n').filter(Boolean);
+  const d = decider(fichiers, chemins);
+  return {
+    code: 0,
+    resultat: {
+      evenement: 'pr',
+      pr: v.pr?.number ?? null,
+      base,
+      base_sha: v.pr?.base.sha ?? fusion,
+      tete_sha: tete,
+      de: v.pr?.base.sha ?? fusion,
+      a: tete,
+      hors: 'origin/develop',
+      pret: true,
+      code: d.code,
+      doc: d.doc,
+      titre: v.pr !== null && (base === 'develop' || base.startsWith('sujet/')),
+      notes: [v.note, d.note],
+    },
+  };
+}
+
+async function principal(env = process.env) {
+  const branche = env.CIRCLE_BRANCH ?? '';
   const chercher = async () => {
+    const [proprietaire] = depot(env).split('/');
+    const tete = env.CIRCLE_SHA1 || git('rev-parse', 'HEAD');
     const prs = await github(`pulls?state=open&head=${encodeURIComponent(`${proprietaire}:${branche}`)}`, env);
     return prs.find((p) => p.head.sha === tete) ?? prs[0] ?? null;
   };
   const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
-  const pr = await lirePr({ branche, chercher, attendre });
-  const v = verdict(pr, branche, manuel);
-  if (v.etat !== 'verifier') {
-    ecrire({
-      evenement: 'pr', pr: pr?.number ?? null, base: pr?.base.ref ?? '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '',
-      pret: false, code: false, doc: false, titre: false, notes: [v.note],
-    });
-    if (v.etat === 'rouge') {
-      process.stderr.write(`perimetre : ROUGE — ${v.note}\n`);
-      process.exit(1);
-    }
-    return;
+  const { code, resultat } = await executer({ env, git, chercher, attendre, chemins: lireChemins() });
+  ecrire(resultat);
+  if (code !== 0) {
+    process.stderr.write(`perimetre : ROUGE — ${resultat.notes[0]}\n`);
+    process.exit(code);
   }
-  ecrire(verifierContre({ base: v.base, pr: v.pr, tete, note: v.note }));
 }
 
 function ecrire(resultat) {

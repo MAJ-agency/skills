@@ -11,6 +11,7 @@ import {
   decider,
   depot,
   documentationSeule,
+  executer,
   lirePr,
   mode,
   verdict,
@@ -119,7 +120,7 @@ test('lirePr : la PR ouverte pendant l’attente est trouvée, avant la fin du d
   assert.ok(h.maintenant >= 40_000 && h.maintenant < ATTENTE_MS, `${h.maintenant}`);
 });
 
-test('lirePr : toujours aucune PR après 3 minutes au plus : null, puis rouge', async () => {
+test('lirePr : toujours aucune PR après 3 minutes au plus : null, et le verdict est rouge', async () => {
   const h = horloge();
   assert.equal(await lirePr({ branche: 'feat/x', chercher: h.chercher, attendre: h.attendre }), null);
   assert.equal(h.maintenant, ATTENTE_MS);
@@ -147,4 +148,78 @@ test('dépôt lu dans DEPOT, sinon dans les variables du projet CircleCI, sinon 
   assert.equal(depot({}, () => 'https://github.com/o/d.git'), 'o/d');
   assert.equal(depot({}, () => 'git@github.com:o/x.git'), 'o/x');
   assert.throws(() => depot({}, () => 'https://exemple.org/x'));
+});
+
+/** Un faux git : `rev-parse`, `fetch`, `merge-base` et `diff` répondus, chaque appel noté. */
+function fauxGit(fichiers = ['apps/a.ts']) {
+  const appels = [];
+  const git = (...args) => {
+    appels.push(args.join(' '));
+    if (args[0] === 'rev-parse') return args[1] === 'HEAD' ? 't'.repeat(40) : 'p'.repeat(40);
+    if (args[0] === 'merge-base') return 'm'.repeat(40);
+    if (args[0] === 'diff') return fichiers.join('\n');
+    return '';
+  };
+  return { git, appels };
+}
+const sansPr = async () => null;
+const immediat = async () => {};
+const env = (e) => ({ CIRCLE_SHA1: 't'.repeat(40), ...e });
+
+test('executer : PR en brouillon poussée : code 1 (job rouge), JSON écrit avec pret faux et la note', async () => {
+  const g = fauxGit();
+  const r = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: g.git, chercher: async () => pr(true), attendre: immediat, chemins });
+  assert.equal(r.code, 1);
+  assert.equal(r.resultat.pret, false);
+  assert.equal(r.resultat.titre, false);
+  assert.match(r.resultat.notes[0], /brouillon/);
+  assert.deepEqual(g.appels, [], 'aucun diff lu : rien n’est vérifié');
+});
+
+test('executer : seul un pipeline `api` vérifie un brouillon ; un événement vide, inconnu ou planifié le laisse rouge', async () => {
+  for (const [evenement, code] of [['api', 0], ['', 1], ['schedule', 1], ['custom_webhook', 1], [undefined, 1]]) {
+    const r = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: evenement }), git: fauxGit().git, chercher: async () => pr(true), attendre: immediat, chemins });
+    assert.equal(r.code, code, `EVENEMENT=${evenement}`);
+  }
+});
+
+test('executer : branche sans PR après l’attente : code 1, note « aucune PR : pousser après l’ouverture de la PR »', async () => {
+  const h = horloge();
+  const r = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit().git, chercher: h.chercher, attendre: h.attendre, chemins });
+  assert.equal(r.code, 1);
+  assert.equal(h.maintenant, ATTENTE_MS);
+  assert.ok(r.resultat.notes[0].includes(NOTE_SANS_PR));
+  assert.equal(r.resultat.pret, false);
+});
+
+test('executer : PR prête vers develop : code 0, diff depuis le merge-base, titre vrai, hors origin/develop ; documentation seule saute le code', async () => {
+  const g = fauxGit(['docs/adr/x.md']);
+  const r = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: g.git, chercher: async () => pr(false), attendre: immediat, chemins });
+  assert.equal(r.code, 0);
+  assert.deepEqual([r.resultat.pret, r.resultat.code, r.resultat.doc, r.resultat.titre], [true, false, true, true]);
+  assert.equal(r.resultat.pr, 7);
+  assert.equal(r.resultat.de, 'b'.repeat(40));
+  assert.equal(r.resultat.hors, 'origin/develop');
+  assert.ok(g.appels.includes(`merge-base origin/develop ${'t'.repeat(40)}`), g.appels.join(' ; '));
+  const main = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => pr(false, 'main'), attendre: immediat, chemins });
+  assert.equal(main.resultat.titre, false, 'pas de pr-titre vers main');
+});
+
+test('executer : branche sujet/<nom> sans PR : vérifiée contre develop sans attendre, code 0, pr nulle, pas de titre', async () => {
+  const h = horloge();
+  const g = fauxGit();
+  const r = await executer({ env: env({ CIRCLE_BRANCH: 'sujet/refonte', EVENEMENT: 'push' }), git: g.git, chercher: h.chercher, attendre: h.attendre, chemins });
+  assert.equal(r.code, 0);
+  assert.equal(h.maintenant, 0);
+  assert.deepEqual([r.resultat.pret, r.resultat.code, r.resultat.pr, r.resultat.base, r.resultat.titre], [true, true, null, 'develop', false]);
+  assert.equal(r.resultat.de, 'm'.repeat(40), 'la plage part du merge-base avec develop');
+});
+
+test('executer : PR vers une autre base : code 0, pret faux (arrêt vert) ; push sur develop ou main : tout, sans lire de PR', async () => {
+  const autre = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => pr(false, 'feat/y'), attendre: immediat, chemins });
+  assert.deepEqual([autre.code, autre.resultat.pret], [0, false]);
+  let lue = false;
+  const push = await executer({ env: env({ CIRCLE_BRANCH: 'develop', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => ((lue = true), null), attendre: immediat, chemins });
+  assert.equal(lue, false);
+  assert.deepEqual([push.code, push.resultat.evenement, push.resultat.pret, push.resultat.code, push.resultat.de], [0, 'push', true, true, 'p'.repeat(40)]);
 });

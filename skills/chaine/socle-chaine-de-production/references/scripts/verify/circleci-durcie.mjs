@@ -7,7 +7,7 @@
 //   3. aucune valeur que l'auteur d'une PR contrôle n'est interpolée par `<< … >>` (injection dans une
 //      commande) : `pipeline.event.github.*`, `pipeline.git.branch`, `pipeline.git.tag`. Les expressions
 //      (`when:`, `filters:`) ne passent pas par `<< >>` et restent permises ;
-//   4. tout fichier téléchargé par `curl -o` dans une commande est vérifié par `sha256sum -c` dans la même
+//   4. tout fichier téléchargé par curl (`-o`, options groupées en `…o`, `--output`) dans une commande est vérifié par `sha256sum -c` dans la même
 //      commande, la somme et le fichier sur la ligne de la vérification.
 // Lecture ligne à ligne, sans bibliothèque YAML.
 //
@@ -26,7 +26,8 @@ const EMPREINTE = /@sha256:[0-9a-f]{64}\s*$/;
 /** Écarts d'un texte de config : une chaîne par écart, `ligne N : …`. */
 export function ecarts(texte) {
   const sortie = [];
-  const lignes = texte.split('\n');
+  // CRLF et CR seul lus comme LF : une suite `\\` en fin de ligne et chaque règle tiennent quelle que soit la fin de ligne.
+  const lignes = texte.replace(/\r\n?/g, '\n').split('\n');
   lignes.forEach((l, i) => {
     const n = i + 1;
     // Le commentaire de fin de ligne retiré (recherche linéaire, sans retour arrière).
@@ -48,7 +49,8 @@ export function ecarts(texte) {
     const bloc = [];
     while (j < lignes.length && (lignes[j].trim() === '' || lignes[j].match(/^\s*/)[0].length > base)) bloc.push(lignes[j++]);
     const texteBloc = bloc.join('\n').replace(/\\\n\s*/g, ' ');
-    const telechargements = [...texteBloc.matchAll(/curl\b[^\n]*\s-o\s+(\S+)/g)].map((t) => t[1]).filter((f) => f !== '/dev/null');
+    // `-o f`, `-o=f` n'existe pas en curl ; `-fsSLo f` (options groupées finissant par o), `--output f`, `--output=f`.
+    const telechargements = [...texteBloc.matchAll(/curl\b[^\n]*?\s(?:-[a-zA-Z]*o|--output)(?:\s+|=)(\S+)/g)].map((t) => t[1]).filter((f) => f !== '/dev/null');
     for (const f of telechargements)
       if (!bloc.some((l) => l.includes(f) && /\b[0-9a-f]{64}\b/.test(l) && /sha256sum -c/.test(l)))
         sortie.push(`ligne ${i + 1} : ${f} téléchargé sans vérification sha256sum -c`);

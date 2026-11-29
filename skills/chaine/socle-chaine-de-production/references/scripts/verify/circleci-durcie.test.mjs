@@ -42,3 +42,19 @@ test('téléchargement vérifié par sha256sum -c exigé, dans le même bloc de 
   const sonde = '      - run:\n          command: |\n            curl -sf -o /dev/null http://localhost:3000/login\n';
   assert.deepEqual(ecarts(sonde), []);
 });
+
+test('fins de ligne CRLF, dernière ligne sans fin, options groupées et --output : les règles tiennent', () => {
+  const crlf = (t) => t.replace(/\n/g, '\r\n');
+  assert.equal(ecarts(crlf('    docker:\n      - image: cimg/node:24.22.3\n')).length, 1, 'image sans empreinte en CRLF');
+  assert.deepEqual(ecarts(crlf(`      - image: cimg/node:24.22.3@sha256:${somme}\n`)), [], 'empreinte acceptée en CRLF');
+  assert.equal(ecarts('orbs:\r\n  node: circleci/node@6.1.0').length, 1, 'orbe en CRLF, sans fin de ligne');
+  assert.equal(ecarts('      - image: cimg/node:24.22.3').length, 1, 'dernière ligne sans fin de ligne');
+  const suite = '      - run:\n          command: |\n            curl -fsSL \\\n              -o /tmp/x.tgz https://exemple/x.tgz\n';
+  assert.equal(ecarts(suite).length, 1, '-o sur une ligne de suite');
+  assert.equal(ecarts(crlf(suite)).length, 1, '-o sur une ligne de suite, en CRLF');
+  for (const option of ['-fsSLo /tmp/x.tgz', '--output /tmp/x.tgz', '--output=/tmp/x.tgz']) {
+    const bloc = `      - run:\n          command: |\n            curl ${option} https://exemple/x.tgz\n`;
+    assert.equal(ecarts(bloc).length, 1, option);
+    assert.deepEqual(ecarts(`${bloc}            echo "${somme}  /tmp/x.tgz" | sha256sum -c -\n`), [], `${option} vérifié`);
+  }
+});
