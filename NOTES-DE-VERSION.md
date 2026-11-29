@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.1.1 — 2026-11-29
+## 9.2.1 — 2026-11-29
 
 Patch : la session de relecture ne finit plus son tour sur le compte rendu de `/security-review` (ticket 1 de « relecture-c4 », `A-39`).
 
@@ -15,6 +15,20 @@ Patch : la session de relecture ne finit plus son tour sur le compte rendu de `/
 ### Ce qu'un projet fait pour en profiter
 
 - **Rien à reposer** : la session de relecture lit le skill du plugin. Pour constater la correction : sur la prochaine PR à chemin sensible, le verdict est publié dans le même tour que `C4`, sans relance.
+
+## 9.2.0 — 2026-11-29
+
+Mineure : un ordre de fusion mal formé est renvoyé avec sa vraie cause, hors du plafond de trois (ticket 5 de « périmètre figé », `A-14`, `A-20`, `P-6`).
+
+### Ce qui change
+
+- **Le capitaine d'un dépôt sans la chaîne renvoie un ordre mal formé** (`architecte/references/lancement.md`, bloc « Procédure : ») : un commentaire d'un compte de confiance, non édité, qui contient `à-fusionner au sommet ` sans être un ordre de la forme exacte (accents graves, texte avant, citation, paragraphe après la ligne) est renvoyé avec le motif `ordre mal formé`, qui dit la cause et le geste attendu. Ce renvoi ne compte pas dans le plafond de trois ; au cinquième, la PR est signalée au produit une fois, jamais fusionnée. « Aucun ordre » et « sha différent de la tête » gardent le motif « le sommet a bougé après le label ».
+- **Le prompt d'une session de ticket hors chantier dit que l'ordre ne porte que sa ligne** (pied de page automatique toléré) : tout compte rendu va dans un commentaire séparé, écrit avant l'ordre.
+- **Les tests de `scripts/depot.test.mjs` le tiennent** : les phrases exigées, le banc du capitaine (`lireFil`, `decider`) et le cas de la #175.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien dans un dépôt à la chaîne. Dans un dépôt sans la chaîne, un capitaine déjà lancé garde la procédure de son prompt. Pour en profiter, l'architecte supprime ses réveils (`list_triggers`, puis `delete_trigger` sur ceux dont `persistent_session_id` est la session de ce capitaine), puis `archive_session`, puis lance un capitaine neuf par le prompt de `lancement.md`, procédure nouvelle entière.
 
 ## 9.1.0 — 2026-11-29
 
