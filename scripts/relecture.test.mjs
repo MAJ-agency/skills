@@ -2441,3 +2441,24 @@ test("A-223, une PR de mise à jour sans conflit ni retouche (liste vide) : `dis
   assert.equal(c1.status, 0, c1.sortie);
   assert.deepEqual([listeDe(join(B, "c1/perimes.txt")), listeDe(join(B, "c1/au-capitaine.txt"))], [[], ["docs/adr/README.md"]]);
 });
+
+test("la session de relecture ne finit pas son tour sur le compte rendu de `/security-review` : la phrase est dans la puce `C4`, dans la puce « Sortie 0 » de gestes.md, et « Ne jamais » l'interdit", () => {
+  const PHRASE = "**Le compte rendu de `/security-review` n'est pas la fin du tour : la session joue aussitôt la seconde ligne (`revenir`), puis le tri (étape 7) et le verdict (étape 8), dans le même tour, sans s'arrêter ni attendre.**";
+  const puce = (texte, debut) => {
+    const i = texte.indexOf(debut);
+    assert.ok(i >= 0, `${debut} : la puce`);
+    const suiteTexte = texte.slice(i + 1);
+    const fin = suiteTexte.search(/^- /m);
+    return plat(fin === -1 ? suiteTexte : suiteTexte.slice(0, fin));
+  };
+  const skill = lire(`${SKILL}/SKILL.md`);
+  const etape5 = skill.split(/^## /m).find((s) => s.startsWith("Étape 5 "));
+  assert.ok(etape5, "SKILL.md : la section « Étape 5 »");
+  const c4 = puce(etape5, "- **`C4`, `/security-review`**");
+  assert.ok(c4.includes(plat(`trois appels de l'outil Bash, dans cet ordre. ${PHRASE}`)), "SKILL.md : la phrase juste après « trois appels de l'outil Bash, dans cet ordre. »");
+  const sortie0 = puce(lire(GESTES), "- **Sortie 0**");
+  assert.ok(sortie0.includes(plat(`relus dans l'arbre à part. ${PHRASE}`)), "gestes.md : la phrase dans la puce « Sortie 0 », après « relus dans l'arbre à part. »");
+  const jamais = skill.split(/^## /m).find((s) => s.startsWith("Ne jamais"));
+  assert.ok(jamais, "SKILL.md : la section « Ne jamais »");
+  assert.ok(lignes(jamais).includes("- Finir son tour sur le compte rendu de `/security-review`, sans verdict."), "SKILL.md : la puce « Ne jamais » sur la fin de tour");
+});

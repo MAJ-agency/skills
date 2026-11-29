@@ -165,6 +165,11 @@ test("le prompt d'une session de relecture commence par une phrase en mots (jama
   assert.deepEqual(prompt.slice(-3), consignes, "les trois lignes du produit et la ligne « Commits : », mot pour mot");
   assert.ok(prompt.some((l) => l.startsWith("Seconde relecture : ") && l.includes("Tu ne lis pas son verdict")), "A-90");
   assert.match(bloc(texte, "## Le message qui relance une session")[0], /^Relance : PR <n>, tour <tour>, sommet <sommet>\. /);
+  // La session ne finit pas son tour sur le compte rendu de `/security-review` : la consigne est dans les deux blocs, en « tu ».
+  const SECURITE = "Sécurité : le compte rendu de `/security-review` n'est pas la fin de ton tour : joue aussitôt `revenir`, puis le tri et le verdict, dans le même tour, sans t'arrêter ni attendre.";
+  const iSecurite = prompt.indexOf(SECURITE);
+  assert.ok(iSecurite >= 0 && prompt[iSecurite + 1].startsWith("Le produit : "), "la ligne « Sécurité : » juste avant « Le produit : » du prompt de création");
+  assert.ok(bloc(texte, "## Le message qui relance une session")[0].includes(`est sur la PR. ${SECURITE}`), "la même phrase dans le message de relance, après « est sur la PR. »");
 });
 
 test("les cartes nomment le Relecteur : `Relecteurs:` dans la fiche d'un programme, `Relecteur:` dans celle d'un chantier", () => {
