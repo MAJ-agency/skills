@@ -8,16 +8,16 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/architecte/SKILL.md`, `skills/chaine/architecte/references/lancement.md`, `skills/chaine/chantier/SKILL.md`, `skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md`, `scripts/depot.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 5 (décisions `A-11` à `A-13`, défauts 4, 5 et 6) ; [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), `A-30` (D19, « jamais d'amend » dans les consignes des sessions ; la garde qui refuse `--amend` est au ticket 18). Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` au lancement (`4a45634` en 7.15.0, **738 tests**, quand ce ticket a été écrit). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 5 (décisions `A-11` à `A-13`, défauts 4, 5 et 6) ; [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), `A-30` (D19, « jamais d'amend » dans les consignes des sessions ; la garde qui refuse `--amend` est au ticket 18). Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` au lancement (`4a45634` en 7.15.0, **738 tests**, quand ce ticket a été écrit). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Les défauts vécus le 2026-11-18 sur `fedora`** :
+**Les défauts vécus le 2026-11-18 sur le deuxième projet** :
 
 - **Défaut 4** : un capitaine et un conducteur coupés par la limite d'usage, sans que personne le voie, pendant cinq heures. L'architecte ne se réveille que « tant qu'une session attend une réponse » (`architecte/SKILL.md:73`) ; le conducteur relève ses filles à chaque réveil (`chantier/SKILL.md:87`), mais ni le capitaine ni les signes d'une coupure (déconnexion, limite d'usage, silence).
 - **Défaut 5** : une fille démarrée sans l'outil `send_message`. Elle ne pouvait ni dire qu'elle était bloquée, ni rendre sa PR. Aucun prompt ne fait vérifier l'outil d'abord (`chaine-de-production.md` § 5, `lancement.md:70-77`).
 - **Défaut 6** : un contexte sous-estimé par la session elle-même (330 000 tokens annoncés, 446 000 réels). Déjà en grande partie traité : `chantier/SKILL.md:88` mesure le contexte par `get_session` ; il manque la phrase qui interdit de croire ce qu'une session annonce.
-- **D19 d'Iroki** (`A-30`) : « jamais d'amend » n'est écrit dans aucune consigne de session du plugin. Iroki l'a écrit chez lui (#634, `docs/agents/chaine-de-production.md:124` d'Iroki).
+- **D19 du premier projet** (`A-30`) : « jamais d'amend » n'est écrit dans aucune consigne de session du plugin. Le premier projet l'a écrit chez lui (#634, `docs/agents/chaine-de-production.md:124` du premier projet).
 
 **Quand le ticket est fait** :
 
@@ -45,7 +45,7 @@ Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spe
 | `skills/chaine/chantier/SKILL.md` | 72-75 (§ 5, prompt des filles) | Rien : le prompt cite le gabarit de `chaine-de-production.md` § 5, qui porte la ligne « Outils : ». |
 | `socle/docs-agents/chaine-de-production.md` | 103-110 (gabarit du prompt d'une fille) | La ligne « Outils : » après la deuxième ligne (« Ticket : … Base : … »), texte en Décision 2, « moi » y devenant « ton conducteur ». La ligne « Intangibles » (l. 108) ne change pas ; la ligne « Commits : » de `lancement.md` la suit, mot pour mot. |
 | `socle/docs-agents/chaine-de-production.md` | 112 (note sous le gabarit) | « Les deux lignes du produit sont la seule exception : elles se citent telles quelles » + « ; la ligne « Commits : » qui les suit vient de l'architecte (`A-30`, `A-41`), comme dans `lancement.md`, et se recopie elle aussi ». |
-| `socle/docs-agents/chaine-de-production.md` | 114-123 (déroulé) | Un paragraphe après l'étape 4 (« Coder ») : « **Jamais d'amend.** Une correction est un commit de plus, jamais `git commit --amend`, même sur un commit pas encore poussé : le sommet annoncé, contre-relu ou étiqueté doit rester dans l'historique, et un amend déjà poussé ne repart que par un push forcé, que le hook refuse. » (Réécrit de celui d'Iroki, l. 124 de son fichier.) |
+| `socle/docs-agents/chaine-de-production.md` | 114-123 (déroulé) | Un paragraphe après l'étape 4 (« Coder ») : « **Jamais d'amend.** Une correction est un commit de plus, jamais `git commit --amend`, même sur un commit pas encore poussé : le sommet annoncé, contre-relu ou étiqueté doit rester dans l'historique, et un amend déjà poussé ne repart que par un push forcé, que le hook refuse. » (Réécrit de celui du premier projet, l. 124 de son fichier.) |
 | `scripts/depot.test.mjs` | après les tests des prompts de lancement (l. 378-391) | Trois tests (Surfaces). Pas à la fin du fichier : le ticket 1 y ajoute le sien. |
 | Version | voir « La version et la note » | `.claude-plugin/plugin.json:3`, `NOTES-DE-VERSION.md`. |
 
@@ -72,7 +72,7 @@ Tenues : `A-11` (relevé `get_session` à 60 minutes par `send_later`, tant que 
      - `external_metadata.rate_limit_info.status` autre que `allowed`, `allowed_warning` compris : une alerte d'usage, pas une coupure (Décision 1, « Le signalement ») ;
      - `session_status` qui finit par `RUNNING` (un tour en cours) et `updated_at` vieux de plus de 60 minutes : un tour qui ne produit plus rien. Pas `status_bucket` `WORKING` : une session qui a fini son tour et attend une réponse est en `SESSION_STATUS_IDLE` et en bucket `WORKING` (constaté le 2026-11-18 sur la session du ticket 10), et serait signalée à tort. Un worker mort reste couvert par `connection_status`.
    - **Le signalement** : toujours une ligne au journal de la carte (date, session, rôle, signe), puis au produit (par l'architecte, qui reçoit aussi ceux du conducteur dans un programme) :
-     - **une coupure** (`FAILED`, `disconnected`, tour silencieux depuis une heure) se signale toujours, dans la forme de `chaine-de-production.md` § 2 : le besoin en une phrase, sans terme technique (« le capitaine de `fedora` est arrêté depuis 14 h 10 »), la recommandation d'abord ;
+     - **une coupure** (`FAILED`, `disconnected`, tour silencieux depuis une heure) se signale toujours, dans la forme de `chaine-de-production.md` § 2 : le besoin en une phrase, sans terme technique (« le capitaine du deuxième projet est arrêté depuis 14 h 10 »), la recommandation d'abord ;
      - **une alerte d'usage** (`rate_limit_info.status` autre que `allowed`, `allowed_warning` compris) se dit au produit en une ligne (« le compte approche de sa limite d'usage hebdomadaire, levée le <date et heure de `resetsAt`> »). La limite est celle du **compte**, pas de la session : une alerte par couple (`rateLimitType`, `resetsAt`), quelle que soit la session qui la porte, et le couple se note au journal pour ne pas la redire. `resetsAt` est en secondes depuis l'époque Unix (`date -u -d @<resetsAt>`).
    - Rien n'est relancé ni interrompu sans le produit : relancer une session prête reste un geste sans question (`architecte/SKILL.md` § 7), mais une session coupée par la limite d'usage ne se relance pas avant sa levée.
 2. **La ligne « Outils : »**, identique dans les trois blocs de `lancement.md` :
@@ -121,7 +121,7 @@ Ceux du tableau « Où », dans l'ordre : `lancement.md`, `chaine-de-production.
   2. Dans une PR du projet, reporter dans `docs/agents/chaine-de-production.md` (posé par `socle-chaine-de-production`, que le projet a pu amender) les trois changements du gabarit, § 5 : la ligne « Outils : » du prompt d'une fille, la ligne « Commits : » juste après « Intangibles » (qui ne change pas), et le paragraphe « Jamais d'amend » après l'étape 4.
   3. Un conducteur ou un architecte en cours reprend ces règles à sa prochaine session ; aucun capitaine à relancer.
 
-  **Iroki** : son `docs/agents/chaine-de-production.md` porte déjà le paragraphe « Jamais d'amend » (l. 124, #634) ; il reçoit la ligne « Outils : » et la ligne « Commits : ».
+  **Le premier projet** : son `docs/agents/chaine-de-production.md` porte déjà le paragraphe « Jamais d'amend » (l. 124, #634) ; il reçoit la ligne « Outils : » et la ligne « Commits : ».
   ```
 
 ## Surfaces
@@ -159,7 +159,7 @@ Ceux du tableau « Où », dans l'ordre : `lancement.md`, `chaine-de-production.
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634`, et sur `develop` d'Iroki (`e3dbd235`) pour le paragraphe d'amend. Écarts avec la spec et choix à confirmer :
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634`, et sur `develop` du premier projet (`e3dbd235`) pour le paragraphe d'amend. Écarts avec la spec et choix à confirmer :
   - **Conducteur à 45 minutes, pas 60** : son réveil (`chantier/SKILL.md` § 6, point 0 bis) est déjà de 45 minutes ; le relevé s'y joint, plutôt qu'un second réveil à 60.
   - **L'architecte relève aussi les sessions de ticket hors chantier** qu'il lance : `A-11` ne nommait que conducteurs et capitaines. Ce programme-ci en lance plusieurs, et l'architecte y tient la place du conducteur.
   - **`allowed_warning`** : lu le 2026-11-18 dans la réponse de `get_session` d'une session qui travaillait. Tranché par l'architecte (`A-41`) : toute valeur autre que `allowed` se dit au produit en une ligne, une fois par période de limite (`resetsAt`), et se note au journal ; une coupure se signale toujours.

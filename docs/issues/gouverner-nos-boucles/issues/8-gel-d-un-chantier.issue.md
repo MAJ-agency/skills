@@ -1,6 +1,6 @@
 # Un chantier se gèle d'une ligne, et le plugin monte de version pour clore le lot
 
-Status: ready-for-agent
+Status: Fait — PR 65 (`9a14d51`, plugin 5.0.0)
 Type: task
 Blocked by: 6, 7
 Modèle: sonnet

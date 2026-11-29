@@ -70,6 +70,7 @@ test('PR en brouillon : rouge, la note dit de sortir du brouillon puis pousser ;
   assert.equal(v.etat, 'rouge');
   assert.match(v.note, /PR #7 en brouillon/);
   assert.match(v.note, /sortir du brouillon, puis pousser/);
+  assert.match(v.note, /fermer la PR et la rouvrir hors brouillon/);
   assert.equal(verdict(pr(true), 'feat/x', true).etat, 'verifier');
 });
 

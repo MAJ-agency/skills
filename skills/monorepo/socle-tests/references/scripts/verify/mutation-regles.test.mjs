@@ -60,14 +60,14 @@ test("une règle to-build, configured ou contradiction n'entre pas, même avec d
 });
 
 test("un chemin de code absent du dépôt est écarté, nommé avec sa règle, et le reste est gardé", () => {
-  const p = perimetre(index([regle("RULE_FNSMR_LIC-05", "proven", ["src/ici.ts", "src/absent.ts"])]), (c) => c === "src/ici.ts");
+  const p = perimetre(index([regle("RULE_NORD_LIC-05", "proven", ["src/ici.ts", "src/absent.ts"])]), (c) => c === "src/ici.ts");
   assert.deepEqual(p.fichiers, ["src/ici.ts"]);
-  assert.deepEqual(p.ecartes, [{ regle: "RULE_FNSMR_LIC-05", chemin: "src/absent.ts", motif: "absent du dépôt" }]);
+  assert.deepEqual(p.ecartes, [{ regle: "RULE_NORD_LIC-05", chemin: "src/absent.ts", motif: "absent du dépôt" }]);
 });
 
 test("la clé d'une règle garde ses zéros de tête, telle que l'index l'écrit", () => {
-  const p = perimetre(index([regle("RULE_FNSMR_LIC-05", "proven", ["a.ts"])]), tous);
-  assert.equal(p.regles[0].regle, "RULE_FNSMR_LIC-05");
+  const p = perimetre(index([regle("RULE_NORD_LIC-05", "proven", ["a.ts"])]), tous);
+  assert.equal(p.regles[0].regle, "RULE_NORD_LIC-05");
 });
 
 test("un fichier déclaré par deux règles est muté une fois et figure sous les deux", () => {
@@ -267,7 +267,7 @@ test("STRYKER_MUTATE remplace le périmètre de l'index pour un essai local", { 
 
 // La criticité posée par une fonction : aucun texte du plugin ne la montre en ligne (scripts/depot.test.mjs).
 const niveauDeclare = (level) => ({ level, origin: "declared" });
-// K6 de la preuve suffisante (SPEC_ALL_ANC-5 § 7 et § 8) : l'index au pivot 3, où une règle qui a des preuves sans
+// K6 de la preuve suffisante (spec de la preuve suffisante, § 7 et § 8) : l'index au pivot 3, où une règle qui a des preuves sans
 // avoir tous ses cas prouvés est « partielle ». Ses tests existent : sa solidité se mesure comme celle d'une prouvée.
 test("pivot 3 : les règles prouvées et partielles entrent, avec leur criticité ; to-build, configured et les autres non", () => {
   const avec = (key, status, code, level) => ({ ...regle(key, status, code), ...(level ? { criticality: niveauDeclare(level) } : {}) });

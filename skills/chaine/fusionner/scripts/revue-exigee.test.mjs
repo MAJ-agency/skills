@@ -14,9 +14,9 @@ const SECTION = '## Résumé\n\nTexte.\n\n## Revue adversariale\n\n- Sommet relu
 test('exigeRevue : apps/, packages/ et scripts/ (seeds compris), pas la documentation', () => {
   assert.equal(exigeRevue(['apps/api/src/worker.module.ts']), true);
   assert.equal(exigeRevue(['docs/README.md', 'packages/shared-types/src/index.ts']), true);
-  assert.equal(exigeRevue(['scripts/db/seed-ffsa.ts']), true);
+  assert.equal(exigeRevue(['scripts/db/seed-sud.ts']), true);
   // `docs/agents/` et `.claude/skills/` l’exigent depuis 7.9.1 : test « la configuration que la chaîne exécute ou lit ».
-  assert.equal(exigeRevue(['federations/ffsa/rules.json', 'docs/apps/note.md']), false);
+  assert.equal(exigeRevue(['clients/sud/rules.json', 'docs/apps/note.md']), false);
   assert.equal(exigeRevue([]), false);
 });
 
@@ -211,9 +211,9 @@ test('exigeRevue : CLAUDE.md à toute profondeur, docs/agents/ et le fichier des
 });
 
 test('exigeRevue : un chemin sensible du projet, lu dans la base, l’exige ; un contrat de base illisible l’exige pour tout chemin', () => {
-  const base = { ...revueExigee.SANS_BASE, sensibles: ['infra/**', 'federations/*/droits.json'] };
-  for (const f of ['infra/main.tf', 'Infra/Main.tf', '"infra/a\\"b.tf"', 'federations/x/droits.json']) assert.equal(exigeRevue([f], base), true, f);
-  assert.equal(exigeRevue(['federations/x/regles.json'], base), false);
+  const base = { ...revueExigee.SANS_BASE, sensibles: ['infra/**', 'clients/*/droits.json'] };
+  for (const f of ['infra/main.tf', 'Infra/Main.tf', '"infra/a\\"b.tf"', 'clients/x/droits.json']) assert.equal(exigeRevue([f], base), true, f);
+  assert.equal(exigeRevue(['clients/x/regles.json'], base), false);
   assert.equal(exigeRevue(['infra/main.tf']), false, 'sans base : le plancher seul');
   const illisible = { ...revueExigee.SANS_BASE, illisible: 'contrat de origin/develop illisible (x)' };
   assert.equal(exigeRevue(['docs/README.md'], illisible), true);

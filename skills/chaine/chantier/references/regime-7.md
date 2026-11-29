@@ -14,7 +14,7 @@ Les skills `chantier`, `architecte`, `fusionner` et `sujet` décrivent le **rég
 
 ## La session qui code (`docs/agents/chaine-de-production.md` § 5, tel que sa branche le porte)
 
-Revue de ticket (skill `revue-de-ticket`), section `## Revue de ticket` dans le corps de la PR, que le capitaine lit ; puis PR hors brouillon, et `Status: Fait — PR #<n>` en dernier push (il crée le pipeline qui compte ; jamais de commit vide pour relancer la CI), label `à-fusionner` posé par la session elle-même, sauf pour un ticket `Label: contre-revue`, livré sans lui. Renvoyée par le capitaine (`fusion-bloquée`) : corriger, retirer `fusion-bloquée`, remettre `à-fusionner`.
+Revue de ticket (skill `revue-de-ticket`), section `## Revue de ticket` dans le corps de la PR, que le capitaine lit ; puis PR hors brouillon (si GitHub refuse la sortie du brouillon : fermer, rouvrir hors brouillon, la PR neuve suit le régime de sa date d'ouverture, `chaine-de-production.md` § 5, étape 5), et `Status: Fait — PR #<n>` en dernier push (il crée le pipeline qui compte ; jamais de commit vide pour relancer la CI), label `à-fusionner` posé par la session elle-même, sauf pour un ticket `Label: contre-revue`, livré sans lui. Renvoyée par le capitaine (`fusion-bloquée`) : corriger, retirer `fusion-bloquée`, remettre `à-fusionner`.
 
 ## L'architecte (skill `architecte` et `references/lancement.md`)
 

@@ -1,10 +1,10 @@
 # Standard de documentation — ce qu'un dépôt doit respecter pour qu'Anchorpost le lise
 
-> Brief d'entrée du **second grilling**, écrit le 2026-11-09 à la fin du premier (session de pose d'Anchorpost). À griller avec `/mattpocock-skills:grill-with-docs`, dans une session sur ce dépôt, avec Fedora, Iroki et Anchorpost attachés pour vérifier les faits. Rien ici n'est tranché sauf la section « Déjà décidé ».
+> Brief d'entrée du **second grilling**, écrit le 2026-11-09 à la fin du premier (session de pose d'Anchorpost). À griller avec `/mattpocock-skills:grill-with-docs`, dans une session sur ce dépôt, avec le deuxième projet, le premier projet et Anchorpost attachés pour vérifier les faits. Rien ici n'est tranché sauf la section « Déjà décidé ».
 
 ## Objet
 
-Anchorpost (`MAJ-agency/anchorpost`) lit un projet depuis la documentation de son dépôt, par un seul fichier généré, `anchorpost/anchorpost.json`, au **schéma pivot** `ANC-2`. Le premier grilling a fixé **ce qu'Anchorpost consomme**. Celui-ci fixe **comment un dépôt le produit** : la forme des registres de règles, la nomenclature des contextes, les en-têtes de tickets, les demandes, les preuves, la CLI qui génère et vérifie, et le skill qui installe tout ça. Il accouche du standard (dans les gabarits de `socle-monorepo` et `tickets`), du skill `anchorpost`, et des chantiers de refonte de Fedora et d'Iroki.
+Anchorpost (`MAJ-agency/anchorpost`) lit un projet depuis la documentation de son dépôt, par un seul fichier généré, `anchorpost/anchorpost.json`, au **schéma pivot** `ANC-2`. Le premier grilling a fixé **ce qu'Anchorpost consomme**. Celui-ci fixe **comment un dépôt le produit** : la forme des registres de règles, la nomenclature des contextes, les en-têtes de tickets, les demandes, les preuves, la CLI qui génère et vérifie, et le skill qui installe tout ça. Il accouche du standard (dans les gabarits de `socle-monorepo` et `tickets`), du skill `anchorpost`, et des chantiers de refonte du deuxième projet et du premier projet.
 
 ## Entrées à lire d'abord
 
@@ -17,17 +17,17 @@ Anchorpost (`MAJ-agency/anchorpost`) lit un projet depuis la documentation de so
 
 ## Faits relevés le 2026-11-09
 
-**Fedora** (`federations/<slug>/rules.json`, 7 registres, 1 682 règles, 36 domaines `RULE_DOMAINS`) :
+**Le deuxième projet** (`clients/<slug>/rules.json`, 7 registres, 1 682 règles, 36 domaines `RULE_DOMAINS`) :
 
-- identifiant `{DOM}-{nn}` unique **par fédération seulement** (`LIC-05` chez FNSMR et FFSA) ; clé globale = étiquette `[FNSMR LIC-05]` dans les titres de tests ;
+- identifiant `{DOM}-{nn}` unique **par client seulement** (`LIC-05` chez NORD et SUD) ; clé globale = étiquette `[NORD LIC-05]` dans les titres de tests ;
 - statut = **réalisation** (`couverte`, `configuree`, `a_construire`, `module`, `contradiction`, `sans_objet`, `question`) ; la validation est un champ `decision {date, texte, par}` ; champs `source`, `config[]` (clé vérifiée), `seed[]`, `code[]`, `note`, `socle` (instance d'une règle de `all`), `tickets[]` (vérifiés), `portee`, `outil`, `proprietaire`, `echeance` ; `plancher.couvertes_prouvees` cliquet daté ;
-- preuves dérivées par un gate (`federation-rules.registry.spec.ts`) : niveaux P0 (unitaire ou base réelle sous `configFederation`), P1 (`apps/api/test/`), P2 (`e2e/`) ; cas en données `federations/<slug>/cas/*.json` ; mutation par règle (`mutation-regles.mjs`) ; README généré par fédération (`rules-doc.ts`) ;
-- narration dans `docs/produit/federations/<slug>/<CODE>-FED-n-registre-regles-metier.md` ; nouvelles règles par la skill `reunion-federation` (section 7, « additive ») ;
+- preuves dérivées par un gate (`client-rules.registry.spec.ts`) : niveaux P0 (unitaire ou base réelle sous `configClient`), P1 (`apps/api/test/`), P2 (`e2e/`) ; cas en données `clients/<slug>/cas/*.json` ; mutation par règle (`mutation-regles.mjs`) ; README généré par client (`rules-doc.ts`) ;
+- narration dans `docs/produit/clients/<slug>/<CODE>-CLI-n-registre-regles-metier.md` ; nouvelles règles par la skill `reunion-client` (section 7, « additive ») ;
 - specs `docs/features/<feature>/<fed>/{FED}-{CODE}-{n}-{nom}.spec.md`, tickets `issues/….{NN}.issue.md`, ligne `Règles :` **libre et non vérifiée** (54 + 33 + 9 formes) ; pas de type défaut : spec `…-defauts-recette-<module>`, test `recette.*` rouge en `it.skip`, jamais étiqueté ;
-- aucun lien règle → EPIC/FR (PRD `EPIC-001…014`, sprint plan BMAD obsolète) ; CI sans JUnit ni JSON (Playwright HTML) ; `e2e-api-federation` filtre par étiquette ;
+- aucun lien règle → EPIC/FR (PRD `EPIC-001…014`, sprint plan BMAD obsolète) ; CI sans JUnit ni JSON (Playwright HTML) ; `e2e-api-client` filtre par étiquette ;
 - fonctions réutilisables : `repo-rules.ts` (`readRawRules`, `collectRuleTags`, `collectRuleProofs`, `readSocleInstances`, `readRulesCoverage`, `listTicketFiles`, `readTicketStatus`).
 
-**Iroki** (`docs/metier/regles/<TRI>-regles.md`, 9 registres, 147 règles) :
+**Le premier projet** (`docs/metier/regles/<TRI>-regles.md`, 9 registres, 147 règles) :
 
 - table `| Id | Règle | Source | ex | Statut |`, cellule « Règle » en prose (PLA : 350 Ko) avec précisions datées inline `_(précisée 24/09 : R-120)_`, texte barré, mentions de règles, de termes et d'ADR sans lien formel ; colonne `ex` = identifiant provisoire `R-nn` du compte rendu ;
 - statut = **validation** (`candidate` → `validée` → `implémentée`, `rejetée`, `obsolète`) **non tenu** : 145 `candidate`, 0 `validée`, alors que `ORG-8`, `ORG-10`, `ORG-11`, `ORG-16` ont des tests nommés `it("ORG-10 — …")` ;
@@ -57,26 +57,26 @@ Anchorpost (`MAJ-agency/anchorpost`) lit un projet depuis la documentation de so
 
 ## La frontière à griller
 
-1. **Forme source unique des registres.** Recommandation portée : la forme Fedora, état structuré validé par un schéma + narration markdown à côté ; alternative : la table markdown durcie. Que devient `rules.json` de Fedora (il resterait la forme) ; comment Iroki migre (`PRG-2`), et le socle (`ANC-regles.md`) ; quelle place pour la prose datée des précisions et pour `ex`.
-2. **Règle et document : deux formes distinctes.** Résoudre la collision (`ANC-1`, `BEN-1`). Pistes : la règle se cite toujours avec son contexte (`all ANC-1`, `[FNSMR LIC-05]`) ; ou un marqueur de règle (`ANC-R1`, `R-ANC-1`) ; ou des trigrammes de règles distincts de ceux des documents. Conséquence sur `identifiants.mjs` (une seule regex `SPEC` capture tout aujourd'hui) et sur `contexte-ticket.mjs`.
-3. **Contextes dans l'arborescence.** Où vit le registre d'un contexte (Fedora : `federations/<ctx>/` ; socle : `docs/metier/regles/`) ; forme unique de l'étiquette de test (`[CTX TRI-n]` vs `TRI-n —`) ; règles de socle instanciées (`socle:`) ; comment un projet passe de un à plusieurs contextes sans rien déplacer.
+1. **Forme source unique des registres.** Recommandation portée : la forme le deuxième projet, état structuré validé par un schéma + narration markdown à côté ; alternative : la table markdown durcie. Que devient `rules.json` du deuxième projet (il resterait la forme) ; comment le premier projet migre (`PRG-2`), et le socle (`ANC-regles.md`) ; quelle place pour la prose datée des précisions et pour `ex`.
+2. **Règle et document : deux formes distinctes.** Résoudre la collision (`ANC-1`, `BEN-1`). Pistes : la règle se cite toujours avec son contexte (`all ANC-1`, `[NORD LIC-05]`) ; ou un marqueur de règle (`ANC-R1`, `R-ANC-1`) ; ou des trigrammes de règles distincts de ceux des documents. Conséquence sur `identifiants.mjs` (une seule regex `SPEC` capture tout aujourd'hui) et sur `contexte-ticket.mjs`.
+3. **Contextes dans l'arborescence.** Où vit le registre d'un contexte (le deuxième projet : `clients/<ctx>/` ; socle : `docs/metier/regles/`) ; forme unique de l'étiquette de test (`[CTX TRI-n]` vs `TRI-n —`) ; règles de socle instanciées (`socle:`) ; comment un projet passe de un à plusieurs contextes sans rien déplacer.
 4. **En-têtes de tickets vérifiés** : `Type:` (task, défaut, grilling, research), `Règles:` (règles existantes, gate `tickets.mjs`), test nommé dans `## Surfaces` pour un défaut ; ce que `recette-humaine` change (le ticket de défaut cite `D-n` et son test rouge).
 5. **Les demandes `REQ`** dans la chaîne : triage → chantier ; qui crée le fichier (l'App Anchorpost par PR) ; `Status:` du cycle ; `Origine :` dans les specs ; archivage.
-6. **Preuves et gates** : un gate de couverture des règles dans le socle (aujourd'hui Fedora seul), **plancher cliquet par contexte** vérifié par `anchorpost check` ; catégories et niveaux par dépôt (le web d'Iroki n'a pas de P1 d'API) ; mutation par règle plus tard.
+6. **Preuves et gates** : un gate de couverture des règles dans le socle (aujourd'hui le deuxième projet seul), **plancher cliquet par contexte** vérifié par `anchorpost check` ; catégories et niveaux par dépôt (le web du premier projet n'a pas de P1 d'API) ; mutation par règle plus tard.
 7. **Validation** : qui écrit `validée` et sous quelle forme (`validée (2026-11-09, MOA)` ? un champ `decision` ?) ; `rejetée`/`obsolète` avec raison ; conversion des `candidate` testées (santé de la doc).
 8. **Liens déclarés** : un champ `liens:` dans la forme source (types de `ANC-8`) ; les `Bloque :` de `questions-ouvertes.md` deviennent `bloquée par`.
 9. **Anonymisation** : écrire des rôles et plus des noms à l'avenir (sources, décisions, `par`) ; table nom → rôle du manifeste ; gate qui signale un nom de la table resté dans l'index.
 10. **La CLI** : commandes `index`, `check`, `init` ; ce que `check` refuse (liste fermée) ; entrée `index-generes.json` ; hooks d'agent (édition interdite de `anchorpost.json`) ; `.npmrc`, `NODE_AUTH_TOKEN`, network secret, Scalingo et devDependencies ; `pnpm dlx` ou devDependency.
 11. **Le skill `anchorpost`** : les huit points de Q29, `.claude/rules/anchorpost.md` (paths `docs/**`, `anchorpost/**`), la recette admin, l'option de `socle-monorepo`.
 12. **CI par test** (V1.1) : JUnit ou JSON publié par Jest/Vitest/Playwright ; hors V1.
-13. **Les spécificités Fedora à préserver** : `config[]`, `seed[]`, `cas/*.json`, `outil`, `proprietaire`/`echeance`, `plancher`, `rules-doc.ts` ; mapping de ses statuts vers l'axe réalisation ; `CONTEXT.md` comme glossaire ; EPIC = `RULE_DOMAINS` ; PRD ignoré.
-14. **Les spécificités Iroki** : `ex`, précisions inline, `ORG-1` paramètre, `PRG-1` lots comme regroupement EPIC, protos citant les règles, `questions-ouvertes.md`.
+13. **Les spécificités le deuxième projet à préserver** : `config[]`, `seed[]`, `cas/*.json`, `outil`, `proprietaire`/`echeance`, `plancher`, `rules-doc.ts` ; mapping de ses statuts vers l'axe réalisation ; `CONTEXT.md` comme glossaire ; EPIC = `RULE_DOMAINS` ; PRD ignoré.
+14. **Les spécificités le premier projet** : `ex`, précisions inline, `ORG-1` paramètre, `PRG-1` lots comme regroupement EPIC, protos citant les règles, `questions-ouvertes.md`.
 
 ## Sorties attendues
 
 - Le **standard**, dans les gabarits de ce dépôt : `decisions.md` (registre), `nomenclature.md` (contextes, règle vs document), `tests.md` (étiquette), `tickets` (en-têtes, gate), gabarits de spec/ticket/demande, et leurs ADR.
 - Le **skill `anchorpost`** (nouveau, catégorie `chaine` ou `monorepo`) et l'option dans `socle-monorepo`.
-- Deux **chantiers de refonte**, déposés en specs dans Fedora et Iroki, pilotés par la liste rouge de `anchorpost check`.
+- Deux **chantiers de refonte**, déposés en specs dans le deuxième projet et le premier projet, pilotés par la liste rouge de `anchorpost check`.
 - Une **spec Anchorpost** pour les adaptateurs de la CLI (hors périmètre de `ANC-1`), et une révision du pivot si le standard le fait bouger (version 2 du schéma).
 
 ## Décisions du second grilling (2026-11-10, cinq tours, Q1 à Q43)
@@ -98,9 +98,9 @@ Décisions de l'humain (MOA), sauf mention « défaut » : un choix technique tr
 13. **Installation** : paquet privé, devDependency, `index-generes.json`, `check` dans `gatesRapides` et `check.mjs`, clé par environnement, `NODE_AUTH_TOKEN` sur Scalingo ou build sans dépendances de développement (Q13, Q26, défaut).
 14. **Skill `anchorpost`**, catégorie `chaine`, huit points reconstruits depuis ce grilling ; `socle-monorepo` pose la question « Anchorpost ? » et l'invoque en dernier (Q14).
 15. **CI par test** : rien dans le standard (Q15, Q27).
-16. **Fedora** : la réalisation se calcule, « la parole ne prouve pas » ; `sans_objet` et `contradiction` seuls états écrits à la main ; `module` se lit « à construire » et se trie à la refonte ; champs propres sous `extensions` ; `CONTEXT.md` devient `GLOSSARY.md` à la refonte ; les 36 domaines dans le registre des trigrammes ; un EPIC par module à la refonte ; les questions `status: question` deviennent des questions ouvertes (Q16, Q17, Q28, Q37, Q38).
-17. **Fedora migre d'abord** : `rules.json` est converti par `migrate rules-json`, contexte par contexte, avant le branchement sur Anchorpost ; le standard n'a qu'une forme ; les gates de Fedora se réécrivent sur la bibliothèque du paquet ; `config.json` et `federation.json` ne bougent pas (Q39, Q42).
-18. **Iroki** : `ex` devient une source, les précisions restent dans le texte, les « tranché par » deviennent des `decisions[]` ; `ORG-1` donne des liens `parameterized-by` ; `PRG-1` est un document, pas un EPIC ; les protos sont ignorés (Q18, Q19, Q29, Q30).
+16. **Le deuxième projet** : la réalisation se calcule, « la parole ne prouve pas » ; `sans_objet` et `contradiction` seuls états écrits à la main ; `module` se lit « à construire » et se trie à la refonte ; champs propres sous `extensions` ; `CONTEXT.md` devient `GLOSSARY.md` à la refonte ; les 36 domaines dans le registre des trigrammes ; un EPIC par module à la refonte ; les questions `status: question` deviennent des questions ouvertes (Q16, Q17, Q28, Q37, Q38).
+17. **Le deuxième projet migre d'abord** : `rules.json` est converti par `migrate rules-json`, contexte par contexte, avant le branchement sur Anchorpost ; le standard n'a qu'une forme ; les gates du deuxième projet se réécrivent sur la bibliothèque du paquet ; `config.json` et `client.json` ne bougent pas (Q39, Q42).
+18. **Le premier projet** : `ex` devient une source, les précisions restent dans le texte, les « tranché par » deviennent des `decisions[]` ; `ORG-1` donne des liens `parameterized-by` ; `PRG-1` est un document, pas un EPIC ; les protos sont ignorés (Q18, Q19, Q29, Q30).
 19. **Le standard vaut pour tous les projets du socle** ; Anchorpost est une option par-dessus (Q41). La convention de dossiers est posée par le socle et documentée dans le skill `anchorpost` (Q36).
 20. **Deux corrections de méthode** : une question de grilling se lit sans ouvrir le dépôt (`grilling.md` § « Écrire une question qu'un humain comprend ») ; les choix techniques ne remontent pas à l'humain.
 

@@ -1,6 +1,6 @@
 # L'architecte a son skill, un programme a sa carte, et le démarrage d'une session dit ce qui lui manque
 
-Status: ready-for-agent
+Status: Fait — PR 64 (`5a5e4f3`, plugin 4.2.0)
 Type: task
 Blocked by: 5
 Modèle: opus — un skill neuf à concevoir : ce que lit l'architecte, où il s'arrête, comment il lance une session qui démarre sans les skills, et quoi faire quand l'attache du dépôt est refusée
@@ -26,7 +26,7 @@ Les lignes citées sont celles de `origin/main` à `8eb1c9b` (2026-11-13), aprè
 6. comment lancer un conducteur et un capitaine : la section ci-dessous ;
 7. quand passer la main (`A-9`) : il relève son contexte par `get_session` à chaque fin d'étape, le soumet à `scripts/chaine/plafonds.mjs` (posé par le ticket 7 ; son en-tête dit comment l'appeler) et, au verdict `passer-la-main` (400 000 tokens), écrit la passation dans la carte et demande au produit d'ouvrir la session de suite.
 
-**Les skills dans une session créée par une autre session** (section de la spec, à porter dans le skill). Une session créée par une autre ne reçoit que le dépôt du projet et démarre sans les skills de la chaîne : le script de démarrage de l'environnement ne les installe que si le clone de `skills` est là. Le mécanisme existe, c'est celui de `chaine-de-production.md` § 5, étape 5 (ligne 115) : la session attache `MAJ-agency/skills` par `add_repo`, clone comme l'outil l'indique, puis lit le skill dans le clone. Il a marché sur les chantiers d'Iroki ; il a été refusé deux fois le 2026-11-13 par le contrôle automatique des permissions. Le skill s'appuie dessus :
+**Les skills dans une session créée par une autre session** (section de la spec, à porter dans le skill). Une session créée par une autre ne reçoit que le dépôt du projet et démarre sans les skills de la chaîne : le script de démarrage de l'environnement ne les installe que si le clone de `skills` est là. Le mécanisme existe, c'est celui de `chaine-de-production.md` § 5, étape 5 (ligne 115) : la session attache `MAJ-agency/skills` par `add_repo`, clone comme l'outil l'indique, puis lit le skill dans le clone. Il a marché sur les chantiers du premier projet ; il a été refusé deux fois le 2026-11-13 par le contrôle automatique des permissions. Le skill s'appuie dessus :
 
 - le prompt de lancement d'un conducteur porte la consigne d'attache, puis le skill à lire et à suivre dans le clone (`skills/chaine/chantier/SKILL.md`), la spec validée, le sujet, la carte du programme et l'identifiant de l'architecte. Modèle de forme, court et par renvoi : le gabarit du prompt de fille, `chaine-de-production.md` lignes 99 à 104. Ce que le conducteur fait de ce prompt est écrit depuis la PR 62 dans `chantier/SKILL.md`, à lire avant de l'écrire : un architecte nommé dans le prompt lui fait reconnaître qu'il est dans un programme et commencer au découpage (ligne 14) ; une vague donnée dans le prompt vaut validée, et ce qui manque encore (le responsable, une échéance) revient à l'architecte en un seul `send_message` (ligne 27) ; une carte de chantier déjà ouverte par l'architecte reçoit du conducteur sa ligne `Conducteur:` (ligne 40) ;
 - le repli est écrit dans ce même prompt : si l'attache est refusée, la session le dit à l'architecte (`send_message`) et s'arrête, sans improviser ;

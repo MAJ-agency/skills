@@ -18,7 +18,7 @@ plugin de Google, à deux dépôts de l'agence Maj :
 
 Elle conclut à seize améliorations de la chaîne et à un chantier neuf, la « preuve suffisante » :
 pouvoir dire, pour chaque règle métier et à chaque PR, si elle est assez testée. Ce second sujet
-vise d'abord les autres projets de l'agence (Fedora, Iroki), Anchorpost n'étant que le terrain
+vise d'abord les autres projets de l'agence (le deuxième projet, le premier projet), Anchorpost n'étant que le terrain
 d'essai.
 
 Tu ne décides rien à la place du produit. Huit décisions lui reviennent (§ 6) et la méthode du
@@ -148,7 +148,7 @@ Mener un grilling sur les huit décisions du § 6, puis écrire les specs. Deux 
 
 Dans l'ordre : les limites des agents ; puis les cas déclarés avec un pilote sur trois règles
 d'Anchorpost, une par criticité ; puis le rapport de PR ; puis le passage en bloquant ; puis le
-produit. Fedora et Iroki adoptent les deux champs de règle dès que le standard les porte.
+produit. Le deuxième projet et le premier projet adoptent les deux champs de règle dès que le standard les porte.
 
 ## 5. Le détail de ce qu'il faut construire
 
@@ -273,7 +273,7 @@ Les poser en grilling, une à la fois, la recommandation d'abord, sans terme tec
 2. Quelles limites pour une session ? Proposé : 300 k et 400 k tokens, trois fois le coût
    habituel d'un ticket.
 3. Où s'écrivent les cas d'une règle ? Proposé : dans le fichier de règle. À trancher avant que
-   les refontes de Fedora et d'Iroki ne figent le format.
+   les refontes du deuxième projet et du premier projet ne figent le format.
 4. « Prouvée » change-t-il de sens, avec un statut « partielle » ? Proposé : oui ; amende RULE-6
    et RULE-9.
 5. Qui fixe la criticité, et sur quoi ? Proposé : la MOA, sur le parcours déclaré dans la spec ;

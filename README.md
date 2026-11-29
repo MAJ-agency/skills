@@ -208,6 +208,8 @@ Un banc rangé sous `references/` d'un skill est un banc posé : `scripts/refere
 
 Un skill qui pose des scripts dans un dossier de `scripts/` d'un projet l'ajoute au bloc `socle:poses-du-plugin` du gabarit `socle-monorepo/references/racine/.prettierignore` : le lint et Prettier du projet ne lisent pas le code vendu du plugin. `scripts/dossiers-poses.test.mjs` tient ce bloc égal aux dossiers que les skills posent (`references/agent/`, `references/scripts/<d>/`, les scripts posés sous `scripts/chaine/`, et tout `scripts/<d>/` qu'un `SKILL.md` nomme), hors de `scripts/db/` (un script shell, le dossier reste au projet).
 
+Rien sous `skills/` ni `scripts/` ne nomme un projet client, un client, une personne ni une session (règle d'écriture : `docs/agents/issue-tracker.md`). Un banc qui garde l'absence d'un nom de projet importe `nomsDeProjets()` (`scripts/noms-de-projets.mjs`), qui compare des empreintes SHA-256, jamais le nom en clair ; une empreinte d'un mot court se confirme par devinette : elle évite seulement d'écrire le nom.
+
 Un banc ne recopie jamais le filtre des variables `GIT_*` : il importe `environnementDeBanc()` (`scripts/docs/environnement-de-banc.mjs` du socle, réexporté par `depot-jouet.mjs`), qui retire aussi `FORCE_COLOR` et pose `NO_COLOR=1`. `scripts/un-seul-environnement-de-banc.test.mjs` refuse toute copie.
 
 Ce qui dépasse une page va dans `references/`, atteint par un pointeur depuis `SKILL.md` — le corps du skill reste lisible, et les détails ne se chargent qu'au besoin.

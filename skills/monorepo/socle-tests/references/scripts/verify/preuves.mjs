@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Gate `preuves` (skill `socle-tests`, la preuve suffisante d'Anchorpost, `SPEC_ALL_ANC-5` § 5) : un relais vers
+ * Gate `preuves` (skill `socle-tests`, la preuve suffisante d'Anchorpost, spec de la preuve suffisante, § 5) : un relais vers
  * `anchorpost compare`, qui dit, pour les règles que le travail touche, leur criticité, leurs cas prouvés et ce qui
  * manque, et qui refuse quand le projet est en `enforce`.
  *

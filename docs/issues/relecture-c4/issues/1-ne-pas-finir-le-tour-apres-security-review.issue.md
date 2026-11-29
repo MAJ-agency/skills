@@ -1,6 +1,6 @@
 # Après `/security-review`, la session de relecture continue jusqu'à son verdict
 
-Status: ready-for-agent
+Status: Fait — PR #210
 Type: task
 Modèle: sonnet — une consigne explicite à écrire à trois endroits, un banc de texte ; la décision est prise (A-39).
 Blocked by: —
@@ -11,7 +11,7 @@ Programme : [`../../../programmes/socles-a-jour.programme.md`](../../../programm
 
 ## Le besoin
 
-Constaté deux fois le 2026-11-29 sur `atalian-offer-generator#12` (relayé par l'architecte du programme Atalian) : la session de relecture (Opus, effort xhigh) finit son tour juste après `/security-review` (`C4`), sans écrire son verdict. Son dernier résumé dit « Security review … no vulnerabilities found » ; les axes avaient tous été joués. La PR reste `à-relire` et l'auteur attend des heures (tours 2 et 3, 39,66 $ et 36,05 $). Cause probable : la commande intégrée rend son compte rendu comme une fin de tâche, et la session clôt son tour.
+Constaté deux fois le 2026-11-29 sur la PR #12 du troisième projet (relayé par l'architecte du programme du troisième projet) : la session de relecture (Opus, effort xhigh) finit son tour juste après `/security-review` (`C4`), sans écrire son verdict. Son dernier résumé dit « Security review … no vulnerabilities found » ; les axes avaient tous été joués. La PR reste `à-relire` et l'auteur attend des heures (tours 2 et 3, 39,66 $ et 36,05 $). Cause probable : la commande intégrée rend son compte rendu comme une fin de tâche, et la session clôt son tour.
 
 **Quand le ticket est fait :**
 

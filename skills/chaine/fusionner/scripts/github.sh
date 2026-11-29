@@ -147,7 +147,7 @@ index_generes_regex() {
 # Règle d'ascendance (skill `fusionner`, « La règle d'ascendance ») : `<testé>` a-t-il été testé sur l'état de `<cible>` ?
 # Une seule fonction pour passer.sh (vers develop) et sujet.sh (vers un sujet) : deux copies de la règle avaient
 # divergé, et des PR en retard sur leur cible sont entrées sans que leur combinaison avec elle soit jamais testée
-# (`fedora`, 2026-11-18). Aucune exception pour la documentation : une PR en retard est mise à jour et retestée (une
+# (un projet, 2026-11-18). Aucune exception pour la documentation : une PR en retard est mise à jour et retestée (une
 # sous-PR exceptée, sous l'ascendance documentaire qu'un projet règle : `delta_documentaire`, ci-dessous).
 # Ligne 1, le verdict :
 #   à-jour         <cible> est ancêtre de <testé> : la fusion porte l'arbre testé ;

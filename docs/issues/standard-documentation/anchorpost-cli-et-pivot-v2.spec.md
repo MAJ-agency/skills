@@ -24,7 +24,7 @@ Le paquet est hors ligne (`ARC-13`) : il lit et écrit dans le dépôt, ne parle
 
 Un contexte dont les sources ne sont pas à la place conventionnelle le déclare dans le manifeste (`contexts[].rules`, `.features`, `.requests`). **Un contexte n'a qu'une forme** : un dossier de fichiers par règle. La forme `rules.json` n'est lue que par `migrate`.
 
-Le dossier de contexte `all/` existe toujours. Le contexte s'écrit en minuscules dans les dossiers et le manifeste (`fnsmr`), en majuscules dans les identifiants (`FNSMR`) ; la CLI fait la correspondance.
+Le dossier de contexte `all/` existe toujours. Le contexte s'écrit en minuscules dans les dossiers et le manifeste (`nord`), en majuscules dans les identifiants (`NORD`) ; la CLI fait la correspondance.
 
 ## 2. Ce que la CLI calcule
 
@@ -46,7 +46,7 @@ Le dossier de contexte `all/` existe toujours. Le contexte s'écrit en minuscule
 | `**/*.db.spec.ts`                             | `real-db`         | P0     |
 | `**/*.spec.ts`, `**/*.test.ts`, `**/*.test.mjs` | `unit`          | P0     |
 
-Un fichier `recette.*` n'est jamais une preuve, étiquette ou pas : il sort en santé (`warning`). Une étiquette sur un `describe` vaut pour tous ses tests. Un fichier de cas en données (`**/cas/*.json`, forme Fedora `{ domaine, cas: [{ regle, titre, entree, attendu }] }`) compte une preuve `unit` P0 par cas, avec `cases` renseigné.
+Un fichier `recette.*` n'est jamais une preuve, étiquette ou pas : il sort en santé (`warning`). Une étiquette sur un `describe` vaut pour tous ses tests. Un fichier de cas en données (`**/cas/*.json`, forme le deuxième projet `{ domaine, cas: [{ regle, titre, entree, attendu }] }`) compte une preuve `unit` P0 par cas, avec `cases` renseigné.
 
 **L'indicateur de question ouverte** : une entrée de `docs/questions-ouvertes.md` non tranchée (`Tranchée le : —`) dont la ligne `Bloque :` cite un identifiant de règle alimente `rule.questions[]` et met `rule.hasOpenQuestion` à vrai. Les statuts ne bougent pas.
 
@@ -118,7 +118,7 @@ type Index = {
   glossary: Term[]; documents: Document[]; people: Record<string, Role>; health: Alert[];
 };
 type Rule = {
-  key: string;                 // "RULE_FNSMR_LIC-05"
+  key: string;                 // "RULE_NORD_LIC-05"
   context: string; id: string; domain: string; title: string;
   statement: string;           // markdown, précisions datées comprises
   validation: { status: "candidate" | "validated" | "rejected" | "obsolete"; date?: string; by?: string; reason?: string };
@@ -190,36 +190,36 @@ Tout le reste est de la santé (§ 2), jamais un refus. Un ajout à cette liste 
 
 Convertit une fois une ancienne forme vers le standard. Dry-run par défaut : il affiche ce qu'il ferait, fichier par fichier, et la table de correspondance des identifiants. `--apply` écrit, un contexte à la fois.
 
-- `rules-json` (forme Fedora) : lit `federations/<slug>/rules.json`, écrit un fichier par règle (§ 8), supprime le `rules.json` converti.
-- `markdown-table` (forme socle et Iroki) : lit `docs/metier/regles/<TRI>-regles.md`, écrit un fichier par règle (§ 8), supprime le tableau.
+- `rules-json` (forme le deuxième projet) : lit `clients/<slug>/rules.json`, écrit un fichier par règle (§ 8), supprime le `rules.json` converti.
+- `markdown-table` (forme socle et le premier projet) : lit `docs/metier/regles/<TRI>-regles.md`, écrit un fichier par règle (§ 8), supprime le tableau.
 - `identifiers` : réécrit tous les identifiants de l'ancienne grammaire vers la nouvelle dans tout le dépôt (markdown, tests, code, YAML, JSON), d'après la table de correspondance produite par les deux conversions et par la lecture des specs, tickets, ADR, design et guides existants ; renomme les fichiers ; déplace specs et tickets dans leur dossier de contexte ; pose `Type: task` sur les tickets qui n'ont pas de `Type:` ; propose une ligne `Règles:` aux tickets dont le corps cite des règles (la ligne est écrite, à relire au diff).
 
 Un identifiant déjà à la nouvelle grammaire n'est jamais touché. Le script refuse si l'arbre git n'est pas propre.
 
 ## 8. Ce que `migrate` écrit pour chaque ancienne forme
 
-**Depuis `rules.json` (Fedora)**, pour chaque entrée :
+**Depuis `rules.json` (le deuxième projet)**, pour chaque entrée :
 
-| Champ Fedora                     | Devient                                                                                                   |
+| Champ le deuxième projet                     | Devient                                                                                                   |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `id` (`LIC-05`), slug du registre | `id: RULE_<SLUG>_LIC-05`, fichier `docs/metier/regles/<slug>/RULE_<SLUG>_LIC-05.md` ; les zéros restent   |
 | `title`                          | `title`, et la première ligne du corps                                                                    |
 | `note`                           | le corps, sous le titre                                                                                   |
-| `status: couverte`, `configuree`, `a_construire`, `module` | rien : la réalisation se calcule. `module` est noté dans `extensions.fedora.status` pour le tri à la main |
+| `status: couverte`, `configuree`, `a_construire`, `module` | rien : la réalisation se calcule. `module` est noté dans `extensions.le deuxième projet.status` pour le tri à la main |
 | `status: sans_objet`             | `exception: { status: not-applicable, reason: <note> }`                                                   |
 | `status: contradiction`          | `exception: { status: contradiction, reason: <note> }`                                                    |
 | `status: question`, `proprietaire`, `echeance` | une entrée de `docs/questions-ouvertes.md` : titre = `title`, `Source :` = `source.ref`, `Bloque :` = l'identifiant de la règle, `Échéance :` = `echeance`, propriétaire dans la source ; la règle reste `candidate` |
-| `decision { date, texte, par, en_vigueur }` | `validation: { status: validated, date, by: par }` et une entrée `decisions[]` ; `en_vigueur` dans `extensions.fedora` |
+| `decision { date, texte, par, en_vigueur }` | `validation: { status: validated, date, by: par }` et une entrée `decisions[]` ; `en_vigueur` dans `extensions.le deuxième projet` |
 | pas de `decision`                | `validation: { status: candidate }`                                                                       |
 | `source { ref, path }`           | `sources: [{ ref, path }]`                                                                                |
 | `socle: LIC-01`                  | `instanceOf: RULE_ALL_LIC-01`                                                                             |
 | `config[]`                       | `config[]`, tel quel                                                                                      |
 | `tickets[]`                      | une ligne `Règles:` ajoutée à chaque ticket cité, avec l'identifiant de la règle ; le champ disparaît     |
 | `code[]`                         | `code`, tel quel (champ du standard, décision produit du 2026-11-10)                                       |
-| `seed[]`, `portee`, `jours`, `chantier`, `outil` | `extensions.fedora.*`, tels quels : les gates de Fedora les lisent encore                  |
+| `seed[]`, `portee`, `jours`, `chantier`, `outil` | `extensions.le deuxième projet.*`, tels quels : les gates du deuxième projet les lisent encore                  |
 | `plancher { date, couvertes_prouvees }` du registre | `contexts[].floor` dans le manifeste                                                                |
 
-**Depuis un tableau markdown (Iroki, socle)**, pour chaque ligne `| Id | Règle | Source | ex | Statut |` :
+**Depuis un tableau markdown (le premier projet, socle)**, pour chaque ligne `| Id | Règle | Source | ex | Statut |` :
 
 | Colonne             | Devient                                                                                                        |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -237,14 +237,14 @@ Un identifiant déjà à la nouvelle grammaire n'est jamais touché. Le script r
 | Ancienne forme                           | Nouvelle                                      | Règle                                                                 |
 | ---------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------- |
 | règle `LIC-05` d'un registre `<slug>`    | `RULE_<SLUG>_LIC-05`                          | le contexte vient du registre d'origine                               |
-| étiquette `[FNSMR LIC-05]`               | `[RULE_FNSMR_LIC-05]`                         | dans les titres de tests, et dans `--testNamePattern` des workflows   |
+| étiquette `[NORD LIC-05]`               | `[RULE_NORD_LIC-05]`                         | dans les titres de tests, et dans `--testNamePattern` des workflows   |
 | test `it('ORG-10 — …')`                  | `it('[RULE_ALL_ORG-10] …')`                   | forme socle                                                           |
-| spec `ALL-LIC-16-…spec.md`, `FFSA-FIN-2-…` | `SPEC_ALL_LIC-16-…`, `SPEC_FFSA_FIN-2-…`     | le premier segment est le contexte quand il en est un                 |
+| spec `ALL-LIC-16-…spec.md`, `SUD-FIN-2-…` | `SPEC_ALL_LIC-16-…`, `SPEC_SUD_FIN-2-…`     | le premier segment est le contexte quand il en est un                 |
 | spec `SOC-1-…spec.md`, `GEO-1-…`         | `SPEC_ALL_SOC-1-…`, dans `<feature>/all/`     | sans contexte : `ALL`                                                 |
 | ticket `….03.issue.md`                   | même nom que sa spec, `.03` conservé          |                                                                       |
-| ADR `ARC-11-…`, `ALL-ADR-39-…`, `BEN-1-…` | `ADR_ALL_ARC-11-…`, `ADR_ALL_ARC-39-…`, `ADR_ALL_BEN-1-…` | une ADR dans `docs/adr/` ; `ALL-ADR-n` de Fedora prend `ARC` |
+| ADR `ARC-11-…`, `ALL-ADR-39-…`, `BEN-1-…` | `ADR_ALL_ARC-11-…`, `ADR_ALL_ARC-39-…`, `ADR_ALL_BEN-1-…` | une ADR dans `docs/adr/` ; `ALL-ADR-n` du deuxième projet prend `ARC` |
 | design `DES-1-…`                         | `DSG_ALL_DES-1-…`                             | un document dans `docs/design/`                                       |
-| guide `ALL-ARC-2-…`, `ALL-INF-15-…` (Fedora) | `DOC_ALL_ARC-2-…`, `SPEC_ALL_INF-15-…`    | `.spec.md` → `SPEC`, sinon `DOC`                                      |
+| guide `ALL-ARC-2-…`, `ALL-INF-15-…` (le deuxième projet) | `DOC_ALL_ARC-2-…`, `<spec du projet>-…`    | `.spec.md` → `SPEC`, sinon `DOC`                                      |
 | citation en prose `` `LIC-05` ``, `` `ARC-11` `` | l'identifiant complet                 | partout dans `docs/`, le code et les tests ; un mot ambigu (même trigramme pour une règle et une spec sans type) est listé au dry-run et tranché à la main |
 
 ## 9. La bibliothèque
@@ -262,7 +262,7 @@ checkProject(root): { errors: Alert[]; health: Alert[] }
 ruleFileSchema, manifestSchema, indexSchema    // Zod
 ```
 
-Fedora réécrit ses trois contrôles propres sur `readRules` et `collectProofs` ; son périmètre de mutation sur `readIndex` (`rules[].proofs`) et `readRules` (`code`).
+Le deuxième projet réécrit ses trois contrôles propres sur `readRules` et `collectProofs` ; son périmètre de mutation sur `readIndex` (`rules[].proofs`) et `readRules` (`code`).
 
 ## 10. Tickets
 
@@ -287,7 +287,7 @@ Fedora réécrit ses trois contrôles propres sur `readRules` et `collectProofs`
 
 ## 11. Anchorpost lui-même
 
-Par `migrate markdown-table` puis `migrate identifiers` : `docs/metier/regles/ANC-regles.md` devient 22 fichiers `docs/metier/regles/all/RULE_ALL_ANC-n.md` (validation `validated`, 2026-11-09, `by: Guillaume Jauffret`, source « grilling 2026-11-09, Qn ») ; `docs/features/anchorpost/ANC-1-anchorpost.spec.md` devient `docs/features/anchorpost/all/SPEC_ALL_ANC-1-anchorpost.spec.md`, et cette spec `docs/features/anchorpost/all/SPEC_ALL_ANC-4-cli-et-pivot-v2.spec.md` ; `docs/architecture/ANC-2-schema-pivot.md` devient `docs/architecture/DOC_ALL_ANC-2-schema-pivot.md` (version 2) ; `docs/features/socle/SOC-1-socle.spec.md` et ses tickets passent sous `socle/all/` en `SPEC_ALL_SOC-1` ; `docs/adr/ARC-n-…` devient `ADR_ALL_ARC-n-…`, `docs/adr/web/WEB-1-…` devient `ADR_ALL_WEB-1-…`. Le manifeste passe en version 2 (`name`, `pitch`, `audiences`, `contexts: [{ id: "all", … }]`, `roles`). La collision `ANC-1` (règle et spec) disparaît sans renommer le trigramme.
+Par `migrate markdown-table` puis `migrate identifiers` : `docs/metier/regles/ANC-regles.md` devient 22 fichiers `docs/metier/regles/all/RULE_ALL_ANC-n.md` (validation `validated`, 2026-11-09, `by: le responsable du produit`, source « grilling 2026-11-09, Qn ») ; `docs/features/anchorpost/ANC-1-anchorpost.spec.md` devient `docs/features/anchorpost/all/SPEC_ALL_ANC-1-anchorpost.spec.md`, et cette spec `docs/features/anchorpost/all/SPEC_ALL_ANC-4-cli-et-pivot-v2.spec.md` ; `docs/architecture/ANC-2-schema-pivot.md` devient `docs/architecture/DOC_ALL_ANC-2-schema-pivot.md` (version 2) ; `docs/features/socle/SOC-1-socle.spec.md` et ses tickets passent sous `socle/all/` en `SPEC_ALL_SOC-1` ; `docs/adr/ARC-n-…` devient `ADR_ALL_ARC-n-…`, `docs/adr/web/WEB-1-…` devient `ADR_ALL_WEB-1-…`. Le manifeste passe en version 2 (`name`, `pitch`, `audiences`, `contexts: [{ id: "all", … }]`, `roles`). La collision `ANC-1` (règle et spec) disparaît sans renommer le trigramme.
 
 ## Hors périmètre
 

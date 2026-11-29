@@ -1,6 +1,6 @@
 # Le dépôt `skills` recopie les skills de la chaîne dans un projet, et ouvre la PR à chaque version
 
-Status: ready-for-agent
+Status: Fait — PR 68 (`480d5c8`, plugin 5.0.2) ; retiré par la PR 72 (`P-24`)
 Type: feature
 Modèle: sonnet
 Fichiers chauds: `scripts/recopier-skills.mjs`, `scripts/recopier-skills.test.mjs`, `scripts/recopie-projets.json`, `scripts/depot.test.mjs`, `.github/workflows/recopier-skills.yml`, `docs/agents/recopie-des-skills.md`
@@ -62,12 +62,12 @@ Lignes de `origin/main` à `1446a13` (2026-11-14). Tous les fichiers sont nouvea
   "$comment": "Projets qui reçoivent la copie des skills de la chaîne. Ajouter un projet : docs/agents/recopie-des-skills.md.",
   "projets": [
     { "depot": "MAJ-agency/anchorpost", "branche": "develop" },
-    { "depot": "MAJ-agency/iroki-monorepo", "branche": "develop" }
+    { "depot": "<projet>", "branche": "develop" }
   ]
 }
 ```
 
-`fedora` n'y est pas : sa chaîne est d'une version antérieure, il entre dans la liste après son alignement.
+Le deuxième projet n'y est pas : sa chaîne est d'une version antérieure, il entre dans la liste après son alignement.
 
 ### Le workflow : `.github/workflows/recopier-skills.yml`
 
