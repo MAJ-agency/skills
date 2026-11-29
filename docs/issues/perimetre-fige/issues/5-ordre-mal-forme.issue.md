@@ -1,6 +1,6 @@
 # Un ordre de fusion mal formé est renvoyé avec sa vraie cause, hors du plafond (9.1.0 attendue, A-14)
 
-Status: ready-for-agent
+Status: Fait — PR #208
 Type: task
 Modèle: sonnet — des phrases à ajouter dans deux blocs d'un seul fichier de skill, sans script ; le modèle du capitaine que joue le banc (`lireFil`, `decider`) gagne un cas ; les décisions sont prises ci-dessous.
 Blocked by: —
