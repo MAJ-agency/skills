@@ -326,7 +326,7 @@ eligibilite() {
   return 0
 }
 
-# Relance CircleCI (fedora depuis le 2026-11-28, ADR_ALL_ARC-89). Les checks y sont des statuts de commit
+# Relance CircleCI (un projet y est passé le 2026-11-28). Les checks y sont des statuts de commit
 # `ci/circleci: <job>`, dont le `target_url` est `https://app.circleci.com/workflow/<workflow>/job/<job>` : la relance
 # GitHub Actions n'y fait rien. `workflows_circleci_rouges <sommet>` rend, un par ligne et sans doublon, les workflows
 # des statuts rouges (`failure`, `error`) du sommet ; un `target_url` d'une autre forme est ignoré, et l'identifiant

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
+import { nomsDeProjets } from "./noms-de-projets.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const LIMITE = 200;
@@ -624,6 +625,8 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
     "L'ordre est le dernier commentaire `à-fusionner au sommet <sha>` qui suit ton dernier renvoi",
     "Trois de tes renvois ou plus sur la PR : elle est au plafond, tu ne la fusionnes pas",
     "Si P n'est pas le `head.sha` que tu viens de lire",
+    "l'ordre est mal formé : tu renvoies avec le commentaire `à-fusionner retiré par le capitaine : ordre mal formé : le commentaire d'ordre doit être la seule ligne « à-fusionner au sommet <sha> », sha complet (pied de page automatique toléré), sans autre texte ; écrire tout compte rendu dans un commentaire séparé, puis reposer l'ordre et le label`, label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois.",
+    "Un renvoi « ordre mal formé » (son corps commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : `) ne compte pas parmi ces trois ; cinq de ces renvois ou plus sur la PR : tu ne la fusionnes pas, tu la signales au produit une seule fois dans ton compte rendu et tu n'y touches plus.",
     "`author_association` est `OWNER`, `MEMBER` ou `COLLABORATOR` et dont `updated_at` est égal à `created_at`",
     "`get_check_runs`, toutes pages lues",
     "seuls comptent les statuts de la liste `statuses` : une liste vide n'est pas un contrôle en cours",
@@ -656,6 +659,7 @@ const FORME_ORDRE = "`à-fusionner au sommet <sha>`";
 const formesDuCapitaine = (procedure) => ({
   ordre: procedure.match(/`(à-fusionner au sommet) <sha>`/)?.[1],
   renvoi: procedure.match(/commence exactement par `(à-fusionner retiré par le capitaine : )`/)?.[1],
+  malForme: procedure.match(/commence exactement par `(à-fusionner retiré par le capitaine : ordre mal formé : )`/)?.[1],
   longueur: Number(procedure.match(/le sha complet \((\d+) caractères hexadécimaux/)?.[1]),
   associations: procedure.match(/`author_association` est ((?:`[A-Z_]+`(?:, | ou )?)+)/)?.[1].match(/[A-Z_]+/g) ?? [],
   pied: procedure.match(/suivie du pied de page [^:]*: une ligne vide, `---`, puis `([^`]+)`, rien d'autre/)?.[1],
@@ -665,6 +669,7 @@ const formesLues = () => {
   const formes = formesDuCapitaine(PROCEDURE_SANS_CHAINE());
   assert.equal(formes.ordre, "à-fusionner au sommet", "lancement.md : la forme `à-fusionner au sommet <sha>` est introuvable dans la procédure");
   assert.ok(formes.renvoi, "lancement.md : la forme des renvois (« commence exactement par `à-fusionner retiré par le capitaine : ` ») est introuvable");
+  assert.ok(formes.malForme, "lancement.md : le début du renvoi « ordre mal formé » (« commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : ` ») est introuvable");
   assert.ok(formes.longueur > 0, "lancement.md : la longueur du sha complet est introuvable dans la procédure");
   assert.ok(formes.associations.length > 0, "lancement.md : les `author_association` admises sont introuvables dans la procédure");
   assert.ok(formes.pied, "lancement.md : la forme (b) de l'ordre, la ligne suivie du pied de page des sessions cloud, est introuvable dans la procédure");
@@ -676,11 +681,13 @@ const formesLues = () => {
 // L'ordre, forme (a) ou (b) : la ligne seule, ou la ligne et le pied de page lu dans la procédure, sans autre variante
 // que les fins de ligne `\r\n` du pied, si la procédure les admet.
 const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const lireFil = ({ ordre, renvoi, longueur, associations, pied, crlf }, fil) => {
+const lireFil = ({ ordre, renvoi, malForme, longueur, associations, pied, crlf }, fil) => {
   const fin = crlf ? "\\r?\\n" : "\\n";
   const motif = new RegExp(`^${ordre} ([0-9a-f]{${longueur}})(?:${fin}${fin}---${fin}${echapper(pied ?? "")})?$`);
   let sha = null;
   let renvois = 0;
+  let renvoisMalFormes = 0;
+  let ordreMalForme = false;
   let renvoiEdite = false;
   for (const c of fil) {
     if (!associations.includes(c.author_association)) continue;
@@ -689,18 +696,29 @@ const lireFil = ({ ordre, renvoi, longueur, associations, pied, crlf }, fil) => 
       if (t.startsWith(renvoi)) renvoiEdite = true;
       continue;
     }
-    if (t.startsWith(renvoi)) {
+    if (t.startsWith(malForme)) {
+      renvoisMalFormes += 1;
+      sha = null;
+      ordreMalForme = false;
+    } else if (t.startsWith(renvoi)) {
       renvois += 1;
       sha = null;
-    } else sha = t.match(motif)?.[1] ?? sha;
+      ordreMalForme = false;
+    } else if (t.includes(`${ordre} `)) {
+      // le dernier commentaire qui contient la chaîne décide : un ordre exact, ou un ordre mal formé
+      sha = t.match(motif)?.[1] ?? null;
+      ordreMalForme = sha === null;
+    }
   }
-  return { sha, renvois, renvoiEdite };
+  return { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite };
 };
 // Ticket 20 : une tête qui n'est pas l'ordre est renvoyée, sans exception (le banc du bloc de texte, en fin de fichier, le tient).
 const decider = (formes, fil, tete) => {
-  const { sha, renvois, renvoiEdite } = lireFil(formes, fil);
+  const { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite } = lireFil(formes, fil);
   if (renvoiEdite) return "renvoi-edite";
   if (renvois >= 3) return "plafond";
+  if (renvoisMalFormes >= 5) return "mal-forme-au-produit";
+  if (ordreMalForme) return "ordre-mal-forme";
   if (sha === null) return "sommet-bouge";
   if (sha === tete) return "fusion";
   return "sommet-bouge";
@@ -737,13 +755,14 @@ test("le commentaire au sommet : le dernier de la forme fait foi, sha complet, d
     `> à-fusionner au sommet ${A}`,
     `\`à-fusionner au sommet ${A}\``,
     `à-fusionner au sommet \`${A}\``,
-    `à-fusionner  au sommet ${A}`,
-    `À-fusionner au sommet ${A}`,
-    `a-fusionner au sommet ${A}`,
     `à-fusionner au sommet ${A}\nsuite`,
     `à-fusionner au sommet ${A}0`,
   ])
-    assert.equal(decider(formes, [dit(voisin)], A), "sommet-bouge", `forme voisine prise pour un ordre : ${JSON.stringify(voisin)}`);
+    assert.equal(decider(formes, [dit(voisin)], A), "ordre-mal-forme", `forme voisine qui contient la chaîne : ordre mal formé, jamais un ordre : ${JSON.stringify(voisin)}`);
+  for (const voisin of [`à-fusionner  au sommet ${A}`, `À-fusionner au sommet ${A}`, `a-fusionner au sommet ${A}`])
+    assert.equal(decider(formes, [dit(voisin)], A), "sommet-bouge", `forme voisine sans la chaîne : aucun ordre : ${JSON.stringify(voisin)}`);
+  assert.equal(decider(formes, [ordre(A), dit(`à-fusionner au sommet ${A}\nsuite`)], A), "ordre-mal-forme", "un ordre exact puis un ordre mal formé : le dernier décide");
+  assert.equal(decider(formes, [dit(`à-fusionner au sommet ${A}\nsuite`), ordre(A)], A), "fusion", "un ordre mal formé puis un ordre exact : le dernier décide");
 });
 
 test("le plafond : les renvois du capitaine se comptent dans le fil, un renvoi délie l'ordre qui le précède", () => {
@@ -763,7 +782,20 @@ test("le plafond : les renvois du capitaine se comptent dans le fil, un renvoi d
     "fusion",
     "une forme voisine de renvoi ne compte pas",
   );
+  const malForme = renvoi("ordre mal formé : le commentaire d'ordre doit être la seule ligne");
+  const mal175 = dit(`à-fusionner au sommet ${A}\n\nrelu : compte rendu`);
+  assert.equal(decider(formes, [renvoi("a"), renvoi("b"), malForme, malForme, ordre(A)], A), "fusion", "deux renvois comptés seulement : sous le plafond");
+  assert.equal(decider(formes, [malForme, malForme, malForme, malForme, malForme, ordre(A)], A), "mal-forme-au-produit", "cinq renvois « ordre mal formé » : au produit");
+  assert.equal(decider(formes, [malForme, malForme, malForme, malForme, ordre(A)], A), "fusion", "quatre renvois « ordre mal formé » : hors du plafond");
+  assert.equal(decider(formes, [ordre(A), malForme], A), "sommet-bouge", "un renvoi « ordre mal formé » délie l'ordre qui le précède");
+  assert.equal(decider(formes, [renvoi("conflit"), mal175, malForme, mal175, malForme, ordre(A)], A), "fusion", "la suite de la #175 rejouée : fusion, et non plafond");
   assert.equal(lireFil(formes, [ordre(A), ordre(B)]).renvois, 0, "l'ordre réécrit par le capitaine après une mise à jour n'est pas un renvoi");
+});
+
+test("le cas de la #175 : un ordre suivi d'un paragraphe est un ordre mal formé, renvoyé hors du plafond", () => {
+  const formes = formesLues();
+  const pied = "\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_";
+  assert.equal(decider(formes, [dit(`à-fusionner au sommet ${A}\n\nCompte rendu : tout est livré.${pied}`)], A), "ordre-mal-forme");
 });
 
 test("le capitaine d'un dépôt sans la chaîne n'a ni `gh` ni timeline, et le commentaire au sommet n'est le geste que du dépôt sans la chaîne", () => {
@@ -784,6 +816,10 @@ test("le capitaine d'un dépôt sans la chaîne n'a ni `gh` ni timeline, et le c
   const commentaire = ticket.indexOf(FORME_ORDRE);
   const label = ticket.indexOf("puis poser `à-fusionner`", commentaire);
   assert.ok(commentaire >= 0 && label > commentaire, "lancement.md : le prompt d'une session de ticket ne fait pas écrire le commentaire au sommet, puis poser le label");
+  assert.ok(
+    ticket.includes("Le commentaire d'ordre ne porte que la ligne d'ordre (le pied de page automatique d'une session cloud est toléré) ; tout compte rendu va dans un commentaire séparé, écrit avant l'ordre."),
+    "lancement.md : le prompt d'une session de ticket ne dit pas que l'ordre ne porte que sa ligne, le compte rendu allant dans un commentaire séparé, écrit avant",
+  );
   assert.ok(ticket.includes("puis poser `à-fusionner` ; avec `Label: contre-revue`, ni l'un ni l'autre."), "lancement.md : le prompt d'une session de ticket ne dit plus qu'avec `Label: contre-revue` la session ne pose ni le commentaire ni le label");
 });
 
@@ -826,11 +862,11 @@ test("le pied de page des sessions cloud : l'ordre qui le porte vaut, un pied al
     `> ${L}${PIED}`,
     `${L}\nà-fusionner au sommet ${B}${PIED}`,
     `relu, puis :\n${L}${PIED}`,
-    `${A.slice(0, 7)}${PIED}`,
     `à-fusionner au sommet ${A.slice(0, 7)}${PIED}`,
-    PIED.trim(),
   ])
-    assert.equal(decider(formes, [dit(altere)], A), "sommet-bouge", `pied de page altéré pris pour un ordre : ${JSON.stringify(altere)}`);
+    assert.equal(decider(formes, [dit(altere)], A), "ordre-mal-forme", `pied de page altéré : ordre mal formé, jamais un ordre : ${JSON.stringify(altere)}`);
+  for (const sansChaine of [`${A.slice(0, 7)}${PIED}`, PIED.trim()])
+    assert.equal(decider(formes, [dit(sansChaine)], A), "sommet-bouge", `ni la chaîne ni un ordre : ${JSON.stringify(sansChaine)}`);
   const renvoi = (motif) => dit(`${formes.renvoi}${motif}${PIED}`);
   assert.equal(decider(formes, [dit(`${L}${PIED}`), renvoi("conflit")], A), "sommet-bouge", "un renvoi qui porte le pied de page délie l'ordre");
   assert.equal(decider(formes, [renvoi("a"), renvoi("b"), renvoi("c"), dit(`${L}${PIED}`)], A), "plafond", "trois renvois qui portent le pied de page : au produit");
@@ -885,7 +921,9 @@ test("le skill de criticité : sa description (au plus 1 024 caractères, sans �
     "Le schéma strict des règles ne porte `criticality` sous la forme `{ level, by, reason }`, `cases` et `notApplicableFamilies` qu'au pivot 3 (CLI Anchorpost 2.0.0). La forme nue (`criticality: high`) est celle d'avant, qu'on n'écrit plus. La session lit le champ `schema` de l'index commis, depuis la racine du projet : ```bash node -e 'const f=require(\"fs\"),p=\"anchorpost/anchorpost.json\";console.log(f.existsSync(p)?JSON.parse(f.readFileSync(p,\"utf8\")).schema:\"absent\")' ``` **Seul l'index compte.** S'il ne rend pas `3`, le skill le dit en une phrase (« l'index du projet n'est pas au pivot 3 : la règle reste « à classer » ») et s'arrête : aucun sous-agent, rien dans la PR, rien dans le fichier. La règle s'écrit quand même `candidate`, à l'étape de la spec ; son classement viendra à la repose du projet au pivot 3, qui lance ce skill sur chaque règle sans criticité.",
     "Les mots du produit : le sous-agent « ne connaît que l'énoncé de la règle, sa spec et les définitions ». Son message est fabriqué par le script du skill, à partir du seul identifiant de la règle, jamais à la main : ```bash mkdir -p <scratchpad>/criticite node <dossier du skill>/scripts/contexte-regle.mjs <RULE_…> > <scratchpad>/criticite/<RULE_…>.md ``` La commande exacte, jouée depuis la racine du projet, sans variable d'environnement devant ; c'est elle que la section `## Criticité` recopie. `<dossier du skill>` est le dossier de base que l'outil Skill donne au chargement (à défaut, `~/.claude/plugins/marketplaces/maj/skills/chaine/criticite`). Le script se lance une fois que la ligne `Règles:` de la spec, ou d'un de ses tickets, nomme la règle. Il choisit l'entrée, pas la session : - **le fichier de la règle** : `docs/metier/regles/<ctx>/<RULE_…>.md` ; introuvable, il refuse et dit le chemin cherché ; - **l'énoncé** : son `title`, lu sur sa seule ligne, et le texte qui suit l'en-tête, l'en-tête YAML retiré (ni `validation`, ni `decisions`, ni `sources`, ni une criticité déjà écrite) et les commentaires HTML retirés ; un titre plié ou illisible, ou un en-tête qui ne se lit pas, est refusé ; - **les specs qui la portent** : toute `*.spec.md` sous `docs/` dont la ligne `Règles:` nomme la règle, ou dont un ticket la nomme dans sa ligne `Règles:` ou `Prouve:` ; chaque spec copiée au mot près, ses commentaires (HTML, ou ligne `[//]: # (…)`) retirés, même si elle porte un niveau ; quand le message entier passerait 300 000 caractères, chaque spec n'y entre que par son en-tête et les sections qui citent la règle (titre de niveau 1 ou 2, hors clôture de code), et le message nomme les sections retenues ; une spec dont le nom ne porte pas d'identifiant lisible est ignorée et nommée ; aucune : « aucune spec ne déclare cette règle », un signal à vérifier avant de lancer le sous-agent (la ligne `Règles:` est-elle écrite ?) ; aucun lien symbolique n'est suivi, une spec qui en est un est ignorée et nommée, une règle qui en est un est refusée ; La session passe la sortie du script telle quelle, sans rien y ajouter ni rien y réécrire. Elle n'ajoute **jamais** rien : ni le niveau d'une feature lu au manifeste ou à l'index, ni l'intention de l'auteur, ni l'historique de la session, ni la description de la PR, ni le niveau ou les cas déjà écrits dans l'en-tête de la règle, ni le code, ni les tests. Un refus du script se corrige dans le fichier de la règle, puis le script se rejoue. Un contexte qui passe encore 300 000 caractères après ce tri est refusé, avec sa taille avant et après le tri, celle de la règle et celle de chaque spec, entière et en extrait : la session s'arrête, le dit, et ne tronque rien à la main. Un tri se dit sur la sortie d'erreur du script, en sortie 0 : la section `## Criticité` recopie ces lignes sous la commande. Un refus que la session ne peut pas corriger dans le fichier de la règle (projet hors convention) : elle s'arrête et le dit ; elle ne fabrique jamais l'entrée à la main.",
     "Outil **Agent**, agent `maj-skills:classeur-de-criticite` (paramètre `subagent_type`), sans paramètre `model`, un sous-agent neuf par règle. Son prompt est la sortie du script, entière, et rien d'autre. Le prompt lui dit de n'utiliser aucun outil : tout ce qu'il lui faut est dans son message. La définition ne lui donne aucun outil, le modèle Opus, et un contexte sans les consignes du projet ; chaque lancement essaie ce nom, le second sous-agent compris. Si l'outil répond « Agent type 'maj-skills:classeur-de-criticite' not found » (une session partie d'un instantané du plugin antérieur à 8.4.0), la session relance le même message, entier, par l'agent générique d'avant cette version, sans paramètre `model`, et le dit dans la section `## Criticité` (étape 4, point 2) ; ce repli n'est pas un échec de l'outil : la règle est classée par ce sous-agent. Toute autre erreur de l'outil compte comme une sortie hors format (étape 4, point 1).",
-    "1. **Lire.** La sortie est un seul bloc YAML au format du prompt, puis la partie « Questions : », une question par ligne. Hors format, ou `low` sans `reason`, ou une famille sans cas, sans « sans objet » et sans question, ou `by` autre que `agent` : un second sous-agent neuf, une fois, lancé comme le premier (étape 3). Encore hors format : la session retient le plus haut niveau apparu parmi les sorties qui le donnent validement (un `low` sans `reason` ne compte pas), et `high` à défaut, avec `by: agent` et une raison qui dit « deux sorties hors format » ; cette raison ne vaut jamais pour un `low`. Elle reprend leurs cas lisibles. Après un lancement, la règle ne reste jamais « à classer ». **Jamais « basse » sans une raison écrite.** 2. **Tracer.** La section `## Criticité` du corps de la PR porte, pour chaque règle, la commande jouée, puis chaque sortie brute de sous-agent, dans l'ordre, chacune précédée de l'agent qui l'a rendue (`maj-skills:classeur-de-criticite`, ou « agent générique (repli) »), puis ce que la session écrit et pourquoi. Toute PR qui écrit ou change `criticality`, `cases` ou `notApplicableFamilies` dans un fichier de règle, ou qui retire une règle d'une ligne `Règles:`, porte cette section, avec la sortie du sous-agent ou la raison écrite du geste. Une règle relancée garde le plus haut des niveaux rendus. Si la section ferait passer le corps de la PR au-delà de 65 536 caractères, les sorties brutes vont en commentaires de la PR, un par règle, et la section garde, par règle, la commande, le niveau retenu et le lien du commentaire. 3. **Retenir ou corriger.** La session relit chaque cas et chaque famille contre l'énoncé. Elle écrit le niveau rendu, ou un niveau plus haut ; jamais plus bas : **un agent peut monter un niveau, jamais le baisser** ; baisser est le geste d'une personne, par une PR. Elle peut ajouter un cas, ou corriger la forme d'un titre. Elle ne retire un cas rendu, ne change son `kind` ni son `scope`, ne change le sens de son titre, et n'ajoute un « sans objet » que le sous-agent n'a pas rendu, qu'avec la raison écrite dans la section `## Criticité`, que le relecteur lit. Les questions du sous-agent vont dans la PR, ou à qui tranche la règle. Une famille que le sous-agent laisse en question reste sans réponse dans le fichier : la section `## Criticité` la liste avec sa question, pour qui tranche la règle (la MOA pour une situation métier, l'architecte ou le conducteur pour une situation technique). Le skill se relance sur la règle quand la réponse est écrite dans l'énoncé ou dans la spec. Pour chaque question que le sous-agent pose sur une famille, la session écrit une entrée dans `docs/questions-ouvertes.md` au format de ce fichier (`### <la question>`, `- Ouverte le : <date>`, `- Source : skill criticite, famille <famille>`, `- Bloque : <RULE_…>`), en plus de la section `## Criticité` ; Anchorpost marque alors la règle « a une question ouverte ». Projet sans ce registre : la session s'arrête et le dit. Le gate Anchorpost signale une famille sans réponse ; en `enforce`, il la refuse, sauf quand une question ouverte bloque la règle : la règle reste alors « partielle » jusqu'à la réponse. 4. **La feature.** Une règle déclarée par une feature (`Règles:` de sa spec ou d'un de ses tickets) reçoit la criticité fixée sur cette feature (`featureCriticality` du manifeste), et prend la plus haute des deux. Une règle basse ne peut donc pas vivre dans une feature moyenne : quand la session voit une règle proposée sous le niveau d'une feature qui la déclare, elle l'écrit dans la section (« la règle prendra le niveau de la feature »). Retirer une règle d'une ligne `Règles:` pour baisser sa criticité est le geste d'une personne : le skill le constate et le signale dans la section, il ne le fait pas. 5. **Écrire** dans l'en-tête du fichier de la règle (formes de la spec du standard, `SPEC_ALL_ANC-5` d'Anchorpost) ; `by` vaut toujours `agent` : ```yaml criticality: level: medium # low | medium | high by: agent reason: \"Une erreur fausse ce que la MOA lit sur la page d'une règle.\" cases: - id: nominal title: Un membre invité par lien magique rejoint l'espace kind: nominal # nominal | edge | invalid | refusal scope: business # business | technical - id: lien-expire title: Un lien expiré est refusé kind: refusal scope: business family: time # facultatif : l'une des dix familles notApplicableFamilies: - { family: volume, reason: \"Un espace n'a qu'une poignée d'invitations en cours.\" } ``` Puis la commande d'index du projet, celle que nomme `scripts/docs/index-generes.json`, et le gate Anchorpost du projet.",
+    // Le skill dit la spec du standard en mots, sans son numéro (SPEC_ALL_ANC-5 : `skills/` ne porte pas les numéros du
+    // produit de lecture, A-272 (2)) ; `scripts/` les garde.
+    "1. **Lire.** La sortie est un seul bloc YAML au format du prompt, puis la partie « Questions : », une question par ligne. Hors format, ou `low` sans `reason`, ou une famille sans cas, sans « sans objet » et sans question, ou `by` autre que `agent` : un second sous-agent neuf, une fois, lancé comme le premier (étape 3). Encore hors format : la session retient le plus haut niveau apparu parmi les sorties qui le donnent validement (un `low` sans `reason` ne compte pas), et `high` à défaut, avec `by: agent` et une raison qui dit « deux sorties hors format » ; cette raison ne vaut jamais pour un `low`. Elle reprend leurs cas lisibles. Après un lancement, la règle ne reste jamais « à classer ». **Jamais « basse » sans une raison écrite.** 2. **Tracer.** La section `## Criticité` du corps de la PR porte, pour chaque règle, la commande jouée, puis chaque sortie brute de sous-agent, dans l'ordre, chacune précédée de l'agent qui l'a rendue (`maj-skills:classeur-de-criticite`, ou « agent générique (repli) »), puis ce que la session écrit et pourquoi. Toute PR qui écrit ou change `criticality`, `cases` ou `notApplicableFamilies` dans un fichier de règle, ou qui retire une règle d'une ligne `Règles:`, porte cette section, avec la sortie du sous-agent ou la raison écrite du geste. Une règle relancée garde le plus haut des niveaux rendus. Si la section ferait passer le corps de la PR au-delà de 65 536 caractères, les sorties brutes vont en commentaires de la PR, un par règle, et la section garde, par règle, la commande, le niveau retenu et le lien du commentaire. 3. **Retenir ou corriger.** La session relit chaque cas et chaque famille contre l'énoncé. Elle écrit le niveau rendu, ou un niveau plus haut ; jamais plus bas : **un agent peut monter un niveau, jamais le baisser** ; baisser est le geste d'une personne, par une PR. Elle peut ajouter un cas, ou corriger la forme d'un titre. Elle ne retire un cas rendu, ne change son `kind` ni son `scope`, ne change le sens de son titre, et n'ajoute un « sans objet » que le sous-agent n'a pas rendu, qu'avec la raison écrite dans la section `## Criticité`, que le relecteur lit. Les questions du sous-agent vont dans la PR, ou à qui tranche la règle. Une famille que le sous-agent laisse en question reste sans réponse dans le fichier : la section `## Criticité` la liste avec sa question, pour qui tranche la règle (la MOA pour une situation métier, l'architecte ou le conducteur pour une situation technique). Le skill se relance sur la règle quand la réponse est écrite dans l'énoncé ou dans la spec. Pour chaque question que le sous-agent pose sur une famille, la session écrit une entrée dans `docs/questions-ouvertes.md` au format de ce fichier (`### <la question>`, `- Ouverte le : <date>`, `- Source : skill criticite, famille <famille>`, `- Bloque : <RULE_…>`), en plus de la section `## Criticité` ; Anchorpost marque alors la règle « a une question ouverte ». Projet sans ce registre : la session s'arrête et le dit. Le gate Anchorpost signale une famille sans réponse ; en `enforce`, il la refuse, sauf quand une question ouverte bloque la règle : la règle reste alors « partielle » jusqu'à la réponse. 4. **La feature.** Une règle déclarée par une feature (`Règles:` de sa spec ou d'un de ses tickets) reçoit la criticité fixée sur cette feature (`featureCriticality` du manifeste), et prend la plus haute des deux. Une règle basse ne peut donc pas vivre dans une feature moyenne : quand la session voit une règle proposée sous le niveau d'une feature qui la déclare, elle l'écrit dans la section (« la règle prendra le niveau de la feature »). Retirer une règle d'une ligne `Règles:` pour baisser sa criticité est le geste d'une personne : le skill le constate et le signale dans la section, il ne le fait pas. 5. **Écrire** dans l'en-tête du fichier de la règle (formes de la spec de la preuve suffisante, au standard d'Anchorpost) ; `by` vaut toujours `agent` : ```yaml criticality: level: medium # low | medium | high by: agent reason: \"Une erreur fausse ce que la MOA lit sur la page d'une règle.\" cases: - id: nominal title: Un membre invité par lien magique rejoint l'espace kind: nominal # nominal | edge | invalid | refusal scope: business # business | technical - id: lien-expire title: Un lien expiré est refusé kind: refusal scope: business family: time # facultatif : l'une des dix familles notApplicableFamilies: - { family: volume, reason: \"Un espace n'a qu'une poignée d'invitations en cours.\" } ``` Puis la commande d'index du projet, celle que nomme `scripts/docs/index-generes.json`, et le gate Anchorpost du projet.",
     "Le sous-agent ne voit pas le niveau déjà écrit (étape 2) ; la session compare après. - **Une criticité fixée par une personne** (`by` qui n'est pas `agent`, ou la forme ancienne `criticality: high`, sans `by`) : le skill ne réécrit jamais une criticité fixée par une personne. Tout écart, plus haut ou plus bas, se signale dans la section pour qu'une personne décide. - **Une criticité fixée par un agent** : un niveau rendu plus haut s'écrit, avec sa raison ; égal, rien ne change ; si le sous-agent rend un niveau plus bas, la session ne change rien et le signale dans la section pour qu'une personne décide. - **Les cas et les familles déjà écrits** ne se retirent ni ne se réécrivent : un cas nouveau retenu s'ajoute ; un cas métier ajouté à une règle `validated` attend une validation nouvelle, écrite par un humain.",
     "- Ajouter quoi que ce soit au message du script, ou fabriquer ce message à la main : l'intention de l'auteur, l'historique de la session, le niveau d'une feature, le niveau déjà écrit, le code ou les tests. - Écrire « basse » sans raison, ou avec une raison de procédure (« deux sorties hors format »), ou trancher un doute vers le bas. - Écrire un niveau sous le plus haut rendu, baisser un niveau, ou réécrire une criticité fixée par une personne. - Écrire `by:` autre que `agent` : un agent écrit toujours `by: agent`, quel que soit son rôle ; le nom d'une personne est le geste de cette personne, par sa PR. - Retirer un cas rendu, changer son `kind` ou son `scope`, changer le sens de son titre, ou ajouter un « sans objet », sans la raison dans la section `## Criticité`. - Retirer une règle d'une ligne `Règles:` pour baisser sa criticité. - Lancer un sous-agent, écrire une criticité ou une section `## Criticité` quand l'index du projet n'est pas au pivot 3 ; écrire la forme nue `criticality: high`. - Écrire `validated` : seul un humain l'écrit. - Écrire un cas que ni l'énoncé ni la spec ne portent, pour répondre à une famille : une situation non tranchée est une question, pas un cas. - Combler une famille en question par un « sans objet » ou par un cas, pour faire passer le gate. - Lancer ce skill dans un sous-agent.",
   ]);
@@ -1342,7 +1380,8 @@ test("le socle de la chaîne pose CircleCI : plus de gabarit Actions, config dur
   assert.doesNotMatch(w, /^orbs:/m);
   assert.doesNotMatch(w, /zizmor|\.github\/workflows/, "zizmor n'est plus posé (A-13)");
   assert.doesNotMatch(w, /mutation/, "le job mutation relève du ticket 2");
-  assert.doesNotMatch(w, /atalian|anchorpost|fedora/i, "aucun nom de projet");
+  assert.doesNotMatch(w, /anchorpost/i, "aucun nom de projet");
+  assert.deepEqual(nomsDeProjets(w), [], "aucun nom de projet");
   const workflows = w.slice(w.indexOf("\nworkflows:"));
   // Chaque workflow (clé à deux espaces), jusqu'au suivant ou la fin : la liste de ses jobs, dans l'ordre.
   const jobs = {};

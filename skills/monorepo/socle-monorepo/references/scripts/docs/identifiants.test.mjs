@@ -27,7 +27,7 @@ import {
 test('chacun des six types se lit : type, contexte, trigramme, numéro', () => {
   assert.deepEqual(TYPES, ['RULE', 'SPEC', 'ADR', 'DSG', 'DOC', 'REQ']);
   assert.deepEqual(lireIdentifiant('RULE_ALL_LIC-3'), { type: 'RULE', contexte: 'ALL', trigramme: 'LIC', n: 3 });
-  assert.deepEqual(lireIdentifiant('SPEC_FNSMR_PAY-3'), { type: 'SPEC', contexte: 'FNSMR', trigramme: 'PAY', n: 3 });
+  assert.deepEqual(lireIdentifiant('SPEC_NORD_PAY-3'), { type: 'SPEC', contexte: 'NORD', trigramme: 'PAY', n: 3 });
   assert.deepEqual(lireIdentifiant('ADR_ALL_ARC-11'), { type: 'ADR', contexte: 'ALL', trigramme: 'ARC', n: 11 });
   assert.deepEqual(lireIdentifiant('DSG_ALL_DES-1'), { type: 'DSG', contexte: 'ALL', trigramme: 'DES', n: 1 });
   assert.deepEqual(lireIdentifiant('DOC_ALL_API-2'), { type: 'DOC', contexte: 'ALL', trigramme: 'API', n: 2 });
@@ -38,7 +38,7 @@ test('chacun des six types se lit : type, contexte, trigramme, numéro', () => {
 test('un ticket est sa spec suivie de .NN ; seule une spec porte un index', () => {
   assert.deepEqual(lireIdentifiant('SPEC_ALL_SOC-1.03'), { type: 'SPEC', contexte: 'ALL', trigramme: 'SOC', n: 1, index: '03' });
   assert.deepEqual(lireTicket('SPEC_ALL_SOC-1.03'), { spec: 'SPEC_ALL_SOC-1', index: '03' });
-  assert.deepEqual(lireTicket('spec_fnsmr_pay-3.02'), { spec: 'SPEC_FNSMR_PAY-3', index: '02' });
+  assert.deepEqual(lireTicket('spec_nord_pay-3.02'), { spec: 'SPEC_NORD_PAY-3', index: '02' });
   assert.equal(lireTicket('SPEC_ALL_SOC-1'), null);
   assert.equal(lireTicket('SPEC_ALL_SOC-1.3'), null);
   assert.equal(lireIdentifiant('RULE_ALL_LIC-3.02'), null);
@@ -50,9 +50,9 @@ test('un ticket est sa spec suivie de .NN ; seule une spec porte un index', () =
 });
 
 test('une règle existante garde ses zéros, et 05 se compte comme 5', () => {
-  assert.deepEqual(lireIdentifiant('RULE_FNSMR_LIC-05'), { type: 'RULE', contexte: 'FNSMR', trigramme: 'LIC', n: 5 });
-  assert.equal(identifiantDeLaRegle('RULE_FNSMR_LIC-05.md'), 'RULE_FNSMR_LIC-05');
-  assert.equal(identifiantDuFichier('RULE_FNSMR_LIC-05.md'), 'RULE_FNSMR_LIC-05');
+  assert.deepEqual(lireIdentifiant('RULE_NORD_LIC-05'), { type: 'RULE', contexte: 'NORD', trigramme: 'LIC', n: 5 });
+  assert.equal(identifiantDeLaRegle('RULE_NORD_LIC-05.md'), 'RULE_NORD_LIC-05');
+  assert.equal(identifiantDuFichier('RULE_NORD_LIC-05.md'), 'RULE_NORD_LIC-05');
 });
 
 test("les refus : l'ancienne forme, un type absent, un contexte absent, un type inconnu", () => {
@@ -62,7 +62,7 @@ test("les refus : l'ancienne forme, un type absent, un contexte absent, un type 
 
 test("l'identifiant se lit dans le nom du fichier, selon son type", () => {
   assert.equal(identifiantDuTicket('SPEC_ALL_SOC-1-socle.03.issue.md'), 'SPEC_ALL_SOC-1.03');
-  assert.equal(identifiantDuTicket('SPEC_FFSA_INF-10-chaine-de-production.06.issue.md'), 'SPEC_FFSA_INF-10.06');
+  assert.equal(identifiantDuTicket('SPEC_SUD_INF-10-chaine-de-production.06.issue.md'), 'SPEC_SUD_INF-10.06');
   assert.equal(identifiantDuTicket('SOC-1-socle.03.issue.md'), null);
   assert.equal(identifiantDuTicket('4-couche-base-de-donnees.issue.md'), null);
   assert.equal(identifiantDuTicket('RULE_ALL_SOC-1-socle.03.issue.md'), null);
@@ -94,9 +94,9 @@ test("l'identifiant en tête d'un fichier, tous types : c'est ce que lit next-id
 
 test('le slug de branche et son inverse ; le dossier du contexte en minuscules', () => {
   assert.equal(slug('SPEC_ALL_SOC-1.03'), 'spec-all-soc-1-03');
-  assert.equal(slug('SPEC_FNSMR_PAY-3'), 'spec-fnsmr-pay-3');
+  assert.equal(slug('SPEC_NORD_PAY-3'), 'spec-nord-pay-3');
   assert.equal(identifiantDeBranche('feat/spec-all-soc-1-03-couche-base'), 'SPEC_ALL_SOC-1.03');
-  assert.equal(identifiantDeBranche('fix/spec-fnsmr-pay-12-03'), 'SPEC_FNSMR_PAY-12.03');
+  assert.equal(identifiantDeBranche('fix/spec-nord-pay-12-03'), 'SPEC_NORD_PAY-12.03');
   assert.equal(identifiantDeBranche('spec-all-soc-1-03-x'), 'SPEC_ALL_SOC-1.03');
   assert.equal(identifiantDeBranche('feat/soc-1-03-couche'), null, "l'ancienne forme n'est plus lue");
   assert.equal(identifiantDeBranche('feat/spec-all-soc-1-cadrage'), null, 'une branche de spec ne porte pas de ticket');
@@ -107,7 +107,7 @@ test('le slug de branche et son inverse ; le dossier du contexte en minuscules',
   assert.equal(identifiantDeBranche('HEAD'), null);
   assert.equal(identifiantDeBranche(null), null);
   assert.equal(dossierDuContexte('ALL'), 'all');
-  assert.equal(dossierDuContexte(lireIdentifiant('RULE_FNSMR_LIC-05').contexte), 'fnsmr');
+  assert.equal(dossierDuContexte(lireIdentifiant('RULE_NORD_LIC-05').contexte), 'nord');
 });
 
 test('une branche ou un texte porte un identifiant, jamais par un préfixe', () => {
@@ -127,13 +127,13 @@ test('une branche ou un texte porte un identifiant, jamais par un préfixe', () 
 });
 
 test('les identifiants cités dans un texte libre, et le ticket d’une PR', () => {
-  assert.deepEqual(ticketsCites('SPEC_ALL_SOC-1.01 puis SPEC_FNSMR_PAY-3.02, et SPEC_ALL_SOC-1.01 encore ; SOC-1.04 non'), ['SPEC_ALL_SOC-1.01', 'SPEC_FNSMR_PAY-3.02']);
+  assert.deepEqual(ticketsCites('SPEC_ALL_SOC-1.01 puis SPEC_NORD_PAY-3.02, et SPEC_ALL_SOC-1.01 encore ; SOC-1.04 non'), ['SPEC_ALL_SOC-1.01', 'SPEC_NORD_PAY-3.02']);
   assert.deepEqual(ticketsCites('SPEC_ALL_SOC-1.010'), []);
-  assert.deepEqual(identifiantsCites('Applique `RULE_ALL_FAC-3`, selon ADR_ALL_ARC-2 ; voir SPEC_ALL_SOC-1.06 et [RULE_FNSMR_LIC-05]. LIC-3 non.'), [
+  assert.deepEqual(identifiantsCites('Applique `RULE_ALL_FAC-3`, selon ADR_ALL_ARC-2 ; voir SPEC_ALL_SOC-1.06 et [RULE_NORD_LIC-05]. LIC-3 non.'), [
     'RULE_ALL_FAC-3',
     'ADR_ALL_ARC-2',
     'SPEC_ALL_SOC-1.06',
-    'RULE_FNSMR_LIC-05',
+    'RULE_NORD_LIC-05',
   ]);
   assert.equal(ticketDeLaPr('feat(api): couche base (SPEC_ALL_SOC-1.03)', 'feat/autre'), 'SPEC_ALL_SOC-1.03');
   assert.equal(ticketDeLaPr('feat(api): couche base', 'feat/spec-all-soc-1-04-couche'), 'SPEC_ALL_SOC-1.04');

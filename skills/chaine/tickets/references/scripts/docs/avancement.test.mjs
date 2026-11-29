@@ -73,9 +73,9 @@ test('pourcentage et prochaines actions', () => {
 });
 
 test("un bloquant d'une autre spec n'est pas suivi, et un autre contexte se lit", () => {
-  const a = avancement([ticket('06', 'ready-for-agent', 'Blocked by: SPEC_FNSMR_STR-6.01\n')], []);
+  const a = avancement([ticket('06', 'ready-for-agent', 'Blocked by: SPEC_NORD_STR-6.01\n')], []);
   assert.deepEqual(a.bloques, []);
-  assert.deepEqual(a.lignes[0].blockedBy, ['SPEC_FNSMR_STR-6.01']);
+  assert.deepEqual(a.lignes[0].blockedBy, ['SPEC_NORD_STR-6.01']);
 });
 
 test('sortie Markdown et PR non vérifiées sans gh', () => {

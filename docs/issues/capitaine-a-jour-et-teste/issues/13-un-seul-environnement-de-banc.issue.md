@@ -8,11 +8,11 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/sujet/scripts/depot-jouet.mjs`, `skills/chaine/sujet/scripts/environnement-des-bancs.test.mjs`, `skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs`, `skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.test.mjs`, `skills/monorepo/socle-monorepo/references/scripts/docs/next-id.test.mjs`, `skills/monorepo/socle-monorepo/references/TABLE-RACINE.md`, `skills/chaine/tickets/references/scripts/docs/depot-jouet.mjs`, `skills/chaine/tickets/references/scripts/docs/avancement.test.mjs`, `skills/chaine/fusionner/scripts/commits-a-relire.test.mjs`, `skills/chaine/fusionner/scripts/revue-exigee.test.mjs`, `skills/chaine/fusionner/scripts/fusionner.test.mjs`, `skills/chaine/fusionner/scripts/sujet-fusionner.test.mjs`, `skills/chaine/revue-adversariale/scripts/chemins-sensibles.test.mjs`, `skills/chaine/socle-chaine-de-production/references/scripts/github/develop.test.mjs`, `skills/monorepo/socle-tests/references/scripts/verify/coverage-diff.test.mjs`, `scripts/nettoyage-des-bancs.test.mjs`, `scripts/points-d-entree.test.mjs`, `scripts/poses.test.mjs`, `scripts/un-seul-environnement-de-banc.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 13 (point C13, décision `A-25` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), point 13. Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests** ; `environnement-des-bancs.test.mjs` 1 test, `next-id.test.mjs` 7). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), ticket 13 (point C13, décision `A-25` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-d-un-projet.md`](../sources/2026-11-18-remontees-d-un-projet.md), point 13. Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests** ; `environnement-des-bancs.test.mjs` 1 test, `next-id.test.mjs` 7). Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Le défaut vécu chez Iroki.** Sous un terminal, `node --test` pose `FORCE_COLOR=1` dans chaque fichier de test. Un enfant qu'un banc lance en hérite, et sa sortie, lue par le banc, porte des séquences ANSI : `console.log(4)` rend `\x1b[33m4\x1b[39m`. Un banc vert en CI rougit alors sur le poste d'un développeur. Iroki l'a corrigé dans une seule fonction (`environnementGitIsole`, #616).
+**Le défaut vécu chez le premier projet.** Sous un terminal, `node --test` pose `FORCE_COLOR=1` dans chaque fichier de test. Un enfant qu'un banc lance en hérite, et sa sortie, lue par le banc, porte des séquences ANSI : `console.log(4)` rend `\x1b[33m4\x1b[39m`. Un banc vert en CI rougit alors sur le poste d'un développeur. Le premier projet l'a corrigé dans une seule fonction (`environnementGitIsole`, #616).
 
 **Dans le plugin**, aucun banc ne retire `FORCE_COLOR`. Et le filtre des variables `GIT_*` est recopié à onze endroits, chacun un peu différent : certains retirent aussi `NODE_TEST_CONTEXT`, `PRE_PUSH_REFS` ou `GARDER_JOUETS`, d'autres non. Une copie de plus finirait par diverger.
 
@@ -56,7 +56,7 @@ Lignes relues sur `4a45634`. **Les copies du filtre**, une par ligne (le relevé
 | `scripts/un-seul-environnement-de-banc.test.mjs` (nouveau) | — | Le garde contre une nouvelle copie (voir « Ordre de travail »). Un fichier à lui évite `scripts/depot.test.mjs`, que les tickets 1, 15 et 19 touchent aussi. |
 | Version | — | `.claude-plugin/plugin.json:3`, `NOTES-DE-VERSION.md` (voir « La version et la note »). |
 
-**Référence, à réécrire et jamais à copier** : Iroki, `SPEC_ALL_SOC-4.72`, PR #616 (`12b20c6d`) : `scripts/chaine/git-isole.mjs:1-19` (`environnementGitIsole`) et ses tests `scripts/chaine/git-isole.test.mjs` (« retire FORCE_COLOR et pose NO_COLOR=1 », « un enfant de banc ne rend aucune séquence ANSI quand le processus porte FORCE_COLOR=1 »). Iroki garde `GIT_AUTHOR_*`, `GIT_COMMITTER_*`, `GIT_TERMINAL_PROMPT` et `GIT_CONFIG_NOSYSTEM` ; le plugin retire tout `GIT_*`, comme ses onze copies le font aujourd'hui, et le banc qui en a besoin repose son identité.
+**Référence, à réécrire et jamais à copier** : le premier projet, `<spec du projet>.72`, PR #616 (`12b20c6d`) : `scripts/chaine/git-isole.mjs:1-19` (`environnementGitIsole`) et ses tests `scripts/chaine/git-isole.test.mjs` (« retire FORCE_COLOR et pose NO_COLOR=1 », « un enfant de banc ne rend aucune séquence ANSI quand le processus porte FORCE_COLOR=1 »). Le premier projet garde `GIT_AUTHOR_*`, `GIT_COMMITTER_*`, `GIT_TERMINAL_PROMPT` et `GIT_CONFIG_NOSYSTEM` ; le plugin retire tout `GIT_*`, comme ses onze copies le font aujourd'hui, et le banc qui en a besoin repose son identité.
 
 Règles à lire : `depot-jouet.mjs:1-111` (sujet) et `scripts/nettoyage-des-bancs.test.mjs:1-36`.
 
@@ -119,7 +119,7 @@ La fonction et son test ; `depot-jouet.mjs` (sujet) ; puis les copies n° 1 à 1
   3. Puis reposer : `/maj-skills:tickets poser` (son `depot-jouet.mjs` et `avancement.test.mjs`), `/maj-skills:revue-adversariale poser`, `/maj-skills:fusionner poser`, `/maj-skills:sujet poser`. Et recopier `coverage-diff.test.mjs` de socle-tests (`references/scripts/verify/`) vers `scripts/verify/` s'il est posé.
   4. `node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/chaine/*.test.mjs` : vert.
 
-  **Iroki** : son `environnementGitIsole` (`scripts/chaine/git-isole.mjs`, #616) reste à lui, avec ses importeurs. Les bancs reposés depuis le plugin prennent `environnement-de-banc.mjs` ; les deux coexistent. Différence à connaître : le sien garde `GIT_AUTHOR_*` et `GIT_COMMITTER_*`, celui du plugin les retire. Retirer `git-isole.mjs` au profit du module du plugin est un choix de son conducteur, hors de cette version.
+  **Le premier projet** : son `environnementGitIsole` (`scripts/chaine/git-isole.mjs`, #616) reste à lui, avec ses importeurs. Les bancs reposés depuis le plugin prennent `environnement-de-banc.mjs` ; les deux coexistent. Différence à connaître : le sien garde `GIT_AUTHOR_*` et `GIT_COMMITTER_*`, celui du plugin les retire. Retirer `git-isole.mjs` au profit du module du plugin est un choix de son conducteur, hors de cette version.
   ```
 
 ## Surfaces
@@ -150,11 +150,11 @@ La fonction et son test ; `depot-jouet.mjs` (sujet) ; puis les copies n° 1 à 1
 
 - Les scripts eux-mêmes (`next-id.mjs`, `passer.sh`, …) : déjà sans couleur dans leurs sorties lues (`next-id.test.mjs:117`, `fusionner.test.mjs:288`, `sujet-fusionner.test.mjs:108`).
 - Les bancs qui passent `process.env` tel quel à un enfant sans filtre : ils ne recopient rien ; les convertir n'est pas demandé.
-- `git-isole.mjs` d'Iroki et ses importeurs.
+- `git-isole.mjs` du premier projet et ses importeurs.
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634` et sur `develop` d'Iroki. Écarts avec la spec :
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634` et sur `develop` du premier projet. Écarts avec la spec :
   - La spec compte **neuf** bancs qui recopient leur filtre ; le relevé en trouve **onze**, dans dix fichiers (tableau, n° 1 à 11), plus `depot-jouet.mjs` lui-même.
   - `A-25` fait exporter la fonction par `suj/depot-jouet.mjs`. Trois des copies sont posées dans des projets sans la chaîne, et `depot-jouet.mjs` exige `jq` à l'import : la définition va donc dans `scripts/docs/` du socle, et `depot-jouet.mjs` la réexporte (Décision 2). La lettre d'`A-25` tient pour les bancs de la chaîne. À confirmer à la contre-relecture ; si l'architecte préfère la lettre, ces trois bancs gardent une copie, et le garde les nomme en exception.
   - `A-25` ne nomme que `GIT_*` et `FORCE_COLOR`. La fonction retire aussi ce que les copies retiraient déjà (`NODE_TEST_CONTEXT`, les variables du capitaine, Décision 1), sans quoi des bancs perdraient un retrait.

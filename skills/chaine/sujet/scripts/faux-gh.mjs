@@ -34,7 +34,7 @@
 //               l'arbre, puis retiré : une fusion concurrente que GitHub a acceptée
 //   exiges      checks exigés de develop ; runs : workflow_runs par PR (« #12 »)
 //   politiqueStricte  `strict_required_status_checks_policy` du ruleset et `strict` de l'ancienne protection
-//               (`classique`) que lit `lot.sh strict` ; `true` par défaut, comme le réglage de fedora
+//               (`classique`) que lit `lot.sh strict` ; `true` par défaut, comme le réglage du projet qui a motivé la fusion par lots
 //   statuts     statuts de commit (`GET commits/<sha>/status`), clés comme `checks` (sha, « #12 », « * ») : une liste
 //               [{ context, state: success | failure | error | pending, target_url }] ; sans la clé, aucun statut
 //   PR.relecteurs / PR.equipes  relecteurs demandés (`requested_reviewers` logins, `requested_teams` slugs), comme GitHub

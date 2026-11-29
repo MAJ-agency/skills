@@ -8,11 +8,11 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/monorepo/socle-monorepo/references/scripts/docs/pr-ouvertes.mjs`, `skills/monorepo/socle-monorepo/references/scripts/docs/pr-ouvertes.test.mjs`, `skills/monorepo/socle-monorepo/references/TABLE-RACINE.md`, `skills/chaine/tickets/references/scripts/docs/ticket-libre.mjs`, `skills/chaine/tickets/references/scripts/docs/ticket-libre.test.mjs`, `skills/chaine/tickets/references/scripts/docs/depot-jouet.mjs`, `skills/chaine/tickets/SKILL.md`, `skills/chaine/tickets/references/CONTENU.md`, `skills/chaine/tickets/references/agents/issue-tracker.md`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 6 (décision `A-14`, défaut 7 et le faux positif du défaut 8). Recouvrement : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), `A-26` (le ticket 14, `next-id`, réutilise la lecture des PR ouvertes de ce ticket). Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` au lancement (`4a45634` en 7.15.0, **738 tests**, dont 5 dans `ticket-libre.test.mjs`, quand ce ticket a été écrit). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 6 (décision `A-14`, défaut 7 et le faux positif du défaut 8). Recouvrement : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), `A-26` (le ticket 14, `next-id`, réutilise la lecture des PR ouvertes de ce ticket). Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` au lancement (`4a45634` en 7.15.0, **738 tests**, dont 5 dans `ticket-libre.test.mjs`, quand ce ticket a été écrit). Faits relus à la source sur `4a45634` le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Le défaut vécu sur `fedora`** (défaut 7 de la demande) : le même ticket, `SPEC_ALL_INF-26.45`, pris par deux sessions. La seconde a lancé `ticket-libre.mjs`, qui a répondu « LIBRE » : la PR de la première ajoutait le fichier du ticket, mais ni son titre ni sa branche ne portaient l'identifiant. Le script ne lit des PR ouvertes que le titre et la branche (`ticket-libre.mjs:88-99`).
+**Le défaut vécu sur le deuxième projet** (défaut 7 de la demande) : le même ticket, `<spec du projet>.45`, pris par deux sessions. La seconde a lancé `ticket-libre.mjs`, qui a répondu « LIBRE » : la PR de la première ajoutait le fichier du ticket, mais ni son titre ni sa branche ne portaient l'identifiant. Le script ne lit des PR ouvertes que le titre et la branche (`ticket-libre.mjs:88-99`).
 
 **Le faux positif** (défaut 8, « faux positif de `ticket-libre.mjs` sur le titre d'une PR fermée ») : une branche distante qui porte l'identifiant rend le ticket « PRIS » (`ticket-libre.mjs:79-84`), même quand sa PR est fermée. Abandonner un ticket, c'est fermer la PR et supprimer la branche (`issue-tracker.md:30`), mais une session cloud ne peut pas supprimer une branche (le proxy refuse) : la branche reste, et le ticket aussi.
 
@@ -41,7 +41,7 @@ Spec : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spe
 | `tk/depot-jouet.mjs` | 42 (`DU_SOCLE`) | `pr-ouvertes.mjs` ajouté à la liste des fichiers du socle copiés dans les scripts posés : sans lui, `ticket-libre.mjs` ne se charge pas dans le plugin. |
 | `skills/chaine/tickets/SKILL.md` | 41 | « `identifiants.mjs`, `next-id.mjs` et `next-id-branches.mjs` » → les quatre, avec `pr-ouvertes.mjs` ; « ces trois fichiers » → « ces quatre fichiers ». |
 | `skills/chaine/tickets/SKILL.md` | 63 | « 1 pris » : par la ligne `Status:`, une branche (sauf d'une PR fermée), une PR ouverte (titre, branche ou fichiers) ; « 3 » : le repli fait lire les fichiers des PR ouvertes. |
-| `skills/chaine/tickets/references/CONTENU.md` | 3-9 | § « Ce que le skill exige » : quatre fichiers. § `ticket-libre.mjs` : les fichiers des PR ouvertes et la raison (`SPEC_ALL_INF-26.45`, pris deux fois) ; les branches de PR fermées et la raison (une session cloud ne supprime pas une branche). |
+| `skills/chaine/tickets/references/CONTENU.md` | 3-9 | § « Ce que le skill exige » : quatre fichiers. § `ticket-libre.mjs` : les fichiers des PR ouvertes et la raison (`<spec du projet>.45`, pris deux fois) ; les branches de PR fermées et la raison (une session cloud ne supprime pas une branche). |
 | `skills/chaine/tickets/references/agents/issue-tracker.md` | 23 | Même précision que `SKILL.md:63`, et le repli. |
 | Version | voir « 3. La version et la note » | `.claude-plugin/plugin.json:3`, `NOTES-DE-VERSION.md`. |
 
@@ -90,7 +90,7 @@ Une branche de travail partie d'`origin/main` au lancement. Chaque banc est vu r
 
 `tk/ticket-libre.test.mjs`, avec un faux `gh` (un script Node écrit dans `bin`, qui répond selon l'URL de son argument et ignore `--jq` en rendant directement les lignes TSV attendues) :
 
-1. **« pris : une PR ouverte ajoute le fichier du ticket, sans l'identifiant ni dans son titre ni dans sa branche »**. Attendu : sortie 1, `PRIS`, la ligne nomme la PR et le fichier. **Rouge sur `main`** : sortie 0, `LIBRE` (le cas `SPEC_ALL_INF-26.45`).
+1. **« pris : une PR ouverte ajoute le fichier du ticket, sans l'identifiant ni dans son titre ni dans sa branche »**. Attendu : sortie 1, `PRIS`, la ligne nomme la PR et le fichier. **Rouge sur `main`** : sortie 0, `LIBRE` (le cas `<spec du projet>.45`).
 2. **« pris : une PR ouverte ajoute le même numéro sous un autre slug »**. **Rouge sur `main`** : `LIBRE`.
 3. **« libre : une PR ouverte qui supprime le fichier, ou l'archive, ne prend rien »**. Vert sur `main` ; il garde la règle.
 4. **« libre : la branche distante d'une PR fermée ne prend plus le ticket ; sans PR, elle le prend toujours »**. Attendu : sortie 0 et la ligne d'information pour la première ; sortie 1 pour une branche sans PR. **Rouge sur `main`** : sortie 1 pour la première.
@@ -121,7 +121,7 @@ Les tests de la l. 10 à la l. 54 restent verts sans changer : sans `gh` (PATH r
   3. Puis reposer : `/maj-skills:tickets poser` (son `ticket-libre.mjs` et son test, `depot-jouet.mjs`).
   4. `node --test scripts/docs/*.test.mjs` : vert.
 
-  **Iroki** : son `ticket-libre.mjs` est d'une version plus ancienne, qui lit encore les formes courtes (`ABC-1.03`) et importe de son `identifiants.mjs` `normaliser`, `formeCourte` et `slug`, sans `branchePorte`, `texteCite` ni `fichierDuTicket`. Le reposer tel quel demande aussi l'`identifiants.mjs` du socle, qui ne lit plus les formes courtes. Sinon, son conducteur réécrit le correctif dans sa version : `pr-ouvertes.mjs` recopié, puis la lecture des fichiers et des branches de PR fermées.
+  **Le premier projet** : son `ticket-libre.mjs` est d'une version plus ancienne, qui lit encore les formes courtes (`ABC-1.03`) et importe de son `identifiants.mjs` `normaliser`, `formeCourte` et `slug`, sans `branchePorte`, `texteCite` ni `fichierDuTicket`. Le reposer tel quel demande aussi l'`identifiants.mjs` du socle, qui ne lit plus les formes courtes. Sinon, son conducteur réécrit le correctif dans sa version : `pr-ouvertes.mjs` recopié, puis la lecture des fichiers et des branches de PR fermées.
   ```
 
 ## Surfaces
@@ -163,7 +163,7 @@ Les tests de la l. 10 à la l. 54 restent verts sans changer : sans `gh` (PATH r
 
 ## Comments
 
-- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634`, et sur `develop` d'Iroki (`e3dbd235`) pour son `ticket-libre.mjs`. Écarts avec la spec et choix à confirmer :
+- 2026-11-18 — Ticket écrit par un sous-agent de l'architecte, sources relues sur `4a45634`, et sur `develop` du premier projet (`e3dbd235`) pour son `ticket-libre.mjs`. Écarts avec la spec et choix à confirmer :
   - **« OCCUPÉ »** (`A-14`) : le script dit déjà « PRIS » (l. 108), que lisent ses tests, `tickets/SKILL.md:63` et `issue-tracker.md:23`. Le ticket garde « PRIS » : même sens, aucun mot nouveau.
   - **Le faux positif « sur le titre d'une PR fermée »** (demande, défaut 8) : le script ne lit le titre que des PR ouvertes. Ce qui rend un ticket pris à tort est la branche restée sur `origin` après la fermeture de sa PR ; c'est elle que le ticket corrige (Décision 2), comme le dit `A-14`.
   - **Une branche sans `gh` compte toujours** : `A-14` ne dit pas comment savoir, sans `gh`, qu'une PR est fermée. Par prudence, la branche compte, et le repli dit comment la vérifier.

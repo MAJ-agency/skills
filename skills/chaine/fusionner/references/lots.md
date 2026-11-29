@@ -60,7 +60,7 @@ Un lot teste N PR en une seule CI : le débit est multiplié par N quand la CI d
 ## Questions au produit
 
 1. **Taille de lot par défaut.** Proposition : 4. Une CI couvre alors 4 PR, et au-delà la probabilité d'un rouge, donc de bisection, monte vite. `lot.sh` n'a aujourd'hui aucun défaut : `--taille` est exigé.
-2. **La protection `strict` de develop** (fedora : ancienne protection, `strict: true`). Faut-il la garder, et donc retenir la variante B, ou la lever pour la variante A ?
+2. **La protection `strict` de develop** (sur le projet qui a motivé ce chantier : ancienne protection, `strict: true`). Faut-il la garder, et donc retenir la variante B, ou la lever pour la variante A ?
 3. **La forme de l'historique de develop.**
    - Variante A : un squash par PR, comme aujourd'hui.
    - Variante B : les commits des PR sous un merge par lot, comme un sujet.

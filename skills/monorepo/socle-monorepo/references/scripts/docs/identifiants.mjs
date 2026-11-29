@@ -3,14 +3,14 @@
  * tous les scripts de `scripts/docs/`, `scripts/verify/`, `scripts/agent/` et `scripts/chaine/`
  * l'importent d'ici, aucun n'écrit la grammaire de son côté.
  *
- *   <TYPE>_<CTX>_<TRI>-<n>         RULE_ALL_LIC-3 · SPEC_FNSMR_PAY-3 · ADR_ALL_ARC-11
- *   <TYPE>_<CTX>_<TRI>-<n>.<NN>    SPEC_FNSMR_PAY-3.02   (un ticket : sa spec, puis l'index)
+ *   <TYPE>_<CTX>_<TRI>-<n>         RULE_ALL_LIC-3 · SPEC_NORD_PAY-3 · ADR_ALL_ARC-11
+ *   <TYPE>_<CTX>_<TRI>-<n>.<NN>    SPEC_NORD_PAY-3.02   (un ticket : sa spec, puis l'index)
  *
  *   TYPE  l'un des six : RULE, SPEC, ADR, DSG, DOC, REQ
  *   CTX   le contexte, `ALL` toujours écrit : [A-Z][A-Z0-9]*
  *   TRI   le sujet, 2 à 4 lettres majuscules
  *   n     la séquence, unique par type, contexte et trigramme ; un identifiant existant garde ses
- *         zéros de tête (`RULE_FNSMR_LIC-05`), et `05` se compte comme 5
+ *         zéros de tête (`RULE_NORD_LIC-05`), et `05` se compte comme 5
  *   NN    l'index d'un ticket dans sa spec, deux chiffres
  *
  *   fichiers  RULE_<CTX>_<TRI>-<n>.md (sans slug) · SPEC_…-<slug>.spec.md, .map.md ·
@@ -23,7 +23,7 @@
 
 /** Les six types de la nomenclature. */
 export const TYPES = ['RULE', 'SPEC', 'ADR', 'DSG', 'DOC', 'REQ'];
-/** Contexte : `ALL`, `FNSMR`. */
+/** Contexte : `ALL`, `NORD`. */
 export const CONTEXTE = '[A-Z][A-Z0-9]*';
 /** Trigramme du sujet : `LIC`, `ARC`, `PLA`. */
 export const TRIGRAMME = '[A-Z]{2,4}';
@@ -35,7 +35,7 @@ export const IDENTIFIANT = `(?:${TYPES.join('|')})_${SUITE}`;
 export const SPEC = `SPEC_${SUITE}`;
 /** Identifiant de ticket : `SPEC_ALL_SOC-1.03`. */
 export const TICKET = `${SPEC}\\.\\d{2}`;
-/** Identifiant de règle : `RULE_ALL_LIC-3`, `RULE_FNSMR_LIC-05`. */
+/** Identifiant de règle : `RULE_ALL_LIC-3`, `RULE_NORD_LIC-05`. */
 export const REGLE = `RULE_${SUITE}`;
 /** Identifiant de demande : `REQ_ALL_LIC-7`. */
 export const DEMANDE = `REQ_${SUITE}`;
@@ -45,7 +45,7 @@ const IDENTIFIANT_RE = new RegExp(`^(${TYPES.join('|')})_(${CONTEXTE})_(${TRIGRA
 const majuscules = (id) => String(id ?? '').toUpperCase();
 
 /**
- * `RULE_FNSMR_LIC-05` → `{ type: 'RULE', contexte: 'FNSMR', trigramme: 'LIC', n: 5 }` ;
+ * `RULE_NORD_LIC-05` → `{ type: 'RULE', contexte: 'NORD', trigramme: 'LIC', n: 5 }` ;
  * `SPEC_ALL_SOC-1.03` → `{ type: 'SPEC', contexte: 'ALL', trigramme: 'SOC', n: 1, index: '03' }`.
  * Seule une spec porte un index. Tout le reste (`LIC-3`, `SOC-1`, `SPEC_SOC-1`) → `null`.
  */

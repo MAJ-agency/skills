@@ -109,6 +109,10 @@ _Avoid_: projet, épopée
 **Chantier**:
 Un lot de tickets issu d'une spec, mené par un conducteur de chantier et livré en une fois.
 
+**Libellé de session**:
+Le nom d'une session dans une carte, une passation ou un journal : `<rôle> <ticket, chantier ou programme> du <date>` (« fille 3 du 2026-11-29 »), unique dans le dépôt (une session qui en suit une autre du même libellé, le même jour, ajoute un rang : « … (2) ») ; c'est la clé de `## Coût` et de `## Dépassements`. La session se retrouve par `list_sessions` et ses étiquettes, jamais par un identifiant écrit dans la carte.
+_Avoid_: identifiant de session, `session_id` (dans une carte)
+
 **Responsable**:
 La personne nommée qui répond d'un chantier ou d'un programme.
 _Avoid_: sprint, lot
