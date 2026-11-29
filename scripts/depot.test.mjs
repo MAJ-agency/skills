@@ -1356,7 +1356,12 @@ test("le socle de la chaîne pose CircleCI : plus de gabarit Actions, config dur
   // Chaque job du workflow pr lit le périmètre et s'arrête vert sans rien à vérifier, perimetre excepté.
   const definitions = w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:"));
   for (const j of ["qualite", "commits", "test-db", "pr-titre"]) {
-    const corps = new RegExp(`^ {2}${j}:\\n([\\s\\S]*?)(?=^ {2}\\S|$(?![\\s\\S]))`, "m").exec(definitions)?.[1] ?? "";
+    // Le corps du job : de sa clé à la clé suivante, lu ligne à ligne (aucun motif bâti sur une variable).
+    const lignesDef = definitions.split("\n");
+    const debut = lignesDef.indexOf(`  ${j}:`);
+    assert.ok(debut >= 0, `${j} : job absent`);
+    const fin = lignesDef.findIndex((l, i) => i > debut && /^ {2}\S/.test(l));
+    const corps = lignesDef.slice(debut + 1, fin < 0 ? undefined : fin).join("\n");
     assert.match(corps, /^ {6}- sauter-si:\n {10}drapeaux: pret\b/m, `${j} : sauter-si sur pret`);
   }
   assert.match(w, /circleci-agent step halt/, "arrêt vert de la commande sauter-si");

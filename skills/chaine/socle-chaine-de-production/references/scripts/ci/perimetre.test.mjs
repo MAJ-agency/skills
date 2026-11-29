@@ -9,8 +9,10 @@ import {
   baseVerifiee,
   brancheDuCapitaine,
   decider,
+  DEPOT_VALIDE,
   depot,
   documentationSeule,
+  github,
   executer,
   lirePr,
   mode,
@@ -222,4 +224,12 @@ test('executer : PR vers une autre base : code 0, pret faux (arrêt vert) ; push
   const push = await executer({ env: env({ CIRCLE_BRANCH: 'develop', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => ((lue = true), null), attendre: immediat, chemins });
   assert.equal(lue, false);
   assert.deepEqual([push.code, push.resultat.evenement, push.resultat.pret, push.resultat.code, push.resultat.de], [0, 'push', true, true, 'p'.repeat(40)]);
+});
+
+test('github : un dépôt mal formé n’entre dans aucune URL, refusé avant tout appel', async () => {
+  assert.ok(DEPOT_VALIDE.test('MAJ-agency/skills.x_y'));
+  for (const d of ['a', 'a/b/c', 'a/b?x=1', 'a/../b', '../b', './b', 'a/..', 'a/.', 'a/b#c', 'a b/c', 'a/b\n', 'a%2Fb/c'])
+    assert.equal(DEPOT_VALIDE.test(d), false, d);
+  await assert.rejects(github('pulls/1', { GITHUB_TOKEN_LECTURE: 'j', DEPOT: 'a/b?x=1', GITHUB_API_URL: 'http://127.0.0.1:9' }), /dépôt mal formé/);
+  await assert.rejects(github('pulls/1', { DEPOT: 'a/b' }), /GITHUB_TOKEN_LECTURE absent/);
 });

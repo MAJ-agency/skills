@@ -324,15 +324,18 @@ test('le job pr-titre de CircleCI : workflow pr seul, contexte du jeton de lectu
   assert.doesNotMatch(workflows.slice(workflows.indexOf('\n  push:')), /pr-titre/, 'pas dans le workflow push');
 });
 
-/** Une fausse API GitHub sur 127.0.0.1 : `pulls/<n>` rend `prs[n]`, sinon 404 ; les requêtes sont notées. */
+/** Une fausse API GitHub sur 127.0.0.1 : `pulls/<n>` rend la PR `n` de `prs`, sinon 404 ; les requêtes sont notées. Les PR sont
+ * dans une Map : un numéro lu dans l'URL d'une requête n'indexe jamais un objet (injection de propriété). */
 async function fausseApi(prs) {
   const vues = [];
+  const parPr = new Map(Object.entries(prs));
   const serveur = createServer((req, res) => {
     vues.push({ url: req.url, auth: req.headers.authorization });
     const n = /^\/repos\/o\/d\/pulls\/(\d+)$/.exec(req.url)?.[1];
-    if (n && prs[n]) {
+    const lue = n === undefined ? undefined : parPr.get(n);
+    if (lue) {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(prs[n]));
+      res.end(JSON.stringify(lue));
     } else {
       res.writeHead(404);
       res.end('{}');

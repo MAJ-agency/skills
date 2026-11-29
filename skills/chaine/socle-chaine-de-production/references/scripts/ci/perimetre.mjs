@@ -128,10 +128,19 @@ export function depot(env = process.env, remote = () => git('remote', 'get-url',
 }
 
 /** Lecture de l'API GitHub par le jeton en lecture ; `chemin` relatif au dépôt. */
+/** Un dépôt à la forme `propriétaire/dépôt` (lettres, chiffres, `.`, `_`, `-`, jamais `.` ni `..` seuls) : rien d'autre n'entre dans une URL. */
+export const DEPOT_VALIDE = /^(?!\.\.?\/)[A-Za-z0-9_.-]+\/(?!\.\.?$)[A-Za-z0-9_.-]+$/;
+
+/**
+ * Lecture de l'API GitHub par le jeton en lecture ; `chemin` relatif au dépôt, bâti par l'appelant sur des valeurs
+ * validées (numéro entier, branche encodée). L'hôte est api.github.com, ou GITHUB_API_URL (bancs) ; le dépôt est validé.
+ */
 export async function github(chemin, env = process.env) {
   const jeton = env.GITHUB_TOKEN_LECTURE;
   if (!jeton) throw new Error('GITHUB_TOKEN_LECTURE absent : le job doit porter le contexte <dépôt>-github-lecture');
-  const r = await fetch(`${env.GITHUB_API_URL || 'https://api.github.com'}/repos/${depot(env)}/${chemin}`, {
+  const d = depot(env);
+  if (!DEPOT_VALIDE.test(d)) throw new Error(`dépôt mal formé : ${JSON.stringify(d)} (propriétaire/dépôt attendu)`);
+  const r = await fetch(`${env.GITHUB_API_URL || 'https://api.github.com'}/repos/${d}/${chemin}`, {
     headers: { authorization: `Bearer ${jeton}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
   });
   if (!r.ok) throw new Error(`API GitHub ${chemin} : ${r.status}`);
