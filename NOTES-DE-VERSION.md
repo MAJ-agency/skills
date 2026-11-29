@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.0.2 — 2026-11-29
+## 9.1.1 — 2026-11-29
 
 ### Ce qui change
 
@@ -15,6 +15,26 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.1.0 — 2026-11-29
+
+Mineure : les lecteurs de la CI la lisent sous CircleCI (ticket 2 de « socles CI CircleCI », `A-19`).
+
+### Ce qui change
+
+- **`avancement.mjs` (skill `tickets`) lit les statuts de commit** (règle 5) : la CI d'une PR ouverte compte ses check-runs et les statuts de `commits/<sha>/status`, ceux que publie CircleCI (`ci/circleci: <job>`) ; `failure` et `error` comptent rouges, `pending` en cours, `success` vert.
+- **Le réglage des checks exigés vides nomme les checks CircleCI** (`fusionner/scripts/github.sh`, `reglage_checks_vides()`, `A-13`, `A-24`) : `ci/circleci: perimetre`, `qualite`, `commits`, `test-db`, jamais `pr-titre` ni zizmor, avec la case « CI CircleCI », point 5, de `docs/agents/chaine-admin.md`. `checks_exiges()` ne lit toujours que `develop` (`A-29`).
+- **`socle-tests` sous CircleCI** (`A-16`, `A-33` à `A-36`) : `references/ci/mutation.yml` (workflow Actions) disparaît ; `references/circleci/` porte cinq fragments que la pose insère dans `.circleci/config.yml` du socle de la chaîne, juste avant ses marqueurs `# socle-tests:<lieu>` (nouveaux dans le gabarit) : la couverture du diff dans `test-db` (checkout complet), le rapport de preuves dans `qualite`, et, avec `apps/api/`, le paramètre de pipeline `cible` (`regles` ou `noyau`) et le job `mutation` au workflow `push`, sur develop seule, jamais un check exigé. `mutation:regles` part à chaque push de develop, le noyau d'un pipeline lancé à la main avec `cible: noyau`. La synthèse va dans le journal du job, la mesure en artefact ; la mesure précédente n'est plus relue (il faudrait un jeton CircleCI) : la synthèse dit « Pas de mesure précédente lisible : aucune baisse ne se juge. »
+- **`coverage-diff.mjs`** exige les suites sur base sous `CIRCLECI=true` comme sous `GITHUB_ACTIONS=true` ; **`preuves.mjs`** écrit le rapport entier sur la sortie standard sous `CIRCLECI=true` seulement (le journal du job), rien de plus en local.
+- Les ADR gabarits `tests-sans-infrastructure` (mode `CHECK_DOC_SEULE`, arrêt vert de `test-db`) et `score-de-mutation` (job `mutation`, point 5 réécrit) suivent ; `SKILL.md` et `CONTENU.md` de `socle-tests` aussi.
+- **`MOBILE_CI.md`** (`socle-mobile-expo`) garde ses sept règles et dit pour chacune ce qui vaut sous CircleCI : `store_artifacts`, `when: on_fail`, `no_output_timeout` et `timeout`, le tri par `perimetre` et `sauter-si` au lieu de `paths` ; l'émulateur Android y est « à éprouver sur un premier projet », sans extrait.
+- Bancs : `scripts/pose-du-socle.mjs` (`insererSocleTests`) et `scripts/poses.test.mjs` posent la config avec ce que `socle-tests` y insère, que les bancs posés jouent (`circleci-durcie`) ; `scripts/preuve-suffisante-socle-tests.test.mjs` juge les fragments et la config insérée ; `scripts/mobile-en-ci.test.mjs` suit.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Reposer les scripts** de `fusionner` (`scripts/chaine/github.sh` et `checks-exiges-vides.test.mjs`) et de `tickets` (`scripts/docs/avancement.mjs` et son banc), et, de `socle-tests`, `scripts/verify/coverage-diff.mjs`, `preuves.mjs`, `mutation-regles-synthese.mjs` et leurs bancs.
+- **Insérer les étapes de `socle-tests` dans sa config CircleCI** (chemin sensible, par un ticket) : les fragments de `skills/monorepo/socle-tests/references/circleci/` aux places de leurs marqueurs (une config posée avant 9.1.0 n'a pas les marqueurs : mêmes places, à la main), `{{SCOPE}}` et `{{PROJET}}` substitués, le `- checkout` de `test-db` en `checkout: method: full` ; puis `pnpm check:circleci`.
+- **Retirer `.github/workflows/mutation.yml`**, et amender les deux ADR du projet comme les gabarits.
 
 ## 9.0.1 — 2026-11-29
 
