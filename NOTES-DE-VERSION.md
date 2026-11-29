@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.3.1 — 2026-11-29
+## 9.3.2 — 2026-11-29
 
 Patch : quand GitHub refuse à la session la sortie du brouillon, elle rouvre sa PR hors brouillon (ticket 4 de « socles CI CircleCI », `A-38`).
 
@@ -16,6 +16,20 @@ Patch : quand GitHub refuse à la session la sortie du brouillon, elle rouvre sa
 
 - **Reposer** `docs/agents/chaine-de-production.md` et `docs/agents/issue-tracker.md`, les scripts de `sujet` (`scripts/chaine/sujet.sh`) et `scripts/ci/perimetre.mjs` avec son banc, et reporter la phrase dans le `CLAUDE.md` (fragment `claude-md-fusion.md`).
 - **À faire par l'admin** : vérifier que le compte des sessions peut sortir une PR du brouillon (un essai sur une PR jetable) ; sinon régler le droit, comme la case de `chaine-admin.md` le dit. Un projet où ce droit manque déjà est concerné sans attendre.
+
+## 9.3.1 — 2026-11-29
+
+Patch : la session de relecture ne finit plus son tour sur le compte rendu de `/security-review` (ticket 1 de « relecture-c4 », `A-39`).
+
+### Ce qui change
+
+- **Une consigne explicite, à trois endroits.** Constaté deux fois sur un projet : la session de relecture finissait son tour juste après `/security-review` (`C4`), sans écrire son verdict, et la PR restait `à-relire` des heures. Le compte rendu de la commande intégrée se lisait comme une fin de tâche. `relecture/SKILL.md` (étape 5, puce `C4`) et `relecture/references/gestes.md` (puce « Sortie 0 ») disent désormais, en gras : le compte rendu n'est pas la fin du tour, la session joue aussitôt `revenir`, puis le tri (étape 7) et le verdict (étape 8), dans le même tour, sans s'arrêter ni attendre. `relecteur/references/prompt-session.md` porte la même consigne en « tu » : une ligne « Sécurité : » dans le prompt de création, avant les lignes du produit, et la même phrase dans le message de relance.
+- **« Ne jamais »** : une puce de plus, « Finir son tour sur le compte rendu de `/security-review`, sans verdict. » L'ordre des étapes ne change pas : `C4` reste après les axes.
+- Bancs : `scripts/relecture.test.mjs` exige la phrase à sa place (puce `C4`, puce « Sortie 0 », puce « Ne jamais ») ; `scripts/relecteur.test.mjs` l'exige dans les deux blocs de `prompt-session.md`.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Rien à reposer** : la session de relecture lit le skill du plugin. Pour constater la correction : sur la prochaine PR à chemin sensible, le verdict est publié dans le même tour que `C4`, sans relance.
 
 ## 9.3.0 — 2026-11-29
 
