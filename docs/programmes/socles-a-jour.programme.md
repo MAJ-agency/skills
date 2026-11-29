@@ -43,6 +43,7 @@ Décisions de l'architecte :
 - A-3 — La première PR livrée prend la version suivante de `main`, l'autre se remet à jour avec `main` et prend la suivante. Raison : les deux chantiers touchent les mêmes fichiers de version du plugin.
 
 - A-28 — (2026-11-29) Le ticket CI 1 travaille sans `atalian-offer-generator` : son accès a été refusé à la session par le contrôle des permissions, et l'architecte ne lui transmet pas les fichiers d'atalian (ce serait contourner ce refus). Modèle : la PR `anchorpost#434`, seconde version généralisée du modèle, plus les faits 1 à 3 de la spec ; ce qui n'est pas éprouvé se note dans la PR, section « Non éprouvé ». Raison : A-20 prévoyait la transmission par message, mais pas contre un refus d'accès.
+- A-29 — (2026-11-29) Checks exigés sur `develop` (jobs du workflow `pr`, hors `pr-titre`) et sur `main` (jobs du workflow `push`) seulement, aucun ruleset de checks sur `sujet/*` (A-27 précisée). Raison : un ruleset de checks refuse aussi les pushes directs, et le capitaine pousse sur `sujet/<nom>` sans PR (`sujet.sh` l. 426, 804, 1205) ; choix proposé par la session CI 1.
 - A-4 à A-12, A-22, A-23 (chantier 1) et A-13 à A-21, A-24 à A-27 (chantier 2) : écrites avec leur raison dans chaque spec, `## Décisions de conception`.
 
 ## Fog
