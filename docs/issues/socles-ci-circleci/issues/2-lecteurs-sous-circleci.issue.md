@@ -1,6 +1,6 @@
 # Les skills qui lisent la CI la lisent sous CircleCI : avancement, tests, mobile
 
-Status: ready-for-agent
+Status: en cours — feat/socles-ci-circleci-2
 Type: task
 Modèle: opus — adapter des lecteurs bash et node à des statuts de commit, porter un workflow Actions en job CircleCI, bancs à l'appui.
 Blocked by: —
@@ -43,3 +43,11 @@ Le gabarit `.circleci/config.yml` (workflows `pr` et `push`, jobs `perimetre`, `
 La CI du dépôt `skills` (fait 6). La relance ou le renvoi du capitaine (`boucle.sh`, `file.sh`, `passer.sh`, `chantier/SKILL.md`, `faux-gh.mjs`) : ticket 3, A-32. Le gabarit `config.yml` du socle de la chaîne, hors de ses marqueurs (A-34) et de l'insertion de `socle-tests` à la pose. La bascule des projets existants.
 
 ## Comments
+
+- 2026-11-29, session du ticket : choix prudents, à relire par l'architecte.
+  - **`resource_class: large` du job `mutation`** : porté par l'exécuteur `node` du gabarit (`taille: large`, qui rend `resource_class: << parameters.taille >>`), comme le job `qualite`, et non par une clé `resource_class` au niveau du job, à côté d'un exécuteur paramétré ; le fragment le dit en commentaire.
+  - **`cible`** est lue par des étapes `when:` du job (`condition: equal: [noyau, << pipeline.parameters.cible >>]`), jamais dans une commande : A-35 permet « des `when:` de workflow ou de job ». Un pipeline lancé à la main sur develop avec `cible: noyau` joue le noyau seul ; avec `regles` (le défaut), les règles.
+  - **Insertion avant le marqueur** : chaque fragment entre juste avant son marqueur, qui reste en place ; `insererSocleTests` (`scripts/pose-du-socle.mjs`) le fait pour les bancs, le `SKILL.md` de `socle-tests` le décrit pour une pose. `poses.test.mjs` pose un projet sans `apps/api/` : il insère sans `cible` ni `mutation` ; `poserLeSocle` (qui pose les gabarits Stryker sous `apps/api/`) insère tout.
+  - **`preuves.mjs`** garde la branche `GITHUB_STEP_SUMMARY` d'Actions, à côté de la nouvelle sortie sous `CIRCLECI=true` : un projet encore sous Actions ne perd rien.
+  - **`store_artifacts`** du job `mutation` n'a pas d'option `when:` : après un échec de Stryker, le rapport n'est publié que si CircleCI joue l'étape ; non éprouvé, noté dans la PR.
+  - **`MOBILE_CI.md`** : le § 5 garde un extrait CircleCI (`no_output_timeout` et `timeout` dans la commande : une étape CircleCI n'a pas de durée maximale) ; le § 6, `when: on_fail` et `store_artifacts`.
