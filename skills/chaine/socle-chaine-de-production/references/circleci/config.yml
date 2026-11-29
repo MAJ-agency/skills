@@ -33,7 +33,11 @@
 #   - Fichiers téléchargés (CLI CircleCI) vérifiés par leur somme SHA-256.
 #   - Le seul secret est le jeton GitHub en lecture du contexte `{{PROJET}}-github-lecture`, porté par
 #     les seuls jobs `perimetre` et `pr-titre` du workflow `pr`.
+#
+# MARQUEURS `# socle-tests:<lieu>` : le skill socle-tests insère ses morceaux juste avant chacun (couverture du
+# diff, rapport de preuves, score de Stryker) ; ils restent en place. Ne pas les retirer.
 version: 2.1
+# socle-tests:parametres
 
 executors:
   node:
@@ -169,6 +173,7 @@ jobs:
             CHECK_DOC_SEULE=$([ "$(jq -r .doc /tmp/espace/ci/perimetre.json)" = true ] && echo 1 || echo 0)
             export CHECK_DOC_SEULE
             pnpm check
+      # socle-tests:qualite-apres
       # Même calcul que le capitaine (scripts/chaine/passer.sh) : l'auteur voit le refus avant lui.
       - run:
           name: Ordre des migrations (PR vers develop)
@@ -218,6 +223,7 @@ jobs:
       - run:
           name: Suites Postgres de l'API (test:db)
           command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api test:db
+      # socle-tests:test-db-apres
 
   # Le titre et la description, comme le capitaine (scripts/github/pr-titre.mjs) : non exigé, il montre
   # le refus plus tôt. Les entrées sont lues dans l'API GitHub par le numéro de la PR du périmètre,
@@ -237,6 +243,8 @@ jobs:
             PR_NUMERO=$(jq -r .pr /tmp/espace/ci/perimetre.json)
             export PR_NUMERO
             node scripts/github/pr-titre.mjs
+
+  # socle-tests:jobs
 
 workflows:
   # Toute branche autre que develop et main (push d'une organisation OAuth, ou pipeline déclenché à la
@@ -274,3 +282,4 @@ workflows:
           requires: [perimetre]
       - test-db:
           requires: [perimetre]
+      # socle-tests:workflow-push

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { sautesAttendus } from "./sautes-admis.mjs";
+import { CONFIG_CIRCLECI, insererSocleTests } from "./pose-du-socle.mjs";
 import { environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
 import { availableParallelism } from "node:os";
 import { readFileSync } from "node:fs";
@@ -27,7 +28,8 @@ const POSES = [
 ];
 // Fichiers posés un à un, et non par dossier : de `references/scripts/github/`, le socle de la chaîne ne pose que
 // le check `PR titre`, avec son banc (étape 4 ter) ; `develop.sh` part seul, sans son banc (étape 9). Le check lit ses
-// entrées sous CircleCI par `scripts/ci/perimetre.mjs` (étape 6), et son banc lit le job `pr-titre` de la config posée.
+// entrées sous CircleCI par `scripts/ci/perimetre.mjs` (étape 6), et son banc lit le job `pr-titre` de la config posée,
+// où `socle-tests` a inséré ses étapes (`insererSocleTests`), comme dans un projet réel.
 const SOCLE_GITHUB = "skills/chaine/socle-chaine-de-production/references/scripts/github";
 const SOCLE_CI = "skills/chaine/socle-chaine-de-production/references/scripts/ci";
 const FICHIERS_POSES = [
@@ -75,6 +77,8 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     for (const [dossier, vers] of POSES)
       for (const nom of readdirSync(join(RACINE, dossier))) poser(`${dossier}/${nom}`, `${vers}/${nom}`);
     for (const [source, destination] of [...FICHIERS_POSES, ...RACINE_PROJET]) poser(source, destination);
+    // La config posée porte ce que `socle-tests` y insère ; ce projet n'a pas `apps/api/` : ni `cible` ni `mutation`.
+    writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), "utf8"), { api: false }));
     mkdirSync(join(projet, ".husky"), { recursive: true });
     writeFileSync(join(projet, ".husky/pre-commit"), PRE_COMMIT_PROJET, { mode: 0o755 });
     // Les bancs posés à plat dans scripts/chaine/ et scripts/github/ (socle de la chaîne : PR titre).

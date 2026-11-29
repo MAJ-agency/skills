@@ -739,7 +739,7 @@ checks_commit() {
 # rulesets et l'ancienne protection : devant une règle vide d'un ruleset, l'ancienne protection se lit encore, et ses
 # checks font la liste ; le réglage n'est dit que si elle n'en exige aucun non plus (contre-relecture de la PR 159).
 reglage_checks_vides() { # <où la règle est lue>
-  echo "RÉGLAGE DU DÉPÔT : $1 porte une règle « Require status checks to pass » (required_status_checks) qui n'exige aucun check ; toute PR vers develop s'y lirait « prête (sans CI) » et n'entrerait jamais. À un admin : y ajouter les checks exigés de la CI (qualite, test-db, zizmor : docs/agents/chaine-admin.md, « Protection de develop ») ; puis relancer le capitaine." >&2
+  echo "RÉGLAGE DU DÉPÔT : $1 porte une règle « Require status checks to pass » (required_status_checks) qui n'exige aucun check ; toute PR vers develop s'y lirait « prête (sans CI) » et n'entrerait jamais. À un admin : y ajouter les checks exigés de la CI CircleCI (ci/circleci: perimetre, ci/circleci: qualite, ci/circleci: commits, ci/circleci: test-db ; jamais ci/circleci: pr-titre : docs/agents/chaine-admin.md, case « CI CircleCI », point 5) ; puis relancer le capitaine." >&2
   return 6
 }
 checks_exiges() {

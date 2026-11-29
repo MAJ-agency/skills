@@ -82,10 +82,10 @@ function jouer(r, args, env = {}) {
   return { statut: res.status, sortie: res.stdout + res.stderr, listes, brut: res.stdout };
 }
 
-// Sans `--dry-run` : le faux Vitest du dépôt jouet est lancé. DATABASE_URL et GITHUB_ACTIONS sont retirées de
+// Sans `--dry-run` : le faux Vitest du dépôt jouet est lancé. DATABASE_URL, GITHUB_ACTIONS et CIRCLECI sont retirées de
 // l'environnement, sauf quand un test les pose : la machine qui joue le banc peut les porter.
 function jouerReel(r, args, env = {}) {
-  const { DATABASE_URL: _d, GITHUB_ACTIONS: _g, ...propre } = ENV;
+  const { DATABASE_URL: _d, GITHUB_ACTIONS: _g, CIRCLECI: _c, ...propre } = ENV;
   const res = spawnSync(process.execPath, [SCRIPT, ...args], {
     cwd: r,
     env: { ...propre, PROJET_RACINE: r, ...env },
@@ -287,6 +287,14 @@ test("sous GitHub Actions sans DATABASE_URL, aucun avertissement : le fichier é
   const j = jouerReel(r, ["--base", "origin/develop"], { GITHUB_ACTIONS: "true" });
   assert.equal(j.statut, 1, j.sortie);
   assert.doesNotMatch(j.sortie, /AVERTISSEMENT|⚠/);
+});
+
+test("sous CircleCI sans DATABASE_URL, aucun avertissement : les suites sur base sont exigées, le fichier échoue", () => {
+  const r = depotSuiteSurBase();
+  const j = jouerReel(r, ["--base", "origin/develop"], { CIRCLECI: "true" });
+  assert.equal(j.statut, 1, j.sortie);
+  assert.doesNotMatch(j.sortie, /AVERTISSEMENT|⚠|suites sur base non jouées/);
+  assert.match(j.sortie, /✖ apps\/api\/src\/repo\.ts/);
 });
 
 // Une sortie longue lue par un tube lent : le lecteur ne commence à lire qu'après une seconde, quand le script a

@@ -1,6 +1,6 @@
 # Les skills qui lisent la CI la lisent sous CircleCI : avancement, tests, mobile
 
-Status: ready-for-agent
+Status: Fait — PR #204
 Type: task
 Modèle: opus — adapter des lecteurs bash et node à des statuts de commit, porter un workflow Actions en job CircleCI, bancs à l'appui.
 Blocked by: —
@@ -43,3 +43,15 @@ Le gabarit `.circleci/config.yml` (workflows `pr` et `push`, jobs `perimetre`, `
 La CI du dépôt `skills` (fait 6). La relance ou le renvoi du capitaine (`boucle.sh`, `file.sh`, `passer.sh`, `chantier/SKILL.md`, `faux-gh.mjs`) : ticket 3, A-32. Le gabarit `config.yml` du socle de la chaîne, hors de ses marqueurs (A-34) et de l'insertion de `socle-tests` à la pose. La bascule des projets existants.
 
 ## Comments
+
+- 2026-11-29, session du ticket : choix prudents, à relire par l'architecte.
+  - **`resource_class: large` du job `mutation`** : porté par l'exécuteur `node` du gabarit (`taille: large`, qui rend `resource_class: << parameters.taille >>`), comme le job `qualite`, et non par une clé `resource_class` au niveau du job, à côté d'un exécuteur paramétré ; le fragment le dit en commentaire.
+  - **`cible`** est lue par des étapes `when:` du job (`condition: equal: [noyau, << pipeline.parameters.cible >>]`), jamais dans une commande : A-35 permet « des `when:` de workflow ou de job ». Un pipeline lancé à la main sur develop avec `cible: noyau` joue le noyau seul ; avec `regles` (le défaut), les règles.
+  - **Insertion avant le marqueur** : chaque fragment entre juste avant son marqueur, qui reste en place ; `insererSocleTests` (`scripts/pose-du-socle.mjs`) le fait pour les bancs, le `SKILL.md` de `socle-tests` le décrit pour une pose. `poses.test.mjs` pose un projet sans `apps/api/` : il insère sans `cible` ni `mutation` ; `poserLeSocle` (qui pose les gabarits Stryker sous `apps/api/`) insère tout. Une config en CRLF est rendue en CRLF, un fragment est ramené en LF avec une seule fin de ligne avant son marqueur (une config réécrite par un éditeur ne doit ni perdre un marqueur ni coller un fragment au suivant) ; l'option `lireFragment` ne sert qu'aux bancs, pour ces entrées piégées.
+  - **`skills/chaine/anchorpost/SKILL.md`**, hors « Fichiers chauds » : il disait la mutation des règles de `socle-tests` « hebdomadaire » ; une phrase suit le job CircleCI `mutation` (revue de ticket, axe Documentation, D5).
+  - **`preuves.mjs`** garde la branche `GITHUB_STEP_SUMMARY` d'Actions, à côté de la nouvelle sortie sous `CIRCLECI=true` : un projet encore sous Actions ne perd rien.
+  - **`store_artifacts`** du job `mutation` n'a pas d'option `when:` et se joue même après une étape en échec (Stryker rouge) ; il ne se joue pas si le job est annulé ou atteint sa durée maximale (référence CircleCI ci-dessous) : le rapport est alors perdu, accepté.
+- 2026-11-29, sources des fournisseurs lues pour ce ticket (T8), faute d'accès à `docs.github.com` et `circleci.com` depuis la session :
+  - **GitHub** : la description OpenAPI `github/rest-api-description`, `descriptions/api.github.com/api.github.com.yaml` (branche `main` lue le 2026-11-29), opération `repos/get-combined-status-for-ref` (`GET /repos/{owner}/{repo}/commits/{ref}/status`, page « Get the combined status for a specific reference ») : la vue combinée rend le dernier statut de chaque contexte (`statuses[]`), dont l'état est `error`, `failure`, `pending` ou `success` (schéma de `POST /repos/{owner}/{repo}/statuses/{sha}`) ; la page compte `error` et `failure` comme un échec. `avancement.mjs` lit ces quatre états, `per_page=100`.
+  - **CircleCI** : `circleci/circleci-docs`, commit `310e6e3` (daté du 2026-11-26), tête de sa branche par défaut au clone du 2026-11-29. `docs/reference/modules/ROOT/pages/configuration-reference.adoc` : `no_output_timeout` (« The default is 10 minutes »), l'attribut `when` d'une étape `run` (`always`, `on_success`, `on_fail`), `store_artifacts` et `store_test_results` « always run, even if a step has failed », sans `when` hors `teardown`, l'étape `when` à `condition` et l'opérateur `equal` (« Logic statements »), les filtres `branches: only:` d'un job de workflow. `docs/guides/modules/orchestrate/pages/pipeline-variables.adoc` : les paramètres de pipeline déclarés au premier niveau, de type `enum` compris, lus sous `pipeline.parameters`.
+  - **`MOBILE_CI.md`** : le § 5 garde un extrait CircleCI (`no_output_timeout` et `timeout` dans la commande : une étape CircleCI n'a pas de durée maximale) ; le § 6, `when: on_fail` et `store_artifacts`.
