@@ -262,3 +262,4 @@ La ligne de note dit la même chose, et ne promet rien de plus.
 - **Les quatre neuves** : 3 rouges, 1 survivante (N3, constat 13). K8 la tue.
 - **Contrôles GitHub** : 4 sur 4 verts.
 - **Temps** : environ 17 minutes.
+- 2026-11-29 — Le fichier `../ticket-67-68-69.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

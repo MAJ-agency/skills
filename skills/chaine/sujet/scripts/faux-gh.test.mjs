@@ -36,7 +36,7 @@ test('faux gh : des appels concurrents, lectures comprises, ne perdent aucune é
 });
 
 // Le faux doit refuser et fusionner comme GitHub, sans quoi aucun banc ne montre une PR fusionnée en retard sur sa
-// base (le défaut vécu sur `fedora` le 2026-11-18) : « strict », arbre de la fusion, checks par commit et en liste,
+// base (le défaut vécu sur un projet le 2026-11-18) : « strict », arbre de la fusion, checks par commit et en liste,
 // cible qui bouge pendant la CI (`pendantCi`), fusion concurrente juste avant la nôtre (`avantFusion`).
 const { depotJouet } = await import('./depot-jouet.mjs');
 const { spawnSync } = await import('node:child_process');
@@ -83,6 +83,16 @@ test('faux gh, arbre de la fusion : le squash d’une PR en retard porte l’arb
   assert.notEqual(d.git('rev-parse', `${squash}^{tree}`), d.git('rev-parse', `${sommet}^{tree}`));
   assert.equal(d.git('show', `${squash}:apps/a.ts`), 'a', 'le develop d’avant est gardé');
   assert.equal(d.git('show', `${squash}:docs/x.md`), 'x');
+});
+
+test('faux gh, merge_commit_sha : une PR fusionnée rend le commit de la fusion, une PR ouverte null (A-256 (4))', () => {
+  const { d, sommet } = enRetard();
+  const lire = () => JSON.parse(gh(d, 'repos/{owner}/{repo}/pulls/1').stdout);
+  assert.equal(lire().merge_commit_sha, null, 'ouverte : null');
+  assert.equal(lire().merged_at, null);
+  const squash = JSON.parse(fusionnerPr(d, 1, sommet).stdout).sha;
+  assert.equal(lire().merge_commit_sha, squash, 'fusionnée : le sha du squash');
+  assert.ok(lire().merged_at);
 });
 
 test('faux gh, arbre de la fusion : en conflit, 405 « not mergeable », rien n’est fusionné', () => {
@@ -138,6 +148,20 @@ test('faux gh, pendantCi : la cible bouge à la n-ième lecture des checks depui
   assert.equal(tete(), un, 'deuxième lecture : premier déplacement');
   etatsLus(d, sommet);
   assert.equal(tete(), deux, 'lecture suivante : second déplacement');
+  assert.deepEqual(d.etat().pendantCi, []);
+});
+
+test('faux gh, pendantCi : un commentaire ou des étiquettes tombent sur une PR à la n-ième lecture des checks (lot 5a)', () => {
+  const { d, sommet } = enRetard();
+  d.github({ pendantCi: [{ lectures: 2, pr: 1, commentaire: 'verdict tardif' }, { lectures: 1, pr: 1, labels: ['à-reprendre'] }] });
+  const lus = () => JSON.parse(gh(d, 'repos/{owner}/{repo}/issues/1/comments').stdout).map((c) => c.body);
+  etatsLus(d, sommet);
+  assert.deepEqual(lus(), [], 'première lecture : rien');
+  etatsLus(d, sommet);
+  assert.deepEqual(lus(), ['verdict tardif'], 'deuxième lecture : le commentaire');
+  assert.deepEqual(d.etat().pulls[0].labels, []);
+  etatsLus(d, sommet);
+  assert.deepEqual(d.etat().pulls[0].labels, ['à-reprendre'], 'lecture suivante : les étiquettes');
   assert.deepEqual(d.etat().pendantCi, []);
 });
 
@@ -280,4 +304,64 @@ test('faux gh, commentairesRefuses : true refuse tout commentaire posé, une cha
   d.github({ commentairesRefuses: true });
   assert.match(gh(d, '-X', 'POST', COMMENTAIRES, '-f', 'body=tout').stderr, /HTTP 403/);
   assert.equal(lireCommentaires(d).length, 1);
+});
+
+// Ticket 66 : le Relecteur lit la date d'ouverture d'une PR (son régime) et pose des commentaires que la décision
+// relit dans l'ordre de leur création, comparés à l'instant : le faux date ce qu'on pose à l'heure que le banc fixe.
+test('faux gh, Relecteur : une PR rend sa date d’ouverture (défaut ou la sienne) et le dépôt de sa tête ; `maintenant` date le commentaire posé, sans lui la date du rang', () => {
+  const d = jouetCommentaires([{ body: 'tard', created_at: '2026-11-20T09:00:00Z' }]);
+  d.github({ pulls: [...d.etat().pulls, { number: 8, title: 'u', base: 'develop', head: 'y', labels: [], created_at: '2026-11-19T08:00:00Z' }] });
+  const pulls = JSON.parse(gh(d, 'repos/{owner}/{repo}/pulls?state=open').stdout);
+  assert.deepEqual(pulls.map((p) => [p.number, p.created_at]), [[8, '2026-11-19T08:00:00Z'], [7, '2026-11-17T11:00:00Z']]);
+  assert.equal(JSON.parse(gh(d, 'repos/{owner}/{repo}/pulls/8').stdout).created_at, '2026-11-19T08:00:00Z');
+  const lue = JSON.parse(gh(d, 'repos/{owner}/{repo}/pulls/8').stdout);
+  assert.deepEqual([lue.base.repo.full_name, lue.head.repo.full_name], ['maj/jouet', 'maj/jouet'], 'la tête et la base dans le même dépôt');
+  d.github({ pulls: d.etat().pulls.map((p) => (p.number === 8 ? { ...p, fourche: 'autre/jouet' } : p)) });
+  assert.equal(JSON.parse(gh(d, 'repos/{owner}/{repo}/pulls/8').stdout).head.repo.full_name, 'autre/jouet', 'une PR de fourche');
+  assert.equal(JSON.parse(gh(d, '-X', 'POST', COMMENTAIRES, '-f', 'body=sans horloge').stdout).created_at, '2026-11-17T12:00:01Z', 'sans `maintenant` : la date du rang');
+  d.github({ maintenant: '2026-11-20T09:05:00Z' });
+  const pose = JSON.parse(gh(d, '-X', 'POST', COMMENTAIRES, '-f', 'body=à l’heure').stdout);
+  assert.deepEqual([pose.created_at, pose.updated_at, pose.author_association], ['2026-11-20T09:05:00Z', '2026-11-20T09:05:00Z', 'OWNER']);
+  assert.deepEqual(lireCommentaires(d).map((c) => [c.body, c.created_at]), [
+    ['tard', '2026-11-20T09:00:00Z'],
+    ['sans horloge', '2026-11-17T12:00:01Z'],
+    ['à l’heure', '2026-11-20T09:05:00Z'],
+  ]);
+});
+
+// Suite du ticket 66 (ticket 68) : le Relecteur lit les événements d'une PR pour savoir quand une étiquette déjà posée
+// l'a été (une étiquette restée d'un tour d'avant, ou un passage rejoué) : le faux les tient comme GitHub.
+test('faux gh, événements : une pose d’étiquette absente ajoute `labeled`, un retrait `unlabeled`, datés de `maintenant` ; `GET issues/<n>/events` les rend comme GitHub', () => {
+  const d = depotJouet();
+  d.github({ pulls: [{ number: 3, title: 't', base: 'develop', head: 'x', labels: ['à-relire'], evenements: [{ event: 'labeled', label: 'à-relire', created_at: '2026-11-20T09:00:00Z' }] }], maintenant: '2026-11-20T10:00:00Z' });
+  assert.equal(gh(d, '-X', 'POST', 'repos/{owner}/{repo}/issues/3/labels', '-f', 'labels[]=à-fusionner').status, 0);
+  assert.equal(gh(d, '-X', 'POST', 'repos/{owner}/{repo}/issues/3/labels', '-f', 'labels[]=à-fusionner').status, 0, 'déjà posée : aucun événement de plus');
+  d.github({ maintenant: '2026-11-20T10:01:00Z' });
+  assert.equal(gh(d, '-X', 'DELETE', `repos/{owner}/{repo}/issues/3/labels/${encodeURIComponent('à-relire')}`).status, 0);
+  const lus = JSON.parse(gh(d, 'repos/{owner}/{repo}/issues/3/events?per_page=100').stdout);
+  assert.deepEqual(lus, [
+    { event: 'labeled', label: { name: 'à-relire' }, created_at: '2026-11-20T09:00:00Z' },
+    { event: 'labeled', label: { name: 'à-fusionner' }, created_at: '2026-11-20T10:00:00Z' },
+    { event: 'unlabeled', label: { name: 'à-relire' }, created_at: '2026-11-20T10:01:00Z' },
+  ]);
+  d.github({ pulls: [{ number: 4, title: 'u', base: 'develop', head: 'y', labels: [] }] });
+  assert.deepEqual(JSON.parse(gh(d, 'repos/{owner}/{repo}/issues/4/events').stdout), [], 'une PR sans événement : une liste vide');
+});
+
+test('faux gh, pageCommentaires : sans --paginate, la première page ; avec, chaque page à son tour, --jq joué sur chacune, comme gh (contre-relecture de la PR 149)', () => {
+  const d = depotJouet();
+  d.github({ pageCommentaires: 2, pulls: [{ number: 1, title: 't', head: 'x', base: 'develop', labels: [], commentaires: ['a', 'b', 'c'] }] });
+  const route = 'repos/{owner}/{repo}/issues/1/comments?per_page=100';
+  assert.deepEqual(JSON.parse(gh(d, route).stdout).map((c) => c.body), ['a', 'b'], 'sans --paginate : la première page');
+  const pages = gh(d, '--paginate', route).stdout.trim().split('\n').map((l) => JSON.parse(l).map((c) => c.body));
+  assert.deepEqual(pages, [['a', 'b'], ['c']], 'avec --paginate : deux pages, l’une après l’autre');
+  assert.equal(gh(d, '--paginate', route, '--jq', '.[].body').stdout, 'a\nb\nc\n');
+  d.github({ pageCommentaires: undefined });
+  assert.deepEqual(JSON.parse(gh(d, route).stdout).map((c) => c.body), ['a', 'b', 'c'], 'sans le réglage : tout, comme avant');
+});
+
+test('faux gh, pageCommentaires : une PR sans commentaire, paginée, rend une page vide, comme gh', () => {
+  const d = depotJouet();
+  d.github({ pageCommentaires: 2, pulls: [{ number: 1, title: 't', head: 'x', base: 'develop', labels: [], commentaires: [] }] });
+  assert.equal(gh(d, '--paginate', 'repos/{owner}/{repo}/issues/1/comments?per_page=100').stdout, '[]\n');
 });

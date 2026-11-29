@@ -180,6 +180,8 @@ const SENSIBLES = ligneDEnTete('Sensibles');
 const RELECTURE = ligneDEnTete('Relecture');
 // `Règles:` dans l'en-tête, lue comme `Sensibles:` (puce étoile comprise, A-165), comme le calcul « double relecture exigée ».
 const REGLES_EN_TETE = ligneDEnTete('Règles');
+// `Prouve:` (K3 de la preuve suffisante) : les règles qu'un ticket prouve sans les réaliser, lue comme `Règles:`.
+const PROUVE_EN_TETE = ligneDEnTete('Prouve');
 
 export const VOCABULAIRE = ['needs-triage', 'needs-info', 'ready-for-agent', 'ready-for-human', 'wontfix', 'en cours — <branche>', 'Fait — PR #<n>'];
 
@@ -348,7 +350,8 @@ export function contexteEnTokens(texte) {
 /**
  * Plafonds de `## Coût` : une ligne dont le rôle est jugé (`fille`, `conducteur` ; pas `architecte`, P-25) qui
  * atteint son plafond de contexte (l'égalité compte) exige une ligne dans `## Dépassements` pour la même
- * session. Le coût ne se juge pas : la colonne « Coût $ » n'est pas lue ici.
+ * session : la clé est le libellé de la colonne « Session » (« fille 3 du 2026-11-29 »), une égalité de cellules,
+ * jamais un identifiant de session. Le coût ne se juge pas : la colonne « Coût $ » n'est pas lue ici.
  * Tout autre rôle n'est pas jugé (`capitaine`, `relecture` : une session de relecture d'une PR) ; une cellule « Contexte max » vide, `—`, `à relever` ou au gabarit
  * non plus ; toute autre forme illisible sur un rôle jugé est une erreur de la carte.
  */
@@ -377,7 +380,7 @@ function plafondsDeLaCarte({ nom, lignes, corps, plafonds }) {
     if (mesures.length === 0 || (session && couvertes.has(session))) continue;
     erreurs.push({
       ligne,
-      message: `carte ${nom} : \`## Coût\`, session ${session || '(sans identifiant)'} (${role}) : ${mesures.join(' ; ')}, sans ligne dans \`## Dépassements\` pour cette session (le plafond se signale au produit, sa décision s'y écrit)`,
+      message: `carte ${nom} : \`## Coût\`, session « ${session || '(sans libellé)'} » (${role}) : ${mesures.join(' ; ')}, sans ligne dans \`## Dépassements\` sous ce libellé (le plafond se signale au produit, sa décision s'y écrit)`,
     });
   }
   return erreurs;
@@ -408,14 +411,16 @@ export function motifSensibleTouche(chemin, cheminsSensibles) {
  * la ligne `Label: contre-revue` (chaine-de-production.md § 3). L'ancienne valeur `architecte` a le même
  * effet et reste acceptée sur tout ticket ; les messages ne nomment que `contre-revue`.
  */
-export function ecartsFormatPret(texte, cheminsSensibles = []) {
+export function ecartsFormatPret(texte, cheminsSensibles = [], { regime = 7 } = {}) {
   const lignes = texte.split('\n');
   const ecarts = [];
   const modele = chercher(lignes, MODELE);
   if (!modele || !/^(sonnet|opus|haiku)\b/.test(modele.valeur)) ecarts.push('ligne `Modèle: sonnet|opus` (avec la raison pour opus) absente');
   const chauds = chercher(lignes, CHAUDS);
   const label = chercher(lignes, LABEL);
-  if (chauds && !/^(contre-revue|architecte)(\s|$)/.test(label?.valeur ?? '')) {
+  // Régime 8 (A-94, lot 5c) : la contre-revue du conducteur tombe, `Label: contre-revue` n'est plus exigé ; la valeur
+  // reste lisible sur les tickets existants.
+  if (regime !== 8 && chauds && !/^(contre-revue|architecte)(\s|$)/.test(label?.valeur ?? '')) {
     for (const chemin of cheminsChauds(chauds.valeur)) {
       const motif = motifSensibleTouche(chemin, cheminsSensibles);
       if (motif) {
@@ -490,6 +495,27 @@ export function ecartsSensibles(valeur) {
   return ecarts;
 }
 
+/**
+ * Régime 8 (A-90, lot 5c) : un ticket ouvert (ni `Fait`, ni `wontfix`) qui cite sur une ligne `Règles:` ou `Prouve:` de son
+ * en-tête une règle de criticité haute porte la ligne `Relecture: double`, pour que le conducteur le sache au découpage.
+ * `niveauDe(id)` : `high`, `medium`, `low`, `null` (à classer, ou règle inconnue) ou `{ illisible }` (en-tête de règle ou
+ * index qui ne se lisent pas : lu comme haute, du côté sûr, et la cause dite). Le calcul « double relecture exigée »
+ * reste celui qui décide ; ce contrôle ne fait que prévenir.
+ */
+export function ecartsRelectureDouble({ status, valeursRegles, valeursProuve = [], relecture, niveauDe }) {
+  if (relecture || /^(Fait|wontfix)\b/.test(status ?? '')) return [];
+  const ecarts = [];
+  for (const v of [...valeursRegles, ...valeursProuve]) {
+    if (v === '—') continue;
+    for (const id of reglesCitees(v).cites) {
+      const n = niveauDe(id);
+      if (n === 'high') ecarts.push(`régime 8 : ligne \`Relecture: double\` absente alors que le ticket cite ${id}, règle de criticité haute (deux relectures indépendantes, A-90)`);
+      else if (n?.illisible) ecarts.push(`régime 8 : ligne \`Relecture: double\` absente, et la criticité de ${id} ne se lit pas (${n.illisible}) : lue comme haute`);
+    }
+  }
+  return ecarts;
+}
+
 /** Écarts de la ligne `Relecture:` d'un ticket : seule valeur `double` (deux relectures indépendantes). Jamais exigée. */
 export function ecartsRelecture(valeur) {
   return sansCommentaire(valeur) === 'double' ? [] : [`Relecture « ${valeur} » : seule valeur \`double\` ; sinon retirer la ligne`];
@@ -501,29 +527,58 @@ export function ecartsRelecture(valeur) {
  * règle, chacune bien formée, existante (`regleExiste(id)`) et du contexte du ticket ou de `ALL`.
  * `contexte` : celui de l'identifiant du ticket, `null` s'il est illisible (seul `ALL` est alors sûr).
  */
-export function ecartsRegles(valeur, { contexte, regleExiste }) {
+export function ecartsRegles(valeur, { contexte, regleExiste, nom = 'Règles' }) {
   if (valeur === '—') return [];
   const { cites, malformes } = reglesCitees(valeur);
   const ecarts = malformes.map(
-    (m) => `Règles cite « ${m} », qui n'est pas un identifiant de règle complet (\`RULE_<CTX>_<TRI>-<n>\`, \`RULE_ALL_LIC-3\`) ; rien d'autre sur la ligne`,
+    (m) => `${nom} cite « ${m} », qui n'est pas un identifiant de règle complet (\`RULE_<CTX>_<TRI>-<n>\`, \`RULE_ALL_LIC-3\`) ; rien d'autre sur la ligne`,
   );
-  if (cites.length === 0 && malformes.length === 0) ecarts.push('ligne `Règles:` vide : citer au moins une règle, ou retirer la ligne');
+  if (cites.length === 0 && malformes.length === 0) ecarts.push(`ligne \`${nom}:\` vide : citer au moins une règle, ou retirer la ligne`);
   for (const id of cites) {
     const ctx = lireIdentifiant(id).contexte;
     if (ctx !== 'ALL' && ctx !== contexte)
       ecarts.push(
         contexte
-          ? `Règles cite ${id}, du contexte ${ctx} : un ticket du contexte ${contexte} ne cite que des règles de ${contexte === 'ALL' ? 'ALL' : `${contexte} ou de ALL`}`
-          : `Règles cite ${id}, du contexte ${ctx} : le nom du ticket ne porte pas d'identifiant lisible, seules les règles de ALL sont acceptées`,
+          ? `${nom} cite ${id}, du contexte ${ctx} : un ticket du contexte ${contexte} ne cite que des règles de ${contexte === 'ALL' ? 'ALL' : `${contexte} ou de ALL`}`
+          : `${nom} cite ${id}, du contexte ${ctx} : le nom du ticket ne porte pas d'identifiant lisible, seules les règles de ALL sont acceptées`,
       );
-    else if (!regleExiste(id)) ecarts.push(`Règles cite ${id}, absente du registre (docs/metier/regles/${dossierDuContexte(ctx)}/${id}.md)`);
+    else if (!regleExiste(id)) ecarts.push(`${nom} cite ${id}, absente du registre (docs/metier/regles/${dossierDuContexte(ctx)}/${id}.md)`);
+  }
+  return ecarts;
+}
+
+/**
+ * La preuve suffisante d'un ticket prêt (K3, spec de la preuve suffisante, § 8) : chaque règle que ses lignes `Règles:` et `Prouve:`
+ * citent a une criticité et des cas attendus dans l'index commis, et `## Surfaces` nomme chacun de ces cas
+ * (`RULE_…#<cas>`), avec la preuve qui le portera.
+ * `suffisance` : `null` quand l'index n'est pas au pivot 3 (absent, ou d'un autre `schema`) : rien n'est jugé ; sinon
+ * `{ mode, regle(id) }`, `mode` valant `observe` ou `enforce` (`project.sufficiency` de l'index), `regle(id)` rendant
+ * `{ criticite, cas, close }` lus dans l'index (`criticite` : le niveau, ou `null` pour « à classer » ; `cas` : leurs
+ * identifiants ; `close` : rejetée ou obsolète), ou `null` pour une règle absente de l'index.
+ * Rend les messages, sans dire s'ils refusent : c'est `controlerTicket` qui les range selon le mode.
+ */
+export function ecartsSuffisance({ ids, surfaces, suffisance }) {
+  if (!suffisance) return [];
+  const ecarts = [];
+  const nommes = new Set((surfaces ?? []).join('\n').match(new RegExp(`${REGLE}#[a-z0-9]+(?:-[a-z0-9]+)*`, 'g')) ?? []);
+  for (const id of ids) {
+    const r = suffisance.regle(id);
+    if (r === null) {
+      ecarts.push(`${id} est absente de l'index anchorpost/anchorpost.json : régénérer l'index (la commande que nomme scripts/docs/index-generes.json), puis classer la règle par le skill criticite`);
+      continue;
+    }
+    if (r.close) continue;
+    if (!r.criticite) ecarts.push(`${id} n'a pas de criticité dans l'index (« à classer ») : la classer par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
+    if (r.cas.length === 0) ecarts.push(`${id} ne déclare aucun cas attendu dans l'index : les écrire par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
+    for (const c of r.cas)
+      if (!nommes.has(`${id}#${c}`)) ecarts.push(`\`## Surfaces\` ne nomme pas le cas ${id}#${c} : une ligne par cas attendu des règles citées, avec la preuve qui le portera, ou le ticket qui la portera`);
   }
   return ecarts;
 }
 
 /**
  * Écarts d'un défaut `Fait` : chaque test nommé par la colonne « Preuve » de `## Surfaces` existe et
- * est actif (`testExiste(fichier, titre) → 'actif' | 'désactivé' | 'absent'`). La promesse de `ANC-11` :
+ * est actif (`testExiste(fichier, titre) → 'actif' | 'désactivé' | 'absent'`). La promesse du standard, pour un défaut :
  * un défaut est résolu par des tests nommés, un test désactivé ne prouve rien (refus, pas alerte).
  */
 export function ecartsDefautFait(lignes, testExiste) {
@@ -555,6 +610,9 @@ export function controlerTicket({
   cheminsSensibles = [],
   regleExiste = () => false,
   testExiste = () => 'absent',
+  regime = 7,
+  niveauDe = () => null,
+  suffisance = null,
 }) {
   const lignes = texte.split('\n');
   const id = identifiantDuTicket(nom);
@@ -583,6 +641,27 @@ export function controlerTicket({
         erreurs.push({ ligne: r.ligne, message: 'Règles: — dit que le ticket ne réalise aucune règle : pas avec une autre ligne `Règles:` (une seule ligne)' });
     }
   }
+  // `Prouve:` (K3) : les règles que le ticket prouve sans les réaliser ; jamais une règle de `Règles:`, qui garde le sens
+  // de ce que la feature réalise (`P-34`) et seule fait descendre la criticité d'une feature.
+  const prouve = [];
+  tete(lignes).forEach((brute, i) => {
+    const m = PROUVE_EN_TETE.exec(brute.replace(/\r$/, ''));
+    if (m) prouve.push({ valeur: m[1].trim(), ligne: i + 1 });
+  });
+  const realisees = new Set(regles.flatMap((r) => (r.valeur === '—' ? [] : reglesCitees(r.valeur).cites)));
+  const contexteProuve = id ? lireIdentifiant(id).contexte : null;
+  for (const p of prouve) {
+    if (p.valeur === '—') {
+      erreurs.push({ ligne: p.ligne, message: 'Prouve: — ne dit rien : citer les règles que le ticket prouve sans les réaliser, ou retirer la ligne' });
+      continue;
+    }
+    for (const e of ecartsRegles(p.valeur, { contexte: contexteProuve, regleExiste, nom: 'Prouve' })) erreurs.push({ ligne: p.ligne, message: e });
+    for (const r of reglesCitees(p.valeur).cites.filter((x) => realisees.has(x)))
+      erreurs.push({
+        ligne: p.ligne,
+        message: `${r} est sur \`Règles:\` et sur \`Prouve:\` : une règle que le ticket réalise va sur \`Règles:\` seule ; \`Prouve:\` nomme celles qu'il prouve sans les réaliser`,
+      });
+  }
   if (typeDe(type?.valeur ?? '') === 'défaut' && /^Fait — PR #\d+/.test(status?.valeur ?? '')) {
     for (const e of ecartsDefautFait(lignes, testExiste)) erreurs.push({ ligne: type.ligne, message: `défaut Fait : ${e}` });
   }
@@ -596,19 +675,33 @@ export function controlerTicket({
   if (sujet && !/^sujet\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\s|$)/.test(sujet.valeur))
     erreurs.push({ ligne: sujet.ligne, message: `Sujet « ${sujet.valeur} » : attendu \`sujet/<nom-en-kebab>\`` });
   // Lues dans l'en-tête seul, chaque ligne : un exemple cité dans le corps du ticket n'est pas la ligne.
+  let relectureLue = false;
   tete(lignes).forEach((brute, i) => {
     const l = brute.replace(/\r$/, '');
     const sensibles = SENSIBLES.exec(l);
     if (sensibles) for (const e of ecartsSensibles(sensibles[1].trim())) erreurs.push({ ligne: i + 1, message: e });
     const relecture = RELECTURE.exec(l);
-    if (relecture) for (const e of ecartsRelecture(relecture[1].trim())) erreurs.push({ ligne: i + 1, message: e });
+    if (relecture) {
+      relectureLue = true;
+      for (const e of ecartsRelecture(relecture[1].trim())) erreurs.push({ ligne: i + 1, message: e });
+    }
   });
+  if (regime === 8)
+    for (const e of ecartsRelectureDouble({ status: status?.valeur, valeursRegles: regles.map((r) => r.valeur), valeursProuve: prouve.map((p) => p.valeur), relecture: relectureLue, niveauDe }))
+      erreurs.push({ ligne: regles[0]?.ligne ?? prouve[0]?.ligne ?? 1, message: e });
   const pret = status?.valeur === 'ready-for-agent';
+  const avertissements = [];
   if (pret && !gele) {
-    for (const e of ecartsFormatPret(texte, cheminsSensibles))
+    for (const e of ecartsFormatPret(texte, cheminsSensibles, { regime }))
       erreurs.push({ ligne: status.ligne, message: `ready-for-agent : ${e} (docs/agents/chaine-de-production.md § 3)` });
+    // K3 : en `enforce` un refus, en `observe` un avertissement, sans index au pivot 3 rien (spec de la preuve suffisante, § 8, A-22).
+    const ids = [...new Set([...regles, ...prouve].flatMap((r) => (r.valeur === '—' ? [] : reglesCitees(r.valeur).cites)))].filter(regleExiste);
+    for (const e of ecartsSuffisance({ ids, surfaces: sections(lignes).get('Surfaces'), suffisance })) {
+      const message = `ready-for-agent : preuve suffisante (${suffisance.mode}) : ${e}`;
+      (suffisance.mode === 'enforce' ? erreurs : avertissements).push({ ligne: status.ligne, message });
+    }
   }
-  return { status: status?.valeur ?? null, type: type?.valeur ?? null, pret, erreurs };
+  return { status: status?.valeur ?? null, type: type?.valeur ?? null, pret, erreurs, avertissements };
 }
 
 export const PHASES = ['1-grilling', '2-decoupage', '3-specs-en-fusion', '4-vague-<k>', '5-livraison', '6-nettoyage', 'fini'];
@@ -624,8 +717,8 @@ const phaseValide = (v) => /^(1-grilling|2-decoupage|3-specs-en-fusion|4-vague-[
  * Contrôle de la fiche d'une carte de chantier (`*.map.md` portant une ligne `Sujet:`). Une carte
  * sans ligne `Sujet:` n'est pas une carte de chantier : ignorée (`carte: false`). Une carte peut couvrir
  * plusieurs sujets (`Sujet: sujet/a, sujet/b`) ; un ticket n'en nomme qu'un.
- * La fiche nomme `Responsable:` (une personne, jamais un identifiant de session) et `Conducteur:` (la
- * session qui mène le chantier) ; `Architecte:` (la session du programme) est facultative.
+ * La fiche nomme `Responsable:` (une personne, jamais un identifiant de session) et `Conducteur:` (le
+ * rôle qui mène le chantier, par son libellé) ; `Architecte:` (l'architecte du programme, par son libellé) est facultative.
  * `ficheGelee` : carte d'avant ces deux lignes, gelée dans la clé `fiches` de la dette ; pour elle
  * l'ancienne règle vaut seule, `Architecte:` non vide, et ses dépassements ne sont pas jugés.
  * `plafonds` : ceux du contrat (`lirePlafonds`) ; null, aucun plafond contrôlé.
@@ -660,7 +753,7 @@ export function controlerCarte({ nom, texte, ficheGelee = false, plafonds = null
       erreurs.push({ ligne: responsable.ligne, message: `carte ${nom} : \`Responsable:\` « ${responsable.valeur} » : un identifiant de session ; attendu une personne` });
     const conducteur = chercher(lignes, CONDUCTEUR);
     if (!conducteur || conducteur.valeur === '')
-      erreurs.push({ ligne: conducteur?.ligne ?? 1, message: `carte ${nom} : \`Conducteur:\` absent ou vide (la session qui mène le chantier)` });
+      erreurs.push({ ligne: conducteur?.ligne ?? 1, message: `carte ${nom} : \`Conducteur:\` absent ou vide (le rôle qui mène le chantier, par son libellé)` });
   }
   const m = phase && /^(?:4-vague-([1-9]\d*)|5-livraison|6-nettoyage|fini)/.exec(phase.valeur);
   if (m && !corps.has('Coût')) erreurs.push({ ligne: phase.ligne, message: `carte ${nom} : section \`## Coût\` absente (obligatoire dès 4-vague-1)` });

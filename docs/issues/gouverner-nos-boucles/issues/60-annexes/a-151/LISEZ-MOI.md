@@ -18,9 +18,9 @@ TRANCHE=i/4 python3 mutations-a151.py <copie i>/scripts/chaine   # i = 0 … 3, 
 
 Vu : 330 rouges sur 331 (83, 82, 83, 82 par tranche), aucun « ancien » introuvable ou en double. La seule verte est N18 (« un en-tête hors liste efface aussi la lecture de l'index »). Le rapport de `../contre-relecture-d5fdcea/` la dit équivalente pour le verdict : la cause « en-tête illisible » est toujours là quand l'effacement a lieu, et seules des lignes de cause de la même règle tombent.
 
-## `tiers.mjs` : la forme nouvelle et ses voisines
+## `tiers.mjs` (retiré de `main` le 2026-11-29 (`A-277`), dans l'historique au gel `84b61f8`) : la forme nouvelle et ses voisines
 
-C'est `../a-143/essais/presque-plie.mjs`, où un pli sur deux devient la troisième forme : `clé:`, puis le flux entier sur la ligne suivante. Ce pli est écrit à l'exact (retrait R+2) sept fois sur dix. Les autres fois, on tire une voisine :
+C'est `../a-143/essais/presque-plie.mjs` (retiré de `main` le 2026-11-29 (`A-277`), dans l'historique au gel `84b61f8`), où un pli sur deux devient la troisième forme : `clé:`, puis le flux entier sur la ligne suivante. Ce pli est écrit à l'exact (retrait R+2) sept fois sur dix. Les autres fois, on tire une voisine :
 
 - un autre retrait : R+0, R+1, R+3, R+4 ou R+6 ;
 - un commentaire ou des espaces après la clé ;

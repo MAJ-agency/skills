@@ -1,12 +1,13 @@
 // Le dépôt contre lui-même : tout skill est déclaré dans le plugin, tout skill déclaré existe,
 // son nom est celui de son dossier, et aucun SKILL.md ne dépasse le budget de 200 lignes
-// que le socle impose aux projets (`budget-contexte.mjs`), et un skill marqué `disable-model-invocation` ne se charge que par sa commande en tête d'un prompt de lancement.
+// que le socle impose aux projets (`budget-contexte.mjs`), et un skill marqué `disable-model-invocation` ne se charge jamais par une commande en tête d'un prompt de lancement : le prompt s'ouvre par une phrase et la session lit le skill dans son fichier du marketplace.
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
+import { nomsDeProjets } from "./noms-de-projets.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const LIMITE = 200;
@@ -312,9 +313,10 @@ test("aucun script du plugin ne saute un hook git", () => {
   assert.deepEqual(fautes, [], `un script saute un hook git : ${fautes.join(", ")}`);
 });
 
-// Un skill marqué `disable-model-invocation: true` ne se charge que par sa commande en tête du
-// message (documentation de Claude Code, page des skills) : tout bloc de prompt de lancement qui
-// nomme un tel skill commence par sa commande, et aucun SKILL.md ne demande au modèle de l'invoquer.
+// Un skill marqué `disable-model-invocation: true` ne se charge pas par l'outil Skill, et `create_session`
+// refuse tout prompt qui commence par « / » ou par une balise <system-reminder> (cas vécu le 2026-11-23) :
+// aucun prompt de lancement ne s'ouvre par une commande, il dit le rôle en mots et fait lire le fichier du skill,
+// et aucun SKILL.md ne demande au modèle d'invoquer un skill marqué.
 const LANCEMENT = "skills/chaine/architecte/references/lancement.md";
 const marque = (texte) => {
   const entete = texte.match(/^---\r?\n([\s\S]*?)\r?\n---/);
@@ -322,11 +324,10 @@ const marque = (texte) => {
 };
 const blocsTexte = (texte) => [...texte.matchAll(/^```text\r?\n([\s\S]*?)^```/gm)].map((m) => m[1]);
 const cmdSkill = (n) => `/maj-skills:${n}(?![\\w-])`;
-// Les skills marqués nommés dans le bloc dont la commande n'ouvre pas la première ligne.
-const horsTete = (bloc, noms) => {
-  const premiere = lignes(bloc)[0] ?? "";
-  return noms.filter((n) => new RegExp(cmdSkill(n)).test(bloc) && !new RegExp(`^${cmdSkill(n)}`).test(premiere));
-};
+// Un bloc de prompt qui s'ouvre par « / » ou par une balise <system-reminder> (refusé par create_session).
+const ouvreParUneCommande = (bloc) => /^\s*(\/|<system-reminder)/.test(bloc);
+// Les skills marqués dont le bloc donne la commande : le prompt dit de lire leur fichier, pas de les lancer.
+const nommeUneCommande = (bloc, noms) => noms.filter((n) => new RegExp(cmdSkill(n)).test(bloc));
 const skillsMarques = () => skillsDuDepot.filter((s) => marque(lire(s))).map((s) => s.split("/").pop());
 
 test("lecteurs des prompts de lancement : entrées piégées", () => {
@@ -335,20 +336,34 @@ test("lecteurs des prompts de lancement : entrées piégées", () => {
   assert.equal(marque("---\nname: x\ndisable-model-invocation: false\n---\n"), false);
   assert.equal(marque("---\nname: x\n---\ndisable-model-invocation: true\n"), false, "hors de l'en-tête");
   assert.deepEqual(blocsTexte("a\n```text\nl1\nl2\n```\n```bash\nx\n```\n"), ["l1\nl2\n"]);
-  assert.deepEqual(horsTete("/maj-skills:chantier nom\nlis /maj-skills:chantier\n", ["chantier"]), []);
-  assert.deepEqual(horsTete("Conducteur\nlis et suis /maj-skills:chantier\n", ["chantier"]), ["chantier"]);
-  assert.deepEqual(horsTete("/maj-skills:chantiers x\n", ["chantier"]), [], "nom voisin non nommé");
-  assert.deepEqual(horsTete("/maj-skills:chantierx\n/maj-skills:chantier\n", ["chantier"]), ["chantier"], "variante voisine en tête");
-  assert.deepEqual(horsTete("Session\nlis et suis /maj-skills:revue-de-ticket\n", ["chantier"]), []);
+  assert.equal(ouvreParUneCommande("/maj-skills:chantier nom\nlis\n"), true);
+  assert.equal(ouvreParUneCommande("  /maj-skills:chantier nom\n"), true, "blancs de tête");
+  assert.equal(ouvreParUneCommande("<system-reminder>x</system-reminder>\nTu es\n"), true);
+  assert.equal(ouvreParUneCommande("Tu es le conducteur\nlis /maj-skills:chantier\n"), false);
+  assert.deepEqual(nommeUneCommande("Conducteur\nlis et suis /maj-skills:chantier\n", ["chantier"]), ["chantier"]);
+  assert.deepEqual(nommeUneCommande("/maj-skills:chantiers x\n", ["chantier"]), [], "nom voisin non nommé");
+  assert.deepEqual(nommeUneCommande("Session\nlis et suis /maj-skills:revue-de-ticket\n", ["chantier"]), []);
 });
 
-test("chaque prompt de lancement qui nomme un skill marqué commence par sa commande", () => {
+test("aucun prompt de lancement ne commence par « / » ni ne donne la commande d'un skill marqué : il dit le rôle en mots et fait lire le fichier du skill", () => {
   const noms = skillsMarques();
   assert.ok(noms.includes("chantier") && noms.includes("fusionner"), "chantier et fusionner sont marqués");
-  const blocs = blocsTexte(readFileSync(join(RACINE, LANCEMENT), "utf8"));
-  assert.ok(blocs.length >= 3, `${LANCEMENT} : au moins trois blocs de prompt`);
-  const fautes = blocs.flatMap((b, i) => horsTete(b, noms).map((n) => `bloc ${i + 1} : /maj-skills:${n} hors de la première ligne`));
-  assert.deepEqual(fautes, [], `${LANCEMENT} : ${fautes.join(" ; ")}`);
+  const chaine = readFileSync(join(RACINE, "skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md"), "utf8");
+  const gabaritFille = blocsTexte(chaine.slice(chaine.indexOf("## 5. Session fille")))[0];
+  assert.ok(gabaritFille, "le § 5 porte le gabarit d'une fille, premier bloc text");
+  const blocs = [
+    ...blocsTexte(readFileSync(join(RACINE, LANCEMENT), "utf8")).map((b, i) => [`${LANCEMENT} bloc ${i + 1}`, b]),
+    ...blocsTexte(readFileSync(join(RACINE, "skills/chaine/relecteur/references/prompt-session.md"), "utf8")).map((b, i) => [`prompt-session.md bloc ${i + 1}`, b]),
+    ["gabarit d'une fille", gabaritFille],
+  ];
+  assert.ok(blocs.length >= 6, "au moins les quatre prompts, le ticket hors chantier et la fille");
+  const fautes = blocs.flatMap(([nom, b]) => [
+    ...(ouvreParUneCommande(b) ? [`${nom} : commence par « / » ou une balise`] : []),
+    ...nommeUneCommande(b, noms).map((n) => `${nom} : /maj-skills:${n} (lire le fichier du skill)`),
+  ]);
+  assert.deepEqual(fautes, [], fautes.join(" ; "));
+  const lancement = readFileSync(join(RACINE, LANCEMENT), "utf8");
+  assert.ok(lancement.includes("2026-11-23") && lancement.includes("can't open with"), "lancement.md cite le cas vécu et l'erreur exacte");
 });
 
 test("aucun SKILL.md ne demande la commande d'un skill marqué, que le modèle ne peut pas invoquer", () => {
@@ -610,6 +625,8 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
     "L'ordre est le dernier commentaire `à-fusionner au sommet <sha>` qui suit ton dernier renvoi",
     "Trois de tes renvois ou plus sur la PR : elle est au plafond, tu ne la fusionnes pas",
     "Si P n'est pas le `head.sha` que tu viens de lire",
+    "l'ordre est mal formé : tu renvoies avec le commentaire `à-fusionner retiré par le capitaine : ordre mal formé : le commentaire d'ordre doit être la seule ligne « à-fusionner au sommet <sha> », sha complet (pied de page automatique toléré), sans autre texte ; écrire tout compte rendu dans un commentaire séparé, puis reposer l'ordre et le label`, label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois.",
+    "Un renvoi « ordre mal formé » (son corps commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : `) ne compte pas parmi ces trois ; cinq de ces renvois ou plus sur la PR : tu ne la fusionnes pas, tu la signales au produit une seule fois dans ton compte rendu et tu n'y touches plus.",
     "`author_association` est `OWNER`, `MEMBER` ou `COLLABORATOR` et dont `updated_at` est égal à `created_at`",
     "`get_check_runs`, toutes pages lues",
     "seuls comptent les statuts de la liste `statuses` : une liste vide n'est pas un contrôle en cours",
@@ -642,6 +659,7 @@ const FORME_ORDRE = "`à-fusionner au sommet <sha>`";
 const formesDuCapitaine = (procedure) => ({
   ordre: procedure.match(/`(à-fusionner au sommet) <sha>`/)?.[1],
   renvoi: procedure.match(/commence exactement par `(à-fusionner retiré par le capitaine : )`/)?.[1],
+  malForme: procedure.match(/commence exactement par `(à-fusionner retiré par le capitaine : ordre mal formé : )`/)?.[1],
   longueur: Number(procedure.match(/le sha complet \((\d+) caractères hexadécimaux/)?.[1]),
   associations: procedure.match(/`author_association` est ((?:`[A-Z_]+`(?:, | ou )?)+)/)?.[1].match(/[A-Z_]+/g) ?? [],
   pied: procedure.match(/suivie du pied de page [^:]*: une ligne vide, `---`, puis `([^`]+)`, rien d'autre/)?.[1],
@@ -651,6 +669,7 @@ const formesLues = () => {
   const formes = formesDuCapitaine(PROCEDURE_SANS_CHAINE());
   assert.equal(formes.ordre, "à-fusionner au sommet", "lancement.md : la forme `à-fusionner au sommet <sha>` est introuvable dans la procédure");
   assert.ok(formes.renvoi, "lancement.md : la forme des renvois (« commence exactement par `à-fusionner retiré par le capitaine : ` ») est introuvable");
+  assert.ok(formes.malForme, "lancement.md : le début du renvoi « ordre mal formé » (« commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : ` ») est introuvable");
   assert.ok(formes.longueur > 0, "lancement.md : la longueur du sha complet est introuvable dans la procédure");
   assert.ok(formes.associations.length > 0, "lancement.md : les `author_association` admises sont introuvables dans la procédure");
   assert.ok(formes.pied, "lancement.md : la forme (b) de l'ordre, la ligne suivie du pied de page des sessions cloud, est introuvable dans la procédure");
@@ -662,11 +681,13 @@ const formesLues = () => {
 // L'ordre, forme (a) ou (b) : la ligne seule, ou la ligne et le pied de page lu dans la procédure, sans autre variante
 // que les fins de ligne `\r\n` du pied, si la procédure les admet.
 const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const lireFil = ({ ordre, renvoi, longueur, associations, pied, crlf }, fil) => {
+const lireFil = ({ ordre, renvoi, malForme, longueur, associations, pied, crlf }, fil) => {
   const fin = crlf ? "\\r?\\n" : "\\n";
   const motif = new RegExp(`^${ordre} ([0-9a-f]{${longueur}})(?:${fin}${fin}---${fin}${echapper(pied ?? "")})?$`);
   let sha = null;
   let renvois = 0;
+  let renvoisMalFormes = 0;
+  let ordreMalForme = false;
   let renvoiEdite = false;
   for (const c of fil) {
     if (!associations.includes(c.author_association)) continue;
@@ -675,18 +696,29 @@ const lireFil = ({ ordre, renvoi, longueur, associations, pied, crlf }, fil) => 
       if (t.startsWith(renvoi)) renvoiEdite = true;
       continue;
     }
-    if (t.startsWith(renvoi)) {
+    if (t.startsWith(malForme)) {
+      renvoisMalFormes += 1;
+      sha = null;
+      ordreMalForme = false;
+    } else if (t.startsWith(renvoi)) {
       renvois += 1;
       sha = null;
-    } else sha = t.match(motif)?.[1] ?? sha;
+      ordreMalForme = false;
+    } else if (t.includes(`${ordre} `)) {
+      // le dernier commentaire qui contient la chaîne décide : un ordre exact, ou un ordre mal formé
+      sha = t.match(motif)?.[1] ?? null;
+      ordreMalForme = sha === null;
+    }
   }
-  return { sha, renvois, renvoiEdite };
+  return { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite };
 };
 // Ticket 20 : une tête qui n'est pas l'ordre est renvoyée, sans exception (le banc du bloc de texte, en fin de fichier, le tient).
 const decider = (formes, fil, tete) => {
-  const { sha, renvois, renvoiEdite } = lireFil(formes, fil);
+  const { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite } = lireFil(formes, fil);
   if (renvoiEdite) return "renvoi-edite";
   if (renvois >= 3) return "plafond";
+  if (renvoisMalFormes >= 5) return "mal-forme-au-produit";
+  if (ordreMalForme) return "ordre-mal-forme";
   if (sha === null) return "sommet-bouge";
   if (sha === tete) return "fusion";
   return "sommet-bouge";
@@ -723,13 +755,14 @@ test("le commentaire au sommet : le dernier de la forme fait foi, sha complet, d
     `> à-fusionner au sommet ${A}`,
     `\`à-fusionner au sommet ${A}\``,
     `à-fusionner au sommet \`${A}\``,
-    `à-fusionner  au sommet ${A}`,
-    `À-fusionner au sommet ${A}`,
-    `a-fusionner au sommet ${A}`,
     `à-fusionner au sommet ${A}\nsuite`,
     `à-fusionner au sommet ${A}0`,
   ])
-    assert.equal(decider(formes, [dit(voisin)], A), "sommet-bouge", `forme voisine prise pour un ordre : ${JSON.stringify(voisin)}`);
+    assert.equal(decider(formes, [dit(voisin)], A), "ordre-mal-forme", `forme voisine qui contient la chaîne : ordre mal formé, jamais un ordre : ${JSON.stringify(voisin)}`);
+  for (const voisin of [`à-fusionner  au sommet ${A}`, `À-fusionner au sommet ${A}`, `a-fusionner au sommet ${A}`])
+    assert.equal(decider(formes, [dit(voisin)], A), "sommet-bouge", `forme voisine sans la chaîne : aucun ordre : ${JSON.stringify(voisin)}`);
+  assert.equal(decider(formes, [ordre(A), dit(`à-fusionner au sommet ${A}\nsuite`)], A), "ordre-mal-forme", "un ordre exact puis un ordre mal formé : le dernier décide");
+  assert.equal(decider(formes, [dit(`à-fusionner au sommet ${A}\nsuite`), ordre(A)], A), "fusion", "un ordre mal formé puis un ordre exact : le dernier décide");
 });
 
 test("le plafond : les renvois du capitaine se comptent dans le fil, un renvoi délie l'ordre qui le précède", () => {
@@ -749,7 +782,20 @@ test("le plafond : les renvois du capitaine se comptent dans le fil, un renvoi d
     "fusion",
     "une forme voisine de renvoi ne compte pas",
   );
+  const malForme = renvoi("ordre mal formé : le commentaire d'ordre doit être la seule ligne");
+  const mal175 = dit(`à-fusionner au sommet ${A}\n\nrelu : compte rendu`);
+  assert.equal(decider(formes, [renvoi("a"), renvoi("b"), malForme, malForme, ordre(A)], A), "fusion", "deux renvois comptés seulement : sous le plafond");
+  assert.equal(decider(formes, [malForme, malForme, malForme, malForme, malForme, ordre(A)], A), "mal-forme-au-produit", "cinq renvois « ordre mal formé » : au produit");
+  assert.equal(decider(formes, [malForme, malForme, malForme, malForme, ordre(A)], A), "fusion", "quatre renvois « ordre mal formé » : hors du plafond");
+  assert.equal(decider(formes, [ordre(A), malForme], A), "sommet-bouge", "un renvoi « ordre mal formé » délie l'ordre qui le précède");
+  assert.equal(decider(formes, [renvoi("conflit"), mal175, malForme, mal175, malForme, ordre(A)], A), "fusion", "la suite de la #175 rejouée : fusion, et non plafond");
   assert.equal(lireFil(formes, [ordre(A), ordre(B)]).renvois, 0, "l'ordre réécrit par le capitaine après une mise à jour n'est pas un renvoi");
+});
+
+test("le cas de la #175 : un ordre suivi d'un paragraphe est un ordre mal formé, renvoyé hors du plafond", () => {
+  const formes = formesLues();
+  const pied = "\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_";
+  assert.equal(decider(formes, [dit(`à-fusionner au sommet ${A}\n\nCompte rendu : tout est livré.${pied}`)], A), "ordre-mal-forme");
 });
 
 test("le capitaine d'un dépôt sans la chaîne n'a ni `gh` ni timeline, et le commentaire au sommet n'est le geste que du dépôt sans la chaîne", () => {
@@ -770,6 +816,10 @@ test("le capitaine d'un dépôt sans la chaîne n'a ni `gh` ni timeline, et le c
   const commentaire = ticket.indexOf(FORME_ORDRE);
   const label = ticket.indexOf("puis poser `à-fusionner`", commentaire);
   assert.ok(commentaire >= 0 && label > commentaire, "lancement.md : le prompt d'une session de ticket ne fait pas écrire le commentaire au sommet, puis poser le label");
+  assert.ok(
+    ticket.includes("Le commentaire d'ordre ne porte que la ligne d'ordre (le pied de page automatique d'une session cloud est toléré) ; tout compte rendu va dans un commentaire séparé, écrit avant l'ordre."),
+    "lancement.md : le prompt d'une session de ticket ne dit pas que l'ordre ne porte que sa ligne, le compte rendu allant dans un commentaire séparé, écrit avant",
+  );
   assert.ok(ticket.includes("puis poser `à-fusionner` ; avec `Label: contre-revue`, ni l'un ni l'autre."), "lancement.md : le prompt d'une session de ticket ne dit plus qu'avec `Label: contre-revue` la session ne pose ni le commentaire ni le label");
 });
 
@@ -812,11 +862,11 @@ test("le pied de page des sessions cloud : l'ordre qui le porte vaut, un pied al
     `> ${L}${PIED}`,
     `${L}\nà-fusionner au sommet ${B}${PIED}`,
     `relu, puis :\n${L}${PIED}`,
-    `${A.slice(0, 7)}${PIED}`,
     `à-fusionner au sommet ${A.slice(0, 7)}${PIED}`,
-    PIED.trim(),
   ])
-    assert.equal(decider(formes, [dit(altere)], A), "sommet-bouge", `pied de page altéré pris pour un ordre : ${JSON.stringify(altere)}`);
+    assert.equal(decider(formes, [dit(altere)], A), "ordre-mal-forme", `pied de page altéré : ordre mal formé, jamais un ordre : ${JSON.stringify(altere)}`);
+  for (const sansChaine of [`${A.slice(0, 7)}${PIED}`, PIED.trim()])
+    assert.equal(decider(formes, [dit(sansChaine)], A), "sommet-bouge", `ni la chaîne ni un ordre : ${JSON.stringify(sansChaine)}`);
   const renvoi = (motif) => dit(`${formes.renvoi}${motif}${PIED}`);
   assert.equal(decider(formes, [dit(`${L}${PIED}`), renvoi("conflit")], A), "sommet-bouge", "un renvoi qui porte le pied de page délie l'ordre");
   assert.equal(decider(formes, [renvoi("a"), renvoi("b"), renvoi("c"), dit(`${L}${PIED}`)], A), "plafond", "trois renvois qui portent le pied de page : au produit");
@@ -867,11 +917,13 @@ test("le skill de criticité : sa description (au plus 1 024 caractères, sans �
     "Fixe la criticité d'une règle métier, à utiliser à toute création d'un fichier de règle et à tout changement de son énoncé, avant tout code, quelle que soit la session, et pour classer une règle « à classer ». Un sous-agent en contexte vierge, dont le message est fabriqué par le script du skill à partir du seul identifiant de la règle (l'énoncé, les specs qui la portent, les définitions du standard, rien d'autre), rend le niveau et sa raison, les cas attendus et une réponse ou une question pour chacune des dix familles ; jamais « basse » sans raison écrite, le niveau supérieur dans le doute, `by` vaut `agent`, un agent ne baisse jamais un niveau. La session écrit le niveau rendu ou un plus haut dans le fichier de la règle, et la commande jouée et chaque sortie brute dans la section « Criticité » de sa PR. Sans index Anchorpost au pivot 3, le skill le dit et s'arrête.",
     "« le skill ne rend jamais « basse » sans une raison écrite dans la règle ; dans le doute, il rend le niveau supérieur » ; « l'index dit qui a fixé chaque criticité, un agent ou une personne ».",
     "Une règle est **classée** quand `criticality`, `cases` et `notApplicableFamilies` sont écrits dans son fichier, et la commande jouée et chaque sortie brute dans la section `## Criticité` de la PR.",
-    "- **À toute création d'un fichier de règle, et à tout changement de son énoncé, avant tout code**, quelle que soit la session. D'ordinaire, la session qui écrit la spec qui porte la règle écrit son fichier, `candidate`, à l'étape de la spec, après le grilling : l'architecte d'un programme, le conducteur au cadrage d'un chantier, ou toute session qui publie une règle (skill `tickets`). Une règle naît aussi en recette, ou dans une session qui code et la découvre : cette session lance le skill de même, avant de coder ce que la règle exige. Une session qui code ne relance pas le skill sur une règle dont elle ne change pas l'énoncé. - **Sur une règle « à classer »** (aucune criticité) : de même, par la session qui reprend la règle ; et à la repose du projet au pivot 3, sur chaque règle sans criticité. - **Sur une règle déjà classée** : étape 5. - **Le sous-agent est lancé par la session elle-même** : un sous-agent ne lance pas de sous-agent. Une session qui fait rédiger la règle par un sous-agent lance ce skill une fois le fichier écrit. - **Une règle que la session écrit et ne classe pas est un écart**, dès que l'index est au pivot 3 : la revue de ticket le relève (critère `D8`), bloquant.",
+    "- **À toute création d'un fichier de règle, et à tout changement de son énoncé, avant tout code**, quelle que soit la session. D'ordinaire, la session qui écrit la spec qui porte la règle écrit son fichier, `candidate`, à l'étape de la spec, après le grilling : l'architecte d'un programme, le conducteur au cadrage d'un chantier, ou toute session qui publie une règle (skill `tickets`). Une règle naît aussi en recette, ou dans une session qui code et la découvre : cette session lance le skill de même, avant de coder ce que la règle exige. Une session qui code ne relance pas le skill sur une règle dont elle ne change pas l'énoncé. - **Sur une règle « à classer »** (aucune criticité) : de même, par la session qui reprend la règle ; et à la repose du projet au pivot 3, sur chaque règle sans criticité. - **Sur une règle déjà classée** : étape 5. - **Le sous-agent est lancé par la session elle-même** : un sous-agent ne lance pas de sous-agent. Une session qui fait rédiger la règle par un sous-agent lance ce skill une fois le fichier écrit. - **Une règle que la session écrit et ne classe pas est un écart**, dès que l'index est au pivot 3 : la relecture de la PR le relève (axe « Règles métier », critère `D8`), bloquant ; en régime 7, la revue de ticket.",
     "Le schéma strict des règles ne porte `criticality` sous la forme `{ level, by, reason }`, `cases` et `notApplicableFamilies` qu'au pivot 3 (CLI Anchorpost 2.0.0). La forme nue (`criticality: high`) est celle d'avant, qu'on n'écrit plus. La session lit le champ `schema` de l'index commis, depuis la racine du projet : ```bash node -e 'const f=require(\"fs\"),p=\"anchorpost/anchorpost.json\";console.log(f.existsSync(p)?JSON.parse(f.readFileSync(p,\"utf8\")).schema:\"absent\")' ``` **Seul l'index compte.** S'il ne rend pas `3`, le skill le dit en une phrase (« l'index du projet n'est pas au pivot 3 : la règle reste « à classer » ») et s'arrête : aucun sous-agent, rien dans la PR, rien dans le fichier. La règle s'écrit quand même `candidate`, à l'étape de la spec ; son classement viendra à la repose du projet au pivot 3, qui lance ce skill sur chaque règle sans criticité.",
-    "Les mots du produit : le sous-agent « ne connaît que l'énoncé de la règle, sa spec et les définitions ». Son message est fabriqué par le script du skill, à partir du seul identifiant de la règle, jamais à la main : ```bash mkdir -p <scratchpad>/criticite node <dossier du skill>/scripts/contexte-regle.mjs <RULE_…> > <scratchpad>/criticite/<RULE_…>.md ``` La commande exacte, jouée depuis la racine du projet, sans variable d'environnement devant ; c'est elle que la section `## Criticité` recopie. `<dossier du skill>` est le dossier de base que l'outil Skill donne au chargement (à défaut, `~/.claude/plugins/marketplaces/maj/skills/chaine/criticite`). Le script se lance une fois que la ligne `Règles:` de la spec, ou d'un de ses tickets, nomme la règle. Il choisit l'entrée, pas la session : - **le fichier de la règle** : `docs/metier/regles/<ctx>/<RULE_…>.md` ; introuvable, il refuse et dit le chemin cherché ; - **l'énoncé** : son `title`, lu sur sa seule ligne, et le texte qui suit l'en-tête, l'en-tête YAML retiré (ni `validation`, ni `decisions`, ni `sources`, ni une criticité déjà écrite) et les commentaires HTML retirés ; un titre plié ou illisible, ou un en-tête qui ne se lit pas, est refusé ; - **les specs qui la portent** : toute `*.spec.md` sous `docs/` dont la ligne `Règles:` nomme la règle, ou dont un ticket la nomme dans sa ligne `Règles:` ou `Prouve:` ; chaque spec copiée au mot près, ses commentaires (HTML, ou ligne `[//]: # (…)`) retirés, même si elle porte un niveau ; une spec dont le nom ne porte pas d'identifiant lisible est ignorée et nommée ; aucune : « aucune spec ne déclare cette règle », un signal à vérifier avant de lancer le sous-agent (la ligne `Règles:` est-elle écrite ?) ; aucun lien symbolique n'est suivi, une spec qui en est un est ignorée et nommée, une règle qui en est un est refusée ; La session passe la sortie du script telle quelle, sans rien y ajouter ni rien y réécrire. Elle n'ajoute **jamais** rien : ni le niveau d'une feature lu au manifeste ou à l'index, ni l'intention de l'auteur, ni l'historique de la session, ni la description de la PR, ni le niveau ou les cas déjà écrits dans l'en-tête de la règle, ni le code, ni les tests. Un refus du script se corrige dans le fichier de la règle, puis le script se rejoue. Un contexte de plus de 300 000 caractères est refusé, avec la taille de la règle et de chaque spec : la session s'arrête, le dit, et ne tronque rien à la main. Un refus que la session ne peut pas corriger dans le fichier de la règle (projet hors convention) : elle s'arrête et le dit ; elle ne fabrique jamais l'entrée à la main.",
-    "Outil **Agent**, un sous-agent neuf par règle. Son prompt est la sortie du script, entière, et rien d'autre. Le prompt lui dit de n'utiliser aucun outil : tout ce qu'il lui faut est dans son message.",
-    "1. **Lire.** La sortie est un seul bloc YAML au format du prompt, puis la partie « Questions : », une question par ligne. Hors format, ou `low` sans `reason`, ou une famille sans cas, sans « sans objet » et sans question, ou `by` autre que `agent` : un second sous-agent neuf, une fois. Encore hors format : la session retient le plus haut niveau apparu parmi les sorties qui le donnent validement (un `low` sans `reason` ne compte pas), et `high` à défaut, avec `by: agent` et une raison qui dit « deux sorties hors format » ; cette raison ne vaut jamais pour un `low`. Elle reprend leurs cas lisibles. Après un lancement, la règle ne reste jamais « à classer ». **Jamais « basse » sans une raison écrite.** 2. **Tracer.** La section `## Criticité` du corps de la PR porte, pour chaque règle, la commande jouée, puis chaque sortie brute de sous-agent, dans l'ordre, puis ce que la session écrit et pourquoi. Toute PR qui écrit ou change `criticality`, `cases` ou `notApplicableFamilies` dans un fichier de règle, ou qui retire une règle d'une ligne `Règles:`, porte cette section, avec la sortie du sous-agent ou la raison écrite du geste. Une règle relancée garde le plus haut des niveaux rendus. Si la section ferait passer le corps de la PR au-delà de 65 536 caractères, les sorties brutes vont en commentaires de la PR, un par règle, et la section garde, par règle, la commande, le niveau retenu et le lien du commentaire. 3. **Retenir ou corriger.** La session relit chaque cas et chaque famille contre l'énoncé. Elle écrit le niveau rendu, ou un niveau plus haut ; jamais plus bas : **un agent peut monter un niveau, jamais le baisser** ; baisser est le geste d'une personne, par une PR. Elle peut ajouter un cas, ou corriger la forme d'un titre. Elle ne retire un cas rendu, ne change son `kind` ni son `scope`, ne change le sens de son titre, et n'ajoute un « sans objet » que le sous-agent n'a pas rendu, qu'avec la raison écrite dans la section `## Criticité`, que le relecteur lit. Les questions du sous-agent vont dans la PR, ou à qui tranche la règle. Une famille que le sous-agent laisse en question reste sans réponse dans le fichier : la section `## Criticité` la liste avec sa question, pour qui tranche la règle (la MOA pour une situation métier, l'architecte ou le conducteur pour une situation technique). Le skill se relance sur la règle quand la réponse est écrite dans l'énoncé ou dans la spec. Pour chaque question que le sous-agent pose sur une famille, la session écrit une entrée dans `docs/questions-ouvertes.md` au format de ce fichier (`### <la question>`, `- Ouverte le : <date>`, `- Source : skill criticite, famille <famille>`, `- Bloque : <RULE_…>`), en plus de la section `## Criticité` ; Anchorpost marque alors la règle « a une question ouverte ». Projet sans ce registre : la session s'arrête et le dit. Le gate Anchorpost signale une famille sans réponse ; en `enforce`, il la refuse, sauf quand une question ouverte bloque la règle : la règle reste alors « partielle » jusqu'à la réponse. 4. **La feature.** Une règle déclarée par une feature (`Règles:` de sa spec ou d'un de ses tickets) reçoit la criticité fixée sur cette feature (`featureCriticality` du manifeste), et prend la plus haute des deux. Une règle basse ne peut donc pas vivre dans une feature moyenne : quand la session voit une règle proposée sous le niveau d'une feature qui la déclare, elle l'écrit dans la section (« la règle prendra le niveau de la feature »). Retirer une règle d'une ligne `Règles:` pour baisser sa criticité est le geste d'une personne : le skill le constate et le signale dans la section, il ne le fait pas. 5. **Écrire** dans l'en-tête du fichier de la règle (formes de la spec du standard, `SPEC_ALL_ANC-5` d'Anchorpost) ; `by` vaut toujours `agent` : ```yaml criticality: level: medium # low | medium | high by: agent reason: \"Une erreur fausse ce que la MOA lit sur la page d'une règle.\" cases: - id: nominal title: Un membre invité par lien magique rejoint l'espace kind: nominal # nominal | edge | invalid | refusal scope: business # business | technical - id: lien-expire title: Un lien expiré est refusé kind: refusal scope: business family: time # facultatif : l'une des dix familles notApplicableFamilies: - { family: volume, reason: \"Un espace n'a qu'une poignée d'invitations en cours.\" } ``` Puis la commande d'index du projet, celle que nomme `scripts/docs/index-generes.json`, et le gate Anchorpost du projet.",
+    "Les mots du produit : le sous-agent « ne connaît que l'énoncé de la règle, sa spec et les définitions ». Son message est fabriqué par le script du skill, à partir du seul identifiant de la règle, jamais à la main : ```bash mkdir -p <scratchpad>/criticite node <dossier du skill>/scripts/contexte-regle.mjs <RULE_…> > <scratchpad>/criticite/<RULE_…>.md ``` La commande exacte, jouée depuis la racine du projet, sans variable d'environnement devant ; c'est elle que la section `## Criticité` recopie. `<dossier du skill>` est le dossier de base que l'outil Skill donne au chargement (à défaut, `~/.claude/plugins/marketplaces/maj/skills/chaine/criticite`). Le script se lance une fois que la ligne `Règles:` de la spec, ou d'un de ses tickets, nomme la règle. Il choisit l'entrée, pas la session : - **le fichier de la règle** : `docs/metier/regles/<ctx>/<RULE_…>.md` ; introuvable, il refuse et dit le chemin cherché ; - **l'énoncé** : son `title`, lu sur sa seule ligne, et le texte qui suit l'en-tête, l'en-tête YAML retiré (ni `validation`, ni `decisions`, ni `sources`, ni une criticité déjà écrite) et les commentaires HTML retirés ; un titre plié ou illisible, ou un en-tête qui ne se lit pas, est refusé ; - **les specs qui la portent** : toute `*.spec.md` sous `docs/` dont la ligne `Règles:` nomme la règle, ou dont un ticket la nomme dans sa ligne `Règles:` ou `Prouve:` ; chaque spec copiée au mot près, ses commentaires (HTML, ou ligne `[//]: # (…)`) retirés, même si elle porte un niveau ; quand le message entier passerait 300 000 caractères, chaque spec n'y entre que par son en-tête et les sections qui citent la règle (titre de niveau 1 ou 2, hors clôture de code), et le message nomme les sections retenues ; une spec dont le nom ne porte pas d'identifiant lisible est ignorée et nommée ; aucune : « aucune spec ne déclare cette règle », un signal à vérifier avant de lancer le sous-agent (la ligne `Règles:` est-elle écrite ?) ; aucun lien symbolique n'est suivi, une spec qui en est un est ignorée et nommée, une règle qui en est un est refusée ; La session passe la sortie du script telle quelle, sans rien y ajouter ni rien y réécrire. Elle n'ajoute **jamais** rien : ni le niveau d'une feature lu au manifeste ou à l'index, ni l'intention de l'auteur, ni l'historique de la session, ni la description de la PR, ni le niveau ou les cas déjà écrits dans l'en-tête de la règle, ni le code, ni les tests. Un refus du script se corrige dans le fichier de la règle, puis le script se rejoue. Un contexte qui passe encore 300 000 caractères après ce tri est refusé, avec sa taille avant et après le tri, celle de la règle et celle de chaque spec, entière et en extrait : la session s'arrête, le dit, et ne tronque rien à la main. Un tri se dit sur la sortie d'erreur du script, en sortie 0 : la section `## Criticité` recopie ces lignes sous la commande. Un refus que la session ne peut pas corriger dans le fichier de la règle (projet hors convention) : elle s'arrête et le dit ; elle ne fabrique jamais l'entrée à la main.",
+    "Outil **Agent**, agent `maj-skills:classeur-de-criticite` (paramètre `subagent_type`), sans paramètre `model`, un sous-agent neuf par règle. Son prompt est la sortie du script, entière, et rien d'autre. Le prompt lui dit de n'utiliser aucun outil : tout ce qu'il lui faut est dans son message. La définition ne lui donne aucun outil, le modèle Opus, et un contexte sans les consignes du projet ; chaque lancement essaie ce nom, le second sous-agent compris. Si l'outil répond « Agent type 'maj-skills:classeur-de-criticite' not found » (une session partie d'un instantané du plugin antérieur à 8.4.0), la session relance le même message, entier, par l'agent générique d'avant cette version, sans paramètre `model`, et le dit dans la section `## Criticité` (étape 4, point 2) ; ce repli n'est pas un échec de l'outil : la règle est classée par ce sous-agent. Toute autre erreur de l'outil compte comme une sortie hors format (étape 4, point 1).",
+    // Le skill dit la spec du standard en mots, sans son numéro (SPEC_ALL_ANC-5 : `skills/` ne porte pas les numéros du
+    // produit de lecture, A-272 (2)) ; `scripts/` les garde.
+    "1. **Lire.** La sortie est un seul bloc YAML au format du prompt, puis la partie « Questions : », une question par ligne. Hors format, ou `low` sans `reason`, ou une famille sans cas, sans « sans objet » et sans question, ou `by` autre que `agent` : un second sous-agent neuf, une fois, lancé comme le premier (étape 3). Encore hors format : la session retient le plus haut niveau apparu parmi les sorties qui le donnent validement (un `low` sans `reason` ne compte pas), et `high` à défaut, avec `by: agent` et une raison qui dit « deux sorties hors format » ; cette raison ne vaut jamais pour un `low`. Elle reprend leurs cas lisibles. Après un lancement, la règle ne reste jamais « à classer ». **Jamais « basse » sans une raison écrite.** 2. **Tracer.** La section `## Criticité` du corps de la PR porte, pour chaque règle, la commande jouée, puis chaque sortie brute de sous-agent, dans l'ordre, chacune précédée de l'agent qui l'a rendue (`maj-skills:classeur-de-criticite`, ou « agent générique (repli) »), puis ce que la session écrit et pourquoi. Toute PR qui écrit ou change `criticality`, `cases` ou `notApplicableFamilies` dans un fichier de règle, ou qui retire une règle d'une ligne `Règles:`, porte cette section, avec la sortie du sous-agent ou la raison écrite du geste. Une règle relancée garde le plus haut des niveaux rendus. Si la section ferait passer le corps de la PR au-delà de 65 536 caractères, les sorties brutes vont en commentaires de la PR, un par règle, et la section garde, par règle, la commande, le niveau retenu et le lien du commentaire. 3. **Retenir ou corriger.** La session relit chaque cas et chaque famille contre l'énoncé. Elle écrit le niveau rendu, ou un niveau plus haut ; jamais plus bas : **un agent peut monter un niveau, jamais le baisser** ; baisser est le geste d'une personne, par une PR. Elle peut ajouter un cas, ou corriger la forme d'un titre. Elle ne retire un cas rendu, ne change son `kind` ni son `scope`, ne change le sens de son titre, et n'ajoute un « sans objet » que le sous-agent n'a pas rendu, qu'avec la raison écrite dans la section `## Criticité`, que le relecteur lit. Les questions du sous-agent vont dans la PR, ou à qui tranche la règle. Une famille que le sous-agent laisse en question reste sans réponse dans le fichier : la section `## Criticité` la liste avec sa question, pour qui tranche la règle (la MOA pour une situation métier, l'architecte ou le conducteur pour une situation technique). Le skill se relance sur la règle quand la réponse est écrite dans l'énoncé ou dans la spec. Pour chaque question que le sous-agent pose sur une famille, la session écrit une entrée dans `docs/questions-ouvertes.md` au format de ce fichier (`### <la question>`, `- Ouverte le : <date>`, `- Source : skill criticite, famille <famille>`, `- Bloque : <RULE_…>`), en plus de la section `## Criticité` ; Anchorpost marque alors la règle « a une question ouverte ». Projet sans ce registre : la session s'arrête et le dit. Le gate Anchorpost signale une famille sans réponse ; en `enforce`, il la refuse, sauf quand une question ouverte bloque la règle : la règle reste alors « partielle » jusqu'à la réponse. 4. **La feature.** Une règle déclarée par une feature (`Règles:` de sa spec ou d'un de ses tickets) reçoit la criticité fixée sur cette feature (`featureCriticality` du manifeste), et prend la plus haute des deux. Une règle basse ne peut donc pas vivre dans une feature moyenne : quand la session voit une règle proposée sous le niveau d'une feature qui la déclare, elle l'écrit dans la section (« la règle prendra le niveau de la feature »). Retirer une règle d'une ligne `Règles:` pour baisser sa criticité est le geste d'une personne : le skill le constate et le signale dans la section, il ne le fait pas. 5. **Écrire** dans l'en-tête du fichier de la règle (formes de la spec de la preuve suffisante, au standard d'Anchorpost) ; `by` vaut toujours `agent` : ```yaml criticality: level: medium # low | medium | high by: agent reason: \"Une erreur fausse ce que la MOA lit sur la page d'une règle.\" cases: - id: nominal title: Un membre invité par lien magique rejoint l'espace kind: nominal # nominal | edge | invalid | refusal scope: business # business | technical - id: lien-expire title: Un lien expiré est refusé kind: refusal scope: business family: time # facultatif : l'une des dix familles notApplicableFamilies: - { family: volume, reason: \"Un espace n'a qu'une poignée d'invitations en cours.\" } ``` Puis la commande d'index du projet, celle que nomme `scripts/docs/index-generes.json`, et le gate Anchorpost du projet.",
     "Le sous-agent ne voit pas le niveau déjà écrit (étape 2) ; la session compare après. - **Une criticité fixée par une personne** (`by` qui n'est pas `agent`, ou la forme ancienne `criticality: high`, sans `by`) : le skill ne réécrit jamais une criticité fixée par une personne. Tout écart, plus haut ou plus bas, se signale dans la section pour qu'une personne décide. - **Une criticité fixée par un agent** : un niveau rendu plus haut s'écrit, avec sa raison ; égal, rien ne change ; si le sous-agent rend un niveau plus bas, la session ne change rien et le signale dans la section pour qu'une personne décide. - **Les cas et les familles déjà écrits** ne se retirent ni ne se réécrivent : un cas nouveau retenu s'ajoute ; un cas métier ajouté à une règle `validated` attend une validation nouvelle, écrite par un humain.",
     "- Ajouter quoi que ce soit au message du script, ou fabriquer ce message à la main : l'intention de l'auteur, l'historique de la session, le niveau d'une feature, le niveau déjà écrit, le code ou les tests. - Écrire « basse » sans raison, ou avec une raison de procédure (« deux sorties hors format »), ou trancher un doute vers le bas. - Écrire un niveau sous le plus haut rendu, baisser un niveau, ou réécrire une criticité fixée par une personne. - Écrire `by:` autre que `agent` : un agent écrit toujours `by: agent`, quel que soit son rôle ; le nom d'une personne est le geste de cette personne, par sa PR. - Retirer un cas rendu, changer son `kind` ou son `scope`, changer le sens de son titre, ou ajouter un « sans objet », sans la raison dans la section `## Criticité`. - Retirer une règle d'une ligne `Règles:` pour baisser sa criticité. - Lancer un sous-agent, écrire une criticité ou une section `## Criticité` quand l'index du projet n'est pas au pivot 3 ; écrire la forme nue `criticality: high`. - Écrire `validated` : seul un humain l'écrit. - Écrire un cas que ni l'énoncé ni la spec ne portent, pour répondre à une famille : une situation non tranchée est une question, pas un cas. - Combler une famille en question par un « sans objet » ou par un cas, pour faire passer le gate. - Lancer ce skill dans un sous-agent.",
   ]);
@@ -884,7 +936,7 @@ test("le skill de criticité : sa description (au plus 1 024 caractères, sans �
     "Les quatre genres d'un cas (kind) : - nominal : la situation ordinaire que la règle traite ; - edge : une situation valide, au bord de la règle, où elle doit encore donner la bonne réponse ; - invalid : la donnée est mal formée ou incomplète, l'application ne peut pas répondre et la rejette ; - refusal : la donnée est correcte, c'est la règle qui interdit. Pour départager : un cas limite reçoit une réponse correcte ; une entrée invalide n'en reçoit pas, parce que la donnée ne se lit pas ; un refus en reçoit une, et c'est « non ».",
     "La portée d'un cas (scope) : business quand c'est une situation que la MOA reconnaît : un refus, une exception ; technical quand c'est une situation que seule l'équipe voit : une saisie vide, un doublon, deux actions simultanées. Dans le doute, business.",
     "Les dix familles de cas limites (family) : limits (les limites), empty (le vide ou l'absent), invalid-input (l'entrée invalide), duplicate (le doublon et le rejeu), ordering (l'ordre et la concurrence), time (le temps), permissions (les droits et le périmètre), rare-state (l'état rare), volume (le volume), failure (la défaillance et la reprise).",
-    "Ce que tu écris : - pour toute règle : le cas normal (nominal) et chaque cas limite (edge) que l'énoncé énonce ; - pour une règle medium ou high, en plus : tous les cas limites, toutes les entrées invalides et tous les refus que l'énoncé ou la spec impliquent ; - un cas : id (minuscules, chiffres et tirets, unique dans la règle), title (une phrase : ce que fait le logiciel dans cette situation), kind, scope, et family s'il en porte une ; - quel que soit le niveau, chacune des dix familles reçoit l'une de ces trois réponses : un cas au moins qui la porte (champ family ; un cas de genre invalid répond d'office à invalid-input) ; une entrée de notApplicableFamilies avec sa raison ; ou, quand l'énoncé et la spec ne disent pas ce que fait le logiciel dans cette famille, une question dans « Questions ». Aucune famille sans l'une des trois ; aucune famille à la fois portée par un cas et sans objet ; - un cas n'affirme que ce que l'énoncé ou la spec disent de cette règle. Une situation qu'ils ne tranchent pas n'est pas un cas : tu ne choisis pas à leur place ce que fait le logiciel, elle va dans « Questions » ; - tu t'en tiens à ce que cette règle exige : ce que la spec dit d'une autre règle ou d'un autre écran n'est pas un cas de celle-ci ; - un titre dit un résultat que l'on peut observer (« le logiciel refuse… », « la facture garde son numéro »), jamais « est traité selon la règle ».",
+    "Ce que tu écris : - pour toute règle : le cas normal (nominal) et chaque cas limite (edge) que l'énoncé énonce ; - pour une règle medium ou high, en plus : tous les cas limites, toutes les entrées invalides et tous les refus que l'énoncé ou la spec impliquent ; - un cas : id (minuscules, chiffres et tirets, unique dans la règle), title (une phrase : ce que fait le logiciel dans cette situation), kind, scope, et family s'il en porte une ; - quel que soit le niveau, chacune des dix familles reçoit l'une de ces trois réponses : un cas au moins qui la porte (champ family ; un cas de genre invalid répond d'office à invalid-input) ; une entrée de notApplicableFamilies avec sa raison ; ou, quand l'énoncé et la spec ne disent pas ce que fait le logiciel dans cette famille, une question dans « Questions ». Aucune famille sans l'une des trois ; aucune famille à la fois portée par un cas et sans objet ; - un cas n'affirme que ce que l'énoncé ou la spec disent de cette règle. Une situation qu'ils ne tranchent pas n'est pas un cas : tu ne choisis pas à leur place ce que fait le logiciel, elle va dans « Questions » ; - une spec peut n'arriver qu'en extrait : son en-tête et les sections qui citent la règle, nommées sur la ligne qui la présente. Ce qu'une section écartée dirait ne se suppose pas : une situation que l'extrait ne tranche pas va dans « Questions » ; - tu t'en tiens à ce que cette règle exige : ce que la spec dit d'une autre règle ou d'un autre écran n'est pas un cas de celle-ci ; - un titre dit un résultat que l'on peut observer (« le logiciel refuse… », « la facture garde son numéro »), jamais « est traité selon la règle ».",
     "Interdits : - tout conseil sur le code, les tests, le découpage ou la rédaction de la règle ; - toute clé hors du format ci-dessous ; - by autre que agent.",
     "Format de sortie, et rien d'autre : un seul bloc yaml, puis la partie « Questions : ».",
     "```yaml criticality: level: <low | medium | high> by: agent reason: \"<la raison>\" cases: - id: <id> title: \"<titre>\" kind: <nominal | edge | invalid | refusal> scope: <business | technical> family: <famille, seulement si le cas en porte une> notApplicableFamilies: - family: <famille> reason: \"<pourquoi elle est sans objet pour cette règle>\" ```",
@@ -947,7 +999,7 @@ test("la trace : la revue de ticket relève la section « Criticité » de la PR
     "| Documentation | [`references/prompt-documentation.md`](references/prompt-documentation.md) | [`criteres-documentation.md`](references/criteres-documentation.md) + `diff.patch` + la section `## Criticité` du corps de la PR, telle que GitHub la rend (`pull_request_read`, ou `gh pr view` en local), et les commentaires qu'elle lie (« aucune section » si la PR n'en a pas) |",
   ]);
   exiger("skills/chaine/revue-de-ticket/references/prompt-documentation.md", [
-    "lire le glossaire, les registres de règles, les ADR, README.md, CLAUDE.md, .claude/rules/, docs/agents/ et l'index anchorpost/anchorpost.json pour vérifier un point ; tu ne modifies rien, tu ne lances aucune commande qui écrit. Ta seule mission : trouver ce que le diff introduit sans l'écrire là où il faut — un terme sans entrée au glossaire, une règle hors registre, une décision sans ADR, un fichier généré édité, une commande que personne ne trouvera, un ticket qui ne dit pas ce qui a été fait, un geste sur la criticité d'une règle (règle créée ou réénoncée, criticality, cases ou notApplicableFamilies écrits ou changés, règle retirée d'une ligne `Règles:`) sans sa trace dans la section « Criticité » de la PR — selon la liste fermée de critères ci-dessous et elle seule.",
+    "lire le glossaire, les registres de règles, les ADR, README.md, docs/agents/ et l'index anchorpost/anchorpost.json pour vérifier un point ; tu ne modifies rien, tu ne lances aucune commande qui écrit. Ta seule mission : trouver ce que le diff introduit sans l'écrire là où il faut — un terme sans entrée au glossaire, une règle hors registre, une décision sans ADR, un fichier généré édité, une commande que personne ne trouvera, un ticket qui ne dit pas ce qui a été fait, un geste sur la criticité d'une règle (règle créée ou réénoncée, criticality, cases ou notApplicableFamilies écrits ou changés, règle retirée d'une ligne `Règles:`) sans sa trace dans la section « Criticité » de la PR — selon la liste fermée de critères ci-dessous et elle seule.",
     "- bloquant : un fichier généré édité à la main ; une divergence avec une règle impérative sans ADR ; tout écart D8 (criticité), sans « laissé avec une raison » possible, sauf qu'une famille laissée en question est acceptée quand son entrée est au registre `docs/questions-ouvertes.md` du diff (la règle sur sa ligne `Bloque :`) ; listée dans la section seule, elle est à corriger ;",
     "Diff : <diff> Section « Criticité » de la description de la PR, telle que GitHub la rend (outil `pull_request_read`, ou `gh pr view` en local), jamais un texte retapé : <criticité>",
   ]);
@@ -999,10 +1051,11 @@ test("le gabarit de règle montre `criticality` en bloc, une clé par ligne ; au
   assert.ok(!entete[i].includes("{"), `${GABARIT_REGLE} : la ligne « # criticality: » ne porte aucun mappage en ligne`);
   const bloc = [];
   for (let j = i + 1; j < entete.length && /^# {3}\S/.test(entete[j]); j++) bloc.push(entete[j].slice(4));
-  assert.deepEqual(bloc.map((l) => l.split(":")[0]), ["level", "by", "reason"], `${GABARIT_REGLE} : sous « # criticality: », une clé par ligne, retrait de deux espaces`);
+  assert.deepEqual(bloc.map((l) => l.split(":")[0]), ["level", "by", "reason", "date"], `${GABARIT_REGLE} : sous « # criticality: », une clé par ligne, retrait de deux espaces`);
   assert.match(bloc[0], /^level: medium # low \| medium \| high$/, "une seule espace avant le commentaire : la forme que Prettier rend");
   assert.match(bloc[1], /^by: agent +# /);
   assert.match(bloc[2], /^reason: "…" +# /, "reason entre guillemets : une raison qui porte « : » reste un texte");
+  assert.match(bloc[3], /^date: AAAA-MM-JJ # facultative, à partir de la CLI Anchorpost 2\.0\.0 ; jamais écrite par un agent/, "la date d'une criticité : le geste d'une personne (SPEC_ALL_ANC-5, amendement du 2026-11-18)");
   // Ailleurs dans le plugin : la forme en ligne n'est montrée nulle part (le lecteur de la PR 134 la teste, lui).
   const enLigne = [];
   const parcourir = (dossier) => {
@@ -1115,7 +1168,7 @@ test("lecteurs du critère T3 : entrées piégées", () => {
 test("T3, branche « cas déclarés » : index au pivot 3 et règle qui déclare ses cas, le relecteur ne recompte pas, il vérifie ce que la machine ne juge pas et lit ce qu'elle a compté", () => {
   const { tete, declares } = lireT3();
   exigerDans("T3, tête", tete, [
-    "T3 Règles citées et leurs preuves — registre de règles, `.claude/rules/tests.md` § Règles. Les règles sont celles de la ligne `Règles:` du ticket (« Règles du ticket » du contexte ; à défaut de ligne, chaque règle que le ticket cite). Deux branches, choisies règle par règle, quelle que soit la criticité de la règle.",
+    "T3 Règles citées et leurs preuves — registre de règles, `.claude/rules/tests.md` § Règles. Les règles sont celles des lignes `Règles:` et `Prouve:` du ticket (« Règles du ticket » du contexte ; `Prouve:` nomme celles qu'il prouve sans les réaliser ; à défaut de ces lignes, chaque règle que le ticket cite). Deux branches, choisies règle par règle, quelle que soit la criticité de la règle.",
   ]);
   exigerDans("T3, branche « cas déclarés »", declares, [
     "— seulement si l'index commis du projet, anchorpost/anchorpost.json, porte \"schema\": \"3\" (le relecteur lit ce champ dans l'index, jamais dans ce que disent le ticket ou la PR) et si l'en-tête de la règle, rendu dans « Règles du ticket », déclare au moins un cas sous `cases`.",
@@ -1123,7 +1176,7 @@ test("T3, branche « cas déclarés » : index au pivot 3 et règle qui déclare
     "(a) ce que le test affirme correspond au titre du cas : le relecteur lit l'assertion, pas le nom ; un test étiqueté d'un refus qui n'affirme pas le refus est un écart ; une preuve écrite dans un fichier de cas (`cas/*.json`, entrées `regle` et `cas`) n'affirme rien si aucun test du diff ou du dépôt ne lit ce fichier : c'est un écart ;",
     "(b) le genre de test convient au code que le cas exerce, selon les catégories de `.claude/rules/tests.md` : un calcul pur se prouve par un test unitaire, et par un test de propriétés s'il porte un invariant chiffré ; une requête, par un test sur base réelle, jamais sur une base simulée ; un refus ou une entrée invalide d'une règle moyenne ou haute (`criticality.level` de l'entrée vaut `medium` ou `high`), exigés à la frontière de l'API (niveau `P1`), par un test qui passe par la route ; le cas normal d'une règle haute (`high`), exigé de bout en bout (niveau `P2`), par un vrai parcours. Le niveau exigé, la CLI le compte ; le niveau qu'elle donne à un test se lit dans `proofs[].level` de l'entrée : un test qui porte un niveau qu'il n'a pas (un `P1` qui ne passe pas par la route, un `P2` qui n'est pas un parcours) est un écart ;",
     "(c) un cas dit technique l'est vraiment : chaque cas `scope: technical` qu'un test du diff étiquette, ou que le diff ajoute ou modifie dans le fichier de la règle, est une situation que seule l'équipe voit (une saisie vide, un doublon, deux actions simultanées) ; s'il est une décision du métier (un refus, une exception que la MOA reconnaîtrait), c'est un écart : il échappe à la validation de la MOA ;",
-    "(d) ce que la CLI a compté : une de ces règles dont un cas de `cases` porte `proven: false` est un écart, quel que soit `realisation.status` (`partial` si elle a des preuves, `to-build` ou `configured` si elle n'en a aucune : `proofs` est alors vide) ; `missing.reason` dit pourquoi : `no-proof`, aucune preuve ne nomme le cas, ou `level-too-low`, ses preuves sont d'un niveau trop bas. Le relecteur ne refait pas le compte : il lit celui de l'index. L'écart ne tombe que pour un cas qu'un autre ticket porte, aux cinq conditions réunies : le ticket relu nomme ce ticket ; il est « trouvé » dans « Identifiants cités » du contexte, sans « (archivé) », et n'est pas le ticket relu ; il est ouvert, son `Status:` n'est ni `Fait` ni `wontfix` ; sa ligne `Règles:` cite la règle ; ni la mention ni cette ligne `Règles:` ne sont ajoutées par le diff relu. Le relecteur rend alors « cas <règle>#<id> porté par <ticket> », pour la section de PR. Un index que le diff n'a pas régénéré est un écart de T5, pour le seul index que (d) lit : il se régénère, et l'axe Ticket seul se rejoue. Ses signes : une de ces règles absente de `rules` ; un test étiqueté du diff dont le titre manque aux `proofs` de la règle ; des `id` de cas qui diffèrent entre l'en-tête de la règle et son entrée.",
+    "(d) ce que la CLI a compté : une de ces règles dont un cas de `cases` porte `proven: false` est un écart, quel que soit `realisation.status` (`partial` si elle a des preuves, `to-build` ou `configured` si elle n'en a aucune : `proofs` est alors vide) ; `missing.reason` dit pourquoi : `no-proof`, aucune preuve ne nomme le cas, ou `level-too-low`, ses preuves sont d'un niveau trop bas. Le relecteur ne refait pas le compte : il lit celui de l'index. L'écart ne tombe que pour un cas qu'un autre ticket porte, aux cinq conditions réunies : le ticket relu nomme ce ticket ; il est « trouvé » dans « Identifiants cités » du contexte, sans « (archivé) », et n'est pas le ticket relu ; il est ouvert, son `Status:` n'est ni `Fait` ni `wontfix` ; sa ligne `Règles:` ou `Prouve:` cite la règle ; ni la mention ni cette ligne ne sont ajoutées par le diff relu. Le relecteur rend alors « cas <règle>#<id> porté par <ticket> », pour la section de PR. Un index que le diff n'a pas régénéré est un écart de T5, pour le seul index que (d) lit : il se régénère, et l'axe Ticket seul se rejoue. Ses signes : une de ces règles absente de `rules` ; un test étiqueté du diff dont le titre manque aux `proofs` de la règle ; des `id` de cas qui diffèrent entre l'en-tête de la règle et son entrée.",
     "Un cas de bord que l'énoncé de la règle dit et qu'aucun cas de `cases` ne porte est un écart, et qu'une famille soit dite sans objet n'y change rien : le cas se dit, la session ne l'écrit pas elle-même ; son test, étiqueté de la règle sans nom de cas, est dû dans le diff.",
     "Un test qui porte un identifiant de règle, avec ou sans cas, qu'il ne prouve pas est un écart.",
   ]);
@@ -1143,7 +1196,7 @@ test("l'axe Ticket lit dans l'index le schéma et l'entrée des règles du ticke
     "chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit dans l'index commis du projet, `anchorpost/anchorpost.json`, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket.",
   ]);
   exiger(`${REVUE_DE_TICKET}/references/prompt-ticket.md`, [
-    "Tu travailles en lecture seule. Pour vérifier un point, tu peux lire : les fichiers entiers touchés par le diff, les tests, le glossaire et les règles du dépôt ; le code qu'un test du diff exerce, quand le diff ne le touche pas ; un fichier `cas/*.json` hors du diff qu'une preuve cite ; dans l'index anchorpost/anchorpost.json, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; l'en-tête du ticket que le ticket relu nomme pour porter un cas (critère T3, (d)). Rien d'autre. Tu ne modifies rien, tu ne lances aucune commande qui écrit.",
+    "Tu travailles en lecture seule. Pour vérifier un point, tu peux lire : les fichiers entiers touchés par le diff, les tests, le glossaire et les règles du dépôt autres que les fiches de règles ; le code qu'un test du diff exerce, quand le diff ne le touche pas ; un fichier `cas/*.json` hors du diff qu'une preuve cite ; dans l'index anchorpost/anchorpost.json, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; l'en-tête du ticket que le ticket relu nomme pour porter un cas (critère T3, (d)). Rien d'autre. Tu ne modifies rien, tu ne lances aucune commande qui écrit.",
     "Ta seule mission : trouver les ÉCARTS entre le diff et le ticket — une surface sans test, une décision non tenue, une règle citée sans test ou sans ses cas de bord, une preuve de cas qui n'affirme pas ce que le titre du cas promet, un test qui porte un niveau qu'il n'a pas, un cas dit technique qui est une décision du métier, un cas déclaré que l'index dit non prouvé, un cas de bord de l'énoncé qu'aucun cas déclaré ne porte, du code hors ticket — selon la liste fermée de critères ci-dessous et elle seule.",
     "Il prouve un cas attendu de la règle quand l'étiquette nomme ce cas après un `#` (`[RULE_ALL_LIC-3#seconde-licence]`), sur le test ou sur un `describe` qui le contient : les cas d'une règle sont la clé `cases` de son en-tête, dans « Règles du ticket ». Tu ne recomptes pas les cas d'une règle qui les déclare, quand l'index du projet porte \"schema\": \"3\" : la CLI Anchorpost le fait ; tu juges ce qu'elle ne juge pas, et tu lis dans l'index ce qu'elle a compté (critère T3), quelle que soit la criticité de la règle. Les règles que T3 regarde sont celles de « Règles du ticket » dans le contexte ; celles d'« Identifiants cités » sont du contexte, pas une liste à prouver.",
     "- bloquant : une surface du ticket sans aucun test, une décision tranchée contredite par le code ; dans les deux branches de T3, une règle citée sans aucune preuve qui la nomme (aux cas déclarés : `proofs` vide dans son entrée de l'index) ; pour une règle aux cas déclarés, une preuve de cas qui n'affirme pas ce que le titre du cas promet, un fichier de cas que rien ne lit, un test qui porte un niveau qu'il n'a pas, un cas dit technique qui est une décision du métier, un cas `proven: false` que ce ticket porte (un test du diff l'étiquette, ou la table « Surfaces » l'annonce) ; un index que le diff n'a pas régénéré (T5) ;",
@@ -1236,7 +1289,11 @@ test("une sous-PR à la fois par sujet : le capitaine tient l'ordre, qui tient l
   exiger(`${SKILLS_CHAINE}/chantier/SKILL.md`, [
     "**Une sous-PR à la fois par sujet : le capitaine tient cet ordre, pas le conducteur.**",
     "celle qui tient déjà le sujet (sa mise à jour attend sa CI, ou un capitaine est dessus), sinon la plus ancienne (le plus petit numéro, pas la première étiquetée)",
-    "Le conducteur étiquette toutes les sous-PR prêtes d'une vague sans attendre que la précédente soit entrée, et il ne retire ni ne repose jamais `à-fusionner` pour régler l'ordre de passage.",
+    // Lot 6 (A-98) : en régime 8, le Relecteur étiquette ; la phrase du régime 7 part dans regime-7.md.
+    "Le Relecteur étiquette chaque sous-PR validée sans attendre que la précédente soit entrée, et personne ne retire ni ne repose jamais `à-fusionner` pour régler l'ordre de passage.",
+  ]);
+  exiger(`${SKILLS_CHAINE}/chantier/references/regime-7.md`, [
+    "le conducteur étiquette toutes les sous-PR prêtes d'une vague sans attendre que la précédente soit entrée, et il ne retire ni ne repose jamais `à-fusionner` pour régler l'ordre de passage.",
   ]);
   exiger(ADR_SUJET, ["dans un sujet, le capitaine ne prend qu'une sous-PR étiquetée à la fois, celle qui tient déjà le sujet, sinon la plus ancienne (le plus petit numéro), et les autres attendent leur tour avec leur étiquette."]);
   exiger("NOTES-DE-VERSION.md", ["« Une sous-PR à la fois par sujet » est tenue par le capitaine, plus par le conducteur.", "Qui tient le sujet le garde, avant tout ordre de numéro", "le sujet est repris au prochain changement de la file, ou à la veille suivante"]);
@@ -1254,7 +1311,7 @@ test("une sous-PR à la fois par sujet : le capitaine tient l'ordre, qui tient l
     assert.ok(!plat(readFileSync(join(RACINE, fichier), "utf8")).includes(ancien), `${fichier} : l'ancienne discipline y est encore (« ${ancien} »)`);
 });
 
-test("sujet/SKILL.md a la section Recevoir develop dans un sujet, avec son corps type", () => {
+test("sujet/SKILL.md a la section Recevoir develop dans un sujet, avec son corps type du régime 8, et regime-7.md celui du régime 7", () => {
   const skill = readFileSync(join(RACINE, `${SKILLS_CHAINE}/sujet/SKILL.md`), "utf8");
   // Le corps type contient lui-même des titres `## ` : la section va jusqu'au titre suivant hors bloc de code.
   const debut = skill.indexOf("\n## Recevoir develop dans un sujet\n");
@@ -1263,8 +1320,18 @@ test("sujet/SKILL.md a la section Recevoir develop dans un sujet, avec son corps
   assert.ok(plat(section).includes("une seule fusion"), "la section dit « une seule fusion »");
   const bloc = section.match(/```markdown\n([\s\S]*?)```/);
   assert.ok(bloc, "la section porte le corps type dans un bloc de code");
-  for (const titre of ["## Réception de develop", "## Retouches", "## Revue de ticket"])
+  for (const titre of ["## Réception de develop", "## Retouches"])
     assert.ok(bloc[1].includes(titre), `le corps type porte « ${titre} »`);
+  // Lot 6 (A-98, A-92) : en régime 8, la PR de réception demande sa relecture ; sa section « Revue de ticket » ne vaut
+  // qu'en régime 7.
+  assert.ok(!bloc[1].includes("## Revue de ticket"), "le corps type du régime 8 n'a pas de section « Revue de ticket »");
+  assert.ok(plat(section).includes("**La PR de réception n'est pas exemptée de relecture**"), "la section dit que la PR de réception est relue");
+  assert.ok(!plat(section).includes("étiquetée `à-fusionner`"), "la session n'étiquette pas sa PR de réception `à-fusionner`");
+  const sept = readFileSync(join(RACINE, `${SKILLS_CHAINE}/chantier/references/regime-7.md`), "utf8").split("## Les sujets (skill `sujet`)")[1] ?? "";
+  const blocSept = sept.match(/```markdown\n([\s\S]*?)```/);
+  assert.ok(blocSept, "regime-7.md : le corps type du régime 7");
+  for (const titre of ["## Réception de develop", "## Retouches", "## Revue de ticket"])
+    assert.ok(blocSept[1].includes(titre), `regime-7.md : le corps type porte « ${titre} »`);
 });
 
 // Ticket 18 : un fichier que les gardes chargent s'écrit d'un seul coup ; la garde refuse l'amend, et le gabarit le
@@ -1300,34 +1367,55 @@ test("ticket 18 : la ligne /security-review des deux gabarits de section se lit 
   }
 });
 
-// Ticket 16 : le check `PR titre` du socle lit un titre et un corps écrits par l'auteur de la PR. Son workflow, posé
-// dans les projets, se contrôle ici comme ceux du dépôt : jamais d'expression dans un `run:`, actions épinglées.
-const PR_TITRE_YML = "skills/chaine/socle-chaine-de-production/references/ci/pr-titre.yml";
-test("le workflow pr-titre du socle : pull_request vers develop et sujet/**, types avec edited, permissions en lecture, actions épinglées, valeurs de l'événement par env et jamais dans run, jamais pull_request_target", () => {
-  const w = readFileSync(join(RACINE, PR_TITRE_YML), "utf8");
-  assert.match(w, /^on:\r?\n {2}pull_request:\r?\n {4}branches: \['develop', 'sujet\/\*\*'\]\r?\n/m, "pull_request vers develop et sujet/**");
-  const types = /^ {4}types: \[([^\]]*)\]/m.exec(w)?.[1].split(",").map((t) => t.trim()) ?? [];
-  for (const t of ["opened", "edited", "reopened", "ready_for_review", "synchronize"]) assert.ok(types.includes(t), `types: ${t} attendu`);
-  assert.doesNotMatch(w, /pull_request_target/, "jamais pull_request_target");
-  assert.doesNotMatch(w, /^\s+push:/m, "pas de déclencheur push");
-  assert.match(w, /^permissions:\r?\n {2}contents: read\r?\n(?! {2}\S)/m, "permissions : contents: read, et rien d'autre");
-  assert.ok(!aLigne(w, /write/), "aucune permission en écriture");
-  assert.match(w, /^concurrency:\r?\n {2}group: .*pull_request\.number.*\r?\n {2}cancel-in-progress: true/m, "concurrence par PR");
-  assert.match(w, /if: \$\{\{ !github\.event\.pull_request\.draft \}\}/, "sauté sur un brouillon");
-  assert.match(w, /fetch-depth: 0, persist-credentials: false/);
-  assert.ok(nombreActions(w) >= 3, "checkout, pnpm, node");
-  assert.deepEqual(actionsMalEpinglees(w), []);
-  // Les mêmes actions, aux mêmes empreintes, que la CI du socle.
-  const ci = readFileSync(join(RACINE, "skills/chaine/socle-chaine-de-production/references/ci/ci.yml"), "utf8");
-  const uses = (t) => new Set([...t.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]));
-  for (const u of uses(w)) assert.ok(uses(ci).has(u), `${u} : pas l'empreinte de ci.yml`);
-  assert.deepEqual(runAvecExpression(w), [], "aucune expression dans un run:");
-  assert.ok(commande(w, "pnpm install --frozen-lockfile"));
-  assert.ok(aLigne(w, /^\s+run: node scripts\/github\/pr-titre\.mjs$/));
-  for (const [v, champ] of [["PR_TITRE", "title"], ["PR_CORPS", "body"], ["PR_NUMERO", "number"], ["PR_BASE", "base.ref"], ["PR_TETE", "head.ref"], ["PR_SOMMET", "head.sha"]])
-    assert.ok(aLigne(w, new RegExp(`^\\s+${v}: \\$\\{\\{ github\\.event\\.pull_request\\.${champ.replace(".", "\\.")} \\}\\}$`)), `${v} par env:`);
-  // Le titre et le corps n'apparaissent que dans env:.
-  assert.equal(lignes(w).filter((l) => /pull_request\.(title|body)/.test(l)).length, 2);
+// Socle CI CircleCI, ticket 1 : le socle de la chaîne pose CircleCI, plus GitHub Actions. Sa config se juge ici : gabarit
+// durci, mêmes noms de jobs dans les workflows `pr` et `push`, jeton de lecture sur `perimetre` et `pr-titre` seuls,
+// aucun nom de projet. Les lignes qui jugent la CI du dépôt `skills` lui-même (Actions) restent plus haut.
+const SOCLE = "skills/chaine/socle-chaine-de-production";
+const CIRCLECI = `${SOCLE}/references/circleci/config.yml`;
+test("le socle de la chaîne pose CircleCI : plus de gabarit Actions, config durcie, mêmes jobs dans pr et push, jeton de lecture sur perimetre et pr-titre seuls", async () => {
+  assert.ok(!existsSync(join(RACINE, `${SOCLE}/references/ci`)), "les gabarits ci/ci.yml et ci/pr-titre.yml ne sont plus posés");
+  const w = readFileSync(join(RACINE, CIRCLECI), "utf8");
+  const { ecarts } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/circleci-durcie.mjs`));
+  assert.deepEqual(ecarts(w), [], "gate circleci-durcie");
+  assert.doesNotMatch(w, /^orbs:/m);
+  assert.doesNotMatch(w, /zizmor|\.github\/workflows/, "zizmor n'est plus posé (A-13)");
+  assert.doesNotMatch(w, /mutation/, "le job mutation relève du ticket 2");
+  assert.doesNotMatch(w, /anchorpost/i, "aucun nom de projet");
+  assert.deepEqual(nomsDeProjets(w), [], "aucun nom de projet");
+  const workflows = w.slice(w.indexOf("\nworkflows:"));
+  // Chaque workflow (clé à deux espaces), jusqu'au suivant ou la fin : la liste de ses jobs, dans l'ordre.
+  const jobs = {};
+  for (const m of workflows.matchAll(/^ {2}(\S+):\n([\s\S]*?)(?=^ {2}\S|$(?![\s\S]))/gm)) jobs[m[1]] = [...m[2].matchAll(/^ {6}- ([a-z-]+)/gm)].map((x) => x[1]);
+  assert.deepEqual(jobs.pr, ["perimetre", "qualite", "commits", "test-db", "pr-titre"]);
+  assert.deepEqual(jobs.push, ["perimetre", "qualite", "commits", "test-db"]);
+  assert.deepEqual(jobs.push, jobs.pr.filter((j) => j !== "pr-titre"), "mêmes noms dans les deux workflows (A-27)");
+  const contexte = [...workflows.matchAll(/^ {6}- ([a-z-]+):\n {10}context: \[\{\{PROJET\}\}-github-lecture\]$/gm)].map((m) => m[1]);
+  assert.deepEqual(contexte, ["perimetre", "pr-titre"], "le jeton de lecture sur perimetre et pr-titre du workflow pr seuls");
+  assert.equal((w.match(/context:/g) ?? []).length, 2);
+  // Chaque job du workflow pr lit le périmètre et s'arrête vert sans rien à vérifier, perimetre excepté.
+  const definitions = w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:"));
+  for (const j of ["qualite", "commits", "test-db", "pr-titre"]) {
+    // Le corps du job : de sa clé à la clé suivante, lu ligne à ligne (aucun motif bâti sur une variable).
+    const lignesDef = definitions.split("\n");
+    const debut = lignesDef.indexOf(`  ${j}:`);
+    assert.ok(debut >= 0, `${j} : job absent`);
+    const fin = lignesDef.findIndex((l, i) => i > debut && /^ {2}\S/.test(l));
+    const corps = lignesDef.slice(debut + 1, fin < 0 ? undefined : fin).join("\n");
+    assert.match(corps, /^ {6}- sauter-si:\n {10}drapeaux: pret\b/m, `${j} : sauter-si sur pret`);
+  }
+  assert.match(w, /circleci-agent step halt/, "arrêt vert de la commande sauter-si");
+  assert.match(definitions, /node scripts\/ci\/perimetre\.mjs/);
+  assert.match(definitions, /CHECK_DOC_SEULE=/);
+  assert.match(definitions, /pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "le paquet API paramétré");
+  assert.match(w, /POSTGRES_DB: \{\{PROJET_SNAKE\}\}_test/, "la base de test paramétrée");
+  assert.match(definitions, /git fetch --quiet --unshallow origin/, "commits complète un clone superficiel");
+  assert.match(definitions, /pnpm exec node scripts\/chaine\/commits-a-relire\.mjs/, "commitlint par pnpm exec, jamais pnpm dlx");
+  assert.deepEqual(w.split("\n").filter((l) => !/^\s*#/.test(l) && /pnpm dlx/.test(l)), [], "aucune commande en pnpm dlx");
+});
+
+test("le contrat du socle protège la CI CircleCI : .circleci/** et scripts/ci/** dans cheminsSensibles", () => {
+  const contrat = JSON.parse(readFileSync(join(RACINE, `${SOCLE}/references/chaine.json`), "utf8"));
+  for (const c of [".circleci/**", "scripts/ci/**"]) assert.ok(contrat.cheminsSensibles.includes(c), c);
 });
 
 // Ticket 20 de capitaine-a-jour-et-teste (A-48, P-6) : le capitaine d'un dépôt sans la chaîne renvoie une PR
@@ -1354,8 +1442,8 @@ test("la procédure du capitaine sans la chaîne renvoie une PR en retard, sans 
 // CODEOWNERS sort du plugin (ticket 54 ; décision du produit du 2026-11-18 : pas de blocage par GitHub sur les
 // fichiers sensibles, le fichier CODEOWNERS disparaît). Plus rien ne le génère, ne le garde ni ne l'attend : il
 // n'est plus nommé que là où le plugin dit qu'il est retiré, et dans les bancs qui le prouvent. La liste est fermée :
-// trois fichiers libres (`null` : l'ADR gardée pour mémoire, la marche à suivre qui le retire d'un projet déjà posé,
-// ce banc) et cinq fichiers qui ne le nomment que par les passages donnés ici, mot pour mot, chacun une fois. Hors de
+// quatre fichiers libres (`null` : l'ADR gardée pour mémoire, la marche à suivre qui le retire d'un projet déjà posé,
+// l'ADR de la relecture indépendante qui la remplace, ce banc) et cinq fichiers qui ne le nomment que par les passages donnés ici, mot pour mot, chacun une fois. Hors de
 // ces passages, une mention y est une faute, comme dans tout autre fichier.
 const SOCLE_CHAINE = `${SKILLS_CHAINE}/socle-chaine-de-production`;
 const FUSIONNER = `${SKILLS_CHAINE}/fusionner`;
@@ -1364,12 +1452,14 @@ const RETRAIT_CODEOWNERS = `${REF}/retrait-codeowners.md`;
 const DISENT_LE_RETRAIT = new Map([
   [ADR_CODEOWNERS, null],
   [RETRAIT_CODEOWNERS, null],
+  // Lot 6 (A-96) : l'ADR « relecture indépendante » dit qu'elle remplace l'ADR « CODEOWNERS », et pourquoi.
+  [`${REF}/adr/ADR_ALL_ARC-N-relecture-independante.md`, null],
   ["scripts/depot.test.mjs", null],
   [`${SOCLE_CHAINE}/SKILL.md`, ["Un projet posé depuis le plugin 7.13.0 peut porter un `.github/CODEOWNERS` généré, que le produit a retiré : [`references/retrait-codeowners.md`](references/retrait-codeowners.md)."]],
   [
     `${REF}/CONTENU.md`,
     [
-      "Un quatrième, `ADR_ALL_ARC-N-codeowners.md`, est marqué retiré (décision du produit du 2026-11-18) et ne se pose plus : il ne sert qu'à mettre à jour l'ADR d'un projet qui l'a reçue. `retrait-codeowners.md` est la marche à suivre de ce retrait, lue depuis le skill et jamais posée.",
+      "Un sixième, `ADR_ALL_ARC-N-codeowners.md`, est marqué retiré (décision du produit du 2026-11-18) et ne se pose plus : il ne sert qu'à mettre à jour l'ADR d'un projet qui l'a reçue. `retrait-codeowners.md` est la marche à suivre de ce retrait, lue depuis le skill et jamais posée.",
       "La protection des branches (dont « Block force pushes », « Restrict deletions » et aucune liste de contournement ; « Require review from Code Owners » ne se coche pas), la suppression automatique",
     ],
   ],
@@ -1461,7 +1551,7 @@ test("CODEOWNERS n'est plus nommé que là où le plugin dit qu'il est retiré",
   const combien = NOMBRES[poses.length - 1];
   exiger(`${SOCLE_CHAINE}/SKILL.md`, [`la méthode docs/agents/chaine-de-production.md et ${combien.toLowerCase()} ADR`, `\`node scripts/docs/next-id.mjs ADR ALL ARC\` ${combien.toLowerCase()} fois, de suite`, ...poses.map((f) => `${f}\``)]);
   exiger(`${REF}/CONTENU.md`, [`${combien} gabarits, numérotés à l'installation`]);
-  exiger("README.md", [`une CI minimale, la méthode et ${combien.toLowerCase()} ADR |`, `labels, CI, méthode, ${combien.toLowerCase()} ADR, fragments, liste admin`]);
+  exiger("README.md", [`la CI CircleCI (un vert prouve une vérification), la méthode et ${combien.toLowerCase()} ADR |`, `labels, CI, méthode, ${combien.toLowerCase()} ADR, fragments, liste admin`]);
 });
 
 test("le socle retire CODEOWNERS d'un projet déjà posé : le fichier seulement s'il porte l'en-tête du générateur, l'ADR marquée retirée, la règle de GitHub jamais cochée", () => {

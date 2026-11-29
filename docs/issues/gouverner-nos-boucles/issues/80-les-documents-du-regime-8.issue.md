@@ -141,3 +141,4 @@ Ces comptes valent pour la PR entière, les trois tickets ensemble, mesurés sur
 
 - 2026-11-22 — Écrit par un agent rédacteur sur la spec (lot 6, partie a ; `A-86`, `A-87`, `A-93`, `A-97`, `P-62`) et sur `origin/main` à `97d17e3` (plugin 7.39.0). Patch, bancs et mutations joués sur un clone neuf (« Vérification »).
 - 2026-11-22 — Repris par le relecteur des tickets après son tour (`A-196`) : le réveil de secours (cas `fusion-bloquée` sans `à-relire`), la note (les documents ne se reposent qu'avec la clé), la source des annexes et les comptes de § 1 sur un `main` plus récent ; patch régénéré (sha256 `1ceca4a3…`), 68 mutations, rejoué sur un clone neuf de `97d17e3` (« Vérification »).
+- 2026-11-29 — Le fichier `80-82-annexes/lot-6.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

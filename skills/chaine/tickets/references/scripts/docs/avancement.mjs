@@ -11,7 +11,10 @@
  *     `Sujet: sujet/<nom>` et tous ceux d'une spec qui le déclare ;
  *   - `<spec>` (ex. `SPEC_ALL_SOC-1`) : les tickets de la spec, lus sur son sujet s'il en a un ouvert.
  * PR : ouvertes et fermées (`gh api`, REST), rattachées par l'identifiant dans le titre ou le slug
- * dans la branche (comme `ticket-libre.mjs`) ; CI = check-runs du dernier commit d'une PR ouverte.
+ * dans la branche (comme `ticket-libre.mjs`) ; CI = check-runs et statuts de commit (ceux que publie CircleCI,
+ * `ci/circleci: <job>`) du dernier commit d'une PR ouverte. Relecture
+ * indépendante : « À reprendre » (`à-reprendre`, ou `fusion-bloquée` sans `à-relire`) et « En relecture » (`à-relire`), lus sur
+ * les étiquettes de la PR ouverte d'un ticket.
  * Sans `gh` : avancement sans PR ni CI, avec la recherche `search_pull_requests` à faire par
  * l'outil GitHub MCP, sortie 3.
  *
@@ -158,26 +161,31 @@ function lirePrs() {
 }
 
 /**
- * CI du dernier commit d'une PR ouverte : verte, rouge (n), en cours, sautée. Un job `skipped`
- * n'a rien prouvé (PR brouillon, condition de job) : le dire, plutôt que le compter vert.
+ * CI du dernier commit d'une PR ouverte : verte, rouge (n), en cours, sautée. Deux sources, comptées ensemble : les
+ * check-runs (GitHub Actions) et les statuts de commit (`commits/<sha>/status`, ce que publie CircleCI : un statut par
+ * job, `ci/circleci: <job>`). Un statut `failure` ou `error` compte rouge, `pending` en cours, `success` vert. Un job
+ * `skipped` n'a rien prouvé (PR brouillon, condition de job) : le dire, plutôt que le compter vert.
  */
 function ci(sha) {
-  try {
-    const conclusions = execFileSync(
-      "gh",
-      [
-        "api",
-        `repos/{owner}/{repo}/commits/${sha}/check-runs?per_page=100`,
-        "--jq",
-        '.check_runs[] | .conclusion // "en cours"',
-      ],
-      {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      },
-    )
+  const lire = (route, filtre) =>
+    execFileSync("gh", ["api", route, "--jq", filtre], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    })
       .split("\n")
       .filter(Boolean);
+  try {
+    const conclusions = [
+      ...lire(
+        `repos/{owner}/{repo}/commits/${sha}/check-runs?per_page=100`,
+        '.check_runs[] | .conclusion // "en cours"',
+      ),
+      // Le dernier statut de chaque contexte (`statuses[]` de la vue combinée), ramené au vocabulaire des check-runs.
+      ...lire(
+        `repos/{owner}/{repo}/commits/${sha}/status?per_page=100`,
+        '.statuses[] | {"success": "success", "failure": "failure", "error": "failure", "pending": "en cours"}[.state] // "en cours"',
+      ),
+    ];
     if (!conclusions.length) return "aucune";
     const rouges = conclusions.filter((c) =>
       ["failure", "timed_out", "cancelled", "action_required"].includes(c),

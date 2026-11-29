@@ -113,9 +113,9 @@ test("aucune ancienne forme n'est lue : un rules.json et une ligne de tableau ne
   const r = lancer(
     depot({
       [TICKET]:
-        "# Couche\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_FFSA_LIC-7, RULE_ALL_FAC-3\n\nVoir RULE_ALL_FAC-4.\n",
-      "federations/ffsa/rules.json": JSON.stringify({
-        rules: [{ id: "RULE_FFSA_LIC-7", texte: "une licence par saison" }],
+        "# Couche\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_SUD_LIC-7, RULE_ALL_FAC-3\n\nVoir RULE_ALL_FAC-4.\n",
+      "clients/sud/rules.json": JSON.stringify({
+        rules: [{ id: "RULE_SUD_LIC-7", texte: "une licence par saison" }],
       }),
       "docs/metier/regles/FAC-regles.md":
         "| ID | Règle |\n| --- | --- |\n| RULE_ALL_FAC-3 | part du tiers payeur | candidate |\n| RULE_ALL_FAC-4 | plafond | candidate |\n",
@@ -124,8 +124,8 @@ test("aucune ancienne forme n'est lue : un rules.json et une ligne de tableau ne
   );
   assert.equal(r.status, 0, r.stderr);
   assert.match(
-    section(r.stdout, "RULE_FFSA_LIC-7"),
-    /- introuvable : docs\/metier\/regles\/ffsa\/RULE_FFSA_LIC-7\.md/,
+    section(r.stdout, "RULE_SUD_LIC-7"),
+    /- introuvable : docs\/metier\/regles\/sud\/RULE_SUD_LIC-7\.md/,
   );
   assert.match(
     section(r.stdout, "RULE_ALL_FAC-3"),
@@ -198,28 +198,28 @@ test("deux fichiers pour une même ADR : les deux candidats sont listés, aucun 
 test("une règle d'un autre contexte que celui du ticket et ALL est rendue et signalée ; les zéros de tête sont gardés", () => {
   const racine = depot({
     [TICKET]:
-      "# Couche\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_FNSMR_LIC-05, RULE_ALL_LIC-3\n",
-    "docs/features/lic/fnsmr/issues/SPEC_FNSMR_LIC-2-licence.01.issue.md":
-      "# Licence\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_FNSMR_LIC-05, RULE_ALL_LIC-3\n",
-    "docs/metier/regles/fnsmr/RULE_FNSMR_LIC-05.md":
-      "---\nid: RULE_FNSMR_LIC-05\ntitle: Licence FNSMR\n---\n\nÉnoncé FNSMR.\n\n````\nexemple\n````\n",
+      "# Couche\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_NORD_LIC-05, RULE_ALL_LIC-3\n",
+    "docs/features/lic/nord/issues/SPEC_NORD_LIC-2-licence.01.issue.md":
+      "# Licence\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_NORD_LIC-05, RULE_ALL_LIC-3\n",
+    "docs/metier/regles/nord/RULE_NORD_LIC-05.md":
+      "---\nid: RULE_NORD_LIC-05\ntitle: Licence NORD\n---\n\nÉnoncé NORD.\n\n````\nexemple\n````\n",
     "docs/metier/regles/all/RULE_ALL_LIC-3.md": REGLE_LIC_3,
   });
   const all = lancer(racine, "SPEC_ALL_SOC-1.03");
   assert.equal(all.status, 0, all.stderr);
-  const lic05 = section(all.stdout, "RULE_FNSMR_LIC-05");
-  assert.match(lic05, /- contexte différent du ticket : FNSMR, le ticket est ALL/);
-  assert.match(lic05, /- trouvée : docs\/metier\/regles\/fnsmr\/RULE_FNSMR_LIC-05\.md/);
+  const lic05 = section(all.stdout, "RULE_NORD_LIC-05");
+  assert.match(lic05, /- contexte différent du ticket : NORD, le ticket est ALL/);
+  assert.match(lic05, /- trouvée : docs\/metier\/regles\/nord\/RULE_NORD_LIC-05\.md/);
   assert.match(
     lic05,
-    /\n`````markdown\n---\nid: RULE_FNSMR_LIC-05[\s\S]*\n````\nexemple\n````\n`````\n/,
+    /\n`````markdown\n---\nid: RULE_NORD_LIC-05[\s\S]*\n````\nexemple\n````\n`````\n/,
     "la clôture dépasse les accents graves du fichier : il est rendu entier",
   );
   assert.doesNotMatch(section(all.stdout, "RULE_ALL_LIC-3"), /contexte différent/);
 
-  const fnsmr = lancer(racine, "SPEC_FNSMR_LIC-2.01");
-  assert.equal(fnsmr.status, 0, fnsmr.stderr);
-  assert.doesNotMatch(fnsmr.stdout, /contexte différent/, "ALL et le contexte du ticket passent");
+  const nord = lancer(racine, "SPEC_NORD_LIC-2.01");
+  assert.equal(nord.status, 0, nord.stderr);
+  assert.doesNotMatch(nord.stdout, /contexte différent/, "ALL et le contexte du ticket passent");
 });
 
 test("la ligne Règles: qui porte autre chose qu'une règle : chaque jeton est signalé", () => {
@@ -296,4 +296,55 @@ test("une spec citée hors de docs/features/ est trouvée ; absente, le chemin c
   assert.equal(r.status, 0, r.stderr);
   assert.match(section(r.stdout, "SPEC_ALL_DES-2"), /- trouvé : docs\/design\/all\/SPEC_ALL_DES-2-charte\.spec\.md — SPEC_ALL_DES-2 — Charte/);
   assert.match(section(r.stdout, "SPEC_ALL_ARC-9"), /- introuvable : docs\/\*\*\/SPEC_ALL_ARC-9-<slug>\.spec\.md/);
+});
+
+test("une règle de la ligne Prouve: est rendue sous « Règles du ticket », après celles de Règles:, et n'est pas répétée parmi les cités", () => {
+  const r = lancer(
+    depot({
+      [SPEC]: "# SPEC_ALL_SOC-1\n",
+      [TICKET]:
+        "# Preuves de la licence\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_LIC-3\nProuve: RULE_ALL_LIC-4, RULE_ALL_LIC-3, LIC-9\n\n## Où\n\nLes tests de RULE_ALL_LIC-4.\n",
+      "docs/metier/regles/all/RULE_ALL_LIC-3.md": REGLE_LIC_3,
+      "docs/metier/regles/all/RULE_ALL_LIC-4.md": REGLE_LIC_3.replaceAll("LIC-3", "LIC-4"),
+    }),
+    "SPEC_ALL_SOC-1.03",
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const o = r.stdout;
+  const rangs = [
+    "## Règles du ticket\n\nRègles: RULE_ALL_LIC-3",
+    "### RULE_ALL_LIC-3 (règle du ticket)",
+    "````\n\nProuve: RULE_ALL_LIC-4, RULE_ALL_LIC-3, LIC-9",
+    "### LIC-9\n- illisible : la ligne `Prouve:` porte un jeton qui n'est pas un identifiant de la grammaire",
+    "### RULE_ALL_LIC-4 (règle prouvée par le ticket, sans la réaliser)",
+    "## Identifiants cités",
+  ].map((m) => o.indexOf(m));
+  assert.ok(rangs.every((i) => i >= 0), `un repère manque : ${rangs}\n${o}`);
+  assert.deepEqual(rangs, [...rangs].sort((a, b) => a - b), o);
+  assert.match(section(o, "RULE_ALL_LIC-4"), /- trouvée : docs\/metier\/regles\/all\/RULE_ALL_LIC-4\.md/);
+  assert.equal(o.split("### RULE_ALL_LIC-4").length, 2, "une règle de Prouve: n'est pas répétée parmi les cités");
+  assert.equal(o.split("### RULE_ALL_LIC-3").length, 2, "une règle des deux lignes est rendue une fois, sous Règles:");
+  // Le commentaire de la ligne est retiré, comme celui de Règles: ; une ligne Prouve: du corps n'est pas la ligne.
+  const regle4 = REGLE_LIC_3.replaceAll("LIC-3", "LIC-4");
+  const commente = lancer(
+    depot({
+      [SPEC]: "# SPEC_ALL_SOC-1\n",
+      [TICKET]: "# Preuves\n\nStatus: ready-for-agent\nType: task\nProuve: RULE_ALL_LIC-4 # écrit par .14\n\n## Où\n\n- a\n",
+      "docs/metier/regles/all/RULE_ALL_LIC-4.md": regle4,
+    }),
+    "SPEC_ALL_SOC-1.03",
+  );
+  assert.equal(commente.status, 0, commente.stderr);
+  assert.doesNotMatch(commente.stdout, /illisible : la ligne `Prouve:`/, "le commentaire ` # …` de Prouve: est retiré");
+  assert.match(commente.stdout, /### RULE_ALL_LIC-4 \(règle prouvée par le ticket, sans la réaliser\)/);
+  const corpsSeul = lancer(
+    depot({
+      [SPEC]: "# SPEC_ALL_SOC-1\n",
+      [TICKET]: "# Preuves\n\nStatus: ready-for-agent\nType: task\n\n## Où\n\nProuve: RULE_ALL_LIC-4\n",
+      "docs/metier/regles/all/RULE_ALL_LIC-4.md": regle4,
+    }),
+    "SPEC_ALL_SOC-1.03",
+  );
+  assert.equal(corpsSeul.status, 0, corpsSeul.stderr);
+  assert.doesNotMatch(corpsSeul.stdout, /règle prouvée par le ticket/, "une ligne Prouve: du corps n'est pas la ligne de l'en-tête");
 });

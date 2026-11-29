@@ -118,7 +118,7 @@ claude plugin update maj-skills@maj || true
   - lignes que ce ticket laisse intactes dans les fichiers qu'il partage avec elle : `skills/chaine/architecte/SKILL.md` lignes 3, 33, 39, 42 et 72 à 80 (le § 6, « Passer la main ») ; `skills/chaine/architecte/references/CONTENU.md` lignes 3 et 7 ; `T/gabarits/programme.md` lignes 3, 16 et 46 ; `R/docs-agents/chaine-de-production.md` lignes 16 et 134 ; `README.md` lignes 86, 87, 164 et 168.
 - Le retrait de la mécanique de copie (workflow, commande, manifeste, gate `skills-recopies`, refus d'éditer la copie), le `.gitignore` du gabarit et la version du plugin : ticket 14.
 - Les dépôts de projet : le script d'environnement de chacun (réglage du compte, fait par le produit), le retrait de la copie d'`anchorpost` (PR 121), le report du nouveau `demarrage.mjs` dans `scripts/agent/` d'un projet, qui garde sa version posée jusqu'à une nouvelle pose.
-- `fedora` : son lot se reprend après `P-24` (ses skills de la chaîne rangés à plat cèdent la place au plugin), par d'autres tickets.
+- Le deuxième projet : son lot se reprend après `P-24` (ses skills de la chaîne rangés à plat cèdent la place au plugin), par d'autres tickets.
 - Le point d'extension de `sujet.sh` qui appelle un script du projet (`A-41`).
 
 ## Comments

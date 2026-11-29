@@ -136,3 +136,4 @@ Fin de l'essai : le relevé des coûts (`## Coût` de la carte du programme, rô
 
 - 2026-11-22 — Écrit par un agent rédacteur sur la spec (lot 6, partie c ; `A-96`, `A-99`, `A-100`, `A-108`, `A-128`, `A-182` point 3, `P-64`) et sur `origin/main` à `97d17e3` (plugin 7.39.0). Points remontés à l'architecte : les huit « Questions à l'architecte ».
 - 2026-11-22 — Repris par le relecteur des tickets après son tour (`A-196`) : l'essai réel (ce que le produit fait d'abord, l'ordre, les cas 2 et 3 jouables, le cas 4 bis, le cas 12 récrit, les cas 18 à 23), l'ADR (le plafond selon `A-89`, les trois gardes), la note, le banc `settings-json` (`relecture: null`) ; mutations R8, R9.
+- 2026-11-29 — Le fichier `80-82-annexes/lot-6.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

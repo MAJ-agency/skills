@@ -8,7 +8,7 @@ Ce fichier suffit pour reprendre. Il remplace, pour l'état courant, [`2026-11-2
 
 ## Pourquoi la passation
 
-Le produit l'a demandée le 2026-11-23 : le travail reprend sur un autre compte. Le compte d'avant était en alerte de limite hebdomadaire. La session de l'architecte A d'avant (`session_012xRpgYDsq5D6zHAnLX65vB`) a coûté environ 1 081 $ du 2026-11-21 au 2026-11-23.
+Le produit l'a demandée le 2026-11-23 : le travail reprend sur un autre compte. Le compte d'avant était en alerte de limite hebdomadaire. La session de l'architecte A d'avant (architecte gouverner-nos-boucles du 2026-11-21) a coûté environ 1 081 $ du 2026-11-21 au 2026-11-23.
 
 ## Reprendre sur un autre compte
 
@@ -61,7 +61,7 @@ Les tickets 75 à 90 sont à « Fait » sur la branche de documentation. Les PR 
 | **Ticket 91** — un socle posé en « chaîne seule » passe son propre gate (`issues/91-un-socle-pose-en-chaine-seule-passe-son-propre-gate.issue.md`, annexes `91-annexes/`) | Écrit par un agent rédacteur sur `main` à `24fbd72` ; patch `91-annexes/ticket-91.patch`, sha256 `bbfa70393ee72bed67b71da5e426e1c51c787c483291ed52aaa7f15885281320` ; suite 1 471 sur 1 471 (`91-annexes/suite.txt`), 21 mutations rouges (`91-annexes/mutations.txt`). Sept défauts : le lint et Prettier sortis des scripts posés par une liste unique tenue par un banc ; les références d'une brique absente gelées et dites ; un seul nom, `docs/agents/chaine-admin.md` ; une règle `required_status_checks` vide dite réglage du dépôt dès la première lecture (`checks_exiges`, `attendre_ci`) ; les cas de durée de `regles.test.mjs` sous charge corrigés sans saut. Aucune question à l'architecte ; deux choix écrits en décisions (3 : le gel écrit à la main ; 6 : la boucle s'arrête sur le réglage du dépôt) que tu peux changer. **Pas encore relu.** Le rapport final du rédacteur s'est perdu dans un redémarrage du conteneur : le ticket et ses annexes sont complets (vérifié : en-tête, sha256, suite, mutations, aucun chemin privé). | **Un tour de relecture du ticket** par un agent Opus neuf (`P-65`), qui rejoue le patch sur un clone neuf de `main` (s'il a bougé, sur `24fbd72` d'abord), puis tes décisions sur ses constats (`A-217` et suivantes), puis une session de ticket Sonnet aux gestes exacts (§ 0 à § 3 du ticket), puis deux tours de contre-relecture sur la PR. Version : 8.3.1 si rien n'entre avant. |
 | **Essai réel du régime 8, `essai-relecture-8`** | Socle posé (PR 1, `9a5e728`), le paquet à juger dans `develop` (PR 2, `52c1c64`), le cadrage dans le sujet `sujet/essai-regime-8` (PR 3, fusionnée le 2026-11-23 à 00 h 32 ; validée double au tour 5, sommet `66ce758`). **Cas déjà joués en réel** : le cycle complet d'un refus contesté et arbitré (PR 2) ; le cas 8, plafond au troisième refus, décision de plafond de l'architecte, compte des tours remis à zéro (PR 3) ; la règle haute `RULE_ALL_PAR-1` relue en double, le produit informé. **La vague 1 n'est pas lancée.** | Voir « L'essai, à reprendre » ci-dessous. |
 | **Sessions de l'essai sur l'ancien compte** | **Arrêtées et archivées** le 2026-11-23 vers 07 h 55 UTC : le Relecteur (aucune distribution en cours, aucune PR ouverte), le capitaine (file vide, **fichier d'arrêt posé** par `boucle.sh --arreter` : ton capitaine le lève par `veille.sh --reprendre`), le conducteur, et les trois sessions de relecture des PR 2 et 3. La passation du conducteur est sur `sujet/essai-regime-8`, sommet `6418fc2` (carte : `## Coût`, `## Dépassements`, `## Passation`, état exact et gestes promis). `develop` est à `52c1c64` ; le sujet n'est pas livré. Coût de l'essai à ce jour : 137,59 $, dont 108,40 $ pour les deux relectures de la PR 3 (Opus, effort xhigh, 667 k et 565 k de contexte, cinq tours). | **À relancer** sur ton compte : un Relecteur, un capitaine et un conducteur de suite (`skills/chaine/architecte/references/lancement.md`). Le conducteur reprend par la `## Passation` de la carte et met son nom sur la ligne `Conducteur:`. |
-| **Capitaine de `skills`** (ancien compte) | `session_012xRpgZtjwXRpXFHzfzaXUc` : arrêté seul après six réveils à file vide, après avoir fusionné 156 et 157. | **À relancer** sur ton compte avant la première PR ordonnée : le prompt de « Le capitaine d'un dépôt » de `lancement.md`, avec la procédure d'un dépôt sans la chaîne copiée en entier, sur Sonnet. Il s'arrête après six réveils à file vide : relance-le à chaque PR ordonnée s'il est arrêté. |
+| **Capitaine de `skills`** (ancien compte) | capitaine skills du 2026-11-22 (5) : arrêté seul après six réveils à file vide, après avoir fusionné 156 et 157. | **À relancer** sur ton compte avant la première PR ordonnée : le prompt de « Le capitaine d'un dépôt » de `lancement.md`, avec la procédure d'un dépôt sans la chaîne copiée en entier, sur Sonnet. Il s'arrête après six réveils à file vide : relance-le à chaque PR ordonnée s'il est arrêté. |
 
 ## L'essai, à reprendre
 
@@ -90,14 +90,14 @@ Dans l'ordre :
 
 ## L'architecte B (Anchorpost, preuve suffisante)
 
-Session `session_012xRpgbZfY6XDgxCUwg1LXD`, sur l'ancien compte : tu ne peux pas lui écrire. Le produit lui transmettra l'identifiant de ta session, et il t'écrira. Il a été prévenu de la passation. Entre vous, il reste :
+Session architecte preuve-suffisante du 2026-11-21, sur l'ancien compte : tu ne peux pas lui écrire. Le produit lui transmettra l'identifiant de ta session, et il t'écrira. Il a été prévenu de la passation. Entre vous, il reste :
 
 - **La cible `^2.0.3`** : quand il publie la CLI 2.0.3 (un dernier correctif, `.76`, est en cours chez lui), le skill `anchorpost` passe de `@maj-agency/anchorpost@^2` à `^2.0.3` là où il le faut, par un petit ticket.
 - **`floor.by` est une clé de `roles`** : la CLI 2.0.4 l'alertera ; le skill `anchorpost` (la fiche `.claude/rules/anchorpost.md`, le gabarit du manifeste) doit le dire.
 - K1 à K3, K5 et K6 sont servis.
 - **Sa demande sur `criticite`** (règle portée par plusieurs specs longues) : dans la liste des suites ci-dessous ; il attend ta réponse.
 
-**L'architecte de Fedora** a signalé un client Prisma périmé à la régénération des index. Conseil donné : régénérer Prisma d'abord, dans leur `index-generes.json`, avec une `verification`. Il reste une phrase de documentation à écrire dans `socle-chaine-de-production` (liste des suites).
+**L'architecte du deuxième projet** a signalé un client Prisma périmé à la régénération des index. Conseil donné : régénérer Prisma d'abord, dans leur `index-generes.json`, avec une `verification`. Il reste une phrase de documentation à écrire dans `socle-chaine-de-production` (liste des suites).
 
 ## Quoi faire, dans l'ordre
 
@@ -126,7 +126,7 @@ Session `session_012xRpgbZfY6XDgxCUwg1LXD`, sur l'ancien compte : tu ne peux pas
    - **La documentation** :
      - les phrases m2 et m3 de README et `CONTENU.md` relevées sur la PR 156 ;
      - la note 8.0.1 : la fourche vers `develop` ;
-     - la phrase Prisma pour Fedora ;
+     - la phrase Prisma pour le deuxième projet ;
      - le skill `chantier` sur la PR du conducteur lui-même vers `develop` ;
      - la longueur du pre-push ;
      - l'avertissement de commitlint sur le pied de page.
@@ -139,7 +139,7 @@ Session `session_012xRpgbZfY6XDgxCUwg1LXD`, sur l'ancien compte : tu ne peux pas
 4. **Les lots 8 et 9 de la spec, ensemble** (section « Les lots » de `relecture-independante.spec.md`) :
    - le lot 8, `skills` lui-même (`A-101`) : un Relecteur pour ce dépôt, par une procédure dans les prompts ; la phrase de `lancement.md` qui mêle le régime des dépôts à chaîne et la procédure de `skills` est coupée en deux ;
    - le lot 9, le nettoyage (`A-102`) : quand plus aucune PR des projets n'est en régime 7, la branche 7 des scripts, `regime-7.md`, les deux anciens skills de revue comme points d'entrée et `Label: contre-revue` sortent du plugin, avec les phrases « relecteur indépendant » de la 7.15.0 et leur test (`A-108`). Il dépend du lot 7 : ne le livre pas avant que les projets aient reposé.
-5. **Le lot 7** (repose dans Anchorpost, Fedora et Iroki, `A-99`) revient à leurs architectes après l'essai.
+5. **Le lot 7** (repose dans Anchorpost, le deuxième projet et le premier projet, `A-99`) revient à leurs architectes après l'essai.
 6. **Les notes encore sans ticket** : la carte de chantier trop lourde, la lecture des blobs par sha.
 
 ## Ce qu'on a appris depuis la passation du 2026-11-21 (à garder)

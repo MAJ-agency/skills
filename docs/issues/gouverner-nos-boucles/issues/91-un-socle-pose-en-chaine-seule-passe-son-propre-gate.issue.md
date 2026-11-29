@@ -88,9 +88,9 @@ Chaque bloc se joue tel quel depuis la racine du dépôt, `S` étant le scratchp
 ### § 0 — Partir de `main`, les annexes
 
 ```bash
-git fetch origin main '+refs/heads/claude-jfrt-fam/lucid-pasteur-q59f3p:refs/remotes/origin/claude-jfrt-fam/lucid-pasteur-q59f3p'
+git fetch origin main '+refs/heads/<branche de documentation du 2026-11-21>:refs/remotes/origin/<branche de documentation du 2026-11-21>'
 git switch -C claude/chaine-seule origin/main
-mkdir -p "$S/91" && for f in ticket-91.patch mutations.mjs version-suivante.mjs charge.sh durees-sous-charge.sh poser-chaine-seule.mjs essai-chaine-seule.sh liens.mjs; do git show "origin/claude-jfrt-fam/lucid-pasteur-q59f3p:docs/issues/gouverner-nos-boucles/issues/91-annexes/$f" > "$S/91/$f"; done
+mkdir -p "$S/91" && for f in ticket-91.patch mutations.mjs version-suivante.mjs charge.sh durees-sous-charge.sh poser-chaine-seule.mjs essai-chaine-seule.sh liens.mjs; do git show "origin/<branche de documentation du 2026-11-21>:docs/issues/gouverner-nos-boucles/issues/91-annexes/$f" > "$S/91/$f"; done
 sha256sum "$S/91/ticket-91.patch"
 git log -1 --format=%h origin/main; git show origin/main:.claude-plugin/plugin.json | grep '"version"'
 pnpm install --frozen-lockfile
@@ -293,3 +293,4 @@ Sur un clone neuf de `main` à `24fbd72` (plugin 8.3.0), le 2026-11-23, Node 22.
 
 - 2026-11-23 — Écrit par un agent rédacteur sur l'essai réel de la pose du socle en chaîne seule (journal du programme, 14 h 32 et 15 h 05 UTC du 2026-11-22), sur un clone neuf de `main` à `24fbd72` (plugin 8.3.0) ; essais, bancs, mutations et suite joués.
 - 2026-11-23 — Retouché après la relecture du ticket (A-219 : tous les constats pris, [`91-annexes/relecture-tour-1.md`](91-annexes/relecture-tour-1.md)), par le relecteur, le rédacteur d'origine perdu dans un redémarrage du conteneur : le rapport C1 de `regles.test.mjs` en étalons (B1, mutation V22) ; « ou retirer la règle » retiré du message `RÉGLAGE DU DÉPÔT`, de son test et de `admin.md`, le cas « aucun check exigé » écrit et renvoyé à un ticket de suite (B2, V23, V24) ; `zizmor` dans la note (m1) ; `eslint.config.mjs` découpé par `/\r?\n/`, une erreur sans bloc (m2, V25, V26) ; une seule mesure de charge, celle d'`etalon.txt` (m3) ; les PR 44 et 56 dans « Fichiers chauds » (m4). Patch régénéré sur `24fbd72` (sha256 `00365efa…`, arbre `5c153632…`, `448 insertions(+), 60 deletions(-)`) ; § 1, § 2, l'essai de pose, les 26 mutations et la suite entière rejoués, seuls sur le poste. Pas de second tour sur le ticket : les deux tours de la PR vont à un agent neuf.
+- 2026-11-29 — Le fichier `91-annexes/ticket-91.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

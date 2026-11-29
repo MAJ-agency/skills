@@ -17,7 +17,7 @@
  *      (une personne, pas un identifiant `session_…`), `Conducteur:`, `## Coût` dès `4-vague-1` (aucune section
  *      `## Rétro` n'est exigée, pas même à `fini`) ; une ligne de `## Coût` au-delà du plafond de son rôle (`plafonds` de `.claude/chaine.json`,
  *      l'égalité compte : `fille` 400 k tokens, `conducteur` 400 k tokens, le coût ne se juge pas ; l'`architecte` n'a pas de plafond, tout autre rôle, `relecture` compris, n'est pas jugé) exige une
- *      ligne de `## Dépassements` pour la même session (sans contrat, aucun plafond ; une carte gelée n'est pas
+ *      ligne de `## Dépassements` sous le même libellé de session (sans contrat, aucun plafond ; une carte gelée n'est pas
  *      jugée sur ses dépassements) ; `Architecte:` est facultative. Une carte d'avant ces deux lignes, gelée
  *      dans la clé `fiches` de la dette, écrite une seule fois (`--geler-fiches`), garde l'ancienne règle :
  *      `Architecte:` non vide ;
@@ -38,7 +38,21 @@
  *      (`fichier.test.ts` « titre ») qui existent dans les fichiers de tests suivis et sont actifs ;
  *  12. `Sensibles:`, si la ligne est dans l'en-tête, vaut `—` ou des chemins (ou des motifs) séparés par des
  *      virgules puis ` — accord de <nom>, <AAAA-MM-JJ>` : la forme seule est jugée, la ligne n'est jamais exigée ;
- *  13. `Relecture:`, si la ligne est dans l'en-tête, vaut `double` ; elle n'est jamais exigée.
+ *  13. `Relecture:`, si la ligne est dans l'en-tête, vaut `double` ; elle n'est exigée qu'en régime 8 (règle 14) ;
+ *  14. en régime 8 (la clé `relecture` de `.claude/chaine.json`, lue dans l'arbre de travail, A-97 ; lot 5c), la règle 7
+ *      ne joue plus (`Label: contre-revue` n'est plus exigé, A-94), et un ticket ouvert qui cite sur `Règles:` ou sur `Prouve:`
+ *      une règle de criticité haute porte `Relecture: double` (A-90) ; la criticité se lit dans l'en-tête du fichier de la règle et dans l'index
+ *      Anchorpost (`anchorpost/anchorpost.json`), la plus haute des deux, la règle en vigueur si l'un des deux le dit (comme
+ *      le calcul, A-134), par les lecteurs du calcul « double relecture
+ *      exigée » (`scripts/chaine/double-relecture.mjs`, skill fusionner, exigé en régime 8 : sortie 2 sans lui) ;
+ *  15. `Prouve:`, chaque ligne de l'en-tête : les règles qu'un ticket prouve sans les réaliser, lues comme `Règles:` (règle
+ *      10) ; jamais une règle que `Règles:` cite aussi ; `Prouve: —` est refusée (K3 de la preuve suffisante) ;
+ *  16. la preuve suffisante (K3, spec de la preuve suffisante, § 8) : quand l'index commis `anchorpost/anchorpost.json` est au pivot 3
+ *      (`"schema": "3"`), un ticket `ready-for-agent` (hors dette) dont `Règles:` ou `Prouve:` cite une règle sans
+ *      criticité, sans cas attendu, ou absente de l'index, ou dont `## Surfaces` ne nomme pas chaque cas attendu de ces
+ *      règles (`RULE_…#<cas>`), est refusé si l'index dit `project.sufficiency: enforce`, signalé sinon (`observe`, le
+ *      défaut), sans changer la sortie ; sans index au pivot 3 (absent, ou d'un autre schéma) : rien. Un index présent qui
+ *      n'est pas du JSON : sortie 1, la cause dite, quel que soit le pivot ou le régime, `--elaguer` et `--geler-*` compris.
  *
  * Usage : node scripts/verify/tickets.mjs [--elaguer | --geler-types | --geler-fiches]   (pnpm check:tickets — CI)
  * Sortie 2 : `scripts/docs/identifiants.mjs` absent (posé par `socle-monorepo`).
@@ -46,6 +60,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 // La grammaire est posée par socle-monorepo, pas par ce skill : sans elle, un refus qui la nomme
 // plutôt qu'un module introuvable.
 if (!existsSync(new URL('../docs/identifiants.mjs', import.meta.url))) {
@@ -92,6 +107,11 @@ const regles = new Set(
     .map(({ id }) => id),
 );
 const regleExiste = (id) => regles.has(id);
+const fichiersDesRegles = new Map(
+  ls('docs/metier/regles/*/RULE_*.md')
+    .map((c) => [identifiantDeLaRegle(basename(c)), c])
+    .filter(([id, c]) => id && c === `docs/metier/regles/${dossierDuContexte(lireIdentifiant(id).contexte)}/${id}.md`),
+);
 
 // Fichiers de tests suivis, lus à la demande : seul un défaut `Fait` les fait ouvrir.
 let fichiersDeTest = null;
@@ -123,7 +143,82 @@ try {
   process.exit(1);
 }
 
+// Régime 8 (lot 5c) : la clé `relecture` dans le contrat de l'arbre de travail, quelle que soit sa forme (A-97).
+let regime = 7;
+let niveauDe = () => null;
+try {
+  const c = existsSync(CHAINE) ? JSON.parse(readFileSync(CHAINE, 'utf8')) : null;
+  if (c !== null && typeof c === 'object' && Object.hasOwn(c, 'relecture')) regime = 8;
+} catch {
+  // déjà dit par lireCheminsSensibles
+}
+if (regime === 8) {
+  const double = [join(ROOT, 'scripts/chaine/double-relecture.mjs'), new URL('../../../../fusionner/scripts/double-relecture.mjs', import.meta.url).pathname].find(existsSync);
+  if (!double) {
+    console.error('tickets : régime 8 et scripts/chaine/double-relecture.mjs introuvable (skill fusionner) : la criticité des règles citées ne se lit pas ; rejouer /maj-skills:fusionner poser');
+    process.exit(2);
+  }
+  const { enTeteDeRegle, reglesDeLIndex } = await import(pathToFileURL(double).href);
+  const comparable = (s) => s.normalize('NFC').toUpperCase().toLowerCase();
+  const INDEX = join(ROOT, 'anchorpost/anchorpost.json');
+  let index = null;
+  let indexIllisible = null;
+  if (existsSync(INDEX))
+    try {
+      index = reglesDeLIndex(readFileSync(INDEX, 'utf8'));
+    } catch (e) {
+      indexIllisible = `anchorpost/anchorpost.json : ${e.message}`;
+    }
+  const NIVEAUX = ['low', 'medium', 'high'];
+  // Comme le calcul (`hautes` de double-relecture.mjs, A-113, A-134) : le plus haut des deux niveaux, et l'un des deux
+  // suffit à dire la règle en vigueur ; rejetée ou obsolète dans l'index et dans son en-tête, elle ne compte pas.
+  niveauDe = (id) => {
+    if (indexIllisible) return { illisible: indexIllisible };
+    const lus = [];
+    const r = index?.get(comparable(id));
+    if (r) lus.push(r);
+    const f = fichiersDesRegles.get(id);
+    if (f)
+      try {
+        lus.push(enTeteDeRegle(readFileSync(join(ROOT, f), 'utf8')));
+      } catch (e) {
+        return { illisible: `${f} : ${e.message}` };
+      }
+    if (!lus.some((l) => l.enVigueur)) return null;
+    return lus.map((l) => l.niveau).filter(Boolean).sort((a, b) => NIVEAUX.indexOf(b) - NIVEAUX.indexOf(a))[0] ?? null;
+  };
+}
+
+// Preuve suffisante (règle 16) : l'index commis, lu dans l'arbre de travail ; seul son `schema` décide si elle se juge.
+let suffisance = null;
+const INDEX_ANCHORPOST = join(ROOT, 'anchorpost/anchorpost.json');
+if (existsSync(INDEX_ANCHORPOST)) {
+  let lu;
+  try {
+    lu = JSON.parse(readFileSync(INDEX_ANCHORPOST, 'utf8'));
+  } catch (e) {
+    console.error(`tickets : anchorpost/anchorpost.json illisible (${e.message.split('\n')[0]}) : la criticité et les cas des règles citées ne se lisent pas ; régénérer l'index`);
+    process.exit(1);
+  }
+  if (lu !== null && typeof lu === 'object' && lu.schema === '3') {
+    const parCle = new Map((Array.isArray(lu.rules) ? lu.rules : []).filter((r) => typeof r?.key === 'string').map((r) => [r.key, r]));
+    suffisance = {
+      mode: lu.project?.sufficiency === 'enforce' ? 'enforce' : 'observe',
+      regle: (id) => {
+        const r = parCle.get(id);
+        if (!r) return null;
+        return {
+          criticite: ['low', 'medium', 'high'].includes(r.criticality?.level) ? r.criticality.level : null,
+          cas: (Array.isArray(r.cases) ? r.cases : []).map((c) => c?.id).filter((c) => typeof c === 'string'),
+          close: ['rejected', 'obsolete'].includes(r.validation?.status),
+        };
+      },
+    };
+  }
+}
+
 const erreurs = [];
+const avertissements = [];
 // Les fiches que les skills lisent : celles du skill `tickets`, pas celles d'origine de Matt Pocock.
 const fiche = (nom) => (existsSync(join(ROOT, 'docs/agents', nom)) ? readFileSync(join(ROOT, 'docs/agents', nom), 'utf8') : null);
 erreurs.push(...ecartsFiches({ issueTracker: fiche('issue-tracker.md'), triageLabels: fiche('triage-labels.md') }));
@@ -147,9 +242,13 @@ for (const chemin of chemins) {
     cheminsSensibles,
     regleExiste,
     testExiste,
+    regime,
+    niveauDe,
+    suffisance,
   });
   for (const e of r.erreurs) erreurs.push(`${chemin}:${e.ligne} : ${e.message}`);
-  if (geles.has(chemin) && r.pret && ecartsFormatPret(texte, cheminsSensibles).length > 0) detteActive.add(chemin);
+  for (const e of r.avertissements) avertissements.push(`${chemin}:${e.ligne} : ${e.message}`);
+  if (geles.has(chemin) && r.pret && ecartsFormatPret(texte, cheminsSensibles, { regime }).length > 0) detteActive.add(chemin);
   if (r.type === null) sansType.push(chemin);
 }
 const typesEnDette = new Set(sansType.filter((c) => typesGeles.has(c)));
@@ -221,6 +320,10 @@ if (process.argv.includes('--elaguer')) {
   writeFileSync(DETTE, `${JSON.stringify(dette, null, 2)}\n`);
   console.log(`tickets : dette élaguée — ${dette.tickets.length} ticket(s) prêt(s) hors format restent gelés`);
   process.exit(0);
+}
+if (avertissements.length > 0) {
+  console.log(`tickets : ${avertissements.length} avertissement(s) de la preuve suffisante (observe : rien n'est refusé) :`);
+  for (const a of avertissements) console.log(`  ${a}`);
 }
 if (erreurs.length > 0) {
   console.error(`tickets : ${erreurs.length} écart(s) :`);

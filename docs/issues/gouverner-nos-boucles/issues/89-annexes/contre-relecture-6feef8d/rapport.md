@@ -12,7 +12,7 @@ Clone neuf de `https://github.com/MAJ-agency/skills`, le 2026-11-22 : la PR à `
 - **Le gabarit du manifeste** (placeholders remplacés) : accepté par `index` et `check` de la 2.0.2, sans erreur au groupe 1, alors que le plancher n'a pas de `by`.
 - **`init` sur un dépôt déjà branché** selon l'étape 4 : `conservé scripts/docs/index-generes.json`, `inchangé package.json`, `conservé scripts/verify/anchorpost.mjs` ; seul le manifeste est réécrit.
 - **La fiche contre le gate `tickets` et `preuves.mjs`** de `main` : `ecartsSuffisance` lit `Règles:` et `Prouve:`, refuse en `enforce` et avertit en `observe` une règle « à classer », sans cas, ou un cas que `## Surfaces` ne nomme pas (`RULE_…#<cas>`, même grammaire que la fiche) ; `preuves.mjs` joue `compare --base <base> --json`, ne juge rien sans index au pivot 3. La criticité (`by`, `reason`, `date`), les quatre genres, les deux portées, les dix familles, `caseRevision` et l'étiquette de cas suivent la copie de la spec (§ 1) et le README de la CLI ; `compare` sort 0 en `observe` et 1 en `enforce` (README, et joué).
-- **Rien d'un projet client** dans les lignes ajoutées (grep des noms de projets, de personnes et de chemins privés : seule la ligne déjà présente des EPIC d'exemple, « licences », passe). Le nom d'une fédération cliente et un compte d'un projet restent dans `SKILL.md` l. 50 et 70, hors du diff, déjà sur `main`.
+- **Rien d'un projet client** dans les lignes ajoutées (grep des noms de projets, de personnes et de chemins privés : seule la ligne déjà présente des EPIC d'exemple, « licences », passe). Le nom d'une organisation cliente et un compte d'un projet restent dans `SKILL.md` l. 50 et 70, hors du diff, déjà sur `main`.
 - **Le titre** : 110 caractères avec « (#157) ». CI verte au sommet (`bancs`, CodeQL).
 
 ## Constats à corriger
@@ -99,3 +99,5 @@ Le patch unique, sur un arbre détaché à `6feef8d` ([`essais/bancs-avant-apres
 3. **Le comportement de `compare` en `enforce`** sur les écarts que la fiche énumère : lu dans le README de la 2.0.2 ; joué seulement en `observe`, sans écart.
 4. **La suite entière sur le patch final** : jouée sur les trois premières retouches seulement (1 458 sur 1 458) ; la session la joue sur le patch (`A-213`).
 5. **La 2.0.3 et les suivantes** : le skill suit `@^2` ; ce qu'une version suivante change à `init` ou à `migrate manifest` n'est pas établi.
+
+- 2026-11-29 — Le fichier `../pr-anchorpost.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

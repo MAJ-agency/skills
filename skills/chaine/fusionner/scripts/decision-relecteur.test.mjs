@@ -3,7 +3,7 @@
 // jouet, aucun processus, aucune horloge : l'instant est une entrée.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ILLISIBLE, MENTION_ARBITRAGE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, decider, ecrireDistribution, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
+import { ILLISIBLE, MENTION_ARBITRAGE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireNote, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
 import { LectureIllisible, PIED, ecrireVerdict } from './verdict.mjs';
 
 const [V1, V2, V3, V4, T, V5, T2] = ['a', 'b', 'c', 'd', 'e', 'f', '9'].map((c) => c.repeat(40));
@@ -46,6 +46,7 @@ const LIGNES = (texte) => [
   { a: 'auteur', session: 'session_auteur', texte },
   { a: 'conducteur', session: 'session_conducteur', texte },
 ];
+const ECART_96 = (id) => `Demande écartée — commentaire ${id} modifié après sa création : redemander la relecture d'un commentaire neuf, jamais modifié`;
 const RIEN_EN_PLACE = (regle) => ({ regle, geste: 'rien', raison: 'etiquette-en-place' });
 const HORS_FILE = { regle: null, geste: 'rien', raison: 'hors-file' };
 const comptes = (champs) => {
@@ -119,7 +120,7 @@ test('H6 — un bloquant écarté, un autre corrigé et poussé : tour 2 ordinai
   assert.equal(comptes({ commentaires: refuse, tete: V2 }), 2);
 });
 
-test("H7 — deux verdicts exigés, R1 a rendu, pas R2 : attente (r5), puis R2 remplacée, le verdict de R1 reste ; R1 a refusé : `à-reprendre` sans attendre", () => {
+test("H7 — deux verdicts exigés, R1 a rendu, pas R2 : attente (r5), puis R2 remplacée, le verdict de R1 reste ; R1 a refusé : l'attente de R2, puis `à-reprendre` à son verdict", () => {
   const double = { exiges: 2 };
   const un = [DEMANDE(), D(1, V1, ['r1', 'r2']), verdict(1, 'r1', 'validé')];
   assert.deepEqual(joue({ ...double, commentaires: fil(...un) }), { regle: 5, geste: 'rien', raison: 'attente', attendues: ['r2'], echeance: DEBUT + 60_000 + 2 * H });
@@ -135,9 +136,12 @@ test("H7 — deux verdicts exigés, R1 a rendu, pas R2 : attente (r5), puis R2 r
     retirer: ['à-relire'],
     lignes: LIGNES('verdict écrit sur la PR 12 : validé, double'),
   });
-  // Un refus suffit : le tour est refusé dès qu'un de ses verdicts l'est, sans attendre R2.
-  const refus = joue({ ...double, commentaires: fil(DEMANDE(), D(1, V1, ['r1', 'r2']), verdict(1, 'r1', 'refusé')) });
-  assert.deepEqual([refus.regle, refus.poser, refus.lignes[0].texte], [4, 'à-reprendre', 'verdict écrit sur la PR 12 : refusé, double']);
+  // Un refus attend les verdicts de son tour (A-265 (1)) : R1 refuse, R2 attendue, rien ne s'annonce ; le verdict
+  // de R2, validé ou refusé, annonce le refus, avec tous les verdicts du tour sur la PR.
+  const refus = [DEMANDE(), D(1, V1, ['r1', 'r2']), verdict(1, 'r1', 'refusé')];
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus) }), { regle: 4, geste: 'rien', raison: 'attente', attendues: ['r2'], echeance: DEBUT + 60_000 + 2 * H });
+  for (const mot of ['validé', 'refusé'])
+    assert.deepEqual(joue({ ...double, commentaires: fil(...refus, verdict(1, 'r2', mot)) }), { regle: 4, geste: 'etiqueter', poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES('verdict écrit sur la PR 12 : refusé, double') }, mot);
   // Deux verdicts validés de la même session ne font pas deux sessions.
   assert.equal(joue({ ...double, commentaires: fil(DEMANDE(), D(1, V1, ['r1', 'r2']), verdict(1, 'r1', 'validé'), verdict(1, 'r1', 'validé')) }).raison, 'attente');
 });
@@ -279,7 +283,7 @@ test('H15 — renvoi du capitaine pour un contrôle instable : `fusion-bloquée`
 test("H16 — sous-PR mise à jour par le capitaine : « même contenu propre » rendu vrai, la PR garde son verdict (r2, rien) ; rendu faux ou absent, `à-reprendre` (r3)", () => {
   const valide = fil(DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'validé'), `Passage du capitaine \`cap-1\` depuis 10:04 UTC, tour 2\n<!-- capitaine:passage cap-1 -->\n\n---\n${PIED}`);
   const mise = { commentaires: valide, etiquettes: ['à-fusionner'], tete: T };
-  assert.deepEqual(joue({ ...mise, memeContenu: { [V1]: true } }), RIEN_EN_PLACE(2));
+  assert.deepEqual(joue({ ...mise, memeContenu: { [V1]: true } }), { regle: 2, geste: 'noter', note: { tour: 1, sommet: V1, verdict: 'validé' }, lignes: [] });
   assert.equal(tourValide(pr({ ...mise, memeContenu: { [V1]: true } })).numero, 1, 'le capitaine juge par la même définition');
   for (const memeContenu of [{}, { [V1]: false }, { [V1]: 'même' }, { [V1]: 1 }]) {
     assert.equal(joue({ ...mise, memeContenu }).regle, 3, JSON.stringify(memeContenu));
@@ -379,7 +383,7 @@ test("A-107 — sur un chemin sensible, un verdict sans la ligne « /security-re
     assert.equal(tourValide(pr({ sensible: true, commentaires: avec(securite) })), null, String(securite));
     assert.deepEqual(joue({ sensible: true, commentaires: avec(securite), etiquettes: ['à-fusionner'] }), { regle: 3, geste: 'etiqueter', poser: 'à-relire', retirer: ['à-fusionner'], lignes: LIGNES('PR 12 : relecture incomplète') }, String(securite));
     assert.equal(joue({ sensible: false, commentaires: avec(securite) }).poser, 'à-fusionner', 'hors chemin sensible, la ligne n\'est pas exigée');
-    assert.equal(joue({ sensible: true, commentaires: avec(securite, 'refusé') }).geste, 'reecrire', 'un refus sans la ligne se lit incomplet lui aussi');
+    assert.equal(joue({ sensible: true, commentaires: avec(securite, 'refusé') }).poser, 'à-reprendre', 'un refus sans la ligne reste un refus (ticket 66)');
   }
   assert.equal(joue({ sensible: true, commentaires: avec('lancée') }).poser, 'à-fusionner');
   assert.equal(tourValide(pr({ sensible: true, commentaires: avec('lancée') })).numero, 1);
@@ -526,6 +530,16 @@ test("A-115 — une marque presque à la forme n'est jamais ignorée : une ligne
     ['Arbitrage — R3 — écarté', 'Arbitrage —'],
     [`${ECARTE}\net voici pourquoi`, 'Arbitrage —'],
     ['Lecture illisible', 'Lecture illisible'],
+    // Le périmètre (ticket perimetre-fige 2) : chaque préfixe sans sa forme.
+    ['Périmètre — correction\nFichiers: docs/', 'Périmètre —'],
+    ['Périmètre — correction\nFichiers: docs/*\nDécisions: aucune\nSujets: glossaire', 'Périmètre —'],
+    ['Périmètre — correction\nFichiers: docs/, \nDécisions: aucune\nSujets: glossaire', 'Périmètre —'],
+    ['Périmètre — correction\nFichiers: docs/\nDécisions: aucune\nSujets: glossaire\nmerci', 'Périmètre —'],
+    ['Périmètre absent.', 'Périmètre absent'],
+    ['Périmètre dépassé', 'Périmètre dépassé'],
+    ['Périmètre dépassé — docs/a.md\ndocs/b.md', 'Périmètre dépassé'],
+    ['Suite — le glossaire', 'Suite —'],
+    ['Suite — le glossaire —  ', 'Suite —'],
   ]) {
     assert.deepEqual(joue({ commentaires: fil(...base, corps) }), ILL(`commentaire 103 : préfixe « ${prefixe} » sans la forme de sa marque`), corps);
     assert.throws(() => lireMarques(fil(...base, corps)), LectureIllisible, corps);
@@ -663,11 +677,13 @@ test("A-115 — renvoi du capitaine en cours, refus d'une session remplacée, é
   assert.equal(joue({ commentaires: avant, tete: V2 }).raison, 'attente');
   assert.equal(tourValide(pr({ commentaires: avant, tete: V2 })), null);
   assert.equal(joue({ commentaires: fil(DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r2', 'validé'), D(1, V1, ['r1', 'r2'], 'complète'), verdict(1, 'r1', 'validé')), exiges: 2 }).raison, 'attente', 'la session complétée avait écrit avant d\'être nommée');
-  // Une demande `À relire` d'un compte sans droit, ou éditée, ne donne pas ses destinataires.
-  for (const hors of [{ de: 'NONE' }, { edite: true }]) {
-    const lignes = joue({ commentaires: fil({ corps: DEMANDE(), ...hors }, D(1, V1, ['r1']), verdict(1, 'r1', 'validé')) }).lignes;
+  // Une demande `À relire` d'un compte sans droit, ou éditée, ne donne pas ses destinataires. Éditée, elle rend d'abord
+  // `signaler` (ticket 96) ; sa trace écrite, les lignes du geste d'avant restent sans destinataire.
+  for (const [hors, plus] of [[{ de: 'NONE' }, []], [{ edite: true }, [ECART_96(100)]]]) {
+    const lignes = joue({ commentaires: fil({ corps: DEMANDE(), ...hors }, D(1, V1, ['r1']), verdict(1, 'r1', 'validé'), ...plus) }).lignes;
     assert.deepEqual(lignes.map((l) => l.session), [null, null], JSON.stringify(hors));
   }
+  assert.equal(joue({ commentaires: fil({ corps: DEMANDE(), edite: true }, D(1, V1, ['r1']), verdict(1, 'r1', 'validé')) }).geste, 'signaler');
 });
 
 test('distribution : ce que `ecrireDistribution` écrit, `lireDistribution` le relit, pied de page des sessions cloud compris', () => {
@@ -762,6 +778,26 @@ test("la file : une livraison de sujet n'est regardée que si elle porte `à-rel
     assert.equal(joue({ branche, etiquettes: ['à-relire', 'à-fusionner'] }).regle, 3, branche);
   }
   assert.equal(joue({ branche: 'feat/sujet/x', etiquettes: ['à-fusionner'] }).regle, 3);
+});
+
+test("ticket 66 — un refus ne compte jamais moins qu'un refus : sans « lancée » sur un chemin sensible, ou sur un autre sommet, un `refusé` lisible rend `à-reprendre` et compte au plafond", () => {
+  const base = [DEMANDE(), D(1, V1, ['r1'])];
+  const refus = (options) => fil(...base, verdict(1, 'r1', 'refusé', options));
+  for (const [nom, champs] of [
+    ['sensible, sans la ligne', { sensible: true, commentaires: refus({}) }],
+    ['sensible, « non requise »', { sensible: true, commentaires: refus({ securite: 'non requise' }) }],
+    ['un autre sommet', { commentaires: refus({ sommet: V2 }) }],
+    ['sensible, un autre sommet, sans la ligne', { sensible: true, commentaires: refus({ sommet: V2 }) }],
+  ]) {
+    assert.deepEqual(joue(champs), { regle: 4, geste: 'etiqueter', poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES('verdict écrit sur la PR 12 : refusé') }, nom);
+    assert.equal(comptes(champs), 1, `${nom} : le tour refusé compte au plafond`);
+    assert.equal(tourValide(pr(champs)), null, `${nom} : jamais validé`);
+  }
+  // Ce qui ne change pas : un `validé` ou un `incomplet` sans « lancée », ou sur un autre sommet, se lit `incomplet`.
+  assert.equal(joue({ sensible: true, commentaires: fil(...base, verdict(1, 'r1', 'validé')) }).geste, 'reecrire');
+  assert.equal(joue({ commentaires: fil(...base, verdict(1, 'r1', 'validé', { sommet: V2 })) }).geste, 'reecrire');
+  // Un verdict illisible n'est pas un refus lisible : il reste `incomplet`, même s'il porte « refusé ».
+  assert.equal(joue({ commentaires: fil(...base, verdict(1, 'r1', 'refusé').replace('Bloquants: 1', 'Bloquants: 0')) }).geste, 'reecrire');
 });
 
 test("verdicts d'un tour : le dernier de chaque session nommée ; un verdict sur un autre sommet, ou illisible, se lit `incomplet`", () => {
@@ -910,4 +946,395 @@ test("A-118 — une clé venue de l'entrée n'est jamais lue sur un prototype : 
   assert.equal(tourValide(pr({ commentaires: deuxTours, tete: T2, memeContenu: Object.assign(Object.create({ [T]: false }), { [V1]: true }) })), null, 'une réponse héritée pour un tour plus récent est une clé qui manque');
   // L'état hérité d'une session n'est pas un état connu.
   assert.equal(joue({ commentaires: fil(DEMANDE(), D(1, V1, ['r1'])), sessions: Object.create({ r1: 'morte' }) }).raison, 'attente');
+});
+
+// --- Suite du ticket 66 (ticket 68) : A-182, point 2 -------------------------------------------------------------------
+
+test("A-182 (2) — une session à un autre couple que la PR (`couple`) est remplacée, cause `couple`, jamais relancée ; une fois par tour, puis la panne", () => {
+  const distribue = [DEMANDE(), D(1, V1, ['r1'])];
+  assert.deepEqual(joue({ commentaires: fil(...distribue), sessions: { r1: 'couple' } }), { regle: 5, geste: 'remplacer', tour: 1, sommet: V1, sessions: ['r1'], session: 'r1', cause: 'couple' });
+  // Un `incomplet` à relancer, mais la session est à l'ancien couple : remplacée, pas relancée.
+  const incomplet = [...distribue, verdict(1, 'r1', 'incomplet')];
+  assert.equal(joue({ commentaires: fil(...incomplet) }).geste, 'reecrire');
+  assert.deepEqual(joue({ commentaires: fil(...incomplet), sessions: { r1: 'couple' } }), { regle: 5, geste: 'remplacer', tour: 1, sommet: V1, sessions: ['r1'], session: 'r1', cause: 'couple' });
+  // Une PR devenue double : la session ajoutée d'abord (`completer`), puis l'ancienne au mauvais couple remplacée.
+  assert.equal(joue({ commentaires: fil(...distribue), exiges: 2, sessions: { r1: 'couple' } }).geste, 'completer');
+  assert.deepEqual(joue({ commentaires: fil(DEMANDE(), D(1, V1, ['r1']), D(1, V1, ['r1', 'r2'], 'complète')), exiges: 2, sessions: { r1: 'couple', r2: 'vivante' } }), { regle: 5, geste: 'remplacer', tour: 1, sommet: V1, sessions: ['r1', 'r2'], session: 'r1', cause: 'couple' });
+  // Déjà remplacée une fois dans ce tour : la remplaçante à un autre couple, c'est la panne.
+  const remplace = [...distribue, D(1, V1, ['r2'], 'remplace', 'r1')];
+  assert.equal(joue({ commentaires: fil(...remplace), sessions: { r2: 'couple' } }).geste, 'panne');
+  // `vivante` reste vivante, et un mot hors des quatre reste refusé.
+  assert.equal(joue({ commentaires: fil(...distribue), sessions: { r1: 'vivante' } }).raison, 'attente');
+  assert.throws(() => joue({ commentaires: fil(...distribue), sessions: { r1: 'autre-couple' } }), TypeError);
+});
+
+// --- Ticket 94 : « même contenu propre » qui garde un verdict ou un refus se dit sur la PR (A-224, A-239 (1)) ------------
+
+const NOTE = (tete, tour, mot, sommet, raison = 'de V à T : 1 fusion(s) de origin/develop, 0 commit(s) d\'index générés') => ecrireNote({ tete, tour, verdict: mot, sommet, raison });
+
+test("ticket 94 — un refus gardé (#17) : `etiqueter` (r4) porte la note du tour, une fois par tête et par tour ; une tête égale au sommet n'en porte pas", () => {
+  const refuse = [DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé'), DEMANDE(T)];
+  const meme = { tete: T, memeContenu: { [V1]: true } };
+  assert.deepEqual(joue({ ...meme, commentaires: fil(...refuse) }), {
+    regle: 4,
+    geste: 'etiqueter',
+    poser: 'à-reprendre',
+    retirer: ['à-relire'],
+    lignes: LIGNES('verdict écrit sur la PR 12 : refusé'),
+    note: { tour: 1, sommet: V1, verdict: 'refusé' },
+  });
+  // La note de cette tête et de ce tour au fil : l'étiquette seule, sans seconde note.
+  const note = joue({ ...meme, commentaires: fil(...refuse, NOTE(T, 1, 'refusé', V1)) });
+  assert.deepEqual([note.regle, note.geste, note.poser, Object.hasOwn(note, 'note')], [4, 'etiqueter', 'à-reprendre', false]);
+  // La note d'une autre tête, ou d'un autre tour, ne compte pas pour celle-ci.
+  assert.deepEqual(joue({ ...meme, commentaires: fil(...refuse, NOTE(T2, 1, 'refusé', V1)) }).note, { tour: 1, sommet: V1, verdict: 'refusé' });
+  assert.deepEqual(joue({ ...meme, commentaires: fil(...refuse, NOTE(T, 2, 'refusé', V1)) }).note, { tour: 1, sommet: V1, verdict: 'refusé' });
+  // Une tête égale au sommet du tour : ni note, ni `noter`.
+  const surLeSommet = joue({ commentaires: fil(...refuse.slice(0, 3), DEMANDE()) });
+  assert.deepEqual([surLeSommet.regle, surLeSommet.geste, Object.hasOwn(surLeSommet, 'note')], [4, 'etiqueter', false]);
+  const valide = fil(DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'validé'));
+  assert.deepEqual(joue({ commentaires: valide, etiquettes: ['à-fusionner'] }), RIEN_EN_PLACE(2));
+  assert.equal(Object.hasOwn(joue({ commentaires: valide }), 'note'), false);
+});
+
+test("ticket 94 — un verdict gardé : `etiqueter` (r2) porte la note ; l'étiquette en place, `noter` (r2) au lieu de rien, puis rien une fois la note écrite", () => {
+  const valide = [DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'validé'), DEMANDE(T)];
+  const meme = { tete: T, memeContenu: { [V1]: true } };
+  assert.deepEqual(joue({ ...meme, commentaires: fil(...valide) }), {
+    regle: 2,
+    geste: 'etiqueter',
+    poser: 'à-fusionner',
+    retirer: ['à-relire'],
+    lignes: LIGNES('verdict écrit sur la PR 12 : validé'),
+    note: { tour: 1, sommet: V1, verdict: 'validé' },
+  });
+  assert.deepEqual(joue({ ...meme, commentaires: fil(...valide), etiquettes: ['à-fusionner'] }), { regle: 2, geste: 'noter', note: { tour: 1, sommet: V1, verdict: 'validé' }, lignes: [] });
+  assert.deepEqual(joue({ ...meme, commentaires: fil(...valide, NOTE(T, 1, 'validé', V1)), etiquettes: ['à-fusionner'] }), RIEN_EN_PLACE(2));
+  const ecrite = joue({ ...meme, commentaires: fil(...valide, NOTE(T, 1, 'validé', V1)) });
+  assert.deepEqual([ecrite.geste, Object.hasOwn(ecrite, 'note')], ['etiqueter', false]);
+});
+
+test("ticket 94 — la reprise non comptée de la règle 4 (`distribuer`) n'a pas de note : un tour neuf suit, sur la tête", () => {
+  const conteste = fil(DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé'), ECARTE, DEMANDE(T));
+  assert.deepEqual(joue({ commentaires: conteste, tete: T, memeContenu: { [V1]: true } }), { regle: 4, geste: 'distribuer', tour: 2, sommet: T, nombre: 1, preferees: ['r1'], mention: MENTION_ARBITRAGE });
+});
+
+test("ticket 94 — la note est une trace hors de `dernier` : à la forme, elle ne change ni `dernier` ni `tourValide` ; presque à la forme, c'est une lecture illisible", () => {
+  const valide = [DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'validé')];
+  const note = NOTE(T, 1, 'validé', V1);
+  const sans = lireMarques(fil(...valide));
+  const avec = lireMarques(fil(...valide, note));
+  assert.equal(avec.dernier, sans.dernier, 'la note n\'entre pas dans `dernier`');
+  assert.deepEqual(avec.notes.map(({ rang, tete, tour, verdict: mot, sommet }) => [rang, tete, tour, mot, sommet]), [[3, T, 1, 'validé', V1]]);
+  assert.deepEqual(avec.presque, []);
+  const meme = { tete: T, memeContenu: { [V1]: true } };
+  assert.equal(tourValide(pr({ ...meme, commentaires: fil(...valide, note) })).numero, tourValide(pr({ ...meme, commentaires: fil(...valide) })).numero);
+  // Presque à la forme : tronquée, ou sur deux lignes.
+  for (const abimee of [`Même contenu — sommet ${T} — tour 1 validé`, `${note}\nune seconde ligne`, `Même contenu — sommet ${T.toUpperCase()} — tour 1 validé au sommet ${V1} — raison`]) {
+    const g = joue({ ...meme, commentaires: fil(...valide, abimee), etiquettes: ['à-fusionner'] });
+    assert.equal(g.geste, 'illisible', abimee);
+    assert.match(g.commentaire, /préfixe « Même contenu — » sans la forme de sa marque/);
+    assert.throws(() => tourValide(pr({ ...meme, commentaires: fil(...valide, abimee) })), LectureIllisible, abimee);
+  }
+});
+
+test('ticket 94 — `ecrireNote` compose la note et la relit par sa forme : une raison vide, sur deux lignes, ou un sommet mal formé lèvent TypeError', () => {
+  assert.equal(NOTE(T, 1, 'refusé', V1, 'de V à T : 0 fusion(s)'), `Même contenu — sommet ${T} — tour 1 refusé au sommet ${V1} — de V à T : 0 fusion(s)`);
+  for (const raison of ['', '   ', 'une\ndeux', ' bord']) assert.throws(() => NOTE(T, 1, 'refusé', V1, raison), TypeError, JSON.stringify(raison));
+  assert.throws(() => NOTE(T, 1, 'refusé', 'abc'), TypeError);
+  assert.throws(() => NOTE(T.toUpperCase(), 1, 'refusé', V1), TypeError);
+  assert.throws(() => NOTE(T, 0, 'refusé', V1), TypeError);
+  assert.throws(() => NOTE(T, 1, 'incomplet', V1), TypeError);
+});
+
+// --- Ticket 96 : une demande `À relire` modifiée se dit, sur la PR et à qui l'a écrite (A-227, A-228) -----------------
+
+const ECART = (id) => `Demande écartée — commentaire ${id} modifié après sa création : redemander la relecture d'un commentaire neuf, jamais modifié`;
+const SIGNALE = (id) => `PR 12 : demande de relecture écartée (commentaire ${id} modifié après sa création) : en écrire une neuve, jamais modifiée`;
+const SIGNALER = (id, lignes) => ({ regle: null, geste: 'signaler', commentaire: ECART(id), lignes });
+
+test("ticket 96 (a) — la seule demande modifiée : `signaler`, la trace, une ligne à l'auteur et une au conducteur lus sur elle, avant la règle 3 (le cas de #10)", () => {
+  const modifiee = { corps: DEMANDE(), edite: true };
+  assert.deepEqual(joue({ commentaires: fil(modifiee) }), SIGNALER(100, LIGNES(SIGNALE(100))));
+  // #10 : un tour validé, `à-fusionner`, le contenu a changé depuis le verdict : la trace d'abord.
+  const dix = fil(modifiee, D(1, V1, ['r1']), verdict(1, 'r1', 'validé'));
+  assert.deepEqual(joue({ commentaires: dix, etiquettes: ['à-fusionner'], tete: T, memeContenu: { [V1]: false } }), SIGNALER(100, LIGNES(SIGNALE(100))));
+});
+
+test("ticket 96 (b, c) — un seul champ à `—` : la ligne de l'autre seule ; les deux, ou le préfixe sans la forme : une ligne, à l'architecte", () => {
+  const sans = (session, conducteur) => ({ corps: `À relire — sommet ${V1} — Session: ${session} — Conducteur: ${conducteur}`, edite: true });
+  assert.deepEqual(joue({ commentaires: fil(sans('—', 'session_conducteur')) }).lignes, [{ a: 'conducteur', session: 'session_conducteur', texte: SIGNALE(100) }]);
+  assert.deepEqual(joue({ commentaires: fil(sans('session_auteur', '—')) }).lignes, [{ a: 'auteur', session: 'session_auteur', texte: SIGNALE(100) }]);
+  const architecte = [{ a: 'architecte', session: null, texte: SIGNALE(100) }];
+  assert.deepEqual(joue({ commentaires: fil(sans('—', '—')) }), SIGNALER(100, architecte));
+  assert.deepEqual(joue({ commentaires: fil({ corps: `À relire — sommet ${V1} — Session: session_auteur`, edite: true }) }), SIGNALER(100, architecte));
+});
+
+test("ticket 96 (d, e) — la trace écrite, la décision d'avant reprend, avec les destinataires de la dernière demande intacte (aucun s'il n'y en a pas) ; elle ne se rejoue pas", () => {
+  const seule = fil({ corps: DEMANDE(), edite: true }, ECART(100));
+  assert.deepEqual(joue({ commentaires: seule }), { regle: 6, geste: 'distribuer', tour: 1, sommet: V1, nombre: 1, preferees: [], mention: null });
+  const refuse = fil({ corps: DEMANDE(), edite: true }, D(1, V1, ['r1']), verdict(1, 'r1', 'refusé'), ECART(100));
+  assert.deepEqual(joue({ commentaires: refuse }).lignes, [{ a: 'auteur', session: null, texte: 'verdict écrit sur la PR 12 : refusé' }, { a: 'conducteur', session: null, texte: 'verdict écrit sur la PR 12 : refusé' }]);
+  // Une demande intacte plus ancienne, une modifiée plus récente (d'autres sessions) : `signaler` vers celles de la modifiée…
+  const autre = { corps: 'À relire — sommet ' + V1 + ' — Session: session_autre — Conducteur: session_cond2', edite: true };
+  const deux = [DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé'), autre];
+  assert.deepEqual(joue({ commentaires: fil(...deux) }), SIGNALER(103, [{ a: 'auteur', session: 'session_autre', texte: SIGNALE(103) }, { a: 'conducteur', session: 'session_cond2', texte: SIGNALE(103) }]));
+  // … puis, la trace écrite, les lignes des autres gestes aux destinataires de la demande intacte.
+  assert.deepEqual(joue({ commentaires: fil(...deux, ECART(103)) }), { regle: 4, geste: 'etiqueter', poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES('verdict écrit sur la PR 12 : refusé') });
+});
+
+test("ticket 96 (f) — une trace elle-même modifiée ne vaut rien : `signaler` de nouveau, puis, une trace intacte ajoutée, plus rien", () => {
+  const modifiee = fil({ corps: DEMANDE(), edite: true }, { corps: ECART(100), edite: true });
+  assert.deepEqual(joue({ commentaires: modifiee }), SIGNALER(100, LIGNES(SIGNALE(100))));
+  const refaite = fil({ corps: DEMANDE(), edite: true }, { corps: ECART(100), edite: true }, ECART(100));
+  assert.equal(joue({ commentaires: refaite }).geste, 'distribuer');
+  // Une trace d'un compte qui ne compte pas ne fait pas taire l'écart.
+  assert.equal(joue({ commentaires: fil({ corps: DEMANDE(), edite: true }, { corps: ECART(100), de: 'NONE' }) }).geste, 'signaler');
+});
+
+test("ticket 96 (g, h, i, j) — ce qui marche ne change pas : une demande intacte plus récente, une trace presque à la forme ignorée, le motif `auteur`, le préfixe perdu", () => {
+  // (g) une demande intacte plus récente que la modifiée : aucun `signaler`, ses destinataires servent.
+  const g = fil({ corps: DEMANDE(), edite: true }, DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé'));
+  assert.deepEqual(joue({ commentaires: g }).lignes, LIGNES('verdict écrit sur la PR 12 : refusé'));
+  // (h) le préfixe de la trace sans sa forme : ni illisible, ni pause, ni signaler ; `tourValide` n'en dépend pas.
+  const valide = [DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'validé')];
+  for (const trace of ['Demande écartée — commentaire 100', `${ECART(100)}.`, ECART(100)]) {
+    assert.deepEqual(joue({ commentaires: fil(...valide, trace), etiquettes: ['à-fusionner'] }), RIEN_EN_PLACE(2), trace);
+    assert.equal(tourValide(pr({ commentaires: fil(...valide, trace) })).numero, 1, trace);
+    assert.equal(lireMarques(fil(...valide, trace)).dernier, lireMarques(fil(...valide)).dernier, trace);
+  }
+  // (i) une demande modifiée d'un compte qui ne compte pas : rien.
+  assert.deepEqual(joue({ commentaires: fil({ corps: DEMANDE(), edite: true, de: 'NONE' }) }).geste, 'distribuer');
+  // (j) un commentaire modifié qui ne porte plus le préfixe : rien.
+  assert.deepEqual(joue({ commentaires: fil({ corps: 'À relire, sommet ' + V1, edite: true }) }).geste, 'distribuer');
+});
+
+test("ticket 96 (k, l, m) — une trace hors forme ne tait rien ; une seconde demande modifiée, plus récente que la première tracée, se signale à son tour ; un commentaire sans identifiant entier ne se signale pas", () => {
+  // (k) une trace qui porte le préfixe sans la forme est ignorée : l'écart n'est pas tu.
+  assert.deepEqual(joue({ commentaires: fil({ corps: DEMANDE(), edite: true }, 'Demande écartée — commentaire 100') }), SIGNALER(100, LIGNES(SIGNALE(100))));
+  // (l) la première tracée, une seconde modifiée plus récente : un `signaler` neuf, pour elle.
+  const seconde = { corps: `À relire — sommet ${V1} — Session: session_autre — Conducteur: —`, edite: true };
+  assert.deepEqual(joue({ commentaires: fil({ corps: DEMANDE(), edite: true }, ECART(100), seconde) }), SIGNALER(102, [{ a: 'auteur', session: 'session_autre', texte: SIGNALE(102) }]));
+  assert.equal(joue({ commentaires: fil({ corps: DEMANDE(), edite: true }, ECART(100), seconde, ECART(102)) }).geste, 'distribuer');
+  // (m) sans identifiant entier, la trace ne se relirait pas : aucun `signaler`, la décision suit son cours.
+  for (const id of [undefined, 'abc', 0]) {
+    const [c] = fil({ corps: DEMANDE(), edite: true });
+    assert.equal(joue({ commentaires: [{ ...c, id }] }).geste, 'distribuer', String(id));
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Le périmètre d'une PR de documentation (programme « périmètre figé », ticket 2).
+const PERIM = (fichiers = 'docs/a.md, GLOSSARY.md', objet = 'correction de 11 remarques') => `Périmètre — ${objet}\nFichiers: ${fichiers}\nDécisions: aucune\nSujets: le glossaire`;
+const DOC = (fichiers, delta) => ({ documentation: true, fichiers, ...(delta === undefined ? {} : { delta }) });
+// Un verdict refusé, son corps à la forme de `verdict.md` : les lignes du tableau, puis « Écartés au tri ».
+const REFUS = (tour, session, sommet, { lignes = ['| bloquant | Ticket | `T3` | `docs/a.md:12` | Le terme manque. | aucun test, un écart de documentation |'], ecartes = [] } = {}) =>
+  `${ecrireVerdict({ sommet, tour, verdict: 'refusé', bloquants: lignes.filter((l) => l.startsWith('| bloquant')).length || 1, session, securite: null })}\n\nPR #12 vers \`develop\`.\n\n| Gravité | Axe | Critère | Fichier et ligne | Constat | Test qui l'aurait attrapé |\n| --- | --- | --- | --- | --- | --- |\n${lignes.join('\n')}\n\nÉcartés au tri : ${ecartes.length}.\n${ecartes.join('\n')}${ecartes.length ? '\n' : ''}\nHors du diff relu : aucun`;
+const ABSENT = (texte = 'PR 12 : périmètre absent : écrire le commentaire `Périmètre — …`, puis redemander la relecture') => ({ regle: 6, geste: 'perimetre', commentaire: 'Périmètre absent', poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES(texte) });
+const DEPASSE = (...fichiers) => ({ regle: 6, geste: 'perimetre', commentaire: `Périmètre dépassé — ${fichiers.join(', ')}`, poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES(`PR 12 : périmètre dépassé : ${fichiers.join(', ')}`) });
+const TOUR1 = { regle: 6, geste: 'distribuer', tour: 1, sommet: V1, nombre: 1, preferees: [], mention: null };
+const TOUR2 = { regle: 6, geste: 'distribuer', tour: 2, sommet: V2, nombre: 1, preferees: ['r1'], mention: null };
+// Le fil du tour 1 refusé, puis la demande au sommet V2.
+const TOUR1_REFUSE = (options) => [PERIM(), DEMANDE(), D(1, V1, ['r1']), REFUS(1, 'r1', V1, options), DEMANDE(V2)];
+
+test('périmètre — les quatre marques se lisent chacune dans sa liste ; la déclaration à la forme, ses fichiers séparés par « , »', () => {
+  const m = lireMarques(fil(PERIM('docs/, CONTEXT.md'), PERIM('tout/'), 'Périmètre absent', 'Périmètre dépassé — docs/adr/b.md, docs/c.md', 'Suite — le glossaire — docs/issues/x/issues/3-suite.issue.md'));
+  assert.deepEqual(m.perimetres.map(({ objet, fichiers, rang }) => ({ objet, fichiers, rang })), [{ objet: 'correction de 11 remarques', fichiers: ['docs/', 'CONTEXT.md'], rang: 0 }, { objet: 'correction de 11 remarques', fichiers: ['tout/'], rang: 1 }]);
+  assert.equal(m.perimetresAbsents.length, 1);
+  assert.deepEqual(m.perimetresDepasses.map((x) => x.fichiers), [['docs/adr/b.md', 'docs/c.md']]);
+  assert.deepEqual(m.suites.map(({ objet, cible }) => ({ objet, cible })), [{ objet: 'le glossaire', cible: 'docs/issues/x/issues/3-suite.issue.md' }]);
+  assert.equal(m.dernier, 4, 'des marques : elles comptent dans `dernier`');
+  // Le pied de page des sessions cloud est retiré avant la lecture de la forme.
+  assert.equal(lireMarques(fil(`${PERIM()}\n\n---\n${PIED}`)).perimetres.length, 1);
+  // D'un compte sans droit : ignorée, comme toute marque.
+  assert.equal(lireMarques(fil({ corps: PERIM(), de: 'NONE' })).perimetres.length, 0);
+});
+
+test('périmètre — une déclaration modifiée après sa création rend le geste `illisible`, sa cause dite, puis rien tant que la trace est la plus récente', () => {
+  const modifiee = fil({ corps: PERIM(), edite: true }, DEMANDE());
+  const cause = 'commentaire 100 : déclaration de périmètre modifiée après sa création';
+  assert.deepEqual(joue({ commentaires: modifiee, perimetre: DOC(['docs/a.md']) }), { regle: null, geste: 'illisible', commentaire: `${TEXTE_ILLISIBLE}${cause}`, lignes: [{ a: 'architecte', session: null, texte: `PR 12 : lecture illisible : ${cause}` }] });
+  assert.throws(() => lireMarques(modifiee), LectureIllisible);
+  assert.deepEqual(joue({ commentaires: fil({ corps: PERIM(), edite: true }, DEMANDE(), `${TEXTE_ILLISIBLE}${cause}`) }), { regle: null, geste: 'rien', raison: 'illisible-signale' });
+  // Modifiée par un compte sans droit : écartée, comme tout commentaire d'un tel compte.
+  assert.deepEqual(joue({ commentaires: fil({ corps: PERIM(), edite: true, de: 'NONE' }, DEMANDE()), perimetre: DOC(['docs/a.md']) }), ABSENT());
+});
+
+test("le geste perimetre : ses lignes, à l'auteur et au conducteur, pour l'absent et pour le dépassé", () => {
+  // Tour 1 sans déclaration : `Périmètre absent`, aucune distribution.
+  assert.deepEqual(joue({ commentaires: fil(DEMANDE()), perimetre: DOC(['docs/a.md']) }), ABSENT());
+  // Tour 1, un fichier hors de `Fichiers:` : le dépassé, les fichiers triés, sans doublon.
+  assert.deepEqual(joue({ commentaires: fil(PERIM(), DEMANDE()), perimetre: DOC(['docs/z.md', 'docs/a.md', 'docs/b.md', 'GLOSSARY.md']) }), DEPASSE('docs/b.md', 'docs/z.md'));
+  // Couvert : un chemin se couvre lui-même, un dossier tout ce qu'il contient, à la casse et à la forme NFC près.
+  assert.deepEqual(joue({ commentaires: fil(PERIM('docs/, ./CONTEXT.md'), DEMANDE()), perimetre: DOC(['docs/adr/x.md', 'context.md', 'docs/a.md']) }), TOUR1);
+  assert.deepEqual(joue({ commentaires: fil(PERIM('docs/é.md'), DEMANDE()), perimetre: DOC(['docs/é.md']) }), TOUR1);
+  assert.deepEqual(joue({ commentaires: fil(PERIM('docs'), DEMANDE()), perimetre: DOC(['docs/a.md']) }), DEPASSE('docs/a.md'), 'un dossier finit par `/`');
+  // Les lignes ne sont jamais un constat : le texte de la marque, rien d'autre.
+  for (const g of [joue({ commentaires: fil(DEMANDE()), perimetre: DOC(['docs/a.md']) }), joue({ commentaires: fil(PERIM(), DEMANDE()), perimetre: DOC(['docs/b.md']) })])
+    assert.ok(g.lignes.every((l) => /^PR 12 : périmètre (absent|dépassé) : /.test(l.texte)), JSON.stringify(g.lignes));
+});
+
+test('périmètre — rejoué : la marque de refus plus récente que la dernière demande, le geste tient `à-reprendre` sans réécrire ; une demande neuve refait le contrôle', () => {
+  const refuse = [DEMANDE(), 'Périmètre absent'];
+  assert.deepEqual(joue({ commentaires: fil(...refuse), perimetre: DOC(['docs/a.md']), etiquettes: ['à-relire', 'à-reprendre'] }), { regle: 6, geste: 'etiqueter', poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES('PR 12 : périmètre absent : écrire le commentaire `Périmètre — …`, puis redemander la relecture') });
+  assert.deepEqual(joue({ commentaires: fil(...refuse), perimetre: DOC(['docs/a.md']), etiquettes: ['à-relire'] }).geste, 'etiqueter', 'jamais un second commentaire');
+  assert.deepEqual(joue({ commentaires: fil(PERIM(), ...refuse), perimetre: DOC(['docs/a.md']) }).geste, 'etiqueter', 'une déclaration écrite sans demande neuve ne refait pas le contrôle');
+  assert.deepEqual(joue({ commentaires: fil(...refuse, PERIM(), DEMANDE()), perimetre: DOC(['docs/a.md']) }), TOUR1);
+  assert.deepEqual(joue({ commentaires: fil(PERIM(), DEMANDE(), 'Périmètre dépassé — docs/b.md'), perimetre: DOC(['docs/b.md']) }).lignes, LIGNES('PR 12 : périmètre dépassé : docs/b.md'));
+  assert.deepEqual(joue({ commentaires: fil(PERIM(), DEMANDE(), 'Périmètre dépassé — docs/b.md', DEMANDE()), perimetre: DOC(['docs/b.md']) }), DEPASSE('docs/b.md'));
+});
+
+test('périmètre — seule la première déclaration compte : une seconde, plus large, est ignorée', () => {
+  assert.deepEqual(joue({ commentaires: fil(PERIM('docs/a.md'), PERIM('docs/'), DEMANDE()), perimetre: DOC(['docs/a.md', 'docs/b.md']) }), DEPASSE('docs/b.md'));
+});
+
+test('périmètre — une PR de documentation d\'un projet : un tour refusé, puis une ADR que ni `Fichiers:` ni un bloquant ne nomment : aucun tour neuf', () => {
+  const adr = 'docs/adr/ADR_ALL_ARC-13-perimetre.md';
+  const commentaires = fil(PERIM('docs/a.md, GLOSSARY.md'), DEMANDE(), D(1, V1, ['r1']), REFUS(1, 'r1', V1), DEMANDE(V2));
+  const g = joue({ commentaires, tete: V2, perimetre: DOC(['docs/a.md', adr], ['docs/a.md', adr]) });
+  assert.deepEqual(g, DEPASSE(adr));
+  assert.equal(comptes({ commentaires, tete: V2 }), 1, 'le compte des tours reste à un');
+});
+
+test('périmètre — fichiers admis aux tours suivants : `Fichiers:`, un bloquant du dernier refus, un écarté « faux » ; un écarté d\'un autre motif est refusé', () => {
+  const ecartes = ['- `docs/f.md:4` : faux — `D2`, la définition est juste', '- `docs/g.md:9` : sans critère — une suggestion de nommage', '- `docs/h.md:1` : doublon — `D4`, doublon de l\'axe Documentation'];
+  const commentaires = fil(...TOUR1_REFUSE({ ecartes, lignes: ['| bloquant | Ticket | `T3` | `docs/b.md:12-14` | Le terme manque. | aucun test |'] }));
+  const jouer = (delta) => joue({ commentaires, tete: V2, perimetre: DOC(delta, delta) });
+  assert.deepEqual(jouer(['docs/a.md', 'docs/b.md', 'docs/f.md']), TOUR2);
+  assert.deepEqual(jouer(['docs/g.md', 'docs/h.md', 'docs/f.md']), DEPASSE('docs/g.md', 'docs/h.md'));
+  // Seul le delta compte : un fichier du diff que le commit neuf ne modifie pas n'est pas contrôlé de nouveau.
+  assert.deepEqual(joue({ commentaires, tete: V2, perimetre: DOC(['docs/a.md', 'docs/g.md'], ['docs/a.md']) }), TOUR2);
+  // Deux sessions ont refusé : l'union de leurs fichiers nommés.
+  const deux = fil(PERIM('docs/a.md'), DEMANDE(), D(1, V1, ['r1', 'r2']), REFUS(1, 'r1', V1), REFUS(1, 'r2', V1, { lignes: ['| bloquant | Règles | `D1` | `docs/c.md:1` | x | aucun test |'] }), DEMANDE(V2));
+  assert.deepEqual(joue({ commentaires: deux, tete: V2, exiges: 2, perimetre: DOC(['docs/c.md'], ['docs/c.md']) }), { ...TOUR2, nombre: 2, preferees: ['r1', 'r2'] });
+  // Un tour validé, puis un commit hors de `Fichiers:` : aucun bloquant ne l'admet.
+  const valide = fil(PERIM('docs/a.md'), DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'validé'), DEMANDE(V2));
+  assert.deepEqual(joue({ commentaires: valide, tete: V2, perimetre: DOC(['docs/a.md', 'docs/z.md'], ['docs/z.md']) }), DEPASSE('docs/z.md'));
+});
+
+test("A-10 — un bloquant dont la correction est dans un autre fichier : le chemin du constat est admis", () => {
+  const ligne = '| bloquant | Documentation | `D4`, `CONTEXT.md` § « Relecture » | `docs/a.md:12` | Le terme est défini sans entrée dans `GLOSSARY.md`, ni dans `docs/adr/`. | aucun test, un écart de documentation |';
+  const commentaires = fil(PERIM('docs/a.md'), DEMANDE(), D(1, V1, ['r1']), REFUS(1, 'r1', V1, { lignes: [ligne] }), DEMANDE(V2));
+  assert.deepEqual(joue({ commentaires, tete: V2, perimetre: DOC(['docs/a.md', 'GLOSSARY.md'], ['GLOSSARY.md']) }), TOUR2);
+  // La cellule « Critère » n'est pas lue : `CONTEXT.md` n'y est pas admis ; un dossier du constat ne couvre que lui-même.
+  assert.deepEqual(joue({ commentaires, tete: V2, perimetre: DOC(['CONTEXT.md', 'docs/adr/x.md'], ['CONTEXT.md', 'docs/adr/x.md']) }), DEPASSE('CONTEXT.md', 'docs/adr/x.md'));
+});
+
+test("un verdict que la machine ne lit pas : le contrôle du delta ne joue pas, et distribuer porte perimetre: 'verdict illisible'", () => {
+  const commentaires = fil(...TOUR1_REFUSE({ ecartes: ['- `docs/f.md:4` : la définition est juste'] }));
+  const g = joue({ commentaires, tete: V2, perimetre: DOC(['docs/z.md'], ['docs/z.md']) });
+  assert.deepEqual(g, { ...TOUR2, perimetre: VERDICT_ILLISIBLE });
+  assert.equal(VERDICT_ILLISIBLE, 'verdict illisible');
+  // Un bloquant sans fichier lisible, de même ; un bloquant sans fichier (`—`) se lit.
+  const sansAccent = fil(...TOUR1_REFUSE({ lignes: ['| bloquant | Ticket | `T3` | docs/a.md:12 | x | aucun test |'] }));
+  assert.equal(joue({ commentaires: sansAccent, tete: V2, perimetre: DOC(['docs/z.md'], ['docs/z.md']) }).perimetre, VERDICT_ILLISIBLE);
+  const sansFichier = fil(...TOUR1_REFUSE({ lignes: ['| bloquant | Ticket | `T3` | — | Le ticket ne dit pas la règle. | aucun test |'] }));
+  assert.deepEqual(joue({ commentaires: sansFichier, tete: V2, perimetre: DOC(['docs/z.md'], ['docs/z.md']) }), DEPASSE('docs/z.md'));
+});
+
+test('un delta du périmètre qui ne se calcule pas : le geste illisible, sa cause dite, aucune session', () => {
+  const commentaires = fil(...TOUR1_REFUSE());
+  const cause = 'delta du périmètre : git diff : bad object bbbb';
+  assert.deepEqual(joue({ commentaires, tete: V2, perimetre: { ...DOC(['docs/a.md'], ILLISIBLE), cause: 'git diff : bad object bbbb' } }), { regle: null, geste: 'illisible', commentaire: `${TEXTE_ILLISIBLE}${cause}`, lignes: [{ a: 'architecte', session: null, texte: `PR 12 : lecture illisible : ${cause}` }] });
+  assert.deepEqual(joue({ commentaires: fil(...TOUR1_REFUSE(), `${TEXTE_ILLISIBLE}${cause}`), tete: V2, perimetre: { ...DOC(['docs/a.md'], ILLISIBLE), cause: 'git diff : bad object bbbb' } }), { regle: null, geste: 'rien', raison: 'illisible-signale' });
+  assert.throws(() => joue({ commentaires, tete: V2, perimetre: DOC(['docs/a.md'], ILLISIBLE) }), TypeError, 'un delta illisible sans sa cause');
+});
+
+test('périmètre — ce qui n\'est pas contrôlé : une PR de code, un diff vide, une PR déjà distribuée sans déclaration, un appelant d\'avant ; une fusion de la base hors du delta', () => {
+  assert.deepEqual(joue({ commentaires: fil(DEMANDE()), perimetre: { documentation: false, fichiers: ['src/a.ts'] } }), TOUR1);
+  assert.deepEqual(joue({ commentaires: fil(DEMANDE()), perimetre: DOC([]) }), TOUR1);
+  assert.deepEqual(joue({ commentaires: fil(DEMANDE()) }), TOUR1, 'sans la clé `perimetre`, ce que decider rendait');
+  // La transition : un tour distribué sans déclaration, ou avec une déclaration écrite après la première distribution.
+  const sans = [DEMANDE(), D(1, V1, ['r1']), REFUS(1, 'r1', V1), DEMANDE(V2)];
+  assert.deepEqual(joue({ commentaires: fil(...sans), tete: V2, perimetre: DOC(['docs/z.md'], ['docs/z.md']) }), TOUR2);
+  assert.deepEqual(joue({ commentaires: fil(DEMANDE(), D(1, V1, ['r1']), PERIM(), REFUS(1, 'r1', V1), DEMANDE(V2)), tete: V2, perimetre: DOC(['docs/z.md'], ['docs/z.md']) }), TOUR2);
+  // La base fusionnée dans la branche : ses fichiers ne sont pas dans le delta que l'appelant calcule ; un delta vide passe.
+  assert.deepEqual(joue({ commentaires: fil(...TOUR1_REFUSE()), tete: V2, perimetre: DOC(['docs/a.md'], []) }), TOUR2);
+  // La règle ne joue qu'à la place de la règle 6 : un tour refusé sur la tête rend toujours `à-reprendre` (r4).
+  assert.equal(joue({ commentaires: fil(PERIM('docs/a.md'), DEMANDE(), D(1, V1, ['r1']), REFUS(1, 'r1', V1)), perimetre: DOC(['docs/z.md'], ['docs/z.md']) }).regle, 4);
+  // Une clé mal formée : TypeError, jamais un geste.
+  for (const perimetre of [null, { documentation: 'oui', fichiers: [] }, { documentation: true }, { documentation: true, fichiers: [1] }, { documentation: true, fichiers: [], delta: 'x' }])
+    assert.throws(() => joue({ commentaires: fil(DEMANDE()), perimetre }), TypeError, JSON.stringify(perimetre));
+});
+
+test('périmètre — les chemins se comparent après `cheminLu` : la copie de decision-relecteur.mjs rend ce que rend celle de revue-exigee.mjs ; un chemin cité par git est décodé', async () => {
+  const { cheminLu: lu } = await import('./decision-relecteur.mjs');
+  const { cheminLu: reference } = await import('./revue-exigee.mjs');
+  for (const l of ['docs/a.md', '  Docs/É.md ', 'docs/é.md', '"docs/a\\"b.md"', '"docs/\\303\\251t\\303\\251.md"', '"docs/a\\tb.md"', '"docs/mal', '"docs/\\q.md"', '"docs/a"b.md"', '""'])
+    assert.equal(lu(l), reference(l), JSON.stringify(l));
+  assert.deepEqual(joue({ commentaires: fil(PERIM('docs/été.md, docs/a"b.md'), DEMANDE()), perimetre: DOC(['"docs/\\303\\251t\\303\\251.md"', '"docs/a\\"b.md"']) }), TOUR1);
+  assert.deepEqual(joue({ commentaires: fil(PERIM('docs/'), DEMANDE()), perimetre: DOC(['"docs/mal']) }), DEPASSE('"docs/mal'), 'une ligne citée mal formée : jamais couverte');
+});
+
+test("A-265 (1), A-269, A-270 — un tour à deux sessions n'annonce son refus qu'avec tous ses verdicts, à l'échéance, ou une attendue hors service", () => {
+  const double = { exiges: 2 };
+  const SANS = (...ids) => `verdict écrit sur la PR 12 : refusé, double (sans le verdict de ${ids.join(', ')})`;
+  const ANNONCE = (texte, retirer = ['à-relire']) => ({ regle: 4, geste: 'etiqueter', poser: 'à-reprendre', retirer, lignes: LIGNES(texte) });
+  const refus = [DEMANDE(), D(1, V1, ['r1', 'r2']), verdict(1, 'r1', 'refusé')];
+  const echeance = DEBUT + 60_000 + 2 * H;
+  const ATTENTE = { regle: 4, geste: 'rien', raison: 'attente', attendues: ['r2'], echeance };
+
+  // Un `incomplet` est rendu : le refus s'annonce, sans relance.
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus, verdict(1, 'r2', 'incomplet')) }), ANNONCE('verdict écrit sur la PR 12 : refusé, double'));
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus, verdict(1, 'r2', 'incomplet')), maintenant: DEBUT + 9 * H }), ANNONCE('verdict écrit sur la PR 12 : refusé, double'));
+
+  // L'échéance : à l'instant même, l'attente ; passée, le refus avec les verdicts présents, le suffixe dit qui manque.
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus), maintenant: echeance }), ATTENTE);
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus), maintenant: echeance + 1 }), ANNONCE(SANS('r2')));
+  // Une attendue morte ou au plafond finit l'attente avant l'échéance ; `couple` tourne, elle ne la finit pas.
+  for (const etat of ['morte', 'plafond']) assert.deepEqual(joue({ ...double, commentaires: fil(...refus), sessions: { r2: etat } }), ANNONCE(SANS('r2')), etat);
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus), sessions: { r2: 'couple' } }), ATTENTE);
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus), sessions: { r1: 'morte', r2: 'vivante' } }), ATTENTE);
+
+  // Le troisième tour compté : l'attente en règle 1, sans plafond ; puis le plafond, avec tous les verdicts ou à l'échéance.
+  const deuxTours = [
+    DEMANDE(), D(1, V1, ['r1', 'r2']), verdict(1, 'r1', 'refusé'), verdict(1, 'r2', 'refusé'),
+    DEMANDE(V2), D(2, V2, ['r1', 'r2']), verdict(2, 'r1', 'refusé', { sommet: V2 }), verdict(2, 'r2', 'refusé', { sommet: V2 }),
+    DEMANDE(V3), { corps: D(3, V3, ['r1', 'r2']), a: 100 }, verdict(3, 'r1', 'refusé', { sommet: V3 }),
+  ];
+  const troisieme = { ...double, tete: V3, maintenant: DEBUT + 102 * 60_000 };
+  assert.deepEqual(joue({ ...troisieme, commentaires: fil(...deuxTours) }), { regle: 1, geste: 'rien', raison: 'attente', attendues: ['r2'], echeance: DEBUT + 100 * 60_000 + 2 * H });
+  const PLAFONNER = (texte) => ({
+    regle: 1,
+    geste: 'plafonner',
+    commentaire: TEXTE_PLAFOND,
+    poser: 'à-reprendre',
+    retirer: ['à-relire'],
+    lignes: [
+      { a: 'auteur', session: 'session_auteur', texte },
+      { a: 'conducteur', session: 'session_conducteur', texte: 'PR 12 : plafond atteint au troisième tour refusé, décision attendue' },
+      { a: 'architecte', session: null, texte: 'PR 12 : plafond atteint au troisième tour refusé, décision attendue' },
+    ],
+  });
+  assert.deepEqual(joue({ ...troisieme, commentaires: fil(...deuxTours, verdict(3, 'r2', 'validé', { sommet: V3 })) }), PLAFONNER('verdict écrit sur la PR 12 : refusé, double'));
+  assert.deepEqual(joue({ ...troisieme, commentaires: fil(...deuxTours), maintenant: DEBUT + 100 * 60_000 + 2 * H + 1 }), PLAFONNER(SANS('r2')));
+
+  // Un arbitrage du refus de R1 écrit avant le verdict de R2 : l'attente, pas la reprise ; R2 valide, la reprise.
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus, ECARTE, DEMANDE()) }), ATTENTE);
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus, ECARTE, verdict(1, 'r2', 'validé'), DEMANDE()) }), { regle: 4, geste: 'distribuer', tour: 2, sommet: V1, nombre: 2, preferees: ['r1', 'r2'], mention: MENTION_ARBITRAGE });
+
+  // Le remplacement (A-115) : la remplaçante est attendue, jamais la remplacée, même sans verdict.
+  const remplace = [DEMANDE(), D(1, V1, ['r1', 'r2']), { corps: D(1, V1, ['r3', 'r2'], 'remplace', 'r1'), a: 125 }, verdict(1, 'r2', 'refusé')];
+  const finRemplace = DEBUT + 125 * 60_000 + 2 * H;
+  assert.deepEqual(joue({ ...double, commentaires: fil(...remplace), maintenant: DEBUT + 130 * 60_000 }), { regle: 4, geste: 'rien', raison: 'attente', attendues: ['r3'], echeance: finRemplace });
+  assert.deepEqual(joue({ ...double, commentaires: fil(...remplace), maintenant: finRemplace + 1 }), ANNONCE(SANS('r3')));
+
+  // Deux attendues : dans l'ordre de la distribution, l'échéance au plus petit « depuis ».
+  const deux = fil(DEMANDE(), D(1, V1, ['r1', 'r2']), { corps: D(1, V1, ['r3', 'r2'], 'remplace', 'r1'), a: 130 }, { corps: verdict(1, 'r1', 'refusé'), a: 131 });
+  const long = { ...double, commentaires: deux, delaiMs: 360 * 60_000 };
+  assert.deepEqual(joue({ ...long, maintenant: DEBUT + 132 * 60_000 }), { regle: 4, geste: 'rien', raison: 'attente', attendues: ['r3', 'r2'], echeance: DEBUT + 361 * 60_000 });
+  assert.deepEqual(joue({ ...long, maintenant: DEBUT + 362 * 60_000 }), ANNONCE(SANS('r3', 'r2')));
+
+  // Un refus tardif sur une PR `à-fusionner` n'attend jamais (A-270 (3)) : `à-fusionner` retirée au passage où il arrive.
+  const tardif = fil(DEMANDE(), D(1, V1, ['r1', 'r2']), verdict(1, 'r1', 'validé'), verdict(1, 'r1', 'refusé'));
+  assert.deepEqual(joue({ commentaires: tardif, etiquettes: ['à-fusionner'] }), ANNONCE('verdict écrit sur la PR 12 : refusé', ['à-fusionner']));
+
+  // La tête change de contenu pendant l'attente : rien n'attend, la règle 6 distribue le tour 2.
+  assert.deepEqual(joue({ ...double, commentaires: fil(...refus), tete: T, memeContenu: { [V1]: false } }), { regle: 6, geste: 'distribuer', tour: 2, sommet: T, nombre: 2, preferees: ['r1', 'r2'], mention: null });
+
+  // Le compte ne change pas : un tour compté pendant l'attente comme après l'annonce ; `tourValide` rend `null`.
+  for (const commentaires of [fil(...refus), fil(...refus, verdict(1, 'r2', 'validé'))]) {
+    assert.equal(comptes({ ...double, commentaires }), 1);
+    assert.equal(tourValide({ commentaires, tete: V1, exiges: 2, sensible: false }), null);
+  }
 });

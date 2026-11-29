@@ -142,3 +142,4 @@ Deux textes du ticket changent aussi : la décision 4 (« aussitôt » devient �
 - Ce que l'outil Bash tue au plafond (le `bash` seul ou son groupe) : les essais tuent le seul `bash` de la veille, le cas le plus dur pour le verrou.
 - Un vrai recyclage de machine : simulé par un dépôt neuf (E10) et un `boot_id` changé (E9).
 - La suite entière avec la retouche : non jouée ; seuls les trois bancs et la vérification 3 l'ont été.
+- 2026-11-29 — Le fichier `retouches-tour-1.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

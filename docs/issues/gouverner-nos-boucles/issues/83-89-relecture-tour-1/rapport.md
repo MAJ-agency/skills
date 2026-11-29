@@ -128,3 +128,5 @@ Sur une machine partagée avec d'autres agents (charge entre 6 et 15 pendant les
 2. **La suite entière de chaque PR seule, avec ou sans ses retouches** : jouées, la suite des trois PR K empilées (1 431) et celle de la PR B suivie des trois PR K retouchées (1 442) ; les comptes de chaque PR seule (1 404, 1 421, et 1 405, 1 422 retouchées) se tirent des bancs touchés, pas d'une suite propre.
 3. **Le workflow `mutation.yml` sous GitHub Actions** : le filtre de l'API est joué contre la vraie API, en lecture ; le téléchargement d'un artefact ne l'est pas (réseau), ni `zizmor`, ni Stryker sur un vrai paquet.
 4. **Un relecteur réel** qui lit `Prouve:` et la clause (d) retouchée.
+
+- 2026-11-29 — Les fichiers `../83-85-annexes/pr-tickets.patch`, `../86-88-annexes/pr-socle-tests.patch`, `../89-annexes/pr-anchorpost.patch` ont été récrits par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

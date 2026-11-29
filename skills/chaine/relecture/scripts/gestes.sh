@@ -19,6 +19,7 @@
 #   accord '<brouillons>'         la ligne `Sensibles:` du ticket, lue sur le sujet (C3)
 #   lus '<brouillons>' <i> [<lot>]  ce que l'axe <i> a lu, comparé au diff relu (<lot> : un rang, `resolution` ou `resolution-<j>`)
 #   tri '<brouillons>'            les constats de `tri.txt`, venus de develop ou non (PR de mise à jour)
+#   depuis '<brouillons>' '<sommet précédent>'  les constats de `depuis.txt` : leur ligne, modifiée ou non depuis ce sommet
 #   montrer '<brouillons>'        le fichier de `montrer.txt`, tel que le sommet l'écrit
 #   c4 '<brouillons>'             le clone de `/security-review` (C4), prêt ; son chemin dans `c4-dossier.txt`
 #   c4-verifier '<brouillons>'    depuis le clone : le diff que la commande intégrée lira est celui de la PR
@@ -249,6 +250,14 @@ diff_relu() {
   export GIT_ATTR_SOURCE=$ARBRE_VIDE
   config_git core.quotePath false diff.renames false
   [ ! -f "$B/maj" ] || resolution
+  # Les index à commande que la base ET la tête déclarent par un chemin littéral : la liste de chacune, lue par le
+  # script de la base.
+  local L='.index[] | objects | select((.commande // "") != "" and (.chemin | contains("*") | not)) | .chemin'
+  bash -c '. "$1/scripts/chaine/github.sh" && index_json' _ "$S" > "$B/index-base.json" || quitter 12 "liste des index de la base illisible"
+  jq -r "$L" < "$B/index-base.json" | sort -u > "$B/index-base.txt" || quitter 12 "liste des index de la base illisible"
+  (cd "$A" && bash -c '. "$1/scripts/chaine/github.sh" && index_json' _ "$S") > "$B/index-tete.json" || quitter 12 "liste des index de la tête illisible"
+  jq -r "$L" < "$B/index-tete.json" | sort -u > "$B/index-tete.txt" || quitter 12 "liste des index de la tête illisible"
+  comm -12 "$B/index-base.txt" "$B/index-tete.txt" | { filtrer -Fxv scripts/docs/index-generes.json; } | { filtrer .; } > "$B/dispenses.txt"
   if [ ! -s "$B/fichiers.txt" ]; then
     : > "$B/attendus.txt"
     touch "$B/diff.fait"
@@ -263,14 +272,6 @@ diff_relu() {
     [ "$s" = 1 ] && grep -q '^diff-revue : diff vide' "$B/diff-revue.err" || quitter 12 "diff non écrit, sortie $s"
   fi
   [ -f "$B/diff.patch" ] || quitter 12 "diff non écrit : diff.patch absent"
-  # Les index à commande que la base ET la tête déclarent par un chemin littéral : la liste de chacune, lue par le
-  # script de la base.
-  local L='.index[] | objects | select((.commande // "") != "" and (.chemin | contains("*") | not)) | .chemin'
-  bash -c '. "$1/scripts/chaine/github.sh" && index_json' _ "$S" > "$B/index-base.json" || quitter 12 "liste des index de la base illisible"
-  jq -r "$L" < "$B/index-base.json" | sort -u > "$B/index-base.txt" || quitter 12 "liste des index de la base illisible"
-  (cd "$A" && bash -c '. "$1/scripts/chaine/github.sh" && index_json' _ "$S") > "$B/index-tete.json" || quitter 12 "liste des index de la tête illisible"
-  jq -r "$L" < "$B/index-tete.json" | sort -u > "$B/index-tete.txt" || quitter 12 "liste des index de la tête illisible"
-  comm -12 "$B/index-base.txt" "$B/index-tete.txt" | { filtrer -Fxv scripts/docs/index-generes.json; } | { filtrer .; } > "$B/dispenses.txt"
   git -C "$A" diff --name-only --no-renames "origin/$base...HEAD" > "$B/ecarts-cites.txt" || quitter 12 "liste des écarts illisible"
   sort -u "$B/ecarts-cites.txt" > "$B/ecarts.txt"
   git -C "$A" diff --name-only --no-renames -z "origin/$base...HEAD" > "$B/ecarts.z" || quitter 12 "liste des écarts illisible"
@@ -470,17 +471,6 @@ c1() {
   git -C "$A" -c core.quotePath=false diff --name-only HEAD > "$B/c1/c1.txt" || c=$?
   { git -C "$A" reset -q --hard "$sommet" && git -C "$A" clean -fdqx && git -C "$A" sparse-checkout set --no-cone "${SANS_CONSIGNES[@]}" &&
     git -C "$A" reset -q --hard "$sommet"; } || r=$?
-  : > "$B/c1/index-fusion.txt"
-  if [ -f "$B/maj" ]; then
-    local f
-    f=$(git rev-list --merges "$sommet" "^origin/$base" ^origin/develop) || f=''
-    if [ -n "$f" ] && [ "$(printf '%s\n' "$f" | wc -l | tr -d ' ')" = 1 ]; then
-      git -c core.quotePath=false diff --name-only --no-renames "$f^1" "$f" | sort -u | comm -12 - "$B/dispenses.txt" > "$B/c1/index-fusion.txt" ||
-        { : > "$B/c1/index-fusion.txt"; dire "index que la fusion a touchés : illisibles, rien n'est laissé au capitaine"; }
-    else
-      dire "fusion introuvable : rien n'est laissé au capitaine"
-    fi
-  fi
   empreinte > "$B/c1/apres.txt" || quitter 14 "empreinte illisible après C1 : aucun axe"
   [ "$r" = 0 ] || quitter 14 "l'arbre à part ne revient pas au sommet : aucun axe"
   if ! cmp -s "$B/c1/avant.txt" "$B/c1/apres.txt"; then
@@ -495,8 +485,8 @@ c1() {
     13) quitter 13 "liste des index illisible : C1 non exécuté" ;;
   esac
   [ "$c" = 0 ] || quitter 12 "c1.txt non écrit : C1 non exécuté"
-  sort -u "$B/c1/c1.txt" | comm -23 - "$B/c1/index-fusion.txt" > "$B/c1/perimes.txt"
-  sort -u "$B/c1/c1.txt" | comm -12 - "$B/c1/index-fusion.txt" > "$B/c1/au-capitaine.txt"
+  sort -u "$B/c1/c1.txt" | comm -23 - "$B/dispenses.txt" > "$B/c1/perimes.txt"
+  sort -u "$B/c1/c1.txt" | comm -12 - "$B/dispenses.txt" > "$B/c1/au-capitaine.txt"
   dire "index périmés : $(lignes "$B/c1/perimes.txt")"
   [ ! -s "$B/c1/perimes.txt" ] || cat "$B/c1/perimes.txt"
   dire "index à régénérer par le capitaine : $(lignes "$B/c1/au-capitaine.txt")"
@@ -705,6 +695,46 @@ tri() {
   done < "$B/tri.txt"
 }
 
+# Les tours suivants d'une PR de documentation à périmètre déclaré (périmètre figé, ticket 3) : pour chaque constat de
+# `depuis.txt` (« <ligne><TAB><fichier> », le fichier tel qu'`attendus.txt` l'écrit), sa ligne au sommet du tour est-elle
+# modifiée depuis le sommet du tour précédent ? Le sommet précédent est une donnée lue sur les distributions : il entre en
+# argument, vérifié à sa forme, jamais dans un chemin. Une ligne voisine d'un retrait compte modifiée : dans le doute, le
+# constat reste bloquant. Toute entrée qui ne se lit pas arrête le geste, sortie 12 : la borne ne joue pas.
+depuis() {
+  [ $# = 1 ] || quitter 12 "usage : depuis '<brouillons>' '<sommet précédent>'"
+  lire_pr
+  cd "$S"
+  local precedent=$1 l fichier reel n=0
+  [[ $precedent =~ ^[0-9a-f]{40}$ ]] || quitter 12 "sommet précédent hors de sa forme : 40 caractères hexadécimaux"
+  git cat-file -e "$precedent^{commit}" 2> /dev/null || quitter 12 "sommet précédent introuvable dans le clone : $precedent"
+  [ -s "$B/depuis.txt" ] || quitter 12 "depuis.txt absent : une ligne par constat bloquant gardé, « <ligne><TAB><fichier> »"
+  [ -f "$B/diff.fait" ] || quitter 12 "diff relu absent : jouer diff d'abord"
+  # Tout se vérifie avant de rien écrire : un mot par constat, ou aucun.
+  while IFS=$'\t' read -r l fichier || [ -n "$l" ]; do
+    [[ $l =~ ^[1-9][0-9]*$ ]] || quitter 12 "ligne illisible : $l"
+    grep -Fxq -- "$fichier" "$B/attendus.txt" || quitter 12 "$fichier n'est pas au diff relu"
+    chemin_reel "$fichier" > /dev/null || quitter 12 "chemin illisible : $fichier"
+  done < "$B/depuis.txt"
+  local mots=()
+  while IFS=$'\t' read -r l fichier || [ -n "$l" ]; do
+    n=$((n + 1))
+    reel=$(chemin_reel "$fichier")
+    if ! git cat-file -e "$precedent:$reel" 2> /dev/null; then mots+=("$n : modifiée, fichier absent du sommet précédent"); continue; fi
+    git diff -U0 --no-renames --no-ext-diff "$precedent" "$sommet" -- ":(literal)$reel" > "$B/depuis-$n.diff" || quitter 12 "git diff en échec : $fichier"
+    if awk -v l="$l" '
+      function bornes(x, t) { x = substr(x, 2); if (x !~ /,/) x = x ",1"; split(x, t, ","); return t[1] + 0 SUBSEP t[2] + 0 }
+      /^@@ / { split(bornes($3), w, SUBSEP)
+        if (w[2] > 0 && l >= w[1] && l <= w[1] + w[2] - 1) touche = 1
+        if (w[2] == 0 && (l == w[1] || l == w[1] + 1)) touche = 1 }
+      END { exit !touche }' "$B/depuis-$n.diff"; then
+      mots+=("$n : modifiée")
+    else
+      mots+=("$n : inchangée")
+    fi
+  done < "$B/depuis.txt"
+  printf '%s\n' "${mots[@]}"
+}
+
 montrer() {
   lire_pr
   cd "$S"
@@ -798,7 +828,7 @@ controle() {
     *) quitter 12 "usage : controle '<brouillons>' verdict|publie" ;;
   esac
   [ -s "$f" ] || quitter 12 "$(basename -- "$f") absent"
-  node --input-type=module -e 'import{readFileSync}from"node:fs";import{pathToFileURL}from"node:url";const{corpsLu,lireVerdict}=await import(pathToFileURL(process.argv[2]).href);const v=lireVerdict(corpsLu(readFileSync(process.argv[1],"utf8")));const d=!v?["marque absente en première ligne"]:v.illisible?v.defauts:v.verdict==="incomplet"&&v.bloquants>0?["incomplet avec des bloquants : un bloquant gardé donne refusé"]:[];if(d.length){console.log(d.join(" ; "));process.exit(1)}console.log(v.verdict,v.bloquants,v.tour,v.sommet,v.session,v.securite)' "$f" "$S/scripts/chaine/verdict.mjs"
+  node --input-type=module -e 'import{readFileSync}from"node:fs";import{pathToFileURL}from"node:url";const m=await import(pathToFileURL(process.argv[2]).href);const{corpsLu,lireVerdict}=m;const c=corpsLu(readFileSync(process.argv[1],"utf8"));const v=lireVerdict(c);const d=!v?["marque absente en première ligne"]:v.illisible?v.defauts:v.verdict==="incomplet"&&v.bloquants>0?["incomplet avec des bloquants : un bloquant gardé donne refusé"]:[];const n=v&&typeof m.fichiersNommes==="function"?m.fichiersNommes(c).illisibles:0;if(n>0)d.push(`${n} ligne(s) du corps hors de leur forme : la cellule « Fichier et ligne » d’un bloquant, ou une puce « Écartés au tri » (verdict.md)`);if(d.length){console.log(d.join(" ; "));process.exit(1)}console.log(v.verdict,v.bloquants,v.tour,v.sommet,v.session,v.securite)' "$f" "$S/scripts/chaine/verdict.mjs"
 }
 
 ranger() {
@@ -822,11 +852,12 @@ case $SOUS in
   accord) accord ;;
   lus) lus "$@" ;;
   tri) tri ;;
+  depuis) depuis "${@:3}" ;;
   montrer) montrer ;;
   c4) c4 ;;
   c4-verifier) c4_verifier ;;
   revenir) revenir ;;
   controle) controle "$@" ;;
   ranger) ranger ;;
-  *) quitter 12 "sous-commande inconnue : ${SOUS:-aucune} (etape2, liste, diff, axes, c1, garde, contexte, accord, lus, tri, montrer, c4, c4-verifier, revenir, controle, ranger)" ;;
+  *) quitter 12 "sous-commande inconnue : ${SOUS:-aucune} (etape2, liste, diff, axes, c1, garde, contexte, accord, lus, tri, depuis, montrer, c4, c4-verifier, revenir, controle, ranger)" ;;
 esac

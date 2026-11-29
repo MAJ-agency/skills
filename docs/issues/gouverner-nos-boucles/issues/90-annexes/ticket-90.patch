@@ -9,7 +9,7 @@ index 067bd50914b41520b1010c2a369ef287e2005986..c963142f8715110aff01f32872eeb088
 +  "version": "8.0.2",
    "description": "Skills d'ingénierie maison : amorçage de monorepo et de socles (API NestJS hexagonale, web Next.js, mobile Expo), chaîne de production pour des sessions d'agent en parallèle (tickets, sujets, capitaine de fusion, revue adversariale, chantier, recette). Aucune règle métier.",
    "author": {
-     "name": "Guillaume Jauffret"
+     "name": "MAJ-agency"
 diff --git a/NOTES-DE-VERSION.md b/NOTES-DE-VERSION.md
 index f7ce15677408a0b1f0a6b5920cf719e60298235d..c59975e9e51f85f5698a43e6fff06c1bd0d3f229 100644
 --- a/NOTES-DE-VERSION.md
@@ -292,13 +292,13 @@ index 2c5fd193afcc258d258578808601229ba76d7bbd..41ea1b5aa345ad3097aeef604101bc36
  });
  
 -test('refusEdition laisse éditer .claude/skills : les skills du plugin vivent hors du dépôt, ceux du projet sont à lui', () => {
--  for (const c of ['.claude/skills/chantier/SKILL.md', '.claude/skills/maj-skills.json', '.claude/skills/parcours-federation/SKILL.md']) assert.equal(refusEdition(c, nouvelle), null);
+-  for (const c of ['.claude/skills/chantier/SKILL.md', '.claude/skills/maj-skills.json', '.claude/skills/parcours-client/SKILL.md']) assert.equal(refusEdition(c, nouvelle), null);
 +// Ticket 90 : `.claude/skills` est sous `.claude/**`, chemin sensible du gabarit du contrat. En régime 7, rien ne le
 +// garde : les skills du plugin vivent hors du dépôt, ceux du projet sont à lui. En régime 8, il ne s'écrit qu'avec
 +// l'accord du produit (ligne `Sensibles:` du ticket), comme tout chemin sensible : un skill du projet est une consigne
 +// que toute session suit, celles de relecture comprises.
 +test('refusEdition et .claude/skills : laissé éditable en régime 7 ; en régime 8, sous `.claude/**` sensible, refusé sans la ligne `Sensibles:`, permis par elle', () => {
-+  const skills = ['.claude/skills/chantier/SKILL.md', '.claude/skills/maj-skills.json', '.claude/skills/parcours-federation/SKILL.md'];
++  const skills = ['.claude/skills/chantier/SKILL.md', '.claude/skills/maj-skills.json', '.claude/skills/parcours-client/SKILL.md'];
 +  for (const c of skills) assert.equal(refusEdition(c, nouvelle), null, c);
 +  for (const c of skills) assert.equal(refusEdition(c, { ...nouvelle, regime8: false, sensibles: ['.claude/**'] }), null, `${c} : régime 7, chemin sensible`);
 +  const huit = { ...nouvelle, regime8: true, sensibles: ['.claude/**'] };

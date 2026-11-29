@@ -112,3 +112,4 @@ Sur un clone neuf de `main` à `ddb4265`, le 2026-11-22, chaque bloc des § 0 à
 
 - 2026-11-22 — Écrit par un agent rédacteur sur `K6` de la carte de `SPEC_ALL_ANC-5`, son § 7, `A-26`, `RULE_ALL_ANC-29` et `ADR_ALL_ARC-18` d'Anchorpost, sur un clone neuf de `main` à `ddb4265`.
 - 2026-11-22 — Retouché par le relecteur du tour 1 (`83-89-relecture-tour-1/rapport.md`, « Retouches portées »), sur les décisions d'`A-202` : le banc du workflow tient `GH_TOKEN`, le filtre de branche et d'expiration, `always()` et la rétention (W4 à W8) ; une `--date` est un jour du calendrier (T8) ; « jour UTC du passage » seulement sans `--date` (T10) ; la note complète.
+- 2026-11-29 — Le fichier `86-88-annexes/pr-socle-tests.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

@@ -23,11 +23,11 @@
  *      premier push d'un dépôt neuf, rien à comparer, sortie 0 ; sinon sortie 2, en disant où la
  *      base manque (à rapatrier du distant, absente du distant aussi, distant muet).
  *   2. Par paquet, `vitest related <fichiers>` sous couverture v8 (`@vitest/coverage-v8`),
- *      rapport istanbul `coverage-final.json`, `coverage.all` pour qu'un fichier qu'aucune
- *      suite ne charge apparaisse à zéro. Si le paquet a un `vitest.db.config.ts` et que
+ *      rapport istanbul `coverage-final.json`, `coverage.include` (les fichiers du diff : depuis vitest 4,
+ *      `coverage.all` n'existe plus) pour qu'un fichier qu'aucune suite ne charge apparaisse à zéro. Si le paquet a un `vitest.db.config.ts` et que
  *      `DATABASE_URL` est définie, les suites sur base sont jouées aussi et les deux rapports
- *      additionnés : un repository n'est prouvé que contre Postgres. Sans `DATABASE_URL` (et hors GitHub
- *      Actions), elles ne sont pas jouées : un fichier en échec qu'une suite `*.db.spec.ts` du paquet cible
+ *      additionnés : un repository n'est prouvé que contre Postgres. Sans `DATABASE_URL` (et hors CI :
+ *      `CIRCLECI` ou `GITHUB_ACTIONS` à `true`), elles ne sont pas jouées : un fichier en échec qu'une suite `*.db.spec.ts` du paquet cible
  *      (import relatif ou alias du tsconfig, lu dans les sources) passe en avertissement, `⚠`, sortie 0 s'il
  *      n'y a pas d'autre échec ; la CI, qui a Postgres, le juge.
  *   3. Verdict par fichier (seuils de `coverage-diff-regles.mjs`) :
@@ -52,6 +52,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
 import { join, relative, resolve } from "node:path";
 import {
   BASE_DEFAUT,
@@ -255,6 +256,18 @@ const vitestBin = (pkg) => {
   return existsSync(local) ? local : join(ROOT, "node_modules/.bin/vitest");
 };
 
+/** La version de vitest installée pour le paquet (`vitest/package.json` résolu depuis le paquet), sinon `<version de vitest>`. */
+const versionDeVitest = (pkg) => {
+  for (const depuis of [join(ROOT, pkg, "package.json"), join(ROOT, "package.json")]) {
+    try {
+      return JSON.parse(readFileSync(createRequire(depuis).resolve("vitest/package.json"), "utf8")).version;
+    } catch {
+      /* suivant */
+    }
+  }
+  return "<version de vitest>";
+};
+
 /** `vitest related` sous couverture sur les fichiers → rapport istanbul (chemins absolus). */
 function mesurer(pkg, fichiersDuPaquet, config) {
   const rel = fichiersDuPaquet.map((f) => relative(join(ROOT, pkg), join(ROOT, f)));
@@ -270,7 +283,6 @@ function mesurer(pkg, fichiersDuPaquet, config) {
       "--coverage.enabled=true",
       "--coverage.provider=v8",
       "--coverage.reporter=json",
-      "--coverage.all=true",
       `--coverage.reportsDirectory=${dir}`,
       // Une mesure partielle ne répond pas d'un plancher global du paquet.
       "--coverage.thresholds.lines=0",
@@ -286,7 +298,8 @@ function mesurer(pkg, fichiersDuPaquet, config) {
   rmSync(dir, { recursive: true, force: true });
   if (r.status !== 0) {
     if (/MISSING DEPENDENCY/.test(r.stderr + r.stdout)) {
-      dire(`  ✖ ${pkg} : @vitest/coverage-v8 manque — pnpm add -D @vitest/coverage-v8 --filter <paquet>`);
+      // @vitest/coverage-v8 exige le vitest EXACT de même numéro : la version se lit dans le vitest installé du paquet.
+      dire(`  ✖ ${pkg} : @vitest/coverage-v8 manque — pnpm add -D @vitest/coverage-v8@${versionDeVitest(pkg)} --filter <paquet>`);
       process.exit(2);
     }
     dire(`  ✖ ${pkg} : des tests échouent (code ${r.status}) — corriger avant de mesurer`);
@@ -314,8 +327,9 @@ function aliasDuPaquet(pkg) {
 }
 
 const aConfigBase = (pkg) => existsSync(join(ROOT, pkg, "vitest.db.config.ts"));
-// Sans base locale (jamais sous GitHub Actions, qui doit l'avoir), les suites sur base ne sont pas jouées.
-const paquetsSansBase = process.env.DATABASE_URL || process.env.GITHUB_ACTIONS === "true" ? [] : [...parPaquet.keys()].filter(aConfigBase);
+// Sans base locale (jamais en CI, CircleCI ou GitHub Actions, qui doit l'avoir), les suites sur base ne sont pas jouées.
+const enCi = process.env.CIRCLECI === "true" || process.env.GITHUB_ACTIONS === "true";
+const paquetsSansBase = process.env.DATABASE_URL || enCi ? [] : [...parPaquet.keys()].filter(aConfigBase);
 if (paquetsSansBase.length) {
   dire(
     `\n  ⚠ suites sur base non jouées (*.db.spec.ts) : DATABASE_URL absente (${paquetsSansBase.join(", ")}). ` +

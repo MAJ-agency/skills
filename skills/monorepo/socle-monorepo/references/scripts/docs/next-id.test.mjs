@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { environnementDeBanc } from './environnement-de-banc.mjs';
 import { plusGrandSurBranches } from './next-id-branches.mjs';
+
+// Chaque dossier créé par le banc est retiré à la fin (A-258).
+const DOSSIERS = [];
+after(() => {
+  for (const d of DOSSIERS) rmSync(d, { recursive: true, force: true });
+});
 
 // Dépôt jouet : un `origin` nu local avec `develop`, un clone de travail, un PATH réduit à `git` et
 // `node`. Écrit ici plutôt qu'importé : le socle pose ce banc sans la chaîne, donc sans le
@@ -21,6 +27,7 @@ const ENV = {
 };
 function depotJouet({ fichiers = {}, branches = [] } = {}) {
   const racine = mkdtempSync(join(tmpdir(), 'next-id-'));
+  DOSSIERS.push(racine);
   const origine = join(racine, 'origine.git');
   const travail = join(racine, 'travail');
   const git = (...args) => execFileSync('git', args, { cwd: travail, env: ENV, encoding: 'utf8' });
@@ -90,7 +97,7 @@ const prochain = (d, ...args) => {
 const FICHIERS = {
   'docs/metier/regles/all/RULE_ALL_LIC-3.md': '---\nid: RULE_ALL_LIC-3\n---\n',
   'docs/metier/regles/all/RULE_ALL_LIC-1.md': '---\nid: RULE_ALL_LIC-1\n---\n',
-  'docs/metier/regles/fnsmr/RULE_FNSMR_LIC-05.md': '---\nid: RULE_FNSMR_LIC-05\n---\n',
+  'docs/metier/regles/nord/RULE_NORD_LIC-05.md': '---\nid: RULE_NORD_LIC-05\n---\n',
   'docs/features/licences/all/SPEC_ALL_LIC-12-licences.spec.md': '# Licences\n',
   'docs/features/socle/all/SPEC_ALL_SOC-1-socle.spec.md': '# Socle\n',
   'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.01.issue.md': '# x\n\nStatus: needs-triage\n',
@@ -110,12 +117,12 @@ test('une règle sans slug et une spec à slug : RULE ALL LIC rend 4, SPEC ALL L
 
 test('le numéro est unique par type, contexte et trigramme ; 05 se compte comme 5', () => {
   const d = depotJouet({ fichiers: FICHIERS });
-  assert.equal(prochain(d, 'RULE', 'FNSMR', 'LIC'), '6');
+  assert.equal(prochain(d, 'RULE', 'NORD', 'LIC'), '6');
   assert.equal(prochain(d, 'SPEC', 'ALL', 'SOC'), '2');
   assert.equal(prochain(d, 'ADR', 'ALL', 'ARC'), '2', "l'ancienne forme ARC-9 ne compte pas");
   assert.equal(prochain(d, 'ADR', 'ALL', 'WEB'), '2');
   assert.equal(prochain(d, 'REQ', 'ALL', 'LIC'), '8');
-  assert.equal(prochain(d, 'RULE', 'FFSA', 'LIC'), '1');
+  assert.equal(prochain(d, 'RULE', 'SUD', 'LIC'), '1');
   assert.equal(prochain(d, 'DSG', 'ALL', 'DES'), '1');
   assert.equal(prochain(d, 'spec', 'all', 'soc'), '2', 'la casse des arguments est indifférente');
 });

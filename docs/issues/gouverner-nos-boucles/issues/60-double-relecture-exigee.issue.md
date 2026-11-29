@@ -100,7 +100,7 @@ La forme d'avant, au pivot 2 : `criticality: high`, nue. Ce sont « ses deux for
 
 **L'index** : `anchorpost/anchorpost.json`, généré par la CLI Anchorpost, clés triées, `"schema"` vaut `"2"` ou `"3"`. Chaque règle est une entrée de `rules` :
 
-- `key` : l'identifiant de la règle, tel qu'il est écrit, zéros de tête compris (`RULE_FNSMR_LIC-05`) ;
+- `key` : l'identifiant de la règle, tel qu'il est écrit, zéros de tête compris (`RULE_NORD_LIC-05`) ;
 - **`criticality.level`** (`low`, `medium`, `high`) : **le champ qu'`A-82` demande de nommer**, le niveau effectif, le plus haut de ce que la règle reçoit de son fichier ou d'une feature ; `criticality.origin` dit d'où (`declared`, `feature`), `criticality.declared`, au pivot 3 seul, garde ce que le fichier fixe. Sans `criticality`, la règle est « à classer » ;
 - `code` : la liste des chemins de l'en-tête, triée ;
 - `validation.status`.
@@ -515,7 +515,7 @@ test("projet sans index : le niveau se lit dans l'en-tête de chaque fichier de 
 
 test("seul un fichier `docs/metier/regles/<ctx>/<RULE_…>.md` de la racine est le fichier d'une règle", () => {
   const jouet = 'apps/cli/test/fixtures/depot/docs/metier/regles/all/RULE_ALL_FAC-16.md';
-  const ailleurs = 'docs/metier/regles/fnsmr/RULE_ALL_FAC-16.md';
+  const ailleurs = 'docs/metier/regles/nord/RULE_ALL_FAC-16.md';
   // La vraie règle, haute, est dans l'arbre et hors du diff : ses homonymes ne sont pas son fichier.
   const arbre = { [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_NUE }), [jouet]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_NUE }), [ailleurs]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_NUE }), 'docs/metier/regles/all/notes.md': 'criticality: high' };
   for (const avecIndex of [{}, { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]) }])
@@ -853,8 +853,8 @@ test("lecture en temps linéaire : trois en-têtes hostiles de 300 000 caractèr
 
 test("l'index : `rules[].key`, `criticality.level`, `code`, `validation.status`, aux pivots 2 et 3", () => {
   for (const schema of ['2', '3']) {
-    const regles = reglesDeLIndex(index([entree('RULE_FNSMR_LIC-05', { niveau: 'high', origin: 'feature', code: ['a.ts'], statut: 'obsolete' }), entree('RULE_ALL_FAC-1')], schema));
-    assert.deepEqual(regles.get('rule_fnsmr_lic-05'), { cle: 'RULE_FNSMR_LIC-05', niveau: 'high', code: ['a.ts'], enVigueur: false });
+    const regles = reglesDeLIndex(index([entree('RULE_NORD_LIC-05', { niveau: 'high', origin: 'feature', code: ['a.ts'], statut: 'obsolete' }), entree('RULE_ALL_FAC-1')], schema));
+    assert.deepEqual(regles.get('rule_nord_lic-05'), { cle: 'RULE_NORD_LIC-05', niveau: 'high', code: ['a.ts'], enVigueur: false });
     assert.deepEqual(regles.get('rule_all_fac-1'), { cle: 'RULE_ALL_FAC-1', niveau: null, code: [], enVigueur: true });
   }
   assert.throws(() => reglesDeLIndex('[]'), Illisible);
@@ -2599,4 +2599,4 @@ sys.exit(1 if any(c.startswith("DANGEREUX") for c in compte) else 0)
 - 2026-11-19 — Une retouche avant le troisième tour du relecteur (`A-126`, le clone superficiel) : la raison nomme la cause, « dépôt superficiel », et le remède, `git fetch --unshallow origin`, sur une ligne ; le calcul n'écrit jamais dans le dépôt réel et ne lance aucun `fetch` ; ce sont les appelants (lots 4 et 5a) qui approfondissent (décision 23, « Hors périmètre », note de version). Un test de plus, à lui : dépôt superficiel, 21 avec ces deux mots ; le même dépôt approfondi, la vraie réponse (cas 28 ter, quatre mutations). La ligne de commande rejouée de bout en bout sur deux dépôts réels clonés en entier (« Vérification »). Base : `origin/main` à `107507f` (7.25.0 à 7.29.1 prises par l'autre programme pendant la retouche ; la version devient 7.30.0, repères de ligne relus).
 - 2026-11-19 — Trois tours de relecture adversariale par le même relecteur : onze constats, puis cinq, puis un, tous portés, chaque attaque devenue un cas du banc avec sa mutation (sauf le renommage sans `--no-renames`, faute de l'appelant, écrit en limite 12). Le troisième rend « prêt après une retouche », portée ici : `''`, l'apostrophe échappée de YAML, ne ferme plus une chaîne entre apostrophes (B1 : elle faisait lire `low` pour `high`, et une règle rejetée pour une règle en vigueur) ; un dépôt partiel est « illisible » et le dit, cause et remède (L1, décision 24) ; le dépôt d'un autre propriétaire que l'utilisateur a déclaré sûr est lu, par le report de cette seule déclaration aux lectures du dépôt réel (L2, décision 25) ; les deux limites restantes sont écrites (9 et 12). Décision de l'architecte : le ticket part, sans autre tour. Rejoué sur un clone neuf d'`origin/main` à `f58ccad` (le ticket 59 entré pendant la retouche, 7.30.0 ; la version devient 7.31.0) : banc, suite entière, mutations, essai à grande échelle (« Vérification »).
 - 2026-11-19 — **Architecte : ce qui fait foi sur le lecteur d'en-têtes.** La décision 16 de ce ticket, comme le module et le banc qu'il donne, décrit le lecteur d'avant `A-143`. Font foi : le code de la PR 134 à son dernier sommet relu, les décisions `A-130` à `A-136`, `A-140`, `A-143` et `A-151` de la spec, et les annexes `60-annexes/a-143/`, `60-annexes/contre-relecture-484e991/` et `60-annexes/contre-relecture-d5fdcea/`. Le lecteur ne lit que ce qu'une liste fermée de formes de ligne admet, dont trois formes repliées par Prettier 3.10.1 ; toute autre ligne rend le fichier « illisible », une cause nommée d'« exigée » (sortie 20).
-- 2026-11-19 — **Fait : PR 134 de `MAJ-agency/skills`, squash `d4fe426`, plugin 7.33.0**, fusionnée à 22 h 33 UTC par le capitaine. Arbre de `main` identique à l'arbre du sommet ordonné `719f53144b1e0de863d49869e321f362d6f50d01` (`8f5d4835…`), vérifié par l'architecte. Deux contre-relectures sur la PR, aux sommets `484e991` (non conforme, d'où `A-143`) et `d5fdcea` (non conforme, d'où `A-151`), puis un second tour conforme au sommet `719f531` ; verdicts écrits sur la PR. Sessions : `session_017ZgEwJ2orn8Y4sqpcjDNr1` (14,53 $, archivée), `session_01BxuG33Pa2Nt4iZBUBf7m3c` (24,13 $), `session_01BxuG31ZLLVXnPeeNyJs3JW`.
+- 2026-11-19 — **Fait : PR 134 de `MAJ-agency/skills`, squash `d4fe426`, plugin 7.33.0**, fusionnée à 22 h 33 UTC par le capitaine. Arbre de `main` identique à l'arbre du sommet ordonné `719f53144b1e0de863d49869e321f362d6f50d01` (`8f5d4835…`), vérifié par l'architecte. Deux contre-relectures sur la PR, aux sommets `484e991` (non conforme, d'où `A-143`) et `d5fdcea` (non conforme, d'où `A-151`), puis un second tour conforme au sommet `719f531` ; verdicts écrits sur la PR. Sessions : session du ticket 60 du 2026-11-19 (14,53 $, archivée), session du ticket 60 du 2026-11-19 (2) (24,13 $), session du ticket 60 du 2026-11-19 (3).

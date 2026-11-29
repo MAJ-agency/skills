@@ -256,3 +256,5 @@ chaque ticket, depuis `97d17e3` puis depuis `ddb4265`, aux mêmes comptes (`essa
 `essais/rouges-verts-main.txt`) ; les mutations des annexes touchées, 11 (77), 11 (78), 8 (79), toutes rouges ; les ordres
 d'entrée du § 3 (après l'autre PR, après le lot 6, après les deux) par leurs gestes, conflits et versions de la table ; la
 suite entière : voir `essais/suites-retouches.txt`.
+
+- 2026-11-29 — Les fichiers `../74-annexes/ticket-74.patch`, `../77-annexes/ticket-77.patch`, `../79-annexes/ticket-79.patch` ont été récrits par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

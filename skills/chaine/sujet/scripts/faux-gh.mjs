@@ -2,8 +2,17 @@
 // =============================================================================
 // Faux `gh` du dépôt jouet (depot-jouet.mjs) : placé en tête de PATH, il répond à `gh api`
 // comme l'API REST de GitHub, sans réseau. État dans $FAUX_GH/etat.json :
-//   pulls       PR { number, title, body, draft, state, labels: [noms], base, head, merged_at, commentaires }
+//   pulls       PR { number, title, body, draft, state, labels: [noms], base, head, merged_at, merge_commit_sha, created_at, commentaires }
+//               `merge_commit_sha` : le commit de la fusion, posé avec `merged_at` ; `null` pour une PR non fusionnée
+//               `created_at` : la date d'ouverture, ISO 8601 (défaut 2026-11-17T11:00:00Z), lue par le Relecteur (régime)
+//               `fourche` : le dépôt de la tête (`head.repo.full_name`), « maj/jouet » par défaut, celui de la base
+//   maintenant  ISO 8601 : la date que reçoit tout commentaire posé (`POST issues/<n>/comments`), à la place de la date
+//               de son rang ; le banc l'avance, comme l'horloge de GitHub. Sans la clé, la date du rang
 //               `commentaires` : [corps], écrits par le compte du capitaine, ou { auteur, body } d'un autre compte
+//               `evenements` : les poses et retraits d'étiquettes, [{ event: labeled | unlabeled, label: <nom>,
+//               created_at }], que `GET issues/<n>/events` rend comme GitHub ({ event, label: { name }, created_at }) ;
+//               une pose (`POST issues/<n>/labels`) d'une étiquette absente y ajoute `labeled`, un retrait `unlabeled`,
+//               datés de `maintenant` (sans la clé, l'heure de la machine)
 //   capitaine   compte que rend `gh api user` (défaut « capitaine ») ; compteIllisible : `user` répond 403
 //   refusPost   message d'un refus du `POST pulls` (`gh: … (HTTP 422)`), code 1
 //   brancheParDefaut  branche par défaut du dépôt (défaut « main »), dans `base.repo.default_branch`
@@ -17,7 +26,10 @@
 //               branch ». Sans la clé, aucune branche n'est stricte. Aucun script ne lit ce réglage
 //   pendantCi   déplacements de branche pendant la CI, joués dans l'ordre : [{ lectures, branche, vers }]. À la
 //               `lectures`-ième lecture des `check-runs` (tous commits) depuis le déplacement précédent, le faux
-//               joue `update-ref refs/heads/<branche> <vers>` dans le dépôt nu, puis retire le déplacement
+//               joue `update-ref refs/heads/<branche> <vers>` dans le dépôt nu, puis retire le déplacement. Une entrée
+//               `{ lectures, pr, commentaire }` ajoute à la place un commentaire (corps ou objet) à la PR `pr`, et
+//               `{ lectures, pr, labels }` lui donne ces étiquettes : un verdict ou une étiquette du Relecteur tombés
+//               pendant la CI d'une mise à jour du capitaine (lot 5a)
 //   avantFusion { branche, vers } : joué au `PUT pulls/<n>/merge` avant le contrôle « strict » et le calcul de
 //               l'arbre, puis retiré : une fusion concurrente que GitHub a acceptée
 //   exiges      checks exigés de develop ; runs : workflow_runs par PR (« #12 »)
@@ -34,6 +46,8 @@
 //               dépôt, comme GitHub). `POST issues/<n>/comments` rend { id, created_at, author_association… } ;
 //               `PATCH issues/comments/<id>` réécrit le corps et date `updated_at` (`PR.editions`, rang → date) ;
 //               `DELETE issues/comments/<id>` le retire des lectures (`PR.supprimes`, les rangs) ; les deux journalisés
+//   pageCommentaires  k : `GET issues/<n>/comments` rend ses commentaires par pages de k, comme GitHub : sans
+//               `--paginate`, la première page seule ; avec, chaque page l'une après l'autre (`--jq` joué page par page)
 //   concurrent  un commentaire (corps ou objet) d'un autre capitaine, inséré juste AVANT le prochain commentaire posé
 //               (un id plus petit), puis retiré : deux capitaines arrivés à la même seconde
 //   apresCommentaire  { state, labels… } assigné à la PR qui reçoit le prochain commentaire posé, puis retiré (jouée une
@@ -94,6 +108,7 @@ for (let essais = 0; ; essais++) {
 process.on("exit", () => rmSync(VERROU, { recursive: true, force: true }));
 
 const etat = JSON.parse(readFileSync(FICHIER, "utf8"));
+const PAGES = Symbol("pages");
 
 const args = process.argv.slice(2);
 if (args.shift() !== "api")
@@ -102,6 +117,7 @@ if (args.shift() !== "api")
   );
 let methode = "GET";
 let jqExpr = null;
+let paginer = false;
 let entree = null;
 let chemin = null;
 const champs = {};
@@ -109,7 +125,7 @@ while (args.length) {
   const a = args.shift();
   if (a === "-X") methode = args.shift();
   else if (a === "--jq") jqExpr = args.shift();
-  else if (a === "--paginate") continue;
+  else if (a === "--paginate") paginer = true;
   else if (a === "--input") {
     const source = args.shift();
     entree = readFileSync(source === "-" ? 0 : source, "utf8");
@@ -161,12 +177,19 @@ function versRest(pr) {
     draft: pr.draft ?? false,
     state: pr.state ?? "open",
     merged_at: pr.merged_at ?? null,
+    merge_commit_sha: pr.merge_commit_sha ?? null,
+    created_at: pr.created_at ?? "2026-11-17T11:00:00Z",
     labels: (pr.labels ?? []).map((name) => ({ name })),
-    base: { ref: pr.base, repo: { default_branch: etat.brancheParDefaut ?? "main" } },
-    head: { ref: pr.head, sha: pr.sha ?? ref(pr.head) ?? "0".repeat(40) },
+    base: { ref: pr.base, repo: { full_name: "maj/jouet", default_branch: etat.brancheParDefaut ?? "main" } },
+    head: { ref: pr.head, sha: pr.sha ?? ref(pr.head) ?? "0".repeat(40), repo: { full_name: pr.fourche ?? "maj/jouet" } },
     requested_reviewers: (pr.relecteurs ?? []).map((login) => ({ login })),
     requested_teams: (pr.equipes ?? []).map((slug) => ({ slug })),
   };
+}
+// Une pose ou un retrait d'étiquette, daté comme un commentaire posé : `maintenant`, sinon l'heure de la machine.
+function evenement(p, event, label) {
+  p.evenements ??= [];
+  p.evenements.push({ event, label, created_at: etat.maintenant ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
 }
 // Date d'un commentaire sans date, par son rang : 2026-11-17T12:00:00Z, puis une seconde de plus par rang.
 const dateDuRang = (i) => new Date(Date.UTC(2026, 10, 17, 12, 0, i)).toISOString().replace(/\.000Z$/, "Z");
@@ -216,7 +239,10 @@ function deplacerPendantCi() {
   if (!suivant) return;
   etat.lecturesPendantCi = (etat.lecturesPendantCi ?? 0) + 1;
   if (etat.lecturesPendantCi < suivant.lectures) return;
-  git("update-ref", `refs/heads/${suivant.branche}`, suivant.vers);
+  const cible = suivant.pr === undefined ? null : etat.pulls.find((x) => x.number === suivant.pr);
+  if (suivant.commentaire !== undefined) cible.commentaires = [...(cible.commentaires ?? []), suivant.commentaire];
+  else if (suivant.labels !== undefined) cible.labels = [...suivant.labels];
+  else git("update-ref", `refs/heads/${suivant.branche}`, suivant.vers);
   etat.pendantCi.shift();
   etat.lecturesPendantCi = 0;
 }
@@ -291,6 +317,7 @@ function repondre() {
     return fusionner(pr(m[1]), JSON.parse(entree));
   if ((m = route.match(/^issues\/(\d+)\/labels$/)) && methode === "POST") {
     const p = pr(m[1]);
+    if (!(p.labels ?? []).includes(champs["labels[]"])) evenement(p, "labeled", champs["labels[]"]);
     p.labels = [...new Set([...(p.labels ?? []), champs["labels[]"]])];
     return p.labels.map((name) => ({ name }));
   }
@@ -303,8 +330,12 @@ function repondre() {
     if (!(p.labels ?? []).includes(nom))
       echec("gh: Label does not exist (HTTP 404)");
     p.labels = p.labels.filter((l) => l !== nom);
+    evenement(p, "unlabeled", nom);
     return [];
   }
+  // Les événements d'étiquette de la PR, comme GitHub les rend (le Relecteur les lit pour une étiquette déjà posée).
+  if ((m = route.match(/^issues\/(\d+)\/events$/)) && methode === "GET")
+    return (pr(m[1]).evenements ?? []).map((e) => ({ event: e.event, label: { name: e.label }, created_at: e.created_at }));
   if ((m = route.match(/^issues\/(\d+)\/comments$/)) && methode === "POST") {
     const refus = etat.commentairesRefuses;
     if (refus === true || (typeof refus === "string" && new RegExp(refus).test(champs.body ?? "")))
@@ -316,7 +347,7 @@ function repondre() {
       p.commentaires.push(etat.concurrent);
       delete etat.concurrent;
     }
-    p.commentaires.push(champs.body);
+    p.commentaires.push(etat.maintenant ? { body: champs.body, created_at: etat.maintenant } : champs.body);
     const i = p.commentaires.length - 1;
     // Jouée une fois, au commentaire posé : la PR change sous le capitaine (un autre passage vient de finir).
     if (etat.apresCommentaire) {
@@ -328,7 +359,12 @@ function repondre() {
   // Lecture des commentaires, comme GitHub les rend : un corps seul est du compte du capitaine. Les supprimés n'y sont plus.
   if ((m = route.match(/^issues\/(\d+)\/comments$/)) && methode === "GET") {
     const p = pr(m[1]);
-    return (p.commentaires ?? []).map((_, i) => i).filter((i) => !(p.supprimes ?? []).includes(i)).map((i) => commentaireRest(p, i));
+    const tous = (p.commentaires ?? []).map((_, i) => i).filter((i) => !(p.supprimes ?? []).includes(i)).map((i) => commentaireRest(p, i));
+    const k = etat.pageCommentaires;
+    if (!(Number.isSafeInteger(k) && k >= 1)) return tous;
+    const pages = [];
+    for (let i = 0; i < tous.length; i += k) pages.push(tous.slice(i, i + k));
+    return paginer ? { [PAGES]: pages.length ? pages : [[]] } : (pages[0] ?? []);
   }
   if ((m = route.match(/^issues\/comments\/(\d+)$/)) && (methode === "PATCH" || methode === "DELETE")) {
     const { p, i } = commentaireParId(Number(m[1]));
@@ -360,23 +396,48 @@ function repondre() {
   if (route.match(/^commits\/[0-9a-f]+\/status$/)) return { statuses: [] };
   // Checks exigés : par ruleset (le cas nominal), ou par l'ancienne protection de branche quand
   // le dépôt jouet le déclare (`protectionClassique`) — l'autre forme répond alors comme GitHub.
-  if (route === "rules/branches/develop")
-    return etat.protectionClassique
-      ? []
-      : [
-          {
-            type: "required_status_checks",
-            parameters: {
-              required_status_checks: (etat.exiges ?? []).map((context) => ({
-                context,
-              })),
+  // Sans check exigé, aucune règle de checks (la protection sans elle : 404). `regleVide` (ticket
+  // 91) : la règle est là, sans aucun check, comme sur le jouet de l'essai réel du régime 8. Un
+  // ruleset rend aussi ses autres règles, comme GitHub (`deletion`, `pull_request` : ce que pose
+  // chaine-admin.md). Contre-relecture de la PR 159 : `rulesetSansChecks`, un ruleset protège
+  // develop sans « Require status checks » ; `classique`, l'ancienne protection à côté du ruleset,
+  // ses checks exigés (GitHub cumule les deux).
+  if (route === "rules/branches/develop") {
+    const checks =
+      !etat.protectionClassique &&
+      ((etat.exiges ?? []).length > 0 || Boolean(etat.regleVide));
+    if (!checks && !etat.rulesetSansChecks) return [];
+    return [
+      { type: "deletion", ruleset_id: 42 },
+      {
+        type: "pull_request",
+        ruleset_id: 42,
+        parameters: { required_approving_review_count: 0 },
+      },
+      ...(checks
+        ? [
+            {
+              type: "required_status_checks",
+              ruleset_id: 42,
+              parameters: {
+                strict_required_status_checks_policy: true,
+                required_status_checks: (etat.exiges ?? []).map((context) => ({
+                  context,
+                })),
+              },
             },
-          },
-        ];
-  if (route === "branches/develop/protection/required_status_checks")
-    return etat.protectionClassique
-      ? { contexts: etat.exiges ?? [] }
-      : echec("gh: Branch not protected (HTTP 404)");
+          ]
+        : []),
+    ];
+  }
+  if (route === "branches/develop/protection/required_status_checks") {
+    if (Array.isArray(etat.classique)) return { contexts: etat.classique };
+    return !etat.protectionClassique
+      ? echec("gh: Branch not protected (HTTP 404)")
+      : (etat.exiges ?? []).length || etat.regleVide
+        ? { contexts: etat.exiges ?? [] }
+        : echec("gh: Required status checks not enabled (HTTP 404)");
+  }
   if ((m = route.match(/^branches\/([^/]+)$/))) {
     return ref(decodeURIComponent(m[1]))
       ? { name: decodeURIComponent(m[1]) }
@@ -455,18 +516,21 @@ function fusionner(
     `${titre}\n\n${corps}`,
   );
   git("update-ref", `refs/heads/${p.base}`, commit, base);
-  Object.assign(p, { state: "closed", merged_at: "2026-10-20T00:00:00Z" });
+  Object.assign(p, { state: "closed", merged_at: "2026-10-20T00:00:00Z", merge_commit_sha: commit });
   return { merged: true, sha: commit };
 }
 
 panne();
 const reponse = repondre();
 sauver();
-const json = JSON.stringify(reponse);
-if (jqExpr === null) process.stdout.write(`${json}\n`);
-else {
-  const r = spawnSync("jq", ["-r", jqExpr], { input: json, encoding: "utf8" });
-  process.stdout.write(r.stdout);
-  process.stderr.write(r.stderr);
-  process.exit(r.status ?? 1);
+// Plusieurs pages (`pageCommentaires`, `--paginate`) : chacune écrite à son tour, comme `gh`, `--jq` joué sur chacune.
+for (const page of reponse?.[PAGES] ?? [reponse]) {
+  const json = JSON.stringify(page);
+  if (jqExpr === null) process.stdout.write(`${json}\n`);
+  else {
+    const r = spawnSync("jq", ["-r", jqExpr], { input: json, encoding: "utf8" });
+    process.stdout.write(r.stdout);
+    process.stderr.write(r.stderr);
+    if ((r.status ?? 1) !== 0) process.exit(r.status ?? 1);
+  }
 }

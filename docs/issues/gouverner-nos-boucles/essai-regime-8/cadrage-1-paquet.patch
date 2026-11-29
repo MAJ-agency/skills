@@ -12,7 +12,7 @@ partage en parts égales), avec leurs tests node --test : le code que les
 tickets de SPEC_ALL_ESS-1 modifient pour jouer les cas de l'essai.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_012xRpgYDsq5D6zHAnLX65vB
+Claude-Session: https://claude.ai/code/<session>
 ---
  packages/essai/package.json        | 15 ++++++++
  packages/essai/src/cents.mjs       | 19 ++++++++++

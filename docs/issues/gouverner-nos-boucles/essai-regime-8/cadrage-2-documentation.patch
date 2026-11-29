@@ -14,7 +14,7 @@ ses sept tickets (un par cas du plan qui code) et la carte du chantier
 essai-regime-8, avec ses vagues et ses fichiers sensibles (accord P-66).
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_012xRpgYDsq5D6zHAnLX65vB
+Claude-Session: https://claude.ai/code/<session>
 ---
  CLAUDE.md                                     |  2 +-
  GLOSSARY.md                                   | 16 ++++-

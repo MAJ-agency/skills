@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { ENV, module, script } from './depot-jouet.mjs';
+
+// Chaque dossier créé par le banc est retiré à la fin (A-258).
+const DOSSIERS = [];
+after(() => {
+  for (const d of DOSSIERS) rmSync(d, { recursive: true, force: true });
+});
 
 const { avancement, enMarkdown, etat, lireTicket, prDuTicket } = await module('docs/avancement-regles.mjs');
 
@@ -67,9 +73,9 @@ test('pourcentage et prochaines actions', () => {
 });
 
 test("un bloquant d'une autre spec n'est pas suivi, et un autre contexte se lit", () => {
-  const a = avancement([ticket('06', 'ready-for-agent', 'Blocked by: SPEC_FNSMR_STR-6.01\n')], []);
+  const a = avancement([ticket('06', 'ready-for-agent', 'Blocked by: SPEC_NORD_STR-6.01\n')], []);
   assert.deepEqual(a.bloques, []);
-  assert.deepEqual(a.lignes[0].blockedBy, ['SPEC_FNSMR_STR-6.01']);
+  assert.deepEqual(a.lignes[0].blockedBy, ['SPEC_NORD_STR-6.01']);
 });
 
 test('sortie Markdown et PR non vérifiées sans gh', () => {
@@ -80,8 +86,31 @@ test('sortie Markdown et PR non vérifiées sans gh', () => {
   assert.match(sans, /PR non vérifiées \(gh indisponible\)/);
 });
 
+test('relecture indépendante : à reprendre (verdict refusé, renvoi) et en relecture, lus sur les étiquettes en NFC, Status « Fait » compris, jamais sur une PR fusionnée', () => {
+  const tickets = [ticket('01', 'Fait — PR #1'), ticket('02', 'en cours — b'), ticket('03', 'Fait — PR #3'), ticket('04', 'Fait — PR #4'), ticket('05', 'en cours — e'), ticket('06', 'Fait — PR #6')];
+  const prs = [
+    { numero: 1, titre: 'x (SPEC_ALL_SOC-1.01)', branche: 'b1', etat: 'fusionnée', labels: ['à-relire'] },
+    { numero: 2, titre: 'x (SPEC_ALL_SOC-1.02)', branche: 'b2', etat: 'ouverte', labels: ['a\u0300-reprendre'] },
+    { numero: 3, titre: 'x (SPEC_ALL_SOC-1.03)', branche: 'b3', etat: 'ouverte', labels: ['à-fusionner', 'fusion-bloquée'] },
+    { numero: 4, titre: 'x (SPEC_ALL_SOC-1.04)', branche: 'b4', etat: 'ouverte', labels: ['à-relire'] },
+    { numero: 5, titre: 'x (SPEC_ALL_SOC-1.05)', branche: 'b5', etat: 'ouverte', labels: ['à-fusionner'] },
+    // Renvoyée, relecture redemandée : `fusion-bloquée` reste avec `à-relire` (A-196 point 2) ; en relecture, pas à reprendre.
+    { numero: 6, titre: 'x (SPEC_ALL_SOC-1.06)', branche: 'b6', etat: 'ouverte', labels: ['fusion-bloquée', 'a\u0300-relire'] },
+  ];
+  const a = avancement(tickets, prs);
+  assert.deepEqual(a.aReprendre, ['SPEC_ALL_SOC-1.02', 'SPEC_ALL_SOC-1.03']);
+  assert.deepEqual(a.enRelecture, ['SPEC_ALL_SOC-1.04', 'SPEC_ALL_SOC-1.06']);
+  const md = enMarkdown('sujet/x', a);
+  assert.match(md, /^- \*\*À reprendre \(verdict refusé ou renvoi\) :\*\* SPEC_ALL_SOC-1\.02, SPEC_ALL_SOC-1\.03$/m);
+  assert.match(md, /^- \*\*En relecture :\*\* SPEC_ALL_SOC-1\.04, SPEC_ALL_SOC-1\.06$/m);
+  const vide = enMarkdown('sujet/x', avancement(tickets, null));
+  assert.match(vide, /^- \*\*À reprendre \(verdict refusé ou renvoi\) :\*\* —$/m);
+  assert.match(vide, /^- \*\*En relecture :\*\* —$/m);
+});
+
 test('gh en échec : avancement sans PR, ligne search_pull_requests, sortie 3', () => {
   const racine = mkdtempSync(join(tmpdir(), 'avancement-'));
+  DOSSIERS.push(racine);
   const env = ENV;
   const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' });
   const origine = join(racine, 'origine.git');
@@ -101,6 +130,56 @@ test('gh en échec : avancement sans PR, ligne search_pull_requests, sortie 3', 
   assert.equal(r.status, 3, r.stderr);
   assert.match(r.stdout, /PR non vérifiées \(gh indisponible\)/);
   assert.match(r.stderr, /requête `SPEC_ALL_SOC-1 is:pr`/);
+});
+
+// Règle 5 de la spec « CI CircleCI » : CircleCI publie des statuts de commit (`ci/circleci: <job>`), aucun check-run. Un
+// faux `gh` sert les PR, aucun check-run et les statuts de chaque sommet, et passe le filtre `--jq` au vrai `jq`.
+const FAUX_GH = `#!/usr/bin/env node
+const { readFileSync } = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const [, , , route, , filtre] = process.argv;
+const r = JSON.parse(readFileSync(process.env.FAUX_GH_REPONSES, 'utf8'));
+let corps;
+if (route.includes('/pulls?')) corps = /[?&]page=1(&|$)/.test(route) ? r.pulls : [];
+else if (route.endsWith('/check-runs?per_page=100')) corps = { check_runs: [] };
+else if (route.endsWith('/status?per_page=100')) corps = { statuses: r.statuts[route.split('/').at(-2)] ?? [] };
+else process.exit(1);
+process.stdout.write(execFileSync('jq', ['-r', filtre], { input: JSON.stringify(corps), encoding: 'utf8' }));
+`;
+
+test('sous CircleCI seul (statuts de commit, aucun check-run) : une PR verte, une rouge (failure et error), une en cours', () => {
+  const racine = mkdtempSync(join(tmpdir(), 'avancement-circleci-'));
+  DOSSIERS.push(racine);
+  const env = ENV;
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' });
+  const origine = join(racine, 'origine.git');
+  const travail = join(racine, 'travail');
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'develop', origine], { env });
+  execFileSync('git', ['clone', '-q', origine, travail], { env });
+  mkdirSync(join(travail, 'docs/x/all/issues'), { recursive: true });
+  for (const nn of ['01', '02', '03']) writeFileSync(join(travail, `docs/x/all/issues/SPEC_ALL_SOC-1-socle.${nn}.issue.md`), `# SPEC_ALL_SOC-1.${nn} — Objet\n\nStatus: en cours — b${nn}\n`);
+  git(travail, 'add', '-A');
+  git(travail, 'commit', '-q', '-m', 'initial');
+  git(travail, 'push', '-q', 'origin', 'develop');
+  const statut = (job, state) => ({ context: `ci/circleci: ${job}`, state });
+  const pull = (n, sha) => ({ number: n, head: { ref: `b${n}`, sha }, draft: false, state: 'open', merged_at: null, title: `feat: objet (SPEC_ALL_SOC-1.0${n})`, labels: [] });
+  const reponses = join(racine, 'reponses.json');
+  writeFileSync(reponses, JSON.stringify({
+    pulls: [pull(1, 'aaa1'), pull(2, 'aaa2'), pull(3, 'aaa3')],
+    statuts: {
+      aaa1: [statut('perimetre', 'success'), statut('qualite', 'success'), statut('test-db', 'success')],
+      aaa2: [statut('perimetre', 'success'), statut('qualite', 'failure'), statut('test-db', 'error'), statut('commits', 'pending')],
+      aaa3: [statut('perimetre', 'success'), statut('qualite', 'pending')],
+    },
+  }));
+  const bin = join(racine, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'gh'), FAUX_GH);
+  chmodSync(join(bin, 'gh'), 0o755);
+  const r = spawnSync(process.execPath, [script('docs/avancement.mjs'), 'SPEC_ALL_SOC-1', '--json'], { cwd: travail, encoding: 'utf8', env: { ...env, PATH: `${bin}:${process.env.PATH}`, FAUX_GH_REPONSES: reponses } });
+  assert.equal(r.status, 0, r.stderr);
+  const ci = Object.fromEntries(JSON.parse(r.stdout).lignes.map((l) => [l.id, l.pr?.ci]));
+  assert.deepEqual(ci, { 'SPEC_ALL_SOC-1.01': 'verte', 'SPEC_ALL_SOC-1.02': 'rouge (2)', 'SPEC_ALL_SOC-1.03': 'en cours' });
 });
 
 test('enMarkdown : le backslash et la barre d’un titre sont échappés dans la cellule du tableau', () => {

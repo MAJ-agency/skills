@@ -144,3 +144,4 @@ Sur un clone neuf de `https://github.com/MAJ-agency/skills` à `97d17e3` (plugin
 
 - 2026-11-22 — Écrit par un agent rédacteur sur `A-192` (point 1) et la contre-relecture de la PR 149 (Q1), sur un clone neuf de `main` à `97d17e3` (plugin 7.39.0) ; bancs, mutations et suite joués (« Ce qui a été joué »).
 - 2026-11-22 — Tour de relecture (`75-79-relecture-tour-1/rapport.md`, `A-199`) : ce ticket ne change pas ; l'empreinte du ticket 77 (retouché) au § 0, les versions de `main` possibles, et « Les patchs » sous « Ce qui a été joué » (l'arbre `dde9aad7…` n'était pas reproductible : il dépend de la date de la note) ; blocs et suite rejoués par le relecteur.
+- 2026-11-29 — Le fichier `77-annexes/ticket-77.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

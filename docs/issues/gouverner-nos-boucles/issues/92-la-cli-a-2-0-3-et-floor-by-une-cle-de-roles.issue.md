@@ -55,15 +55,15 @@ Chaque bloc se joue tel quel depuis la racine du dépôt, `S` étant le scratchp
 ### § 0 — Partir de `main`, les annexes
 
 ```bash
-git fetch origin main '+refs/heads/claude-jfrt-fam/lucid-pasteur-q59f3p:refs/remotes/origin/claude-jfrt-fam/lucid-pasteur-q59f3p'
+git fetch origin main '+refs/heads/<branche de documentation du 2026-11-21>:refs/remotes/origin/<branche de documentation du 2026-11-21>'
 git switch -C claude/anchorpost-2-0-3 origin/main
-mkdir -p "$S/92" && for f in ticket-92.patch mutations.mjs version-suivante.mjs; do git show "origin/claude-jfrt-fam/lucid-pasteur-q59f3p:docs/issues/gouverner-nos-boucles/issues/92-annexes/$f" > "$S/92/$f"; done
+mkdir -p "$S/92" && for f in ticket-92.patch mutations.mjs version-suivante.mjs; do git show "origin/<branche de documentation du 2026-11-21>:docs/issues/gouverner-nos-boucles/issues/92-annexes/$f" > "$S/92/$f"; done
 sha256sum "$S/92/ticket-92.patch"
 git log -1 --format=%h origin/main; git show origin/main:.claude-plugin/plugin.json | grep '"version"'
 pnpm install --frozen-lockfile
 ```
 
-Les annexes se lisent sur la branche de documentation du programme, `claude-jfrt-fam/lucid-pasteur-q59f3p`, celle qui les porte (sur `main` si la PR de documentation qui porte ce ticket y est entrée : `git show origin/main:<chemin>`), et s'écrivent dans `S`, jamais dans le dépôt. La somme attendue : **`55b264b5c2624e5e85e50e6841360abe0eed43453b201bccaeae8a24972bb1b7`** ; une autre : s'arrêter. `main` attendu : `24fbd72`, `"version": "8.3.0"`, ou `main` après le ticket 91 (`"version": "8.3.1"`) : le § 2 le dit.
+Les annexes se lisent sur la branche de documentation du 2026-11-21, celle qui les porte (sur `main` si la PR de documentation qui porte ce ticket y est entrée : `git show origin/main:<chemin>`), et s'écrivent dans `S`, jamais dans le dépôt. La somme attendue : **`55b264b5c2624e5e85e50e6841360abe0eed43453b201bccaeae8a24972bb1b7`** ; une autre : s'arrêter. `main` attendu : `24fbd72`, `"version": "8.3.0"`, ou `main` après le ticket 91 (`"version": "8.3.1"`) : le § 2 le dit.
 
 ### § 1 — Le banc d'abord, vu rouge, dans un arbre à part
 
@@ -224,3 +224,4 @@ Sur un clone neuf de `main` à `24fbd72` (plugin 8.3.0), le 2026-11-23, Node 22.
 - 2026-11-23 — Retouché par son rédacteur après le tour 1 de relecture ([`92-annexes/relecture-tour-1.md`](92-annexes/relecture-tour-1.md), « prêt après retouches », 1 bloquant, 6 mineurs, tous pris par l'architecte, `A-218`, sans second tour) : B1, les formes que la 2.0.3 lit en plus et le renvoi aux limites du README de la CLI au lieu de « ne rend plus de preuve » (`SKILL.md:30` et la note) ; m1, la preuve de `page !== context` qui tombe et l'index qui peut perdre des prouvées (la note) ; m2, « Facultative » limitée, la liste des `by` ouverte, « sans elle, aucun `by` n'est connu » ; m3, « connu des `roles` de la base » et la PR à part, avant (la fiche, le pivot 3, la note) ; m4, la forme de dépendance dans le parcours du test 3 ; m5, le § 0 sur la branche qui porte les annexes ; m6, l'essai pnpm du relecteur sous « Ce qui a été joué ». Patch régénéré (sha256 `55b264b5c2624e5e85e50e6841360abe0eed43453b201bccaeae8a24972bb1b7`), banc rejoué (§ 1 : 2 rouges sur 3 ; § 2 : 72 sur 72, de même après le ticket 91), 21 mutations toutes rouges (7 neuves, B10 et B13 ajustées).
 - 2026-11-23 — Le patch est un `git diff -U2` (deux lignes de contexte) : à trois, le contexte de `plugin.json` recopiait le nom de l'auteur, que ce dépôt public porte déjà mais qu'un ticket ne cite pas ; `git apply` le pose de même, et donne le même arbre que la branche commitée.
 - 2026-11-23 — Écrit par un agent rédacteur sur la publication de la CLI 2.0.3 (npmjs.com, `develop` d'Anchorpost à `8dc9f12`, PR 394) et la décision `A-284` (ticket `SPEC_ALL_ANC-5.78`), sur un clone neuf de `main` à `24fbd72` (plugin 8.3.0) ; banc, mutations, essai après le ticket 91 et suite joués.
+- 2026-11-29 — Le fichier `92-annexes/ticket-92.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

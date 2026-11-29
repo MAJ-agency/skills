@@ -6,6 +6,11 @@
 // rend un seul geste, ou « rien » : la première des six règles qui s'applique. `tourValide` est la règle 2,
 // pour le capitaine, par les mêmes définitions.
 //
+// Un tour refusé n'annonce son refus (règle 4) ni ne pose le plafond (règle 1) qu'une fois tous les verdicts de sa
+// dernière distribution sur la PR, son échéance passée ou une session attendue `morte` ou `plafond` : d'ici là, « rien »,
+// raison `attente` (A-265 (1), A-269, A-270). Sans tous les verdicts, la ligne dit « (sans le verdict de <id>…) ». Un
+// refus tardif sur une PR `à-fusionner` n'attend jamais. Le tour, lui, est refusé et compté dès son premier refus.
+//
 // Les marques lues dans les commentaires (le corps entier est la forme, à l'octet près, sauf mention) :
 //   - le verdict d'une session de relecture (verdict.mjs) ;
 //   - la distribution : `Relecture — tour <k> — sommet <sha> — sessions <s1>, <s2>`, suivie ou non de
@@ -15,12 +20,27 @@
 //   - la décision de plafond : première ligne `Décision de plafond — <texte>` ;
 //   - l'arbitrage : chaque ligne non vide est `Arbitrage — <lieu> — maintenu[ — <raison>]` ou
 //     `Arbitrage — <lieu> — écarté — <raison>` ;
-//   - la trace d'illisible : première ligne `Lecture illisible — <cause>`.
+//   - la trace d'illisible : première ligne `Lecture illisible — <cause>` ;
+//   - la note de même contenu : `Même contenu — sommet <tête> — tour <k> <validé|refusé> au sommet <sha> — <raison>`,
+//     sur une ligne, écrite quand « même contenu propre » garde le verdict ou le refus d'un tour au sommet d'avant (A-224) ;
+//   - la trace d'une demande écartée : `Demande écartée — commentaire <id> modifié après sa création : redemander la
+//     relecture d'un commentaire neuf, jamais modifié`, lue parmi les commentaires intacts d'un compte qui compte (A-228) ;
+//   - le périmètre d'une PR de documentation (programme « périmètre figé ») : la déclaration de l'auteur, quatre lignes,
+//     `Périmètre — <objet>`, `Fichiers: <chemins ou dossiers, séparés par « , »>`, `Décisions: <texte>`, `Sujets: <texte>`,
+//     chaque valeur non vide, aucun motif à étoile, seule la première comptant ; les refus du Relecteur, `Périmètre absent`
+//     et `Périmètre dépassé — <fichiers, séparés par « , »>` ; la suite, `Suite — <objet> — <ticket ou PR>`, sur une
+//     ligne. Une déclaration modifiée après sa création, d'un compte qui compte, est une lecture illisible : sinon l'auteur
+//     élargirait son périmètre en modifiant la première puis en en écrivant une seconde.
+// Hors de `dernier` vivent la trace d'illisible et deux traces à règles opposées, qui ne sont pas des marques qui
+// décident : elles ne changent ni la ligne qui repart à la pose d'une étiquette, ni « déjà signalé ». La note de même
+// contenu, dont la forme abîmée est une lecture illisible (un verdict gardé ne disparaît pas sans bruit) ; la trace
+// `Demande écartée — `, dont la forme abîmée est ignorée (elle ne fait que taire un signal déjà donné).
 // Un commentaire qui porte le préfixe d'une marque sans en avoir la forme n'est jamais ignoré : c'est une
-// lecture illisible. « Plus récent » veut dire « de rang supérieur dans le tableau reçu » ; les dates ne
+// lecture illisible, sauf la trace `Demande écartée — `, ignorée (A-228). « Plus récent » veut dire « de rang supérieur dans le tableau reçu » ; les dates ne
 // servent qu'aux délais, comparées à `maintenant`, la seule source de temps.
 //
-// Un commentaire modifié après sa création est écarté, à deux exceptions près (A-118).
+// Un commentaire modifié après sa création est écarté, à trois exceptions près (A-118), et la déclaration de
+// périmètre modifiée, illisible (plus haut).
 //   - Un verdict modifié ne peut qu'aggraver ou laisser, jamais adoucir. Quand le verdict le plus récent d'une
 //     session pour un tour a été modifié, sa lecture pour ce tour dépend de son verdict intact le plus récent
 //     pour ce tour : `refusé`, le refus tient ; `validé` ou `incomplet`, la lecture est `incomplet` ; aucun, le
@@ -28,12 +48,21 @@
 //   - Un verdict d'un compte qui compte que rien ne rattache (`Tour:` ou `Session:` illisible), intact ou
 //     modifié, plus récent que la dernière distribution du dernier tour, est une lecture illisible : un refus
 //     abîmé ne disparaît pas sans bruit. Plus ancien que cette distribution, il reste écarté.
+//   - Une demande `À relire` modifiée, d'un compte qui compte, reste écartée : elle ne fixe ni la décision ni les
+//     destinataires des autres lignes ; ses lignes `Session:` et `Conducteur:` ne servent qu'à dire l'écart, par le geste
+//     `signaler`, quand elle est plus récente que la dernière demande intacte et qu'aucune trace ne nomme encore son
+//     commentaire (A-227, A-228). Un commentaire sans identifiant entier ne se signale pas : sa trace ne se relirait
+//     pas, et le geste reviendrait à chaque passe.
 // Les tables indexées par une clé venue de l'entrée (session, sommet) ne lisent jamais une clé héritée.
+//
+// Le contrôle du périmètre joue là où la règle 6 distribuerait, et là seulement, quand l'appelant donne la clé
+// `perimetre` (sans elle, `decider` rend ce qu'il rendait) : il rend le geste `perimetre` (`Périmètre absent` ou
+// `Périmètre dépassé — <fichiers>`, `à-reprendre`, aucun tour), ou laisse passer `distribuer`.
 //
 // Module pur : aucun point d'entrée, aucune horloge, aucun import hors verdict.mjs.
 // =============================================================================
 
-import { LectureIllisible, lireVerdict, retenir } from './verdict.mjs';
+import { LectureIllisible, corpsLu, fichiersNommes, lireVerdict, retenir } from './verdict.mjs';
 
 export const ETIQUETTES = ['à-relire', 'à-reprendre', 'à-fusionner', 'fusion-bloquée']; // « les quatre »
 export const DELAI_MS = 2 * 60 * 60 * 1000; // `relecture.delai` par défaut : deux heures
@@ -43,6 +72,12 @@ export const TEXTE_PANNE = 'Relecture en panne';
 export const TEXTE_ILLISIBLE = 'Lecture illisible — ';
 export const MENTION_ARBITRAGE = 'après arbitrage, non compté';
 export const ILLISIBLE = 'illisible'; // la valeur d'un calcul qui n'a pas pu être lu
+export const PREFIXE_NOTE = 'Même contenu — ';
+export const TEXTE_PERIMETRE_ABSENT = 'Périmètre absent';
+export const PREFIXE_PERIMETRE = 'Périmètre — ';
+export const PREFIXE_DEPASSE = 'Périmètre dépassé — ';
+export const CAUSE_PERIMETRE_MODIFIE = 'déclaration de périmètre modifiée après sa création';
+export const VERDICT_ILLISIBLE = 'verdict illisible'; // le champ `perimetre` d'un `distribuer` que le contrôle n'a pas joué
 
 const SHA = '[0-9a-f]{40}';
 const ID = '[A-Za-z0-9][A-Za-z0-9_-]*';
@@ -50,7 +85,50 @@ const FORME_SHA = new RegExp(`^${SHA}$`);
 const FORME_DISTRIBUTION = new RegExp(`^Relecture — tour ([1-9][0-9]*) — sommet (${SHA}) — sessions (${ID}(?:, ${ID})*)(?: \\((?:(remplace|relance) (${ID})|(complète|${MENTION_ARBITRAGE}))\\))?$`);
 const FORME_DEMANDE = new RegExp(`^À relire — sommet (${SHA}) — Session: (${ID}|—) — Conducteur: (${ID}|—)$`);
 const FORME_DECISION = /^Décision de plafond — \S/;
+const FORME_ECART = /^Demande écartée — commentaire ([1-9][0-9]*) modifié après sa création : redemander la relecture d'un commentaire neuf, jamais modifié$/;
+export const PREFIXE_ECART = 'Demande écartée — ';
+const FORME_NOTE = new RegExp(`^Même contenu — sommet (${SHA}) — tour ([1-9][0-9]*) (validé|refusé) au sommet (${SHA}) — (\\S.*)$`);
 const TIRET = ' — ';
+const VALEUR = '(\\S(?:.*\\S)?)';
+const FORME_PERIMETRE = new RegExp(`^Périmètre — ${VALEUR}\nFichiers: ${VALEUR}\nDécisions: ${VALEUR}\nSujets: ${VALEUR}$`);
+const FORME_DEPASSE = new RegExp(`^Périmètre dépassé — ${VALEUR}$`);
+const FORME_SUITE = /^Suite — ([^\n]*\S[^\n]*) — ([^\n]*\S[^\n]*)$/;
+// Une liste de chemins séparés par « , » : chacun non vide, aucun motif à étoile ; `null` sinon.
+const chemins = (texte) => {
+  const liste = texte.split(',').map((c) => c.trim());
+  return liste.every((c) => c !== '' && !c.includes('*')) ? liste : null;
+};
+// Un chemin comparable : `cheminLu` de revue-exigee.mjs, recopié pour garder ce module pur (decision-relecteur.test.mjs
+// tient la parité) — guillemets de git retirés et échappements décodés, NFC, majuscules puis minuscules — et `./` de
+// tête retiré (une ligne `Fichiers:`). Une ligne citée mal formée se compare telle quelle : jamais couverte.
+const ECHAPPEMENTS = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 };
+const comparable = (c) => c.normalize('NFC').toUpperCase().toLowerCase();
+export function cheminLu(ligne) {
+  const f = String(ligne).trim();
+  if (!f.startsWith('"')) return comparable(f);
+  if (f.length < 2 || !f.endsWith('"')) return null;
+  const car = [...f.slice(1, -1)];
+  const octets = [];
+  for (let i = 0; i < car.length; i++) {
+    if (car[i] === '"') return null;
+    if (car[i] !== '\\') {
+      octets.push(...Buffer.from(car[i]));
+      continue;
+    }
+    const e = car[++i];
+    const octal = car.slice(i, i + 3).join('');
+    if (e in ECHAPPEMENTS) octets.push(ECHAPPEMENTS[e]);
+    else if (/^[0-3][0-7]{2}$/.test(octal)) {
+      octets.push(parseInt(octal, 8));
+      i += 2;
+    } else return null;
+  }
+  return comparable(Buffer.from(octets).toString('utf8'));
+}
+const cle = (chemin) => {
+  const lu = cheminLu(chemin);
+  return lu === null ? String(chemin) : lu.replace(/^\.\//, '');
+};
 
 /**
  * @typedef {object} Distribution
@@ -86,6 +164,23 @@ export function ecrireDistribution(d) {
   return texte;
 }
 
+/**
+ * La note de même contenu (A-224) : le tour gardé, son sommet, son verdict, la tête pour laquelle il vaut, et la
+ * raison du calcul « même contenu propre ».
+ * @param {{ tete: string, tour: number, verdict: 'validé'|'refusé', sommet: string, raison: string }} n
+ * @returns {string}  le corps du commentaire, sur une ligne
+ * @throws {TypeError}  quand ce qu'il écrirait ne se relit pas par sa forme (une raison vide, sur deux lignes ou à
+ *   blancs de bord, un sommet mal formé)
+ */
+export function ecrireNote(n) {
+  if (n === null || typeof n !== 'object') throw new TypeError('note : un objet est attendu');
+  const texte = `${PREFIXE_NOTE}sommet ${n.tete}${TIRET}tour ${n.tour} ${n.verdict} au sommet ${n.sommet}${TIRET}${n.raison}`;
+  const m = FORME_NOTE.exec(texte);
+  const meme = m !== null && m[1] === n.tete && Number(m[2]) === n.tour && Number.isSafeInteger(n.tour) && m[3] === n.verdict && m[4] === n.sommet && m[5] === n.raison && n.raison === String(n.raison).trim();
+  if (!meme) throw new TypeError(`note hors de la forme : ${texte}`);
+  return texte;
+}
+
 // Une ligne d'arbitrage, lue par ses segments : `'maintenu'`, `'écarté'`, ou `null` quand elle n'en a pas la
 // forme. Le mot qui décide est le premier segment `maintenu` ou `écarté` après le lieu.
 function lireArbitrage(ligne) {
@@ -115,8 +210,34 @@ const MARQUES = [
   { prefixe: 'Plafond — ', lire: (corps) => (corps === TEXTE_PLAFOND ? { plafonds: {} } : null) },
   { prefixe: 'Décision de plafond', lire: (corps) => (FORME_DECISION.test(corps.split('\n')[0]) ? { decisions: {}, ...(ecarte(corps) ? { arbitragesEcartes: {} } : {}) } : null) },
   { prefixe: 'Arbitrage — ', lire: (corps) => (lignesPleines(corps).every((l) => lireArbitrage(l) !== null) ? (ecarte(corps) ? { arbitragesEcartes: {} } : {}) : null) },
+  {
+    prefixe: PREFIXE_PERIMETRE,
+    lire: (corps) => {
+      const m = FORME_PERIMETRE.exec(corps);
+      const fichiers = m && chemins(m[2]);
+      return fichiers && { perimetres: { objet: m[1], fichiers } };
+    },
+  },
+  { prefixe: TEXTE_PERIMETRE_ABSENT, lire: (corps) => (corps === TEXTE_PERIMETRE_ABSENT ? { perimetresAbsents: {} } : null) },
+  {
+    prefixe: 'Périmètre dépassé',
+    lire: (corps) => {
+      const m = FORME_DEPASSE.exec(corps);
+      const fichiers = m && chemins(m[1]);
+      return fichiers && { perimetresDepasses: { fichiers } };
+    },
+  },
+  {
+    prefixe: 'Suite — ',
+    lire: (corps) => {
+      const m = FORME_SUITE.exec(corps);
+      return m && { suites: { objet: m[1], cible: m[2] } };
+    },
+  },
 ];
 const PREFIXE_TRACE = 'Lecture illisible';
+// Les traces hors de `dernier` à forme abîmée illisible : le préfixe sans la forme entre dans `presque`.
+const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
 
 /**
  * Les commentaires à marque d'une PR, chacun avec `{ id, rang, date }` du commentaire, dans l'ordre reçu.
@@ -126,24 +247,48 @@ const PREFIXE_TRACE = 'Lecture illisible';
  * @returns {{ verdicts: object[], verdictsModifies: { id, rang, date, tour: number, session: string }[], distributions: object[],
  *             demandes: { id, rang, date, sommet: string, auteur: string|null, conducteur: string|null }[],
  *             plafonds: object[], decisions: object[], arbitragesEcartes: object[], pannes: object[],
- *             illisibles: { id, rang, date, texte: string }[], presque: { id, rang, date, prefixe: string }[],
+ *             illisibles: { id, rang, date, texte: string }[],
+ *             notes: { id, rang, date, tete: string, tour: number, verdict: 'validé'|'refusé', sommet: string }[],
+ *             demandesModifiees: { id, rang, date, auteur: string|null, conducteur: string|null, lisible: boolean }[],
+ *             ecarts: { id, rang, date, commentaire: string }[],
+ *             perimetres: { id, rang, date, objet: string, fichiers: string[] }[],
+ *             perimetresAbsents: object[], perimetresDepasses: { id, rang, date, fichiers: string[] }[],
+ *             suites: { id, rang, date, objet: string, cible: string }[],
+ *             presque: { id, rang, date, prefixe: string, cause?: string }[],
  *             dernier: number }}
  *   `verdictsModifies` : les verdicts d'un compte qui compte, modifiés après leur création, dont `Tour:` et
  *   `Session:` se lisent encore : ils ne valent aucun verdict, mais empêchent un `validé` plus ancien de la même
  *   session de valoir à leur place (A-118) ; `presque` porte aussi, avec `verdict: true`, les verdicts que rien
  *   ne rattache, plus récents que la dernière distribution du dernier tour ; `arbitragesEcartes` : un par commentaire qui écarte au moins un bloquant ; `illisibles` : les traces,
- *   `texte` leur première ligne ; `presque` : vide hors `tolerant` ; `dernier` : le rang du plus récent
- *   commentaire à marque ou presque à la forme, traces d'illisible exclues, -1 s'il n'y en a pas.
+ *   `texte` leur première ligne ; `notes` : les notes de même contenu à la forme (A-224) ; `presque` : vide hors
+ *   `tolerant` ; `demandesModifiees` : les demandes `À relire` d'un compte qui compte, modifiées après leur création,
+ *   `lisible` vrai quand le corps a la forme de la demande (A-227) ; `ecarts` : les traces `Demande écartée — ` à la
+ *   forme, intactes, d'un compte qui compte, `commentaire` l'identifiant qu'elles nomment (A-228) ; `dernier` : le rang
+ *   du plus récent commentaire à marque ou presque à la forme, traces d'illisible, notes et traces d'écart exclues, -1
+ *   s'il n'y en a pas.
  * @throws {LectureIllisible}  commentaires que `retenir` ne lit pas ; et, hors `tolerant`, toute marque
  *   presque à la forme
  */
 export function lireMarques(commentaires, options = {}) {
-  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], arbitragesEcartes: [], pannes: [], illisibles: [], presque: [], dernier: -1 };
+  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], demandesModifiees: [], ecarts: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
   const { retenus, ecartes } = retenir(commentaires);
   const presque = [];
   // Les verdicts d'un compte qui compte que rien ne rattache : `Tour:` ou `Session:` ne se lit pas.
   const perdus = [];
-  for (const { id, rang, date, motif, corps } of ecartes) {
+  for (const { id, rang, motif, corps } of ecartes) {
+    const date = commentaires[rang].created_at;
+    // Une demande modifiée : écartée, ses lignes ne servent qu'à dire l'écart (A-227).
+    if (motif === 'edite' && corps.startsWith('À relire — ')) {
+      const d = FORME_DEMANDE.exec(corps);
+      m.demandesModifiees.push({ id, rang, date, auteur: d && d[2] !== '—' ? d[2] : null, conducteur: d && d[3] !== '—' ? d[3] : null, lisible: d !== null });
+      continue;
+    }
+    // Une déclaration de périmètre modifiée : illisible, jamais écartée en silence.
+    if (motif === 'edite' && corps.startsWith(PREFIXE_PERIMETRE)) {
+      presque.push({ id, rang, date, prefixe: PREFIXE_PERIMETRE.trimEnd(), cause: CAUSE_PERIMETRE_MODIFIE });
+      m.dernier = Math.max(m.dernier, rang);
+      continue;
+    }
     const v = motif === 'edite' ? lireVerdict(corps) : null;
     if (v === null) continue;
     if (v.tour !== null && v.session !== null) m.verdictsModifies.push({ id, rang, date, tour: v.tour, session: v.session });
@@ -166,7 +311,19 @@ export function lireMarques(commentaires, options = {}) {
         continue;
       }
     }
-    const marque = corps.startsWith(PREFIXE_TRACE) ? { prefixe: PREFIXE_TRACE, lire: () => null } : MARQUES.find((q) => corps.startsWith(q.prefixe));
+    // La trace d'un écart : à la forme, elle tait le signal ; sans la forme, elle est ignorée, jamais illisible (A-228).
+    if (corps.startsWith(PREFIXE_ECART)) {
+      const e = FORME_ECART.exec(corps);
+      if (e !== null) m.ecarts.push({ ...place, commentaire: e[1] });
+      continue;
+    }
+    const note = FORME_NOTE.exec(corps);
+    if (note !== null && Number.isSafeInteger(Number(note[2]))) {
+      m.notes.push({ ...place, tete: note[1], tour: Number(note[2]), verdict: note[3], sommet: note[4] });
+      continue;
+    }
+    const trace = TRACES_ILLISIBLES.find((t) => corps.startsWith(t));
+    const marque = trace !== undefined ? { prefixe: trace, lire: () => null } : MARQUES.find((q) => corps.startsWith(q.prefixe));
     if (marque === undefined) continue;
     m.dernier = rang;
     const lu = marque.lire(corps);
@@ -186,8 +343,8 @@ export function lireMarques(commentaires, options = {}) {
   return m;
 }
 
-const causePresque = ({ id, rang, prefixe, verdict = false }) =>
-  `commentaire ${id ?? `de rang ${rang}`} : ${verdict ? 'verdict que rien ne rattache à un tour et à une session' : `préfixe « ${prefixe} » sans la forme de sa marque`}`;
+const causePresque = ({ id, rang, prefixe, verdict = false, cause }) =>
+  `commentaire ${id ?? `de rang ${rang}`} : ${cause ?? (verdict ? 'verdict que rien ne rattache à un tour et à une session' : `préfixe « ${prefixe} » sans la forme de sa marque`)}`;
 // La valeur d'une table reçue pour une clé venue de l'entrée, jamais une clé héritée.
 const propre = (table, cle) => (Object.hasOwn(table, cle) ? table[cle] : undefined);
 const CAUSE_DOUBLE = '« double relecture exigée » illisible';
@@ -240,9 +397,10 @@ export function tours(marques, contexte) {
     const sessions = distributions.at(-1).sessions;
     // Le tour se clôt à la première distribution d'un tour de numéro supérieur : abandonné reste abandonné.
     const cloture = Math.min(...marques.distributions.filter((d) => d.tour > numero).map((d) => d.rang), Infinity);
-    // Le verdict tel que le tour le compte : `incomplet` s'il est illisible, s'il a relu un autre sommet, ou si
-    // la PR est sensible sans `/security-review: lancée`.
-    const compter = (v) => ({ ...v, verdict: v.illisible || v.sommet !== sommet || (sensible && v.securite !== 'lancée') ? 'incomplet' : v.verdict });
+    // Le verdict tel que le tour le compte. Un `refusé` lisible compte `refusé`, toujours : un refus ne compte
+    // jamais moins qu'un refus. Un autre verdict se lit `incomplet` s'il est illisible, s'il a relu un autre
+    // sommet, ou si la PR est sensible sans `/security-review: lancée`.
+    const compter = (v) => ({ ...v, verdict: v.verdict !== 'refusé' && (v.illisible || v.sommet !== sommet || (sensible && v.securite !== 'lancée')) ? 'incomplet' : v.verdict });
     // Le dernier verdict d'une session pour ce tour, écrit après la distribution qui l'a nommée la première.
     const dernierVerdict = (session) => {
       const nommee = distributions.find((d) => d.sessions.includes(session)).rang;
@@ -322,7 +480,7 @@ export function tourValide(entree) {
   return juge !== null && juge.etat === 'valide' ? juge : null;
 }
 
-const ETATS_DE_SESSION = ['vivante', 'morte', 'plafond'];
+const ETATS_DE_SESSION = ['vivante', 'morte', 'plafond', 'couple'];
 
 /**
  * @typedef {object} EtatPR
@@ -336,7 +494,14 @@ const ETATS_DE_SESSION = ['vivante', 'morte', 'plafond'];
  * @property {Record<string, boolean|'illisible'>} [memeContenu]  une clé par sommet que `sommetsDesTours` rend, sans exception
  * @property {number} maintenant                      l'instant, en millisecondes depuis l'époque (un nombre fini)
  * @property {number} [delaiMs]                       `relecture.delai` en millisecondes ; `DELAI_MS` par défaut
- * @property {Record<string, 'vivante'|'morte'|'plafond'>} [sessions]  l'état des sessions, quand il est connu
+ * @property {Record<string, 'vivante'|'morte'|'plafond'|'couple'>} [sessions]  l'état des sessions, quand il est connu ;
+ *   `couple` : la session tourne à un autre modèle ou un autre effort que ceux que la PR demande (A-182) : hors
+ *   service comme `morte` ou `plafond`, elle est remplacée, une fois par tour, cause `couple`
+ * @property {{ documentation: boolean, fichiers: string[], delta?: string[]|'illisible', cause?: string }} [perimetre]
+ *   les faits du périmètre, absents d'un appelant d'avant : `documentation`, le diff propre n'exige pas la revue
+ *   (`exigeRevue` de revue-exigee.mjs, sur le contrat de la base) ; `fichiers`, le diff propre de la tête ; `delta`,
+ *   quand la PR porte une distribution : les fichiers du diff propre de la tête ou de celui du sommet du dernier tour
+ *   distribué dont le contenu diffère entre ces deux sommets, ou `'illisible'`, `cause` disant pourquoi
  *
  * @param {EtatPR} etat
  * @returns {object}  un seul geste : la première règle qui s'applique
@@ -353,6 +518,7 @@ export function decider(etat) {
   if (typeof maintenant !== 'number' || !Number.isFinite(maintenant)) refuser('maintenant', 'un nombre fini de millisecondes depuis l\'époque');
   if (typeof delaiMs !== 'number' || !Number.isFinite(delaiMs) || delaiMs <= 0) refuser('delaiMs', 'un nombre fini de millisecondes, plus de zéro');
   if (!estObjet(connues) || Object.values(connues).some((s) => !ETATS_DE_SESSION.includes(s))) refuser('sessions', `par session : ${ETATS_DE_SESSION.join(', ')}`);
+  verifierPerimetre(etat.perimetre);
 
   // La file : hors d'elle, les commentaires ne sont pas lus.
   const etiquettes = etat.etiquettes.map((e) => e.normalize('NFC'));
@@ -367,12 +533,23 @@ export function decider(etat) {
   const marques = lireMarques(etat.commentaires, { tolerant: true });
 
   // L'illisible, avant toute règle : ni distribution, ni validation, ni changement d'étiquette.
-  const cause = marques.presque.length > 0 ? causePresque(marques.presque[0]) : causeDesCalculs(marques, etat);
-  if (cause !== null) {
+  const illisible = (cause) => {
     const commentaire = `${TEXTE_ILLISIBLE}${cause}`;
     const signale = marques.illisibles.some((t) => t.rang > marques.dernier && t.texte.startsWith(commentaire) && maintenant - Date.parse(t.date) <= delaiMs);
     if (signale) return rien(null, 'illisible-signale');
     return { regle: null, geste: 'illisible', commentaire, lignes: [{ a: 'architecte', session: null, texte: `PR ${numero} : lecture illisible : ${cause}` }] };
+  };
+  const cause = marques.presque.length > 0 ? causePresque(marques.presque[0]) : causeDesCalculs(marques, etat);
+  if (cause !== null) return illisible(cause);
+
+  // La demande modifiée, avant toute règle : la trace et une ligne à qui l'a écrite, une fois par commentaire (A-228).
+  const modifiee = marques.demandesModifiees.at(-1);
+  const intacte = marques.demandes.at(-1)?.rang ?? -1;
+  if (modifiee !== undefined && modifiee.rang > intacte && /^[1-9][0-9]*$/.test(String(modifiee.id)) && !marques.ecarts.some((e) => e.commentaire === String(modifiee.id))) {
+    const texte = `PR ${numero} : demande de relecture écartée (commentaire ${modifiee.id} modifié après sa création) : en écrire une neuve, jamais modifiée`;
+    const vers = ['auteur', 'conducteur'].filter((a) => modifiee[a] !== null).map((a) => ({ a, session: modifiee[a], texte }));
+    const commentaire = `${PREFIXE_ECART}commentaire ${modifiee.id} modifié après sa création : redemander la relecture d'un commentaire neuf, jamais modifié`;
+    return { regle: null, geste: 'signaler', commentaire, lignes: vers.length > 0 ? vers : [{ a: 'architecte', session: null, texte }] };
   }
 
   const lesTours = tours(marques, etat);
@@ -385,17 +562,52 @@ export function decider(etat) {
   const etiqueter = (regle, poser, texte) => (porte(poser) && retirer(poser).length === 0 ? rien(regle, 'etiquette-en-place') : { regle, geste: 'etiqueter', poser, retirer: retirer(poser), lignes: auxDeux(texte) });
   const distribuer = (regle, mention) => ({ regle, geste: 'distribuer', tour: (dernier?.numero ?? 0) + 1, sommet: tete, nombre: exiges, preferees: dernier?.sessions ?? [], mention });
   const REFUS = `verdict écrit sur la PR ${numero} : refusé${double}`;
+  // La note de même contenu (A-224, A-239 (1)) : le tour qui juge porte sur un autre sommet que la tête, et aucune
+  // note ne porte encore cette tête et ce tour. `null` sinon.
+  const aNoter = (t, mot) => (t.sommet !== tete && !marques.notes.some((x) => x.tete === tete && x.tour === t.numero) ? { tour: t.numero, sommet: t.sommet, verdict: mot } : null);
+  const avecNote = (geste, note) => (note === null || geste.geste !== 'etiqueter' ? geste : { ...geste, note });
+
+  // « Depuis », pour une session d'un tour : sa relance, sinon la distribution qui l'a nommée la première dans ce
+  // tour. L'échéance d'une attente (règles 1, 4 et 5) : le plus petit « depuis » des attendues, plus le délai.
+  const relanceDans = (t, s) => t.distributions.findLast((d) => d.mention === 'relance' && d.cible === s) ?? null;
+  const depuis = (t, s) => Date.parse((relanceDans(t, s) ?? t.distributions.find((d) => d.sessions.includes(s))).date);
 
   // Règle 1 — le plafond, et là seulement : une décision attendue ; sinon trois tours comptés ou plus.
   const plafond = marques.plafonds.at(-1)?.rang ?? -1;
   if (plafond > (marques.decisions.at(-1)?.rang ?? -1)) return etiqueter(1, 'à-reprendre', `PR ${numero} : décision de plafond attendue`);
-  if (lesTours.filter((t) => t.compte).length >= PLAFOND) {
+  const auPlafond = lesTours.filter((t) => t.compte).length >= PLAFOND;
+
+  // L'attente d'un tour refusé (A-265 (1), A-269, A-270), en règle 1 s'il est le troisième compté, en règle 4 sinon :
+  // le dernier tour porte sur le contenu de la tête, il est refusé, une session de sa dernière distribution n'a pas
+  // rendu de verdict, et la PR ne porte pas `à-fusionner` (un refus tardif s'y annonce toujours au passage où il
+  // arrive). Le refus ne s'annonce, et le plafond ne tombe, qu'une fois tous ses verdicts rendus, l'échéance passée,
+  // ou une attendue `morte` ou `plafond` (`couple` tourne : son verdict compte) ; sans tous les verdicts, la ligne
+  // dit qui manque. Le compte des tours n'attend pas : un tour refusé compte dès son premier refus.
+  let refus = REFUS;
+  if (dernier !== null && dernier.surLaTete && dernier.etat === 'refuse' && !porte('à-fusionner')) {
+    const attendues = dernier.sessions.filter((s) => dernier.verdicts[s] === undefined);
+    if (attendues.length > 0) {
+      const echeance = Math.min(...attendues.map((s) => depuis(dernier, s))) + delaiMs;
+      const finie = maintenant > echeance || attendues.some((s) => ['morte', 'plafond'].includes(propre(connues, s)));
+      if (!finie) return rien(auPlafond ? 1 : 4, 'attente', { attendues, echeance });
+      refus = `${REFUS} (sans le verdict de ${attendues.join(', ')})`;
+    }
+  }
+
+  if (auPlafond) {
     const texte = `PR ${numero} : plafond atteint au troisième tour refusé, décision attendue`;
-    return { regle: 1, geste: 'plafonner', commentaire: TEXTE_PLAFOND, poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes: [ligne('auteur', REFUS), ligne('conducteur', texte), ligne('architecte', texte)] };
+    return { regle: 1, geste: 'plafonner', commentaire: TEXTE_PLAFOND, poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes: [ligne('auteur', refus), ligne('conducteur', texte), ligne('architecte', texte)] };
   }
 
   // Règle 2 — le dernier tour qui porte sur le contenu de la tête est validé.
-  if (tourQuiJuge(lesTours, tete, memeContenu)?.etat === 'valide') return etiqueter(2, 'à-fusionner', `verdict écrit sur la PR ${numero} : validé${double}`);
+  const juge = tourQuiJuge(lesTours, tete, memeContenu);
+  if (juge?.etat === 'valide') {
+    const note = aNoter(juge, 'validé');
+    const geste = etiqueter(2, 'à-fusionner', `verdict écrit sur la PR ${numero} : validé${double}`);
+    // L'étiquette déjà en place : la note seule, aucune étiquette, aucune ligne (`noter`, règle 2 seulement).
+    if (note !== null && geste.geste === 'rien') return { regle: 2, geste: 'noter', note, lignes: [] };
+    return avecNote(geste, note);
+  }
 
   const surLaTete = dernier !== null && dernier.surLaTete;
 
@@ -412,10 +624,11 @@ export function decider(etat) {
   }
 
   // Règle 4 — le dernier tour porte sur le contenu de la tête et il est refusé : la reprise non comptée quand
-  // chaque refus a un bloquant écarté plus récent que lui, et que la PR ne porte plus `à-fusionner`.
+  // chaque refus a un bloquant écarté plus récent que lui, et que la PR ne porte plus `à-fusionner`. L'une et
+  // l'autre après l'attente du tour (plus haut) : un arbitrage écrit avant le dernier verdict ne lance rien.
   if (surLaTete && dernier.etat === 'refuse') {
     const ecartes = dernier.refus.every((r) => marques.arbitragesEcartes.some((a) => a.rang > r.rang));
-    return ecartes && !porte('à-fusionner') ? distribuer(4, MENTION_ARBITRAGE) : etiqueter(4, 'à-reprendre', REFUS);
+    return ecartes && !porte('à-fusionner') ? distribuer(4, MENTION_ARBITRAGE) : avecNote(etiqueter(4, 'à-reprendre', refus), aNoter(dernier, 'refusé'));
   }
 
   // Règle 5 — le dernier tour porte sur le contenu de la tête et il est en cours.
@@ -424,25 +637,68 @@ export function decider(etat) {
     const geste = (nom, plus) => ({ regle: 5, geste: nom, tour, sommet, sessions, ...plus });
     if (sessions.length < exiges) return geste('completer', { manque: exiges - sessions.length });
     const attendues = sessions.filter((s) => verdicts[s]?.verdict !== 'validé');
-    const relance = (s) => distributions.findLast((d) => d.mention === 'relance' && d.cible === s) ?? null;
-    const horsService = (s) => propre(connues, s) === 'morte' || propre(connues, s) === 'plafond';
+    const relance = (s) => relanceDans(dernier, s);
+    // Hors service : morte, au plafond de contexte, ou à un autre couple que celui de la PR (A-182, point 2).
+    const horsService = (s) => ['morte', 'plafond', 'couple'].includes(propre(connues, s));
     const aRelancer = attendues.find((s) => verdicts[s] !== undefined && relance(s) === null && !horsService(s));
     if (aRelancer !== undefined) return geste('reecrire', { session: aRelancer });
-    // « Depuis » : la relance de la session, sinon la distribution qui l'a nommée la première dans ce tour.
-    const depuis = (s) => Date.parse((relance(s) ?? distributions.find((d) => d.sessions.includes(s))).date);
     const panne = (s) => {
       if (horsService(s)) return propre(connues, s);
       if (verdicts[s] !== undefined && verdicts[s].rang > relance(s).rang) return 'incomplet-deux-fois';
-      return maintenant - depuis(s) > delaiMs ? 'muette' : null;
+      return maintenant - depuis(dernier, s) > delaiMs ? 'muette' : null;
     };
     const enPanne = attendues.find((s) => panne(s) !== null);
-    if (enPanne === undefined) return rien(5, 'attente', { attendues, echeance: Math.min(...attendues.map(depuis)) + delaiMs });
+    if (enPanne === undefined) return rien(5, 'attente', { attendues, echeance: Math.min(...attendues.map((s) => depuis(dernier, s))) + delaiMs });
     if (!distributions.some((d) => d.mention === 'remplace')) return geste('remplacer', { session: enPanne, cause: panne(enPanne) });
     if (marques.pannes.some((p) => p.rang > distributions.at(-1).rang)) return rien(5, 'panne-signalee');
     const texte = `PR ${numero} : relecture en panne`;
     return geste('panne', { commentaire: TEXTE_PANNE, lignes: [ligne('architecte', texte), ligne('auteur', texte), ...(demande.conducteur === null ? [] : [ligne('conducteur', texte)])] });
   }
 
-  // Règle 6 — la tête n'a pas de tour : un tour neuf.
-  return distribuer(6, null);
+  // Règle 6 — la tête n'a pas de tour : un tour neuf, sauf si le périmètre d'une PR de documentation le refuse.
+  return perimetre({ etat, marques, lesTours, illisible, etiqueter, retirer, auxDeux, distribuer: () => distribuer(6, null) });
+}
+
+// La forme de la clé `perimetre`, quand l'appelant la donne.
+function verifierPerimetre(p) {
+  if (p === undefined) return;
+  const liste = (x) => Array.isArray(x) && x.every((f) => typeof f === 'string');
+  if (!estObjet(p) || typeof p.documentation !== 'boolean' || !liste(p.fichiers)) refuser('perimetre', '{ documentation: booléen, fichiers: chemins, delta?: chemins ou « illisible », cause? }');
+  if (p.delta !== undefined && p.delta !== ILLISIBLE && !liste(p.delta)) refuser('perimetre.delta', `des chemins, ou « ${ILLISIBLE} »`);
+  if (p.delta === ILLISIBLE && typeof p.cause !== 'string') refuser('perimetre.cause', 'la cause d\'un delta illisible');
+}
+
+// Le contrôle du périmètre (spec « périmètre figé », règles 1 et 2, A-2, A-9, A-10) : là où la règle 6 distribuerait.
+// Il ne joue que sur une PR de documentation au diff propre non vide, quand la PR ne porte aucune distribution ou
+// qu'une déclaration retenue est plus ancienne que la première (une PR déjà distribuée sans déclaration finit sans).
+function perimetre({ etat, marques, lesTours, illisible, etiqueter, retirer, auxDeux, distribuer }) {
+  const p = etat.perimetre;
+  if (p === undefined || !p.documentation || p.fichiers.length === 0) return distribuer();
+  const declaration = marques.perimetres[0];
+  const premiere = marques.distributions[0];
+  if (premiere !== undefined && (declaration === undefined || declaration.rang > premiere.rang)) return distribuer();
+  const n = etat.numero;
+  const texteAbsent = `PR ${n} : périmètre absent : écrire le commentaire \`Périmètre — …\`, puis redemander la relecture`;
+  const texteDepasse = (fichiers) => `PR ${n} : périmètre dépassé : ${fichiers.join(', ')}`;
+  // Rejoué : la marque de refus plus récente que la dernière demande, le geste ne fait que tenir l'étiquette.
+  const refus = [...marques.perimetresAbsents, ...marques.perimetresDepasses].sort((a, b) => a.rang - b.rang).at(-1);
+  if (refus !== undefined && refus.rang > (marques.demandes.at(-1)?.rang ?? -1)) return etiqueter(6, 'à-reprendre', refus.fichiers === undefined ? texteAbsent : texteDepasse(refus.fichiers));
+  const refuser = (commentaire, texte) => ({ regle: 6, geste: 'perimetre', commentaire, poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes: auxDeux(texte) });
+  if (declaration === undefined) return refuser(TEXTE_PERIMETRE_ABSENT, texteAbsent);
+  const declares = declaration.fichiers.map(cle);
+  const couvert = (f) => declares.some((d) => (d.endsWith('/') ? cle(f).startsWith(d) : cle(f) === d));
+  let aControler = p.fichiers;
+  let admis = couvert;
+  if (premiere !== undefined) {
+    if (p.delta === undefined || p.delta === ILLISIBLE) return illisible(`delta du périmètre : ${p.delta === undefined ? 'non calculé' : p.cause}`);
+    // Les fichiers que nomment les bloquants et les écartés « faux » des refus du dernier tour refusé.
+    const lus = (lesTours.filter((t) => t.etat === 'refuse').at(-1)?.refus ?? []).map((v) => fichiersNommes(corpsLu(etat.commentaires[v.rang].body)));
+    // Un verdict dont la machine ne lit pas une ligne : la chaîne ne refuse jamais sur ce qu'elle ne lit pas.
+    if (lus.some((x) => x.illisibles > 0)) return { ...distribuer(), perimetre: VERDICT_ILLISIBLE };
+    const nommes = new Set(lus.flatMap((x) => [...x.bloquants, ...x.faux]).map(cle));
+    admis = (f) => couvert(f) || nommes.has(cle(f));
+    aControler = p.delta;
+  }
+  const hors = [...new Set(aControler.filter((f) => !admis(f)))].sort();
+  return hors.length === 0 ? distribuer() : refuser(`${PREFIXE_DEPASSE}${hors.join(', ')}`, texteDepasse(hors));
 }

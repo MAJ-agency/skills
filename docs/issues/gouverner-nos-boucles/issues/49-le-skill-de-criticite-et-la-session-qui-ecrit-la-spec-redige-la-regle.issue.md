@@ -363,7 +363,7 @@ test("contexteDeLaRegle : le script trouve la règle et les specs qui la portent
 test("contexteDeLaRegle : une règle introuvable est refusée avec le chemin cherché ; un identifiant illisible aussi", () => {
   const racine = projet("introuvable", { "docs/metier/regles/all/RULE_ALL_LIC-3.md": REGLE });
   assert.throws(() => contexteDeLaRegle(racine, "RULE_ALL_LIC-4"), /règle introuvable : docs\/metier\/regles\/all\/RULE_ALL_LIC-4\.md/);
-  assert.throws(() => contexteDeLaRegle(racine, "RULE_FNSMR_LIC-3"), /docs\/metier\/regles\/fnsmr\/RULE_FNSMR_LIC-3\.md/);
+  assert.throws(() => contexteDeLaRegle(racine, "RULE_NORD_LIC-3"), /docs\/metier\/regles\/nord\/RULE_NORD_LIC-3\.md/);
   assert.throws(() => contexteDeLaRegle(racine, "rule_all_lic-3"), /identifiant illisible/);
   assert.deepEqual(contexteDeLaRegle(racine, "RULE_ALL_LIC-3").specs, []);
 });

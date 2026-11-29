@@ -78,20 +78,21 @@ Invocation : `/maj-skills:socle-mobile-expo`. Suppose la racine et les contrats 
 
 | Skill                                                                             | Ce qu'il fait                                                                                                                                                                                                                                                   |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`socle-chaine-de-production`](skills/chaine/socle-chaine-de-production/SKILL.md) | Pose ce que supposent les skills de la chaîne : `develop` intègre et `main` livre, les sept labels, les hooks d'agent, le contrat `.claude/chaine.json`, les index générés, une CI minimale, la méthode et trois ADR |
+| [`socle-chaine-de-production`](skills/chaine/socle-chaine-de-production/SKILL.md) | Pose ce que supposent les skills de la chaîne : `develop` intègre et `main` livre, les neuf labels, les hooks d'agent, le contrat `.claude/chaine.json`, les index générés, la CI CircleCI (un vert prouve une vérification), la méthode et cinq ADR |
 | [`tickets`](skills/chaine/tickets/SKILL.md)                                       | La convention des specs et tickets (`SPEC_ALL_SOC-1`, `SPEC_ALL_SOC-1.03`), les scripts qui la lisent (numéro suivant, ticket libre, vagues, avancement, archivage, gate) et la migration d'un dépôt                                                            |
-| [`anchorpost`](skills/chaine/anchorpost/SKILL.md)                                 | Branche un dépôt sur Anchorpost, le site qui montre à la MOA les règles, les preuves, les défauts et les demandes lus dans la documentation : la CLI privée, le manifeste, l'index généré et son gate, la fiche d'écriture, la recette d'installation de la clé |
+| [`anchorpost`](skills/chaine/anchorpost/SKILL.md)                                 | Branche un dépôt sur Anchorpost, le site qui montre à la MOA les règles, les preuves, les défauts et les demandes lus dans la documentation : la CLI (≥ 2.0.3), le manifeste au schéma 3, l'index généré et son gate, la fiche d'écriture (criticité, cas attendus, `compare`), la recette de l'administrateur, le passage au pivot 3 |
 | [`criticite`](skills/chaine/criticite/SKILL.md)                                   | La criticité d'une règle à sa création ou au changement de son énoncé, avant tout code : un sous-agent vierge, dont le message est fabriqué par un script, rend le niveau et sa raison, les cas attendus et les dix familles ; jamais « basse » sans raison, le niveau supérieur dans le doute, un agent écrit `by: agent` et ne baisse jamais un niveau ; la commande et chaque sortie brute dans la PR ; sans index au pivot 3, il s'arrête |
 | [`revue-adversariale`](skills/chaine/revue-adversariale/SKILL.md)                 | Avant `à-fusionner` : un sous-agent vierge, le diff seul, une liste fermée de critères (vingt et un du socle, plus ceux du projet), une section de PR                                                                                                           |
 | [`revue-de-ticket`](skills/chaine/revue-de-ticket/SKILL.md)                       | Quand un ticket est « fini » : trois sous-agents vierges — règles (la revue adversariale), ticket (surfaces, décisions, règles et cas de bord, périmètre), documentation — une seule section de PR                                                              |
 | [`relecture`](skills/chaine/relecture/SKILL.md)                                   | Régime 8 : ce que joue une session de relecture, lancée par le Relecteur du dépôt et jamais par l'auteur de la PR — le sommet à relire extrait dans un arbre à part, les axes choisis selon le diff (règles, ticket, documentation, tickets, règles métier, fichiers sensibles), chaque constat trié dans le code, puis un verdict de forme fixe sur la PR ; deux gravités, bloquant et doute |
+| [`relecteur`](skills/chaine/relecteur/SKILL.md)                                   | Régime 8 : le Relecteur d'un dépôt, une session par dépôt — une veille sur la file `à-relire`, la décision du capitaine prise par un script, les sessions de relecture créées sur la base de la PR, `à-reprendre` et `à-fusionner` posées selon les verdicts ; il ne relit rien et n'arbitre rien |
 | [`sujet`](skills/chaine/sujet/SKILL.md)                                           | Un lot de PR liées sur `sujet/<nom>` dès sa première PR, entré dans develop en une PR par un commit de merge ; `demarrer`, `etat`, `livrer`, `geler` / `degeler` (le gel d'un chantier)                                                                         |
 | [`fusionner`](skills/chaine/fusionner/SKILL.md)                                   | Le capitaine de fusion : la file `à-fusionner` passée une PR à la fois, les sous-PR dans leur sujet, les renvois comptés (au plafond, la PR attend un humain), les PR d'un sujet gelé laissées dans la file ; plusieurs capitaines peuvent tenir la même file |
 | [`architecte`](skills/chaine/architecte/SKILL.md)                                 | L'architecte d'un programme : seul à parler au produit, il tient la carte du programme, mène le grilling jusqu'à la spec validée, lance sans lui demander conducteurs, capitaines et sessions de ticket prêtes, avec leur procédure entière et ses consignes, ouvre lui-même les PR de documentation, relaie les plafonds au produit                                   |
 | [`chantier`](skills/chaine/chantier/SKILL.md)                                     | Le conducteur de chantier : depuis une spec validée, carte, tickets prêts pour agent, sujet, vagues de sessions filles, suivi sans attente active ; reprenable ; signale un plafond sans rien couper, arrête un chantier gelé                                   |
 | [`recette-humaine`](skills/chaine/recette-humaine/SKILL.md)                       | La recette d'un module en quatre phases, arrêt après l'inventaire pour que le produit tranche, tests rouges, tickets de défauts                                                                                                                                 |
 
-Invocation : `/maj-skills:socle-chaine-de-production` une fois par dépôt (depuis `socle-monorepo`, ou à la main ; `chantier` le réclame s'il manque), qui pose les scripts des quatre autres dans `scripts/chaine/` ; `/maj-skills:tickets` et `/maj-skills:revue-adversariale` au quotidien dans une session de travail ; `/maj-skills:criticite` à toute création d'un fichier de règle et à tout changement de son énoncé, quelle que soit la session ; `/maj-skills:sujet` au début de tout ticket ; `/maj-skills:relecture` en tête du message qui lance une session de relecture (régime 8 : rien ne le lance tant que le Relecteur et la bascule ne sont pas livrés) ; `/maj-skills:architecte`, `/maj-skills:fusionner` et `/maj-skills:chantier` chacun dans une session dédiée (l'architecte dans une session ouverte par le produit) ; `/maj-skills:recette-humaine` sur un module livré.
+Invocation : `/maj-skills:socle-chaine-de-production` une fois par dépôt (depuis `socle-monorepo`, ou à la main ; `chantier` le réclame s'il manque), qui pose les scripts des quatre autres dans `scripts/chaine/` ; `/maj-skills:tickets` et `/maj-skills:revue-adversariale` au quotidien dans une session de travail ; `/maj-skills:criticite` à toute création d'un fichier de règle et à tout changement de son énoncé, quelle que soit la session ; `/maj-skills:sujet` au début de tout ticket ; le skill `relecture` lu dans son fichier du marketplace par la session de relecture, dont le prompt s'ouvre par une phrase et jamais par « / » (régime 8 : rien ne le lance tant que le Relecteur et la bascule ne sont pas livrés) ; `/maj-skills:architecte`, `/maj-skills:fusionner` et `/maj-skills:chantier` chacun dans une session dédiée (l'architecte dans une session ouverte par le produit) ; `/maj-skills:recette-humaine` sur un module livré.
 
 **La racine est une seule source.** `socle-monorepo` la pose ; un skill de service n'écrit que dans `apps/<service>/`, ses paquets, et des fragments insérés dans les zones `<!-- socle:… -->` de `README.md` et `CLAUDE.md`. Ses règles de lint vivent dans `apps/<service>/eslint.rules.mjs`, chargé par l'ESLint racine.
 
@@ -125,7 +126,8 @@ Invocation : `/maj-skills:socle-chaine-de-production` une fois par dépôt (depu
 ```
 .claude-plugin/
   marketplace.json     le marketplace « maj », qui expose le plugin
-  plugin.json          le plugin « maj-skills », qui déclare ses skills
+  plugin.json          le plugin « maj-skills », qui déclare ses skills et ses agents
+agents/                deux définitions de sous-agents : axe-de-relecture, classeur-de-criticite
 skills/
   monorepo/
     socle-monorepo/
@@ -150,7 +152,7 @@ skills/
   chaine/
     socle-chaine-de-production/
       SKILL.md         le processus, en quatre étapes
-      references/      contrat, index générés, hooks d'agent, labels, CI, méthode, trois ADR, fragments, liste admin
+      references/      contrat, index générés, hooks d'agent, labels, CI, méthode, cinq ADR, fragments, liste admin
     tickets/
       SKILL.md         la convention, poser, au quotidien, migrer
       references/      scripts (docs/, verify/) et leurs tests, tracker, labels de triage, gabarits
@@ -166,18 +168,22 @@ skills/
       SKILL.md         poser, qui le joue, la distribution, l'arbre à part, le diff relu, les axes, les contrôles de la session, trier, le verdict
       scripts/         gestes.sh, les gestes de la session de relecture, lancé depuis le dossier du skill
       references/      cinq prompts, cinq listes de critères, les sous-commandes du script, le gabarit du verdict, les cas limites
+    relecteur/
+      SKILL.md         qui le lance, la mise en place, ce que rend la passe, créer ou relancer les sessions, leur état, les lignes, la veille
+      scripts/         relecteur.mjs (passe, jouer, distribuer, veille), lancé depuis le dossier du skill, et son banc
+      references/      le prompt d'une session de relecture et son message de relance
     sujet/
       SKILL.md         quand un sujet, session de travail, capitaine, livrer
       scripts/         sujet.sh, le dépôt jouet et le faux gh, les tests
     fusionner/
       SKILL.md         la règle, REST seulement, mise en place, boucle, renvoyer, fin de passage
-      scripts/         github.sh, identifiant.mjs, file.sh, passer.sh, boucle.sh, renvoyer.sh, refus.sh, proprietaire.sh, revue-exigee.mjs, migrations-ordre.mjs, commits-a-relire.mjs, les tests
+      scripts/         github.sh, identifiant.mjs, file.sh, passer.sh, boucle.sh, renvoyer.sh, refus.sh, proprietaire.sh, revue-exigee.mjs, migrations-ordre.mjs, commits-a-relire.mjs, verdict.mjs et decision-relecteur.mjs (le verdict et la décision du Relecteur), demande.mjs (la demande `À relire`), meme-contenu.sh, double-relecture.mjs, les tests
     architecte/
       SKILL.md         lire, vérifier l'environnement, la carte du programme, le grilling, lancer, suivre, changer d'architecte
-      references/      les prompts de lancement d'un conducteur et d'un capitaine
+      references/      les prompts de lancement d'un conducteur, d'un capitaine et d'un Relecteur
     chantier/
       SKILL.md         reprendre ou démarrer, setup, les six phases, le suivi à chaque réveil, l'arrêt d'un chantier
-      references/      CONTENU.md
+      references/      CONTENU.md, regime-7.md (ce qui ne vaut qu'en régime 7, cité par chantier, architecte, fusionner et sujet)
     recette-humaine/
       SKILL.md         quand, les règles du jeu, les quatre phases
       references/      la méthode : familles de défauts, grilles, gabarit de l'inventaire
@@ -194,7 +200,15 @@ Les bancs (`pnpm test`, joués aussi par la CI) demandent Node ≥ 22, `git` et 
 
 Cette règle vaut pour **tout** changement de contenu, pas seulement l'ajout d'un skill.
 
+Une définition de sous-agent neuve s'ajoute dans `agents/<nom>.md` et dans la liste `agents` de `.claude-plugin/plugin.json` ; un skill la lance par son nom, `maj-skills:<nom>`. Le banc `scripts/agents.test.mjs` tient la liste, le frontmatter de chaque définition et chaque nom cité sous `skills/`.
+
 Un skill dont l'étape `poser` copie un dossier de scripts dans `scripts/chaine/` d'un projet ajoute ce dossier à `POSES` dans `scripts/poses.test.mjs` : le garde pose ses fichiers à plat et rejoue ses bancs hors du plugin. Un banc posé ne lit jamais l'arbre du plugin sans repli vers le fichier du projet. Le garde joue chaque banc en tranches parallèles (`scripts/tranches.mjs`), par les noms de ses tests (`test("…", …)` en début de ligne), chaque test exactement une fois : les tranches d'un même banc tournent en même temps, donc un banc n'écrit jamais dans un chemin fixe partagé (chaque dépôt jouet par `mkdtemp`) ; un banc qui écrit des sous-tests (`t.test`, `describe`, `it`) se joue entier, le texte des chaînes et des commentaires n'étant pas lu comme un appel (`codeSeul`) et le doute jouant entier. Les travaux partent du plus lourd (en tests) au plus léger ; la borne de chacun suit son poids (60 s par test, au moins 300 s) et le tue par son groupe de processus ; le test a pour délai un plafond de 1 800 s, et le journal montre son bilan (`# poses : …`, part du plafond, pire cas, trois marges les plus courtes). Limite : un sous-test au nom calculé (`t.test(nom, …)`) ou un `test(` global appelé dans le corps d'un test n'est pas reconnu ; un banc posé n'en écrit pas.
+
+Un banc rangé sous `references/` d'un skill est un banc posé : `scripts/references-posees.test.mjs` le pose dans un dépôt jouet, à sa place de projet (`agent/` → `scripts/agent/`, `scripts/<d>/` → `scripts/<d>/`), avec ses voisins, les dépendances de la racine et le contrat du gabarit aux régimes 8 et 7, et le joue sans `NODE_PATH` ; un banc rangé ailleurs sous `references/` le rougit. Un banc du plugin, qui lit l'arbre du plugin (un gabarit, un autre skill), vit sous `scripts/` d'un skill que rien ne pose (hors de `POSES` de `scripts/poses.test.mjs`), jamais sous `references/`.
+
+Un skill qui pose des scripts dans un dossier de `scripts/` d'un projet l'ajoute au bloc `socle:poses-du-plugin` du gabarit `socle-monorepo/references/racine/.prettierignore` : le lint et Prettier du projet ne lisent pas le code vendu du plugin. `scripts/dossiers-poses.test.mjs` tient ce bloc égal aux dossiers que les skills posent (`references/agent/`, `references/scripts/<d>/`, les scripts posés sous `scripts/chaine/`, et tout `scripts/<d>/` qu'un `SKILL.md` nomme), hors de `scripts/db/` (un script shell, le dossier reste au projet).
+
+Rien sous `skills/` ni `scripts/` ne nomme un projet client, un client, une personne ni une session (règle d'écriture : `docs/agents/issue-tracker.md`). Un banc qui garde l'absence d'un nom de projet importe `nomsDeProjets()` (`scripts/noms-de-projets.mjs`), qui compare des empreintes SHA-256, jamais le nom en clair ; une empreinte d'un mot court se confirme par devinette : elle évite seulement d'écrire le nom.
 
 Un banc ne recopie jamais le filtre des variables `GIT_*` : il importe `environnementDeBanc()` (`scripts/docs/environnement-de-banc.mjs` du socle, réexporté par `depot-jouet.mjs`), qui retire aussi `FORCE_COLOR` et pose `NO_COLOR=1`. `scripts/un-seul-environnement-de-banc.test.mjs` refuse toute copie.
 

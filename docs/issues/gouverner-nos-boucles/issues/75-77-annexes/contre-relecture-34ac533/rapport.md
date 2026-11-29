@@ -36,7 +36,7 @@ Le delta est vérifié identique au patch `retouche-153-tour-1.patch` (sha256 `f
 chaque entrée de `/usr/bin` et `/bin` en lien sauf `jq`, puis
 `q.env.PATH = \`${join(q.racine, 'bin')}:${sansJq}:${dirname(process.execPath)}\``.
 
-**Le scénario qui casse.** Le dossier de `node` porte aussi `jq` : Node ≥ 22 de NodeSource, de Fedora, d'Arch ou d'Alpine
+**Le scénario qui casse.** Le dossier de `node` porte aussi `jq` : Node ≥ 22 de NodeSource, d'une distribution Linux, d'Arch ou d'Alpine
 (`/usr/bin/node`) avec `sudo apt install jq` (ou l'équivalent, `/usr/bin/jq`) ; Node et `jq` de Homebrew (`/opt/homebrew/bin`,
 `/usr/local/bin` sur un Mac Intel) — deux des installations que le README nomme pour les bancs. Le PATH du jouet retrouve `jq`
 par le dossier de `node`, et le cas rougit sur sa propre garde. Sous macOS, de plus, `flock` (que le Relecteur exige,

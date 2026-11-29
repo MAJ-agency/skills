@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
 const { depotJouet, script } = await import(
@@ -552,6 +552,50 @@ test("prendre_passage : commentaire non posé (écriture refusée) : 2 ; comment
   assert.deepEqual(d.journal().map((e) => `${e.methode} ${e.route}`).slice(-2), ["POST issues/7/comments", "DELETE issues/comments/7001"]);
 });
 
+// ── Le témoin d'un passage (A-245, ticket 107) : `<git-common-dir>/capitaine-passages/<n>`, « id capitaine epoch »,
+// posé par `prendre_passage`, retiré par `finir_passage` sauf PATCH en échec, par `retirer_passage` toujours. ────────
+const temoin = (d, n = 7) => join(d.travail, ".git", "capitaine-passages", String(n));
+const temoinLu = (d, n = 7) => (existsSync(temoin(d, n)) ? readFileSync(temoin(d, n), "utf8").trim() : null);
+const jouerTemoin = (d, corps, env = d.env) =>
+  spawnSync("bash", ["-c", `source ${GITHUB}; ${corps}`], { cwd: d.travail, env, encoding: "utf8" });
+
+test("prendre_passage pris : le témoin porte l'id du commentaire, le CAPITAINE_ID et l'epoch ; finir_passage le retire ; PR tenue par un autre ou relecture illisible : aucun témoin ne reste", () => {
+  const d = depotJouet();
+  d.github({ pulls: [{ number: 7, title: "t", base: "develop", head: "x", labels: [] }] });
+  const r = jouerTemoin(d, `prendre_passage 7 && echo "rc=0" || echo "rc=$?"; cat "$(git rev-parse --git-common-dir)/capitaine-passages/7"`);
+  assert.match(r.stdout, /rc=0/, r.stdout + r.stderr);
+  assert.equal(temoinLu(d), `7001 capitaine-banc ${d.env.PASSAGE_HORLOGE_BANC}`);
+  assert.deepEqual(readdirSync(join(d.travail, ".git", "capitaine-passages")), ["7"], "aucun fichier temporaire ne reste");
+  const f = jouerTemoin(d, `PASSAGE_PR=7 PASSAGE_COMMENTAIRE=7001 finir_passage`);
+  assert.equal(f.status, 0, f.stderr);
+  assert.equal(temoinLu(d), null, "terminé : plus de témoin");
+  // Tenue par un autre capitaine (sortie 1) : son commentaire retiré, aucun témoin.
+  const e = passage([{ body: marque("autre", false, le17(11, 59, 0)), auteur: "autre" }]);
+  assert.equal(e.rc, 1, e.r.stdout + e.r.stderr);
+  assert.equal(temoinLu(e.d), null, "PR tenue par un autre : aucun témoin");
+  // Relecture illisible (3) : son commentaire retiré, aucun témoin.
+  const i = depotJouet();
+  i.github({ pulls: [{ number: 7, title: "t", base: "develop", head: "x", labels: [] }], pannes: [{ route: "^issues/7/comments" }] });
+  const ri = jouerTemoin(i, `prendre_passage 7 && echo rc=0 || echo "rc=$?"`);
+  assert.match(ri.stdout, /rc=3/, ri.stdout + ri.stderr);
+  assert.equal(temoinLu(i), null, "relecture illisible : aucun témoin");
+});
+
+test("finir_passage dont le PATCH échoue : le témoin reste, le démarrage suivant de la boucle réessaie", () => {
+  const d = depotJouet();
+  d.github({ pulls: [{ number: 7, title: "t", base: "develop", head: "x", labels: [] }] });
+  assert.match(jouerTemoin(d, `prendre_passage 7 && echo rc=0`).stdout, /rc=0/);
+  // `gh` de remplacement : le PATCH d'un commentaire échoue, le reste passe au faux GitHub.
+  const bin = join(d.racine, "bin-panne");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "gh"), `#!/bin/sh\ncase "$*" in *"-X PATCH"*issues/comments/*) echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1;; esac\nexec "${join(d.racine, "bin", "gh")}" "$@"\n`);
+  chmodSync(join(bin, "gh"), 0o755);
+  const f = jouerTemoin(d, `PASSAGE_PR=7 PASSAGE_COMMENTAIRE=7001 finir_passage`, { ...d.env, PATH: `${bin}:${d.env.PATH}` });
+  assert.equal(f.status, 0, f.stderr);
+  assert.match(f.stderr, /commentaire 7001 de #7 non terminé/);
+  assert.equal(temoinLu(d), `7001 capitaine-banc ${d.env.PASSAGE_HORLOGE_BANC}`, "PATCH en échec : le témoin reste");
+});
+
 // ── `mentions_de_fusion <réf>` (ticket 3 de capitaine-a-jour-et-teste, A-8) : la mention qu'un commit de fusion du
 // capitaine porte quand la fusion n'apporte à un fichier gardé par un hook du projet que des lignes sans effet. Le
 // contrat se lit sur origin/develop, jamais dans l'arbre de travail ; la fonction sort toujours en 0. ───────────────
@@ -693,4 +737,97 @@ test("mentions_de_fusion : le contrat de l'arbre de travail ne compte pas, seul 
   d.ecrire(".claude/chaine.json", JSON.stringify({ fusionsSansEffet: [ENTREE] }));
   d.commit("chore: contrat de la PR");
   verdict(mentions(d), "", "");
+});
+
+// `arbre_documentaire <testé> <squash>` (ascendance documentaire, skill `fusionner`) : le contrôle 12 vérifie, fichier par
+// fichier, l'arbre testé plus le seul delta documentaire du premier parent du squash. Les squash forgés ici sont ceux
+// qu'un GitHub fautif ou une fusion concurrente rendraient.
+test("arbre_documentaire : l'arbre testé plus la carte du sujet passe ; un écart hors du delta, une carte qui n'est pas celle du sujet ou absente, sort en 1", () => {
+  const d = depotJouet();
+  d.ecrire(".claude/chaine.json", JSON.stringify({ ascendanceDocumentaire: { chemins: ["docs/**/*.map.md"] } }));
+  d.ecrire("docs/c.map.md", "carte\n");
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  const teste = d.branche("feat/pr", "origin/develop", { "docs/x.md": "x\n" });
+  const sujet = d.branche("sujet/lot", "origin/develop", { "docs/c.map.md": "carte 2\n" });
+  const forger = (fichiers) => {
+    d.git("switch", "-q", "--detach", teste);
+    for (const [f, c] of Object.entries(fichiers)) d.ecrire(f, c);
+    d.git("add", "-A");
+    const arbre = d.git("write-tree");
+    d.git("reset", "-q", "--hard", teste);
+    return d.git("commit-tree", arbre, "-p", sujet, "-m", "squash");
+  };
+  const jouer = (squash) => fonction(d, 'arbre_documentaire "$1" "$2"', teste, squash);
+  let r = jouer(forger({ "docs/c.map.md": "carte 2\n" }));
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.stdout, "docs/c.map.md\n");
+  r = jouer(forger({ "docs/c.map.md": "carte 2\n", "apps/a.ts": "1\n" }));
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /^arbre du squash ≠ combinaison du testé et du sujet \([0-9a-f]+\)\n$/);
+  r = jouer(forger({ "docs/c.map.md": "carte forgée\n" }));
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /^arbre du squash ≠ combinaison du testé et du sujet/);
+  r = jouer(forger({}));
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /^arbre du squash ≠ combinaison du testé et du sujet/);
+});
+
+test("delta_documentaire : désactivée sans contrat ni clé ; illisible sur une réf absente ; le delta en sortie, sur deux lignes", () => {
+  const d = depotJouet();
+  d.git("fetch", "-q", "origin");
+  const jouer = (a, b) => fonction(d, 'delta_documentaire "$1" "$2"', a, b);
+  assert.equal(jouer("origin/develop", "origin/develop").stdout, "désactivée\n");
+  d.ecrire(".claude/chaine.json", JSON.stringify({ ascendanceDocumentaire: { chemins: ["docs/"] } }));
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  const teste = d.branche("feat/pr", "origin/develop", { "apps/a.ts": "1\n" });
+  const cible = d.branche("sujet/lot", "origin/develop", { "docs/a b.md": "1\n", "docs/z.md": "2\n" });
+  const r = jouer(teste, cible);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, "documentaire\ndocs/a b.md\ndocs/z.md\n");
+  assert.match(jouer(teste, "origin/absente").stdout, /^illisible : « .* » ou « origin\/absente » introuvable\n$/);
+});
+
+// Les cas de bord du classement, sur un jouet : `teste` part de develop, `cible` y apporte `fichiers` (null : supprimé ;
+// { lien } : lien symbolique ; { exec } : exécutable).
+function deltaJouet(reglage, fichiers, avant) {
+  const d = depotJouet();
+  d.ecrire(".claude/chaine.json", typeof reglage === "string" ? reglage : JSON.stringify({ ascendanceDocumentaire: reglage }));
+  d.ecrire("docs/vieux.md", "vieux\n");
+  avant?.(d);
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  const teste = d.branche("feat/pr", "origin/develop", { "apps/a.ts": "1\n" });
+  d.git("switch", "-q", "-C", "sujet/lot", "origin/develop");
+  for (const [f, c] of Object.entries(fichiers)) {
+    if (c === null) d.git("rm", "-q", f);
+    else if (c.exec) { d.ecrire(f, c.exec); chmodSync(join(d.travail, f), 0o755); }
+    else d.ecrire(f, c);
+  }
+  d.commit("docs: delta");
+  d.git("push", "-q", "origin", "HEAD:refs/heads/sujet/lot");
+  d.git("fetch", "-q", "origin");
+  return { d, jouer: () => fonction(d, 'delta_documentaire "$1" origin/sujet/lot', teste).stdout };
+}
+
+test("delta_documentaire : une suppression est documentaire ; un exécutable, un chemin à guillemet, un exclus (même sans chemins) ne le sont pas", () => {
+  assert.equal(deltaJouet({ chemins: ["docs/"] }, { "docs/vieux.md": null }).jouer(), "documentaire\ndocs/vieux.md\n");
+  assert.match(deltaJouet({ chemins: ["docs/"] }, { "docs/x.sh": { exec: "echo\n" } }).jouer(), /^non : docs\/x\.sh n'est pas un fichier ordinaire\n$/);
+  assert.match(deltaJouet({ chemins: ["docs/"] }, { 'docs/a"b.md': "1\n" }).jouer(), /^non : "docs\/a\\"b\.md" : chemin à caractère de contrôle, guillemet ou barre oblique inverse\n$/);
+  assert.match(deltaJouet({ commande: "cat >/dev/null", exclus: ["docs/prive/"] }, { "docs/prive/x.md": "1\n" }).jouer(), /^non : docs\/prive\/x\.md n'est pas un chemin documentaire\n$/);
+  assert.equal(deltaJouet("{ pas du json", { "docs/x.md": "1\n" }).jouer(), "illisible : .claude/chaine.json d'origin/develop n'est pas du JSON\n");
+});
+
+test("delta_documentaire : la commande se joue sur origin/develop, jamais sur l'arbre du capitaine (qui peut porter la branche d'une PR)", () => {
+  const { d, jouer } = deltaJouet({ chemins: ["docs/"], commande: "node scripts/doc.mjs" }, { "docs/x.md": "1\n" }, (d) =>
+    d.ecrire("scripts/doc.mjs", "process.exit(1);\n"),
+  );
+  // L'arbre de travail porte une version qui accepterait tout : elle n'est pas lue.
+  d.ecrire("scripts/doc.mjs", "process.exit(0);\n");
+  assert.equal(jouer(), "non : la commande du projet refuse le delta\n");
+  assert.equal(d.git("worktree", "list").split("\n").length, 1, "le worktree de la commande est retiré");
 });

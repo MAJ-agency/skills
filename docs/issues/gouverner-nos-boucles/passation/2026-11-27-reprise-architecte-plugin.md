@@ -4,7 +4,7 @@ Ce fichier suffit pour reprendre. Il remplace, pour l'état courant, [`2026-11-2
 
 - **La carte** : [`../map.md`](../map.md), plus de 1 500 lignes. **Ne la lis jamais en entier**, seulement par `grep -n` puis `sed -n`. Son `## Journal` est en fin de fichier. L'entrée « Fin de l'essai réel du régime 8 » (2026-11-24, 02 h 55 UTC) donne le bilan de l'essai et la liste numérotée des constats : c'est la matière des tickets de suite.
 - **Les décisions** : [`../relecture-independante.spec.md`](../relecture-independante.spec.md), à lire de la même façon. La dernière est `A-222` ; la prochaine est `A-223`.
-- **La branche de documentation** : `claude-jfrt-fam/lucid-pasteur-q59f3p` de `MAJ-agency/skills`. Tout ce qui est écrit ici y est poussé. Crée ta branche de travail à partir d'elle (ton environnement t'en nommera une).
+- **La branche de documentation** : la branche de documentation du 2026-11-21, de `MAJ-agency/skills`. Tout ce qui est écrit ici y est poussé. Crée ta branche de travail à partir d'elle (ton environnement t'en nommera une).
 - **Le dernier ticket du programme** est le 92 (`issues/`) : le prochain est le 93.
 
 ## Pourquoi la passation
@@ -17,7 +17,7 @@ Tu ne peux écrire à aucune session de l'ancien compte, et tu n'en as besoin d'
 
 ```text
 /maj-skills:architecte gouverner-nos-boucles
-Tu reprends la partie A de ce programme : le plugin MAJ-agency/skills, chantier 3 « relecture indépendante ». L'essai réel du régime 8 est fini ; la suite est d'écrire et de livrer ses tickets de suite. Avant toute autre lecture, lis docs/issues/gouverner-nos-boucles/passation/2026-11-27-reprise-architecte-plugin.md, branche claude-jfrt-fam/lucid-pasteur-q59f3p. Ne lis jamais une carte en entier.
+Tu reprends la partie A de ce programme : le plugin MAJ-agency/skills, chantier 3 « relecture indépendante ». L'essai réel du régime 8 est fini ; la suite est d'écrire et de livrer ses tickets de suite. Avant toute autre lecture, lis docs/issues/gouverner-nos-boucles/passation/2026-11-27-reprise-architecte-plugin.md, la branche de documentation du 2026-11-21. Ne lis jamais une carte en entier.
 ```
 
 Les deux consignes du produit, à citer telles quelles dans le prompt de chaque session que tu lances :

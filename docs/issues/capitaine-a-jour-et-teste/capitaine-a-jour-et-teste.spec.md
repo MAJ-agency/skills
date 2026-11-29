@@ -1,10 +1,10 @@
 # Capitaine à jour et testé — spec du chantier 1
 
-Programme : [`../../programmes/capitaine-a-jour-et-teste.programme.md`](../../programmes/capitaine-a-jour-et-teste.programme.md). Décisions du produit : `P-1`, `P-2`, `P-4` et `P-6` (2026-11-18 ; `P-3` remplacée par `P-6`). État : **validée par le produit le 2026-11-18** (`P-4`) ; un ticket par lot ci-dessous, le lot 1 en premier, lancés par l'architecte (`A-17`).
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique. Décisions du produit : `P-1`, `P-2`, `P-4` et `P-6` (2026-11-18 ; `P-3` remplacée par `P-6`). État : **validée par le produit le 2026-11-18** (`P-4`) ; un ticket par lot ci-dessous, le lot 1 en premier, lancés par l'architecte (`A-17`).
 
 ## Le problème
 
-Une PR peut entrer alors que la combinaison « PR + dernier état de la branche cible » n'a jamais été testée. Le 2026-11-18, sur `fedora` (plugin 7.14.0), deux sous-PR entrées en retard sur leur sujet ont apporté chacune le même import ; l'erreur n'est apparue qu'à la PR suivante. Vers `develop`, deux PR ont été squashées sur un `develop` que leur sommet testé ne contenait pas, malgré le réglage « strict » de GitHub. Le même jour, d'autres défauts de la chaîne ont fait perdre des heures : une PR en conflit bloquée sans issue, deux capitaines qui prennent la même PR, des sessions coupées que personne n'a vues.
+Une PR peut entrer alors que la combinaison « PR + dernier état de la branche cible » n'a jamais été testée. Le 2026-11-18, sur le deuxième projet (plugin 7.14.0), deux sous-PR entrées en retard sur leur sujet ont apporté chacune le même import ; l'erreur n'est apparue qu'à la PR suivante. Vers `develop`, deux PR ont été squashées sur un `develop` que leur sommet testé ne contenait pas, malgré le réglage « strict » de GitHub. Le même jour, d'autres défauts de la chaîne ont fait perdre des heures : une PR en conflit bloquée sans issue, deux capitaines qui prennent la même PR, des sessions coupées que personne n'a vues.
 
 ## Faits relevés à la source (`main` de `skills` à `4a45634`, plugin 7.15.0)
 
@@ -104,5 +104,5 @@ Les lots 1 à 4 et 7 touchent `fus/github.sh`, `fus/passer.sh` et `suj/sujet.sh`
 
 ## Hors périmètre
 
-- La repose dans les projets (`fedora`, `anchorpost`, `iroki-monorepo`) : chacun la fait par sa propre session, d'après la note de version.
-- Vérifier sur `fedora` pourquoi GitHub a accepté un squash que « strict » aurait dû refuser. L'hypothèse est un compte qui contourne la règle. Le lot 1 rend la question sans effet, puisque le capitaine vérifie lui-même.
+- La repose dans les projets (le deuxième projet, `anchorpost`, le premier projet) : chacun la fait par sa propre session, d'après la note de version.
+- Vérifier sur le deuxième projet pourquoi GitHub a accepté un squash que « strict » aurait dû refuser. L'hypothèse est un compte qui contourne la règle. Le lot 1 rend la question sans effet, puisque le capitaine vérifie lui-même.

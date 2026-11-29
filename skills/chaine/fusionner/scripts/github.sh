@@ -147,7 +147,8 @@ index_generes_regex() {
 # Règle d'ascendance (skill `fusionner`, « La règle d'ascendance ») : `<testé>` a-t-il été testé sur l'état de `<cible>` ?
 # Une seule fonction pour passer.sh (vers develop) et sujet.sh (vers un sujet) : deux copies de la règle avaient
 # divergé, et des PR en retard sur leur cible sont entrées sans que leur combinaison avec elle soit jamais testée
-# (`fedora`, 2026-11-18). Aucune exception pour la documentation : une PR en retard est mise à jour et retestée.
+# (un projet, 2026-11-18). Aucune exception pour la documentation : une PR en retard est mise à jour et retestée (une
+# sous-PR exceptée, sous l'ascendance documentaire qu'un projet règle : `delta_documentaire`, ci-dessous).
 # Ligne 1, le verdict :
 #   à-jour         <cible> est ancêtre de <testé> : la fusion porte l'arbre testé ;
 #   retard         sinon, et `git merge-tree --write-tree` (git ≥ 2.38) fusionne sans conflit ;
@@ -187,6 +188,152 @@ ascendance() {
   hors=$(grep -Ev "$regex" <<<"$fichiers" || true)
   if [ -z "$hors" ]; then echo conflit-index; else echo conflit; fi
   printf '%s\n' "$fichiers"
+}
+
+# Ascendance documentaire (skill `fusionner`, « Ascendance documentaire ») : un réglage du projet, désactivé par défaut,
+# la clé facultative `ascendanceDocumentaire` de `.claude/chaine.json`, lue sur origin/develop seulement (une PR ne s'accorde
+# pas elle-même la dispense, et un sujet ne la change pas pour ses sous-PR). Sa forme : un objet, `chemins` (motifs de
+# `cheminsSensibles` : `**/` des dossiers facultatifs, `**` tout, `*` un segment, `/` final un dossier ; sans casse),
+# `exclus` (mêmes motifs, toujours refusés, avec ou sans `chemins`), `commande` (une commande du projet, jouée dans un
+# worktree détaché d'origin/develop, jamais dans l'arbre du capitaine, qui peut porter la branche d'une PR :
+# `jouer_dans_worktree` ; la liste du delta sur l'entrée standard, un chemin par ligne, et `ASCENDANCE_BASE`,
+# `ASCENDANCE_CIBLE`, `ASCENDANCE_TESTE` en variables : 0 documentaire, 1 non, autre illisible) ; au moins `chemins` ou
+# `commande`, les deux s'ajoutent (un fichier doit passer l'un et l'autre). Aucune autre clé. Écartés d'office, quel que
+# soit le réglage : `FICHIERS_JAMAIS_DOCUMENTAIRES` (manifestes, verrou des dépendances, configuration d'outils).
+# `delta_documentaire <testé> <cible>` : ce que <cible> apporte depuis son unique base de fusion avec <testé> n'est-il
+# que de la documentation ? Ligne 1, le verdict :
+#   désactivée            contrat ou clé absents ;
+#   documentaire          puis chaque fichier du delta, un par ligne ;
+#   non : <motif>         le delta porte autre chose (un fichier hors des chemins ou sous les exclus, refusé par la
+#                         commande, un index généré de develop ou de la cible, un chemin sensible de l'un ou de l'autre,
+#                         le contrat ou la liste des index, un fichier d'outillage, un fichier qui n'est pas ordinaire,
+#                         un chemin à caractère de contrôle, `"` ou `\`, ou un fichier que <testé> touche aussi),
+#                         ou plusieurs bases de fusion ;
+#   illisible : <motif>   réglage mal formé, contrat ou liste illisibles, git ou commande en échec.
+# Sortie toujours 0 : seul `documentaire` dispense d'une mise à jour ; tout le reste garde la règle d'ascendance.
+FICHIERS_JAMAIS_DOCUMENTAIRES='["**/package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "**/.npmrc", "**/.pnpmfile.cjs", "**/.prettierrc*", "**/.prettierignore", "**/*.config.*", "**/tsconfig*.json", "**/.gitattributes", ".gitmodules", "**/.gitignore", ".nvmrc", ".node-version", "turbo.json", "**/.eslintrc*", "**/biome.json", "**/.env*", "**/.babelrc*", "**/vitest.workspace.*"]'
+# `jouer_dans_worktree <commit> <commande>` : la commande dans un worktree détaché de <commit>, l'entrée standard
+# transmise, sous les hooks git du projet, les dépendances du worktree du capitaine liées (`node_modules` de la racine, s'il existe,
+# installé sur la branche que porte ce worktree : la commande et le gate ne lisent que des dépendances stables) ; le worktree retiré à la
+# sortie. Rend le code de la commande, 125 si le worktree ne se crée pas. Aucune trappe : celle du verrou du passage
+# reste la seule, et `git worktree prune` rattrape un worktree laissé par un signal.
+jouer_dans_worktree() {
+  local commit=$1 commande=$2 dossier racine rc=0
+  racine=$(git rev-parse --show-toplevel) || return 125
+  dossier=$(mktemp -d)
+  # Sous les hooks du projet, comme le gate de `sujet.sh carte` : un post-checkout qui refuse fait 125, et l'appelant
+  # retombe sur la règle d'ascendance.
+  git worktree add -q --detach "$dossier/w" "$commit" >/dev/null 2>&1 || { rm -rf "$dossier"; return 125; }
+  [ ! -d "$racine/node_modules" ] || [ -e "$dossier/w/node_modules" ] || ln -s "$racine/node_modules" "$dossier/w/node_modules"
+  (cd "$dossier/w" && env -u PROJET_RACINE bash -c "$commande") || rc=$?
+  git worktree remove --force "$dossier/w" >/dev/null 2>&1 || true
+  rm -rf "$dossier"
+  git worktree prune 2>/dev/null || true
+  return "$rc"
+}
+delta_documentaire() {
+  local teste=${1:-} cible=${2:-} contrat reglage motif bases base brut pr contrats listes commande rc erreur verdict
+  contrat=$(git show origin/develop:.claude/chaine.json 2>/dev/null) || { echo désactivée; return 0; }
+  reglage=$(jq -c 'if type == "object" and has("ascendanceDocumentaire") then .ascendanceDocumentaire else "∅" end' <<<"$contrat" 2>/dev/null) ||
+    { echo "illisible : .claude/chaine.json d'origin/develop n'est pas du JSON"; return 0; }
+  [ "$reglage" != '"∅"' ] || { echo désactivée; return 0; }
+  motif=$(jq -r 'def motifs(f): (f | type) == "array" and (f | all(type == "string" and . != "" and (explode | all(. >= 32 and . != 127))));
+    if type != "object" then "ascendanceDocumentaire n'"'"'est pas un objet"
+    elif (keys - ["chemins", "exclus", "commande"]) != [] then "clé inconnue : " + ((keys - ["chemins", "exclus", "commande"]) | join(", "))
+    elif has("chemins") and ((motifs(.chemins) | not) or (.chemins | length) == 0) then "chemins : une liste non vide de motifs textuels"
+    elif has("exclus") and (motifs(.exclus) | not) then "exclus : une liste de motifs textuels"
+    elif has("commande") and ((.commande | type) != "string" or .commande == "") then "commande : une chaîne non vide"
+    elif (has("chemins") or has("commande")) | not then "ni chemins ni commande"
+    else "" end' <<<"$reglage")
+  [ -z "$motif" ] || { echo "illisible : $motif"; return 0; }
+  git rev-parse -q --verify "$teste^{commit}" >/dev/null 2>&1 && git rev-parse -q --verify "$cible^{commit}" >/dev/null 2>&1 ||
+    { echo "illisible : « $teste » ou « $cible » introuvable"; return 0; }
+  bases=$(git merge-base --all "$teste" "$cible" 2>/dev/null) || { echo "illisible : git merge-base en échec"; return 0; }
+  [ "$(grep -c . <<<"$bases")" -eq 1 ] || { echo "non : plusieurs bases de fusion"; return 0; }
+  base=$bases
+  # Le delta, en `--raw -z` : modes et chemins, sans détection des renommages (une suppression ne se cache pas).
+  brut=$(git diff --raw -z --no-renames --no-abbrev --ignore-submodules=none --no-ext-diff "$base" "$cible" | jq -Rsc 'split("\u0000") | .[:-1]') ||
+    { echo "illisible : git diff du delta en échec"; return 0; }
+  pr=$(git diff --name-only -z --no-renames --ignore-submodules=none "$base" "$teste" | jq -Rsc 'split("\u0000") | map(select(. != ""))') ||
+    { echo "illisible : git diff de la sous-PR en échec"; return 0; }
+  # Contrats et listes d'index : de develop et de la cible ; absents, vides ; présents et illisibles, illisible.
+  json_sur_ref() { if git cat-file -e "$1:$2" 2>/dev/null; then git show "$1:$2" | jq -c . 2>/dev/null; else echo '{}'; fi; }
+  contrats=$(jq -sc . <(json_sur_ref origin/develop .claude/chaine.json) <(json_sur_ref "$cible" .claude/chaine.json)) &&
+    [ "$(jq length <<<"$contrats")" = 2 ] || { echo "illisible : .claude/chaine.json de la cible illisible"; return 0; }
+  listes=$(jq -sc . <(json_sur_ref origin/develop scripts/docs/index-generes.json) <(json_sur_ref "$cible" scripts/docs/index-generes.json)) &&
+    [ "$(jq length <<<"$listes")" = 2 ] || { echo "illisible : liste des index générés illisible"; return 0; }
+  verdict=$(jq -nr --argjson jamais "$FICHIERS_JAMAIS_DOCUMENTAIRES" --argjson brut "$brut" --argjson pr "$pr" --argjson reglage "$reglage" --argjson contrats "$contrats" --argjson listes "$listes" '
+    # `regexDuMotif` du gate `tickets` (chemins-sensibles.mjs) : la syntaxe de `cheminsSensibles`.
+    def regex_du_motif: (if endswith("/") then . + "**" else . end)
+      | [scan("\\*\\*/|\\*\\*|\\*|[.+?^${}()|\\[\\]\\\\]|[^*.+?^${}()|\\[\\]\\\\]+")]
+      | map(if . == "**/" then "(?:.*/)?" elif . == "**" then ".*" elif . == "*" then "[^/]*"
+            elif test("^[.+?^${}()|\\[\\]\\\\]$") then "\\" + . else . end)
+      | "^" + join("") + "$";
+    def touche($motifs): . as $f | any($motifs[]; . as $m | $f | test($m | regex_du_motif; "ip"));
+    # La syntaxe de `index_generes_regex` (`*` un segment non vide), chaque autre caractère spécial échappé.
+    def index_regex: [scan("\\*|[.+?^${}()|\\[\\]\\\\]|[^*.+?^${}()|\\[\\]\\\\]+")]
+      | map(if . == "*" then "[^/]+" elif test("^[.+?^${}()|\\[\\]\\\\]$") then "\\" + . else . end) | "^" + join("") + "$";
+    def chemins_index: [$listes[] | (.index // [])[]? | if type == "string" then . elif type == "object" then (.chemin // empty) else empty end | select(type == "string")];
+    ([range(0; $brut | length; 2) as $i | { meta: $brut[$i], chemin: $brut[$i + 1] }]) as $delta
+    | [$contrats[] | (.cheminsSensibles // [])[]? | select(type == "string" and . != "")] as $sensibles
+    | chemins_index as $index
+    | ($reglage.exclus // []) as $exclus
+    | if ($delta | length) == 0 then "non : la cible n'"'"'apporte rien"
+      else [$delta[] | .chemin as $f | (.meta | ltrimstr(":") | split(" ")) as $m
+        | if ($f | explode | any(. < 32 or . == 127 or . == 34 or . == 92)) then "\($f | @json) : chemin à caractère de contrôle, guillemet ou barre oblique inverse"
+          elif ([$m[0], $m[1]] | all(. == "100644" or . == "000000")) | not then "\($f) n'"'"'est pas un fichier ordinaire"
+          elif $f == ".claude/chaine.json" or $f == "scripts/docs/index-generes.json" then "\($f) gouverne la chaîne"
+          elif any($index[]; . as $i | $f | test($i | index_regex)) then "\($f) est un index généré"
+          elif $f | touche($sensibles) then "\($f) est un chemin sensible"
+          elif $f | touche($jamais) then "\($f) est un fichier d'"'"'outillage"
+          elif ($pr | index([$f])) != null then "\($f) est touché aussi par la sous-PR"
+          elif ($f | touche($exclus)) or (($reglage | has("chemins")) and ($f | touche($reglage.chemins) | not)) then "\($f) n'"'"'est pas un chemin documentaire"
+          else empty end] as $refus
+        | if ($refus | length) > 0 then "non : " + ($refus | join(" ; "))
+          else "documentaire\n" + ([$delta[].chemin] | join("\n")) end
+      end') || { echo "illisible : classement du delta en échec"; return 0; }
+  if [ "${verdict%%$'\n'*}" = documentaire ] && commande=$(jq -r '.commande // ""' <<<"$reglage") && [ -n "$commande" ]; then
+    erreur=$(mktemp)
+    (export ASCENDANCE_BASE=$base ASCENDANCE_CIBLE=$(git rev-parse "$cible") ASCENDANCE_TESTE=$(git rev-parse "$teste")
+      jouer_dans_worktree origin/develop "$commande" <<<"$(sed -n '2,$p' <<<"$verdict")" >/dev/null 2>"$erreur") && rc=0 || rc=$?
+    [ "$rc" != 125 ] || { rm -f "$erreur"; echo "illisible : worktree d'origin/develop impossible pour la commande du projet"; return 0; }
+    motif=$({ grep . "$erreur" || true; } | tail -n 1 | masquer_url)
+    rm -f "$erreur"
+    case $rc in
+      0) ;;
+      1) echo "non : la commande du projet refuse le delta${motif:+ ($motif)}"; return 0 ;;
+      *) echo "illisible : la commande du projet sort en $rc${motif:+ ($motif)}"; return 0 ;;
+    esac
+  fi
+  printf '%s\n' "$verdict"
+}
+
+# Contrôle 12 en ascendance documentaire : `arbre_documentaire <testé> <squash>`, sortie 0 si l'arbre du squash est
+# l'arbre testé plus le seul delta documentaire du sujet où il est entré (son premier parent, la cible telle que GitHub
+# l'a prise) : ce delta est encore `documentaire` (`delta_documentaire`, commande comprise) ; l'arbre du squash est, sha
+# pour sha, celui de `git merge-tree --write-tree <testé> <parent>` (sans conflit : aucun fichier commun) ; chaque
+# fichier qui diffère entre le testé et le squash en fait partie, et chaque fichier du delta porte au squash le blob et
+# le mode de la cible, vérifiés un à un. Sinon 1, le motif sur la sortie standard. Le gate `tickets` de la combinaison
+# se rejoue à part (`sujet.sh`).
+arbre_documentaire() {
+  local teste=$1 squash=$2 parent verdict delta ecart attendu f
+  parent=$(git rev-parse -q --verify "$squash^1^{commit}" 2>/dev/null) || { echo "premier parent du squash introuvable"; return 1; }
+  verdict=$(delta_documentaire "$teste" "$parent")
+  [ "${verdict%%$'\n'*}" = documentaire ] || { echo "delta du sujet pris par GitHub : ${verdict%%$'\n'*}"; return 1; }
+  delta=$(sed -n '2,$p' <<<"$verdict")
+  attendu=$(git merge-tree --write-tree --no-messages "$teste" "$parent" 2>/dev/null | sed -n 1p) && [ -n "$attendu" ] ||
+    { echo "combinaison du testé et du sujet illisible ou en conflit"; return 1; }
+  [ "$attendu" = "$(git rev-parse "$squash^{tree}")" ] || { echo "arbre du squash ≠ combinaison du testé et du sujet ($attendu)"; return 1; }
+  ecart=$(git diff -z --no-renames --ignore-submodules=none --name-only "$teste" "$squash" | tr '\0' '\n') || { echo "diff du testé au squash illisible"; return 1; }
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    grep -qxF -- "$f" <<<"$delta" || { echo "$f diffère du testé hors du delta documentaire"; return 1; }
+  done <<<"$ecart"
+  while IFS= read -r f; do
+    [ "$(GIT_LITERAL_PATHSPECS=1 git ls-tree "$squash" -- "$f")" = "$(GIT_LITERAL_PATHSPECS=1 git ls-tree "$parent" -- "$f")" ] ||
+      { echo "$f : le squash ne porte pas la version du sujet"; return 1; }
+  done <<<"$delta"
+  printf '%s\n' "$delta"
 }
 
 # Fusion sans effet (skill `fusionner`, « Fusion sans effet ») : un hook du projet garde un fichier (une migration
@@ -438,9 +585,114 @@ lire_github() {
   printf '%s\n' "$sortie"
 }
 
+# La clé `relecture` dans le contrat `.claude/chaine.json` d'une réf (A-97) : sortie 0 si elle y est, quelle que soit sa
+# forme (le régime d'une PR se juge par `revue-exigee.mjs`, qui la lit entière), 1 sinon : pas de contrat, pas de clé, ou un
+# contrat qui ne se lit pas. Pour les messages et les renvois (lot 5c), jamais pour décider d'une fusion.
+cle_relecture_sur() {
+  git show "$1:.claude/chaine.json" 2>/dev/null | jq -e 'type == "object" and has("relecture")' >/dev/null 2>&1
+}
+
+# La demande de relecture d'un auteur, en régime 8, pour les messages qui la font écrire (`renvoyer.sh`, `sujet.sh
+# demarrer`) : la forme exacte que lit le Relecteur (`FORME_DEMANDE` de decision-relecteur.mjs) ne vit que dans
+# `demande.mjs`, qui la fabrique ; le message nomme la commande, jamais la forme. Un commentaire qui commence par
+# `À relire — ` sans cette forme est une marque presque à la forme, et la PR est sautée sans renvoi à chaque passage
+# du capitaine (A-113) tant qu'il reste.
+DEMANDE_DE_RELECTURE="le commentaire que rend \`node scripts/chaine/demande.mjs --session <ton id de session> --conducteur <celui de ton conducteur, — sans conducteur>\`, copié tel quel, seul dans son commentaire (le script lit le sommet dans git et refuse un sommet non poussé)"
+
+# Le régime d'une PR (A-97) : `regime_de_la_pr <base> <created_at>` écrit 7, 8, ou `illisible` (clé mal formée, date),
+# par `regimeDeLaPr` de `revue-exigee.mjs`, sur `origin/<base>` tel qu'il est là. Pour les messages et les renvois
+# (lot 5c) ; la fusion se juge par `revue_du_capitaine`.
+regime_de_la_pr() {
+  node --input-type=module -e 'const m = await import(process.argv[1]); const r = m.regimeDeLaPr({ base: process.argv[2], ouverte: process.argv[3] }); process.stdout.write(`${r.regime ?? "illisible"}\n`);' \
+    "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/revue-exigee.mjs" "$1" "$2"
+}
+
 # PR en JSON REST (`state` open/closed, `draft`, `labels[].name`, `base.ref`, `head.ref`,
-# `head.sha`, `title`). Illisible : sortie 5.
+# `head.sha`, `title`, `created_at`). Illisible : sortie 5.
 pr_json() { lire_github "$DEPOT/pulls/$1"; }
+
+# La dernière demande `À relire` intacte d'une PR (A-244), pour que le renvoi nomme les deux sessions que la demande
+# nomme déjà : `demande_de_la_pr <n>` écrit `<session> <conducteur>` sur une ligne (`—` pour l'absent), lus par
+# `lireMarques` de `decision-relecteur.mjs` en mode tolérant, jamais par une expression de plus. Une demande modifiée
+# après sa création ne compte pas (A-227 : `lireMarques` ne la met pas dans `demandes`). Sorties : 0 lue ; 1 aucune
+# demande intacte ; 5 commentaires illisibles (GitHub) ; 21 `LectureIllisible` levée malgré `tolerant`, ou toute autre exception de node (une erreur inattendue n'est pas « aucune demande »).
+demande_de_la_pr() {
+  local brut
+  brut=$(lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate) || return 5
+  # Un `--paginate` concatène des tableaux : un seul tableau, ou rien.
+  brut=$(jq -s 'if all(.[]; type == "array") then add else error("pages") end' <<<"$brut" 2>/dev/null) || {
+    echo "GitHub illisible ($DEPOT/issues/<n>/comments) : pages qui ne sont pas des tableaux" >&2
+    return 5
+  }
+  local dossier
+  dossier=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  node --input-type=module -e '
+    try {
+      const lecteur = await import(process.argv[1]);
+      const verdict = await import(process.argv[2]);
+      let texte = "";
+      for await (const morceau of process.stdin) texte += morceau;
+      try {
+        const { demandes } = lecteur.lireMarques(JSON.parse(texte), { tolerant: true });
+        const d = demandes.at(-1);
+        if (d === undefined) process.exit(1);
+        process.stdout.write(`${d.auteur ?? "—"} ${d.conducteur ?? "—"}\n`);
+      } catch (e) {
+        if (!(e instanceof verdict.LectureIllisible)) throw e;
+        process.stderr.write(`${e.message}\n`);
+        process.exit(21);
+      }
+    } catch (e) {
+      process.stderr.write(`erreur inattendue : ${e?.message ?? e}\n`);
+      process.exit(21);
+    }
+  ' "$dossier/decision-relecteur.mjs" "$dossier/verdict.mjs" <<<"$brut"
+}
+
+# La revue d'une PR au passage du capitaine, selon son régime (lot 5a) : `revue_du_capitaine <json de la PR> <sommet>
+# <base>`, les fichiers du diff propre sur l'entrée standard (celui que la relecture lit). Joue `revue-exigee.mjs`, à côté
+# de ce fichier, avec `--ouverte` (le `created_at` de la PR : le régime, A-97), `--tete <sommet>` et les commentaires de la
+# PR, toutes pages, dans un fichier (jamais en argument). `origin/develop` et les `origin/sujet/*` sont relus d'abord par
+# refspecs explicites (un clone `--single-branch` ne les met pas à jour sur un fetch nu) : les calculs ne lisent pas le
+# réseau (A-126) ; sans la clé `relecture` sur la base, ni fetch ni lecture (régime 7 sûr). Sortie de la CLI telle quelle, et son code : 0 éligible (première ligne `régime 7`, ou `régime 8 : tour
+# <k> validé au sommet <sha>`), 1 refus (première ligne `régime 7` ou `régime 8`, motif en dernière), 21 lecture illisible
+# (la cause), 2 options. 5 : origin ou GitHub illisible, la cause sur la sortie d'erreur, jamais un état.
+REVUE_EXIGEE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/revue-exigee.mjs"
+# La garde des fichiers sensibles du capitaine (lot 5b, A-76), en régime 8 : `garde_des_sensibles <base> <titre> <tête>
+# [--conflits <fichier>] [--tickets <id>,…]`, le diff propre sur l'entrée standard, après `revue_du_capitaine` (qui a relu
+# develop et les sujets). `chemins-sensibles.mjs --garde`, à côté dans un projet (scripts/chaine/), dans le skill
+# revue-adversariale du plugin. Sa sortie et son code : 0 rien, 20 motif (renvoi), 21 illisible, 2 usage.
+garde_des_sensibles() {
+  local ici script
+  ici=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  script="$ici/chemins-sensibles.mjs"
+  [ -f "$script" ] || script="$ici/../../revue-adversariale/scripts/chemins-sensibles.mjs"
+  node "$script" --garde --base "$1" --titre "$2" --branche "$3" "${@:4}"
+}
+revue_du_capitaine() {
+  local pr=$1 sommet=$2 base=$3 fichiers brut='[]' commentaires rc=0
+  fichiers=$(cat)
+  # Sans la clé `relecture` sur la base, la PR est en régime 7 quelle que soit sa date : rien à relire ni à lire de plus
+  # qu'aujourd'hui (aucun fetch, aucune lecture des commentaires), la CLI juge la section de revue.
+  if cle_relecture_sur "origin/$base"; then
+    # `--prune`, comme `carte` de sujet.sh : un sujet supprimé du distant ne garde pas sa copie ancienne d'un ticket pour
+    # la garde des fichiers sensibles, qui lit toutes les refs `origin/sujet/*`.
+    git_masque fetch -q --prune origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/sujet/*:refs/remotes/origin/sujet/*' ||
+      { echo "origin illisible à la relecture de develop et des sujets (revue du capitaine)" >&2; return 5; }
+    brut=$(lire_github "$DEPOT/issues/$(jq -r .number <<<"$pr")/comments?per_page=100" --paginate) || return 5
+  fi
+  commentaires=$(mktemp)
+  # Un `--paginate` concatène des tableaux : un seul tableau, ou rien.
+  if ! jq -s 'if all(.[]; type == "array") then add else error("pages") end' <<<"$brut" >"$commentaires" 2>/dev/null; then
+    rm -f "$commentaires"
+    echo "GitHub illisible ($DEPOT/issues/<n>/comments) : pages qui ne sont pas des tableaux" >&2
+    return 5
+  fi
+  printf '%s\n' "$fichiers" | node "$REVUE_EXIGEE" "$(jq -r '.body // ""' <<<"$pr")" "$(jq -r .title <<<"$pr")" "origin/$base" \
+    --ouverte "$(jq -r '.created_at // ""' <<<"$pr")" --tete "$sommet" --branche "$(jq -r .head.ref <<<"$pr")" --commentaires "$commentaires" && rc=0 || rc=$?
+  rm -f "$commentaires"
+  return "$rc"
+}
 
 # Tête de PR gardée : `develop`, `main`, ou la branche par défaut du dépôt (2e argument, lu dans le
 # JSON de la PR : `base.repo.default_branch`). Le capitaine pousse la mise à jour d'une PR sur sa tête :
@@ -478,20 +730,41 @@ checks_commit() {
 }
 
 # Checks exigés sur develop, en tableau JSON. D'abord les rulesets (`rules/branches/develop` :
-# ce que GitHub recommande, et ce que pose admin.md), qui doivent rendre un tableau ; s'ils n'exigent rien,
+# ce que GitHub recommande, et ce que pose docs/agents/chaine-admin.md), qui doivent rendre un tableau ; s'ils n'exigent rien,
 # l'ancienne protection de branche, qui répond 404 « Branch not protected » quand seul un ruleset protège la
 # branche : une réponse, pas une panne. Toute autre erreur, ou une forme inattendue : sortie 5, jamais « aucun
-# check exigé ».
+# check exigé ». Une règle « Require status checks to pass » qui n'exige aucun check (ruleset ou ancienne protection) :
+# sortie 6, RÉGLAGE DU DÉPÔT sur la sortie d'erreur, jamais [] (ticket 91) : lue [], toute PR se dirait « prête
+# (sans CI) » et n'entrerait jamais ; c'est un réglage à faire par un admin, dit dès cette lecture. GitHub cumule les
+# rulesets et l'ancienne protection : devant une règle vide d'un ruleset, l'ancienne protection se lit encore, et ses
+# checks font la liste ; le réglage n'est dit que si elle n'en exige aucun non plus (contre-relecture de la PR 159).
+reglage_checks_vides() { # <où la règle est lue>
+  echo "RÉGLAGE DU DÉPÔT : $1 porte une règle « Require status checks to pass » (required_status_checks) qui n'exige aucun check ; toute PR vers develop s'y lirait « prête (sans CI) » et n'entrerait jamais. À un admin : y ajouter les checks exigés de la CI CircleCI (ci/circleci: perimetre, ci/circleci: qualite, ci/circleci: commits, ci/circleci: test-db ; jamais ci/circleci: pr-titre : docs/agents/chaine-admin.md, case « CI CircleCI », point 5) ; puis relancer le capitaine." >&2
+  return 6
+}
 checks_exiges() {
-  local regles protection
+  local regles protection exiges vide=''
   regles=$(lire_github "$DEPOT/rules/branches/develop") || return 5
-  regles=$(jq -c 'if type == "array" then [.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | unique
+  exiges=$(jq -c 'if type == "array" then [.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | unique
     else error("pas un tableau") end' <<<"$regles" 2>/dev/null) ||
     { echo "GitHub illisible ($DEPOT/rules/branches/develop) : réponse qui n'est pas un tableau de règles" >&2; return 5; }
-  if [ "$regles" != '[]' ]; then printf '%s\n' "$regles"; return 0; fi
-  protection=$(lire_github "$DEPOT/branches/develop/protection/required_status_checks" --absent '{"contexts":[]}') || return 5
-  jq -c 'if type == "object" and ((.contexts // []) | type) == "array" then (.contexts // []) else error("forme inattendue") end' <<<"$protection" 2>/dev/null ||
+  if [ "$exiges" != '[]' ]; then printf '%s\n' "$exiges"; return 0; fi
+  # Aucun check exigé par les rulesets : une règle required_status_checks présente est vide (le cas de l'essai réel du
+  # régime 8 : la PR vue « sans CI » pendant une heure, deux fois). Elle se retient, et l'ancienne protection se lit
+  # avant de la dire : GitHub cumule les deux, et des checks exigés là font la liste.
+  if [ "$(jq '[.[] | select(.type == "required_status_checks")] | length' <<<"$regles")" != 0 ]; then
+    vide="la branche develop (ruleset $(jq -r '[.[] | select(.type == "required_status_checks") | .ruleset_id // "?" | tostring] | unique | join(", ")' <<<"$regles"))"
+  fi
+  protection=$(lire_github "$DEPOT/branches/develop/protection/required_status_checks" --absent 'null') || return 5
+  if [ "$protection" = null ]; then
+    [ -z "$vide" ] || { reglage_checks_vides "$vide"; return; }
+    echo '[]'
+    return 0
+  fi
+  exiges=$(jq -c 'if type == "object" and ((.contexts // []) | type) == "array" then (.contexts // []) else error("forme inattendue") end' <<<"$protection" 2>/dev/null) ||
     { echo "GitHub illisible ($DEPOT/branches/develop/protection/required_status_checks) : forme inattendue" >&2; return 5; }
+  [ "$exiges" != '[]' ] || { reglage_checks_vides "${vide:-la protection de branche de develop (Settings → Branches)}"; return; }
+  printf '%s\n' "$exiges"
 }
 
 # Attend la CI exigée de `<sommet>`, la tête de la PR `<pr>` : le sommet sur la PR (5 min au plus), un check exigé
@@ -500,7 +773,7 @@ checks_exiges() {
 # de matrice. Partagée par passer.sh et sujet.sh. Retours : 0 vert ; 1 rouge, la liste sur la sortie standard, une
 # ligne « ␣␣nom : ÉTAT » par check ; 2 aucun check exigé apparu au bout de 5 min (CI non déclenchée) ; 3 encore en
 # attente après 60 min ; 5 GitHub illisible pendant l'attente (lire_github, motif sur la sortie d'erreur) : jamais lu
-# comme « encore en attente » ni comme « aucun check ».
+# comme « encore en attente » ni comme « aucun check ». 6 réglage du dépôt (checks_exiges : une règle de checks exigés vide).
 attendre_ci() {
   local n=$1 sommet=$2 requis etats rouges attente nom c vu s
   for _ in $(seq 1 60); do
@@ -508,7 +781,7 @@ attendre_ci() {
     [ "$s" = "$sommet" ] && break
     sleep 5
   done
-  requis=$(checks_exiges) || return 5
+  requis=$(checks_exiges) || return $? # 5 illisible, 6 réglage du dépôt
   requis=$(jq -r '.[]' <<<"$requis")
   vu=0
   for _ in $(seq 1 30); do
@@ -577,13 +850,19 @@ signaler_arbre_different() { # <pr> <sommet testé> <squash> (squash vide : intr
 # (`author_association` OWNER, MEMBER ou COLLABORATOR) : deux capitaines de deux personnes publient sous deux comptes,
 # donc le compte du capitaine (`gh api user`, filtre des renvois) ne départage rien ici, et les sessions d'une même
 # personne publient sous un même compte, d'où l'id de session. Un commentaire, pas un label : un label de plus
-# changerait les sept labels du socle, et il ne dirait ni qui ni depuis quand. La sûreté vient de la règle
+# changerait les neuf labels du socle, et il ne dirait ni qui ni depuis quand. La sûreté vient de la règle
 # d'ascendance (deux capitaines ne font jamais entrer une PR non testée) : le verrou n'évite que le travail en double.
 # À toute sortie, la trappe de l'appelant joue `finir_passage` (« terminé », la marque de fin), posée avant
 # `prendre_passage` : un TERM ou un INT pendant la pose ou la relecture termine le commentaire (pose lancée sans id
 # connu : `finir_passage` relit les commentaires et termine ses marques vivantes) ; pendant l'attente de la CI,
 # `rafraichir_passage` à chaque tour. Un passage tué par KILL laisse un verrou qui expire 90 minutes après sa dernière
 # date comptée (sa création, ou son dernier epoch, s'il n'est pas en avance sur le lecteur : `FILTRE_PASSAGE`).
+# Le témoin (A-245) : une fois son commentaire posé, `prendre_passage` écrit `<git-common-dir>/capitaine-passages/<n>`,
+# une ligne « <id du commentaire> <CAPITAINE_ID> <epoch> ». `retirer_passage` et `finir_passage` le retirent, sauf un
+# PATCH de `finir_passage` en échec (le témoin reste). Un passage tué par KILL le laisse : au démarrage suivant, la
+# boucle (boucle.sh, verrou `flock` pris) relit la PR sur GitHub, dit au journal ce que le passage a fait, et termine
+# le commentaire si le `CAPITAINE_ID` est le sien. Un `passer.sh` ou un `sujet.sh fusionner` lancé à la main pendant
+# ce démarrage serait lu comme mort : jamais d'action manuelle sans avoir arrêté la veille et la boucle.
 # `CAPITAINE_ID` : l'id de la session du capitaine, sans valeur par défaut ; il entre dans un commentaire HTML, d'où
 # sa forme fermée.
 capitaine_id_valide() { [[ "${1-}" =~ ^[A-Za-z0-9_-]{1,100}$ ]]; }
@@ -593,6 +872,22 @@ PASSAGE_ANCIENS=''
 PASSAGE_TOUR=0
 PASSAGE_MOTIF=''
 PASSAGE_POSE_LANCEE='' # 1 : POST du commentaire lancé, son id pas encore lu (finir_passage relit alors)
+# Le dossier des témoins ; échec hors dépôt git (aucun témoin, le passage se fait comme avant).
+dossier_temoins() {
+  local c
+  c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -n "$c" ] || return 1
+  echo "$c/capitaine-passages"
+}
+poser_temoin() {
+  local d
+  d=$(dossier_temoins) && mkdir -p "$d" 2>/dev/null &&
+    printf '%s %s %s\n' "$2" "${CAPITAINE_ID-}" "$(epoch_passage)" > "$d/$1.nouveau" 2>/dev/null &&
+    mv "$d/$1.nouveau" "$d/$1" 2>/dev/null || :
+}
+retirer_temoin() {
+  local d
+  d=$(dossier_temoins) && rm -f "$d/$1" 2>/dev/null || :
+}
 # Horloge du verrou : celle de la machine. `PASSAGE_HORLOGE_BANC` (secondes depuis l'époque Unix, pour les bancs
 # seulement : l'epoch des marques suit alors les dates du faux GitHub) la fixe ; elle ne règle que cette heure-là, et
 # seulement si `FAUX_GH` (le faux GitHub des bancs) est posé et non vide. Posée sans lui (en production) : ignorée,
@@ -675,6 +970,7 @@ prendre_passage() {
     return 2
   fi
   PASSAGE_COMMENTAIRE=$id PASSAGE_POSE_LANCEE=''
+  poser_temoin "$n" "$id"
   if ! lus=$(lire_github "$DEPOT/issues/$n/comments?per_page=100" --paginate) ||
     ! decision=$(jq -cs --arg moi "$CAPITAINE_ID" --argjson mien "$id" --arg cree "$cree" "$FILTRE_PASSAGE" <<<"$lus" 2>/dev/null); then
     echo "verrou du passage : commentaires de #$n illisibles (cause ci-dessus, ou date illisible) : son commentaire retiré, pas de passage sans verrou" >&2
@@ -697,6 +993,7 @@ retirer_passage() {
     finir_passage
     return 0
   fi
+  retirer_temoin "$PASSAGE_PR"
   PASSAGE_COMMENTAIRE=''
 }
 # Rafraîchit le commentaire au début de chaque tour d'attente de la CI (le PATCH réécrit l'epoch de la marque, l'âge du
@@ -714,7 +1011,7 @@ rafraichir_passage() {
 # lancée dont l'id n'a pas été lu (un signal pendant le POST) : relit les commentaires de la PR (`lire_github`) et
 # termine les marques vivantes de ce capitaine ; une relecture en panne se dit en une ligne, comme un PATCH refusé.
 finir_passage() {
-  local id corps erreur lus cause
+  local id corps erreur lus cause pr=$PASSAGE_PR fini=1
   if [ -n "$PASSAGE_POSE_LANCEE" ] && [ -z "$PASSAGE_COMMENTAIRE" ]; then
     PASSAGE_POSE_LANCEE=''
     erreur=$(mktemp 2>/dev/null) || erreur=/dev/null
@@ -737,9 +1034,12 @@ finir_passage() {
     return 0
   fi
   for id in $PASSAGE_COMMENTAIRE $PASSAGE_ANCIENS; do
-    gh api -X PATCH "$DEPOT/issues/comments/$id" -f body="$corps" >/dev/null 2>&1 </dev/null ||
+    gh api -X PATCH "$DEPOT/issues/comments/$id" -f body="$corps" >/dev/null 2>&1 </dev/null || {
+      fini=0
       echo "verrou du passage : commentaire $id de #$PASSAGE_PR non terminé (il expirera 90 minutes après sa dernière date comptée)" >&2 || :
+    }
   done
+  [ "$fini" = 0 ] || retirer_temoin "$pr"
   PASSAGE_COMMENTAIRE='' PASSAGE_ANCIENS='' PASSAGE_POSE_LANCEE=''
   return 0
 }

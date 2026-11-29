@@ -50,11 +50,11 @@ Tu parles au produit, qui est aussi la MOA. En français, en phrases simples : t
    - l'état ci-dessus ;
    - le premier geste : lire l'entrée de relève du 2026-11-20, 12 h 35 UTC, puis écrire sa ligne `Conducteur:` dans la fiche de la carte ;
    - la file : #374, puis la livraison.
-   Sa ligne `Conducteur:` remplace celle du premier compte, `session_01BxuG311iKEx1FHt7nW3rSJ`.
+   Sa ligne `Conducteur:` remplace celle du premier compte, conducteur preuve-suffisante du 2026-11-20 (3).
 2. **#374 (`.67`).** La fille du premier compte est arrêtée et tu ne peux pas lui écrire. Le conducteur lance une fille neuve sur la branche `fix/spec-all-anc-5-67-saut-a-condition`, qui suit les étapes 1 à 5 de l'état ci-dessus.
 3. **Livraison du sujet dans develop** (skill `sujet`, `livrer`). Le conducteur te la signale avant de la lancer, puis un sous-agent vérifie que l'arbre de la PR est celui du sujet.
-4. **CLI 2.0.1.** Dans l'ordre : nouvelles empreintes, puis essai à blanc du workflow « Publier la CLI » (`publier=false`), puis essai sur Fedora et Iroki.
-   - **Les sessions d'essai distantes ne lisent pas anchorpost** : leur `add_repo` est refusé par la garde du mode auto. Rattache toi-même `MAJ-agency/fedora` et `MAJ-agency/iroki-monorepo` en lecture à **ta** session (`add_repo`, puis `git clone --depth 1`), et joue les essais chez toi ou chez un sous-agent.
+4. **CLI 2.0.1.** Dans l'ordre : nouvelles empreintes, puis essai à blanc du workflow « Publier la CLI » (`publier=false`), puis essai sur le deuxième projet et le premier projet.
+   - **Les sessions d'essai distantes ne lisent pas anchorpost** : leur `add_repo` est refusé par la garde du mode auto. Rattache toi-même le deuxième projet et le premier projet en lecture à **ta** session (`add_repo`, puis `git clone --depth 1`), et joue les essais chez toi ou chez un sous-agent.
    - **L'hôte des artefacts change d'un run à l'autre** (`productionresultssa1…`, `productionresultssa17…`). S'il est refusé, `update_environment` sur l'environnement du compte, avec l'accord du produit.
    - Montre ensuite les chiffres au produit et demande son accord explicite (`P-54`). Tu peux lancer toi-même la publication par l'outil `actions_run_trigger` (`publier-cli.yml`, ref `develop`, `version`, `publier: true`), puis vérifier avec `npm view @maj-agency/anchorpost@<v> version _npmUser`.
 5. **Ensuite, hors de la 2.0.1** :
@@ -66,10 +66,10 @@ Tu parles au produit, qui est aussi la MOA. En français, en phrases simples : t
 
 - **Question en suspens, sans réponse.** Un test que la CI ne joue que sous un seed (`describe` ou `test.skip` à condition) doit-il compter comme preuve ?
   - Ma recommandation : **non**. C'est la règle écrite, du côté sûr (`A-66`, `A-242`).
-  - Ce qui en découle : Fedora perd 52 preuves venues de ces tests et reste sous trois planchers. Pour passer à la 2.0.x, ses planchers doivent être baissés par une personne (`A-55`), ou ses tests réécrits sans condition.
+  - Ce qui en découle : le deuxième projet perd 52 preuves venues de ces tests et reste sous trois planchers. Pour passer à la 2.0.x, ses planchers doivent être baissés par une personne (`A-55`), ou ses tests réécrits sans condition.
   - Si le produit répond oui, `.67` change de voie avant d'entrer dans le sujet.
 - **Une décision métier, toujours en suspens** : réécrire le cas `RULE_ALL_ANC-19#source-invalide` pour qu'il décrive le comportement réel. Le comportement réel : l'index est écrit sans la règle, une erreur s'affiche dans Fiabilité, et `check` bloque. Ma recommandation : oui.
-- **Côté Fedora, avant de passer à la 2.0.x** :
+- **Du côté du deuxième projet, avant de passer à la 2.0.x** :
   - corriger cinq entrées de `code` qui citent un dossier au lieu d'un fichier (règles `CMP-02`, `CMP-06`, `ESP-07`, `LIC-16`) ;
   - régler ses planchers, comme au premier point.
 
@@ -79,10 +79,10 @@ Tu parles au produit, qui est aussi la MOA. En français, en phrases simples : t
 
 | Rôle | Session |
 | --- | --- |
-| Conducteur, relève 6 | `session_01BxuG311iKEx1FHt7nW3rSJ` |
-| Capitaine d'Anchorpost | `session_01BxuG34gQKsuhqcM71Hgxxi` |
-| Fille de `.67` | `session_01BxuG2zGVHcMBXLe2ohtr5q` |
-| Fille de la mise à jour du sujet | `session_01BxuG31vrtctdAEDXxnhURa` |
+| Conducteur, relève 6 | conducteur preuve-suffisante du 2026-11-20 (3) |
+| Capitaine d'Anchorpost | capitaine anchorpost du 2026-11-19 (2) |
+| Fille de `.67` | fille .67 du 2026-11-21 |
+| Fille de la mise à jour du sujet | fille de la mise à jour du sujet du 2026-11-21 |
 
 ## Ce que tu dois savoir du coût et du rythme
 

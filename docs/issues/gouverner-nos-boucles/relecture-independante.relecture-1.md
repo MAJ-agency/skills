@@ -54,7 +54,7 @@ Sauf mention « supposé », chaque constat est vérifié dans le fichier cité.
 - `architecte/references/lancement.md` l.11 et l.24 : toute session lancée met le marketplace à jour, et « c'est le fichier du marketplace qui fait foi ».
 - Le dépôt `skills` fusionne vers sa branche par défaut (l.54) : il n'a ni `develop` ni sujet pour retenir les lots.
 - Les scripts et documents posés (`revue-exigee.mjs`, `chaine-de-production.md` § 5, le fragment `CLAUDE.md`), les étiquettes et le Relecteur n'arrivent qu'à la repose, au lot 9.
-- Scénario, lot 6 fusionné : un conducteur lancé sur Fedora lit le `chantier` de la 8. Il ne contre-relit plus et pose `à-relire` sur son cadrage, sans Relecteur ni étiquette. Ses filles suivent le § 5 posé de la 7 et posent `à-fusionner`. Les PR à chemin sensible perdent la contre-revue sans rien à la place.
+- Scénario, lot 6 fusionné : un conducteur lancé sur le deuxième projet lit le `chantier` de la 8. Il ne contre-relit plus et pose `à-relire` sur son cadrage, sans Relecteur ni étiquette. Ses filles suivent le § 5 posé de la 7 et posent `à-fusionner`. Les PR à chemin sensible perdent la contre-revue sans rien à la place.
 - « D'ici là, les chantiers en cours gardent les règles de la 7 » (spec l.69) n'a aucun mécanisme.
 
 **B8 — Les transitions d'étiquettes ne sont pas écrites, et `fusion-bloquée` bloque le retour.**

@@ -1,6 +1,6 @@
 # Le verdict d'une session de relecture
 
-Un commentaire de la PR, neuf, écrit une fois, jamais modifié. Son en-tête est lu par la machine (`scripts/chaine/verdict.mjs`) : la marque, puis six lignes, dans cet ordre, sans rien entre elles ni avant la marque, puis une ligne vide. Ce qui suit la ligne vide est pour l'auteur de la PR : la machine ne le lit pas.
+Un commentaire de la PR, neuf, écrit une fois, jamais modifié. Son en-tête est lu par la machine (`scripts/chaine/verdict.mjs`) : la marque, puis six lignes, dans cet ordre, sans rien entre elles ni avant la marque, puis une ligne vide. Ce qui suit la ligne vide est pour l'auteur de la PR : la machine n'en lit que les fichiers que nomment les bloquants du tableau (la cellule « Fichier et ligne » et les chemins entre accents graves de la cellule « Constat ») et les écartés « faux » (`fichiersNommes`, pour le périmètre d'une PR de documentation), ces endroits seuls.
 
 ```markdown
 <!-- relecture:verdict -->
@@ -23,12 +23,17 @@ Axes et contrôles :
 
 Pour lever un « non exécuté » : <qui lève chaque cause, et comment | sans objet>
 
+Agent des axes : <maj-skills:axe-de-relecture | agent générique, maj-skills:axe-de-relecture introuvable dans cette session (repli) | sans objet>
+
 | Gravité | Axe | Critère | Fichier et ligne | Constat | Test qui l'aurait attrapé |
 | --- | --- | --- | --- | --- | --- |
 | <bloquant ou doute> | <axe> | <critère, et la règle écrite qu'il applique> | `<fichier>:<ligne>` | <le constat, une phrase> | <pour un bloquant : le test ; pour un doute : —> |
 
 Écartés au tri : <n>.
-- `<fichier>:<ligne>` : <le critère cité, ou « sans critère »>, <pourquoi il est écarté, en une phrase>
+- `<fichier>:<ligne>` : <motif : sans critère, faux, arbitrage, develop ou doublon> — <le critère cité, s'il y en a un>, <pourquoi il est écarté, en une phrase>
+
+Relevés tardifs : <n | sans objet>.
+- `<fichier>:<ligne>` : <le critère cité>, <le constat, une phrase>
 
 Hors du diff relu : <`<fichier>`, et pourquoi : lockfile, snapshot, sans écart contre la base, binaire, binaire illisible, binaire sous un chemin sensible | aucun>
 
@@ -48,18 +53,21 @@ Cas laissés à un autre ticket (`T3`, (d)) : <cas `<règle>#<id>` porté par `<
 
 Aucune ligne ne s'ajoute à l'en-tête, aucune ne s'y déplace. La commande de contrôle (`gestes.sh controle`, étape 8 de `SKILL.md`) relit le brouillon comme la machine le lira : elle se joue avant de publier, puis sur le commentaire publié.
 
-**Limite connue.** Sur une PR qui touche un chemin sensible, le Relecteur compte `incomplet` tout verdict sans la ligne `/security-review: lancée`, un `refusé` compris (`compter`, dans le calcul de décision que `fusionner` pose sous `scripts/chaine/`). Un `refusé` écrit alors que `/security-review` n'a pas pu tourner ne rend donc pas la PR à son auteur : le Relecteur relance la session, au même tour. La session écrit quand même `refusé` : ses constats sont sur la PR, et le verdict dit ce qu'elle a vu.
+**Un refus reste un refus.** Sur une PR qui touche un chemin sensible, le Relecteur compte `incomplet` un `validé` ou un `incomplet` sans la ligne `/security-review: lancée` ; un `refusé` compte `refusé`, avec ou sans cette ligne (`compter`, dans le calcul de décision que `fusionner` pose sous `scripts/chaine/`). Un `refusé` écrit alors que `/security-review` n'a pas pu tourner rend donc la PR à son auteur : il corrige, et le tour suivant rejoue tous les axes, `C4` compris.
 
 ## Remplir le corps
 
 - Un axe ou un contrôle que le diff ne déclenche pas est « sans objet ». Un axe dont le sous-agent a échoué deux fois ou n'a pas lu tout le diff, un contrôle dont l'outil manque : « non exécuté », avec la cause. Quand le diff relu lui-même est « non exécuté », aucun axe ne s'est joué : chacun s'écrit « non exécuté », avec cette cause. « Pour lever un « non exécuté » » dit, pour chaque cause, qui la lève et comment (`cas-limites.md`, « Qui lève un `incomplet` ») : un `incomplet` sans cette ligne laisse la PR sans issue. Un verdict `refusé` qui porte un « non exécuté » le dit ainsi, sur la ligne de l'axe ou du contrôle : l'auteur sait ce que le tour suivant jouera en plus.
+- « Agent des axes » s'écrit **toujours** : `maj-skills:axe-de-relecture` quand chaque axe s'est lancé par ce nom ; `agent générique, maj-skills:axe-de-relecture introuvable dans cette session (repli)` quand l'outil a répondu « Agent type … not found » et que la session a relancé le même message par l'agent générique (étape 6 de `SKILL.md`) ; si un axe a eu la définition et un autre non, la ligne nomme les axes du repli ; `sans objet` quand aucun axe ne s'est lancé. Un repli n'est pas un « non exécuté » : l'axe est joué. La ligne permet de compter les replis.
 - Une ligne du tableau par constat gardé au tri, les bloquants d'abord. Sans constat : le tableau se remplace par la phrase « Aucun constat. ».
 - Le critère est cité par son identifiant (`S3`, `P2`, `T1`, `D4`, `K5`, `M2`, `C3`) et par la règle écrite qu'il applique.
+- Tout fichier cité dans un constat s'écrit entre accents graves. La cellule « Fichier et ligne » d'un bloquant est `` `<fichier>:<ligne>` `` (un numéro, ou un intervalle `<n>-<m>`), ou `—` quand le constat n'a pas de fichier : la machine lit les fichiers qu'un bloquant nomme, dans cette cellule et entre accents graves dans le constat, pour admettre leur correction au tour suivant.
 - Pour un bloquant, la dernière colonne dit le test qui l'aurait attrapé : l'auteur corrige le bloquant avec ce test, ou le conteste. Quand aucun test ne peut le tenir (un écart de documentation, un ticket), elle dit « aucun test », et pourquoi.
-- « Écartés au tri » dit combien de constats la session a écartés, et pourquoi en une phrase chacun : sans critère cité, faux, écarté par un arbitrage, ligne venue de `develop`, doublon d'un autre axe.
+- « Écartés au tri » dit combien de constats la session a écartés, et pourquoi en une phrase chacun : sans critère cité, faux, écarté par un arbitrage, ligne venue de `develop`, doublon d'un autre axe, renvoyé en suite. Chaque puce s'écrit `` - `<fichier>:<ligne>` : <motif> — <le critère cité, s'il y en a un>, <pourquoi, en une phrase> ``, le motif écrit `sans critère`, `faux`, `arbitrage`, `develop`, `doublon` ou `suite`, et la liste suit la ligne `Écartés au tri : <n>.` sans ligne vide. La machine lit les fichiers des écartés `faux` : leur clarification est admise au tour suivant. La commande de contrôle refuse une puce hors de cette forme. Le sixième motif, `suite`, ne vaut que sur une PR de documentation à déclaration retenue, pour un bloquant qui remplit les deux conditions de l'étape 7 de `SKILL.md` : le lever demande une décision, un fait ou un fichier hors du périmètre déclaré, et un commentaire `Suite` nomme un ticket ou une PR qui existe ; sa puce s'écrit `` - `<fichier>:<ligne>` : suite — <le critère cité>, <le ticket ou la PR que le commentaire `Suite` nomme> ``. Un bloquant de `D9`, `K7` ou `M5` ne se renvoie jamais en suite.
+- « Relevés tardifs » dit combien de constats la borne des tours suivants a ramenés à un doute (étape 7 de `SKILL.md`), une puce chacun, `` - `<fichier>:<ligne>` : <le critère cité>, <le constat, une phrase> `` ; « sans objet » quand la borne ne joue pas (une PR de code, une PR sans déclaration retenue, pas de tour précédent). Ces constats ne sont pas dans le tableau et ne comptent pas dans `Bloquants:`. La ligne suit la liste « Écartés au tri », et la ligne vide qui la précède est exigée : la liste des écartés finit à la première ligne vide, et une puce tardive collée à elle se lirait comme un écarté. Quand `depuis` reste en échec, la borne ne joue pas pour ce tour : la ligne s'écrit « Relevés tardifs : sans objet. », et la même ligne dit la cause à la suite : « `depuis` en échec : <cause> ; chaque constat garde sa gravité. »
 - « Hors du diff relu » nomme chaque fichier changé que les axes n'ont pas lu, et pourquoi, **toujours**, quel que soit le verdict : `pnpm-lock.yaml` ou un fichier `.snap` (`hors.txt`), un fichier sans écart contre la base (`sans-ecart.txt`), un fichier binaire (`binaires.txt` : le diff n'en porte que le nom). Un binaire sous un chemin sensible se dit tel, et le verdict est alors `incomplet` : un fichier sensible que personne ne peut lire ne se valide pas. De même un binaire illisible (`illisibles.txt` : git le dit binaire, et son extension n'est ni celle d'une image, ni d'une police, ni d'une archive) : du code avec un octet nul ou un texte en UTF-16 que personne ne lit ne se valide pas. Un index à commande, que `C1` vérifie, ne s'y nomme pas.
-- « Index à régénérer par le capitaine » nomme, sur une PR de mise à jour, chaque index à commande que la fusion a touché et que `C1` trouve périmé : ce n'est pas un constat, le capitaine le régénère quand il fait avancer le sujet.
-- Aucune ligne du corps ne commence par `Relecture — `, `Relecture en panne`, `À relire — `, `Plafond — `, `Décision de plafond`, `Arbitrage — ` ni `Lecture illisible` : ce sont les marques du Relecteur, de l'auteur et de l'arbitre.
+- « Index à régénérer par le capitaine » nomme chaque index à commande que `C1` trouve périmé et que la base et la tête déclarent par un chemin littéral : ce n'est pas un constat, le capitaine le régénère avant que rien n'entre dans develop.
+- Aucune ligne du corps ne commence par `Relecture — `, `Relecture en panne`, `À relire — `, `Plafond — `, `Décision de plafond`, `Arbitrage — `, `Lecture illisible`, `Périmètre — `, `Périmètre absent`, `Périmètre dépassé` ni `Suite — ` : ce sont les marques du Relecteur, de l'auteur et de l'arbitre.
 
 ## Un exemple
 
@@ -84,13 +92,17 @@ Axes et contrôles :
 
 Pour lever un « non exécuté » : Documentation, le tour suivant le rejoue après la correction de l'auteur
 
+Agent des axes : maj-skills:axe-de-relecture
+
 | Gravité | Axe | Critère | Fichier et ligne | Constat | Test qui l'aurait attrapé |
 | --- | --- | --- | --- | --- | --- |
 | bloquant | Ticket | `T3`, `RULE_ALL_FAC-16`, cas `montant-nul` | `apps/api/src/facture/total.ts:42` | Une facture sans ligne rend `undefined` au lieu de 0 : le cas `montant-nul` n'a pas de preuve. | `total.spec.ts`, « [RULE_ALL_FAC-16#montant-nul] rend 0 pour une facture sans ligne » |
 | doute | Règles | `S9`, `apps/api/CLAUDE.md` de la base § « Invariants » | `apps/api/src/facture/total.ts:57` | Le total est-il relu sous le verrou de la facture ? Le diff ne montre pas l'appelant. | — |
 
 Écartés au tri : 1.
-- `apps/api/src/facture/total.ts:12` : sans critère, une suggestion de nommage.
+- `apps/api/src/facture/total.ts:12` : sans critère — une suggestion de nommage.
+
+Relevés tardifs : sans objet.
 
 Hors du diff relu : `apps/web/public/logo.png`, binaire ; `pnpm-lock.yaml`, lockfile
 

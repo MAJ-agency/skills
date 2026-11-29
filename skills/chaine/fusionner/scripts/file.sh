@@ -28,8 +28,13 @@
 #                       ci-dessus (« sujet/x : prête », « sujet/x : CI rouge : … ») ; une sous-PR
 #                       prête passe en premier : squash dans le sujet (`sujet.sh fusionner`), sans
 #                       mise à jour ni E2E, quelques secondes. Sans CI ou en conflit : `sujet.sh relancer`.
+#   sujet/<nom> : fourche
+#                       sous-PR de fourche (sa tête vit dans un autre dépôt, ou dans un dépôt supprimé), lue sur la liste
+#                       des PR, avant sa CI : ni fusionnée, ni mise à jour, ni renvoyée, ses jobs rouges jamais relancés ;
+#                       jamais en route, elle ne tient pas son sujet, quelle que soit sa CI (A-201)
 #   vers sujet/<nom>    vise develop, mais son ticket déclare `Sujet: sujet/<nom>` : boucle.sh la
-#                       recible (`sujet.sh regrouper`), sauf label `hors-sujet`
+#                       recible (`sujet.sh regrouper`), sauf label `hors-sujet` ; jamais une PR de fourche, classée
+#                       comme une PR directe (le sujet de son ticket n'est jamais le sien)
 #   (4e colonne « sujet livré : <nom> » : le ticket déclare un sujet déjà livré ; la PR est classée
 #                       comme une PR directe, boucle.sh lui pose `hors-sujet`)
 #   prête (à recibler sur sujet/<nom>)
@@ -41,12 +46,15 @@
 # GitHub illisible (lire_github de github.sh : réponse vide, non JSON, corps d'erreur ou code non nul) à la lecture des
 # PR ouvertes, des checks exigés, des checks d'un sommet, d'une PR sans CI (`mergeable_state`) ou de la base d'une parente : rien sur la sortie standard (les
 # lignes se rassemblent, puis s'écrivent d'un coup), le motif sur la sortie d'erreur, sortie 5. Une file illisible
-# n'est jamais une file vide : boucle.sh se met en pause (PAUSE) et relit au tour suivant.
+# n'est jamais une file vide : boucle.sh se met en pause (PAUSE) et relit au tour suivant. Une règle de checks exigés
+# vide sur develop (checks_exiges de github.sh) : RÉGLAGE DU DÉPÔT sur la sortie d'erreur, rien sur la sortie standard,
+# sortie 6 ; boucle.sh s'arrête (ARRÊT), jamais une file « sans CI » (ticket 91).
 #
 # Usage : bash scripts/chaine/file.sh          → tableau
 #         bash scripts/chaine/file.sh --next   → numéro de la prochaine PR (sortie 1 si aucune)
 #         bash scripts/chaine/file.sh --rouges → « numéro<TAB>checks rouges », une par ligne
 #         sortie 5 : GitHub illisible, rien sur la sortie standard
+#         sortie 6 : réglage du dépôt (une règle de checks exigés vide sur develop), rien sur la sortie standard
 # =============================================================================
 set -euo pipefail
 outils=$(cd "$(dirname "$0")" && pwd)
@@ -65,11 +73,12 @@ fi
 
 prs=$(lire_github "$DEPOT/pulls?state=open&per_page=100" --paginate) || exit 5
 prs=$(jq -s '[.[][] | {number, title, draft,
-  head: .head.ref, sommet: .head.sha, base: .base.ref, labels: [.labels[].name]}]' <<<"$prs")
+  head: .head.ref, sommet: .head.sha, base: .base.ref, labels: [.labels[].name],
+  fourche: ((.head.repo.full_name // "") != (.base.repo.full_name // ""))}]' <<<"$prs")
 ouvertes=$(jq -r '.[] | "\(.head) \(.number)"' <<<"$prs")
 # Checks exigés, lus dans la protection de develop (comme passer.sh) : un check d'un autre
 # workflow, non exigé, ne retient pas la file.
-requis=$(checks_exiges) || exit 5
+requis=$(checks_exiges) || exit $? # 5 illisible, 6 réglage du dépôt
 # Tickets qui déclarent un sujet (« ticket<TAB>nom ») : une PR qui en cite un et vise develop
 # est reciblée sur le sujet.
 carte=$(bash "$SUJET" carte 2>/dev/null || true)
@@ -102,10 +111,10 @@ entrees=$(jq -r '.[] | select(any(.labels[]; . == "à-fusionner")) | [
     .number, .sommet, .base, .draft,
     any(.labels[]; . == "fusion-bloquée"),
     any(.labels[]; . == "hors-sujet"),
-    .head, .title
+    .fourche, .head, .title
   ] | @tsv' <<<"$prs" |
   sort -t "$(printf '\t')" -k1,1n -k2,2n)
-while IFS="$(printf '\t')" read -r prio n sommet base brouillon bloquee hors_sujet tete titre; do
+while IFS="$(printf '\t')" read -r prio n sommet base brouillon bloquee hors_sujet fourche tete titre; do
   # Checks du sommet illisibles : sortie 5, que chaque appelant propage (`|| exit 5`).
   ci_de() {
     local ci etats
@@ -125,7 +134,8 @@ while IFS="$(printf '\t')" read -r prio n sommet base brouillon bloquee hors_suj
   # Ticket cité (titre ou branche) → sujet déclaré.
   ticket=$(identifiant ticket-de-pr "$titre" "$tete" </dev/null)
   sujet_ticket=''
-  if [ -n "$ticket" ]; then
+  # Une PR de fourche ne lit pas le sujet de son ticket : il n'est jamais le sien (A-201).
+  if [ -n "$ticket" ] && [ "$fourche" = false ]; then
     sujet_ticket=$(awk -F '\t' -v t="$ticket" -v s="${ticket%.*}" '$1 == t { print $2; f = 1; exit }
       $1 == s { sp = $2 } END { if (!f && sp != "") print sp }' <<<"$carte")
   fi
@@ -152,6 +162,9 @@ while IFS="$(printf '\t')" read -r prio n sommet base brouillon bloquee hors_suj
     etat='gelée'
   elif [ "$(renvois_de "$n")" -ge "$plafond" ]; then
     etat='humain'
+  elif [[ "$base" == sujet/* ]] && [ "$fourche" = true ]; then
+    # Une sous-PR de fourche, avant sa CI : la boucle ne la prend jamais, elle ne tient pas son sujet (A-201).
+    etat="$base : fourche"
   elif [[ "$base" == sujet/* ]]; then
     etat=$(ci_de) || exit 5
     etat="$base : $etat"

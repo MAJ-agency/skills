@@ -106,3 +106,5 @@ Clone neuf de `https://github.com/MAJ-agency/skills`, `git fetch origin claude/b
 3. **Le garde sous une charge de 16 à 21** : non rejoué, faute de cette charge. Les cas de durée de `regles.test.mjs` sont au ticket 91.
 4. **Un vrai dépôt posé en 8.2.1** : le garde pose par une table recopiée des `SKILL.md` (le point 1 du ticket le dit déjà).
 5. **Un banc qui perd une partie de ses tests une fois posé** : il n'est cherché que par la comparaison d'aujourd'hui (question 2).
+
+- 2026-11-29 — Le fichier `../ticket-90.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

@@ -230,3 +230,5 @@ sujet, nom et date non jugés par les gardes, `Relecture: double` sur un ticket 
 ## Temps
 
 De 21 h 34 à 22 h 12 UTC (38 min), dont 10 min à attendre une charge sous 3 et 16 min 29 s de suite entière.
+
+- 2026-11-29 — Le fichier `../../70-annexes/ticket-70.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

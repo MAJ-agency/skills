@@ -282,3 +282,5 @@ Lus en lecture seule à 05:51 UTC (API REST, `commits/950f94e…/check-runs`) :
 - `Analyze (javascript-typescript)` : success.
 
 La PR 150 est ouverte, hors brouillon, avec `mergeable` à true et `mergeable_state` à `clean`. Sa base est `main` à `2e87bae` : la PR 149 n'est pas encore entrée.
+
+- 2026-11-29 — Les fichiers `retouches-tour-1.patch`, `../ticket-74.patch` ont été récrits par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

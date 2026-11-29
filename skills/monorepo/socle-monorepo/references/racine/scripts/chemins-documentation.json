@@ -1,0 +1,15 @@
+{
+  "_": "Diff de documentation seule, lu par scripts/ci/perimetre.mjs (CI) et scripts/check.mjs (CHECK_DOC_SEULE=1). Un chemin n'est documentation seule que sous un préfixe de `prefixes` (ou d'une extension de `extensions`), hors `exclus` ; tout le reste vérifie la PR en entier. Sur un tel diff, `pnpm check` ne joue que les étapes de `etapes` (celles qui lisent la documentation ; un nom absent de scripts/check.mjs ne joue rien). Les règles, les specs, les tickets, les gabarits et ce qu'un gate lit comme donnée n'en sont pas : dans le doute, la PR est vérifiée en entier.",
+  "exclus": ["docs/agents/gabarits/", "docs/methode/nomenclature.md"],
+  "prefixes": [
+    "docs/adr/",
+    "docs/agents/",
+    "docs/design/",
+    "docs/methode/",
+    "docs/programmes/",
+    "docs/sources/",
+    "README.md"
+  ],
+  "extensions": [],
+  "etapes": ["check:contexte", "check:tickets", "check:settings", "check:circleci"]
+}

@@ -91,3 +91,4 @@ Celle du ticket 80, pour la PR entière. Les mutations de ce ticket : B1 à B21,
 
 - 2026-11-22 — Écrit par un agent rédacteur sur la spec (lot 6, partie b ; `A-73` à `A-76`, `A-83`, `A-86` à `A-94`, `A-98`, `A-101`, `A-185`, `A-187`, `A-188`, `A-190`, `A-194`, `P-62`) et sur `origin/main` à `97d17e3` (plugin 7.39.0).
 - 2026-11-22 — Repris par le relecteur des tickets après son tour (`A-196`) : le bloquant (la PR de cadrage du conducteur et ses propres PR en régime 8), « régime 8 » dit au § 3 et au § 6.5 de `chantier`, le § 0 point 4, le plafond de contexte d'une session de relecture, la garde introuvable de `lancement.md` ; bancs et mutations R1, R4 à R7, R10, R12, R13.
+- 2026-11-29 — Le fichier `80-82-annexes/lot-6.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

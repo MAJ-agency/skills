@@ -131,3 +131,4 @@ Recommandation : la sonde, puis (b) si elle montre l'écart. (b) se teste, (a) s
 - Essais du rapport : C11, C12 et R3 rouges sur `25a72c7` et verts sur A. R5 : le premier essai reste vert partout ; le second, vert sur `25a72c7`, devient rouge sur A (le défaut qu'il documentait est fermé).
 - Arbres : le patch A et les trois diffs donnent `c0aa2dd` ; le patch B donne `4fc42e6`.
 - Temps : environ 50 minutes.
+- 2026-11-29 — Le fichier `../../70-annexes/ticket-70.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.

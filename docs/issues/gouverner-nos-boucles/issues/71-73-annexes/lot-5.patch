@@ -9,7 +9,7 @@ index 818adbf..fd0532b 100644
 +  "version": "7.39.0",
    "description": "Skills d'ingénierie maison : amorçage de monorepo et de socles (API NestJS hexagonale, web Next.js, mobile Expo), chaîne de production pour des sessions d'agent en parallèle (tickets, sujets, capitaine de fusion, revue adversariale, chantier, recette). Aucune règle métier.",
    "author": {
-     "name": "Guillaume Jauffret"
+     "name": "MAJ-agency"
 diff --git a/NOTES-DE-VERSION.md b/NOTES-DE-VERSION.md
 index 9e2e48c..74b2ad1 100644
 --- a/NOTES-DE-VERSION.md

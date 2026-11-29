@@ -81,3 +81,4 @@ Ticket 86, « Vérification » : la PR entière.
 
 - 2026-11-22 — Écrit par un agent rédacteur sur `K6` de la carte de `SPEC_ALL_ANC-5`, son § 7 et `RULE_ALL_ANC-29`, sur un clone neuf de `main` à `ddb4265` ; joué avec la PR entière (ticket 88).
 - 2026-11-22 — Retouché par le relecteur du tour 1 (`83-89-relecture-tour-1/rapport.md`, « Retouches portées »), sur les décisions d'`A-202` : le titre d'un périmètre vide suit celui de la synthèse (T9).
+- 2026-11-29 — Le fichier `86-88-annexes/pr-socle-tests.patch` a été récrit par le ticket 124 (noms, identifiants de session et valeurs privées retirés) : l'empreinte citée ici est celle d'avant la réécriture ; un correctif récrit n'est plus applicable tel quel, il reste une preuve à lire.
