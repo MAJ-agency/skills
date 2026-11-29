@@ -4,7 +4,7 @@ Les skills socles posent un projet neuf avec des outils à jour et une CI qui to
 
 ## Fiche
 
-Phase: suivi — specs validées le 2026-11-29 (P-2) ; tickets versions 1 et CI 1 lancés
+Phase: suivi — chantier 1 livré (#201, #200) ; chantier 2 : tickets 1 et 2 livrés (#198, #204, 9.1.0), ticket 3 en attente de la PR #182 (hors programme)
 Responsable: Guillaume Jauffret
 Architecte: session_012xRpgY28PcJUfmR4Lg2MKV (lancée le 2026-11-29 par l'architecte du programme Atalian, session_012xRpgb5F17FY3VXCRhGVRk, par qui passent les questions au produit ; mode « Auto » ; dépôts `skills`, `atalian-offer-generator` et `anchorpost` en lecture)
 Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
@@ -27,7 +27,7 @@ Les deux en parallèle (P-1).
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
 | 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #201, `2240dea`, 8.12.0) ; ticket 2 (fiche Anchorpost, A-30) fusionné (PR #200, `3c4a347`, 9.0.1) ; chantier livré |
-| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 lancé (session_012xRpgYKCJtCpJy9opFp5zg) ; ticket 3 (relance ou renvoi du capitaine, A-32) attend le sort de #182 |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 fusionné (PR #204, `e40f745`, 9.1.0) ; ticket 3 (relance ou renvoi du capitaine, A-32) attend le sort de #182 |
 
 ## Decisions-so-far
 
@@ -51,7 +51,7 @@ Décisions de l'architecte :
 
 ## Fog
 
-- _(tranché, A-32)_ La PR #182 (hors programme, ouverte, sans label, 9.1.0) relance les workflows CircleCI rouges avec un jeton `CIRCLECI_TOKEN` ; le ticket CI 3 attend qu'elle soit fusionnée ou fermée.
+- _(tranché, A-32)_ La PR #182 (hors programme, ouverte, sans label, 9.1.0) relance les workflows CircleCI rouges avec un jeton `CIRCLECI_TOKEN` ; le ticket CI 3 attend qu'elle soit fusionnée ou fermée. Au 2026-11-29 18 h UTC : ouverte, en conflit avec `main`, portée par son auteur ; sa question 6 au produit (« sans jeton : laisser la PR rouge dans la file, ou la renvoyer ? ») est celle que A-32 tranche (renvoyer).
 - Le job `mutation` sous CircleCI ne signale plus une baisse de score (A-33) tant qu'aucun jeton CircleCI n'est posé.
 
 - La CI du dépôt `skills` (GitHub Actions) a encore tourné le 2026-11-28 (PR #195 : bancs, CodeQL verts) : elle ne bloque pas ce programme ; à surveiller.
@@ -62,12 +62,12 @@ Décisions de l'architecte :
 
 | Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
 | ---- | ------ | ------- | ------ | ------------ | ------ |
-| architecte | — | session_012xRpgY28PcJUfmR4Lg2MKV | opus | — | — |
-| capitaine `skills` | — | session_012xRpgc1dF6PZQaSjQQPG1D | sonnet | — | — |
+| architecte | — | session_012xRpgY28PcJUfmR4Lg2MKV | opus | 569 k | 46,35 (au 2026-11-29, 18 h UTC) |
+| capitaine `skills` | — | session_012xRpgc1dF6PZQaSjQQPG1D | sonnet | 346 k | 3,73 (au 2026-11-29, 17 h UTC) |
 | ticket versions 1 (archivée) | versions 1 | session_012xRpgbq6U7azcPyQAjR5ua | sonnet | 355 k | 11,41 |
 | ticket CI 1 (archivée) | CI 1 | session_012xRpgc7ZB8xjAPmnnV1N2s | opus | 533 k | 35,51 |
 | ticket versions 2 (archivée) | versions 2 | session_012xRpgZrU25LhwEaAne8QwC | sonnet | 192 k | 2,84 |
-| ticket CI 2 | CI 2 | session_012xRpgYKCJtCpJy9opFp5zg | opus | — | — |
+| ticket CI 2 (archivée) | CI 2 | session_012xRpgYKCJtCpJy9opFp5zg | opus | 382 k | 16,85 |
 
 ## Passation
 
@@ -95,3 +95,5 @@ Décisions de l'architecte :
 - 2026-11-29 16 h 24 UTC — Alerte d'usage : limite hebdomadaire du compte approchée (`allowed_warning`), levée le 2026-12-04 à 18 h UTC ; dite au produit.
 - 2026-11-29 16 h 25 UTC — Coordination avec l'architecte du programme « circleci » d'Anchorpost (session_012xRpgZ9FYToitQxh1MV2Fe) : ses sessions skills, Atalian et Fedora sur le défaut des brouillons sont arrêtées ; sa PR skills #203 m'est remise et fermée (A-37) ; atalian-offer-generator#15 et fedora#2780 restent en brouillon, à fermer par leurs projets (l'architecte Atalian prévenu).
 - 2026-11-29 16 h 51 UTC — #202 fusionnée (`7fc1a11`), arbre identique au sommet ordonné `eaf6a20`.
+- 2026-11-29 17 h 29 UTC — Ticket CI 2 livré : PR #204 (9.1.0), revue de ticket sans bloquant, 1705 bancs ; non éprouvé : `circleci config validate`, aucun pipeline réel. Fusionnée (`e40f745`), arbre identique au sommet ordonné `bcb9513` ; session archivée, son réveil supprimé.
+- 2026-11-29 18 h UTC — Reste au programme : le ticket CI 3, qui attend la PR #182 (hors programme, en conflit avec `main`). Le capitaine de `skills` reste en vie pour cette PR de documentation.
