@@ -21,6 +21,21 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 - **Un humain** crée un jeton personnel CircleCI et le pose sous `CIRCLECI_TOKEN` dans l'environnement de la session du capitaine (skill `fusionner`, « Relance CircleCI »). Sans lui, rien ne change.
 - **Le produit** répond aux questions de `references/lots.md` avant que la boucle compose des lots.
 
+## 9.3.2 — 2026-11-29
+
+Patch : quand GitHub refuse à la session la sortie du brouillon, elle rouvre sa PR hors brouillon (ticket 4 de « socles CI CircleCI », `A-38`).
+
+### Ce qui change
+
+- **Le repli s'écrit en entier dans `chaine-de-production.md` § 5, étape 5.** Sur un projet où le compte des sessions ne peut pas marquer une PR « ready for review », la méthode « sortir du brouillon, puis pousser » ne finissait plus. La session ferme sa PR brouillon, ouvre la neuve hors brouillon (même branche, même base, même titre, même corps), lui pose les mêmes étiquettes, commente l'ancienne avec le nouveau numéro, rejoue le contrôle du titre, republie la déclaration `Périmètre — …` et les commentaires de `## Criticité`, puis pousse `Status: Fait — PR #<n>` : tout dans le même tour, car entre la fermeture et la réouverture `ticket-libre.mjs` verrait le ticket libre. La branche est gardée (ce n'est pas un abandon). La PR neuve suit le régime de sa propre date d'ouverture : la session relit son régime et livre selon lui, puis dit le repli, le nouveau numéro et son régime à qui l'a lancée. Si GitHub refuse aussi la fermeture, elle s'arrête et l'écrit.
+- Les autres mentions de la méthode le reçoivent en une phrase ou un renvoi au § 5 : le message de `sujet.sh demarrer` (et son banc `messages-du-regime.test.mjs`), la note de `perimetre.mjs` (et son banc), `issue-tracker.md` (les outils du repli), `revue-de-ticket`, `chantier` (PR de cadrage du conducteur, `regime-7.md`), `architecte`, `sujet`, le fragment `claude-md-fusion.md`, `config.yml`, l'ADR « CI sur CircleCI », `SKILL.md` et `CONTENU.md` du socle.
+- **`admin.md` gagne une case** dans la recette CircleCI : vérifier que le compte des sessions peut sortir une PR du brouillon (un essai sur une PR jetable) ; sinon, donner le droit d'écriture au compte ou la permission « Pull requests: write » à l'application GitHub des sessions.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Reposer** `docs/agents/chaine-de-production.md` et `docs/agents/issue-tracker.md`, les scripts de `sujet` (`scripts/chaine/sujet.sh`) et `scripts/ci/perimetre.mjs` avec son banc, et reporter la phrase dans le `CLAUDE.md` (fragment `claude-md-fusion.md`).
+- **À faire par l'admin** : vérifier que le compte des sessions peut sortir une PR du brouillon (un essai sur une PR jetable) ; sinon régler le droit, comme la case de `chaine-admin.md` le dit. Un projet où ce droit manque déjà est concerné sans attendre.
+
 ## 9.3.1 — 2026-11-29
 
 Patch : la session de relecture ne finit plus son tour sur le compte rendu de `/security-review` (ticket 1 de « relecture-c4 », `A-39`).
