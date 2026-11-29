@@ -1,6 +1,6 @@
 # Les rôles prennent les mots du bâtiment : architecte, conducteur de chantier, responsable, et `Label: contre-revue`
 
-Status: ready-for-agent
+Status: Fait — PR 62 (`8eb1c9b`, plugin 4.2.0)
 Type: task
 Modèle: opus — chaque occurrence d'« architecte » demande de juger de quel rôle on parle, et la coupure entre l'amont et le chantier s'écrit dans un skill que toutes les sessions suivent à la lettre
 Fichiers chauds: `skills/chaine/chantier/SKILL.md`, `skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md`, `skills/chaine/tickets/references/scripts/verify/tickets-regles.mjs`, `skills/chaine/tickets/references/scripts/verify/tickets.mjs`, `skills/chaine/tickets/references/gabarits/carte.map.md`, `skills/chaine/tickets/references/gabarits/ticket.issue.md`, `README.md`

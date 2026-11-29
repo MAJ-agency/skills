@@ -1,6 +1,6 @@
 # Dans un projet, la copie des skills ne se modifie pas, et le hook d'agent ne demande plus rien à un humain
 
-Status: ready-for-agent
+Status: Fait — PR 69 (`809d62e`, plugin 5.0.2) ; la copie protégée est retirée par la PR 72
 Type: feature
 Modèle: sonnet
 Blocked by: 11
