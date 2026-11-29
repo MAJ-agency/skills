@@ -98,8 +98,8 @@ Il n'y a **pas de sommaire** dans `docs/adr/` : le nom d'un fichier porte son id
 ## Démarrage
 
 ```bash
-npm install --global pnpm   # une fois : Node 25 et suivantes n'embarquent plus corepack
-pnpm install                # pnpm passe de lui-même à la version de `packageManager`
+npm install --global pnpm@12   # une fois : Node 25 et suivantes n'embarquent plus corepack
+pnpm install                    # pnpm 12 passe de lui-même à la version de `packageManager`
 ```
 
 `pnpm install` installe Husky au passage : les hooks git de l'équipe sont posés sans geste supplémentaire.
