@@ -12,7 +12,7 @@ Deux décisions du produit changent les gabarits que le socle pose dans un proje
 
 `P-20`, troisième pièce : dans un projet, la copie des skills de la chaîne ne se modifie pas à la main. Le hook d'agent refuse son édition comme il refuse celle d'un index généré, un contrôle de `pnpm check` refuse une copie qui diffère de sa version déclarée, et une ligne de `CLAUDE.md` le dit. La copie et son manifeste, `.claude/skills/maj-skills.json`, sont posés par `scripts/recopier-skills.mjs` (ticket 11, déjà dans `main`).
 
-`P-19`, troisième travail : le produit ne valide plus aucune autorisation technique. Aujourd'hui le hook **demande** à un humain avant une dépendance nouvelle et devant un `git push` illisible. Le dépôt le premier projet a déjà changé ce comportement dans sa copie (son ticket `<spec du projet>.23`, fait) : le hook refuse, dit quoi faire, et n'écrit plus jamais de demande. Ce ticket reporte ce changement dans le gabarit.
+`P-19`, troisième travail : le produit ne valide plus aucune autorisation technique. Aujourd'hui le hook **demande** à un humain avant une dépendance nouvelle et devant un `git push` illisible. Le dépôt du premier projet a déjà changé ce comportement dans sa copie (son ticket `<spec du projet>.23`, fait) : le hook refuse, dit quoi faire, et n'écrit plus jamais de demande. Ce ticket reporte ce changement dans le gabarit.
 
 Quand le ticket est fait, le gabarit du hook refuse l'édition de la copie et ne rend plus jamais « demander », un gate nouveau contrôle la copie contre son manifeste, et la prose du plugin ne dit plus que le hook demande.
 

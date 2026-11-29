@@ -25,6 +25,8 @@ test("la fiche des tests porte la grille par criticité, l'étiquette de cas et 
     "- **Un test qui prouve un cas attendu de la règle le nomme après un `#`** : `it('[RULE_ALL_LIC-2#seconde-licence] refuse une seconde licence quand la saison en a déjà une')`.",
     "## Ce qu'une règle doit prouver, selon sa criticité",
     // Décision 8 du ticket 86 : la grille sous la seule condition du pivot 3 ; un projet sans index au pivot 3 n'y est pas tenu.
+    // La fiche du skill dit RULE_ALL_ANC-28 en mots, sans son numéro (`skills/` ne porte pas les numéros du produit de
+    // lecture, A-272 (2)) ; ce banc, sous `scripts/`, garde le numéro dans ses commentaires.
     "Projet suivi par Anchorpost, index au pivot 3 (la règle des déclarations par niveau du standard d'Anchorpost) : jamais un nombre de tests",
     "| basse, ou à classer | une preuve | une preuve | une preuve |",
     "| moyenne | une preuve | une preuve | une preuve P1 ou P2 |",

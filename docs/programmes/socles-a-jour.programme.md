@@ -6,11 +6,11 @@ Les skills socles posent un projet neuf avec des outils à jour et une CI qui to
 
 Phase: suivi — specs validées le 2026-11-29 (P-2) ; tickets versions 1 et CI 1 lancés
 Responsable: le responsable du produit
-Architecte: architecte socles-a-jour du 2026-11-29 (lancée le 2026-11-29 par l'architecte du programme du troisième projet, architecte du programme du troisième projet du 2026-11-29, par qui passent les questions au produit ; mode « Auto » ; dépôts `skills`, le troisième projet et `anchorpost` en lecture)
+Architecte: architecte socles-a-jour du 2026-11-29 (lancée le 2026-11-29 par l'architecte du programme du troisième projet, par qui passent les questions au produit ; mode « Auto » ; dépôts `skills`, le troisième projet et `anchorpost` en lecture)
 Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
 Dépôts: `MAJ-agency/skills` (les sept skills socles, leurs gabarits, scripts et tests) ; lus comme modèles, sans écriture : le troisième projet (develop), `MAJ-agency/anchorpost` (PR #434) ; le deuxième projet non attaché (l'ajout a été refusé à cette session le 2026-11-29).
 Source: le prompt de lancement de cette session (2026-11-29), résumé dans `## Source` — entrée brute, ni spec ni décision.
-Capitaines: `skills` : deuxième capitaine skills du 2026-11-29 (lancé le 2026-11-29, procédure d'un dépôt sans la chaîne, entière dans son prompt) ; précédent, archivé : premier capitaine skills du 2026-11-29
+Capitaines: `skills` : capitaine skills du 2026-11-29 (2) (lancé le 2026-11-29, procédure d'un dépôt sans la chaîne, entière dans son prompt) ; précédent, archivé : capitaine skills du 2026-11-29
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -34,7 +34,7 @@ Les deux en parallèle (P-1).
 Décisions du produit :
 
 - P-1 — (2026-11-29, avant l'ouverture) Option A : deux chantiers en parallèle, « Versions des socles » sur Sonnet, « CI CircleCI » sur Opus. Une version qui ne passe pas reste, avec sa raison écrite. Toute dépendance optionnelle qu'un outil exige est déclarée explicitement.
-- P-2 — (2026-11-29) Les deux specs sont validées : « oui », lancer les deux chantiers. Le produit a aussi accepté qu'un ticket du programme du troisième projet corrige le défaut des brouillons (D1) dans le troisième projet ; c'est l'architecte le troisième projet qui l'ouvre.
+- P-2 — (2026-11-29) Les deux specs sont validées : « oui », lancer les deux chantiers. Le produit a aussi accepté qu'un ticket du programme du troisième projet corrige le défaut des brouillons (D1) dans le troisième projet ; c'est l'architecte de ce programme qui l'ouvre.
 
 Décisions de l'architecte :
 
@@ -62,7 +62,7 @@ Décisions de l'architecte :
 | Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
 | ---- | ------ | ------- | ------ | ------------ | ------ |
 | architecte | — | architecte socles-a-jour du 2026-11-29 | opus | — | — |
-| capitaine `skills` | — | deuxième capitaine skills du 2026-11-29 | sonnet | — | — |
+| capitaine `skills` | — | capitaine skills du 2026-11-29 (2) | sonnet | — | — |
 | ticket versions 1 (archivée) | versions 1 | session du ticket socles-a-jour-versions 1 du 2026-11-29 | sonnet | 355 k | 11,41 |
 | ticket CI 1 (archivée) | CI 1 | session du ticket socles-ci-circleci 1 du 2026-11-29 | opus | 533 k | 35,51 |
 | ticket versions 2 | versions 2 | session du ticket socles-a-jour-versions 2 du 2026-11-29 | sonnet | — | — |
@@ -77,11 +77,11 @@ Décisions de l'architecte :
 - 2026-11-29 — Relevés rendus. Versions : vitest 5 exige vite en peer obligatoire ; TypeScript 7 sans API compilateur ; nestjs-zod bloque NestJS 12 ; plugins ESLint plafonnés à 9 ; deux React dans un monorepo posé. CircleCI : deux défauts du modèle, D1 (un brouillon laisse un vert qui n'a rien vérifié, la sortie du brouillon ne relance rien) et D2 (le capitaine ne relance que par l'API Actions). Le capitaine de `skills` du programme « gouverner nos boucles » est archivé. Deux specs écrites, trois tickets ; validation demandée au produit.
 - 2026-11-29 — Première relecture des tickets par un agent neuf : 4 bloquants (dépôt jouet sans GitHub, fiche des dépendances absente, gate des checks exigés inexistant, branches du capitaine rouges sous la règle D1) et 13 à corriger, tranchés (A-21 à A-24) ; corrections par un sous-agent (`891ee30`) ; seconde relecture par un agent neuf.
 - 2026-11-29 — Seconde relecture par un agent neuf : 3 bloquants (livraison d'un sujet sans push, place de `check:circleci`, alignement d'`installer`) et 13 à corriger, tranchés (A-25 à A-27, A-7, A-8, A-11, A-17, A-23 précisées) ; corrections `f9dda9b`. Tickets versions 1 et CI 1 prêts, en attente de la validation des specs par le produit.
-- 2026-11-29 11 h 52 UTC — Réponse du produit, relayée par l'architecte le troisième projet : « oui » (P-2). Specs validées.
-- 2026-11-29 11 h 55 UTC — PR #196 sortie du brouillon, ordre `à-fusionner au sommet 6b2fa04…` et label posés. Capitaine de `skills` lancé (deuxième capitaine skills du 2026-11-29). Sessions des tickets versions 1 (sonnet, session du ticket socles-a-jour-versions 1 du 2026-11-29) et CI 1 (opus, session du ticket socles-ci-circleci 1 du 2026-11-29) lancées depuis `main` ; elles attendent #196 sur `main` avant leur premier commit. Le relevé CircleCI (51 Ko) n'est pas relayé en entier : un résumé est envoyé à la session CI 1, qui lit les modèles dans leurs dépôts.
-- 2026-11-29 11 h 56 UTC — Versions suivies : 8.10.6 partout (tickets versions 1 et CI 1). La session CI 1 se voit refuser l'ajout du troisième projet (`anchorpost` attaché) : A-28.
+- 2026-11-29 11 h 52 UTC — Réponse du produit, relayée par l'architecte du programme du troisième projet : « oui » (P-2). Specs validées.
+- 2026-11-29 11 h 55 UTC — PR #196 sortie du brouillon, ordre `à-fusionner au sommet 6b2fa04…` et label posés. Capitaine de `skills` lancé (capitaine skills du 2026-11-29 (2)). Sessions des tickets versions 1 (sonnet, session du ticket socles-a-jour-versions 1 du 2026-11-29) et CI 1 (opus, session du ticket socles-ci-circleci 1 du 2026-11-29) lancées depuis `main` ; elles attendent #196 sur `main` avant leur premier commit. Le relevé CircleCI (51 Ko) n'est pas relayé en entier : un résumé est envoyé à la session CI 1, qui lit les modèles dans leurs dépôts.
+- 2026-11-29 11 h 56 UTC — Versions suivies : 8.10.6 partout (tickets versions 1 et CI 1). La session CI 1 se voit refuser l'ajout du dépôt du troisième projet (`anchorpost` attaché) : A-28.
 - 2026-11-29 12 h 16 UTC — PR #196 fusionnée sur `main` par le capitaine (`06e37a6`), diff fusionné identique au sommet ordonné `0f1a5e6`. Les mises à jour de la carte partent de la branche `docs/socles-a-jour-suivi`.
-- 2026-11-29 12 h 43 UTC — L'architecte le troisième projet signale le défaut de la fiche Anchorpost (le troisième projet SPEC_ALL_SOC-1.14, PR #12) ; lignes vérifiées à la source ; ticket versions 2 écrit (A-30), relu par un agent neuf (2 bloquants : la forme de l'identifiant, et un banc qui pose `anchorpost/`), corrigé.
+- 2026-11-29 12 h 43 UTC — L'architecte du troisième projet signale le défaut de la fiche Anchorpost (ticket SPEC_ALL_SOC-1.14 du troisième projet, PR #12) ; lignes vérifiées à la source ; ticket versions 2 écrit (A-30), relu par un agent neuf (2 bloquants : la forme de l'identifiant, et un banc qui pose `anchorpost/`), corrigé.
 - 2026-11-29 12 h 47 UTC — Session du ticket versions 2 lancée (session du ticket socles-a-jour-versions 2 du 2026-11-29, 8.10.6). PR #197 fusionnée (`d926750`).
 - 2026-11-29 13 h 05 UTC — Ticket CI 1 livré : PR #198 (9.0.0), 1681 bancs verts au sommet de code, revue de ticket sans bloquant ; non éprouvé : `circleci config validate` et tout pipeline réel. S15 tranché (A-31). Le capitaine la renvoie : check CodeQL rouge ; la session corrige.
 - 2026-11-29 13 h 52 UTC — #200 (versions 2) renvoyée par le capitaine pour conflit avec `main` (#199, hors programme, 8.11.0) ; la session n'a été prévenue qu'à 14 h 25, au relevé de l'architecte.

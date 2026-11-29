@@ -39,7 +39,7 @@ Spec : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), t
 
 Qui lit la référence : la session qui fait le ticket 15 dans un projet, et toute session qui touche le workflow des parcours.
 
-**La source, à relire pour la méthode et jamais à recopier** (dépôt le premier projet) :
+**La source, à relire pour la méthode et jamais à recopier** (dépôt du premier projet) :
 
 - `<spec du projet>.55`, PR #637 (`09655963`, sur `develop`) : `.github/workflows/mobile-e2e.yml:125-154` (l'étape Maestro : `timeout-minutes: 30` l. 129 et son commentaire l. 126-128, `cores: 4` et `ram-size: 4096M` l. 141-142 et leur raison l. 137-140, le script l. 145-154 avec les journaux `events`, le compteur des relances et le diagnostic sur échec), `:155-191` (« Diagnostic Maestro en texte », par flux) ; `apps/mobile/e2e/commons/cold-start.yaml` (attente de 30 s, relance unique `stopApp: false`, marqueur compté) ; `docs/adr/ADR_ALL_ARC-19-relance-unique-d-un-lancement-perdu.md` (Contexte, Décision, Seuil, Sortie, Alternatives écartées).
 - `<spec du projet>.84`, PR #658 (`ace67af7`, sur `sujet/alignement-de-la-chaine` seulement) : `.github/workflows/mobile-e2e.yml:154-155` (`settings put global hide_error_dialogs 1`, valeur relue et `mCurrentFocus` imprimés avant Maestro) ; `scripts/ci/incidents-events.mjs:1-65` (lignes `am_anr` et `am_crash` du tampon `events`, par processus ; un processus secondaire `<app>:<suffixe>` est l'app ; un ANR ou un crash de l'app rend le run rouge, même parcours verts ; `events` illisible aussi) ; l'amendement du 2026-11-18 de `ADR_ALL_ARC-19`.
@@ -49,7 +49,7 @@ Règles à lire : `mob/tickets/15-parcours-sur-appareil.issue.md` en entier, et 
 
 ## Décisions
 
-Tenue (spec) : `A-33` — une référence dans `socle-mobile-expo`, qui porte les sept points ; le ticket gabarit 15 y renvoie ; rien du premier projet n'y entre (ni l'identifiant de l'app, ni les noms de parcours, ni les points ouverts `SOC-4.83` et `SOC-4.85`). « Le plugin porte la méthode, le premier projet ses réglages. »
+Tenue (spec) : `A-33` — une référence dans `socle-mobile-expo`, qui porte les sept points ; le ticket gabarit 15 y renvoie ; rien du premier projet n'y entre (ni l'identifiant de l'app, ni les noms de parcours, ni les points ouverts `<spec du projet>.83` et `<spec du projet>.85`). « Le plugin porte la méthode, le premier projet ses réglages. »
 
 Précisions du ticket :
 
@@ -130,7 +130,7 @@ La référence, puis le ticket gabarit 15, puis `CONTENU.md`.
 
 - Un gabarit de workflow (`mobile-e2e.yml`) ou un script de comptage posé par le socle : la référence décrit, le projet écrit (ticket 15 du socle).
 - Un tri des relances par le diff du dernier commit (E21, piste du premier projet) : la référence documente le comportement de `paths`, elle ne le contourne pas.
-- Les points ouverts du premier projet (`SOC-4.83`, `SOC-4.85`) et son sous-flux `close-anr.yaml`.
+- Les points ouverts du premier projet (`<spec du projet>.83`, `<spec du projet>.85`) et son sous-flux `close-anr.yaml`.
 - La CI du socle de la chaîne (`ci.yml`, sans `paths`) : inchangée.
 
 ## Comments

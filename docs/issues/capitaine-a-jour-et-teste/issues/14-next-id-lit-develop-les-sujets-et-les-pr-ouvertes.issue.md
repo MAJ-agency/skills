@@ -12,7 +12,7 @@ Spec : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), t
 
 ## Le besoin
 
-**Le défaut vécu chez le premier projet.** Deux sessions de deux comptes ont créé en même temps deux `<spec du projet>.78` et deux `ADR_ALL_ARC-18`. `next-id.mjs` relève le plus grand numéro dans l'arbre de travail et sur `origin/sujet/*` et `origin/docs/*` (`next-id-branches.mjs:13-37`), **sans `fetch`** (il le dit, `next-id.mjs:54-56`), **sans `origin/develop`** (une spec entrée dans develop après le dernier `pull` de la session n'est pas vue), et **sans les PR ouvertes** (une spec poussée sur `feat/…` n'est vue de personne). Et **aucun outil ne numérote un ticket `.NN`** : la session choisit l'index à la main, d'où les deux `SOC-4.78`.
+**Le défaut vécu chez le premier projet.** Deux sessions de deux comptes ont créé en même temps deux `<spec du projet>.78` et deux `ADR_ALL_ARC-18`. `next-id.mjs` relève le plus grand numéro dans l'arbre de travail et sur `origin/sujet/*` et `origin/docs/*` (`next-id-branches.mjs:13-37`), **sans `fetch`** (il le dit, `next-id.mjs:54-56`), **sans `origin/develop`** (une spec entrée dans develop après le dernier `pull` de la session n'est pas vue), et **sans les PR ouvertes** (une spec poussée sur `feat/…` n'est vue de personne). Et **aucun outil ne numérote un ticket `.NN`** : la session choisit l'index à la main, d'où les deux `<spec du projet>.78`.
 
 **Quand le ticket est fait** (`A-26`) :
 

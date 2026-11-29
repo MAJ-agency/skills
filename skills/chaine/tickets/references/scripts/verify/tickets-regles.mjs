@@ -578,7 +578,7 @@ export function ecartsSuffisance({ ids, surfaces, suffisance }) {
 
 /**
  * Écarts d'un défaut `Fait` : chaque test nommé par la colonne « Preuve » de `## Surfaces` existe et
- * est actif (`testExiste(fichier, titre) → 'actif' | 'désactivé' | 'absent'`). La promesse de `ANC-11` :
+ * est actif (`testExiste(fichier, titre) → 'actif' | 'désactivé' | 'absent'`). La promesse du standard, pour un défaut :
  * un défaut est résolu par des tests nommés, un test désactivé ne prouve rien (refus, pas alerte).
  */
 export function ecartsDefautFait(lignes, testExiste) {

@@ -46,7 +46,7 @@ Base : `origin/main` à `0860466`, plugin **7.9.4**, **581 tests** (suite entiè
 
 ### Reproduit
 
-1. **Le deuxième projet, à la source** (`/home/user/le deuxième projet`, têtes `refs/pull/1918..1920/head`, fusions `73489eec`, `e37fce7a`, `dc62f275`). Chaque PR est **une seule fusion**, sans retouche, dont l'écart à la fusion recalculée (`git merge-tree --write-tree`) déborde des conflits. Fichier par fichier, la version de la fusion comparée à Prettier 3.9.10 (`.prettierrc` de la fusion) appliqué à la version recalculée :
+1. **Le deuxième projet, à la source** (`/home/user/<projet>`, têtes `refs/pull/1918..1920/head`, fusions `73489eec`, `e37fce7a`, `dc62f275`). Chaque PR est **une seule fusion**, sans retouche, dont l'écart à la fusion recalculée (`git merge-tree --write-tree`) déborde des conflits. Fichier par fichier, la version de la fusion comparée à Prettier 3.9.10 (`.prettierrc` de la fusion) appliqué à la version recalculée :
    - #1918 : 7 fichiers hors conflit (`apps/api/…`, `apps/web/…`, `packages/shared-validators/…`), **tous prouvés** ; les 2 autres sont les fichiers en conflit (`anchorpost/anchorpost.json`, un `.ts`) ;
    - #1919 : 2 fichiers hors conflit, **tous deux prouvés** ; 3 fichiers en conflit ;
    - #1920 : 3 fichiers hors conflit **non prouvés** (`docs/agents/couts.md`, la carte et un ticket : les en-têtes que le gate exige) ; le reste en conflit.

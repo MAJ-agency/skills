@@ -6,7 +6,7 @@
 
 ## Contexte
 
-Un dépôt du socle cite ses objets par un identifiant court, sans chemin : dans les tickets, les commits, les tests, les autres documents, et dans Anchorpost, qui lit le dépôt pour la MOA. Trois objets différents vivaient sous la même forme `<TRI>-<n>` : une règle métier (`LIC-3`), une spec (`ANC-1`), une ADR (`BEN-1`). La méthode promettait que « `LIC-3` désigne toujours une règle », mais rien ne l'empêchait : dans deux projets, un même identifiant désignait une règle **et** une spec ou une ADR, et le script qui lit le contexte d'un ticket ne pouvait pas les distinguer.
+Un dépôt du socle cite ses objets par un identifiant court, sans chemin : dans les tickets, les commits, les tests, les autres documents, et dans Anchorpost, qui lit le dépôt pour la MOA. Trois objets différents vivaient sous la même forme `<TRI>-<n>` : une règle métier (`LIC-3`), une spec (`XYZ-1`), une ADR (`BEN-1`). La méthode promettait que « `LIC-3` désigne toujours une règle », mais rien ne l'empêchait : dans deux projets, un même identifiant désignait une règle **et** une spec ou une ADR, et le script qui lit le contexte d'un ticket ne pouvait pas les distinguer.
 
 Deux autres besoins sont venus d'Anchorpost. Une règle appartient à un **contexte** (le socle `all`, ou une organisation servie), et deux contextes peuvent porter le même identifiant de règle (`LIC-05` chez NORD et chez SUD) : la citation devait dire le contexte. Et le lecteur de la MOA doit comprendre un identifiant sans ouvrir le dépôt.
 
@@ -27,7 +27,7 @@ La règle opérationnelle complète vit dans [`../methode/nomenclature.md`](../m
 
 - **Garder `<TRI>-<n>` et distinguer par un registre** (telle colonne dit si un trigramme porte des règles ou des documents). Lisible par un humain qui a le registre sous les yeux, illisible pour une regex et pour la MOA.
 - **Un marqueur sur la règle seule** (`R-LIC-3`). Résout la collision règle contre document, pas la collision entre contextes, et laisse les specs et les ADR se confondre.
-- **Le contexte en premier segment des specs seulement** (`ALL-ANC-1` spec, `ANC-1` règle, `ARC-11` ADR). Trois grammaires différentes pour trois objets, et une ADR de sujet (`BEN-1`) restait homonyme d'une règle.
+- **Le contexte en premier segment des specs seulement** (`ALL-XYZ-1` spec, `XYZ-1` règle, `ARC-11` ADR). Trois grammaires différentes pour trois objets, et une ADR de sujet (`BEN-1`) restait homonyme d'une règle.
 - **Ne pas écrire `ALL`** quand le projet n'a qu'un contexte. Économise cinq caractères et crée un doute à chaque lecture, et une migration le jour où un second contexte apparaît.
 - **Zéros de tête** pour un tri lexical. On ne trie pas les identifiants, on les cite ; un projet existant garde les siens parce qu'un identifiant ne se renomme pas, un projet neuf n'en met pas.
 

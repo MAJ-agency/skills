@@ -18,7 +18,7 @@ Les scripts du premier projet ont divergé de ceux du plugin : sa garde lit enco
 
 | Point | Le premier projet | Plugin |
 | ----- | ----- | ------ |
-| A1 préparation | UTF8 fait (`scripts/db/demarrer-local.sh`, SOC-4.34) ; étape de préparation absente | `veille.sh` ne prépare rien ; le gabarit `socle-nest-hexagonal/…/demarrer-local.sh` lance `initdb`/`createdb` sans UTF8 (l. 112, 128) |
+| A1 préparation | UTF8 fait (`scripts/db/demarrer-local.sh`, <spec du projet>.34) ; étape de préparation absente | `veille.sh` ne prépare rien ; le gabarit `socle-nest-hexagonal/…/demarrer-local.sh` lance `initdb`/`createdb` sans UTF8 (l. 112, 128) |
 | A2 durée | non corrigé | `veille.sh:22,30` : 110 min, testé seulement avant le tour (l. 80) |
 | A3 panne GitHub | non corrigé | `boucle.sh:347` lit un échec comme une file vide ; `github.sh:202-207` passe un corps d'erreur à `jq` ; `github.sh:214-217` se replie sur `[]`, d'où « CI non déclenchée » ; deux 5 de suite = ARRÊT (`boucle.sh:361-389`) |
 | A4 pre-push | corrigé, #633 (trace husky → 3, le reste → 4, renvoi) | `github.sh:107-116` range tout refus en 3, puis ARRÊT |
@@ -71,7 +71,7 @@ Les scripts du premier projet ont divergé de ceux du plugin : sa garde lit enco
   Le message de refus de `sujet.sh:609` donne la recette. `sujet.sh` élague `origin/sujet/*` (`fetch --prune` limité à ce refspec) et fait un `fetch` avant toute lecture de `branches_sujet`. Raison : la règle existe déjà dans le script, mais personne ne la lit là.
 - `A-24` — **coverage-diff.** Un fichier couvert seulement par des suites sur base passe en avertissement quand `DATABASE_URL` manque ; la CI, elle, a la base et juge. À la réception de `develop`, le mécanisme du plugin (`fusionRecalculee`) reste, et le critère du premier projet s'y ajoute en repli : quand HEAD contient `origin/develop` et que la base ne le contient pas, le diff se lit contre `origin/develop`. Raison : la comparaison à la fusion recalculée est plus juste quand elle s'applique, et le repli couvre les autres formes.
 - `A-25` — **Un seul environnement de banc**, exporté par `suj/depot-jouet.mjs` : il retire les variables `GIT_*` et `FORCE_COLOR`, et pose `NO_COLOR=1`. Les neuf bancs qui recopient leur propre filtre l'importent. Raison : une copie de plus finirait par diverger.
-- `A-26` — **Numéros réservés entre sessions.** `next-id` fait un `fetch`, puis lit `origin/develop`, tous les `origin/sujet/*` et les fichiers des PR ouvertes ; il mutualise cette lecture avec `ticket-libre.mjs` (`A-14`). Il numérote aussi les tickets `.NN` d'une spec. Raison : aucun outil ne numérote un ticket aujourd'hui, et c'est de là que viennent les deux `SOC-4.78`.
+- `A-26` — **Numéros réservés entre sessions.** `next-id` fait un `fetch`, puis lit `origin/develop`, tous les `origin/sujet/*` et les fichiers des PR ouvertes ; il mutualise cette lecture avec `ticket-libre.mjs` (`A-14`). Il numérote aussi les tickets `.NN` d'une spec. Raison : aucun outil ne numérote un ticket aujourd'hui, et c'est de là que viennent les deux `<spec du projet>.78`.
 - `A-27` — **Tests et heure** : une règle en trois points dans `.claude/rules/tests.md` du socle, et un gabarit dans `socle-tests`. Les trois points :
   - le jour se lit dans le fuseau du métier, par l'horloge injectée ;
   - un test crée ses données au lieu de lire celles du seed partagé ;
@@ -94,7 +94,7 @@ Les scripts du premier projet ont divergé de ceux du plugin : sa garde lit enco
   - un diagnostic par parcours en échec ;
   - la note sur le filtre `paths`, qui juge le diff de toute la PR.
 
-  Le ticket gabarit 15 du socle mobile y renvoie. Rien du premier projet n'y entre : ni l'identifiant de l'app, ni les noms de parcours, ni les points encore ouverts (SOC-4.83, SOC-4.85). Raison : le plugin porte la méthode, le premier projet ses réglages.
+  Le ticket gabarit 15 du socle mobile y renvoie. Rien du premier projet n'y entre : ni l'identifiant de l'app, ni les noms de parcours, ni les points encore ouverts (<spec du projet>.83, <spec du projet>.85). Raison : le plugin porte la méthode, le premier projet ses réglages.
 - `A-34` — **Chaque PR dit ce que le premier projet repose**, dans la note de version (`A-16`) : les fichiers, la clé de `chaine.json`, la commande `poser` à rejouer. Le conducteur du premier projet prépare sa mise à jour à partir de cette note.
 
 ## Les tickets, dans l'ordre
