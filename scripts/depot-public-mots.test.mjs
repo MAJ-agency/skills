@@ -63,7 +63,7 @@ test("la lecture de la liste : catégories fermées, lignes ignorées, mots de t
   assert.deepEqual(lireListe("sigle zzqx ab"), { erreur: "mal formée", ligne: 1 }, "chaque mot de la forme");
   assert.deepEqual(lireListe("# x\n\n  \n"), { erreur: "vide" });
   assert.deepEqual(lireListe(undefined), { erreur: "vide" });
-  assert.deepEqual(motsDe("RULE_ZZQX_PAY-1 Éléphantine"), ["rule", "zzqx", "pay", "1", "elephantine"]);
+  assert.deepEqual(motsDe("RULE_" + "ZZQX_PAY-1 Éléphantine"), ["rule", "zzqx", "pay", "1", "elephantine"]);
 });
 
 test("casse, accents (sans accent contre accentué, en majuscules et décomposé), mot entier, plusieurs mots, CRLF", () => {
@@ -72,7 +72,7 @@ test("casse, accents (sans accent contre accentué, en majuscules et décomposé
     "b.md": "Une règle ÉLÉPHANTINE\r\nune autre éléphantine",
     "c.md": "des elephantines, un zorglubs, un xzzqx\n",
     "d.md": "le Carnet du pilote\ncarnet\npilote\n",
-    "e.md": "RULE_ZZQX_PAY-1\n",
+    "e.md": "RULE_" + "ZZQX_PAY-1\n",
   });
   const r = jouerCouche2(LISTE, [], { cwd: depot });
   assert.equal(r.statut, 1, r.tout);

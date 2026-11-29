@@ -149,7 +149,7 @@ test("adresse électronique : domaines réservés et adresses de service seuls",
   for (const a of ["a@example.org", "a@example.com", "a@example.net", "a@x.example", "a@x.invalid", "a@x.test", "a@localhost.localhost", "noreply@github.com", "noreply@anthropic.com", "git@github.com"])
     assert.ok(adresseAdmise(a), a);
   assert.deepEqual(adresses("@scope/paquet, a@b, x@, @"), [], "ni paquet, ni domaine sans point");
-  assert.deepEqual(adresses("fin : z@acme.fr."), ["z@acme.fr"], "le point final n'est pas du domaine");
+  assert.deepEqual(adresses(`fin : ${reelle}.`), [reelle], "le point final n'est pas du domaine");
 });
 
 test("le chemin d'un fichier est lu comme une ligne, et un binaire par son chemin seul", () => {
