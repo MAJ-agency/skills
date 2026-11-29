@@ -1,0 +1,79 @@
+# Socles à jour — carte du programme
+
+Les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne. Cette carte est la mémoire durable de l'architecte : une session cloud repart d'un conteneur neuf, seul ce qui est commité survit. Une session de suite lit cette carte, puis la source, et reprend à la phase écrite sans reposer une question tranchée.
+
+## Fiche
+
+Phase: suivi — specs validées le 2026-11-29 (P-2) ; tickets versions 1 et CI 1 lancés
+Responsable: Guillaume Jauffret
+Architecte: session_012xRpgY28PcJUfmR4Lg2MKV (lancée le 2026-11-29 par l'architecte du programme Atalian, session_012xRpgb5F17FY3VXCRhGVRk, par qui passent les questions au produit ; mode « Auto » ; dépôts `skills`, `atalian-offer-generator` et `anchorpost` en lecture)
+Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
+Dépôts: `MAJ-agency/skills` (les sept skills socles, leurs gabarits, scripts et tests) ; lus comme modèles, sans écriture : `MAJ-agency/atalian-offer-generator` (develop), `MAJ-agency/anchorpost` (PR #434) ; `MAJ-agency/fedora` non attaché (l'ajout a été refusé à cette session le 2026-11-29).
+Source: le prompt de lancement de cette session (2026-11-29), résumé dans `## Source` — entrée brute, ni spec ni décision.
+Capitaines: `skills` : session_012xRpgc1dF6PZQaSjQQPG1D (lancé le 2026-11-29, procédure d'un dépôt sans la chaîne, entière dans son prompt) ; précédent, archivé : session_012xRpgaSTumhwvwbt1q5TzJ
+Relecteurs: `skills` : absent (dépôt sans la chaîne)
+
+## Source
+
+Prompt de lancement, 2026-11-29. Décidé par le produit le 2026-11-29 (option A, deux chantiers en parallèle) :
+
+1. **Versions des socles** (Sonnet) : relever toutes les versions que posent `socle-monorepo`, `socle-nest-hexagonal`, `socle-web-next`, `socle-mobile-expo`, `socle-contrats`, `socle-tests` et `socle-chaine-de-production` ; les monter aux dernières majeures compatibles entre elles ; prouver sur un dépôt jouet (monorepo neuf posé par les skills, `pnpm check` vert) ; une version qui ne passe pas reste, avec sa raison écrite ; règle ajoutée aux socles : toute dépendance optionnelle (peer) qu'un outil exige est déclarée explicitement. Déclencheur : sur `atalian-offer-generator`, vitest 2 → 4 ne démarre pas (vite peer optionnel, seul vite 5.4.21 résolu, tiré par unplugin-swc) ; le produit y a accordé `vite ^7` en devDependency (ticket SPEC_ALL_SOC-1.15 d'atalian).
+2. **CI CircleCI dans `socle-chaine-de-production`** (Opus) : GitHub Actions ne démarre plus aucun job dans l'organisation depuis le 2026-11-26 ; le socle doit poser la CI CircleCI éprouvée (modèles : `fedora` develop, `.circleci/config.yml`, `scripts/ci/`, ADR_ALL_ARC-89 ; `atalian-offer-generator` PR #8, ADR_ALL_ARC-15, `.circleci/config.yml`, `scripts/ci/perimetre.mjs`, `scripts/verify/circleci-durcie.mjs`, `scripts/verify/circleci-valider.mjs`, mode CHECK_DOC_SEULE de `scripts/check.mjs` ; PR `anchorpost#434`). Leçons : organisation CircleCI OAuth (aucun déclencheur à poser, « Only build pull requests » décoché, workflow `pr` sur toute branche hors develop/main, PR lue par l'API GitHub avec un jeton du contexte `<dépôt>-github-lecture`, `pret` faux arrête tout vert) ; un job exclu ne publie aucun statut ; job `commits` avec `pnpm install` puis `pnpm exec` ; durcissement par le gate `circleci-durcie` ; les scripts et gates du socle qui lisent `.github/workflows/` sont à adapter.
+
+## Chantiers
+
+Les deux en parallèle (P-1).
+
+| n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
+| --- | -------- | ----- | ---- | ----- | ---------- | ---- |
+| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 lancé (session_012xRpgbq6U7azcPyQAjR5ua) ; ticket 2 (fiche Anchorpost, A-30) écrit |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 lancé (session_012xRpgc7ZB8xjAPmnnV1N2s), ticket 2 après lui |
+
+## Decisions-so-far
+
+Décisions du produit :
+
+- P-1 — (2026-11-29, avant l'ouverture) Option A : deux chantiers en parallèle, « Versions des socles » sur Sonnet, « CI CircleCI » sur Opus. Une version qui ne passe pas reste, avec sa raison écrite. Toute dépendance optionnelle qu'un outil exige est déclarée explicitement.
+- P-2 — (2026-11-29) Les deux specs sont validées : « oui », lancer les deux chantiers. Le produit a aussi accepté qu'un ticket du programme Atalian corrige le défaut des brouillons (D1) dans `atalian-offer-generator` ; c'est l'architecte Atalian qui l'ouvre.
+
+Décisions de l'architecte :
+
+- A-1 — Pas de conducteur ni de sujet : des tickets hors chantier lancés par l'architecte, comme dans les programmes précédents de `skills`. Raison : le dépôt `skills` n'a pas la chaîne (ni `develop`, ni `.claude/chaine.json`).
+- A-2 — Les modèles des dépôts tiers ne sont pas recopiés dans `skills` (dépôt public, fichiers d'un projet client) : la session du ticket les attache en lecture, et le relevé lui est remis par message (A-20). Raison : une session lancée par `create_session` ne reçoit que le dépôt `skills`.
+- A-3 — La première PR livrée prend la version suivante de `main`, l'autre se remet à jour avec `main` et prend la suivante. Raison : les deux chantiers touchent les mêmes fichiers de version du plugin.
+
+- A-28 — (2026-11-29) Le ticket CI 1 travaille sans `atalian-offer-generator` : son accès a été refusé à la session par le contrôle des permissions, et l'architecte ne lui transmet pas les fichiers d'atalian (ce serait contourner ce refus). Modèle : la PR `anchorpost#434`, seconde version généralisée du modèle, plus les faits 1 à 3 de la spec ; ce qui n'est pas éprouvé se note dans la PR, section « Non éprouvé ». Raison : A-20 prévoyait la transmission par message, mais pas contre un refus d'accès.
+- A-29 — (2026-11-29) Checks exigés sur `develop` (jobs du workflow `pr`, hors `pr-titre`) et sur `main` (jobs du workflow `push`) seulement, aucun ruleset de checks sur `sujet/*` (A-27 précisée). Raison : un ruleset de checks refuse aussi les pushes directs, et le capitaine pousse sur `sujet/<nom>` sans PR (`sujet.sh` l. 426, 804, 1205) ; choix proposé par la session CI 1.
+- A-30 — (2026-11-29) Le défaut de la fiche `.claude/rules/anchorpost.md` relevé sur Atalian (une pose verbatim échoue au gate `references-agent`) entre dans le chantier 1, ticket 2 : on corrige la fiche, pas le gate. Raison : l'objectif est qu'un projet neuf posé par les skills passe ses contrôles ; le gate n'est jamais assoupli.
+- A-4 à A-12, A-22, A-23 (chantier 1) et A-13 à A-21, A-24 à A-27 (chantier 2) : écrites avec leur raison dans chaque spec, `## Décisions de conception`.
+
+## Fog
+
+- La CI du dépôt `skills` (GitHub Actions) a encore tourné le 2026-11-28 (PR #195 : bancs, CodeQL verts) : elle ne bloque pas ce programme ; à surveiller.
+- `test-db` d'atalian est vert en 22 s sur sa PR #8 : a-t-il vraiment tourné ? (relevé CircleCI, non vérifié).
+- `fedora` n'est pas lisible par cette session : ce que son `.circleci/config.yml` et ADR_ALL_ARC-89 apportent de plus qu'atalian reste à confirmer.
+
+## Coût
+
+| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
+| ---- | ------ | ------- | ------ | ------------ | ------ |
+| architecte | — | session_012xRpgY28PcJUfmR4Lg2MKV | opus | — | — |
+| capitaine `skills` | — | session_012xRpgc1dF6PZQaSjQQPG1D | sonnet | — | — |
+| ticket versions 1 | versions 1 | session_012xRpgbq6U7azcPyQAjR5ua | sonnet | — | — |
+| ticket CI 1 | CI 1 | session_012xRpgc7ZB8xjAPmnnV1N2s | opus | — | — |
+
+## Passation
+
+(Écrite quand le produit décide de changer d'architecte.)
+
+## Journal
+
+- 2026-11-29 — Programme ouvert par l'architecte du programme Atalian. Plugin installé 8.10.6, marketplace 8.10.6. `graphify` présent, plugin présent, outils de session chargés. Ajout de `fedora` refusé par le contrôle des permissions ; `atalian-offer-generator` (develop, `f26b4a2`) et `anchorpost` (`32091c3`) clonés en lecture. Deux relevés lancés en sous-agents.
+- 2026-11-29 — Relevés rendus. Versions : vitest 5 exige vite en peer obligatoire ; TypeScript 7 sans API compilateur ; nestjs-zod bloque NestJS 12 ; plugins ESLint plafonnés à 9 ; deux React dans un monorepo posé. CircleCI : deux défauts du modèle, D1 (un brouillon laisse un vert qui n'a rien vérifié, la sortie du brouillon ne relance rien) et D2 (le capitaine ne relance que par l'API Actions). Le capitaine de `skills` du programme « gouverner nos boucles » est archivé. Deux specs écrites, trois tickets ; validation demandée au produit.
+- 2026-11-29 — Première relecture des tickets par un agent neuf : 4 bloquants (dépôt jouet sans GitHub, fiche des dépendances absente, gate des checks exigés inexistant, branches du capitaine rouges sous la règle D1) et 13 à corriger, tranchés (A-21 à A-24) ; corrections par un sous-agent (`891ee30`) ; seconde relecture par un agent neuf.
+- 2026-11-29 — Seconde relecture par un agent neuf : 3 bloquants (livraison d'un sujet sans push, place de `check:circleci`, alignement d'`installer`) et 13 à corriger, tranchés (A-25 à A-27, A-7, A-8, A-11, A-17, A-23 précisées) ; corrections `f9dda9b`. Tickets versions 1 et CI 1 prêts, en attente de la validation des specs par le produit.
+- 2026-11-29 11 h 52 UTC — Réponse du produit, relayée par l'architecte Atalian : « oui » (P-2). Specs validées.
+- 2026-11-29 11 h 55 UTC — PR #196 sortie du brouillon, ordre `à-fusionner au sommet 6b2fa04…` et label posés. Capitaine de `skills` lancé (session_012xRpgc1dF6PZQaSjQQPG1D). Sessions des tickets versions 1 (sonnet, session_012xRpgbq6U7azcPyQAjR5ua) et CI 1 (opus, session_012xRpgc7ZB8xjAPmnnV1N2s) lancées depuis `main` ; elles attendent #196 sur `main` avant leur premier commit. Le relevé CircleCI (51 Ko) n'est pas relayé en entier : un résumé est envoyé à la session CI 1, qui lit les modèles dans leurs dépôts.
+- 2026-11-29 11 h 56 UTC — Versions suivies : 8.10.6 partout (tickets versions 1 et CI 1). La session CI 1 se voit refuser l'ajout d'`atalian-offer-generator` (`anchorpost` attaché) : A-28.
+- 2026-11-29 12 h 16 UTC — PR #196 fusionnée sur `main` par le capitaine (`06e37a6`), diff fusionné identique au sommet ordonné `0f1a5e6`. Les mises à jour de la carte partent de la branche `docs/socles-a-jour-suivi`.
+- 2026-11-29 12 h 43 UTC — L'architecte Atalian signale le défaut de la fiche Anchorpost (atalian SPEC_ALL_SOC-1.14, PR #12) ; lignes vérifiées à la source ; ticket versions 2 écrit (A-30), relu par un agent neuf (2 bloquants : la forme de l'identifiant, et un banc qui pose `anchorpost/`), corrigé.
