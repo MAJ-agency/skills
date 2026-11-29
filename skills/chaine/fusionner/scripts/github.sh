@@ -213,7 +213,7 @@ ascendance() {
 # Sortie toujours 0 : seul `documentaire` dispense d'une mise à jour ; tout le reste garde la règle d'ascendance.
 FICHIERS_JAMAIS_DOCUMENTAIRES='["**/package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "**/.npmrc", "**/.pnpmfile.cjs", "**/.prettierrc*", "**/.prettierignore", "**/*.config.*", "**/tsconfig*.json", "**/.gitattributes", ".gitmodules", "**/.gitignore", ".nvmrc", ".node-version", "turbo.json", "**/.eslintrc*", "**/biome.json", "**/.env*", "**/.babelrc*", "**/vitest.workspace.*"]'
 # `jouer_dans_worktree <commit> <commande>` : la commande dans un worktree détaché de <commit>, l'entrée standard
-# transmise, sans hook git, les dépendances du worktree du capitaine liées (`node_modules` de la racine, s'il existe,
+# transmise, sous les hooks git du projet, les dépendances du worktree du capitaine liées (`node_modules` de la racine, s'il existe,
 # installé sur la branche que porte ce worktree : la commande et le gate ne lisent que des dépendances stables) ; le worktree retiré à la
 # sortie. Rend le code de la commande, 125 si le worktree ne se crée pas. Aucune trappe : celle du verrou du passage
 # reste la seule, et `git worktree prune` rattrape un worktree laissé par un signal.
@@ -221,8 +221,9 @@ jouer_dans_worktree() {
   local commit=$1 commande=$2 dossier racine rc=0
   racine=$(git rev-parse --show-toplevel) || return 125
   dossier=$(mktemp -d)
-  # Sans hook : le post-checkout du projet ne juge pas un worktree de contrôle.
-  git -c core.hooksPath=/dev/null worktree add -q --detach "$dossier/w" "$commit" >/dev/null 2>&1 || { rm -rf "$dossier"; return 125; }
+  # Sous les hooks du projet, comme le gate de `sujet.sh carte` : un post-checkout qui refuse fait 125, et l'appelant
+  # retombe sur la règle d'ascendance.
+  git worktree add -q --detach "$dossier/w" "$commit" >/dev/null 2>&1 || { rm -rf "$dossier"; return 125; }
   [ ! -d "$racine/node_modules" ] || [ -e "$dossier/w/node_modules" ] || ln -s "$racine/node_modules" "$dossier/w/node_modules"
   (cd "$dossier/w" && env -u PROJET_RACINE bash -c "$commande") || rc=$?
   git worktree remove --force "$dossier/w" >/dev/null 2>&1 || true
