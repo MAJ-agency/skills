@@ -11,7 +11,7 @@ Programme : [`../../../programmes/perimetre-fige.programme.md`](../../../program
 
 ## Le besoin
 
-Après le ticket 2, le Relecteur arrête un fichier hors périmètre. Il ne voit pas une décision nouvelle écrite dans un fichier déjà déclaré : sur la PR `atalian-offer-generator#6`, P-55 et A-42 sont entrées dans la carte du programme (`A-3`). Et chaque tour relit tout le diff sans mémoire : le tour 4 de la PR #5, sur un sommet inchangé, a relevé quatre bloquants nouveaux (fait 3).
+Après le ticket 2, le Relecteur arrête un fichier hors périmètre. Il ne voit pas une décision nouvelle écrite dans un fichier déjà déclaré : sur la PR #6 du troisième projet, P-55 et A-42 sont entrées dans la carte du programme (`A-3`). Et chaque tour relit tout le diff sans mémoire : le tour 4 de la PR #5, sur un sommet inchangé, a relevé quatre bloquants nouveaux (fait 3).
 
 **Quand le ticket est fait :**
 
@@ -25,7 +25,7 @@ Après le ticket 2, le Relecteur arrête un fichier hors périmètre. Il ne voit
 
 ## Où
 
-Tout est lu dans le dépôt le 2026-11-27, sur la branche `claude-jfrt-fam/great-lovelace-pwm6uo`, à jour avec `main` (plugin 8.5.0, avant les tickets 1 et 2 : relire sur `main` après leur fusion les lignes de `relecture/SKILL.md`, de `verdict.md`, de `gestes.sh` et de `scripts/relecture.test.mjs`, que le ticket 2 touche aussi).
+Tout est lu dans le dépôt le 2026-11-27, sur la branche de cadrage de ce programme, à jour avec `main` (plugin 8.5.0, avant les tickets 1 et 2 : relire sur `main` après leur fusion les lignes de `relecture/SKILL.md`, de `verdict.md`, de `gestes.sh` et de `scripts/relecture.test.mjs`, que le ticket 2 touche aussi).
 
 - **`skills/chaine/relecture/SKILL.md`** :
   - étape 1 (l. 42 à 50). L. 44 finit par « Elle y lit : ». Trois puces suivent : l. 46, « la branche de base, la branche de tête, le titre, et la section `## Criticité` du corps, s'il y en a une ; » ; l. 47, la dernière distribution qui nomme la session ; l. 48, « les arbitrages (`Arbitrage — <critère, fichier et ligne> — écarté — <raison>`, dans un commentaire d'arbitrage ou dans une `Décision de plafond`) : un constat écarté par un arbitrage ne se relève plus (étape 7), … ». La déclaration et les suites s'ajoutent ici ;

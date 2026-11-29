@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { nomsDeProjets } from "./noms-de-projets.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const FICHE = "skills/monorepo/socle-monorepo/references/racine/.claude/rules/tests.md";
@@ -35,7 +36,8 @@ test("tests et heure : la fiche des tests porte la règle en trois points, socle
   // Aucun nom propre à un projet, ni fuseau réel hors celui d'exemple.
   for (const chemin of [FICHE, GABARIT]) {
     const texte = lire(chemin);
-    assert.doesNotMatch(texte, /paris|iroki/i, `${chemin} nomme un projet ou un fuseau propre à un projet`);
+    assert.doesNotMatch(texte, /paris/i, `${chemin} nomme un fuseau propre à un projet`);
+    assert.deepEqual(nomsDeProjets(texte), [], `${chemin} nomme un projet`);
     const fuseaux = [...texte.matchAll(/\b(?:Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific)\/[A-Za-z_]+/g)].map((m) => m[0]);
     assert.deepEqual(fuseaux.filter((f) => f !== "Pacific/Auckland"), [], `${chemin} nomme un fuseau réel autre que le fuseau d'exemple`);
   }

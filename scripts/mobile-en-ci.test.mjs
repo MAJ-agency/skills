@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { nomsDeProjets } from "./noms-de-projets.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const MOB = "skills/mobile/socle-mobile-expo/references";
@@ -48,6 +49,6 @@ test("mobile en CI : la référence porte les sept points, le ticket gabarit 15 
   assert.doesNotMatch(texte, /reactivecircus|actions\/upload-artifact|timeout-minutes|if: failure\(\)/, `${REFERENCE} : plus d'extrait d'Actions`);
   exiger(`${MOB}/tickets/15-parcours-sur-appareil.issue.md`, ["MOBILE_CI.md"]);
   exiger(`${MOB}/CONTENU.md`, ["docs/MOBILE_CI.md"]);
-  const interdits = texte.match(/iroki|majagency|etxen|SOC-4\.|ARC-19|close-anr/gi) ?? [];
+  const interdits = [...nomsDeProjets(texte), ...(texte.match(/SOC-4\.|ARC-19|close-anr/gi) ?? [])];
   assert.deepEqual(interdits, [], `${REFERENCE} : rien d'un projet n'y entre`);
 });

@@ -412,11 +412,11 @@ test("livrer-prets ne rouvre pas un sujet dont la livraison intermédiaire est d
 test("demarrer lit un ticket d'un autre contexte, et ne lit plus l'ancienne forme", () => {
   const d = depotJouet();
   d.ecrire(
-    "docs/features/socle/fnsmr/SPEC_FNSMR_SOC-1-socle.spec.md",
-    "# SPEC_FNSMR_SOC-1\n\nSujet: sujet/socle\n",
+    "docs/features/socle/nord/SPEC_NORD_SOC-1-socle.spec.md",
+    "# SPEC_NORD_SOC-1\n\nSujet: sujet/socle\n",
   );
   d.ecrire(
-    "docs/features/socle/fnsmr/issues/SPEC_FNSMR_SOC-1-socle.01.issue.md",
+    "docs/features/socle/nord/issues/SPEC_NORD_SOC-1-socle.01.issue.md",
     "# .01\n\nStatus: ready-for-agent\n",
   );
   // Une spec restée à l'ancienne forme : aucun script ne la lit, elle ne déclare donc aucun sujet.
@@ -430,19 +430,19 @@ test("demarrer lit un ticket d'un autre contexte, et ne lit plus l'ancienne form
     "switch",
     "-q",
     "-c",
-    "feat/spec-fnsmr-soc-1-01-travail",
+    "feat/spec-nord-soc-1-01-travail",
     "origin/develop",
   );
-  const r = demarrer(d, "SPEC_FNSMR_SOC-1.01");
+  const r = demarrer(d, "SPEC_NORD_SOC-1.01");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^base=sujet\/socle$/m);
   assert.equal(
-    d.lancer(SCRIPT, "de", "SPEC_FNSMR_SOC-1.01").stdout.trim(),
+    d.lancer(SCRIPT, "de", "SPEC_NORD_SOC-1.01").stdout.trim(),
     "socle",
   );
   assert.equal(
     d.lancer(SCRIPT, "carte").stdout,
-    "SPEC_FNSMR_SOC-1\tsocle\n",
+    "SPEC_NORD_SOC-1\tsocle\n",
     "la carte ne porte que des identifiants de la grammaire",
   );
   const ancien = demarrer(d, "SOC-1.01");

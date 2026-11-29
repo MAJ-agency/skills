@@ -94,7 +94,7 @@ test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les 
     "la décision écrite, par lui ou par l'architecte, il l'écrit en une ligne à la fille, qui la suit et redemande la relecture.",
     "hors brouillon (une fille qui code, ou arrêtée avant sa demande) et en régime 8 (ouvertes après `relecture.depuis` de leur base",
   ], "chantier § 6, point 5");
-  exiger(entre(suivi, "1. `node scripts/docs/avancement.mjs sujet/<nom>`", "1 bis. **Plafonds.**"), ["et, en régime 8, au Relecteur du dépôt (l'identifiant de la ligne `Relecteur:` de la fiche ; une ligne d'une fille, « `à-relire` depuis plus de trois heures sans distribution », le fait relever aussitôt)"], "chantier § 6, point 1");
+  exiger(entre(suivi, "1. `node scripts/docs/avancement.mjs sujet/<nom>`", "1 bis. **Plafonds.**"), ["et, en régime 8, au Relecteur du dépôt (`list_sessions`, les lignes dont `tags` contient `role:relecteur`, au titre de ce dépôt ; une ligne d'une fille, « `à-relire` depuis plus de trois heures sans distribution », le fait relever aussitôt)"], "chantier § 6, point 1");
   const p6 = entre(suivi, "6. Vague entièrement fusionnée dans le sujet", "7. Le produit (ou l'architecte) demande l'avancement");
   exiger(p6, [
     "et de même pour chaque session de relecture de sa PR (rôle `relecture`), lues sur les distributions du Relecteur (`Relecture — tour <k> — sommet <sha> — sessions <…>`, remplacées comprises)",
@@ -176,7 +176,7 @@ test("l'architecte en régime 8 : le Relecteur lancé et relevé, l'arbitrage et
   exiger(entre(texte, "## 4. Lancer", "## 5. Le suivi"), ["Dans un dépôt dont `.claude/chaine.json` d'`origin/develop` porte la clé `relecture` (régime 8 ; avant la repose, aucun : § 8, point 2), **un Relecteur** se lance en même temps que le capitaine", "le Relecteur dans `Relecteurs:`"], "architecte § 4");
   exiger(entre(texte, "## 2. Tenir la carte", "## 3. Le grilling"), ["capitaines et Relecteurs lancés par l'architecte"], "architecte § 2");
   const suivi = entre(texte, "## 5. Le suivi", "## 6. Changer d'architecte");
-  exiger(suivi, ["- **En régime 8, une PR livrée** ne se nomme ni au Relecteur ni à un capitaine", "**Il arbitre** une contestation sur une PR du conducteur", "**Il décide au plafond**", "Le Relecteur de chaque dépôt (`Relecteurs:`) se relève de même.", "**Archiver** (`P-62`).",
+  exiger(suivi, ["- **En régime 8, une PR livrée** ne se nomme ni au Relecteur ni à un capitaine", "**Il arbitre** une contestation sur une PR du conducteur", "**Il décide au plafond**", "capitaines (`role:capitaine`) et Relecteurs (`role:relecteur`) de ses dépôts, reconnus à leur titre", "**Archiver** (`P-62`).",
     "écrit sur la PR, puis dit au conducteur en une ligne : il redemande la relecture)",
     "et le produit en est informé en une ligne, le conducteur aussi, qui la dit à la fille (sur sa propre PR, il la suit) : l'auteur redemande la relecture, sans quoi la PR reste `à-reprendre`, hors de la file du Relecteur",
     "et supprimé d'abord ses réveils en attente (`list_triggers`, les entrées dont `persistent_session_id` est cette session, `delete_trigger`)",
@@ -375,12 +375,12 @@ test("le plafond du conducteur se lit à chaque tour, par lui et par l'architect
   assert.ok(releve.indexOf("Au premier moment calme") < releve.indexOf("     1. **"), "le moment calme avant le geste 1");
   exiger(g(1, "     2. **"), ["`## Passation`", "**ses propres PR ouvertes**", "**sa ligne de coût**", "aussi écrite dans `## Coût`", "le prompt de son successeur", "`sujet.sh carte <nom>`", "supprime ses propres réveils (`list_triggers`, `delete_trigger`)", "écrit « relève prête » à l'architecte", "finit son tour sans autre geste"], "relève, geste 1");
   exiger(g(2, "     3. **"), ["Dans un programme, l'architecte lance le conducteur de suite", "« conducteur de suite de <ancien> »", "Sans programme, le produit l'ouvre depuis l'application", "en mode « Auto »"], "relève, geste 2");
-  exiger(g(3, "     4. **"), ["la ligne `Conducteur:` de la fiche à son identifiant (`sujet.sh carte`)", "son identifiant écrit à chaque fille en vie (`send_message`, après `get_session` sur elle)", "les PR ouvertes de l'ancien passent à lui", "l'ancien est nommé « à archiver »", "après la reprise"], "relève, geste 3");
+  exiger(g(3, "     4. **"), ["la ligne `Conducteur:` de la fiche à son libellé (`sujet.sh carte` ; relevé le jour même, il ajoute un rang, « conducteur <chantier> du <date> (2) » : jamais le libellé de l'ancien", "son identifiant écrit à chaque fille en vie (`send_message`, après `get_session` sur elle)", "les PR ouvertes de l'ancien passent à lui", "l'ancien est nommé « à archiver »", "après la reprise"], "relève, geste 3");
   const g4 = g(4, "     5. **");
   exiger(g4, ["« Relecteur <id> à archiver : relève du conducteur »", "attend que `get_session` le dise archivé, puis en lance un neuf"], "relève, geste 4");
   assert.ok(g4.indexOf("attend que `get_session` le dise archivé") < g4.indexOf("en lance un neuf"), "archivé avant le neuf");
   exiger(g(5, "     6. **"), ["les demandes déjà écrites qui le nomment ne se récrivent pas", "« send_message en échec vers <session> »", "l'architecte en relaie le texte, tel quel, au conducteur de suite"], "relève, geste 5");
-  exiger(releve.slice(releve.indexOf("     6. **")), ["Tu es le conducteur de suite du chantier <nom>, sans programme : tu succèdes au conducteur <session_id de l'ancien>, relevé au plafond de son contexte.", "tes filles en ont besoin", "« écris-le-moi (send_message) » remplacé par « dis-le dans ta réponse »", "« écris-moi (send_message) » remplacé par « dis dans ta première réponse »", "Nomme-le-moi à archiver avec ton prédécesseur, attends que get_session le dise archivé, puis lance un Relecteur neuf"], "relève, geste 6 et son prompt");
+  exiger(releve.slice(releve.indexOf("     6. **")), ["Tu es le conducteur de suite du chantier <nom>, sans programme : tu succèdes au conducteur <libellé de l'ancien>, relevé au plafond de son contexte", "tes filles en ont besoin", "« écris-le-moi (send_message) » remplacé par « dis-le dans ta réponse »", "« écris-moi (send_message) » remplacé par « dis dans ta première réponse »", "Nomme-le-moi à archiver avec ton prédécesseur, attends que get_session le dise archivé, puis lance un Relecteur neuf"], "relève, geste 6 et son prompt");
   exiger(entre(texte, "2. **Carte trouvée**", "\n3. **Rien trouvé**"), ["Conducteur de suite", "geste 3"], "chantier § 0, point 2");
   exiger(entre(texte, "## Ne jamais", "\n- Mener un grilling"), ["une fille se signale et le produit décide ; le conducteur passe la main au premier moment calme, sans s'interrompre."], "chantier, Ne jamais");
   // « premier moment calme » : aux points 1 bis (cadence, relève) et à « Ne jamais » seulement.
@@ -390,7 +390,7 @@ test("le plafond du conducteur se lit à chaque tour, par lui et par l'architect
   const plafond = entre(arch, "- **Un plafond signalé par un conducteur**", "\n- **En régime 8, une PR livrée**");
   exiger(plafond, ["celui d'un conducteur, une ligne d'information au produit : la relève se fait d'office", "Sur « relève prête », il lance le conducteur de suite", "« conducteur de suite de <ancien> »", "relaie, tel quel, au conducteur de suite le texte d'une ligne en échec vers l'ancien"], "architecte, plafond d'un conducteur");
   const vie = entre(arch, "- **Contrôle de vie.**", "**Archiver** (`P-62`)");
-  exiger(vie, ["**le contexte de chaque conducteur**", "comparé à `contextePilote` de `.claude/chaine.json` d'`origin/develop` de son dépôt (sans la clé, 400 000)", "absent de `## Dépassements` de la carte du chantier, il se traite comme un plafond signalé par le conducteur", "L'architecte, lui, n'a toujours pas de plafond (`P-25`)"], "architecte, contrôle de vie");
+  exiger(vie, ["**le contexte de chaque conducteur**", "comparé à `contextePilote` de `.claude/chaine.json` d'`origin/develop` de son dépôt (sans la clé, 400 000)", "absent de `## Dépassements` de la carte du chantier sous le libellé de ce conducteur, il se traite comme un plafond signalé par le conducteur", "L'architecte, lui, n'a toujours pas de plafond (`P-25`)"], "architecte, contrôle de vie");
   assert.ok(vie.indexOf("`session_status` qui finit par `RUNNING`") < vie.indexOf("le contexte de chaque conducteur"), "le contexte vient après les quatre signes");
   exiger(entre(arch, "**Archiver** (`P-62`)", "\n**Un skill absent**"), ["après avoir lu par `get_session` qu'elle a fini (`completed`, aucune PR ouverte qui l'attende), et supprimé d'abord ses réveils en attente (`list_triggers`, les entrées dont `persistent_session_id` est cette session, `delete_trigger`) : un réveil de secours qui sonne réveille une session archivée ; jamais une session qui attend une réponse. **Un conducteur relevé** s'archive sur sa ligne « à archiver », ses PR ouvertes passées au conducteur de suite : elles ne l'attendent plus, et son coût est déjà dans `## Passation` et `## Coût`. Le Relecteur"], "architecte, Archiver");
   exiger(entre(arch, "## Ne jamais", "\n- Proposer de passer la main"), ["Interrompre une session pour un plafond : une fille se signale et le produit décide ; le conducteur passe la main d'office au premier moment calme, sans s'interrompre."], "architecte, Ne jamais");
@@ -464,4 +464,53 @@ test("chantier § 7 : un ticket d'après la livraison part de develop, la carte 
     "se nomment dans sa ligne de fin à l'architecte (sans programme, au produit)",
   ], "chantier § 7, point 4");
   assert.ok(p4.indexOf("`Phase: fini` dans la carte, par une PR docs vers develop") < p4.indexOf("`Branches à supprimer d'un poste local :`"), "la ligne vient avec la PR de `Phase: fini`");
+});
+
+test("une carte ne nomme une session que par son libellé, et la retrouve par list_sessions et ses étiquettes, jamais par un identifiant écrit dans la carte (ticket 111, P-67 (1), A-275)", () => {
+  const carte = lire(`${C}/tickets/references/gabarits/carte.map.md`);
+  const programme = lire(`${C}/tickets/references/gabarits/programme.md`);
+  // A-275 (4) : aucun `session_id` dans les deux gabarits, ligne `Responsable:` comprise.
+  for (const [nom, g] of [["carte.map.md", carte], ["programme.md", programme]]) assert.ok(!g.includes("session_id"), `aucun session_id dans ${nom}`);
+  exiger(entre(carte, "## Fiche", "## Decisions-so-far"), [
+    "Responsable: {{la personne qui répond du chantier — un nom de personne, jamais l'identifiant d'une session}}",
+    "Architecte: {{« architecte <programme> du <date> » — ou retirer la ligne si le chantier n'a pas de programme ; jamais un identifiant de session}}",
+    "Conducteur: {{« conducteur <chantier> du <date> », jamais un identifiant de session}}",
+    "Capitaine: {{« capitaine <dépôt> du <date> », ou « absent »}}",
+    "Relecteur: {{« Relecteur <dépôt> du <date> » (régime 8), ou « absent »}}",
+  ], "carte.map.md, fiche");
+  exiger(carte, ["La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> »", "C'est aussi la clé de la section des dépassements : une session qui en suit une autre du même libellé (conducteur de suite, fille relancée le même jour) ajoute un rang"], "carte.map.md, Coût");
+  exiger(entre(programme, "## Fiche", "## Chantiers"), [
+    "Responsable: {{la personne qui répond du programme — un nom de personne, jamais l'identifiant d'une session}}",
+    "Architecte: {{« architecte <programme> du <date> » : la session en cours, par son libellé}}",
+    "Capitaines: {{par dépôt : « capitaine <dépôt> du <date> », ou « absent »}}",
+    "Relecteurs: {{par dépôt : « Relecteur <dépôt> du <date> » (régime 8), ou « absent »}}",
+  ], "programme.md, fiche");
+  exiger(entre(programme, "## Passation", "## Journal"), ["les sessions en vie (conducteurs, capitaines), nommées par leur rôle et retrouvées par `list_sessions` et leurs étiquettes, à prévenir"], "programme.md, Passation");
+
+  const arch = lire(`${C}/architecte/SKILL.md`);
+  exiger(entre(arch, "## 0. Lire avant tout", "## 1."), ["ligne `Architecte:` remplie par son libellé (« architecte <programme> du <date du jour> »)"], "architecte § 0, point 4");
+  exiger(entre(arch, "## 2.", "## 3."), ["`Architecte:` (la session en cours, par son libellé)", "Le conducteur y est nommé par son libellé", "on le retrouve par `list_sessions`, étiquettes `role:conducteur` et `programme:<nom>`", "la PR qui clôt le programme retire sa carte et ses passations"], "architecte § 2");
+  exiger(entre(arch, "## 4.", "## 5."), ["en gardant les lignes dont le champ `tags` contient `role:capitaine`, le dépôt reconnu à son titre)", "et pas un second tant que `list_sessions` rend une session vivante dont `tags` contient `role:relecteur`, au titre de ce dépôt", "le Relecteur dans `Relecteurs:`, chacun par son libellé"], "architecte § 4");
+  exiger(entre(arch, "- **Contrôle de vie.**", "**Archiver** (`P-62`)"), ["(`list_sessions` sans `tags`, les lignes dont `tags` contient `programme:<nom>`), capitaines (`role:capitaine`) et Relecteurs (`role:relecteur`) de ses dépôts, reconnus à leur titre", "jamais par un identifiant lu dans la carte", "Une ligne au journal de la carte (date, libellé de la session, rôle, signe)"], "architecte § 5, contrôle de vie");
+  exiger(entre(arch, "## 6.", "## 7."), ["met à jour `Architecte:` de la fiche à son libellé", "trouve **chaque conducteur en vie** par `list_sessions` (`role:conducteur`, `programme:<nom>`) et lui écrit son identifiant par `send_message` (un message, pas la carte)"], "architecte § 6, point 3");
+
+  const ch = lire(`${C}/chantier/SKILL.md`);
+  exiger(ch, ["la fiche de la carte porte une ligne `Architecte:` remplie (le libellé de l'architecte du programme)"], "chantier, en tête");
+  exiger(entre(ch, "6. Vérifie que le **Relecteur**", "\n## 1."), ["la session vivante dont `tags` contient `role:relecteur`, au titre de ce dépôt (`list_sessions` sans `tags`", "inscrit le Relecteur sur la ligne `Relecteur:`, par son libellé"], "chantier § 0, point 6");
+  exiger(ch, ["`Architecte:` le libellé de l'architecte du programme, ligne retirée sans programme ; `Conducteur:` le libellé de cette session (« conducteur <chantier> du <date> »)", "colonne « Session » au libellé « fille <ticket> du <date> » ; la fille se retrouve par `list_sessions`, étiquette `chantier:<nom>`"], "chantier § 1 et § 5");
+  exiger(entre(ch, "1. `node scripts/docs/avancement.mjs sujet/<nom>`", "1 bis. **Plafonds.**"), ["capitaines du dépôt (mêmes lignes, `tags` contenant `role:capitaine`) et, en régime 8, au Relecteur du dépôt (`list_sessions`"], "chantier § 6, point 1");
+  exiger(ch, ["tu succèdes au conducteur <libellé de l'ancien>, relevé au plafond de son contexte ; retrouve-le par list_sessions", "Relecteur : l'ancien, <libellé>, retrouvé par list_sessions (role:relecteur, au titre de ce dépôt)"], "chantier, prompt du successeur");
+
+  const lanc = lire(`${C}/architecte/references/lancement.md`);
+  exiger(lanc, [
+    "reçoit du conducteur sa ligne `Conducteur:`, par son libellé",
+    "l'inscrit sur la ligne `Relecteurs:` de la carte, par son libellé, et n'en lance pas un second tant que `list_sessions` rend une session vivante dont `tags` contient `role:relecteur`, au titre de ce dépôt",
+    "et sa carte le nomme sur sa ligne `Relecteur:`, par son libellé",
+    "- La session dans la carte du programme, par son libellé (ligne du chantier, `Capitaines:` ou `Relecteurs:`)",
+    "tant que `list_sessions` la rend en vie sous ses étiquettes",
+  ], "lancement.md");
+
+  // Les anciennes phrases, qui retrouvaient une session par l'identifiant écrit dans la carte, ne sont plus nulle part.
+  for (const [nom, t] of [["architecte", arch], ["chantier", ch], ["lancement.md", lanc], ["relecteur", lire(`${C}/relecteur/SKILL.md`)], ["chaine-de-production.md", lire(CDP)]])
+    interdire(t, ["les identifiants de la carte", "l'identifiant de la ligne `Capitaines:`", "la session que nomme la ligne `Relecteurs:`", "l'identifiant de la ligne `Relecteur:`", "nommé par son `session_id`", "la session que cette ligne nomme", "l'identifiant qu'elle nomme", "<session_id de l'ancien>"], nom);
 });

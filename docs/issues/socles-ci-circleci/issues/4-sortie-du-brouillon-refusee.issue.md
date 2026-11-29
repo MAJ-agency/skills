@@ -11,7 +11,7 @@ Programme : [`../../../programmes/socles-a-jour.programme.md`](../../../programm
 
 ## Le besoin
 
-Constat du 2026-11-29, relayé par l'architecte du programme Atalian : sur `atalian-offer-generator`, GitHub a refusé trois fois au compte des sessions la sortie du brouillon (« … does not have permission to mark the pull request … ready for review »), quand le même geste a réussi sur `fedora`. Or la règle 3 de la spec (9.0.0) fait sortir la PR du brouillon avant le dernier push : sur un tel dépôt, une session ne peut plus finir seule, et sa PR reste rouge (`perimetre` rouge sur un brouillon).
+Constat du 2026-11-29, relayé par l'architecte du programme du troisième projet : sur le troisième projet, GitHub a refusé trois fois au compte des sessions la sortie du brouillon (« … does not have permission to mark the pull request … ready for review »), quand le même geste a réussi sur le deuxième projet. Or la règle 3 de la spec (9.0.0) fait sortir la PR du brouillon avant le dernier push : sur un tel dépôt, une session ne peut plus finir seule, et sa PR reste rouge (`perimetre` rouge sur un brouillon).
 
 **Quand le ticket est fait :**
 
@@ -33,7 +33,7 @@ Constat du 2026-11-29, relayé par l'architecte du programme Atalian : sur `atal
    - **Les autres mentions** : le conducteur suit le même repli pour sa PR de cadrage (`chantier/SKILL.md` l. 67), l'architecte pour la sienne (`architecte/SKILL.md` l. 108). La note de `perimetre.mjs` (l. 97), celle qu'une session lit quand sa PR est rouge, nomme le repli ; son banc `perimetre.test.mjs` (l. 72) la suit. `issue-tracker.md` (l. 29-30) nomme les outils du repli. `revue-de-ticket/SKILL.md` (l. 19 et 58) dit « sortie du brouillon, ou rouverte hors brouillon (A-38) ».
 2. `admin.md` gagne, dans la recette CircleCI (près de la l. 14), une case : vérifier que le compte des sessions peut sortir une PR du brouillon sur le dépôt (un essai sur une PR jetable) ; sinon, le réglage à donner (droit d'écriture du compte, ou permission « Pull requests: write » de l'application GitHub qu'utilisent les sessions), et dire que la méthode a un repli (point 1). Elle dit aussi que si GitHub refuse même la fermeture, la session s'arrête : l'admin règle le droit.
 3. Le message de `sujet.sh` qui dit la règle (l. 478, `demande_de_relecture`), et son banc `messages-du-regime.test.mjs` (l. 97), disent le repli en une phrase. Le banc garde `à-relire,\njamais à-fusionner`.
-4. Plugin : patch suivante de `main` à la livraison, avec sa note dans `NOTES-DE-VERSION.md`. Pour un dépôt déjà posé, la note met dans « à faire » la vérification par l'admin du droit de sortie du brouillon (`atalian-offer-generator` compris).
+4. Plugin : patch suivante de `main` à la livraison, avec sa note dans `NOTES-DE-VERSION.md`. Pour un dépôt déjà posé, la note met dans « à faire » la vérification par l'admin du droit de sortie du brouillon (le troisième projet compris).
 5. `pnpm test` vert, aucun banc sauté ni assoupli.
 
 ## Hors périmètre
