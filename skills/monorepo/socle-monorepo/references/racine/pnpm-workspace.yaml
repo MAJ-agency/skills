@@ -18,7 +18,9 @@ catalog:
   zod: ^4.6.7
 
 # Scripts de build des dépendances (clé de pnpm ≥ 11, remplaçante d'`onlyBuiltDependencies`) : seuls ceux-ci
-# s'exécutent à l'installation. Un paquet nouveau qui compile à l'installation s'ajoute ici, à la main.
+# s'exécutent à l'installation, et `false` refuse en le disant (`@scarf/scarf` n'envoie qu'une télémétrie).
+# Un paquet nouveau qui a un script de build s'ajoute ici, à la main : `pnpm install` échoue tant qu'il manque.
 allowBuilds:
+  "@scarf/scarf": false
   "@swc/core": true
   esbuild: true
