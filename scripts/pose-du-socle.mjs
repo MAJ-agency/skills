@@ -321,11 +321,13 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
   if (anchorpost) {
     const A = join(S, 'anchorpost/references');
     // Étape 3 : le manifeste, ses placeholders libres remplis ; l'index est un bouchon (la CLI n'est pas installée).
-    VALEURS['Une phrase pour la MOA : ce que le projet fait, pour qui.'] = 'Un dépôt jouet.';
-    VALEURS['MOA du projet'] = 'La MOA';
-    VALEURS['équipe de construction'] = "L'équipe";
-    VALEURS['Le socle : ce qui vaut pour tout le projet. Facultatif.'] = 'Le socle.';
-    const libre = (texte) => texte.replace(/\{\{([^}]+)\}\}/g, (m, k) => VALEURS[k] ?? m);
+    const LIBRES = {
+      'Une phrase pour la MOA : ce que le projet fait, pour qui.': 'Un dépôt jouet.',
+      'MOA du projet': 'La MOA',
+      'équipe de construction': "L'équipe",
+      'Le socle : ce qui vaut pour tout le projet. Facultatif.': 'Le socle.',
+    };
+    const libre = (texte) => Object.entries(LIBRES).reduce((acc, [k, v]) => acc.replaceAll(`{{${k}}}`, v), texte);
     mkdirSync(join(projet, 'anchorpost'), { recursive: true });
     writeFileSync(join(projet, 'anchorpost/manifest.json'), libre(substituer(readFileSync(join(A, 'manifest.json'), 'utf8'))));
     writeFileSync(join(projet, 'anchorpost/anchorpost.json'), `${JSON.stringify({ schema: '3', rules: [] }, null, 2)}\n`);
@@ -344,10 +346,10 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
     // Étape 5 : la fiche d'écriture, posée telle quelle, puis le routage et la recette de l'administrateur.
     poser(join(A, 'rules/anchorpost.md'), '.claude/rules/anchorpost.md');
     const claude = join(projet, 'CLAUDE.md');
-    const routage = readFileSync(join(A, 'fragments/claude-md-routing.md'), 'utf8').replace(/\n*$/, '\n');
+    const routage = `${readFileSync(join(A, 'fragments/claude-md-routing.md'), 'utf8').trimEnd()}\n`;
     writeFileSync(claude, readFileSync(claude, 'utf8').replace('<!-- socle:routing -->', `${routage}<!-- socle:routing -->`));
     const admin = join(projet, 'docs/agents/chaine-admin.md');
-    writeFileSync(admin, `${readFileSync(admin, 'utf8').replace(/\n*$/, '\n\n')}${readFileSync(join(A, 'fragments/admin.md'), 'utf8')}`);
+    writeFileSync(admin, `${readFileSync(admin, 'utf8').trimEnd()}\n\n${readFileSync(join(A, 'fragments/admin.md'), 'utf8')}`);
   }
   const restes = [];
   const parcourir = (d) => {
