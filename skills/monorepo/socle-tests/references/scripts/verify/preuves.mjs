@@ -18,7 +18,9 @@
  *      distant n'a aucune branche), sortie 0 ; sinon sortie 2, avec le geste qui la rapatrie.
  *   3. `node_modules/.bin/anchorpost compare --base <base> --json` depuis la racine. Le résumé : la base, le mode jugé,
  *      les règles touchées, puis chaque écart (un refus en `enforce`, un avertissement en `observe`) et chaque
- *      avertissement. Sous GitHub Actions (`GITHUB_STEP_SUMMARY`), le rapport entier en markdown s'ajoute au résumé
+ *      avertissement. Sous CircleCI (`CIRCLECI=true`) seulement, le rapport entier en markdown suit sur la sortie
+ *      standard, le journal du job (un second passage de la CLI) ; en local (pre-push, fin de tour), rien de plus.
+ *      Sous GitHub Actions (`GITHUB_STEP_SUMMARY`), le rapport entier en markdown s'ajoute au résumé
  *      du job (un second passage de la CLI, sa sortie ignorée).
  *
  * Limites. Au pre-push et en fin de tour, une branche de mise à jour d'un sujet (develop fusionné dans le sujet) se
@@ -167,7 +169,11 @@ function main(args) {
     return refuser("le rapport de anchorpost compare --json ne se lit pas (CLI Anchorpost ≥ 2.0.0 attendue)");
   }
   for (const l of resume(rapport, base)) dire(l);
-  if (process.env.GITHUB_STEP_SUMMARY) {
+  if (process.env.CIRCLECI === "true") {
+    const md = spawnSync(cli, ["compare", "--base", base], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    dire("\nRapport de preuves entier (anchorpost compare) :\n");
+    dire(md.stdout ?? "");
+  } else if (process.env.GITHUB_STEP_SUMMARY) {
     const md = spawnSync(cli, ["compare", "--base", base], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md.stdout ?? ""}\n`);
   }
