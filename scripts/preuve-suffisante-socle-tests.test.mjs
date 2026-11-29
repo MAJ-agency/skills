@@ -74,11 +74,11 @@ const CIRCLECI_TESTS = "skills/monorepo/socle-tests/references/circleci";
 const commandes = (texte) => {
   const out = [];
   let bloc = -1;
-  for (const l of texte.split("\n")) {
+  for (const l of texte.split(/\r?\n/)) {
     const retrait = /^\s*/.exec(l)[0].length;
     if (bloc >= 0 && l.trim() !== "" && retrait <= bloc) bloc = -1;
     if (bloc >= 0) out.push(l);
-    const cle = /^(\s*)command:(.*)$/.exec(l);
+    const cle = /^(\s*)(?:- )?command:(.*)$/.exec(l);
     if (cle) {
       out.push(l);
       if (cle[2].trim() === "|") bloc = cle[1].length;
@@ -102,6 +102,8 @@ test("le job mutation (CircleCI) : regles à chaque push de develop, noyau à la
   const lignesCommandes = commandes(texte);
   assert.ok(lignesCommandes.some((l) => l.includes("mutation-regles-synthese.mjs")), `${MUTATION} : les commandes sont lues`);
   assert.deepEqual(lignesCommandes.filter((l) => l.includes("<<")), [], `${MUTATION} : un paramètre interpolé dans une commande (A-35)`);
+  // Une commande en flux (`{ command: … }`) échapperait à la lecture ligne à ligne : aucune n'est permise.
+  assert.doesNotMatch(texte, /\{[^}\n]*\bcommand:/, `${MUTATION} : une commande en flux`);
   assert.ok(texte.indexOf("name: Mutation des règles qui ont des preuves") < texte.indexOf("name: Synthèse par règle"), "la synthèse lit le rapport de la mutation");
   assert.ok(texte.indexOf("name: Synthèse par règle") < texte.indexOf("- store_artifacts:"), "la mesure se publie après que la synthèse l'a écrite");
   exiger(`${CIRCLECI_TESTS}/parametres.yml`, ["parameters: cible: type: enum enum: [regles, noyau] default: regles"]);
@@ -115,6 +117,12 @@ test("le job mutation (CircleCI) : regles à chaque push de develop, noyau à la
     '[ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : rapport de preuves sauté"; exit 0; } BASE=$(jq -r .base "$f") node scripts/verify/preuves.mjs --base "origin/$BASE"',
   ]);
   assert.ok(!existsSync(join(RACINE, "skills/monorepo/socle-tests/references/ci")), "le workflow Actions mutation.yml n'est plus posé");
+});
+
+test("la lecture des commandes : un bloc en CRLF, une commande sur sa ligne, la fin d'un bloc à la clé suivante", () => {
+  const piege = "      - run:\r\n          command: |\r\n            echo << a >>\r\n            fin\r\n          name: x << b >>\r\n      - command: y << c >>\r\n";
+  assert.deepEqual(commandes(piege).map((l) => l.trim()), ["command: |", "echo << a >>", "fin", "- command: y << c >>"]);
+  assert.deepEqual(commandes("command: z"), ["command: z"], "dernière ligne sans fin de ligne");
 });
 
 test("la config du socle de la chaîne, où socle-tests insère ses étapes, passe circleci-durcie ; mutation au workflow push seul, sur develop ; sans apps/api, ni cible ni mutation", async () => {
@@ -144,4 +152,20 @@ test("la config du socle de la chaîne, où socle-tests insère ses étapes, pas
   assert.doesNotMatch(sansApi, /^parameters:|^ {2}mutation:|- mutation:/m, "sans apps/api : ni cible ni mutation");
   assert.match(sansApi, /name: Couverture du diff \(PR\)/);
   assert.throws(() => insererSocleTests(gabarit.replace("# socle-tests:jobs", "")), /marqueur « # socle-tests:jobs » absent/);
+  // Entrées piégées : un marqueur voisin ou suivi d'une espace n'est pas le marqueur ; une config en CRLF le garde et
+  // reste en CRLF ; un marqueur en dernière ligne sans fin de ligne est trouvé ; un fragment en CRLF ou sans fin de
+  // ligne entre en LF, une fin de ligne et une seule.
+  assert.throws(() => insererSocleTests(gabarit.replace("# socle-tests:jobs\n", "# socle-tests:jobs-x\n")), /marqueur « # socle-tests:jobs » absent/);
+  assert.throws(() => insererSocleTests(gabarit.replace("# socle-tests:jobs\n", "# socle-tests:jobs \n")), /marqueur « # socle-tests:jobs » absent/);
+  const crlf = insererSocleTests(gabarit.replace(/\n/g, "\r\n"));
+  assert.equal(crlf, config.replace(/\n/g, "\r\n"), "CRLF : même insertion, fins de ligne gardées");
+  assert.doesNotMatch(crlf, /[^\r]\n/);
+  const sansFin = gabarit.replace(/\n$/, "");
+  assert.ok(sansFin.endsWith("# socle-tests:workflow-push"), "le marqueur du workflow push est la dernière ligne du gabarit");
+  assert.match(insererSocleTests(sansFin), /only: develop\n {6}# socle-tests:workflow-push$/);
+  const fragments = (f) => readFileSync(join(RACINE, "skills/monorepo/socle-tests/references/circleci", f), "utf8");
+  const enCrlf = insererSocleTests(gabarit, { lireFragment: (f) => fragments(f).replace(/\n/g, "\r\n") });
+  const sansFinDeLigne = insererSocleTests(gabarit, { lireFragment: (f) => fragments(f).replace(/\n+$/, "") });
+  assert.equal(enCrlf, config, "fragment en CRLF : inséré en LF");
+  assert.equal(sansFinDeLigne, config, "fragment sans fin de ligne : une fin de ligne avant le marqueur");
 });

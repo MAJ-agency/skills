@@ -9,11 +9,18 @@ const RACINE = new URL("..", import.meta.url).pathname;
 const MOB = "skills/mobile/socle-mobile-expo/references";
 const REFERENCE = `${MOB}/mobile/docs/MOBILE_CI.md`;
 const plat = (t) => t.replace(/\s+/g, " ");
+/** Les paragraphes qui commencent par l'intertitre exact `**Sous CircleCI.**`, fins de ligne LF ou CRLF. */
+const sousCircleci = (t) => t.split(/\r?\n/).filter((l) => l.startsWith("**Sous CircleCI.**")).length;
 const exiger = (chemin, phrases) => {
   const texte = plat(readFileSync(join(RACINE, chemin), "utf8"));
   const absentes = phrases.filter((p) => !texte.includes(plat(p)));
   assert.deepEqual(absentes, [], `${chemin} : passages absents : ${absentes.join(" | ")}`);
 };
+
+test("le compte des intertitres « Sous CircleCI. » : CRLF, dernière ligne sans fin de ligne, variantes proches écartées", () => {
+  assert.equal(sousCircleci("**Sous CircleCI.** a\r\n\r\n**Sous CircleCI.** b"), 2);
+  assert.equal(sousCircleci("**Sous CircleCI** a\n **Sous CircleCI.** b\nx **Sous CircleCI.** c"), 0);
+});
 
 test("mobile en CI : la référence porte les sept points, le ticket gabarit 15 y renvoie, et rien d'un projet n'y entre", () => {
   assert.ok(existsSync(join(RACINE, REFERENCE)), `${REFERENCE} : absent`);
@@ -31,7 +38,8 @@ test("mobile en CI : la référence porte les sept points, le ticket gabarit 15 
     "Le tri passe par le job `perimetre` et la commande `sauter-si`",
     "Un job arrêté vert publie son statut",
   ]);
-  assert.equal((texte.match(/^\*\*Sous CircleCI\.\*\*/gm) ?? []).length, 7, `${REFERENCE} : chaque point dit ce qui vaut sous CircleCI`);
+  assert.equal(sousCircleci(texte), 7, `${REFERENCE} : chaque point dit ce qui vaut sous CircleCI`);
+  assert.doesNotMatch(texte, /\*\*Sous CircleCI\*\*|\*\*Sous CircleCI :\*\*/, `${REFERENCE} : un intertitre « Sous CircleCI » mal formé échapperait au compte`);
   assert.doesNotMatch(texte, /reactivecircus|actions\/upload-artifact|timeout-minutes|if: failure\(\)/, `${REFERENCE} : plus d'extrait d'Actions`);
   exiger(`${MOB}/tickets/15-parcours-sur-appareil.issue.md`, ["MOBILE_CI.md"]);
   exiger(`${MOB}/CONTENU.md`, ["docs/MOBILE_CI.md"]);

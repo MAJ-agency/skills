@@ -64,16 +64,19 @@ const FRAGMENTS_SOCLE_TESTS = 'skills/monorepo/socle-tests/references/circleci';
  * la spec « CI CircleCI ») : chaque fragment de `references/circleci/` juste avant son marqueur `# socle-tests:<lieu>`,
  * qui reste en place ; le `- checkout` de `test-db` devient `checkout: method: full` (la couverture du diff lit
  * l'historique). Sans `apps/api/` (`api: false`), ni le paramètre `cible`, ni le job `mutation`, ni sa place au
- * workflow `push`. Un marqueur absent, ou un `test-db` sans `- checkout`, lève : la pose s'arrête.
+ * workflow `push`. Un marqueur absent (la ligne exacte, sans rien d'autre que son retrait), ou un `test-db` sans
+ * `- checkout`, lève : la pose s'arrête. Une config en CRLF est rendue en CRLF ; un fragment en CRLF ou sans fin de
+ * ligne entre en LF, une fin de ligne et une seule. `lireFragment` (par défaut, le fichier du skill) sert aux bancs.
  */
-export function insererSocleTests(config, { api = true } = {}) {
-  const lire = (f) => readFileSync(join(RACINE, FRAGMENTS_SOCLE_TESTS, f), 'utf8').replace(/\n*$/, '\n');
+export function insererSocleTests(config, { api = true, lireFragment = (f) => readFileSync(join(RACINE, FRAGMENTS_SOCLE_TESTS, f), 'utf8') } = {}) {
+  const lire = (f) => lireFragment(f).replace(/\r\n?/g, '\n').replace(/\n*$/, '\n');
+  const crlf = config.includes('\r\n');
   const avant = (texte, lieu, fragment) => {
     const m = new RegExp(`^ *# socle-tests:${lieu}$`, 'm').exec(texte);
     if (!m) throw new Error(`${CONFIG_CIRCLECI} : marqueur « # socle-tests:${lieu} » absent`);
     return texte.slice(0, m.index) + fragment + texte.slice(m.index);
   };
-  let t = config;
+  let t = config.replace(/\r\n?/g, '\n');
   const debut = t.indexOf('\n  test-db:\n');
   const fin = t.indexOf('# socle-tests:test-db-apres', debut);
   const job = debut < 0 || fin < 0 ? '' : t.slice(debut, fin);
@@ -86,7 +89,7 @@ export function insererSocleTests(config, { api = true } = {}) {
     t = avant(t, 'jobs', `${lire('mutation.yml')}\n`);
     t = avant(t, 'workflow-push', lire('workflow-push.yml'));
   }
-  return t;
+  return crlf ? t.replace(/\n/g, '\r\n') : t;
 }
 
 /**
