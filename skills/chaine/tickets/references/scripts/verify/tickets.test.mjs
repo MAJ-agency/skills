@@ -37,7 +37,7 @@ const PRET = `# SPEC_ALL_SOC-1.06 — Tableau\n\nStatus: ready-for-agent\nType: 
 
 test("l'identifiant se lit dans le nom du fichier", () => {
   assert.equal(identifiant(NOM), 'SPEC_ALL_SOC-1.06');
-  assert.equal(identifiant('SPEC_EST_STR-1-secteurs-drome.01.issue.md'), 'SPEC_EST_STR-1.01');
+  assert.equal(identifiant('SPEC_EST_STR-1-secteurs.01.issue.md'), 'SPEC_EST_STR-1.01');
   assert.equal(identifiant('notes.md'), null);
   assert.ok(estArchive('docs/x/all/issues/archive/SPEC_ALL_SOC-1-socle.01.issue.md'));
 });

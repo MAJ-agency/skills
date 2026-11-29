@@ -42,7 +42,7 @@ Un projet a des **contextes** : des partitions de ses règles et de ses features
 
 Le contexte s'écrit en majuscules dans l'identifiant et en minuscules dans les noms de dossiers (`all/`, `nord/`). La liste des contextes d'un projet est dans son manifeste Anchorpost s'il en a un, sinon dans ce fichier, sous le registre des trigrammes.
 
-Une **règle de socle instanciée** par un contexte (`RULE_NORD_MUT-05` qui instancie `RULE_ALL_MUT-01`) le déclare dans son en-tête (`instanceOf`), et hérite des preuves du socle tant qu'elle n'en a pas en propre.
+Une **règle de socle instanciée** par un contexte (`RULE_NORD_PAY-05` qui instancie `RULE_ALL_PAY-01`) le déclare dans son en-tête (`instanceOf`), et hérite des preuves du socle tant qu'elle n'en a pas en propre.
 
 ### Le trigramme
 
