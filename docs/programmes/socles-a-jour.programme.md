@@ -26,8 +26,8 @@ Les deux en parallèle (P-1).
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 lancé (session_012xRpgbq6U7azcPyQAjR5ua) ; ticket 2 (fiche Anchorpost, A-30) écrit |
-| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 lancé (session_012xRpgc7ZB8xjAPmnnV1N2s), ticket 2 après lui |
+| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #201, `2240dea`, 8.12.0) ; ticket 2 (fiche Anchorpost, A-30) lancé (session_012xRpgZrU25LhwEaAne8QwC) |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 livré (PR #198, 9.0.0), renvoyé sur CodeQL rouge ; ticket 2 après lui |
 
 ## Decisions-so-far
 
@@ -45,9 +45,12 @@ Décisions de l'architecte :
 - A-28 — (2026-11-29) Le ticket CI 1 travaille sans `atalian-offer-generator` : son accès a été refusé à la session par le contrôle des permissions, et l'architecte ne lui transmet pas les fichiers d'atalian (ce serait contourner ce refus). Modèle : la PR `anchorpost#434`, seconde version généralisée du modèle, plus les faits 1 à 3 de la spec ; ce qui n'est pas éprouvé se note dans la PR, section « Non éprouvé ». Raison : A-20 prévoyait la transmission par message, mais pas contre un refus d'accès.
 - A-29 — (2026-11-29) Checks exigés sur `develop` (jobs du workflow `pr`, hors `pr-titre`) et sur `main` (jobs du workflow `push`) seulement, aucun ruleset de checks sur `sujet/*` (A-27 précisée). Raison : un ruleset de checks refuse aussi les pushes directs, et le capitaine pousse sur `sujet/<nom>` sans PR (`sujet.sh` l. 426, 804, 1205) ; choix proposé par la session CI 1.
 - A-30 — (2026-11-29) Le défaut de la fiche `.claude/rules/anchorpost.md` relevé sur Atalian (une pose verbatim échoue au gate `references-agent`) entre dans le chantier 1, ticket 2 : on corrige la fiche, pas le gate. Raison : l'objectif est qu'un projet neuf posé par les skills passe ses contrôles ; le gate n'est jamais assoupli.
+- A-31 — (2026-11-29) Le jeton de lecture garde `Contents: read` en plus de `Pull requests: read` (constat S15 de la revue de ticket de #198). Raison : jeton en lecture seule limité au dépôt, demandé par la règle 7 validée ; rien à retirer avant la première vraie exécution.
 - A-4 à A-12, A-22, A-23 (chantier 1) et A-13 à A-21, A-24 à A-27 (chantier 2) : écrites avec leur raison dans chaque spec, `## Décisions de conception`.
 
 ## Fog
+
+- La PR #182 (`feat(fusionner): relance CircleCI des jobs rouges…`, 8.11.0, hors programme, ouverte, sans label) relance les jobs CircleCI rouges, quand A-15 et le ticket CI 2 renvoient sans relance : à confronter avant de lancer le ticket CI 2.
 
 - La CI du dépôt `skills` (GitHub Actions) a encore tourné le 2026-11-28 (PR #195 : bancs, CodeQL verts) : elle ne bloque pas ce programme ; à surveiller.
 - `test-db` d'atalian est vert en 22 s sur sa PR #8 : a-t-il vraiment tourné ? (relevé CircleCI, non vérifié).
@@ -59,8 +62,9 @@ Décisions de l'architecte :
 | ---- | ------ | ------- | ------ | ------------ | ------ |
 | architecte | — | session_012xRpgY28PcJUfmR4Lg2MKV | opus | — | — |
 | capitaine `skills` | — | session_012xRpgc1dF6PZQaSjQQPG1D | sonnet | — | — |
-| ticket versions 1 | versions 1 | session_012xRpgbq6U7azcPyQAjR5ua | sonnet | — | — |
+| ticket versions 1 (archivée) | versions 1 | session_012xRpgbq6U7azcPyQAjR5ua | sonnet | 355 k | 11,41 |
 | ticket CI 1 | CI 1 | session_012xRpgc7ZB8xjAPmnnV1N2s | opus | — | — |
+| ticket versions 2 | versions 2 | session_012xRpgZrU25LhwEaAne8QwC | sonnet | — | — |
 
 ## Passation
 
@@ -77,3 +81,8 @@ Décisions de l'architecte :
 - 2026-11-29 11 h 56 UTC — Versions suivies : 8.10.6 partout (tickets versions 1 et CI 1). La session CI 1 se voit refuser l'ajout d'`atalian-offer-generator` (`anchorpost` attaché) : A-28.
 - 2026-11-29 12 h 16 UTC — PR #196 fusionnée sur `main` par le capitaine (`06e37a6`), diff fusionné identique au sommet ordonné `0f1a5e6`. Les mises à jour de la carte partent de la branche `docs/socles-a-jour-suivi`.
 - 2026-11-29 12 h 43 UTC — L'architecte Atalian signale le défaut de la fiche Anchorpost (atalian SPEC_ALL_SOC-1.14, PR #12) ; lignes vérifiées à la source ; ticket versions 2 écrit (A-30), relu par un agent neuf (2 bloquants : la forme de l'identifiant, et un banc qui pose `anchorpost/`), corrigé.
+- 2026-11-29 12 h 47 UTC — Session du ticket versions 2 lancée (session_012xRpgZrU25LhwEaAne8QwC, 8.10.6). PR #197 fusionnée (`d926750`).
+- 2026-11-29 13 h 05 UTC — Ticket CI 1 livré : PR #198 (9.0.0), 1681 bancs verts au sommet de code, revue de ticket sans bloquant ; non éprouvé : `circleci config validate` et tout pipeline réel. S15 tranché (A-31). Le capitaine la renvoie : check CodeQL rouge ; la session corrige.
+- 2026-11-29 13 h 52 UTC — #200 (versions 2) renvoyée par le capitaine pour conflit avec `main` (#199, hors programme, 8.11.0) ; la session n'a été prévenue qu'à 14 h 25, au relevé de l'architecte.
+- 2026-11-29 14 h 10 UTC — Ticket versions 1 livré : PR #201 (8.12.0) ; preuve sur un dépôt jouet posé par les skills, Node 26.13.1 et pnpm 12.23.0, `pnpm check` vert, gate de couverture qui mord, 1656 bancs ; limites : `expo install --check` et expo-doctor hors ligne, étapes GitHub sautées. Constats : pnpm 12 ne lit plus `.npmrc` (réglages dans `pnpm-workspace.yaml`), Node 26 sans corepack (`npm install --global pnpm@12`), `pnpm doctor` devenu une commande de pnpm (`pnpm run doctor`). Fusionnée (`2240dea`), arbre identique au sommet ordonné `1ecaa10` ; session archivée.
+- 2026-11-29 14 h 30 UTC — Alerte CodeQL de #198 lue par le produit : `js/command-line-injection`, critique, `pr-titre.mjs` l. 87 (valeurs de l'API GitHub passées en arguments). Corrigée par la session (tête, sommet et base pris dans git et l'environnement CircleCI, contrôlés contre l'API) : CodeQL vert au sommet `ab56e86` ; `main` fusionnée, `cimg/node:26.13.1` épinglée et `installer` par `sudo npm install --global pnpm@12`, vérifiés sous Docker (A-17).
