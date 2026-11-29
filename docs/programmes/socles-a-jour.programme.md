@@ -26,8 +26,8 @@ Les deux en parallèle (P-1).
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #201, `2240dea`, 8.12.0) ; ticket 2 (fiche Anchorpost, A-30) lancé (session_012xRpgZrU25LhwEaAne8QwC) |
-| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 précisé ; ticket 3 (relance ou renvoi du capitaine, A-32) attend le sort de #182 |
+| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #201, `2240dea`, 8.12.0) ; ticket 2 (fiche Anchorpost, A-30) fusionné (PR #200, `3c4a347`, 9.0.1) ; chantier livré |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 lancé (session_012xRpgYKCJtCpJy9opFp5zg) ; ticket 3 (relance ou renvoi du capitaine, A-32) attend le sort de #182 |
 
 ## Decisions-so-far
 
@@ -46,6 +46,7 @@ Décisions de l'architecte :
 - A-29 — (2026-11-29) Checks exigés sur `develop` (jobs du workflow `pr`, hors `pr-titre`) et sur `main` (jobs du workflow `push`) seulement, aucun ruleset de checks sur `sujet/*` (A-27 précisée). Raison : un ruleset de checks refuse aussi les pushes directs, et le capitaine pousse sur `sujet/<nom>` sans PR (`sujet.sh` l. 426, 804, 1205) ; choix proposé par la session CI 1.
 - A-30 — (2026-11-29) Le défaut de la fiche `.claude/rules/anchorpost.md` relevé sur Atalian (une pose verbatim échoue au gate `references-agent`) entre dans le chantier 1, ticket 2 : on corrige la fiche, pas le gate. Raison : l'objectif est qu'un projet neuf posé par les skills passe ses contrôles ; le gate n'est jamais assoupli.
 - A-31 — (2026-11-29) Le jeton de lecture garde `Contents: read` en plus de `Pull requests: read` (constat S15 de la revue de ticket de #198). Raison : jeton en lecture seule limité au dépôt, demandé par la règle 7 validée ; rien à retirer avant la première vraie exécution.
+- A-37 — (2026-11-29) La PR #203 (« le capitaine exige un pipeline CircleCI qui a vu la PR, sinon le déclenche », livrée par une session du programme « circleci » d'Anchorpost et remise à l'architecte) est fermée ; sa branche `fusionner-pipeline-circleci-verifie` est gardée. Raison : le défaut qu'elle traite est tenu sans jeton par #198 (A-14, A-21, A-25) ; le déclenchement d'un pipeline par l'API, avec jeton, relève du ticket CI 3 (A-32), qui pourra reprendre son code et son banc.
 - A-4 à A-12, A-22, A-23 (chantier 1) et A-13 à A-21, A-24 à A-27 (chantier 2) : écrites avec leur raison dans chaque spec, `## Décisions de conception`.
 
 ## Fog
@@ -65,7 +66,8 @@ Décisions de l'architecte :
 | capitaine `skills` | — | session_012xRpgc1dF6PZQaSjQQPG1D | sonnet | — | — |
 | ticket versions 1 (archivée) | versions 1 | session_012xRpgbq6U7azcPyQAjR5ua | sonnet | 355 k | 11,41 |
 | ticket CI 1 (archivée) | CI 1 | session_012xRpgc7ZB8xjAPmnnV1N2s | opus | 533 k | 35,51 |
-| ticket versions 2 | versions 2 | session_012xRpgZrU25LhwEaAne8QwC | sonnet | — | — |
+| ticket versions 2 (archivée) | versions 2 | session_012xRpgZrU25LhwEaAne8QwC | sonnet | 192 k | 2,84 |
+| ticket CI 2 | CI 2 | session_012xRpgYKCJtCpJy9opFp5zg | opus | — | — |
 
 ## Passation
 
@@ -89,3 +91,7 @@ Décisions de l'architecte :
 - 2026-11-29 14 h 30 UTC — Alerte CodeQL de #198 lue par le produit : `js/command-line-injection`, critique, `pr-titre.mjs` l. 87 (valeurs de l'API GitHub passées en arguments). Corrigée par la session (tête, sommet et base pris dans git et l'environnement CircleCI, contrôlés contre l'API) : CodeQL vert au sommet `ab56e86` ; `main` fusionnée, `cimg/node:26.13.1` épinglée et `installer` par `sudo npm install --global pnpm@12`, vérifiés sous Docker (A-17).
 - 2026-11-29 15 h 3x UTC — #198 fusionnée (`fa5319c`, 9.0.0), arbre identique au sommet ordonné `3a48551` ; session CI 1 archivée. #200 réordonnée à `3d8ff7f` (9.0.1). Ticket CI 2 précisé par un sous-agent ; le recoupement avec la PR #182 est tranché (A-32) : le volet capitaine devient le ticket 3 ; A-33 (mutation sans mesure précédente).
 - 2026-11-29 16 h UTC — Ticket CI 2 relu par un agent neuf (2 bloquants : lieu de l'insertion dans les bancs, ancres de l'insertion dans `config.yml`), corrigé (A-34 à A-36) ; prêt, lancé après la fusion de cette PR de documentation.
+- 2026-11-29 16 h 2x UTC — #200 fusionnée (`3c4a347`, 9.0.1), arbre identique au sommet ordonné `3d8ff7f` ; session versions 2 archivée : chantier 1 livré. #202 renvoyée (en retard sur `main`), `main` fusionnée, ordre reposé à `eaf6a20`. Session CI 2 lancée (session_012xRpgYKCJtCpJy9opFp5zg, opus, suit 9.0.0).
+- 2026-11-29 16 h 24 UTC — Alerte d'usage : limite hebdomadaire du compte approchée (`allowed_warning`), levée le 2026-12-04 à 18 h UTC ; dite au produit.
+- 2026-11-29 16 h 25 UTC — Coordination avec l'architecte du programme « circleci » d'Anchorpost (session_012xRpgZ9FYToitQxh1MV2Fe) : ses sessions skills, Atalian et Fedora sur le défaut des brouillons sont arrêtées ; sa PR skills #203 m'est remise et fermée (A-37) ; atalian-offer-generator#15 et fedora#2780 restent en brouillon, à fermer par leurs projets (l'architecte Atalian prévenu).
+- 2026-11-29 16 h 51 UTC — #202 fusionnée (`7fc1a11`), arbre identique au sommet ordonné `eaf6a20`.
