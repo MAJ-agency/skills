@@ -105,6 +105,7 @@ Mise à jour le 2026-11-28 à la fin du programme.
 - 2026-11-28 18 h 55 UTC — PR #188 fusionnée (`a5d6c98`, 8.10.0) ; arbre identique au sommet ordonné `0134c1b`, lu à la source. Session du ticket 3 archivée (aucun réveil ; 16,85 $). Fusion écrite à l'architecte de « gouverner nos boucles ». Programme fini ; #187 sortie du brouillon.
 - 2026-11-29 — P-6 : ticket 5 écrit (`docs/issues/perimetre-fige/issues/5-ordre-mal-forme.issue.md`), à relire par un agent neuf avant son lancement.
 - 2026-11-29 18 h 30 UTC — #205 (ticket 5) fusionnée (`c62602c`), arbre identique au sommet ordonné. Ticket 5 lancé depuis `main` (session_012xRpgZtVpAyrJGx1LsArFB, sonnet), 9.2.0 attendue.
+- 2026-11-29 18 h 52 UTC — Alerte d'usage : le compte approche de sa limite hebdomadaire (`seven_day`, `allowed_warning`), levée le 2026-12-04 à 18 h UTC ; dite au produit. Session du ticket 5 au travail (2,17 $).
 
 ## Source
 
