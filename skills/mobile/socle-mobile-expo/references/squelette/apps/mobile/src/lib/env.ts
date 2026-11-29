@@ -10,7 +10,7 @@ import { z } from "zod";
  * EXPO_PUBLIC_API_URL vers l'adresse LAN du poste (`.env.local`, gitignored).
  */
 const EnvSchema = z.object({
-  EXPO_PUBLIC_API_URL: z.string().url().default("http://localhost:3000"),
+  EXPO_PUBLIC_API_URL: z.url().default("http://localhost:3000"),
 });
 
 const result = EnvSchema.safeParse({
@@ -19,7 +19,7 @@ const result = EnvSchema.safeParse({
 
 if (!result.success) {
   throw new Error(
-    `Configuration invalide — vérifier .env.local et les profils EAS.\n${JSON.stringify(result.error.flatten(), null, 2)}`,
+    `Configuration invalide — vérifier .env.local et les profils EAS.\n${JSON.stringify(z.flattenError(result.error), null, 2)}`,
   );
 }
 
