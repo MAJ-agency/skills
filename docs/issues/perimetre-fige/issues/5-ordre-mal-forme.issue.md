@@ -1,6 +1,6 @@
 # Un ordre de fusion mal formé est renvoyé avec sa vraie cause, hors du plafond (9.1.0 attendue, A-14)
 
-Status: ready-for-agent
+Status: Fait — PR #208
 Type: task
 Modèle: sonnet — des phrases à ajouter dans deux blocs d'un seul fichier de skill, sans script ; le modèle du capitaine que joue le banc (`lireFil`, `decider`) gagne un cas ; les décisions sont prises ci-dessous.
 Blocked by: —
@@ -116,3 +116,4 @@ Le test « verdict de contre-relecture : les deux lignes, le renvoi du capitaine
 
 - 2026-11-29 — Écrit par l'architecte du programme « périmètre figé » (par un sous-agent), d'après la décision du produit `P-6`. Le garde-fou de cinq reprend la forme du plafond (« tu n'y touches plus »), par défaut prudent. À relire par un agent neuf avant son lancement.
 - 2026-11-29 — Relu par un agent neuf ; corrigé (A-20) ; un écart restant se tranche par défaut prudent, se note ici et m'est écrit (A-15).
+- 2026-11-29 — Session du ticket : version 9.2.0 (main était en 9.1.0 à la livraison, la #204 est entrée depuis l'écriture du ticket : 9.0.1 → 9.1.0). Repères `fichier:ligne` relus à la source avant d'écrire ; ils tiennent (l. 59 et l. 95 de `lancement.md`). Aucun autre texte de `skills/` ou `scripts/` ne recopie la procédure. Au passage de la revue, `scripts/chaine/` n'existe pas dans ce dépôt : la revue de ticket est jouée à la main (diff produit par `git diff origin/main`).
