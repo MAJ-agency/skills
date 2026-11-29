@@ -767,6 +767,171 @@ checks_exiges() {
   printf '%s\n' "$exiges"
 }
 
+# ── CircleCI : un pipeline qui a vu la PR ─────────────────────────────────────────────────────────────────────────
+# Organisation CircleCI de type OAuth : seul un push crée un pipeline ; ouvrir une PR ou la sortir du brouillon n'en crée
+# aucun, et le job `perimetre` d'un projet qui n'a pas reposé le socle 9.0.0 arrête tous les jobs en VERT quand il ne
+# voit pas de PR ouverte et prête. Un sommet poussé avant l'ouverture de sa PR garde donc des `ci/circleci: <job>` verts
+# qui n'ont rien vérifié (cas vécu : anchorpost#435). La marque (ticket 3 de « socles CI CircleCI », A-1) : le dernier
+# pipeline du sommet a été créé au moins MARGE_CIRCLECI secondes après le moment R où la PR est devenue ouverte, prête et
+# dirigée vers sa base (le plus tard de `created_at` et des événements ready_for_review, reopened, base_ref_changed) :
+# son `perimetre`, qui démarre après lui, a lu cette PR. Sinon le capitaine déclenche un pipeline sur la branche, et en
+# attend les workflows sur CircleCI (A-2). Jamais un commit vide.
+# Le jeton n'est jamais lu ici : c'est un network secret de l'environnement du projet (hôte circleci.com, en-tête
+# Circle-Token) que le proxy injecte. `CIRCLECI_API` ne change que pour les bancs.
+CIRCLECI_API=${CIRCLECI_API:-https://circleci.com/api/v2}
+MARGE_CIRCLECI=${MARGE_CIRCLECI:-60}
+
+# Une CI exigée CircleCI : un check exigé (un par ligne en argument) nommé `ci/circleci: …`, le statut que publie une
+# organisation OAuth. Sinon, aucun appel à CircleCI : le comportement d'avant.
+ci_circleci() { printf '%s\n' "$1" | awk 'index($0, "ci/circleci: ") == 1 { v = 1 } END { exit !v }'; }
+
+# circleci_api GET|POST <route> [<corps JSON>] : le corps de la réponse sur la sortie standard. 0 : réponse 2xx en JSON ;
+# 7 : 401, 403 ou 404 (aucun jeton injecté pour circleci.com, ou projet que le jeton ne voit pas), ou le proxy qui refuse
+# l'hôte (CONNECT 403) ; 5 : toute autre
+# réponse (curl en échec, 5xx, corps vide ou non JSON), une panne, jamais un état. Motif sur la sortie d'erreur.
+circleci_api() {
+  local methode=$1 route=$2 corps=${3-} sortie code rc=0 erreur
+  local args=(-sS --max-time 60 -X "$methode" -H 'Accept: application/json' -w '\n%{http_code}')
+  [ -z "$corps" ] || args+=(-H 'Content-Type: application/json' --data "$corps")
+  erreur=$(mktemp)
+  sortie=$(curl "${args[@]}" "$CIRCLECI_API/$route" 2>"$erreur" </dev/null) || rc=$?
+  # Le proxy de la session refuse l'hôte (CONNECT 403) : l'environnement n'a ni network secret ni hôte permis pour
+  # circleci.com, un état durable comme un 401, jamais une panne qui mettrait la file en pause sans fin (A-7).
+  if [ "$rc" = 56 ] && grep -q 'CONNECT tunnel failed, response 403' "$erreur"; then
+    printf 'CircleCI refuse (%s %s) : le proxy de la session refuse circleci.com (CONNECT 403) : aucun jeton CircleCI dans l'"'"'environnement\n' "$methode" "$route" >&2
+    rm -f "$erreur"
+    return 7
+  fi
+  if [ "$rc" != 0 ]; then
+    printf 'CircleCI illisible (%s %s) : curl en échec (code %s) : %s\n' "$methode" "$route" "$rc" "$(grep . "$erreur" | tail -n 1 | masquer_url)" >&2
+    rm -f "$erreur"
+    return 5
+  fi
+  rm -f "$erreur"
+  code=${sortie##*$'\n'}
+  sortie=${sortie%$'\n'*}
+  case $code in
+    401 | 403 | 404)
+      printf 'CircleCI refuse (%s %s) : HTTP %s : aucun jeton CircleCI injecté pour circleci.com, ou projet hors de sa portée\n' "$methode" "$route" "$code" >&2
+      return 7 ;;
+    2??) ;;
+    *)
+      printf 'CircleCI illisible (%s %s) : HTTP %s\n' "$methode" "$route" "${code:-?}" >&2
+      return 5 ;;
+  esac
+  if [ -z "${sortie//[[:space:]]/}" ] || ! jq -e 'type == "object"' >/dev/null 2>&1 <<<"$sortie"; then
+    printf 'CircleCI illisible (%s %s) : réponse qui n'"'"'est pas un objet JSON\n' "$methode" "$route" >&2
+    return 5
+  fi
+  printf '%s\n' "$sortie"
+}
+
+# Date ISO 8601 (GitHub `…Z`, CircleCI `….123Z`) en secondes depuis l'époque, dans jq.
+# Le motif du renvoi quand CircleCI refuse (sortie 4 de passer.sh, 3 de `sujet.sh fusionner`) : la session pousse.
+MOTIF_SANS_JETON_CIRCLECI="CircleCI refuse au capitaine de lire ou de déclencher un pipeline (aucun jeton CircleCI dans l'environnement du projet ?) et rien ne prouve que le dernier pipeline du sommet a vérifié la PR : pousser un commit réel sur la branche, PR ouverte et prête (jamais un commit vide)"
+
+JQ_EPOCH='def epoch: sub("\\.[0-9]+"; "") | fromdateiso8601;'
+
+# pipeline_circleci <pr> <sommet> : un pipeline CircleCI du sommet qui a vu la PR, attendu jusqu'au bout. Retours (ceux
+# d'`attendre_ci`) : 0 ses workflows verts ; 1 rouge, une ligne « ␣␣ci/circleci: <job> : ÉTAT » par job en échec sur la
+# sortie standard ; 2 aucun workflow au bout de 5 min (configuration en erreur, branche filtrée) ; 3 encore en cours
+# après 60 min ; 5 GitHub ou CircleCI illisible ; 7 CircleCI refuse (401, 403, 404 : la PR se renvoie, consigne de
+# pousser) ; 8 le pipeline déclenché porte un autre sommet (la PR a reçu un push). Le récit sur la sortie d'erreur.
+pipeline_circleci() {
+  local n=$1 sommet=$2 pr slug branche evenements r route liste p cree id rev wf etats echecs i rc wid nom etat
+  pr=$(pr_json "$n") || return 5
+  slug=$(jq -r '.base.repo.full_name // ""' <<<"$pr")
+  branche=$(jq -r '.head.ref // ""' <<<"$pr")
+  if ! [[ "$slug" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || [ -z "$branche" ]; then
+    echo "GitHub illisible ($DEPOT/pulls/$n) : dépôt de la base ou branche de tête absents" >&2
+    return 5
+  fi
+  evenements=$(lire_github "$DEPOT/issues/$n/events?per_page=100" --paginate) || return 5
+  r=$(jq -rs --argjson pr "$pr" "$JQ_EPOCH"'
+    if all(.[]; type == "array") then
+      [$pr.created_at, (add // [] | .[] | select(.event == "ready_for_review" or .event == "reopened" or .event == "base_ref_changed") | .created_at)]
+      | map(select(type == "string") | epoch) | max // error("aucune date")
+    else error("pages") end' <<<"$evenements" 2>/dev/null) || r=''
+  [[ "$r" =~ ^[0-9]+$ ]] || { echo "GitHub illisible ($DEPOT/issues/$n/events) : date d'ouverture de la PR introuvable" >&2; return 5; }
+  route="project/gh/$slug/pipeline?branch=$(jq -rn --arg b "$branche" '$b | @uri')"
+  # Aucun pipeline du sommet : relu 2 minutes (un push qui vient de partir, un webhook en route), puis déclenché (A-3).
+  p=''
+  for i in $(seq 1 9); do
+    rc=0
+    liste=$(circleci_api GET "$route") || rc=$?
+    [ "$rc" = 0 ] || return "$rc"
+    p=$(jq -c --arg s "$sommet" '[.items[]? | select(.vcs.revision == $s)] | max_by(.number) // empty' <<<"$liste" 2>/dev/null) ||
+      { echo "CircleCI illisible (GET $route) : liste de pipelines d'une forme inattendue" >&2; return 5; }
+    [ -z "$p" ] || break
+    [ "$i" = 9 ] || sleep 15
+  done
+  id=''
+  if [ -n "$p" ]; then
+    cree=$(jq -r "$JQ_EPOCH"' .created_at | epoch' <<<"$p" 2>/dev/null) || cree=''
+    [[ "$cree" =~ ^[0-9]+$ ]] || { echo "CircleCI illisible (GET $route) : pipeline sans date de création" >&2; return 5; }
+    if [ "$cree" -ge $((r + MARGE_CIRCLECI)) ]; then
+      id=$(jq -r '.id // ""' <<<"$p")
+      echo "#$n : pipeline CircleCI $(jq -r .number <<<"$p") du sommet ${sommet:0:7} créé après que la PR est devenue prête : il l'a vérifiée" >&2
+    else
+      echo "#$n : le dernier pipeline CircleCI du sommet ${sommet:0:7} ($(jq -r .number <<<"$p")) est antérieur à l'ouverture de la PR ou à sa sortie du brouillon : rien ne prouve qu'il l'a vérifiée, pipeline déclenché sur $branche" >&2
+    fi
+  else
+    echo "#$n : aucun pipeline CircleCI du sommet ${sommet:0:7} : pipeline déclenché sur $branche" >&2
+  fi
+  if [ -z "$id" ]; then
+    rc=0
+    p=$(circleci_api POST "project/gh/$slug/pipeline" "$(jq -cn --arg b "$branche" '{branch: $b}')") || rc=$?
+    [ "$rc" = 0 ] || return "$rc"
+    id=$(jq -r '.id // ""' <<<"$p")
+    [ -n "$id" ] || { echo "CircleCI illisible (POST project/gh/$slug/pipeline) : pipeline déclenché sans id" >&2; return 5; }
+    # Le sommet du pipeline déclenché : la tête de la branche quand CircleCI l'a lue (A-4).
+    rev=''
+    for i in $(seq 1 12); do
+      rc=0
+      p=$(circleci_api GET "pipeline/$id") || rc=$?
+      [ "$rc" = 0 ] || return "$rc"
+      rev=$(jq -r '.vcs.revision // ""' <<<"$p")
+      [ -z "$rev" ] || break
+      sleep 5
+    done
+    [ -n "$rev" ] || { echo "CircleCI illisible (GET pipeline/$id) : pipeline déclenché sans sommet après 1 min" >&2; return 5; }
+    [ "$rev" = "$sommet" ] || { echo "#$n : le pipeline CircleCI déclenché porte ${rev:0:7}, pas ${sommet:0:7} : la PR a reçu un push" >&2; return 8; }
+    echo "#$n : pipeline CircleCI $(jq -r '.number // "?"' <<<"$p") déclenché sur ${sommet:0:7}, attendu" >&2
+  fi
+  # Ses workflows, attendus sur CircleCI (A-2) : 5 min pour en voir un, 60 min pour les voir tous finis.
+  for i in $(seq 1 120); do
+    rc=0
+    wf=$(circleci_api GET "pipeline/$id/workflow") || rc=$?
+    [ "$rc" = 0 ] || return "$rc"
+    etats=$(jq -r 'if (.items | type) == "array" then .items[] | "\(.id)\t\(.name)\t\(.status)" else error("items") end' <<<"$wf" 2>/dev/null) ||
+      { echo "CircleCI illisible (GET pipeline/$id/workflow) : forme inattendue" >&2; return 5; }
+    if [ -z "$etats" ]; then
+      [ "$i" -lt 10 ] || { echo "#$n : aucun workflow CircleCI dans le pipeline $id après 5 min" >&2; return 2; }
+    elif ! printf '%s\n' "$etats" | awk -F '\t' '$3 !~ /^(success|failed|error|canceled|unauthorized|not_run)$/ { v = 1 } END { exit v + 0 }'; then
+      : # encore en cours (running, failing, on_hold…)
+    else
+      echecs=''
+      while IFS=$'\t' read -r wid nom etat; do
+        case $etat in
+          success | not_run) ;;
+          *)
+            rc=0
+            liste=$(circleci_api GET "workflow/$wid/job") || rc=$?
+            [ "$rc" = 0 ] || return "$rc"
+            liste=$(jq -r '.items[]? | select(.status as $s | ["failed", "error", "infrastructure_fail", "timedout", "canceled", "unauthorized"] | index($s)) | "  ci/circleci: \(.name) : \(.status | ascii_upcase)"' <<<"$liste" 2>/dev/null) || liste=''
+            echecs="$echecs${liste:-  ci/circleci: workflow $nom : $(tr '[:lower:]' '[:upper:]' <<<"$etat")}"$'\n' ;;
+        esac
+      done <<<"$etats"
+      if [ -n "$echecs" ]; then printf '%s' "$echecs"; return 1; fi
+      printf '%s\n' "$etats" | awk -F '\t' '$3 == "success" { v = 1 } END { exit !v }' ||
+        { echo "#$n : aucun workflow CircleCI n'a tourné dans le pipeline $id" >&2; return 2; }
+      return 0
+    fi
+    sleep 30
+  done
+  return 3
+}
+
 # Attend la CI exigée de `<sommet>`, la tête de la PR `<pr>` : le sommet sur la PR (5 min au plus), un check exigé
 # apparu (5 min), puis le verdict de tous (60 min). Liste des exigés lue dans la protection de develop : les checks du
 # sommet ne montrent que ceux déjà créés, et un check de synthèse (qui attend toute une matrice) n'apparaît qu'en fin
@@ -774,8 +939,11 @@ checks_exiges() {
 # ligne « ␣␣nom : ÉTAT » par check ; 2 aucun check exigé apparu au bout de 5 min (CI non déclenchée) ; 3 encore en
 # attente après 60 min ; 5 GitHub illisible pendant l'attente (lire_github, motif sur la sortie d'erreur) : jamais lu
 # comme « encore en attente » ni comme « aucun check ». 6 réglage du dépôt (checks_exiges : une règle de checks exigés vide).
+# CI exigée CircleCI (`ci_circleci`) : d'abord un pipeline du sommet qui a vu la PR (`pipeline_circleci`), déclenché par
+# le capitaine au besoin ; ses retours passent tels quels, dont 7 (CircleCI refuse : renvoi, consigne de pousser) et 8 (le
+# pipeline déclenché porte un autre sommet : la PR a reçu un push).
 attendre_ci() {
-  local n=$1 sommet=$2 requis etats rouges attente nom c vu s
+  local n=$1 sommet=$2 requis etats rouges attente nom c vu s rc
   for _ in $(seq 1 60); do
     s=$(pr_sommet "$n") || return 5
     [ "$s" = "$sommet" ] && break
@@ -783,6 +951,14 @@ attendre_ci() {
   done
   requis=$(checks_exiges) || return $? # 5 illisible, 6 réglage du dépôt
   requis=$(jq -r '.[]' <<<"$requis")
+  if ci_circleci "$requis"; then
+    rc=0
+    rouges=$(pipeline_circleci "$n" "$sommet") || rc=$?
+    if [ "$rc" != 0 ]; then
+      [ "$rc" != 1 ] || printf '%s' "$rouges"
+      return "$rc"
+    fi
+  fi
   vu=0
   for _ in $(seq 1 30); do
     etats=$(checks_commit "$sommet") || return 5

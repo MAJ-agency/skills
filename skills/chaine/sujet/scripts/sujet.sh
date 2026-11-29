@@ -147,7 +147,9 @@
 # sommet que le capitaine n'a pas poussé, ou le sujet a bougé trois fois pendant la CI (reprise au tour suivant, aucun
 # renvoi : la PR reste dans la file tant que sa CI ne finit pas), ou GitHub illisible (lire_github de github.sh : réponse
 # vide, non JSON, corps d'erreur ou code non nul, à la lecture de la PR, des checks exigés ou des checks du sommet) :
-# jamais lu comme un état · 8 `fusionner` : sous-PR mise à jour avec son sujet et
+# jamais lu comme un état ; ou un pipeline CircleCI déclenché par le capitaine qui porte un autre sommet · 3 `fusionner`
+# aussi : CI CircleCI dont le dernier pipeline n'a pas vu la PR, et CircleCI qui refuse au capitaine de lire ou de
+# déclencher (401, 403, 404 ; `pipeline_circleci` de github.sh) : renvoi, consigne de pousser · 8 `fusionner` : sous-PR mise à jour avec son sujet et
 # poussée, CI pas finie : aucun squash, repasse au tour suivant · 12 `fusionner` : arbre du squash ≠ arbre testé :
 # commentaire marqué sur la PR, `à-fusionner` retiré, la boucle s'arrête · 11 `fusionner` d'une sous-PR : contrôle
 # d'ascendance illisible, côté capitaine, aucun renvoi · 11 `fusionner` d'une PR de mise à jour : échec côté capitaine (git sans
@@ -1169,6 +1171,8 @@ fusionner() {
       1) sortir 3 "checks rouges sur #$n :$(awk -F ' : ' '{ sub(/^ +/, "", $1); printf " %s ;", $1 }' <<<"$rouges")" ;;
       5) sortir 5 "#$n : GitHub illisible pendant l'attente de la CI (cause ci-dessus) : reprise au tour suivant, aucun renvoi" ;;
       6) sortir 11 "#$n : réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop, aucun renvoi" ;;
+      7) sortir 3 "$MOTIF_SANS_JETON_CIRCLECI" ;;
+      8) sortir 5 "la sous-PR #$n a reçu un push pendant le déclenchement du pipeline CircleCI : reprise au tour suivant, aucun renvoi" ;;
       *)
         [ "$pousse" = 0 ] ||
           sortir 8 "#$n : mise à jour avec $base poussée, CI pas finie : repasse au tour suivant (aucun renvoi)"

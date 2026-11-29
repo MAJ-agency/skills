@@ -2,6 +2,20 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.1.0 — 2026-11-29
+
+### Ce qui change
+
+- **Le capitaine ne fusionne plus sur un pipeline CircleCI qui n'a pas vu la PR** (ticket 3 de « socles CI CircleCI », cas vécu `anchorpost#435`) : sous une CI exigée CircleCI (un check exigé `ci/circleci: …`), `attendre_ci` (`fusionner/scripts/github.sh`, donc `passer.sh` et `sujet.sh fusionner`) exige que le dernier pipeline du sommet ait été créé au moins 60 s après que la PR est devenue ouverte, prête et dirigée vers sa base ; sinon il déclenche un pipeline sur la branche par l'API CircleCI v2, l'attend sur CircleCI, et juge par son verdict. Un `perimetre` de projet qui s'arrêtait vert sans PR ne fait plus entrer un sommet non vérifié. Jamais un commit vide.
+- **Le jeton CircleCI** est un network secret de l'environnement cloud du projet (hôte `circleci.com`, en-tête `Circle-Token`), injecté par le proxy : aucun script ne le lit. CircleCI qui répond 401, 403 ou 404 : la PR est renvoyée à sa session avec la consigne de pousser (`passer.sh` sortie 4, `sujet.sh fusionner` sortie 3). CircleCI en panne : sortie 5, pause.
+- Une CI qui n'est pas CircleCI : rien ne change, aucun appel.
+- `admin.md` du socle de la chaîne gagne l'étape du jeton dans sa case **CI CircleCI** ; le skill `fusionner` gagne la section « La CI CircleCI a vu la PR » ; banc `fusionner/scripts/circleci-pipeline.test.mjs`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/` (étape 0 de `fusionner`, avec `sujet.sh`) et le banc `circleci-pipeline.test.mjs`.
+- L'admin crée un jeton CircleCI personnel qui peut déclencher les pipelines du projet, et l'ajoute en network secret de l'environnement cloud du capitaine (hôte `circleci.com`, en-tête `Circle-Token`) : la case **CI CircleCI** de `docs/agents/chaine-admin.md`, étape 6, à reprendre du gabarit.
+
 ## 9.0.0 — 2026-11-29
 
 Majeure : le socle de la chaîne ne pose plus la même CI (`A-19` de la spec « CI CircleCI posée par le socle de la chaîne »).

@@ -18,7 +18,9 @@
 #      gates avant de pousser (une règle qui cite un test disparu de develop → sortie 3).
 #   4. Pousse en avance rapide, sous les hooks du projet (jamais --no-verify) : le pre-push
 #      joue `pnpm check` ; la CI exigée le rejoue et la fusion l'attend.
-#   5. Attend les checks exigés du nouveau sommet (aucun check au bout de 5 min → sortie 3 ; `attendre_ci`).
+#   5. Attend les checks exigés du nouveau sommet (aucun check au bout de 5 min → sortie 3 ; `attendre_ci`). CI exigée
+#      CircleCI : le dernier pipeline du sommet doit avoir été créé après que la PR est devenue prête, sinon le capitaine
+#      en déclenche un et l'attend (`pipeline_circleci`, github.sh) ; CircleCI qui refuse (401, 403, 404) → sortie 4.
 #   5 bis. Contrôle d'ascendance, juste avant la fusion : `git fetch` de develop, puis `ascendance` (github.sh).
 #      `à-jour` : squash du sommet testé. `retard` ou `conflit-index` (develop a bougé pendant la CI, documentation
 #      comprise) : nouveau tour (étapes 2 à 5), deux reprises au plus, puis sortie 5. `conflit` : sortie 2 (renvoi).
@@ -61,6 +63,9 @@
 #      l'éligibilité ou juste avant la fusion, une PR empilée, un chemin sensible hors de la ligne `Sensibles:` de son
 #      ticket ou une PR sans ticket qui en touche un) : la dernière ligne dit pourquoi ; boucle.sh renvoie
 #      la PR (refus.sh) avec ce motif, jamais de saut silencieux
+#   4  CI CircleCI dont le dernier pipeline n'a pas vu la PR, et CircleCI qui refuse au capitaine de déclencher ou de
+#      lire (401, 403, 404 : aucun jeton dans l'environnement) : renvoi avec la consigne de pousser un commit réel,
+#      jamais un commit vide ; l'admin ajoute le jeton à l'environnement (admin.md du socle)
 #   7  pas éligible, rien à corriger côté auteur (non ouverte, brouillon, sans `à-fusionner`,
 #      déjà `fusion-bloquée`, PR de fourche, empilée sur une parente pas encore fusionnée) : la boucle la saute sans renvoi et la
 #      reprend au tour suivant ; ou en passage chez un autre capitaine (son commentaire marqué `<!-- capitaine:passage <id> <epoch> -->`,
@@ -405,6 +410,8 @@ while :; do
     2) sortir 3 "aucun check sur le sommet après 5 min : CI non déclenchée (un push de la session propriétaire la lancera)" ;;
     5) sortir 5 "GitHub illisible pendant l'attente de la CI : pause, puis reprise" ;;
     6) sortir 3 "réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop ; la PR n'entre pas tant qu'un admin ne l'a pas faite" ;;
+    7) sortir 4 "$MOTIF_SANS_JETON_CIRCLECI" ;;
+    8) sortir 5 "la PR a reçu un push pendant le déclenchement du pipeline CircleCI, relancer" ;;
     *) sortir 3 "checks exigés toujours en attente après 60 min" ;;
   esac
   sommet_lu=$(pr_sommet "$N") || sortir 5 "GitHub illisible à la relecture du sommet de la PR (cause ci-dessus) : pause, puis reprise"
