@@ -70,6 +70,8 @@ test("le relais preuves dit qu'il sort en 2 quand la CLI est un paquet de l'espa
 // develop seule, que `socle-tests` insère dans la config du socle de la chaîne à ses marqueurs. Sans jeton CircleCI, la
 // mesure précédente n'est pas relue : la synthèse joue `--precedente` sur un fichier absent.
 const CIRCLECI_TESTS = "skills/monorepo/socle-tests/references/circleci";
+/** Une clé `command:` écrite en flux, entre accolades sur une ligne : la lecture ligne à ligne ne la verrait pas. */
+const COMMANDE_EN_FLUX = /\{[^}\r\n]*\bcommand:/;
 /** Chaque ligne d'une commande (`command:`, la sienne et celles de son bloc `command: |`, plus indentées que la clé). */
 const commandes = (texte) => {
   const out = [];
@@ -103,7 +105,7 @@ test("le job mutation (CircleCI) : regles à chaque push de develop, noyau à la
   assert.ok(lignesCommandes.some((l) => l.includes("mutation-regles-synthese.mjs")), `${MUTATION} : les commandes sont lues`);
   assert.deepEqual(lignesCommandes.filter((l) => l.includes("<<")), [], `${MUTATION} : un paramètre interpolé dans une commande (A-35)`);
   // Une commande en flux (`{ command: … }`) échapperait à la lecture ligne à ligne : aucune n'est permise.
-  assert.doesNotMatch(texte, /\{[^}\n]*\bcommand:/, `${MUTATION} : une commande en flux`);
+  assert.doesNotMatch(texte, COMMANDE_EN_FLUX, `${MUTATION} : une commande en flux`);
   assert.ok(texte.indexOf("name: Mutation des règles qui ont des preuves") < texte.indexOf("name: Synthèse par règle"), "la synthèse lit le rapport de la mutation");
   assert.ok(texte.indexOf("name: Synthèse par règle") < texte.indexOf("- store_artifacts:"), "la mesure se publie après que la synthèse l'a écrite");
   exiger(`${CIRCLECI_TESTS}/parametres.yml`, ["parameters: cible: type: enum enum: [regles, noyau] default: regles"]);
@@ -123,6 +125,11 @@ test("la lecture des commandes : un bloc en CRLF, une commande sur sa ligne, la 
   const piege = "      - run:\r\n          command: |\r\n            echo << a >>\r\n            fin\r\n          name: x << b >>\r\n      - command: y << c >>\r\n";
   assert.deepEqual(commandes(piege).map((l) => l.trim()), ["command: |", "echo << a >>", "fin", "- command: y << c >>"]);
   assert.deepEqual(commandes("command: z"), ["command: z"], "dernière ligne sans fin de ligne");
+  assert.deepEqual(commandes("subcommand: a\ncommands: b\n-command: c\n  name: command: d\n"), [], "les clés voisines ne sont pas des commandes");
+  assert.match("      - run: { name: x, command: y << c >> }\r\n", COMMANDE_EN_FLUX, "commande en flux, CRLF");
+  assert.match("{command: y}", COMMANDE_EN_FLUX, "dernière ligne sans fin de ligne");
+  for (const voisin of ["{ commands: y }", "{ subcommand: y }", "{ name: x }\ncommand: y", "{ name: x }\r\ncommand: y"])
+    assert.doesNotMatch(voisin, COMMANDE_EN_FLUX, voisin);
 });
 
 test("la config du socle de la chaîne, où socle-tests insère ses étapes, passe circleci-durcie ; mutation au workflow push seul, sur develop ; sans apps/api, ni cible ni mutation", async () => {
@@ -152,9 +159,8 @@ test("la config du socle de la chaîne, où socle-tests insère ses étapes, pas
   assert.doesNotMatch(sansApi, /^parameters:|^ {2}mutation:|- mutation:/m, "sans apps/api : ni cible ni mutation");
   assert.match(sansApi, /name: Couverture du diff \(PR\)/);
   assert.throws(() => insererSocleTests(gabarit.replace("# socle-tests:jobs", "")), /marqueur « # socle-tests:jobs » absent/);
-  // Entrées piégées : un marqueur voisin ou suivi d'une espace n'est pas le marqueur ; une config en CRLF le garde et
-  // reste en CRLF ; un marqueur en dernière ligne sans fin de ligne est trouvé ; un fragment en CRLF ou sans fin de
-  // ligne entre en LF, une fin de ligne et une seule.
+  // Une config de projet peut avoir été réécrite par un éditeur (CRLF, dernière fin de ligne retirée, espace ajoutée) :
+  // l'insertion ne doit ni prendre un marqueur pour un autre, ni coller un fragment au marqueur suivant.
   assert.throws(() => insererSocleTests(gabarit.replace("# socle-tests:jobs\n", "# socle-tests:jobs-x\n")), /marqueur « # socle-tests:jobs » absent/);
   assert.throws(() => insererSocleTests(gabarit.replace("# socle-tests:jobs\n", "# socle-tests:jobs \n")), /marqueur « # socle-tests:jobs » absent/);
   const crlf = insererSocleTests(gabarit.replace(/\n/g, "\r\n"));

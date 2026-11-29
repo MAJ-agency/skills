@@ -9,7 +9,8 @@ const RACINE = new URL("..", import.meta.url).pathname;
 const MOB = "skills/mobile/socle-mobile-expo/references";
 const REFERENCE = `${MOB}/mobile/docs/MOBILE_CI.md`;
 const plat = (t) => t.replace(/\s+/g, " ");
-/** Les paragraphes qui commencent par l'intertitre exact `**Sous CircleCI.**`, fins de ligne LF ou CRLF. */
+/** Le compte exige l'intertitre exact, en tête de ligne : un intertitre mal formé n'est pas compté, et `MAL_FORME` le refuse. */
+const MAL_FORME = /\*\*Sous CircleCI\*\*|\*\*Sous CircleCI :\*\*/;
 const sousCircleci = (t) => t.split(/\r?\n/).filter((l) => l.startsWith("**Sous CircleCI.**")).length;
 const exiger = (chemin, phrases) => {
   const texte = plat(readFileSync(join(RACINE, chemin), "utf8"));
@@ -20,6 +21,10 @@ const exiger = (chemin, phrases) => {
 test("le compte des intertitres « Sous CircleCI. » : CRLF, dernière ligne sans fin de ligne, variantes proches écartées", () => {
   assert.equal(sousCircleci("**Sous CircleCI.** a\r\n\r\n**Sous CircleCI.** b"), 2);
   assert.equal(sousCircleci("**Sous CircleCI** a\n **Sous CircleCI.** b\nx **Sous CircleCI.** c"), 0);
+  assert.match("x **Sous CircleCI** y", MAL_FORME);
+  assert.match("**Sous CircleCI :**\r\n", MAL_FORME, "CRLF");
+  assert.match("fin **Sous CircleCI**", MAL_FORME, "dernière ligne sans fin de ligne");
+  assert.doesNotMatch("**Sous CircleCI.** a\r\n", MAL_FORME, "l'intertitre exact n'est pas mal formé");
 });
 
 test("mobile en CI : la référence porte les sept points, le ticket gabarit 15 y renvoie, et rien d'un projet n'y entre", () => {
@@ -39,7 +44,7 @@ test("mobile en CI : la référence porte les sept points, le ticket gabarit 15 
     "Un job arrêté vert publie son statut",
   ]);
   assert.equal(sousCircleci(texte), 7, `${REFERENCE} : chaque point dit ce qui vaut sous CircleCI`);
-  assert.doesNotMatch(texte, /\*\*Sous CircleCI\*\*|\*\*Sous CircleCI :\*\*/, `${REFERENCE} : un intertitre « Sous CircleCI » mal formé échapperait au compte`);
+  assert.doesNotMatch(texte, MAL_FORME, `${REFERENCE} : un intertitre « Sous CircleCI » mal formé échapperait au compte`);
   assert.doesNotMatch(texte, /reactivecircus|actions\/upload-artifact|timeout-minutes|if: failure\(\)/, `${REFERENCE} : plus d'extrait d'Actions`);
   exiger(`${MOB}/tickets/15-parcours-sur-appareil.issue.md`, ["MOBILE_CI.md"]);
   exiger(`${MOB}/CONTENU.md`, ["docs/MOBILE_CI.md"]);
