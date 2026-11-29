@@ -48,19 +48,18 @@ Use TypeScript path aliases. **NEVER** use deep relative imports (`../../../...`
 >
 > ```jsonc
 > "compilerOptions": {
->   "baseUrl": "./",
 >   "paths": {
->     "@domain/*": ["src/domain/*"],
->     "@application/*": ["src/application/*"],
->     "@infrastructure/*": ["src/infrastructure/*"],
->     "@shared/*": ["src/domain/shared/*"],
->     "@test/*": ["src/utils/tests/*"],
->     "@db/*": ["src/db/*"]
+>     "@domain/*": ["./src/domain/*"],
+>     "@application/*": ["./src/application/*"],
+>     "@infrastructure/*": ["./src/infrastructure/*"],
+>     "@shared/*": ["./src/domain/shared/*"],
+>     "@test/*": ["./src/utils/tests/*"],
+>     "@db/*": ["./src/db/*"]
 >   }
 > }
 > ```
 >
-> Vitest must mirror these via `resolve.alias` (or `vite-tsconfig-paths`).
+> No `baseUrl` (deprecated in TypeScript 6): each `paths` target starts with `./`. Vitest must mirror these via `resolve.alias` (or `vite-tsconfig-paths`).
 
 ---
 

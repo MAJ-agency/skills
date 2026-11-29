@@ -34,4 +34,4 @@ Plage `13`–`15` : `13` session mobile (bloqué par `5`), `14` distribution EAS
 
 ## Fragments — `fragments/`
 
-Ce que le client ajoute aux fichiers génériques de la racine, dont un commentaire dans `.npmrc` sur la parade `node-linker=hoisted`, à n'activer que si le bundle échoue.
+Ce que le client ajoute aux fichiers génériques de la racine, dont un commentaire dans `pnpm-workspace.yaml` sur la parade `nodeLinker: hoisted`, à n'activer que si le bundle échoue.

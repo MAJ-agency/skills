@@ -47,7 +47,7 @@ Puis **composer les fichiers de la racine** — chaque fragment s'insère **imm�
 | `references/fragments/readme-regles-transverses.md` | `README.md`       | `<!-- socle:regles-transverses -->`  |
 | `references/fragments/env.example.txt`              | `.env.example`    | **en fin de fichier**                |
 | `references/fragments/prettierignore.txt`           | `.prettierignore` | **en fin de fichier**                |
-| `references/fragments/npmrc.txt`                    | `.npmrc`          | **en fin de fichier** (commentaire : la parade `node-linker=hoisted`, à n'activer que si le bundle échoue) |
+| `references/fragments/pnpm-workspace.txt`           | `pnpm-workspace.yaml` | **en fin de fichier** (commentaire : la parade `nodeLinker: hoisted`, à n'activer que si le bundle échoue ; pnpm 12 ne lit plus ce réglage dans `.npmrc`) |
 
 Substituer les placeholders dans tout ce qui vient d'être copié.
 
@@ -69,7 +69,7 @@ pnpm --filter @<scope>/<projet>-mobile run doctor          # expo-doctor : versi
 
 `run doctor` et non `doctor` : `pnpm doctor` est une commande de pnpm 12, qui masque le script du paquet. `expo-doctor` signale **un** contrôle en échec, attendu : « Modifying the metro.config.js is dangerous ». C'est le prix d'un monorepo pnpm (`watchFolders`, liens symboliques) ; tout autre contrôle en échec est un vrai problème.
 
-Le bundle est la preuve sans appareil : `expo export --platform android` traverse Metro (résolution du monorepo pnpm), NativeWind et Babel. S'il échoue sur la résolution d'un module natif, activer `node-linker=hoisted` dans le `.npmrc` racine (le commentaire ajouté le dit), refaire `pnpm install`, relancer.
+Le bundle est la preuve sans appareil : `expo export --platform android` traverse Metro (résolution du monorepo pnpm), NativeWind et Babel. S'il échoue sur la résolution d'un module natif, activer `nodeLinker: hoisted` dans le `pnpm-workspace.yaml` racine (le commentaire ajouté le dit), refaire `pnpm install`, relancer.
 
 Puis, **avec l'API lancée**, `pnpm --filter @<scope>/<projet>-mobile dev` et ouvrir dans Expo Go ou un simulateur : l'écran affiche « `<projet>-api — ok` ». Sur un téléphone physique, `EXPO_PUBLIC_API_URL` doit pointer vers l'adresse LAN du poste. **Si aucun appareil ni simulateur n'est disponible, le dire** : le bundle prouve la construction, pas le rendu.
 
