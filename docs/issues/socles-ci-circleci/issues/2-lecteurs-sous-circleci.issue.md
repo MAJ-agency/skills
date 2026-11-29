@@ -1,6 +1,6 @@
 # Les skills qui lisent la CI la lisent sous CircleCI : avancement, tests, mobile
 
-Status: en cours — feat/socles-ci-circleci-2
+Status: Fait — PR #204
 Type: task
 Modèle: opus — adapter des lecteurs bash et node à des statuts de commit, porter un workflow Actions en job CircleCI, bancs à l'appui.
 Blocked by: —
