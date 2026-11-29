@@ -4,7 +4,7 @@ Une PR de documentation déclare son périmètre à l'ouverture et le garde jusq
 
 ## Fiche
 
-Phase: fini — tickets 1 à 3 fusionnés (#172 8.6.0, #173 8.8.0, #188 8.10.0) ; ticket 4 retiré (P-5) ; preuve réelle au `## Fog`
+Phase: suivi — ticket 5 (ordre mal formé, P-6)
 Responsable: Guillaume Jauffret
 Architecte: session_012xRpgZFExW5jmAkFg9zCdF (session de suite, ouverte par le produit le 2026-11-27, mode « Auto », dépôts `skills`, `anchorpost`, `fedora` ; `essai-relecture-8` à ajouter pour le ticket 4) ; précédente : session_01BxuG31gJXv41A7jRRFEAWi
 Objectif: une règle du régime 8, écrite dans les skills et vérifiée par des bancs et par un essai réel — périmètre déclaré, corrections limitées aux constats du verdict, fait nouveau renvoyé en suite, décision de plafond écrite par l'architecte.
@@ -35,6 +35,8 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 - A-19 — (2026-11-28) Les tickets 2 et 3 montent la version mineure, non la majeure. Raison : comme pour 8.4.0 à 8.7.0, un projet qui ne repose pas ses scripts ne voit rien changer, et un projet qui les repose le fait par une PR qu'il relit.
 - P-4 — (2026-11-28) PR #175 au plafond de trois renvois sans défaut de contenu : fermée, et le même travail rouvert dans une PR neuve sur la même branche, remise à jour avec `main`. Réponse du produit à la recommandation : « oui ok ».
 - P-5 — (2026-11-28) Le ticket 4 (essai réel sur `essai-relecture-8`) est retiré, `wontfix`. Raison : il demanderait une configuration CircleCI du dépôt d'essai, et les bancs des tickets 2 et 3 tiennent la mécanique ; la preuve se prend sur la première PR de documentation d'un projet en régime 8. Réponse du produit à la recommandation : « oui ok ».
+- P-6 — (2026-11-29) Une erreur de forme de l'ordre de fusion ne fait plus avancer une PR vers le plafond, et le capitaine en dit la vraie cause : ticket 5. Réponse du produit à la proposition : « ok ».
+- A-20 — (2026-11-29) Un commentaire d'un compte `OWNER`, `MEMBER` ou `COLLABORATOR`, non édité, qui n'est pas un renvoi du capitaine, dont le corps contient la chaîne `à-fusionner au sommet ` sans être un ordre de la forme exacte, est un « ordre mal formé » : ordre entre accents graves, texte avant la ligne, citation `> …`, paragraphe après (ticket 5, décision 3). Raison : P-6 veut qu'aucune erreur de forme n'avance une PR vers le plafond ; une fausse alerte (un commentaire qui cite l'ordre) ne coûte qu'un renvoi qui ne compte pas.
 
 ## Fog
 
@@ -100,6 +102,7 @@ Mise à jour le 2026-11-28 à la fin du programme.
 - 2026-11-28 — P-4 : #175 fermée par l'architecte avec un commentaire ; la session du ticket 3 fusionne `main` (8.9.9), rejoue les tests et ouvre une PR neuve avec un ordre de la forme exacte.
 - 2026-11-28 — P-5 : ticket 4 retiré (`wontfix`, ligne sous `## Comments` du ticket) ; la preuve réelle passe au `## Fog`.
 - 2026-11-28 18 h 55 UTC — PR #188 fusionnée (`a5d6c98`, 8.10.0) ; arbre identique au sommet ordonné `0134c1b`, lu à la source. Session du ticket 3 archivée (aucun réveil ; 16,85 $). Fusion écrite à l'architecte de « gouverner nos boucles ». Programme fini ; #187 sortie du brouillon.
+- 2026-11-29 — P-6 : ticket 5 écrit (`docs/issues/perimetre-fige/issues/5-ordre-mal-forme.issue.md`), à relire par un agent neuf avant son lancement.
 
 ## Source
 
