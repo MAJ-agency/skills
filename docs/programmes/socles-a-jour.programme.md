@@ -10,7 +10,7 @@ Architecte: session_012xRpgY28PcJUfmR4Lg2MKV (lancée le 2026-11-29 par l'archit
 Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
 Dépôts: `MAJ-agency/skills` (les sept skills socles, leurs gabarits, scripts et tests) ; lus comme modèles, sans écriture : `MAJ-agency/atalian-offer-generator` (develop), `MAJ-agency/anchorpost` (PR #434) ; `MAJ-agency/fedora` non attaché (l'ajout a été refusé à cette session le 2026-11-29).
 Source: le prompt de lancement de cette session (2026-11-29), résumé dans `## Source` — entrée brute, ni spec ni décision.
-Capitaines: `skills` : à lancer à la première PR prête (procédure d'un dépôt sans la chaîne), sauf si un capitaine en vie tient déjà la file
+Capitaines: `skills` : session_012xRpgc1dF6PZQaSjQQPG1D (lancé le 2026-11-29, procédure d'un dépôt sans la chaîne, entière dans son prompt) ; précédent, archivé : session_012xRpgaSTumhwvwbt1q5TzJ
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -26,8 +26,8 @@ Les deux en parallèle (P-1).
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 à lancer |
-| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 à lancer, ticket 2 après lui |
+| 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 lancé (session_012xRpgbq6U7azcPyQAjR5ua) |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 lancé (session_012xRpgc7ZB8xjAPmnnV1N2s), ticket 2 après lui |
 
 ## Decisions-so-far
 
@@ -55,6 +55,9 @@ Décisions de l'architecte :
 | Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
 | ---- | ------ | ------- | ------ | ------------ | ------ |
 | architecte | — | session_012xRpgY28PcJUfmR4Lg2MKV | opus | — | — |
+| capitaine `skills` | — | session_012xRpgc1dF6PZQaSjQQPG1D | sonnet | — | — |
+| ticket versions 1 | versions 1 | session_012xRpgbq6U7azcPyQAjR5ua | sonnet | — | — |
+| ticket CI 1 | CI 1 | session_012xRpgc7ZB8xjAPmnnV1N2s | opus | — | — |
 
 ## Passation
 
@@ -67,3 +70,4 @@ Décisions de l'architecte :
 - 2026-11-29 — Première relecture des tickets par un agent neuf : 4 bloquants (dépôt jouet sans GitHub, fiche des dépendances absente, gate des checks exigés inexistant, branches du capitaine rouges sous la règle D1) et 13 à corriger, tranchés (A-21 à A-24) ; corrections par un sous-agent (`891ee30`) ; seconde relecture par un agent neuf.
 - 2026-11-29 — Seconde relecture par un agent neuf : 3 bloquants (livraison d'un sujet sans push, place de `check:circleci`, alignement d'`installer`) et 13 à corriger, tranchés (A-25 à A-27, A-7, A-8, A-11, A-17, A-23 précisées) ; corrections `f9dda9b`. Tickets versions 1 et CI 1 prêts, en attente de la validation des specs par le produit.
 - 2026-11-29 11 h 52 UTC — Réponse du produit, relayée par l'architecte Atalian : « oui » (P-2). Specs validées.
+- 2026-11-29 11 h 55 UTC — PR #196 sortie du brouillon, ordre `à-fusionner au sommet 6b2fa04…` et label posés. Capitaine de `skills` lancé (session_012xRpgc1dF6PZQaSjQQPG1D). Sessions des tickets versions 1 (sonnet, session_012xRpgbq6U7azcPyQAjR5ua) et CI 1 (opus, session_012xRpgc7ZB8xjAPmnnV1N2s) lancées depuis `main` ; elles attendent #196 sur `main` avant leur premier commit. Le relevé CircleCI (51 Ko) n'est pas relayé en entier : un résumé est envoyé à la session CI 1, qui lit les modèles dans leurs dépôts.
