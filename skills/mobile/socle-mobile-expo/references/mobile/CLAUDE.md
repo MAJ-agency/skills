@@ -78,7 +78,7 @@ Every `useMutation` declares `meta.successMessage` **or** `meta.silent: true`; `
 pnpm --filter @{{SCOPE}}/{{PROJET}}-mobile test          # pure logic, no React Native — runs at pre-commit
 pnpm --filter @{{SCOPE}}/{{PROJET}}-mobile typecheck     # runs at pre-commit
 pnpm --filter @{{SCOPE}}/{{PROJET}}-mobile check:bundle  # Metro bundles the app (gate) — proves the monorepo resolves, not the rendering
-pnpm --filter @{{SCOPE}}/{{PROJET}}-mobile doctor        # expo-doctor: one expected failure (metro.config.js)
+pnpm --filter @{{SCOPE}}/{{PROJET}}-mobile run doctor        # expo-doctor: one expected failure (metro.config.js)
 pnpm --filter @{{SCOPE}}/{{PROJET}}-mobile dev           # Metro + QR code; needs a device or a simulator
 ```
 
