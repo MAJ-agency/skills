@@ -77,7 +77,7 @@ docs/                    TOUTE la documentation, triée par thème (l'arbre comp
   questions-ouvertes.md  les questions non tranchées, datées et sourcées
 
 .husky/                  hooks git partagés par l'équipe
-.claude/rules/           fiches transverses chargées par chemin (tests.md)
+.claude/rules/           fiches transverses chargées par chemin (tests.md, dependances.md)
 ```
 
 <!-- socle:ou-vit-quoi -->
@@ -90,15 +90,16 @@ Il n'y a **pas de sommaire** dans `docs/adr/` : le nom d'un fichier porte son id
 
 | Outil      | Version                | Pour quoi                                                          |
 | ---------- | ---------------------- | ------------------------------------------------------------------ |
-| **Node**   | ≥ 22 (`.nvmrc`)        | lancer et construire les services                                  |
-| **pnpm**   | ≥ 9                    | gestionnaire de paquets du monorepo                                |
+| **Node**   | 26 (`.nvmrc`) ; plancher `^22.22.3 \|\| ^24.15.0 \|\| >=26.0.0` (`engines`) | lancer et construire les services |
+| **pnpm**   | ≥ 12                   | gestionnaire de paquets du monorepo (installé comme dit ci-dessous) |
 | **git**    | —                      | tout                                                               |
 <!-- socle:prerequis -->
 
 ## Démarrage
 
 ```bash
-pnpm install
+npm install --global pnpm@12   # une fois : Node 25 et suivantes n'embarquent plus corepack
+pnpm install                    # pnpm 12 passe de lui-même à la version de `packageManager`
 ```
 
 `pnpm install` installe Husky au passage : les hooks git de l'équipe sont posés sans geste supplémentaire.

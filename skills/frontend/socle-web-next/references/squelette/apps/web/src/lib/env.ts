@@ -9,7 +9,7 @@ import { z } from "zod";
 const EnvSchema = z.object({
   /** Origine de l'API, sans slash final. En développement, le client passe par
    *  le relais `/api` de next.config.ts et n'a pas besoin de cette valeur. */
-  NEXT_PUBLIC_API_URL: z.string().url().default("http://localhost:3000"),
+  NEXT_PUBLIC_API_URL: z.url().default("http://localhost:3000"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
