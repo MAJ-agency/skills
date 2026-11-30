@@ -4,6 +4,16 @@ Passation demandée par le produit le 2026-11-30 : arrêt de l'architecte A, rep
 
 Le dépôt est public : cette page, la carte et tout ce que vous écrivez ici ne nomment ni personne, ni dépôt client, ni sigle client, ni le mot du secteur, et ne portent aucun identifiant de session, d'environnement ou de tâche planifiée. Une session se nomme par son libellé `<rôle> <ticket, chantier ou programme> du <date>` (`A-275`) ; vous retrouvez les sessions par `list_sessions` et leurs étiquettes (`programme:gouverner-nos-boucles`, `role:<rôle>`). Le banc du dépôt (`scripts/depot-public.test.mjs`, couche 1) refuse ces formes dans `pnpm test` : jouez-le avant chaque commit de documentation.
 
+## Mise à jour du 2026-11-30, 23 h UTC, par l'architecte de suite
+
+Cette section l'emporte sur « État au 2026-11-30 » et « La suite du programme » ci-dessous, écrits à la passation.
+
+- **Ticket 35** : abandonné (`wontfix`, `A-283`) après trois tours de relecture neuve ; ne pas le récrire.
+- **Ticket « Prettier »** : écrit, c'est le ticket 126 (vingt fichiers posés, cinq tables à zone d'insertion, `A-279`, `A-280`) ; il attend l'accord du produit sur la dépendance `prettier`.
+- **Ticket 127** : écrit et relu, les huit contournements du ticket 35 au banc de la garde.
+- **Capitaine de `skills`** : celui du programme « définitions d'agents », lancé le 2026-11-30 à 20 h 59 UTC ; voir la fiche de la carte.
+- **La suite** : la fiche et le journal de la carte font foi.
+
 ## État au 2026-11-30
 
 - `main` de `MAJ-agency/skills` à `19e61af`, plugin **9.3.3**.
@@ -19,7 +29,7 @@ Le dépôt est public : cette page, la carte et tout ce que vous écrivez ici ne
 
 1. **Créer le secret `DEPOT_PUBLIC_MOTS`** (geste d'administrateur). Le premier passage du workflow « Dépôt public » sur `main` est rouge, sortie 2, « le secret manque ou est vide » : attendu, sans effet sur les PR, journal relu, rien de privé. La liste n'existe que chez le produit (elle lui a été remise hors du dépôt) ; elle ne passe jamais par le dépôt, une PR, un commentaire, une issue ni un journal de CI. Procédure : ticket 125, section « La procédure du secret ». Après création : **Actions**, « Dépôt public », **Run workflow** sur `main` ; le journal attendu est « 23 entrées, … fichiers lus, 0 trouvaille ». Une trouvaille donne fichier, ligne, rang et catégorie : la correction passe par une PR ordinaire qui ne nomme pas le mot.
 2. **Les branches anciennes** deviennent publiques avec le dépôt (dont l'historique de `claude/jolly-mayer-5c9pr2` avant le gel, qui porte l'ancienne documentation). `P-63` (2) garde l'historique ; le banc ne lit que l'arbre. Supprimer des branches est une décision du produit : ne rien supprimer sans elle.
-3. **La ligne `Claude-Session:`** des commits : chaque fusion par squash la recopie dans l'historique de `main` (le squash de #209 en porte onze). Les PR #212 et #215 l'ont omise, comme les commits de l'architecte A depuis le 2026-11-29. Décision du produit attendue : l'omettre dans toutes les PR du dépôt ? D'ici là, les prompts de session de ce programme la font omettre (ticket 125, décision 7).
+3. **La ligne `Claude-Session:`** des commits : chaque fusion par squash la recopie dans l'historique de `main` (le squash de #209 en porte onze). Les PR #212 et #215 l'ont omise, comme les commits de l'architecte A depuis le 2026-11-29. Décision du produit attendue : l'omettre dans toutes les PR du dépôt ? D'ici là, les prompts de session de ce programme la font omettre (ticket 125, décision 8).
 
 ## La suite du programme (partie A)
 
