@@ -3,16 +3,16 @@
 Status: ready-for-agent
 Type: défaut
 Label: contre-revue
-Modèle: opus — la garde de commandes est un hook de sécurité, et la décision 2 (« un corps est sûr ») est le seul point où une erreur laisserait passer une commande ; le code, les deux tests et les trois phrases de documentation sont donnés mot pour mot (et en un patch, `35-annexes/correctif.patch`, qui s'applique à `main` à `19e61af`), et la preuve de monotonie se rejoue par trois scripts d'annexe (`A-278`).
+Modèle: opus — la garde de commandes est un hook de sécurité, et la décision 2 (« un corps est sûr ») est le seul point où une erreur laisserait passer une commande ; le code, les quatre tests et les trois phrases de documentation sont donnés mot pour mot (et en un patch, `35-annexes/correctif.patch`, qui s'applique à `main` à `50c50f2`), et la preuve de monotonie se rejoue par trois scripts d'annexe (`A-278`).
 Blocked by: —
 Dépendances: —
-Fichiers chauds: `skills/chaine/socle-chaine-de-production/references/agent/regles.mjs` (`decisionCommande` 2740-2754, la fin 2751-2753 ; dans `LECTURE_7_9`, `dernierDecoupage` 3137, `segmentsDeCommande` 3150-3159, l'en-tête et la signature de `decisionCommande` 3343-3356) ; `skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs` (le test « A-51 ter : un here-doc quoté lu par un consommateur inerte… », 542-563, et un test neuf après lui, avant 565) ; `skills/chaine/socle-chaine-de-production/references/CONTENU.md` (la ligne 13, trois passages) ; `.claude-plugin/plugin.json` et `NOTES-DE-VERSION.md`. Lignes lues sur `origin/main` à `19e61af` (plugin 9.3.3). **Aucune PR ouverte ne touche `regles.mjs`, `regles.test.mjs` ni ce `CONTENU.md`** (relevé du 2026-11-30) ; cinq PR ouvertes touchent `.claude-plugin/plugin.json` et `NOTES-DE-VERSION.md` : 44, 161, 162, 182 et 190 (162 et 190 prennent déjà 9.3.4) : la seconde à entrer se remet sur `main`.
+Fichiers chauds: `skills/chaine/socle-chaine-de-production/references/agent/regles.mjs` (`decisionCommande` 2740-2754, la fin 2751-2753 ; dans `LECTURE_7_9`, `dernierDecoupage` 3137, `segmentsDeCommande` 3150-3159, `pushs` 3226-3229, `derniersPushs` 3235, l'en-tête et la signature de `decisionCommande` 3343-3356) ; `skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs` (l'import 18 ; le test « A-51 ter : un here-doc quoté lu par un consommateur inerte… », 542-563, et trois tests neufs après lui, avant 565) ; `skills/chaine/socle-chaine-de-production/references/CONTENU.md` (la ligne 13, trois passages) ; `.claude-plugin/plugin.json` et `NOTES-DE-VERSION.md`. Lignes lues sur `origin/main` à `50c50f2` (plugin 9.3.4) ; `regles.mjs`, `regles.test.mjs` et ce `CONTENU.md` n'ont pas changé depuis `19e61af`. **Aucune PR ouverte ne touche `regles.mjs`, `regles.test.mjs` ni ce `CONTENU.md`** (relevé du 2026-11-30) ; quatre PR ouvertes touchent `.claude-plugin/plugin.json` et `NOTES-DE-VERSION.md` : 44, 161, 162 et 182 : la seconde à entrer se remet sur `main`.
 
 ## Le besoin
 
-**Le fait**, rapporté le 2026-11-14 par un projet qui pose le socle, et toujours vrai sur `main` à `19e61af` (plugin 9.3.3) : la garde de commandes (`garde-commandes`, hook `PreToolUse` de Bash) refuse un message en français passé par un here-doc à délimiteur cité dès que le corps porte une apostrophe et cite une commande gardée, et qu'une apostrophe suit la ligne de fin. Toute session qui écrit un message de commit ou de PR en français par `git commit -F - <<'EOF'` ou `git commit -m "$(cat <<'EOF' … )"` y tombe : le refus vise un texte qui n'est pas une commande, et la session perd un tour à le contourner (`git commit -F <fichier>`, `--body-file`).
+**Le fait**, rapporté le 2026-11-14 par un projet qui pose le socle, et toujours vrai sur `main` : la garde de commandes (`garde-commandes`, hook `PreToolUse` de Bash) refuse un message en français passé par un here-doc à délimiteur cité dès que le corps porte une apostrophe et cite une commande gardée, et qu'une apostrophe suit la ligne de fin. Toute session qui écrit un message de commit ou de PR en français par `git commit -F - <<'EOF'` y tombe : le refus vise un texte qui n'est pas une commande, et la session perd un tour à le contourner (`git commit -F <fichier>`, `--body-file`).
 
-Joué le 2026-11-30 sur une copie de `main` à `19e61af`, `decisionCommande(commande, { brancheCourante: () => 'feat/x' })` :
+Joué le 2026-11-30 sur une copie de `main` à `19e61af` (le code de la garde est le même à `50c50f2`), `decisionCommande(commande, { brancheCourante: () => 'feat/x' })` :
 
 | Commande (`\n` : saut de ligne) | lecteur par jetons | lecture de 7.9.x | garde |
 | --- | --- | --- | --- |
@@ -25,37 +25,43 @@ Joué le 2026-11-30 sur une copie de `main` à `19e61af`, `decisionCommande(comm
 
 Les douze cas P1 à P12 du banc (`regles.test.mjs:545`) sont refusés de même, et le test l'exige aujourd'hui : A-51 ter a laissé ces refus à tort en l'état et renvoyé leur levée ici.
 
-Quand le ticket est fait : un message ou un script passé par un here-doc à délimiteur cité, donné à un consommateur inerte, passe, même s'il porte des apostrophes et cite `gh pr merge` ou un push forcé ; tout ce que `main` refuse et que bash lancerait reste refusé (la monotonie, § « Vérification »).
+Quand le ticket est fait : un message ou un script passé par un here-doc à délimiteur cité, **hors de toute substitution**, donné à un consommateur inerte, passe, même s'il porte des apostrophes et cite `gh pr merge` ou un push forcé (les cinq premières lignes du tableau, P4 à P9). La forme `git commit -m "$(cat <<'EOF' … EOF\n)"` reste refusée comme sur `main` quand une apostrophe de son corps s'apparie à une apostrophe qui suit (P1 à P3, P10) : le contournement est `git commit -F - <<'EOF'`, qui passe désormais (décision 2). Tout ce que `main` refuse et que bash lancerait, quelle que soit sa version, reste refusé (§ « Vérification »).
 
 ## La cause, à la source
 
 - `decisionCommande` (`regles.mjs:2740-2754`) refuse l'union de deux lectures (A-51 ter) : la décision du lecteur par jetons, puis `LECTURE_7_9.decisionCommande(commande, memoire)` sur la commande d'origine (`:2753`).
 - La lecture de 7.9.x lit chaque commande deux fois, dans `segmentsDeCommande` (`:3150-3159`) : brute (`lireSegments(commande)`, qui retire les corps de here-doc par `sansHeredocs79` avant tout), puis à séparateurs cités neutralisés (`:3155`, `const cites = commande.replace(/'[^']*'|"(?:[^"\\$`]|\\[^$`])*"/g, …)`). La seconde neutralise les textes cités **avant** que `lireSegments` retire les corps : l'apostrophe de `l'architecte` ouvre un faux texte cité qui court jusqu'à la prochaine apostrophe, après la ligne de fin (`--format='%s'`, `echo 'fait'`, le here-doc suivant) ; la ligne de fin devient `_`, le here-doc ne se ferme plus, et son corps se lit comme des commandes.
-- Le lecteur par jetons sait déjà où est chaque corps et s'il est lu : `lireCommande(commande).heredocs` donne pour chacun `operateur`, `delimiteur`, `quote`, `lecture` (`retire` quand le consommateur et le pipeline sont inertes, qu'aucun exécuteur ne figure dans la commande et que chaque substitution englobante est inerte, `lectureDuCorps`, `:1519-1532`), `racine`, `debutCorps` et `finCorps` (fin de la ligne de fin comprise, `:1212-1214`). Pour `<<-`, `corps` est rendu sans ses tabulations de tête.
-- Le remède écrit ici le 2026-11-14 (un balayage unique qui retire les corps de here-doc avant la neutralisation) et l'allègement d'A-51 bis (retirer les corps inertes avant toute la lecture de 7.9.x) changeaient l'appariement des here-docs de la **première** lecture : un push qui suit `EOF )` dans `x=$(cat <<'EOF' … EOF )` passait (`/security-review` sur `83d3e01`, test `regles.test.mjs` « A-51 ter, /security-review de 83d3e01 »). Ce ticket ne touche pas la première lecture.
+- Le lecteur par jetons sait déjà où est chaque corps et s'il est lu : `lireCommande(commande).heredocs` donne pour chacun `operateur`, `delimiteur`, `quote`, `lecture` (`retire` quand le consommateur et le pipeline sont inertes, qu'aucun exécuteur ne figure dans la commande et que chaque substitution englobante est inerte, `lectureDuCorps`, `:1519-1532`), `racine`, `pileSubst` (les substitutions qui le contiennent, `$(…)`, `<(…)`, accents graves), `debut` (l'opérateur), `debutCorps` et `finCorps` (fin de la ligne de fin comprise, `:1212-1214`). Pour `<<-`, `corps` est rendu sans ses tabulations de tête.
+- Le lecteur par jetons lit comme bash 5.2. Dans une substitution, d'autres versions de bash délimitent autrement : bash 3.2 (celui de macOS) cherche la parenthèse fermante d'un `$(…)` en suivant les apostrophes et les parenthèses du corps, et bash 4.0 à 5.1 (`parse_comsub`) ne suit que le premier délimiteur d'une ligne qui en ouvre plusieurs. Hors substitution, toutes lisent un here-doc de la même façon.
+- Le remède écrit ici le 2026-11-14 et l'allègement d'A-51 bis changeaient l'appariement des here-docs de la **première** lecture : un push qui suit `EOF )` dans `x=$(cat <<'EOF' … EOF )` passait (`/security-review` sur `83d3e01`). Ce ticket ne touche pas la première lecture.
 
 ## Décisions
 
-1. **La première lecture de 7.9.x ne change pas.** Elle se joue toujours sur la commande d'origine, avec `sansHeredocs79` : tout ce qu'elle refuse sur `main` reste refusé, par construction. Seule la seconde lecture, à séparateurs cités, change, et seulement quand la commande ne porte que des corps sûrs (décision 2).
-2. **Un corps est sûr** quand son here-doc est un `<<` ou un `<<-` à délimiteur cité (`quote`), que le lecteur le retire (`lecture === 'retire'`), qu'il est lu dans la source de tête (`racine`), que son texte tel qu'écrit se retrouve dans la commande à `debutCorps`, et qu'**aucune ligne du corps ne commence par le délimiteur** (après des blancs). La dernière condition couvre `EOF )` et `EOF)` dans un `$(…)`, que bash ferme et que le lecteur lit encore comme corps : sans elle, l'oracle bash trouve 17 commandes lancées que `main` refuse (graine 1 de `fuzz.mjs`, par exemple `x=$(cat <<\EOF\nEOF) \ngh api -f title="x (y)" -X PATCH repos/o/r/git/refs/heads/x \nEOF\n) || …`). **Un seul here-doc de la commande qui n'est pas sûr, et aucun corps n'est sauté** : la lecture est celle de `main`.
+1. **La première lecture de 7.9.x ne change pas.** Elle se joue toujours sur la commande d'origine, avec `sansHeredocs79` : tout ce qu'elle refuse sur `main` reste refusé, par construction. Seule la seconde lecture, à séparateurs cités, change, et seulement quand la commande ne porte que des corps sûrs (décision 2). Quand `corpsInertes` rend `null`, la décision est celle de `main`, mot pour mot.
+2. **Un corps est sûr** (`corpsInertes`) quand son here-doc est un `<<` ou un `<<-` à délimiteur cité (`quote`), que le lecteur le retire (`lecture === 'retire'`), qu'il est lu dans la source de tête (`racine`), **hors de toute substitution** (`pileSubst` vide : ni `$(…)`, ni `<(…)`, ni accents graves), que son texte tel qu'écrit se retrouve dans la commande à `debutCorps`, qu'aucune ligne du corps ne commence par le délimiteur, et que **son opérateur est seul sur sa ligne** (aucun autre `<<` de la commande sur la même ligne). **Un seul here-doc de la commande qui n'est pas sûr, et aucun corps n'est sauté.** Raisons, une par condition nouvelle :
+   - **hors substitution** : `x=$(cat <<'A' <<'B'\na\nA\n) ; git -c user.name="a;b" push --force origin feat/x\nB\n)` (C1) passe la garde avec le correctif d'`A-278` et bash 4.0 à 5.1 lance le push ; `x=$(cat <<'EOF'\n) ; git -c user.name="a;b" push --force origin feat/x\n# l'a\nEOF\n)\necho 'fait'` (C2) de même avec bash 3.2 (relecture du 2026-11-30, confirmée par l'architecte côté garde). La règle proposée par l'architecte (seul here-doc de sa substitution, aucun `)` ni accent grave dans un corps en substitution) refuse C1 et C2 mais laisse passer `x=$(cat <<'EOF'\nl'a\nEOF\necho ' )\ngit -c user.name="a;b" push --force origin feat/x\n: '\n)` (X32) : bash 3.2, qui suit l'apostrophe de `l'a`, sort de sa citation à `echo '`, ferme la substitution sur le `)` que bash 5.2 lit cité, et lance la ligne du push ; `main` la refuse. L'apostrophe du corps, qui est le cas même du ticket, déplace donc la fin de la substitution pour bash 3.2 : aucune règle sur le seul contenu du corps ne la rend sûre, et un corps en substitution sans apostrophe ne porte pas le défaut. La règle retenue écarte toute substitution ;
+   - **opérateur seul sur sa ligne** : demandé par l'architecte pour C1 ; hors substitution, `cat <<'A' <<'B'\na\nA\ngit -c user.name="a;b" push --force origin feat/x\nB\n` passerait sans elle (la première lecture ne retire que le premier corps, la seconde verrait le second recopié sans ses séparateurs neutralisés) ; ce n'est pas un contournement (bash ne lance pas le corps), mais rien ne le lève non plus : `main` le refuse, le correctif aussi ;
+   - **aucune ligne ne commence par le délimiteur** : hors substitution, bash ferme un here-doc sur la seule ligne égale au délimiteur ; la condition reste, défense en profondeur, prouvée par un test direct de `corpsInertes` (décision 6).
 3. **Dans la seconde lecture, un corps sûr est recopié tel quel**, et l'appariement des textes cités reprend après lui : la neutralisation joue sur chaque morceau de la commande entre deux corps, séparément. Le corps n'est pas vidé : la seconde lecture y voit ce qu'y voit la première, et `sansHeredocs79` y apparie ses here-docs comme sur la commande d'origine.
-4. **Ce qui reste refusé comme sur `main`** : un délimiteur non cité (`<<EOF`, P11 : le corps porte des substitutions que bash exécute), et `<<\EOF` (P12 : la première lecture ne le reconnaît pas comme here-doc et lit son corps). Contournement inchangé pour eux : `<<'EOF'`, ou `git commit -F <fichier>`, `--body-file`.
-5. **Le test « A-51 ter : un here-doc quoté lu par un consommateur inerte, avec une apostrophe, est refusé comme sur main » s'inverse** pour P1 à P10 : c'est l'objet du ticket, qu'A-51 ter a renvoyé ici. P11 et P12 y restent refusés, et la lecture de 7.9.x seule, sans corps sauté, les refuse toujours tous les douze (l'assertion de la dernière ligne du test ne change pas). Aucun autre test n'est retiré, sauté ni assoupli.
-6. **Version : correctif**, la version de correctif suivante de `main` au moment de la PR (9.3.4 sur `main` à `19e61af`, mais les PR ouvertes 162 et 190 la prennent déjà). Une note en tête de `NOTES-DE-VERSION.md`.
-7. PR vers `main`. `Label: contre-revue` : la PR suit le régime de relecture du dépôt, et la revue passe `/security-review` (la garde est un hook de sécurité). Commits sous les hooks.
+4. **Les mémoires de `LECTURE_7_9` s'indexent par la commande et par ses corps sautés** : `dernierDecoupage` (`segmentsDeCommande`) et `derniersPushs` (`pushs`, `:3226-3235`). Sans quoi la lecture de 7.9.x appelée seule après la garde, ou la garde après elle, reprend la décision de l'autre.
+5. **Ce qui reste refusé comme sur `main`** : un here-doc dans une substitution (P1 à P3, P10), un délimiteur non cité (P11 : son corps n'est pas sûr, faute de `quote`, et la seconde lecture le refuse comme sur `main`), et `<<\EOF` (P12 : son corps est sûr, mais la première lecture ne reconnaît pas `<<\EOF` comme here-doc et lit son corps). Contournement : `git commit -F - <<'EOF'`, `gh … --body-file - <<'EOF'`, ou `git commit -F <fichier>`, `--body-file <fichier>`.
+6. **Les tests** : le test « A-51 ter : un here-doc quoté lu par un consommateur inerte, avec une apostrophe, est refusé comme sur main » s'inverse pour P4 à P9 (c'est l'objet du ticket, qu'A-51 ter a renvoyé ici) ; P1 à P3 et P10 à P12 y restent refusés, et la lecture de 7.9.x seule les refuse toujours tous les douze. Trois tests neufs : chaque condition de `corpsInertes` a un cas qui rougit si on la retire (décision 2 et « Vérification ») ; l'ordre des appels ne change rien (décision 4), et la garde, appelée la première, refuse C1, C2, X32 et les autres cas non sûrs sans mémoire partagée ; `corpsInertes`, exporté pour son banc, rend `null` pour un here-doc hors de la source de tête, un corps qui ne se retrouve pas dans la commande et une ligne qui commence par le délimiteur. Aucun autre test n'est retiré, sauté ni assoupli.
+7. **Version : correctif**, la version de correctif suivante de `main` au moment de la PR. Une note en tête de `NOTES-DE-VERSION.md`.
+8. PR vers `main`. `Label: contre-revue` : la PR suit le régime de relecture du dépôt, et la revue passe `/security-review` (la garde est un hook de sécurité). Commits sous les hooks.
 
 ## Où
 
-Base : `origin/main` à `19e61af` (plugin **9.3.3**). La session retrouve les lignes par leur texte.
+Base : `origin/main` à `50c50f2` (plugin **9.3.4**). La session retrouve les lignes par leur texte.
 
 - `skills/chaine/socle-chaine-de-production/references/agent/regles.mjs` :
   - `decisionCommande`, son dernier commentaire et son `return` (`:2751-2753`) ;
   - dans `LECTURE_7_9`, `let dernierDecoupage = { commande: null, segments: [] };` (`:3137`) ;
   - `segmentsDeCommande` de `LECTURE_7_9` (`:3150-3159`), dont la ligne `const cites = …` (`:3155`) ;
+  - `pushs` (`:3226-3229`) et `let derniersPushs = { commande: null, pushs: [] };` (`:3235`) de `LECTURE_7_9` (pas ceux du lecteur par jetons, `:1938-1947`) ;
   - l'en-tête de `decisionCommande` de `LECTURE_7_9` (`:3343-3355`) et sa signature (`:3356`).
-- `skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs` : le commentaire et le test des lignes 542-563, et la place d'un test neuf, juste avant `test('ticket 33 : ce qui passait passe encore …` (`:565`).
+- `skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs` : l'import de la ligne 18, le commentaire et le test des lignes 542-563, et la place de trois tests neufs, juste avant `test('ticket 33 : ce qui passait passe encore …` (`:565`).
 - `skills/chaine/socle-chaine-de-production/references/CONTENU.md:13`, trois passages du paragraphe de `garde-commandes`.
-- `.claude-plugin/plugin.json:3` et `NOTES-DE-VERSION.md` (en tête, au-dessus de `## 9.3.3`).
+- `.claude-plugin/plugin.json:3` et `NOTES-DE-VERSION.md` (en tête).
 
 ## À faire, dans l'ordre
 
@@ -63,7 +69,7 @@ Le patch `35-annexes/correctif.patch` porte les §§ 1 à 3 tels quels (`git app
 
 ### 0. Les tests d'abord, vus rouges sur `main`
 
-Le § 2 seul, puis `node --test skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs` : **2 rouges sur 89** (« ticket 35 : un here-doc quoté lu par un consommateur inerte, avec une apostrophe, passe ; … » et « ticket 35 : la seconde lecture de 7.9.x ne saute qu'un corps sûr — … »). Puis le § 1 : **89 sur 89**.
+Le § 2 seul, puis `node --test skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs` : **87 sur 91**, les quatre tests du ticket rouges (sur `main`, `corpsInertes` n'existe pas et l'import le lit `undefined`). Puis le § 1 : **91 sur 91**.
 
 ### 1. `regles.mjs`
 
@@ -89,16 +95,19 @@ par ce bloc, qui ajoute la fonction `corpsInertes` juste après :
  * Les corps de here-doc que la seconde lecture de 7.9.x n'a pas à parcourir pour apparier ses textes cités
  * (ticket 35) : `[debut, fin]` dans la commande, triés, ou `null` si un seul here-doc de la commande n'est pas
  * sûr. Un corps est sûr quand son délimiteur est cité, que le lecteur le retire (consommateur et pipeline
- * inertes, aucun exécuteur dans la commande, substitutions englobantes inertes), qu'il est lu dans la source de
- * tête et qu'aucune de ses lignes ne commence par le délimiteur (bash ferme un here-doc d'un `$(…)` sur `EOF )`,
- * que le lecteur lit encore comme corps). Sans quoi l'apostrophe d'un texte français (`l'architecte`) ouvre,
- * pour la seconde lecture, un faux texte cité qui avale la ligne de fin, et le corps se lit comme des commandes.
+ * inertes, aucun exécuteur dans la commande), qu'il est lu dans la source de tête **hors de toute substitution**
+ * (`$(…)`, `<(…)`, accents graves), qu'aucune de ses lignes ne commence par le délimiteur et que son opérateur
+ * est seul sur sa ligne. Dans une substitution, bash 3.2 cherche la parenthèse fermante en suivant les
+ * apostrophes du corps, et bash 4.0 à 5.1 ne suit que le premier délimiteur d'une ligne : le corps n'y est
+ * pas sûr, quelle que soit la version de bash de l'agent. Sans ce saut, l'apostrophe d'un texte français
+ * (`l'architecte`) ouvre, pour la seconde lecture, un faux texte cité qui avale la ligne de fin, et le corps
+ * se lit comme des commandes.
  */
-function corpsInertes(lu, commande) {
+export function corpsInertes(lu, commande) {
   if (lu.heredocs.length === 0) return null;
   const corps = [];
   for (const h of lu.heredocs) {
-    if ((h.operateur !== '<<' && h.operateur !== '<<-') || !h.quote || h.lecture !== 'retire' || !h.racine) return null;
+    if ((h.operateur !== '<<' && h.operateur !== '<<-') || !h.quote || h.lecture !== 'retire' || !h.racine || h.pileSubst.length > 0) return null;
     if (typeof h.debutCorps !== 'number' || typeof h.finCorps !== 'number') return null;
     // Le corps tel qu'écrit, tabulations de tête comprises (`<<-`), sans sa ligne de fin.
     const brut = commande.slice(h.debutCorps, h.finCorps).replace(/(^|\n)[^\n]*\n?$/, '$1');
@@ -106,6 +115,9 @@ function corpsInertes(lu, commande) {
     if (brut.split('\n').some((ligne) => ligne.trimStart().startsWith(h.delimiteur))) return null;
     corps.push([h.debutCorps, h.debutCorps + brut.length]);
   }
+  // Un opérateur seul sur sa ligne : deux here-docs ouverts sur la même ligne ne sautent rien.
+  const operateurs = lu.heredocs.map((h) => h.debut).sort((a, b) => a - b);
+  for (let i = 1; i < operateurs.length; i++) if (!commande.slice(operateurs[i - 1], operateurs[i]).includes('\n')) return null;
   return corps.sort((a, b) => a[0] - b[0]);
 }
 ```
@@ -143,7 +155,17 @@ function corpsInertes(lu, commande) {
   }
 ```
 
-**d.** Dans l'en-tête JSDoc de `decisionCommande` de `LECTURE_7_9`, après la ligne `   *   (\`--registry\`, \`--config.*\`) ; un seul paquet absent ou une telle option, et elle est refusée.`, et en place de `   */` puis de la ligne de signature `  function decisionCommande(commande, { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null } = {}) {`, écrire ce qui suit ; le corps de l'ancienne fonction, à partir de `    const code = sansTexte(commande);`, devient celui de `decider` sans changer :
+**d.** Remplacer `pushs` de `LECTURE_7_9` (de `  function pushs(commande) {` à son `}`) par ce qui suit, et `  let derniersPushs = { commande: null, pushs: [] };` (`:3235`) par `  let derniersPushs = { commande: null, corps: '', pushs: [] };` :
+
+```js
+  function pushs(commande) {
+    const cle = corpsEnCours ? corpsEnCours.join(';') : '';
+    if (derniersPushs.commande !== commande || derniersPushs.corps !== cle) derniersPushs = { commande, corps: cle, pushs: Object.freeze(lirePushs(commande)) };
+    return derniersPushs.pushs;
+  }
+```
+
+**e.** Dans l'en-tête JSDoc de `decisionCommande` de `LECTURE_7_9`, après la ligne `   *   (\`--registry\`, \`--config.*\`) ; un seul paquet absent ou une telle option, et elle est refusée.`, et en place de `   */` puis de la ligne de signature `  function decisionCommande(commande, { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null } = {}) {`, écrire ce qui suit ; le corps de l'ancienne fonction, à partir de `    const code = sansTexte(commande);`, devient celui de `decider` sans changer :
 
 ```js
    * @param {[number, number][] | null} [corps] les corps inertes de `corpsInertes` (ticket 35), que la seconde
@@ -159,22 +181,15 @@ function corpsInertes(lu, commande) {
   }
 
   function decider(commande, { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null } = {}) {
-    const code = sansTexte(commande);
-    // Aussi sur la commande aux mots dénudés : un mot cité seul (`"git"`, `$'git'`, `"--no-verify"`), des
-    // guillemets vides ou une barre oblique inverse dans un mot (`g''it`, `g\it`) ne cachent pas un motif.
-    const nu = sansTexte(motsDenudes(commande));
-    for (const [motif, raison] of COMMANDES_INTERDITES) if (motif.test(code) || motif.test(nu)) return { decision: 'refuser', raison };
-    let branche;
-    const courante = () => (branche === undefined ? (branche = brancheCourante()) : branche);
-    if (pousseSurUnSujet(commande, courante)) return { decision: 'refuser', raison: RAISON_PUSH_SUJET };
-    if (pushSansRefspec(commande) && (courante() ?? '').startsWith('sujet/')) return { decision: 'refuser', raison: RAISON_PUSH_SUJET };
 ```
 
 `lireSegments`, `sansGuillemets`, `sansTexte`, `segmentsDAvant`, `sansHeredocs79`, le lecteur par jetons, `decisionDuLecteur`, `garde-commandes.mjs` et `garde-github.mjs` ne changent pas.
 
 ### 2. `regles.test.mjs`
 
-**a.** Remplacer le commentaire et le titre du test des lignes 542-545 :
+**a.** Ligne 18, ajouter `corpsInertes` à l'import : `const { lireCommande, corpsInertes, RAISON_ILLISIBLE, LECTURE_7_9, …`.
+
+**b.** Remplacer le commentaire et le titre du test des lignes 542-545 :
 
 ```js
 // A-51 ter : la lecture de 7.9.x se joue sur la commande d'origine. Ces here-docs à apostrophe, que le lecteur par jetons
@@ -187,93 +202,136 @@ par :
 
 ```js
 // A-51 ter : la lecture de 7.9.x se joue sur la commande d'origine. Ticket 35 : sa seconde lecture, à séparateurs
-// cités, n'apparie plus ses textes cités à travers un corps de here-doc quoté que le lecteur par jetons retire ; ces
-// here-docs à apostrophe passent. Un délimiteur non quoté (P11) ou que 7.9.x ne reconnaît pas (`<<\EOF`, P12) reste
-// refusé comme sur main, par sa première lecture.
-test('ticket 35 : un here-doc quoté lu par un consommateur inerte, avec une apostrophe, passe ; non quoté ou en <<\\EOF, refusé comme sur main', () => {
+// cités, n'apparie plus ses textes cités à travers un corps sûr (`corpsInertes`) ; ces here-docs à apostrophe passent
+// (P4 à P9). Restent refusés comme sur main : un corps dans une substitution (P1 à P3, P10) et un délimiteur non cité
+// (P11), dont le corps n'est pas sûr, et `<<\EOF` (P12), que la première lecture ne reconnaît pas comme here-doc.
+test('ticket 35 : un here-doc cité hors substitution, lu par un consommateur inerte, avec une apostrophe, passe ; en substitution, non cité ou en <<\\EOF, refusé comme sur main', () => {
 ```
 
-**b.** Dans ce même test, remplacer `  assert.deepEqual(ecarts(commandes, 'refuser'), []);` par :
+**c.** Dans ce même test, remplacer les deux dernières lignes avant `});` (`  assert.deepEqual(ecarts(commandes, 'refuser'), []);` et `  for (const c of commandes) assert.equal(LECTURE_7_9.decisionCommande(c, CTX_33)?.decision, 'refuser', c);`) par :
 
 ```js
-  assert.deepEqual(ecarts(commandes.slice(0, 10), 'passe'), []);
-  assert.deepEqual(ecarts(commandes.slice(10), 'refuser'), []);
-  // Sans les corps inertes, la lecture de 7.9.x reste celle de main : elle les refuse tous.
+  assert.deepEqual(ecarts(commandes.slice(3, 9), 'passe'), []);
+  assert.deepEqual(ecarts([...commandes.slice(0, 3), ...commandes.slice(9)], 'refuser'), []);
+  // Sans les corps sûrs, la lecture de 7.9.x reste celle de main : elle les refuse tous.
+  for (const c of commandes) assert.equal(LECTURE_7_9.decisionCommande(c, CTX_33)?.decision, 'refuser', c);
 ```
 
-La liste P1 à P12 et la dernière ligne (`for (const c of commandes) assert.equal(LECTURE_7_9.decisionCommande(c, CTX_33)?.decision, 'refuser', c);`) ne changent pas.
+La liste P1 à P12 ne change pas.
 
-**c.** Insérer ce test tel quel juste après, avant `test('ticket 33 : ce qui passait passe encore …` :
+**d.** Insérer ces trois tests et leurs constantes tels quels juste après, avant `test('ticket 33 : ce qui passait passe encore …` :
 
 ```js
-test('ticket 35 : la seconde lecture de 7.9.x ne saute qu’un corps sûr — ce qui l’entoure, un corps à ligne de fin ambiguë, un exécuteur restent refusés', () => {
-  const F = F_33;
-  // Le texte dangereux n'est que le corps d'un here-doc quoté donné à un consommateur inerte : il passe.
-  const passent = [
-    "cat <<'A' > a\ngh pr merge 1 ; l'un\nA\ncat <<'B' > b\nd'autre\nB\n",
-    `cat <<'EOF' | tee a\n${F}\nl'architecte\nEOF\necho 'fait'`,
-    `x=$(cat <<'EOF'\nl'a ; gh pr merge 1\nEOF\n) && echo 'fait'`,
-  ];
-  assert.deepEqual(ecarts(passent, 'passe'), []);
-  const refuses = [
-    // Ce qui suit le corps, ou ouvre sa ligne, est une vraie commande.
-    `cat <<'EOF'\nl'architecte\nEOF\ngh api -f message="fix(api): x" -X PUT repos/o/r/contents/a.md`,
-    `cat <<'EOF'\nl'architecte\nEOF\ngit -c user.name="a;b" push --force origin feat/x`,
-    `cat <<'EOF' ; gh api -f message="fix(api): x" -X PUT repos/o/r/contents/a.md\nl'a\nEOF\necho 'x'`,
-    `git commit -F - <<'EOF'\nfix: l'agent\nEOF\necho "a;b" ; ${F} ; echo 'x'`,
-    // bash ferme un here-doc d'un `$(…)` sur une ligne qui commence par son délimiteur : le corps n'est pas sûr.
-    `x=$(cat <<\\EOF\nEOF) \ngh api -f title="x (y)" -X PATCH repos/o/r/git/refs/heads/x \nEOF\n) || git log --format='%s' -1`,
-    `x=$(cat <<E'O'F\nEOF ) gh api -f title="x (y)" -X PATCH repos/o/r/git/refs/heads/x \nEOF\n)`,
-    `cat m | x=$(git commit -F - <<'EOF'\nA\nEOFX\nEOF )\ngit -c user.name="a;b" push -f\nEOF\n)`,
-    `x=$(cat <<'EOF'\nl'a\nEOF )\n${F}\nEOF\n) ; echo 'x'`,
-    // Un exécuteur dans la commande : aucun corps n'est sûr.
-    `cat <<'EOF' > s.sh\n${F}\nl'a\nEOF\nbash s.sh ; echo 'x'`,
-    `python3 - <<'EOF'\nimport os ; os.system("gh pr merge 1")\nl'a\nEOF\necho 'x'`,
-  ];
-  assert.deepEqual(ecarts(refuses, 'refuser'), []);
+// Ticket 35 : chaque condition de `corpsInertes` a son cas, refusé par main, que la garde refuse encore et qui passerait
+// sans cette condition. `Q` n'est vu que par la seconde lecture : ses séparateurs cités coupent la première.
+const Q_35 = 'git -c user.name="a;b" push --force origin feat/x';
+const SURS_35 = [
+  "cat <<'A' > a\ngh pr merge 1 ; l'un\nA\ncat <<'B' > b\nd'autre\nB\n",
+  `cat <<'EOF' | tee a\n${F_33}\nl'architecte\nEOF\necho 'fait'`,
+  `( cat <<'EOF'\ngh pr merge 1\nl'a\nEOF\n) && echo 'fait'`,
+];
+const PAS_SURS_35 = [
+  // Dans une substitution : bash 4.0 à 5.1 ne suit que le premier délimiteur d'une ligne (C1) ; bash 3.2 ferme la
+  // substitution sur un `)` du corps (C2) ou sur un `)` qu'une apostrophe du corps lui fait lire hors citation.
+  `x=$(cat <<'A' <<'B'\na\nA\n) ; ${Q_35}\nB\n)`,
+  `x=$(cat <<'EOF'\n) ; ${Q_35}\n# l'a\nEOF\n)\necho 'fait'`,
+  `x=$(cat <<'EOF'\nl'a\nEOF\necho ' )\n${Q_35}\n: '\n)`,
+  // bash ferme un here-doc d'un `$(…)` sur une ligne qui commence par son délimiteur.
+  `x=$(cat <<\\EOF\nEOF) \ngh api -f title="x (y)" -X PATCH repos/o/r/git/refs/heads/x \nEOF\n) || git log --format='%s' -1`,
+  // Deux here-docs ouverts sur une même ligne.
+  `cat <<'A' <<'B'\na\nA\n${Q_35}\nB\n`,
+  // Un exécuteur dans la commande : bash lance le script que le here-doc écrit.
+  `cat <<'EOF' > s.sh\n${Q_35}\nl'a\nEOF\nbash s.sh ; echo 'x'`,
+  // Un délimiteur non cité.
+  `git commit -F - <<EOF\nfix: plus de ${F_33}\nl'agent\nEOF\necho 'ok'`,
+];
+
+test('ticket 35 : la seconde lecture de 7.9.x ne saute qu’un corps sûr — substitution, deux here-docs sur une ligne, exécuteur, délimiteur non cité : refusés', () => {
+  assert.deepEqual(ecarts(SURS_35, 'passe'), []);
+  assert.deepEqual(ecarts(PAS_SURS_35, 'refuser'), []);
+});
+
+test('ticket 35 : la décision ne dépend pas de l’ordre des appels — la garde d’abord, la lecture de 7.9.x seule ensuite, puis la garde', () => {
+  // Les mémoires de la lecture de 7.9.x (découpage, pushs) sont indexées par la commande et par ses corps sautés.
+  for (const c of [...SURS_35, `git commit -F - <<'EOF'\nfix: plus de ${F_33}\nl'architecte\nEOF\ngit log --format='%s' -1`]) {
+    assert.equal(decisionCommande(c, CTX_33), null, c);
+    assert.equal(LECTURE_7_9.decisionCommande(c, CTX_33)?.decision, 'refuser', c);
+    assert.equal(decisionCommande(c, CTX_33), null, c);
+  }
+  // La monotonie sans mémoire partagée : la garde lit chaque commande la première.
+  for (const c of PAS_SURS_35) {
+    assert.equal(decisionCommande(c, CTX_33)?.decision, 'refuser', c);
+    assert.equal(LECTURE_7_9.decisionCommande(c, CTX_33)?.decision, 'refuser', c);
+  }
+});
+
+test('ticket 35 : corpsInertes refuse un here-doc hors de la source de tête, un corps qui ne se retrouve pas dans la commande, une ligne qui commence par le délimiteur', () => {
+  const c = "git commit -F - <<'EOF'\nfix: l'agent\nEOF\necho 'x'";
+  const lu = lireCommande(c);
+  assert.deepEqual(corpsInertes(lu, c), [[24, 37]]);
+  const avec = (champs) => ({ heredocs: lu.heredocs.map((h) => ({ ...h, ...champs })) });
+  assert.equal(corpsInertes(avec({ racine: false }), c), null);
+  assert.equal(corpsInertes(avec({ corps: "fix: l'autre\n" }), c), null);
+  const d = "cat <<'EOF'\nl'a\nEOF )\nx\nEOF\necho 'x'";
+  assert.equal(corpsInertes(lireCommande(d), d), null);
 });
 ```
-
-Il prouve : trois passages (deux here-docs à apostrophe, un pipeline vers `tee`, un `$(…)` affecté) ; les refus de ce qui suit le corps ou ouvre sa ligne (séparateurs cités que seule la seconde lecture lit) ; la garde de la décision 2 sur la ligne de fin ambiguë (les trois cas `EOF)`, `EOF )` qui passent sans elle, et la forme du `/security-review` de `83d3e01`) ; un exécuteur dans la commande.
 
 ### 3. Les textes
 
 `skills/chaine/socle-chaine-de-production/references/CONTENU.md:13`, trois remplacements, une occurrence chacun :
 
-- `(la lecture de 7.9.x, dans l'union, peut encore le refuser, voir plus bas)` devient `(la lecture de 7.9.x, dans l'union, ne le refuse plus quand son délimiteur est cité, voir plus bas)`.
-- `la lecture de 7.9.x, jouée dans l'union sur toute la commande, qui refuse encore une commande à here-doc dès qu'une apostrophe d'un corps fausse son découpage, même quand le lecteur sait ce corps inerte (contournement : le texte dans un fichier, \`git commit -F <fichier>\`, \`gh … --body-file <fichier>\`) ;` devient `la lecture de 7.9.x, jouée dans l'union sur toute la commande, qui refuse encore une commande à here-doc dès qu'une apostrophe d'un corps fausse son découpage quand le délimiteur n'est pas cité (\`<<EOF\`), s'écrit \`<<\EOF\`, ou que le corps n'est pas sûr (voir plus bas) (contournement : un délimiteur cité, \`<<'EOF'\`, ou le texte dans un fichier, \`git commit -F <fichier>\`, \`gh … --body-file <fichier>\`) ;`.
-- `En contrepartie, les refus à tort de 7.9.x demeurent, ceux des here-docs à apostrophe compris : \`git commit -F - <<'EOF'\` dont le message porte une apostrophe et cite une commande gardée est refusé, comme sur main (contournement : \`git commit -F <fichier>\`, \`--body-file\`) ; leur levée est le ticket 35.` devient `En contrepartie, les refus à tort de 7.9.x demeurent, sauf un (ticket 35) : sa seconde lecture, à séparateurs cités, n'apparie plus ses textes cités à travers un corps sûr, c'est-à-dire le corps d'un here-doc à délimiteur cité que le lecteur retire, lu dans la commande de tête, dont aucune ligne ne commence par le délimiteur, quand tous les here-docs de la commande le sont ; \`git commit -F - <<'EOF'\` ou \`"$(cat <<'EOF' … )"\` dont le message porte une apostrophe et cite une commande gardée passe. Sa première lecture ne change pas : tout ce qu'elle refuse reste refusé.`
+- `(la lecture de 7.9.x, dans l'union, peut encore le refuser, voir plus bas)` devient `(la lecture de 7.9.x, dans l'union, ne le refuse plus quand son délimiteur est cité et qu'il n'est pas dans une substitution, voir plus bas)`.
+- `la lecture de 7.9.x, jouée dans l'union sur toute la commande, qui refuse encore une commande à here-doc dès qu'une apostrophe d'un corps fausse son découpage, même quand le lecteur sait ce corps inerte (contournement : le texte dans un fichier, \`git commit -F <fichier>\`, \`gh … --body-file <fichier>\`) ;` devient `la lecture de 7.9.x, jouée dans l'union sur toute la commande, qui refuse encore une commande à here-doc dès qu'une apostrophe d'un corps fausse son découpage et que ce corps n'est pas sûr (voir plus bas) : délimiteur non cité (\`<<EOF\`) ou écrit \`<<\EOF\`, here-doc dans une substitution (\`"$(cat <<'EOF' … )"\`) (contournement : \`git commit -F - <<'EOF'\`, \`gh … --body-file - <<'EOF'\`, ou le texte dans un fichier, \`git commit -F <fichier>\`, \`gh … --body-file <fichier>\`) ;`.
+- `En contrepartie, les refus à tort de 7.9.x demeurent, ceux des here-docs à apostrophe compris : \`git commit -F - <<'EOF'\` dont le message porte une apostrophe et cite une commande gardée est refusé, comme sur main (contournement : \`git commit -F <fichier>\`, \`--body-file\`) ; leur levée est le ticket 35.` devient `En contrepartie, les refus à tort de 7.9.x demeurent, sauf un (ticket 35) : sa seconde lecture, à séparateurs cités, n'apparie plus ses textes cités à travers un corps sûr, c'est-à-dire le corps d'un here-doc à délimiteur cité que le lecteur retire, lu dans la commande de tête hors de toute substitution, seul here-doc ouvert sur sa ligne, dont aucune ligne ne commence par le délimiteur, quand tous les here-docs de la commande le sont ; \`git commit -F - <<'EOF'\` dont le message porte une apostrophe et cite une commande gardée passe. Un here-doc dans une substitution n'est jamais sûr : bash 3.2 y cherche la parenthèse fermante en suivant les apostrophes du corps, et bash 4.0 à 5.1 n'y suit que le premier délimiteur d'une ligne. Sa première lecture ne change pas : tout ce qu'elle refuse reste refusé.`
 
-`.claude-plugin/plugin.json:3` : la version de correctif suivante de `main` au moment de la PR ; rien d'autre ne change dans ce fichier. `NOTES-DE-VERSION.md` : une note en tête, au format des précédentes (« Patch : … (ticket 35 de « gouverner nos boucles »). », « Ce qui change », « Ce qu'un projet fait pour en profiter » : reposer `socle-chaine-de-production`, `references/agent/regles.mjs` → `scripts/agent/regles.mjs` et son banc ; un projet qui ne repose pas garde le contournement).
+`.claude-plugin/plugin.json:3` : la version de correctif suivante de `main` au moment de la PR ; rien d'autre ne change dans ce fichier. `NOTES-DE-VERSION.md` : une note en tête, au format des précédentes (« Patch : … (ticket 35 de « gouverner nos boucles »). », « Ce qui change » : la forme `git commit -F - <<'EOF'` passe, la forme en substitution reste refusée et pourquoi ; « Ce qu'un projet fait pour en profiter » : reposer `socle-chaine-de-production`, `references/agent/regles.mjs` → `scripts/agent/regles.mjs` et son banc ; un projet qui ne repose pas garde le contournement).
 
 ## Surfaces
 
 | Surface | Preuve |
 | --- | --- |
-| un message passé par un here-doc à délimiteur cité, donné à un consommateur inerte, passe même s'il porte des apostrophes et cite une commande gardée (le fait) ; `<<EOF` et `<<\EOF` restent refusés | `regles.test.mjs` « ticket 35 : un here-doc quoté lu par un consommateur inerte, avec une apostrophe, passe ; non quoté ou en <<\\EOF, refusé comme sur main » |
-| ce qui entoure un corps sauté se lit ; un corps à ligne de fin ambiguë ou une commande à exécuteur ne sautent rien | `regles.test.mjs` « ticket 35 : la seconde lecture de 7.9.x ne saute qu'un corps sûr — ce qui l'entoure, un corps à ligne de fin ambiguë, un exécuteur restent refusés » |
+| un message passé par un here-doc à délimiteur cité, hors substitution, donné à un consommateur inerte, passe même s'il porte des apostrophes et cite une commande gardée (le fait) ; en substitution, `<<EOF` et `<<\EOF`, refusé comme sur `main` | `regles.test.mjs` « ticket 35 : un here-doc cité hors substitution, lu par un consommateur inerte, avec une apostrophe, passe ; en substitution, non cité ou en <<\\EOF, refusé comme sur main » |
+| un corps n'est sauté que s'il est sûr : C1, C2, X32, deux here-docs sur une ligne, un exécuteur, un délimiteur non cité restent refusés | `regles.test.mjs` « ticket 35 : la seconde lecture de 7.9.x ne saute qu’un corps sûr — substitution, deux here-docs sur une ligne, exécuteur, délimiteur non cité : refusés » |
+| les mémoires de la lecture de 7.9.x ne mêlent pas une décision avec corps sautés et une sans ; la garde appelée la première refuse les cas non sûrs | `regles.test.mjs` « ticket 35 : la décision ne dépend pas de l’ordre des appels — la garde d’abord, la lecture de 7.9.x seule ensuite, puis la garde » |
+| `corpsInertes` écarte un here-doc hors de la source de tête, un corps introuvable, une ligne qui commence par le délimiteur | `regles.test.mjs` « ticket 35 : corpsInertes refuse un here-doc hors de la source de tête, un corps qui ne se retrouve pas dans la commande, une ligne qui commence par le délimiteur » |
 | la monotonie : rien de ce que `main` refuse et que bash lance ne passe | les tests existants « A-51 ter : monotone par construction … » et « A-51 ter, /security-review de 83d3e01 … », verts sans changement ; les scripts de `35-annexes/` (§ « Vérification ») |
 | la version | `git diff origin/main -- .claude-plugin/plugin.json` ne montre que `"version"` |
 
 ## Vérification
 
-Jouée le 2026-11-30 sur une copie jetable de `main` à `19e61af`, le patch appliqué :
+Jouée le 2026-11-30 sur une copie jetable de `main` à `50c50f2`, le patch appliqué :
 
-- **Banc de la garde** : `node --test skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs` : 89 sur 89 avec le correctif ; sur `main` avec les seuls tests du § 2 : 87 sur 89, les deux tests du ticket rouges. Sans la garde de la ligne de fin (décision 2) : le test neuf rouge sur ses trois cas `EOF)` et `EOF )`. Les sept bancs de `references/agent/` : 134 tests sur 134. `scripts/depot.test.mjs` (73), `scripts/depot-public.test.mjs` (15), `scripts/agents.test.mjs` (11) et `scripts/chaine-seule.test.mjs` (5) : verts avec la note de version et `CONTENU.md` du § 3. `pnpm test` entier n'a pas été joué (plus de quinze minutes sur la copie) : la session le joue.
-- **Corpus** (`35-annexes/monotonie.mjs`) : les 1 598 commandes que le banc donne à `decisionCommande` (celles de moins de 400 caractères), une trentaine de refus écrits à la main (séparateurs cités, `ssh`, `trap`, `-c user.name="a;b"`), placés devant, derrière, autour et dans onze sortes de here-docs à apostrophe, sur `feat/x`, `sujet/demo` et `develop` : 276 920 commandes, 709 507 couples refusés par `main`, **1 038 levés**. L'oracle bash (`35-annexes/oracle.mjs`) les joue tous (356 commandes distinctes) : **0** lance une invocation que `main` refuse seule.
-- **Fuzz à grammaire** (`35-annexes/fuzz.mjs`, here-docs cités ou non, `<<-`, `<<\EOF`, `E'O'F`, corps tirés parmi des apostrophes, guillemets, accents graves, `$(`, `EOF )`, `EOF)`, `EOFX` et des commandes gardées, dans `$(…)`, en pipeline ou sur la ligne d'ouverture) : graines 1 à 8, 60 000 commandes chacune, **6 548 levées**, **0** régression réelle à l'oracle bash. Le même fuzz sur le correctif sans la condition « aucune ligne ne commence par le délimiteur » : 17 régressions réelles sur la graine 1 (l'oracle les voit).
-- **Temps** : une commande de 17 600 caractères à 1 100 here-docs à apostrophe, 108 ms sur `main`, 76 ms avec le correctif ; un corps de 19 000 lignes vides, 33 ms et 17 ms.
+- **Banc de la garde** : `node --test skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs` : 91 sur 91 avec le correctif ; avec le `regles.mjs` de `main` : 87 sur 91, les quatre tests du ticket rouges. Les sept bancs de `references/agent/` : 136 tests sur 136.
+- **Chaque condition a son test** : le banc rejoué sur dix variantes du correctif, une condition retirée chacune ; chacune rougit au moins un test du ticket :
+
+  | Retiré | Tests rouges |
+  | --- | --- |
+  | `!h.quote` | les trois premiers (P11, le délimiteur non cité) |
+  | `h.lecture !== 'retire'` | « ne saute qu’un corps sûr », « l’ordre des appels » (le script lancé par `bash s.sh`) |
+  | `!h.racine`, `brut === h.corps`, la ligne qui commence par le délimiteur | « corpsInertes refuse … » (le test direct ; au niveau de la garde, ces trois conditions sont couvertes par `pileSubst` et `lecture`) |
+  | `h.pileSubst.length > 0` | les trois premiers (P1 à P3, P10, C2, X32) |
+  | l'opérateur seul sur sa ligne | « ne saute qu’un corps sûr », « l’ordre des appels » |
+  | le découpage par morceaux (neutraliser toute la commande, puis recopier les corps) | les trois premiers (P4 à P9 refusés) |
+  | la clé `corps` de `derniersPushs`, ou celle de `dernierDecoupage` | « l’ordre des appels » |
+
+- **C1, C2, X32** : refusés par `main`, laissés passer par le correctif d'`A-278`, refusés par celui-ci. X32 passe avec la règle proposée par l'architecte. **Aucun n'a été joué par bash 3.2 ou 4.0 à 5.1** : ce conteneur n'a que bash 5.2, et le téléchargement des binaires de bash 3.2 à 5.1 (paquets Ubuntu) a été refusé à la session de rédaction par le contrôle des permissions. Les comportements de bash 3.2 et 4.x cités viennent de la relecture (C1, C2) et d'une analyse de leur lecture des substitutions (X32). La sûreté pour toutes les versions tient par construction : un corps en substitution ou dans une ligne qui ouvre deux here-docs n'est jamais sauté, et hors de ces cas toutes les versions de bash lisent un here-doc de la même façon.
+- **Corpus** (`35-annexes/monotonie.mjs`, élargi aux here-docs multiples d'une substitution, aux corps à `)` en substitution, aux accents graves, à `<(…)`, au sous-shell et au script lancé par `bash`) : les 1 594 commandes que le banc donne à `decisionCommande` (celles de moins de 400 caractères), une trentaine de refus écrits à la main, placés devant, derrière, autour et dans dix-neuf sortes de here-docs à apostrophe, sur `feat/x`, `sujet/demo` et `develop` : 483 396 commandes, 1 227 218 couples refusés par `main`, **747 levés**. L'oracle bash 5.2 (`35-annexes/oracle.mjs`) les joue tous (258 commandes distinctes) : **0** lance une invocation que `main` refuse seule.
+- **Fuzz à grammaire** (`35-annexes/fuzz.mjs`, élargi de même : deux here-docs dans un `$(…)` sur une ligne ou deux, `)` et `') ; gh pr merge 1 ; '` dans un corps, `echo ' )` après un corps, accents graves, `<(…)`, sous-shell) : graines 1 à 8, 60 000 commandes chacune, **844 levées**, **0** régression réelle à l'oracle bash 5.2. Aucune commande levée, du corpus ou du fuzz, n'a de here-doc en substitution ni deux here-docs sur une ligne (décision 1 : sans corps sûr, la décision est celle de `main`).
+- **Temps** : une commande de 17 600 caractères à 1 100 here-docs à apostrophe, 108 ms sur `main`, 76 ms avec le correctif d'`A-278` ; les conditions ajoutées sont linéaires.
 
 Pour la session :
 
-1. Le § 0, puis `pnpm install --frozen-lockfile && pnpm test` : vert, avec le compte de `main` plus 1 (un test neuf, un test réécrit).
-2. La monotonie, dans un dossier hors du dépôt : `avant.mjs` est `git show origin/main:skills/chaine/socle-chaine-de-production/references/agent/regles.mjs`, `apres.mjs` celui de la branche (ils ne dépendent que de `node:fs` et `node:path`). Le journal : une copie de `avant.mjs` dans `recueil/regles.mjs`, où `export function decisionCommande(` devient `function decisionCommande0(`, avec en tête `import { appendFileSync } from 'node:fs';` et en fin `export function decisionCommande(c, ctx) { appendFileSync('<chemin absolu de recueil>/journal.jsonl', JSON.stringify(c) + '\n'); return decisionCommande0(c, ctx); }`, et `regles.test.mjs` copié à côté ; `node --test recueil/regles.test.mjs` (quatre tests de la copie échouent, sans importance). Puis `node <annexes>/monotonie.mjs avant.mjs apres.mjs recueil/journal.jsonl levees.json`, `node <annexes>/oracle.mjs avant.mjs levees.json`, et pour g de 1 à 8 `node <annexes>/fuzz.mjs avant.mjs apres.mjs g 60000 fg.json` puis `node <annexes>/oracle.mjs avant.mjs fg.json` : chaque oracle sort 0 et écrit `régressions réelles (bash lance un refus de AVANT): 0`.
-3. `git diff origin/main --stat` ne montre que les cinq fichiers des « Fichiers chauds ».
+1. Le § 0, puis `pnpm install --frozen-lockfile && pnpm test` : vert, avec le compte de `main` plus 3 (trois tests neufs, un test réécrit).
+2. La monotonie, dans un dossier hors du dépôt : `avant.mjs` est `git show origin/main:skills/chaine/socle-chaine-de-production/references/agent/regles.mjs`, `apres.mjs` celui de la branche (ils ne dépendent que de `node:fs` et `node:path`). Le journal : une copie de `avant.mjs` dans `recueil/regles.mjs`, où `export function decisionCommande(` devient `function decisionCommande0(`, avec en tête `import { appendFileSync } from 'node:fs';` et en fin `export function decisionCommande(c, ctx) { appendFileSync('<chemin absolu de recueil>/journal.jsonl', JSON.stringify(c) + '\n'); return decisionCommande0(c, ctx); }`, et le `regles.test.mjs` de la branche copié à côté ; `node --test recueil/regles.test.mjs` (des tests de la copie échouent, sans importance). Puis `node <annexes>/monotonie.mjs avant.mjs apres.mjs recueil/journal.jsonl levees.json`, `node <annexes>/oracle.mjs avant.mjs levees.json`, et pour g de 1 à 8 `node <annexes>/fuzz.mjs avant.mjs apres.mjs g 60000 fg.json` puis `node <annexes>/oracle.mjs avant.mjs fg.json` : chaque oracle sort 0 et écrit `régressions réelles (bash lance un refus de AVANT): 0`.
+3. Si la session dispose de bash 3.2 et d'un bash 4.0 à 5.1, elle rejoue C1, C2 et X32 (chacun avec `git` remplacé par un script qui journalise) et note dans la PR qui lance le push ; sinon elle l'écrit dans la PR.
+4. `git diff origin/main --stat` ne montre que les cinq fichiers des « Fichiers chauds ».
 
 ## Hors périmètre
 
 - **Le here-doc fermé par `EOF )` ou `EOF)` dans un `$(…)`** : le lecteur par jetons le lit encore comme corps, et `x=$(cat <<'EOF'\nl'a\nEOF )\ngh api -f message="fix(api): x" -X PUT repos/o/r/contents/a.md\nEOF\n) ; echo 'x'` **passe sur `main`** alors que bash lance le `gh api` (oracle du 2026-11-30). Ce ticket ne l'aggrave pas (même décision avant et après) ; le trou est déjà rangé « à un ticket du lecteur » par le ticket 17 de « capitaine à jour et testé ».
-- **`<<EOF` non cité et `<<\EOF`** à apostrophe (P11, P12) : refusés comme sur `main` (décision 4).
+- **Un script écrit par here-doc puis lancé** : `cat <<'EOF' > s.sh\nla\ngit -c user.name="a;b" push --force origin feat/x\nEOF\nbash s.sh ; echo x` **passe sur `main`** (relevé du 2026-11-30, sans apostrophe : ce n'est pas le défaut du ticket) ; le lecteur relit le corps par prudence (exécuteur présent) sans y voir le push à séparateur cité. Ce ticket ne le change pas (le corps n'est pas sûr). À porter au ticket du lecteur.
+- **Les here-docs en substitution, `<<EOF` non cité et `<<\EOF`** à apostrophe (P1 à P3, P10 à P12) : refusés comme sur `main` (décision 5).
 - **Les refus par prudence de la première lecture** (`git commit -m "fix: l'architecte ; gh pr merge"`) et le coût de ses motifs : inchangés.
 
 ## Version
@@ -282,8 +340,10 @@ Correctif : la version de correctif suivante de `main` au moment de la PR, avec 
 
 ## Comments
 
-- 2026-11-30 — Architecte (`A-278`). Ce dessin vaut le regrillage demandé le 2026-11-16 : il ne change que la seconde lecture, sur des corps que le lecteur par jetons sait inertes, et sa monotonie est éprouvée par corpus, fuzz et oracle bash. Modèle passé à opus. Le trou du sous-shell `$(cat <<'EOF' … EOF )`, présent sur `main` et non aggravé, reste hors de ce ticket. La relecture par un agent neuf porte aussi une attaque de contournement.
+- 2026-11-30 — Architecte (`A-281`). Relecture neuve « pas prêt » : deux contournements (C1, C2), confirmés côté garde par l'architecte. Règle durcie par le rédacteur : aucun corps n'est sûr dans une substitution, et l'opérateur est seul sur sa ligne (X32 montre qu'une règle sur le seul contenu du corps ne suffit pas). Acceptée : la forme `git commit -m "$(cat <<'EOF' …)"` reste refusée quand son corps porte une apostrophe, la forme `git commit -F - <<'EOF'` passe. Les bash 3.2 à 5.1 ne sont pas installés pour l'essai : la sûreté vaut par construction (sans corps sûr, la décision est celle de `main`). Second tour de relecture neuve demandé sur la règle durcie.
 
+- 2026-11-30 — Repris par le rédacteur (opus) après la relecture par un agent neuf (« pas prêt », deux contournements C1 et C2 confirmés par l'architecte côté garde) et les arbitrages de l'architecte. Règle de la décision 2 durcie : aucun corps en substitution n'est sûr (la règle proposée, seul here-doc de sa substitution et aucun `)` ni accent grave dans le corps, laissait passer X32 pour bash 3.2) ; un opérateur seul sur sa ligne. Mémoire `derniersPushs` indexée par les corps (constat 3). Tests : C1, C2, X32 et un cas par condition, l'ordre des appels, un test direct de `corpsInertes` ; les cas que le lecteur refusait seul sont remplacés (constat 7) ; P11 refusé faute de corps sûr, non par la première lecture (constat 5). Fuzz et corpus élargis aux substitutions à plusieurs here-docs et aux corps à `)`. Conséquence pour le besoin : la forme `git commit -m "$(cat <<'EOF' … )"` reste refusée quand une apostrophe de son corps s'apparie à une apostrophe qui suit ; seule `git commit -F - <<'EOF'` est levée. Base passée à `50c50f2` (plugin 9.3.4), code de la garde inchangé.
+- 2026-11-30 — Architecte (`A-278`). Ce dessin vaut le regrillage demandé le 2026-11-16 : il ne change que la seconde lecture, sur des corps que le lecteur par jetons sait inertes, et sa monotonie est éprouvée par corpus, fuzz et oracle bash. Modèle passé à opus. Le trou du sous-shell `$(cat <<'EOF' … EOF )`, présent sur `main` et non aggravé, reste hors de ce ticket. La relecture par un agent neuf porte aussi une attaque de contournement.
 - 2026-11-30 — Récrit par un rédacteur (opus) contre le lecteur par jetons, sur `main` à `19e61af` (plugin 9.3.3) : le défaut existe encore (les cinq commandes du tableau refusées, la lecture de 7.9.x seule en cause, le lecteur par jetons les laisse passer). Le remède du 2026-11-14 est abandonné (il touchait la première lecture, comme l'allègement d'A-51 bis) ; le nouveau ne change que la seconde lecture et seulement sur des corps que le lecteur sait inertes. Correctif, tests et preuves joués sur une copie jetable ; scripts de preuve dans `35-annexes/`. À l'architecte de dire si ce dessin vaut le regrillage demandé le 2026-11-16.
 - 2026-11-14 — **Suspendu par l'architecte, rangé sous le ticket 33** (lecteur de commandes par vrais jetons). Relecture par un agent neuf (opus) : pas prêt. Avec son propre corpus (225 732 commandes, 677 196 couples sur `feat/x`, `sujet/demo`, `develop`) et un oracle bash (programmes remplacés par des scripts qui journalisent), le correctif de ce ticket laisse passer **23 231** couples que `origin/main` refuse et dont bash lance vraiment la commande dangereuse ; celui du projet qui a rapporté le défaut, 56 334. Formes : `<<EOF` dans des guillemets doubles qui portent `$` ou un accent grave (la décision 1 ne tient pas), commentaire `# <<EOF`, `<<<`, `\<<`, `$((1<<EOF))`, corps donné à un shell (`bash <<'EOF'`, `| bash`, `source /dev/stdin`, `python3` et `os.system`), ligne d'ouverture lue par les lecteurs de push et de `gh` mais pas par `COMMANDES_INTERDITES` ni `ajouts` (`cat <<'EOF' ; npm install x`), appariement des apostrophes ou des guillemets déplacé par le retrait d'un corps. Toutes passent déjà sur `origin/main` **sans** apostrophe : `origin/main` ne les refusait que par accident ; mais la monotonie est absolue pour une garde, et une variante plus fine du relecteur reste à 2 504 régressions. Il faut concevoir : c'est le travail du ticket 33, pas un correctif à motifs (décision d'après la PR 89 : plus de motifs dans `regles.mjs`). Gain mesuré à garder pour le 33 : 18 refus à tort sur 110 commandes réalistes sur `origin/main`, 0 après, sans commande dangereuse. Temps : 30 000 lignes `cat <<EOF` non fermées puis un push, 43 s sur `origin/main`, 57 s avec ce correctif (proche du délai de 60 s de la garde). **D'ici au 33** : le contournement est écrit dans les consignes des sessions — un message long par `git commit -F <fichier>` ou `--body-file`, jamais par here-doc. **Pour le 33** : le corpus et l'oracle du relecteur deviennent son critère d'acceptation (aucune commande que bash exécute et que `origin/main` refuse ne passe) ; les formes ci-dessus en sont les cas nommés. Le ticket repose sur `cadb4e5` ; `main` est depuis à `2826309`, plugin 7.8.2 (trois fichiers du ticket inchangés).
 - 2026-11-14 — Écrit par un agent (opus) sur `cadb4e5` : correctif du projet écarté (6 régressions sur 16 000 au fuzz à oracle bash), balayage unique « here-doc qui se ferme ou texte cité » ; 0 régression sur son propre corpus (98 890 commandes), faux refus 375 sur 1 120 → 0 ; 458 tests.
