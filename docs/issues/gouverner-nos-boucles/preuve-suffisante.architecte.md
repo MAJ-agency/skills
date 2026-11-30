@@ -4,12 +4,12 @@ Carte de l'architecte B du programme « gouverner nos boucles », ouverte le 202
 
 ## Fiche
 
-Phase: suivi — cycle 2.0.1 : #374 (`.67`), livraison du sujet, puis CLI 2.0.1 ; CLI 2.0.0 publiée le 2026-11-20 (`A-240`)
-Architecte: architecte preuve-suffisante du 2026-11-21 (second compte, depuis le 2026-11-21, 16 h 45 UTC ; avant lui architecte preuve-suffisante du 2026-11-19, premier compte, arrêté par sa limite hebdomadaire)
+Phase: suivi — publication de la CLI 2.0.4, bloquée par GitHub Actions ; puis relève 21 du conducteur (`.99`, `.98`, `SPEC_ALL_ANC-10`)
+Architecte: architecte preuve-suffisante du 2026-11-30 (quatrième compte, depuis le 2026-11-30, 20 h 45 UTC ; avant lui architecte preuve-suffisante du 2026-11-27, troisième compte, et architecte preuve-suffisante du 2026-11-21, second compte, arrêtés) ; passations : [`passation/2026-11-30-architecte-anchorpost.md`](passation/2026-11-30-architecte-anchorpost.md) et les précédentes
 Objectif: mener le chantier `SPEC_ALL_ANC-5` (la preuve suffisante) jusqu'à sa livraison dans `develop`, puis la publication de la CLI 2.0.0.
 Dépôts: `MAJ-agency/anchorpost` ; `MAJ-agency/skills` pour cette carte seule.
 Source: la passation ci-dessus ; la carte du chantier, `docs/features/anchorpost/all/SPEC_ALL_ANC-5-preuve-suffisante.map.md`, branche `sujet/preuve-suffisante-cas` d'Anchorpost.
-Capitaines: Anchorpost — capitaine anchorpost du 2026-11-21 (Opus, second compte, depuis le 2026-11-21, 16 h 50 UTC) ; avant lui capitaine anchorpost du 2026-11-19 (2) (Opus, depuis le 2026-11-19, 19 h 52 UTC ; avant lui capitaine anchorpost du 2026-11-19, Fable, de 09 h 44 à 16 h 28, archivé). `skills` — capitaine skills du 2026-11-19, archivé le 2026-11-19 après la fusion de la PR 133.
+Capitaines: Anchorpost — capitaine anchorpost du 2026-11-30 (Sonnet, quatrième compte, depuis le 2026-11-30, 20 h 47 UTC). Avant lui : Anchorpost — capitaine anchorpost du 2026-11-21 (Opus, second compte, depuis le 2026-11-21, 16 h 50 UTC) ; avant lui capitaine anchorpost du 2026-11-19 (2) (Opus, depuis le 2026-11-19, 19 h 52 UTC ; avant lui capitaine anchorpost du 2026-11-19, Fable, de 09 h 44 à 16 h 28, archivé). `skills` — capitaine skills du 2026-11-19, archivé le 2026-11-19 après la fusion de la PR 133.
 
 ## Chantiers
 
@@ -82,6 +82,10 @@ Capitaines: Anchorpost — capitaine anchorpost du 2026-11-21 (Opus, second comp
 | sous-agent | contre-relecture de la PR 133 | 321 089 tokens |
 | architecte preuve-suffisante du 2026-11-21 | architecte B, second compte | lancé le 2026-11-21, 16 h 28 UTC |
 | capitaine anchorpost du 2026-11-21 | capitaine d'Anchorpost, second compte (Opus) | lancé le 2026-11-21, 16 h 50 UTC |
+| architecte preuve-suffisante du 2026-11-27 | architecte B, troisième compte | environ 25 $ au 2026-11-29 |
+| capitaine anchorpost du 2026-11-27 | capitaine d'Anchorpost, troisième compte | 0,40 $, archivé le 2026-11-30 |
+| architecte preuve-suffisante du 2026-11-30 | architecte B, quatrième compte | lancé le 2026-11-30, 20 h 45 UTC |
+| capitaine anchorpost du 2026-11-30 | capitaine d'Anchorpost, quatrième compte (Sonnet) | lancé le 2026-11-30, 20 h 47 UTC |
 
 ## Passation
 
@@ -173,3 +177,8 @@ Rien encore.
 - 2026-11-20, 12 h 55 UTC — relève 6 du conducteur en place (conducteur preuve-suffisante du 2026-11-20 (3), 7.37.3). Le conducteur 5 est archivé. Le deuxième projet (484d412) et le premier projet (7b21165) sont rattachés en lecture à la session de l'architecte. `A-242` corrige `A-241` sur #372.
 - 2026-11-21, 16 h 40 UTC — **PASSATION À UN ARCHITECTE D'UN AUTRE COMPTE** : [`passation/2026-11-21-architecte-anchorpost.md`](passation/2026-11-21-architecte-anchorpost.md). Le premier compte est arrêté par sa limite hebdomadaire depuis le 2026-11-20 vers 14 h 20 UTC (levée le 22 à 19 h UTC) : conducteur, capitaine et fille de `.67` sont tombés, sans perte, et la main est libre. Il reste #374 (`.67`, code poussé, à merger sur le sujet `06d84d5`, à contre-relire et à accorder), puis la livraison et la CLI 2.0.1.
 - 2026-11-21, 16 h 52 UTC — REPRISE PAR L'ARCHITECTE DU SECOND COMPTE (architecte preuve-suffisante du 2026-11-21, plugin 7.37.3, égal au marketplace). État lu sur GitHub, conforme à la passation : `develop` `302abf4`, sujet `06d84d5`, seule PR ouverte #374 (`.67`, brouillon, sommet `2190590`, base `54c6761`). Lancés : capitaine anchorpost du 2026-11-21 et conducteur preuve-suffisante du 2026-11-21 (relève 7), Opus, « auto » ; le conducteur porte au journal du chantier `A-242` à `A-245`, puis lance une fille neuve sur #374 (merge du sujet, contre-revue, mon accord après lecture de `scan.ts`, label, entrée), puis la livraison. Prochaine décision libre : `A-246`.
+- 2026-11-27 à 2026-11-30 — tenus par la carte du chantier et les passations du [2026-11-27](passation/2026-11-27-reprise-architecte-plugin.md) et du [2026-11-30](passation/2026-11-30-architecte-anchorpost.md) ; cette carte, nettoyée sur `main`, s'arrêtait au 2026-11-21.
+- 2026-11-30, 20 h 45 UTC — REPRISE PAR L'ARCHITECTE DU QUATRIÈME COMPTE (architecte preuve-suffisante du 2026-11-30). Skill chargé en 8.4.0, marketplace en 9.3.3 : je suis les fichiers du marketplace. graphify présent, outils de session chargés, pas d'outil GitHub MCP : `gh api`. Passation du 2026-11-30 lue et copiée sur cette branche ; carte du chantier lue au sommet `162a743` (passation de la relève 20). Limite d'usage du compte : `allowed`.
+- 2026-11-30, 20 h 46 UTC — état lu à la source : npm sert 2.0.3 ; `apps/cli/` et `packages/` de `develop` (`6273689`) identiques à `32091c3` ; GitHub Actions toujours arrêté (jobs du 2026-11-30 à 13 h 13 UTC en échec en 2 à 4 s) ; #436 (API) porte `à-fusionner`, hors du gel A-466 ; #419 en brouillon ; l'alerte CodeQL n° 12 ne se lit pas d'ici (403).
+- 2026-11-30, 20 h 47 UTC — capitaine anchorpost du 2026-11-30 lancé (Sonnet, « auto », prompt de `lancement.md` 9.3.3, gel A-466 dans sa situation).
+- 2026-11-30, 20 h 50 UTC — question au produit : la voie de publication de la 2.0.4 (recommandation : rétablir GitHub Actions le temps d'une publication).
