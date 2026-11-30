@@ -114,3 +114,5 @@ Jouée en écrivant ce ticket, sur la copie de `main` à `50c50f2` : `# pass 0`,
 - Tout changement de `regles.mjs`.
 
 ## Comments
+
+- 2026-11-30 — Architecte. Relu par un agent neuf : « prêt », aucun constat (littéraux, assertion, signature, lignes et origine des faits vérifiés).
