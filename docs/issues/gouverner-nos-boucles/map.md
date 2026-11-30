@@ -484,6 +484,8 @@ Tickets, dans l'ordre (rédaction par sous-agents, relecture par un agent neuf, 
 
 ## Passation — pour la session de suite de l'architecte
 
+**Reprise du 2026-11-30 (changement de compte, demande du produit) : lire d'abord [`passation/2026-11-30-reprise-architecte-plugin.md`](passation/2026-11-30-reprise-architecte-plugin.md).** Elle remplace, pour l'état courant, celle du 2026-11-27, qui reste vraie pour la méthode ; le prompt de l'architecte de suite est à sa fin.
+
 **Reprise du 2026-11-27 (changement de compte) : lire d'abord [`passation/2026-11-27-reprise-architecte-plugin.md`](passation/2026-11-27-reprise-architecte-plugin.md).** Elle remplace, pour l'état courant, celle du 2026-11-23.
 
 **Reprise du 2026-11-23 (changement de compte, demande du produit) : [`passation/2026-11-23-reprise-architecte-plugin.md`](passation/2026-11-23-reprise-architecte-plugin.md).** Elle remplace, pour l'état courant, celle du 2026-11-21.
@@ -1676,3 +1678,4 @@ La session de suite fait, dans cet ordre :
 - 2026-11-30 00 h 05 UTC — #215 tour 1 corrigé (64de3ff, delta lu, conforme ; exception CONTEXT.md, terme du glossaire, acceptée) ; #214 (périmètre figé, fin du programme) fusionnée sur main (6c05b9a, 9.3.2, sans mot privé) ; merge de main demandé à #215.
 - 2026-11-30 00 h 15 UTC — #215 : merge de #214 vérifié (4781e15, deux fichiers de documentation seulement), CodeQL vert ; verdict conforme (trois fichiers à secret relus), ordre et label posés ; le capitaine de « socles à jour » la prendra.
 - 2026-11-30 00 h 50 UTC — #215 fusionnée (`19e61af`, 9.3.3) par le capitaine de « socles à jour » ; arbre de main `3bbf05b` identique au sommet ordonné `4781e15`, parent `6c05b9a`, lu à la source. Premier passage du workflow « Dépôt public » sur main : rouge, sortie 2, « le secret manque ou est vide » (attendu tant que le produit n'a pas créé le secret ; journal relu : rien de privé). Session du ticket 125 archivée (aucun réveil ; 8,32 $). Ticket 125 en `Fait`. La mise en public de l'arbre est faite (PR1 #209, PR2 #212, PR3 #215).
+- 2026-11-30 — Arrêt demandé par le produit et passation à un architecte sur un autre compte : aucune session de ce programme en vie (tickets et capitaines archivés, ni conducteur ni fille), aucun réveil en attente ; passation écrite dans `passation/2026-11-30-reprise-architecte-plugin.md`, avec le prompt de l'architecte de suite. En attente du produit : le secret `DEPOT_PUBLIC_MOTS`, les branches anciennes, la ligne `Claude-Session:` des commits.
