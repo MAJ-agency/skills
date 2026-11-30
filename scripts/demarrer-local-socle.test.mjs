@@ -6,6 +6,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFile
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
+import { nomsDeProjets } from "./noms-de-projets.mjs";
 import { fileURLToPath } from "node:url";
 import { dossierTemporaire, environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
 
@@ -120,7 +121,8 @@ test("demarrer-local du socle : base existante en SQL_ASCII, sortie 6, commandes
   assert.match(r.stderr, /psql .* -d postgres -c 'DROP DATABASE jouet'/);
   assert.match(r.stderr, /bash scripts\/db\/demarrer-local\.sh/);
   assert.match(r.stderr, /puis rejouer les migrations du projet/);
-  assert.doesNotMatch(r.stderr, /iroki|--filter/i);
+  assert.doesNotMatch(r.stderr, /--filter/i);
+  assert.deepEqual(nomsDeProjets(r.stderr), []);
   assert.ok(!appels.some((l) => /DROP/.test(l)), `aucun DROP exécuté : ${appels}`);
   assert.ok(!appels.some((l) => l.startsWith("createdb ")), `aucun createdb : ${appels}`);
 });

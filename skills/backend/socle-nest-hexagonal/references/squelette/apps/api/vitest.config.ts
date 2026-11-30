@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 
 // Alias hexagonaux : miroir des `paths` de tsconfig.json. On les déclare via
 // resolve.alias (natif Vite) plutôt qu'un plugin, pour rester insensible aux
-// versions (vite-tsconfig-paths v6 exige Vite 6, or Vitest 2.1 embarque Vite 5).
+// versions (vite-tsconfig-paths suit la majeure de Vite ; vitest 5 n'embarque
+// plus Vite : il est déclaré dans le package.json, à côté de vitest).
 const r = (p: string): string => resolve(__dirname, p);
 
 export default defineConfig({

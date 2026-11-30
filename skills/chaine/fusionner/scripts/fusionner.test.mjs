@@ -713,6 +713,28 @@ test("boucle.sh : sujet livré — hors-sujet posé, ni branche créée ni recib
   assert.ok(d.etat().pulls.every((p) => p.number !== 80 || p.base !== "sujet/lot"));
 });
 
+// Ticket 108, constat (10) de l'essai réel : la carte est entrée dans develop avec la livraison, en `4-vague-2` ;
+// la branche du sujet est supprimée. Une PR vers develop d'un ticket du sujet ne le rouvre pas.
+test("boucle.sh : sujet livré, carte encore en 4-vague-2 — hors-sujet posé, ni branche créée ni reciblage, aucune ligne REGROUPÉE", () => {
+  const d = depotSujetLivre("4-vague-2");
+  // La carte change de phase sur develop par un commit ordinaire : la livraison est la fusion qui suit.
+  d.branche("sujet/lot", "origin/develop", { "lot.md": "lot\n" }, "feat(demo): lot (#79)");
+  d.git("switch", "-q", "develop");
+  d.git("merge", "-q", "--ff-only", "origin/develop");
+  d.git("merge", "-q", "--no-ff", "-m", "Merge pull request #81 from org/sujet/lot", "sujet/lot");
+  d.git("push", "-q", "origin", "develop");
+  d.git("push", "-q", "origin", ":refs/heads/sujet/lot");
+  d.git("fetch", "-q", "--prune", "origin");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const r = d.lancer(script("boucle.sh"));
+  assert.equal(branchesDistantes(d), "", "aucune branche sujet/lot recréée");
+  assert.ok(ecritures(d).includes("POST issues/80/labels"), r.stdout + r.stderr);
+  assert.ok(!ecritures(d).some((e) => e.startsWith("PATCH pulls/80")), "jamais reciblée");
+  assert.ok(d.etat().pulls.every((p) => p.number !== 80 || p.base !== "sujet/lot"));
+  assert.ok(!d.etat().pulls.some((p) => p.labels.includes("sujet-auto")), "aucun sujet-auto");
+  assert.doesNotMatch(r.stdout + r.stderr, /REGROUPÉE/);
+});
+
 test("file.sh : sujet en cours (Phase: 4-code) — PR toujours reciblée sur le sujet", () => {
   const d = depotSujetLivre("4-code");
   d.git("push", "-q", "origin", "origin/develop:refs/heads/sujet/lot");
@@ -1483,7 +1505,7 @@ test("passer.sh : une livraison intermédiaire dont un fichier sous un index par
 });
 
 // ── Règle d'ascendance : la cible qui bouge pendant la CI, l'arbre du squash différent de l'arbre testé ──────────
-// Le défaut vécu sur `fedora` (2026-11-18) : #1986 squashée sur un develop que son sommet testé ne contenait pas,
+// Le défaut vécu sur un projet (2026-11-18) : une PR squashée sur un develop que son sommet testé ne contenait pas,
 // malgré le réglage « strict » de GitHub.
 const fusionsDe = (d, n) => d.journal().filter((e) => e.methode === "PUT" && e.route === `pulls/${n}/merge`);
 const shaDe = (d, n) => JSON.parse(fusionsDe(d, n)[0].entree).sha;
@@ -2204,7 +2226,7 @@ test("passer.sh : le passage de A finit entre l'éligibilité et la prise du ver
   }
 });
 
-// ── Fusion sans effet (ticket 3 de capitaine-a-jour-et-teste, A-8) : un `commit-msg` de banc, comme celui de `fedora`,
+// ── Fusion sans effet (ticket 3 de capitaine-a-jour-et-teste, A-8) : un `commit-msg` de banc, comme celui d'un projet,
 // refuse un commit qui touche le schéma Prisma sans migration ni `[sans-migration:` dans son message. Les commits de
 // fixture se font avant la pose des hooks. ─────────────────────────────────────────────────────────────────────────
 const SCHEMA = "prisma/schema.prisma";

@@ -25,8 +25,8 @@ Ce skill **écrit beaucoup de fichiers**. Il suppose un dépôt vide ou quasi vi
 
 Poser **la frontière en un seul tour**, chacune avec une recommandation, puis attendre. Ne pas enchaîner question par question.
 
-1. **Nom du projet** (kebab-case) — sert au nom du dépôt, au titre, aux paquets. Ex. `licence-wallet`.
-2. **Portée npm** (sans `@`) — ex. `ffsa` → `@ffsa/licence-wallet-api`.
+1. **Nom du projet** (kebab-case) — sert au nom du dépôt, au titre, aux paquets. Ex. `carnet-de-route`.
+2. **Portée npm** (sans `@`) — ex. `acme` → `@acme/carnet-de-route-api`.
 3. **Titre lisible et description en une phrase** — pour le README et les manifestes.
 4. **Langue de la documentation** — français ou anglais. _(Recommandé : celle de l'équipe. Les règles impératives des services restent en anglais dans les deux cas, pour rester diffables avec leur gabarit.)_
 5. **Services à installer** — choix multiple, chacun porté par son skill :

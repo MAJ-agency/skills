@@ -7,7 +7,7 @@ Blocked by: —
 Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `agents/axe-de-relecture.md`, `agents/classeur-de-criticite.md`, `.claude-plugin/plugin.json`, `scripts/agents.test.mjs`, `skills/chaine/relecture/SKILL.md`, `skills/chaine/relecture/references/prompt-regles.md`, `skills/chaine/relecture/references/prompt-ticket.md`, `skills/chaine/relecture/references/prompt-documentation.md`, `skills/chaine/relecture/references/prompt-tickets.md`, `skills/chaine/relecture/references/prompt-regles-metier.md`, `skills/chaine/relecture/references/verdict.md`, `skills/chaine/relecture/references/cas-limites.md`, `skills/chaine/relecture/references/CONTENU.md`, `skills/chaine/criticite/SKILL.md`, `skills/chaine/criticite/references/CONTENU.md`, `scripts/depot.test.mjs`, `scripts/relecture.test.mjs`, `CONTEXT.md`, `NOTES-DE-VERSION.md`, `README.md`, `graphify-out/`
 
-Programme : [`../../../programmes/definitions-d-agents.programme.md`](../../../programmes/definitions-d-agents.programme.md). Spec : [`../definitions-d-agents.spec.md`](../definitions-d-agents.spec.md) (faits établis 1 à 6, décisions `A-1` à `A-12`). Rédigé sur l'option recommandée de `P-1` (contexte sans `CLAUDE.md`) ; si le produit répond non, `omitClaudeMd: true` sort des deux définitions et du banc, et `A-11` se rediscute ; le reste du ticket tient.
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique. Spec : [`../definitions-d-agents.spec.md`](../definitions-d-agents.spec.md) (faits établis 1 à 6, décisions `A-1` à `A-12`). Rédigé sur l'option recommandée de `P-1` (contexte sans `CLAUDE.md`) ; si le produit répond non, `omitClaudeMd: true` sort des deux définitions et du banc, et `A-11` se rediscute ; le reste du ticket tient.
 
 ## Le besoin
 
@@ -138,7 +138,7 @@ Tout est lu dans le dépôt le 2026-11-25, sur la branche `docs/definitions-d-ag
 
 - 2026-11-25 — Écrit par un sous-agent de l'architecte du programme définitions d'agents, d'après la spec.
 - 2026-11-27 — `P-1` tranchée (oui) ; passé à `ready-for-agent` par l'architecte.
-- 2026-11-27 — Session du ticket (session_01BxuG2yyaJXUKmMh7bRUzzt). Choix tranchés prudemment pendant le ticket :
+- 2026-11-27 — Session du ticket (session du ticket definitions-d-agents 1 du 2026-11-27). Choix tranchés prudemment pendant le ticket :
   - **Version** : `main` était à 8.3.3 au départ de la branche ; le plugin passe en 8.4.0.
   - **L'essai réel hors du scratchpad.** Lancée depuis le scratchpad (`/tmp/claude-0/…`), même la session mère ne reçoit ni le `CLAUDE.md` ni la fiche `.claude/rules/` du dossier (elle répond « AUCUNE » quand on lui demande ses chaînes `CANARI-`, avec ou sans `git init`) : l'absence des canaris n'y prouverait rien. L'essai s'est joué dans `/home/user/essai-canari`, où la session mère les reçoit, avec un témoin de plus : l'agent générique `general-purpose`, lancé du même dossier, reçoit la pièce jointe `instructions` et les deux canaris ; les deux définitions, non.
   - **La phrase de `A-11`** entre dans le paragraphe des deux dossiers, que `relecture.test.mjs` veut identique dans les cinq prompts : la même phrase, au même endroit, dans chacun. Les fiches citées par un critère (`tests.md` pour T3, `anchorpost.md` pour M2) restent nommées, comme « l'une des fiches que tu lis d'abord ».

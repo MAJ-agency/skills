@@ -154,7 +154,7 @@ test("boucle.sh : la sortie 8 ne renvoie pas la PR (MISE À JOUR, aucun label ni
 
 // Une sous-PR en conflit avec son sujet n'a pas de CI (GitHub ne lance pas les workflows d'une PR qu'il ne sait pas
 // fusionner) : `relancer` lit la règle d'ascendance avant toute fusion. Sur des index générés seuls, la branche est mise
-// à jour comme par `fusionner` ; hors index, sortie 2 avec les fichiers, branche intacte (défaut 1, #1969 sur `fedora`).
+// à jour comme par `fusionner` ; hors index, sortie 2 avec les fichiers, branche intacte (défaut 1, une PR d'un projet).
 const sansChecks = (conflit) => {
   const f = sousPrEnConflit(conflit);
   f.d.github({ checks: {} });
@@ -876,7 +876,7 @@ test("fusionner : une PR de mise à jour d'une autre forme que « la fusion, pui
   }
 });
 
-// Comme une sous-PR : des en-têtes de ticket exigés par le gate (cas de fedora #1920) n'exigent pas de revue.
+// Comme une sous-PR : des en-têtes de ticket exigés par le gate (cas d'une PR d'un projet) n'exigent pas de revue.
 test("fusionner : une retouche de documentation après la fusion entre sans revue, sans pnpm install ni formateur", () => {
   const entete = "# SPEC_ALL_DEM-1.01\n\nStatus: en cours\nResponsable: session_a\nConducteur: session_b\nDépendances: —\n";
   const { d, sommet } = miseAJour({ avantPush: retouche({ [TICKET]: entete }, "docs(demo): en-têtes exigés par le gate") });
@@ -888,7 +888,7 @@ test("fusionner : une retouche de documentation après la fusion entre sans revu
   assert.doesNotMatch(pnpmJoue(d), /exec prettier/);
 });
 
-// Le pre-commit de la session formate parfois ce qu'il indexe dans la fusion (fedora #1918, #1919) : ce formatage ne
+// Le pre-commit de la session formate parfois ce qu'il indexe dans la fusion (deux PR d'un projet) : ce formatage ne
 // se prouve plus, la fusion n'apporte que la résolution ; la session le met dans une retouche, après elle.
 test("fusionner : une fusion qui écrit hors des fichiers en conflit est refusée (formatage compris), même avec une section de revue, sans rien exécuter", () => {
   for (const resolution of [
@@ -1084,7 +1084,7 @@ test("refus.sh : une sortie 3 sans motif lisible se dit « refusée en sortie 3 
 });
 
 // ── Règle d'ascendance : une sous-PR en retard sur son sujet n'entre qu'après mise à jour et retest ──────────────
-// Le défaut vécu sur `fedora` (2026-11-18) : #1968 et #1979 squashées en retard sur leur sujet, chacune avec le même
+// Le défaut vécu sur un projet (2026-11-18) : deux PR squashées en retard sur leur sujet, chacune avec le même
 // import ; la combinaison « sous-PR + dernier sujet » n'avait jamais été testée.
 const misesAJour = (d, n) => d.journal().filter((e) => e.methode === "PUT" && e.route === `pulls/${n}/merge`);
 const shaFusionne = (d, n) => JSON.parse(misesAJour(d, n)[0].entree).sha;
@@ -1489,4 +1489,259 @@ test("boucle.sh : une PR de mise à jour ouverte derrière une sous-PR plus anci
   r = tourDeBoucle(d);
   assert.match(r.stdout, /\[#80\] FUSIONNÉE dans sujet\/lot/);
   assert.match(r.stdout, /\[#81\] RENVOI : #81, PR de mise à jour : le premier parent n'est pas le sommet de sujet\/lot/);
+});
+
+// ── Ascendance documentaire (skill `fusionner`) : réglée par le projet (`ascendanceDocumentaire` de .claude/chaine.json,
+// lue sur develop), une sous-PR verte sur son sommet, dont le sujet n'apporte depuis sa base que de la documentation,
+// entre sans mise à jour ni nouvelle CI ; le contrôle 12 vérifie l'arbre testé plus ce seul delta, fichier par fichier.
+// Tout autre cas garde la règle d'ascendance. Le défaut vécu sur un projet (2026-11-29) : chaque carte poussée sur le
+// sujet faisait payer une seconde CI complète (11 à 27 minutes) à toutes les sous-PR en file.
+const CARTE_DOC = "docs/chantier/lot.map.md";
+const REGLAGE_DOC = { chemins: ["docs/**/*.map.md"] };
+
+// develop porte `contrat` (absent : rien) ; #80 part du sujet, verte sur son sommet ; le sujet reçoit ensuite
+// `fichiersSujet`. Tout autre commit lit `etatNouveau`, qu'aucun banc documentaire ne doit lire.
+function sousPrEnRetardDoc(contrat, fichiersSujet, { fichiersSous = { "docs/sous.md": "sous\n" }, etatNouveau = ["IN_PROGRESS", "SUCCESS"], avant } = {}) {
+  const d = depotJouet();
+  if (contrat !== undefined) d.ecrire(".claude/chaine.json", typeof contrat === "string" ? contrat : JSON.stringify(contrat));
+  d.ecrire(CARTE_DOC, "# carte\n");
+  avant?.(d);
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" }, "feat(lot): lot (#1)");
+  const ancien = d.branche("feat/sous", "origin/sujet/lot", fichiersSous);
+  const sujet = d.branche("sujet/lot", "origin/sujet/lot", fichiersSujet, "docs(lot): carte");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges: ["qualite"],
+    checks: { [ancien]: { qualite: "SUCCESS" }, "*": { qualite: etatNouveau } },
+    pulls: [{ number: 80, title: "docs(lot): sous", head: "feat/sous", base: "sujet/lot", labels: ["à-fusionner"], body: "## Revue de ticket\n\nRien de bloquant.\n" }],
+  });
+  return { d, ancien, sujet };
+}
+
+function verifierDocumentaire(d, ancien, sujet, r) {
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^ASCENDANCE DOCUMENTAIRE : #80 en retard sur sujet\/lot de la seule documentation \(1 fichier\(s\) : docs\/chantier\/lot\.map\.md\) : aucune mise à jour, la CI du sommet [0-9a-f]+ fait foi$/m);
+  assert.match(r.stdout, /^#80 fusionnée dans sujet\/lot \(ASCENDANCE DOCUMENTAIRE : arbre du squash = arbre testé \+ 1 fichier\(s\) documentaire\(s\) de sujet\/lot, vérifiés un à un\)$/m);
+  assert.doesNotMatch(r.stdout, /mise à jour poussée/);
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.git("rev-parse", "origin/feat/sous"), ancien, "rien n'est poussé sur la sous-PR");
+  assert.equal(shaFusionne(d, 80), ancien, "le PUT porte le sommet testé");
+  const squash = d.git("rev-parse", "origin/sujet/lot");
+  assert.equal(d.git("rev-parse", `${squash}^1`), sujet, "squash sur le sujet");
+  assert.equal(d.git("diff", "--name-only", ancien, squash), CARTE_DOC, "seul écart avec l'arbre testé : la carte");
+  assert.equal(d.git("show", `${squash}:${CARTE_DOC}`), d.git("show", `${sujet}:${CARTE_DOC}`));
+  assert.deepEqual(Object.keys(d.etat().lectures ?? {}).filter((s) => s !== ancien), [], "aucune CI lue sur un autre sommet");
+}
+
+test("ascendance documentaire : une sous-PR verte, en retard d'une carte, entre sans mise à jour ni nouvelle CI, et la boucle le dit", () => {
+  const { d, ancien, sujet } = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" });
+  verifierDocumentaire(d, ancien, sujet, d.lancer(SUJET, "fusionner", "80"));
+
+  // La boucle : la ligne de journal le dit.
+  const b = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" });
+  b.d.publierChaine();
+  const r = b.d.lancer(BOUCLE);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^\[#80\] ASCENDANCE DOCUMENTAIRE : #80 en retard sur sujet\/lot/m);
+  assert.match(r.stdout, /^\[#80\] FUSIONNÉE dans sujet\/lot \(ASCENDANCE DOCUMENTAIRE : sans mise à jour ni nouvelle CI, le sujet n'apportait que de la documentation\)$/m);
+});
+
+test("ascendance documentaire : sans réglage, ou réglage illisible, la règle d'ascendance (mise à jour et nouvelle CI), le motif dit", () => {
+  const cas = [
+    [undefined, null],
+    [{}, null],
+    [{ ascendanceDocumentaire: { chemins: "docs/**" } }, /illisible : chemins : une liste non vide/],
+    [{ ascendanceDocumentaire: { chemins: [] } }, /illisible : chemins : une liste non vide/],
+    [{ ascendanceDocumentaire: { chemin: ["docs/**"] } }, /illisible : clé inconnue : chemin/],
+    [{ ascendanceDocumentaire: {} }, /illisible : ni chemins ni commande/],
+    [{ ascendanceDocumentaire: true }, /illisible : ascendanceDocumentaire n'est pas un objet/],
+    [{ ascendanceDocumentaire: { commande: "" } }, /illisible : commande : une chaîne non vide/],
+  ];
+  for (const [contrat, motif] of cas) {
+    const { d, ancien, sujet } = sousPrEnRetardDoc(contrat, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" });
+    const r = d.lancer(SUJET, "fusionner", "80");
+    verifierMiseAJourPuisSquash(d, ancien, sujet, r);
+    assert.doesNotMatch(r.stdout, /^ASCENDANCE DOCUMENTAIRE/m, JSON.stringify(contrat));
+    if (motif) assert.match(r.stdout, new RegExp(`#80 : ascendance documentaire écartée \\(${motif.source}`), JSON.stringify(contrat));
+    else assert.doesNotMatch(r.stdout, /ascendance documentaire/, "désactivée : rien n'est dit");
+  }
+});
+
+test("ascendance documentaire : un delta qui n'est pas que de la documentation garde la règle d'ascendance (code mêlé, index généré, chemin sensible, contrat, liste des index, outillage, fichier de la sous-PR, exclus)", () => {
+  const large = { ascendanceDocumentaire: { chemins: ["**"] }, cheminsSensibles: [".claude/**"] };
+  const cas = [
+    [{ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte 2\n", "apps/a.ts": "export const a = 1;\n" }, {}, /apps\/a\.ts n'est pas un chemin documentaire/],
+    [large, { "docs/adr/ADR_ALL_ARC-1-a.md": "# 1\n", "docs/adr/README.md": "- ADR_ALL_ARC-1-a.md\n" }, {}, /docs\/adr\/README\.md est un index généré/],
+    [large, { ".claude/settings.json": "{}\n" }, {}, /\.claude\/settings\.json est un chemin sensible/],
+    [large, { "scripts/docs/index-generes.json": '{"index":[]}' }, {}, /scripts\/docs\/index-generes\.json gouverne la chaîne/],
+    [large, { ".claude/chaine.json": JSON.stringify({ ascendanceDocumentaire: { chemins: ["**"] } }) }, {}, /\.claude\/chaine\.json gouverne la chaîne/],
+    [large, { "pnpm-lock.yaml": "lockfileVersion: 9\n" }, {}, /pnpm-lock\.yaml est un fichier d'outillage/],
+    [
+      { ascendanceDocumentaire: { chemins: ["docs/"] } },
+      { [CARTE_DOC]: "sujet\n2\n3\n4\n5\n6\n7\n" },
+      { fichiersSous: { [CARTE_DOC]: "1\n2\n3\n4\n5\n6\nsous\n" }, avant: (d) => d.ecrire(CARTE_DOC, "1\n2\n3\n4\n5\n6\n7\n") },
+      /docs\/chantier\/lot\.map\.md est touché aussi par la sous-PR/,
+    ],
+    [{ ascendanceDocumentaire: { chemins: ["docs/**"], exclus: ["docs/chantier/"] } }, { [CARTE_DOC]: "# carte 2\n" }, {}, /docs\/chantier\/lot\.map\.md n'est pas un chemin documentaire/],
+  ];
+  for (const [contrat, fichiers, options, motif] of cas) {
+    const { d, ancien, sujet } = sousPrEnRetardDoc(contrat, fichiers, options);
+    const r = d.lancer(SUJET, "fusionner", "80");
+    verifierMiseAJourPuisSquash(d, ancien, sujet, r);
+    assert.match(r.stdout, new RegExp(`#80 : ascendance documentaire écartée \\(non : .*${motif.source}`), r.stdout);
+  }
+});
+
+test("ascendance documentaire : un lien symbolique apporté par le sujet n'est pas de la documentation", () => {
+  const d = depotJouet();
+  d.ecrire(".claude/chaine.json", JSON.stringify({ ascendanceDocumentaire: { chemins: ["docs/**"] } }));
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" }, "feat(lot): lot (#1)");
+  const ancien = d.branche("feat/sous", "origin/sujet/lot", { "docs/sous.md": "sous\n" });
+  d.git("switch", "-q", "-C", "sujet/lot", "origin/sujet/lot");
+  symlinkSync("../README.md", join(d.travail, "docs/lien.md"));
+  d.commit("docs(lot): lien");
+  d.git("push", "-q", "origin", "HEAD:refs/heads/sujet/lot");
+  d.git("fetch", "-q", "origin");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges: ["qualite"],
+    checks: { [ancien]: { qualite: "SUCCESS" }, "*": { qualite: ["IN_PROGRESS", "SUCCESS"] } },
+    pulls: [{ number: 80, title: "docs(lot): sous", head: "feat/sous", base: "sujet/lot", labels: ["à-fusionner"], body: "## Revue de ticket\n\nRien de bloquant.\n" }],
+  });
+  const r = d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /ascendance documentaire écartée \(non : docs\/lien\.md n'est pas un fichier ordinaire\)/);
+  assert.match(r.stdout, /#80 en retard sur sujet\/lot : mise à jour poussée/);
+});
+
+test("ascendance documentaire : la commande du projet s'ajoute aux chemins (0 documentaire, 1 refus, autre illisible), le delta sur son entrée", () => {
+  const trace = (d) => join(d.racine, "commande.log");
+  for (const [code, attendu] of [
+    [0, null],
+    [1, /écartée \(non : la commande du projet refuse le delta \(pas de la doc\)\)/],
+    [3, /écartée \(illisible : la commande du projet sort en 3 \(pas de la doc\)\)/],
+  ]) {
+    const racine = { v: "" };
+    const contrat = () => ({ ascendanceDocumentaire: { ...REGLAGE_DOC, commande: `cat > "${racine.v}/commande.log"; echo "$ASCENDANCE_CIBLE" >> "${racine.v}/commande.log"; echo 'pas de la doc' >&2; exit ${code}` } });
+    // Le chemin du journal dépend du jouet : le contrat s'écrit une fois le jouet créé.
+    const f = sousPrEnRetardDoc({}, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" }, {
+      avant: (d) => {
+        racine.v = d.racine;
+        d.ecrire(".claude/chaine.json", JSON.stringify(contrat()));
+      },
+    });
+    const r = f.d.lancer(SUJET, "fusionner", "80");
+    assert.equal(readFileSync(trace(f.d), "utf8"), `${CARTE_DOC}\n${f.sujet}\n`, "le delta sur l'entrée, la cible en variable");
+    if (attendu) {
+      verifierMiseAJourPuisSquash(f.d, f.ancien, f.sujet, r);
+      assert.match(r.stdout, attendu);
+    } else verifierDocumentaire(f.d, f.ancien, f.sujet, r);
+  }
+});
+
+test("ascendance documentaire : le gate tickets rouge sur la combinaison garde la règle d'ascendance ; vert, la sous-PR entre", () => {
+  const rouge = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nGATE-ROUGE\n" }, { avant: (d) => d.poserGateTickets() });
+  const r = rouge.d.lancer(SUJET, "fusionner", "80");
+  verifierMiseAJourPuisSquash(rouge.d, rouge.ancien, rouge.sujet, r);
+  assert.match(r.stdout, /#80 : ascendance documentaire écartée \(gate tickets rouge \(sortie 1\) sur la combinaison de [0-9a-f]+ et sujet\/lot\)/);
+  assert.equal(rouge.d.git("worktree", "list").split("\n").length, 1, "le worktree du gate est retiré");
+
+  const vert = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" }, { avant: (d) => d.poserGateTickets() });
+  verifierDocumentaire(vert.d, vert.ancien, vert.sujet, vert.d.lancer(SUJET, "fusionner", "80"));
+});
+
+test("ascendance documentaire : contrôle 12 — un sujet qui reçoit du code au moment du squash sort en 12 ; une seconde carte passe, vérifiée", () => {
+  // Code poussé sur le sujet entre le contrôle et la fusion : GitHub squashe sur ce sujet, l'arbre n'est plus l'arbre
+  // testé plus de la documentation.
+  const code = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" });
+  const avecCode = code.d.branche("autre", "origin/sujet/lot", { "apps/a.ts": "export const a = 1;\n" });
+  code.d.git("switch", "-q", "--detach", "origin/develop");
+  code.d.github({ avantFusion: { branche: "sujet/lot", vers: avecCode } });
+  let r = code.d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 12, r.stdout + r.stderr);
+  assert.match(r.stdout, /ASCENDANCE DOCUMENTAIRE : #80 : delta du sujet pris par GitHub : non : apps\/a\.ts n'est pas un chemin documentaire/);
+  assert.match(r.stdout, /ARBRE DIFFÉRENT : #80/);
+
+  // Une seconde carte au même moment : le delta reste documentaire, vérifié fichier par fichier.
+  const doc = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" });
+  const carte2 = doc.d.branche("autre", "origin/sujet/lot", { [CARTE_DOC]: "# carte\n\nPhase: 4\n" });
+  doc.d.git("switch", "-q", "--detach", "origin/develop");
+  doc.d.github({ avantFusion: { branche: "sujet/lot", vers: carte2 } });
+  r = doc.d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  doc.d.git("fetch", "-q", "origin");
+  assert.equal(doc.d.git("show", `origin/sujet/lot:${CARTE_DOC}`), "# carte\n\nPhase: 4");
+  assert.match(r.stdout, /#80 fusionnée dans sujet\/lot \(ASCENDANCE DOCUMENTAIRE/);
+});
+
+test("ascendance documentaire : une carte poussée pendant la CI d'une sous-PR à jour ne la fait pas mettre à jour ; du code, si", () => {
+  for (const [fichiers, documentaire] of [
+    [{ [CARTE_DOC]: "# carte\n\nPhase: 3\n" }, true],
+    [{ "apps/a.ts": "export const a = 1;\n" }, false],
+  ]) {
+    const d = depotJouet();
+    d.ecrire(".claude/chaine.json", JSON.stringify({ ascendanceDocumentaire: REGLAGE_DOC }));
+    d.ecrire(CARTE_DOC, "# carte\n");
+    d.commit("chore: contrat");
+    d.git("push", "-q", "origin", "HEAD:develop");
+    d.git("fetch", "-q", "origin");
+    d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" }, "feat(lot): lot (#1)");
+    const sommet = d.branche("feat/sous", "origin/sujet/lot", { "docs/sous.md": "sous\n" });
+    const bouge = d.branche("autre", "origin/sujet/lot", fichiers);
+    d.git("switch", "-q", "--detach", "origin/develop");
+    d.github({
+      exiges: ["qualite"],
+      checks: { [sommet]: { qualite: ["IN_PROGRESS", "SUCCESS"] }, "*": { qualite: ["IN_PROGRESS", "SUCCESS"] } },
+      pendantCi: [{ lectures: 1, branche: "sujet/lot", vers: bouge }],
+      pulls: [{ number: 80, title: "docs(lot): sous", head: "feat/sous", base: "sujet/lot", labels: ["à-fusionner"], body: "## Revue de ticket\n\nRien de bloquant.\n" }],
+    });
+    const r = d.lancer(SUJET, "fusionner", "80");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    d.git("fetch", "-q", "origin");
+    if (documentaire) {
+      assert.match(r.stdout, /^ASCENDANCE DOCUMENTAIRE : #80 en retard sur sujet\/lot/m);
+      assert.equal(d.git("rev-parse", "origin/feat/sous"), sommet, "rien n'est poussé");
+      assert.equal(shaFusionne(d, 80), sommet);
+    } else {
+      assert.match(r.stdout, /sujet\/lot a bougé pendant la CI : nouvelle mise à jour \(1 sur 2\)/);
+      assert.notEqual(shaFusionne(d, 80), sommet, "le PUT porte le sommet mis à jour");
+      assert.equal(d.git("rev-parse", "origin/sujet/lot^{tree}"), d.git("rev-parse", `${shaFusionne(d, 80)}^{tree}`));
+    }
+  }
+});
+
+test("ascendance documentaire : annoncée au premier contrôle, puis du code sur le sujet pendant la CI : mise à jour, et la boucle ne dit pas l'ascendance", () => {
+  const f = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" });
+  const code = f.d.branche("autre", "origin/sujet/lot", { "apps/a.ts": "export const a = 1;\n" });
+  f.d.git("switch", "-q", "--detach", "origin/develop");
+  // Troisième lecture des checks : les deux premières sont celles de la file, avant `sujet.sh fusionner` ; l'annonce
+  // l'assure (le premier contrôle a lu la carte seule).
+  f.d.github({ pendantCi: [{ lectures: 3, branche: "sujet/lot", vers: code }] });
+  f.d.publierChaine();
+  const r = f.d.lancer(BOUCLE);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^\[#80\] ASCENDANCE DOCUMENTAIRE : #80 en retard/m, "annoncée au premier contrôle");
+  assert.match(r.stdout, /sujet\/lot a bougé pendant la CI : nouvelle mise à jour \(1 sur 2\)/);
+  assert.match(r.stdout, /^\[#80\] FUSIONNÉE dans sujet\/lot\s*$/m);
+  assert.doesNotMatch(r.stdout, /FUSIONNÉE dans sujet\/lot \(ASCENDANCE/);
+  assert.notEqual(shaFusionne(f.d, 80), f.ancien, "le PUT porte le sommet mis à jour");
+});
+
+test("ascendance documentaire : le gate tickets se rejoue sur le squash ; une carte rouge arrivée au moment de la fusion sort en 12, la PR commentée", () => {
+  const f = sousPrEnRetardDoc({ ascendanceDocumentaire: REGLAGE_DOC }, { [CARTE_DOC]: "# carte\n\nPhase: 3\n" }, { avant: (d) => d.poserGateTickets() });
+  const rouge = f.d.branche("autre", "origin/sujet/lot", { [CARTE_DOC]: "# carte\n\nGATE-ROUGE\n" });
+  f.d.git("switch", "-q", "--detach", "origin/develop");
+  f.d.github({ avantFusion: { branche: "sujet/lot", vers: rouge } });
+  const r = f.d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 12, r.stdout + r.stderr);
+  assert.match(r.stdout, /ASCENDANCE DOCUMENTAIRE : #80 fusionnée dans sujet\/lot \([0-9a-f]+\), mais gate tickets rouge \(sortie 1\) sur le squash : la boucle s'arrête/);
+  const commentaires = horsPassage(f.d).filter((e) => e.route === "issues/80/comments" && e.methode === "POST");
+  assert.ok(commentaires.some((e) => (e.champs?.body ?? "").includes("<!-- gate-squash-documentaire-capitaine -->")), "la PR est commentée");
+  assert.ok(horsPassage(f.d).some((e) => e.methode === "DELETE" && /issues\/80\/labels\//.test(e.route)), "à-fusionner retiré");
 });

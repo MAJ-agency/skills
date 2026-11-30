@@ -8,6 +8,8 @@
 // Contre-relecture de la PR 159 : GitHub cumule les rulesets et l'ancienne protection ; une règle vide d'un ruleset ne
 // cache pas les checks que l'ancienne protection exige, et un ruleset sans règle de checks (ses autres règles seules)
 // n'est pas un réglage du dépôt.
+// CI sur CircleCI (ticket 2 de « socles CI CircleCI », A-13, A-24) : le geste nomme les checks CircleCI de develop, jamais
+// zizmor (plus posé) ni `pr-titre` (non exigé), et la case de la recette de l'admin qui les pose.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -22,7 +24,7 @@ const { depotJouet, script } = await import(
 const GITHUB = script("fusionner", "github.sh");
 const fonction = (d, corps) =>
   spawnSync("bash", ["-c", `source ${GITHUB}; ${corps}`], { cwd: d.travail, env: d.env, encoding: "utf8" });
-const REGLAGE = /^RÉGLAGE DU DÉPÔT : la branche develop \(ruleset 42\) porte une règle « Require status checks to pass » \(required_status_checks\) qui n'exige aucun check ; toute PR vers develop s'y lirait « prête \(sans CI\) » et n'entrerait jamais\. À un admin : y ajouter les checks exigés de la CI \(qualite, test-db, zizmor : docs\/agents\/chaine-admin\.md, « Protection de develop »\) ; puis relancer le capitaine\.$/m;
+const REGLAGE = /^RÉGLAGE DU DÉPÔT : la branche develop \(ruleset 42\) porte une règle « Require status checks to pass » \(required_status_checks\) qui n'exige aucun check ; toute PR vers develop s'y lirait « prête \(sans CI\) » et n'entrerait jamais\. À un admin : y ajouter les checks exigés de la CI CircleCI \(ci\/circleci: perimetre, ci\/circleci: qualite, ci\/circleci: commits, ci\/circleci: test-db ; jamais ci\/circleci: pr-titre : docs\/agents\/chaine-admin\.md, case « CI CircleCI », point 5\) ; puis relancer le capitaine\.$/m;
 const pr = (number, head) => ({ number, title: `docs(demo): ${head.slice(5)}`, head, base: "develop", labels: ["à-fusionner"] });
 
 test("checks_exiges : une règle de checks exigés vide sur develop sort en 6, RÉGLAGE DU DÉPÔT nommant la branche, la règle et le geste, rien sur la sortie standard ; sans règle, [] ; une règle qui exige, sa liste", () => {

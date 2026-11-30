@@ -2,15 +2,281 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 8.9.10 — 2026-11-28
+## 9.3.4 — 2026-11-30
 
 ### Ce qui change
 
-- **Le commentaire d'ordre de fusion ne porte que sa ligne** (dépôt sans la chaîne) : `architecte/SKILL.md` § 5 et le prompt d'une session de ticket hors chantier (`architecte/references/lancement.md`) disent que le commentaire `à-fusionner au sommet <sha>` ne porte rien avant ni après (un résultat de test, une note vont dans un autre commentaire), et qu'un push après l'ordre l'annule. Cas vécu le 2026-11-28 : une PR saine portée au plafond des renvois par ces deux gestes.
+- **Le commentaire d'ordre de fusion ne porte que sa ligne** (dépôt sans la chaîne) : `architecte/SKILL.md` § 5 dit, comme le prompt d'une session de ticket hors chantier (`architecte/references/lancement.md`), que le commentaire `à-fusionner au sommet <sha>` ne porte que sa ligne, hors le pied de page automatique (un résultat de test, une note vont dans un autre commentaire, écrit avant l'ordre) ; les deux disent qu'un push après l'ordre l'annule. Cas vécu le 2026-11-28 : une PR saine portée au plafond des renvois par ces deux gestes.
 
 ### Ce qu'un projet fait pour en profiter
 
 - Rien : le texte est lu dans le plugin.
+
+## 9.3.3 — 2026-11-29
+
+Patch : la règle d'écriture du dépôt public est gardée par deux couches, et quatre phrases de skills deviennent neutres (ticket 125 de « gouverner nos boucles », `A-273`, PR 3).
+
+### Ce qui change
+
+- **Couche 1, dans `pnpm test`** : `scripts/depot-public.test.mjs` lit chaque fichier suivi (`git ls-files`, l'arbre extrait, jamais `origin/main`), son texte et son chemin, et refuse sur toute PR, fourches comprises, sans secret : un identifiant de session, d'environnement ou de tâche planifiée ; une ligne `Responsable:` qui ne dit pas « le responsable du produit » ; une branche à initiales ; un contexte d'identifiant ou de chemin hors de `ALL`, `NORD`, `SUD`, `EST`, `DEMO`, `X` ; une adresse électronique hors des domaines réservés et des adresses de service ; un autre auteur ou titulaire que l'organisation ; un nom de projet connu par les empreintes de `scripts/noms-de-projets.mjs`, désormais sur tout l'arbre (aucune empreinte neuve). Les exceptions sont déclarées dans le banc, par chemin et par valeur, avec leur raison : l'identifiant fictif du verdict de relecture dans ses cinq fichiers, les deux gabarits à `{{…}}`, le terme `**Responsable**:` du glossaire, une ligne d'un correctif d'annexe, l'adresse jouet des annexes du ticket 74, une chaîne à `@` d'un banc de `socle-tests`. Un refus nomme le fichier, la ligne et la règle, jamais la valeur. Limite : un contexte en chemin en majuscules, ou un contexte admis suivi d'un tiret et d'un sigle, n'est pris que par la couche 2.
+- **Couche 2, hors de `pnpm test`** : `scripts/depot-public-mots.mjs`, joué par le workflow neuf `.github/workflows/depot-public.yml` au push sur `main` et à la main (jamais sur une PR), cherche la liste privée du secret `DEPOT_PUBLIC_MOTS` (catégories `personne`, `depot`, `sigle`, `secteur`), en mots entiers, casse et accents ignorés. Il n'écrit que des fichiers, des numéros de ligne, des rangs d'entrée et des catégories ; un chemin qui porte une forme s'écrit par son rang dans `git ls-files`. Un chemin qui contient une forme, même collée à d'autres lettres, ne s'écrit jamais ; un lien symbolique n'est jamais suivi ; un texte que l'UTF-8 ne décode pas est aussi lu en `latin1` ; le job ne tourne que sur `main`, `workflow_dispatch` compris. Dans le secret, chaque morceau d'une forme séparé par une espace a au moins trois lettres ou chiffres (`carnet-du-pilote` est un morceau). Sorties 0, 1, et 2 si le secret manque ou est mal formé. Limites : un nom collé à d'autres lettres n'est pas une trouvaille ; une forme coupée par un retour à la ligne n'est pas trouvée ; ligatures, pleine chasse, `œ` et `æ` ne sont pas décomposés. La procédure du secret est dans le ticket 125. Limite : une PR qui touche `scripts/depot-public.mjs`, `scripts/depot-public-mots.mjs` ou ce workflow touche du code qui tourne avec le secret ; elle passe par la contre-relecture de l'architecte.
+- **Les deux couches lisent l'arbre, pas l'historique** (`P-63` (2)) : ni les messages de commit (qui portent des lignes d'attribution à identifiant de session), ni les branches, ni les PR et leurs commentaires.
+- **Quatre phrases neutres** : l'exemple d'une règle de l'organisation cliente sans rapport avec le logiciel devient « une règle d'un organisme extérieur sur l'équipement » (`anchorpost/SKILL.md`, `anchorpost/references/rules/anchorpost.md`, `socle-monorepo/references/methode/nomenclature.md`), et le RGAA est une obligation légale « pour un service public » (`socle-monorepo/references/methode/pare-feu-ci.md`). Les identifiants de tâche planifiée de la carte du programme deviennent « le réveil de suivi ».
+- `scripts/depot.test.mjs` garde le workflow neuf (deux déclencheurs, `contents: read`, `cancel-in-progress: false`, aucun cache, `persist-credentials: false`, le secret dans le seul `env:` de l'étape qui lance le script) ; `scripts/points-d-entree.test.mjs` lance la couche 2 avec son secret vidé.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Rien** : le banc et le workflow sont propres au dépôt `skills`, aucun skill ne les pose. Un projet qui veut les phrases neutres repose `.claude/rules/anchorpost.md` (skill `anchorpost`), `docs/methode/nomenclature.md` et `docs/methode/pare-feu-ci.md` (skill `socle-monorepo`) ; aucune règle ne change.
+
+## 9.3.2 — 2026-11-29
+
+Patch : quand GitHub refuse à la session la sortie du brouillon, elle rouvre sa PR hors brouillon (ticket 4 de « socles CI CircleCI », `A-38`).
+
+### Ce qui change
+
+- **Le repli s'écrit en entier dans `chaine-de-production.md` § 5, étape 5.** Sur un projet où le compte des sessions ne peut pas marquer une PR « ready for review », la méthode « sortir du brouillon, puis pousser » ne finissait plus. La session ferme sa PR brouillon, ouvre la neuve hors brouillon (même branche, même base, même titre, même corps), lui pose les mêmes étiquettes, commente l'ancienne avec le nouveau numéro, rejoue le contrôle du titre, republie la déclaration `Périmètre — …` et les commentaires de `## Criticité`, puis pousse `Status: Fait — PR #<n>` : tout dans le même tour, car entre la fermeture et la réouverture `ticket-libre.mjs` verrait le ticket libre. La branche est gardée (ce n'est pas un abandon). La PR neuve suit le régime de sa propre date d'ouverture : la session relit son régime et livre selon lui, puis dit le repli, le nouveau numéro et son régime à qui l'a lancée. Si GitHub refuse aussi la fermeture, elle s'arrête et l'écrit.
+- Les autres mentions de la méthode le reçoivent en une phrase ou un renvoi au § 5 : le message de `sujet.sh demarrer` (et son banc `messages-du-regime.test.mjs`), la note de `perimetre.mjs` (et son banc), `issue-tracker.md` (les outils du repli), `revue-de-ticket`, `chantier` (PR de cadrage du conducteur, `regime-7.md`), `architecte`, `sujet`, le fragment `claude-md-fusion.md`, `config.yml`, l'ADR « CI sur CircleCI », `SKILL.md` et `CONTENU.md` du socle.
+- **`admin.md` gagne une case** dans la recette CircleCI : vérifier que le compte des sessions peut sortir une PR du brouillon (un essai sur une PR jetable) ; sinon, donner le droit d'écriture au compte ou la permission « Pull requests: write » à l'application GitHub des sessions.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Reposer** `docs/agents/chaine-de-production.md` et `docs/agents/issue-tracker.md`, les scripts de `sujet` (`scripts/chaine/sujet.sh`) et `scripts/ci/perimetre.mjs` avec son banc, et reporter la phrase dans le `CLAUDE.md` (fragment `claude-md-fusion.md`).
+- **À faire par l'admin** : vérifier que le compte des sessions peut sortir une PR du brouillon (un essai sur une PR jetable) ; sinon régler le droit, comme la case de `chaine-admin.md` le dit. Un projet où ce droit manque déjà est concerné sans attendre.
+
+## 9.3.1 — 2026-11-29
+
+Patch : la session de relecture ne finit plus son tour sur le compte rendu de `/security-review` (ticket 1 de « relecture-c4 », `A-39`).
+
+### Ce qui change
+
+- **Une consigne explicite, à trois endroits.** Constaté deux fois sur un projet : la session de relecture finissait son tour juste après `/security-review` (`C4`), sans écrire son verdict, et la PR restait `à-relire` des heures. Le compte rendu de la commande intégrée se lisait comme une fin de tâche. `relecture/SKILL.md` (étape 5, puce `C4`) et `relecture/references/gestes.md` (puce « Sortie 0 ») disent désormais, en gras : le compte rendu n'est pas la fin du tour, la session joue aussitôt `revenir`, puis le tri (étape 7) et le verdict (étape 8), dans le même tour, sans s'arrêter ni attendre. `relecteur/references/prompt-session.md` porte la même consigne en « tu » : une ligne « Sécurité : » dans le prompt de création, avant les lignes du produit, et la même phrase dans le message de relance.
+- **« Ne jamais »** : une puce de plus, « Finir son tour sur le compte rendu de `/security-review`, sans verdict. » L'ordre des étapes ne change pas : `C4` reste après les axes.
+- Bancs : `scripts/relecture.test.mjs` exige la phrase à sa place (puce `C4`, puce « Sortie 0 », puce « Ne jamais ») ; `scripts/relecteur.test.mjs` l'exige dans les deux blocs de `prompt-session.md`.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Rien à reposer** : la session de relecture lit le skill du plugin. Pour constater la correction : sur la prochaine PR à chemin sensible, le verdict est publié dans le même tour que `C4`, sans relance.
+
+## 9.3.0 — 2026-11-29
+
+Mineure : le dépôt prêt à être public (ticket 111 de « gouverner nos boucles », `P-63`, `P-67`, `A-253`, `A-254`, `A-272` à `A-275`). L'arbre de `main` ne nomme plus ni client, ni projet client, ni personne, ni session.
+
+### Ce qui change
+
+- **Une carte nomme une session par son libellé, jamais par son identifiant** (`P-67` (1)) : `<rôle> <ticket, chantier ou programme> du <date>` (« fille 3 du 2026-11-29 », « conducteur demo du 2026-11-29 »), unique dans le dépôt, dans la fiche (`Architecte:`, `Conducteur:`, `Capitaine:` / `Capitaines:`, `Relecteur:` / `Relecteurs:`), la colonne « Session » de `## Vagues`, `## Coût` et `## Dépassements`, le journal et `## Passation` (le prompt du conducteur de suite compris). Les gabarits `carte.map.md` et `programme.md` ne portent plus `session_id`. Les rôles, les tickets, les PR et les coûts restent.
+- **Une session se retrouve par `list_sessions` et ses étiquettes**, jamais par un identifiant lu dans la carte : le contrôle de vie de l'architecte (`programme:<nom>`, `role:capitaine`, `role:relecteur`, reconnus au titre du dépôt) et du conducteur (`chantier:<nom>`, `role:capitaine`, `role:relecteur`), le Relecteur et le capitaine cherchés avant d'en lancer un, l'ancien conducteur et l'ancien Relecteur au prompt du successeur ; `get_session` se joue sur l'identifiant que rend `list_sessions`. Les messages entre sessions (prompts de `lancement.md`, `send_message`, lignes « à archiver ») et les commentaires de PR gardent leurs identifiants : ils ne sont pas dans l'arbre.
+- **Le gate `tickets`** apparie `## Coût` et `## Dépassements` sur ce libellé (son code ne change pas, ses messages disent « sous ce libellé » et « le rôle qui mène le chantier ») ; `/^session_/` reste refusé sur `Responsable:`.
+- **La PR qui clôt un programme retire sa carte et ses passations** de la branche d'intégration (`architecte`, § 2 ; l'historique les garde).
+- **Retirés de l'arbre**, par catégorie (comptes lignes / fichiers par `git grep -i` sur tout l'arbre de `main` à 9.1.0 → cette version ; dépôts : les noms des trois dépôts de projets clients, formes à préfixe ou suffixe comprises ; mot du secteur : ses deux orthographes, accentuée et non, singulier et pluriel ; comptes plus larges que ceux du ticket, qui ne comptaient que deux dépôts) : les noms des dépôts de projets clients (563 / 82 → 0) ; les sigles réels de clients comme contexte d'identifiant et en chemin (152 / 35 → 0 : contextes fictifs `NORD`, `SUD`, `EST`) ; le mot qui nomme le secteur des clients (37 / 16 → 0 : « un client », `clients/<slug>/`) ; les numéros de spec réels d'un projet client (« la spec du projet ») ; le nom et les initiales du responsable du produit (15 / 14 → 0) ; les identifiants de session réels (279 / 10 → le seul fictif, dans ses deux fichiers). Les numéros de spec et de règle du produit de lecture sortent de `skills/` (dits en mots, ou remplacés par l'exemple du standard `XYZ` quand ils n'étaient qu'un exemple de forme) ; `docs/` et `scripts/` les gardent ; son nom reste (`P-67` (2)). Les coûts restent.
+- **Cartes retirées** (`P-67` (3)) : celles des programmes clos `capitaine-a-jour-et-teste` (et sa passation) et `definitions-d-agents` ; les 26 liens vers elles sont devenus du texte. Les cartes de `perimetre-fige` (rouvert sur `main` pendant cette PR) et de `socles-a-jour` (en suivi), programmes vivants, restent telles quelles : elles se récrivent avec celle du programme en cours (ticket 124). `remontees-<projet>.spec.md` et sa source datée sont renommés `remontees-d-un-projet`.
+- **Auteur et titulaire** (`P-67` (4)) : `.claude-plugin/plugin.json` (`author.name`), `marketplace.json` (`owner.name`) et la ligne de copyright de `LICENSE` nomment l'organisation, `MAJ-agency`, sur décision du produit ; le texte de la licence MIT ne change pas.
+- **Les bancs qui gardent l'absence de noms de projets** (`depot`, `mobile-en-ci`, `tests-et-heure`, `demarrer-local-socle`) comparent les mots du texte à des empreintes (`scripts/noms-de-projets.mjs`) au lieu de les nommer.
+- `docs/agents/issue-tracker.md` dit la règle d'écriture pour l'avenir.
+
+### Ce qui reste dans l'historique (`A-254`, décidée par le produit, `P-63` (2))
+
+L'historique git n'est pas réécrit. Les anciens commits de `main` gardent tout ce qui est retiré ici, lisibles par `git log -p`, un clone complet et GitHub, cartes retirées comprises ; les messages de commit gardent leurs lignes d'attribution à identifiant de session, et chaque commit son auteur ; les branches déjà poussées, les PR, leurs corps et leurs commentaires ne sont pas touchés ; les attributions des commits à venir et les commentaires de PR à identifiant sont hors de l'arbre.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer les gabarits `carte.map.md` et `programme.md` du skill `tickets`, et écrire ses cartes au libellé ; une carte déjà écrite avec des identifiants n'est pas refusée par le gate (il compare des cellules), mais sa colonne « Session » se récrit au libellé à la prochaine ligne de `## Dépassements`, la clé devant être la même dans les deux sections.
+
+## 9.2.0 — 2026-11-29
+
+Mineure : un ordre de fusion mal formé est renvoyé avec sa vraie cause, hors du plafond de trois (ticket 5 de « périmètre figé », `A-14`, `A-20`, `P-6`).
+
+### Ce qui change
+
+- **Le capitaine d'un dépôt sans la chaîne renvoie un ordre mal formé** (`architecte/references/lancement.md`, bloc « Procédure : ») : un commentaire d'un compte de confiance, non édité, qui contient `à-fusionner au sommet ` sans être un ordre de la forme exacte (accents graves, texte avant, citation, paragraphe après la ligne) est renvoyé avec le motif `ordre mal formé`, qui dit la cause et le geste attendu. Ce renvoi ne compte pas dans le plafond de trois ; au cinquième, la PR est signalée au produit une fois, jamais fusionnée. « Aucun ordre » et « sha différent de la tête » gardent le motif « le sommet a bougé après le label ».
+- **Le prompt d'une session de ticket hors chantier dit que l'ordre ne porte que sa ligne** (pied de page automatique toléré) : tout compte rendu va dans un commentaire séparé, écrit avant l'ordre.
+- **Les tests de `scripts/depot.test.mjs` le tiennent** : les phrases exigées, le banc du capitaine (`lireFil`, `decider`) et le cas de la #175.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien dans un dépôt à la chaîne. Dans un dépôt sans la chaîne, un capitaine déjà lancé garde la procédure de son prompt. Pour en profiter, l'architecte supprime ses réveils (`list_triggers`, puis `delete_trigger` sur ceux dont `persistent_session_id` est la session de ce capitaine), puis `archive_session`, puis lance un capitaine neuf par le prompt de `lancement.md`, procédure nouvelle entière.
+
+## 9.1.0 — 2026-11-29
+
+Mineure : les lecteurs de la CI la lisent sous CircleCI (ticket 2 de « socles CI CircleCI », `A-19`).
+
+### Ce qui change
+
+- **`avancement.mjs` (skill `tickets`) lit les statuts de commit** (règle 5) : la CI d'une PR ouverte compte ses check-runs et les statuts de `commits/<sha>/status`, ceux que publie CircleCI (`ci/circleci: <job>`) ; `failure` et `error` comptent rouges, `pending` en cours, `success` vert.
+- **Le réglage des checks exigés vides nomme les checks CircleCI** (`fusionner/scripts/github.sh`, `reglage_checks_vides()`, `A-13`, `A-24`) : `ci/circleci: perimetre`, `qualite`, `commits`, `test-db`, jamais `pr-titre` ni zizmor, avec la case « CI CircleCI », point 5, de `docs/agents/chaine-admin.md`. `checks_exiges()` ne lit toujours que `develop` (`A-29`).
+- **`socle-tests` sous CircleCI** (`A-16`, `A-33` à `A-36`) : `references/ci/mutation.yml` (workflow Actions) disparaît ; `references/circleci/` porte cinq fragments que la pose insère dans `.circleci/config.yml` du socle de la chaîne, juste avant ses marqueurs `# socle-tests:<lieu>` (nouveaux dans le gabarit) : la couverture du diff dans `test-db` (checkout complet), le rapport de preuves dans `qualite`, et, avec `apps/api/`, le paramètre de pipeline `cible` (`regles` ou `noyau`) et le job `mutation` au workflow `push`, sur develop seule, jamais un check exigé. `mutation:regles` part à chaque push de develop, le noyau d'un pipeline lancé à la main avec `cible: noyau`. La synthèse va dans le journal du job, la mesure en artefact ; la mesure précédente n'est plus relue (il faudrait un jeton CircleCI) : la synthèse dit « Pas de mesure précédente lisible : aucune baisse ne se juge. »
+- **`coverage-diff.mjs`** exige les suites sur base sous `CIRCLECI=true` comme sous `GITHUB_ACTIONS=true` ; **`preuves.mjs`** écrit le rapport entier sur la sortie standard sous `CIRCLECI=true` seulement (le journal du job), rien de plus en local.
+- Les ADR gabarits `tests-sans-infrastructure` (mode `CHECK_DOC_SEULE`, arrêt vert de `test-db`) et `score-de-mutation` (job `mutation`, point 5 réécrit) suivent ; `SKILL.md` et `CONTENU.md` de `socle-tests` aussi.
+- **`MOBILE_CI.md`** (`socle-mobile-expo`) garde ses sept règles et dit pour chacune ce qui vaut sous CircleCI : `store_artifacts`, `when: on_fail`, `no_output_timeout` et `timeout`, le tri par `perimetre` et `sauter-si` au lieu de `paths` ; l'émulateur Android y est « à éprouver sur un premier projet », sans extrait.
+- Bancs : `scripts/pose-du-socle.mjs` (`insererSocleTests`) et `scripts/poses.test.mjs` posent la config avec ce que `socle-tests` y insère, que les bancs posés jouent (`circleci-durcie`) ; `scripts/preuve-suffisante-socle-tests.test.mjs` juge les fragments et la config insérée ; `scripts/mobile-en-ci.test.mjs` suit.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Reposer les scripts** de `fusionner` (`scripts/chaine/github.sh` et `checks-exiges-vides.test.mjs`) et de `tickets` (`scripts/docs/avancement.mjs` et son banc), et, de `socle-tests`, `scripts/verify/coverage-diff.mjs`, `preuves.mjs`, `mutation-regles-synthese.mjs` et leurs bancs.
+- **Insérer les étapes de `socle-tests` dans sa config CircleCI** (chemin sensible, par un ticket) : les fragments de `skills/monorepo/socle-tests/references/circleci/` aux places de leurs marqueurs (une config posée avant 9.1.0 n'a pas les marqueurs : mêmes places, à la main), `{{SCOPE}}` et `{{PROJET}}` substitués, le `- checkout` de `test-db` en `checkout: method: full` ; puis `pnpm check:circleci`.
+- **Retirer `.github/workflows/mutation.yml`**, et amender les deux ADR du projet comme les gabarits.
+
+## 9.0.1 — 2026-11-29
+
+### Ce qui change
+
+- **La fiche `.claude/rules/anchorpost.md` posée telle quelle passe le gate `references-agent`** (ticket versions 2, `A-30`) : quatre lignes de `skills/chaine/anchorpost/references/rules/anchorpost.md` citaient un identifiant ou un chemin qu'un projet n'a pas forcément (`SPEC_ALL_SOC-1.02`, `anchorpost/identifiers-resolutions.json`, `scripts/verify/preuves.mjs`, `anchorpost/epics-assignments.json`) et le gate les refusait, sans dette possible. Le premier devient le gabarit `SPEC_<CTX>_<TRI>-<n>.<NN>`, les deux fichiers optionnels sont nommés « s'il existe », le script de preuves se dit « posé par `socle-tests` ».
+- Le banc `scripts/socle-pose-passe-son-gate.test.mjs` joue aussi une pose avec Anchorpost (option `anchorpost` de `poserLaChaineSeule`) : le gate y est vert avec les seules références gelées déjà attendues. Le gate n'est pas assoupli.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer la fiche (`anchorpost`, étape 5) ; un projet qui l'a adaptée à la main y reporte ces quatre lignes.
+
+## 9.0.0 — 2026-11-29
+
+Majeure : le socle de la chaîne ne pose plus la même CI (`A-19` de la spec « CI CircleCI posée par le socle de la chaîne »).
+
+### Ce qui change
+
+- **Le socle de la chaîne pose CircleCI, plus GitHub Actions** (ticket 1 de « socles CI CircleCI », règle 1) : `.circleci/config.yml` (gabarit `references/circleci/config.yml`, sans orbe, images épinglées par empreinte, paramétré par le nom du dépôt, le scope et le paquet API), `scripts/ci/perimetre.mjs` et son banc, les gates `circleci-durcie` et `circleci-valider` (`pnpm check:circleci`, inséré par la pose dans `package.json` et `scripts/check.mjs` après `check:settings`) et l'ADR « CI sur CircleCI ». Cinq jobs, chacun un statut `ci/circleci: <job>` : `perimetre`, `qualite`, `commits`, `test-db`, `pr-titre` dans le workflow `pr` ; les quatre premiers, de mêmes noms, dans le workflow `push` de develop et main. `ci/ci.yml`, `ci/pr-titre.yml` et zizmor ne sont plus posés (`A-13`).
+- **Un vert prouve une vérification** (défaut D1, règle 3, `A-21`, `A-25`) : `perimetre` est rouge sur une PR en brouillon, et sur une branche toujours sans PR après 3 minutes de relecture (« aucune PR : pousser après l'ouverture de la PR ») ; une branche `sujet/*` ou `livraison/*` sans PR se vérifie contre develop, sans attendre ; seule une PR vers une base hors develop, main et `sujet/` s'arrête verte.
+- **La méthode s'inverse** : la PR sort du brouillon, **puis** le dernier push (au plus tard la ligne `Status: Fait — PR #<n>`) crée le pipeline qui compte ; jamais de commit vide pour relancer la CI. Écrit dans `chaine-de-production.md` § 5, `sujet.sh` (message du régime 8), `sujet/SKILL.md`, `chantier/SKILL.md` et `references/regime-7.md`, `issue-tracker.md` de `tickets`, `revue-de-ticket/SKILL.md` et le fragment `claude-md-fusion.md`.
+- **Le check `PR titre` devient le job `pr-titre`**, non exigé (`A-24`) : sous `CIRCLECI=true`, `pr-titre.mjs` lit ses entrées dans l'API GitHub par le numéro de PR du périmètre et le jeton `GITHUB_TOKEN_LECTURE`.
+- **`check.mjs` de `socle-monorepo` gagne le mode `CHECK_DOC_SEULE`** (`A-26`) : sur un diff de documentation seule, seules les étapes de la clé `etapes` de `scripts/chemins-documentation.json` (posé avec lui, au projet) tournent ; la liste blanche des chemins de documentation est dans le même fichier. Il ne suppose rien de la chaîne.
+- **L'image et pnpm suivent 8.12.0** : `cimg/node:26.13.1`, épinglée par empreinte ; la commande `installer` installe pnpm 12 par `npm install --global pnpm@12` (Node 26 n'embarque plus corepack), puis `pnpm install --frozen-lockfile` passe au `packageManager`.
+- **`.circleci/**` et `scripts/ci/**` sont des chemins sensibles** du contrat (règle 6) ; `scripts/ci/` entre dans le bloc `socle:poses-du-plugin` de `.prettierignore`.
+- **La recette de l'admin est celle de CircleCI** (règle 7, `A-27`) : jeton GitHub en lecture (un an), contexte `<dépôt>-github-lecture` restreint au projet, projet en « All pushes » avec « Only build pull requests » décoché, annulation des workflows redondants, secrets refusés aux fourches, puis les checks exigés après un premier pipeline vert : ceux du workflow `pr` sur `develop` (sans `pr-titre`), ceux du workflow `push` sur `main` (sans `perimetre`). Aucun ruleset de checks sur `sujet/*` : il refuserait les pushes directs du capitaine.
+- Les bancs `scripts/depot.test.mjs`, `scripts/pose-du-socle.mjs`, `scripts/poses.test.mjs`, `scripts/socle-pose-passe-son-gate.test.mjs` (`check:circleci` joué dans le dépôt « chaîne seule »), `scripts/check-doc-seule.test.mjs` (nouveau) et `scripts/sautes-admis.mjs` (vide : plus aucun saut admis) exigent CircleCI.
+
+### Ce qu'un projet fait pour en profiter
+
+- **La bascule, par un ticket du projet** (chemin sensible) : poser `.circleci/config.yml`, `scripts/ci/`, `scripts/verify/circleci-*.mjs`, `check:circleci`, `scripts/ci/*.test.mjs` dans `check:tickets`, `scripts/chemins-documentation.json` et le mode `CHECK_DOC_SEULE` de `scripts/check.mjs`, reposer `scripts/github/pr-titre.mjs`, ajouter `.circleci/**` et `scripts/ci/**` à `cheminsSensibles` et `scripts/ci/` au bloc `socle:poses-du-plugin`, l'ADR « CI sur CircleCI » ; retirer `.github/workflows/ci.yml` et `pr-titre.yml` une fois les checks CircleCI exigés.
+- **La recette de l'admin** : la case « CI CircleCI » de `docs/agents/chaine-admin.md`, dans son ordre ; les checks exigés se basculent après un premier pipeline vert, et les anciens checks d'Actions se retirent en même temps.
+- **La méthode** : reposer `chaine-de-production.md` et le fragment de `CLAUDE.md` ; une session sort sa PR du brouillon avant son dernier push.
+- Le capitaine et les lecteurs de checks (fusionner, chantier, tickets, socle-tests) suivent par le ticket 2.
+
+## 8.12.0 — 2026-11-29
+
+### Ce qui change
+
+- **Les sept socles posent la dernière majeure de chaque outil qui fonctionne avec les autres** (programme « socles à jour », chantier 1) : Node 26 (`.nvmrc` ; `engines` `^22.22.3 || ^24.15.0 || >=26.0.0`, le plancher réel de la chaîne), `@types/node` 26, pnpm 12.23.0, vitest 5, vite 8, TypeScript 6, Zod 4 (`z.url()`, `z.flattenError`, `code: "custom"`), nestjs-zod 5.6, dotenv 18, unplugin-swc 2, commitlint 21, lint-staged 17, globals 17, `@hookform/resolvers` 7, Expo SDK 58 (React 19.3.0, React Native 0.88.1, reanimated 4.7.1, worklets 0.13.0, gesture-handler ~3.3.0 : les valeurs de son `bundledNativeModules.json`, jamais `latest`).
+- **Les peers qu'un outil exige sont déclarés** : `vite` à côté de `vitest` dans chaque paquet qui teste (vitest 5 ne l'embarque plus), `@vitest/coverage-v8` à la version du vitest **installé** (`socle-tests` la lit dans `vitest/package.json` ; le message de `coverage-diff.mjs` aussi, et la nomme), `@expo/log-box` au mobile. Une fiche nouvelle, `.claude/rules/dependances.md` (`paths: ["**/package.json"]`), pose la règle et son pourquoi.
+- **Une seule version de React, react-dom, `@types/react`, TypeScript et Zod** : catalogue pnpm dans `pnpm-workspace.yaml`, `catalog:` dans tous les paquets qui les déclarent.
+- **pnpm 12** : `linkWorkspacePackages` et `engineStrict` passent de `.npmrc` (supprimé, plus lu) à `pnpm-workspace.yaml` ; les scripts de build s'autorisent par `allowBuilds` (`@swc/core`, `esbuild`) et `@scarf/scarf` est refusé. Node 25 et suivantes n'embarquent plus corepack : le README de la racine dit `npm install --global pnpm@12`, puis pnpm passe de lui-même à la version de `packageManager`. `pnpm doctor` est devenu une commande de pnpm : le script `doctor` du mobile se joue par `pnpm run doctor`.
+- **TypeScript 6** : `moduleResolution: Node16` pour l'API et les paquets, plus de `baseUrl` (les `paths` portent leur `./`), `noUncheckedSideEffectImports: false` au mobile (`import "@/global.css"`). `coverage-diff.mjs` n'envoie plus `--coverage.all` (retirée depuis vitest 4). `eslint-plugin-import`, jamais importé, n'est plus posé au web.
+- **Les versions qui restent, et pourquoi** (la condition qui les relèvera est écrite dans le `CONTENU.md` du skill) : NestJS 11 (nestjs-zod 5.6 n'accepte pas Nest 12) ; ESLint 9 (`eslint-plugin-jsx-a11y` 6.10 plafonne à 9) ; TypeScript 6, pas 7 (l'API compilateur que lit `tests-creux.mjs` a disparu, typescript-eslint 8 demande `<6.1`) ; NativeWind 4 / Tailwind 3 (NativeWind 5 est en rc) ; reanimated, worklets et gesture-handler au bundle du SDK 58 ; `postgres:16` ; `@maj-agency/anchorpost` en `^2.0.3`.
+- **Preuve** : un monorepo neuf posé par les skills (racine, contrats, api, web, mobile, tests, chaîne), Node 26.13.1 et pnpm 12.23.0, `pnpm install` sans avertissement de peer, `pnpm check` vert en 10 étapes ; `check:coverage` refuse une ligne ajoutée à un fichier sans test (« aucun test n'exécute ce fichier ») et accepte la retouche d'un fichier testé.
+- Le `package.json` du dépôt monte ses propres `typescript` (6), `globals` (17) et `typescript-eslint` pour linter les gabarits avec ce qu'ils posent ; `pnpm-lock.yaml` régénéré avec pnpm 10.28.0, celui de la CI du dépôt.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien n'est obligatoire : un projet existant n'est pas touché. Un projet qui monte à la main reprend les versions ci-dessus, déclare `vite` à côté de `vitest`, installe `@vitest/coverage-v8` à la version de son vitest, et déplace `link-workspace-packages` et `engine-strict` de `.npmrc` vers `pnpm-workspace.yaml` avant de passer à pnpm 11 ou 12.
+
+## 8.11.0 — 2026-11-29
+
+### Ce qui change
+
+- **L'ascendance documentaire, un réglage du projet désactivé par défaut** (cas vécu sur un projet le 2026-11-29, qui avait dû interdire les cartes sur le sujet pendant une mise à jour, décision A-65 de son programme) : sous la clé facultative `ascendanceDocumentaire` de `.claude/chaine.json` (`chemins`, `exclus`, `commande`), lue sur `origin/develop` seulement, `sujet.sh fusionner` squashe sans mise à jour ni nouvelle CI une sous-PR dont les checks exigés sont verts sur son sommet, quand son sujet, en retard sans conflit, n'apporte depuis sa base que de la documentation déclarée : fichiers ordinaires sous les `chemins` et hors des `exclus`, acceptés par la `commande`, ni index générés, ni chemins sensibles, ni le contrat ou la liste des index, ni fichiers d'outillage (manifestes, verrou, configuration d'outils), ni touchés par la sous-PR ; la `commande` se joue dans un worktree d'`origin/develop` ; le gate `tickets` du projet est rejoué, vert, sur la combinaison, puis sur le squash. La sortie le dit (`ASCENDANCE DOCUMENTAIRE : …`), comme la ligne `FUSIONNÉE` de la boucle.
+- **Le contrôle 12 sous ce réglage** : arbre du squash = arbre testé + le seul delta documentaire du sujet pris par GitHub, vérifié sha pour sha (l'arbre de `git merge-tree` du sommet et du sujet) puis fichier par fichier (`arbre_documentaire`, `github.sh`) ; sinon sortie 12, `ARBRE DIFFÉRENT`, comme avant.
+- **Tout le reste garde la règle d'ascendance**, le motif dit (`ascendance documentaire écartée (…)`) : réglage ou contrat illisible, delta mêlé de code, conflit d'index, gate rouge ou non joué. Les PR vers develop, les PR de mise à jour d'un sujet et `relancer` ne changent pas ; le réglage vaut aux deux régimes.
+- Les bancs `sujet-fusionner.test.mjs` et `github.test.mjs` tiennent ces comportements.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/` (`/maj-skills:fusionner poser`, avec `sujet poser`) : `github.sh`, `sujet.sh` et `boucle.sh` changent ensemble.
+- Pour l'activer, une PR vers `develop` (chemin sensible `.claude/**`) ajoute à `.claude/chaine.json` : `"ascendanceDocumentaire": { "chemins": ["docs/**/*.map.md"] }`, les seules cartes de chantier. N'y déclarer que ce qu'aucun gate ne lit en combinaison avec le code : la source d'un index généré, ou ce qu'un gate du projet relie au code, reste dehors (skill `fusionner`, « Ascendance documentaire »).
+- Sans rien faire, rien ne change.
+
+## 8.10.6 — 2026-11-28
+
+### Ce qui change
+
+- **Un sujet livré ne se rouvre plus quand sa carte est en retard** (ticket 108, `A-246`, `A-256` (6)) : `sujet.sh livre` (`sujet_livre`) dit livré, quelle que soit la phase de la carte, un sujet dont la branche est absente d'`origin` et dont la fusion de livraison est dans `develop` ; la carte en `6-nettoyage` ou `fini` suffit toujours, et une livraison intermédiaire, branche gardée, reste un sujet vivant. `demarrer` place un ticket ajouté après la livraison sur `develop` (`hors-sujet`), `regrouper` refuse le sujet (sortie 4), et `regrouper-series` saute la série dont le sujet choisi est livré, sans arrêter les suivantes (le saut se dit sur la sortie d'erreur en `--dry-run` seulement). La carte avance alors sur `develop` par des PR de documentation, sans passer en `6-nettoyage` avant la fin (`chantier/SKILL.md` § 7, point 1).
+- **`clore` dit le proxy** (`A-247`) : une suppression refusée dont la sortie du push porte `HTTP 403` sort en 3 avec « refusée par le proxy de la session (HTTP 403) », et la consigne de la jouer d'un poste local ; `chantier/SKILL.md` § 7, point 4 : les branches restantes s'écrivent dans la carte, à la ligne `Branches à supprimer d'un poste local :` de la PR qui passe en `Phase: fini`, et se nomment à l'architecte (au produit sans programme).
+- **`livrer` régénère les index de la tête qu'il livre** (ticket 109, `A-248`, `A-256` (7)) : arbre de travail propre exigé (sortie 6), branche locale `sujet/<nom>` aux commits non poussés refusée (sortie 4), tête d'avant rendue à la sortie ; s'ils changent, le commit `docs: régénère les index avant la livraison` part sur `sujet/<nom>` avant la PR (livraison complète, sans `gh` aussi) ou sur la branche jetable (intermédiaire ; sans `gh`, la consigne nomme son sha). Régénération, hook ou push refusés : 3, 5 ou 11, aucune PR ouverte. Le titre de `livrer-prets` ne compte pas ce commit.
+- **`carte <nom>` joue le gate `tickets`** (`A-249`, `A-256` (8)) : `scripts/verify/tickets.mjs` sur le sommet qui part, dans un worktree détaché retiré dans tous les cas ; rouge : `REFUS`, sortie 9, rien de poussé ; sa sortie 2, ou le gate absent du sommet : dit, non joué, la carte part.
+- Les bancs `sujet.test.mjs`, `sujet-clore.test.mjs`, `sujet-carte.test.mjs`, `fusionner.test.mjs` et `scripts/bascule.test.mjs` tiennent ces comportements ; le dépôt jouet pose un faux gate `tickets`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `sujet.sh` (`sujet poser`).
+
+## 8.10.5 — 2026-11-28
+
+### Ce qui change
+
+- **Le gabarit `index-generes.json` ne nomme plus l'API qu'un projet n'a pas** (ticket 116, `A-263`) : l'entrée `apps/api/openapi.json` en est retirée ; l'étape 3 de `socle-chaine-de-production` l'écrit, entière, pour un projet qui a `apps/api/`, et l'étape 3 de `socle-nest-hexagonal` l'ajoute quand la chaîne est posée.
+- **Une phrase sur les index qui lisent un autre fichier généré** : leur `commande` le régénère d'abord (`prisma generate && …`), car `regenerer_index` la joue sur l'arbre de la fusion ; leur `verification` joue le banc qui verrait l'index faux (étape 3 et `CONTENU.md`).
+- **Deux phrases corrigées** : `README.md` (un banc du plugin vit sous `scripts/` d'un skill que rien ne pose) et `CONTENU.md` (chaque cas de `regles.test.mjs` ne donne son régime et ses chemins sensibles que s'il en dépend).
+- **Deux pièges** dans `pieges.md` : le pre-push joue `pnpm run check` entier (le pousser en tâche de fond, délai d'au moins quinze minutes) ; commitlint avertit `footer-leading-blank` sur une ligne de référence au milieu d'un paragraphe.
+- **Le conducteur n'ouvre aucune PR de code vers `develop` hors du socle** (`A-265` (2)) : une puce de `chantier/SKILL.md` § « Ne jamais » ; un code à écrire est un ticket, qu'une fille livre.
+- **Précision sur 8.0.1** : une PR de fourche vers `develop` n'est pas marquée par `file.sh` (la marque ne vaut que vers un sujet) ; la boucle la prend « prête » et `passer.sh` la saute en 7 avant tout fetch. La boucle la met de côté pour son lancement (`sautees`) : elle ne bloque aucune autre PR, et chaque lancement de la boucle la relit et la saute de nouveau.
+- Les bancs `scripts/chaine-seule.test.mjs` et `scripts/bascule.test.mjs` tiennent ces textes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet sans API retire l'entrée `apps/api/openapi.json` de son `scripts/docs/index-generes.json` s'il l'a ; un projet avec API n'a rien à faire.
+- Un projet repose `chantier` en mettant le plugin à jour : le skill se lit dans le plugin.
+
+## 8.10.4 — 2026-11-28
+
+### Ce qui change
+
+- **Un ticket qui prouve une règle haute exige désormais deux relectures et la ligne `Relecture: double`** (ticket 115, `A-262`, qui applique `A-200` (3) et `A-202` (4)), en régime 8 : le calcul « double relecture exigée » (`double-relecture.mjs`) et la règle 14 du gate `tickets` lisent la ligne `Prouve:` comme `Règles:` ; la cause rendue porte le motif `Prouve:`, une valeur mal formée est dite « illisible » avec le nom de la ligne, et la spec ne donne pas de `Prouve:` par héritage. `chantier/SKILL.md` et `chaine-de-production.md` (§ 3) le disent.
+- **La demande `À relire` dit le pied de page qu'elle tolère** : celui qu'ajoute une session cloud, exact, est retiré à la lecture ; un pied altéré fait que la demande n'est pas lue (`chaine-de-production.md`, § 5, étape 5).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/` (`/maj-skills:fusionner poser`) et `scripts/verify/` (`/maj-skills:tickets`) **ensemble** : le gate et le calcul restent d'accord.
+- Les tickets ouverts d'un projet qui citent déjà une règle haute sur `Prouve:` seront refusés par le gate à la repose, faute de `Relecture: double` ; leur nombre n'a pas été relevé, la ligne est à ajouter à chacun.
+
+## 8.10.3 — 2026-11-28
+
+### Ce qui change
+
+- **Le conducteur apprend ce qu'une PR attend de lui par une ligne, et ne s'abonne à aucune PR** (ticket 100, `A-233`, `A-241` (1)) : `chantier/SKILL.md` § 6, point 0 ter, dit ce qui le réveille (son réveil de 45 minutes, les lignes du Relecteur, des filles, de l'architecte, du capitaine en réponse seulement), ce qui ne le réveille pas (une distribution), et qu'une ligne se traite dans le tour qu'elle ouvre, le gel d'abord, puis son contexte, puis la ligne lue à la source. « Ne jamais » interdit `subscribe_pr_activity`.
+- **Un message dont l'ordre compte part avec `priority: "next"`, jamais `now`** (ticket 103, `A-238`) : `architecte/SKILL.md` § 5 (une puce) et `chantier/SKILL.md` § 6 (point 4 bis) ; l'auteur vérifie ensuite à la source que le geste n'a pas eu lieu, et le fait défaire par un message s'il a eu lieu. Les autres messages restent sans `priority`.
+- Les bancs `scripts/bascule.test.mjs` et `scripts/relecteur.test.mjs` tiennent ces textes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : ce sont des textes de skills.
+
+## 8.10.2 — 2026-11-28
+
+### Ce qui change
+
+- **Le plafond du conducteur se lit à chaque tour** (ticket 102, `A-237`, `A-241` (1), (2)) : `chantier/SKILL.md` § 6, point 0, met le gel d'abord, puis son propre contexte (`get_session` sans argument, comparé à `contextePilote`), puis le motif du tour (réveil, ligne, message) ; le premier tour, où `used_tokens` peut valoir 0, se tient court. Celui des filles reste relevé à chaque réveil.
+- **L'architecte relève aussi le contexte de chaque conducteur** à son contrôle de vie, après les quatre signes ; atteint et absent de `## Dépassements`, il se traite comme un plafond signalé.
+- **La relève d'un conducteur est d'office** (`P-63` (3)) : au premier moment calme (aucune de ses propres PR en relecture, aucune vague en cours de lancement), le produit informé en une ligne, en six gestes écrits (`chantier/SKILL.md` § 6, point 1 bis) : (1) l'ancien écrit la passation (PR ouvertes, coût, prompt du successeur sans programme), supprime ses réveils et écrit « relève prête » ; (2) l'architecte lance le conducteur de suite, ou, sans programme, le produit l'ouvre depuis l'application ; (3) le conducteur de suite reprend (ligne `Conducteur:`, filles prévenues, PR de l'ancien passées), puis l'ancien est nommé « à archiver » ; (4) sans programme, l'ancien Relecteur est archivé avant le neuf ; (5) dans un programme, les lignes en échec vers l'ancien sont relayées par l'architecte ; (6) le prompt du successeur sans programme. Un conducteur relevé s'archive sur sa ligne « à archiver », ses PR passées.
+- Le banc `scripts/bascule.test.mjs` tient ces textes ; le titre du § 6 suit.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : ce sont des textes de skills. La ligne du plafond du conducteur de `chaine-de-production.md` (table des coûts) se met à jour à la repose de `socle-chaine-de-production`.
+
+## 8.10.1 — 2026-11-28
+
+### Ce qui change
+
+- **Un garde du plugin pose un socle en « chaîne seule » et y joue `lint` et `check:contexte`** (ticket 114, `A-261`) : `poserLaChaineSeule` (`scripts/pose-du-socle.mjs`) pose la racine de `socle-monorepo` sans service et le socle de la chaîne, comme l'annexe du ticket 91 ; `scripts/socle-pose-passe-son-gate.test.mjs` y joue `lint`, le registre des coûts, le gel (les douze références attendues vers des briques non posées, ni plus ni moins) et `check:contexte`, tous verts. Le prochain gabarit qui rougit le lint ou `references-agent` d'un projet neuf rougit ici. Prettier n'y est pas joué.
+- `eslint`, `@eslint/js`, `globals` et `typescript-eslint` en dépendances de développement du plugin (`P-63`), aux bornes du gabarit : le jouet les lit par le lien de `node_modules`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : un garde du plugin seul, aucun fichier posé ne change.
+
+## 8.10.0 — 2026-11-28
+
+### Ce qui change
+
+- **La session de relecture lit le périmètre et les suites** (skill `relecture`, étape 1) : la déclaration retenue (`Périmètre — <objet>` et ses lignes `Fichiers:`, `Décisions:`, `Sujets:`, la première, jamais modifiée, d'un compte qui compte) et chaque commentaire `Suite — <objet> — <ticket ou PR>`, comme elle lit les arbitrages. Une lecture en échec n'est jamais « aucune déclaration » ni « aucune suite ».
+- **Les règles ne jouent que sur une PR de documentation à déclaration retenue** : celle où `gestes.sh axes` écrit « revue exigée : non », ou « revue exigée : oui, un fichier qu'aucune ligne de la table ne couvre est du code : » (`revue-exigee.mjs` seul la reconnaît, pour la session comme pour le Relecteur). Sinon rien ne change.
+- **Les trois axes de documentation reçoivent la déclaration** : une entrée neuve, `<périmètre>`, dans `prompt-documentation.md`, `prompt-tickets.md` et `prompt-regles-metier.md`, telle que GitHub la rend, ou « aucune déclaration » ; l'axe Tickets la reçoit aussi, bien qu'il ne reçoive pas la section `## Criticité`. Ni les commentaires `Suite`, ni les verdicts d'avant n'entrent dans un axe.
+- **Un critère de plus par axe, « Périmètre »** : `D9`, `K7` et `M5`, qui citent `docs/agents/chaine-de-production.md` § 5 (« Périmètre, règle 3 ») : une décision, un fait ou une ADR que la déclaration ne nomme pas est un bloquant ; sa correction est le retrait. `D1` à `D8` restent le bloc du régime 7, mot pour mot ; `D9` est propre au régime 8, et `M1` redit toujours `D8`.
+- **Le renvoi en suite, au tri** : un bloquant qui remplit deux conditions (le lever demande une décision, un fait ou un fichier hors du périmètre déclaré ; un commentaire `Suite` nomme un ticket ou une PR qui existe) s'écrit sous « Écartés au tri » avec le motif `suite` et la suite nommée. Un bloquant sur le périmètre déclaré, ou de `D9`, `K7`, `M5`, ne se renvoie jamais en suite ; une suite introuvable laisse le constat bloquant.
+- **Les tours suivants sont bornés** : après un verdict refusé, un bloquant n'est admis que s'il porte sur une ligne modifiée depuis le sommet du tour précédent, ou s'il reprend un bloquant non levé du verdict précédent ; tout autre constat est ramené à un doute, sous une ligne neuve du verdict, `Relevés tardifs : <n | sans objet>.`, précédée d'une ligne vide, hors du tableau et de `Bloquants:`. Exception : un constat de l'axe Règles métier sur une règle de criticité haute bloque à tout tour. Les axes relisent toujours tout le diff ; la borne joue au tri.
+- **Une sous-commande neuve, `gestes.sh depuis '<brouillons>' '<sommet précédent>'`** : pour chaque constat de `depuis.txt`, `modifiée` ou `inchangée` depuis ce sommet (`git diff -U0`), un fichier absent du sommet précédent `modifiée` en entier ; sortie 12, la cause écrite, sur un sommet hors de sa forme ou introuvable, un fichier hors du diff relu ou `depuis.txt` absent. Deux échecs : la borne ne joue pas pour ce tour, et le verdict le dit.
+- **« Suite » entre au glossaire** (`CONTEXT.md`), et l'ADR de la relecture indépendante (point 2) dit que le Relecteur pose aussi `à-reprendre` sur un périmètre absent ou dépassé, sans session de relecture.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Rien à reposer** pour la relecture : le skill `relecture`, ses prompts, ses critères et `gestes.sh` se lisent dans le plugin, et le mot `suite` est déjà dans le `verdict.mjs` que la 8.8.0 fait reposer. Une session de relecture suit la version du marketplace (la ligne « Version : » de son prompt).
+- **L'ADR de la relecture indépendante** se met à jour à la prochaine repose du socle de la chaîne, comme toute ADR posée ; rien ne dépend de sa phrase neuve.
 
 ## 8.9.9 — 2026-11-28
 
@@ -611,7 +877,7 @@ Le verdict d'une contre-relecture s'écrit sur la PR, et aucun ordre de fusion n
 
 - Un capitaine ou une session déjà lancés gardent l'ancienne procédure jusqu'à leur relance.
 - Une PR déjà ordonnée sans aucun commentaire de verdict n'est pas renvoyée pour cela ; l'architecte qui a contre-relu une PR encore ouverte y écrit son verdict.
-- Iroki et Fedora, dépôts à la chaîne, n'ont rien à faire : leur capitaine (`fusionner`, `revue-exigee.mjs`) ne lit pas ces commentaires, et un verdict écrit sur leurs PR n'y est qu'une information.
+- Les deux projets à la chaîne n'ont rien à faire : leur capitaine (`fusionner`, `revue-exigee.mjs`) ne lit pas ces commentaires, et un verdict écrit sur leurs PR n'y est qu'une information.
 
 ## 7.31.2 — 2026-11-19
 
@@ -654,7 +920,7 @@ Plusieurs capitaines peuvent tenir la même file : la règle « un seul capitain
 2. Reposer les scripts, dans une PR du projet : `/maj-skills:fusionner poser`, puis `/maj-skills:sujet poser`. Dans la même PR, `CLAUDE.md` § « Fusion vers `develop` : une file, un capitaine » : remplacer « **Une seule session fusionne** : le capitaine de fusion (skill `fusionner`) » par la phrase du fragment du socle (`socle-chaine-de-production/references/fragments/claude-md-fusion.md`, l. 3). L'ADR « chaîne de production » du projet reste telle quelle : elle se révise si le projet le veut.
 3. Relancer chaque capitaine une fois cette PR entrée dans develop, **avec `CAPITAINE_ID`** : `bash scripts/chaine/boucle.sh --arreter`, nouvelle copie dans `<scratchpad>/outils`, puis `CAPITAINE_ID=<id de la session> bash <scratchpad>/outils/veille.sh > <scratchpad>/veille.log 2>&1` (skill `fusionner` § « Mise en place »). Un capitaine relancé sans la variable s'arrête aussitôt, sortie 64 : `VEILLE ARRÊTÉE`.
 
-**Iroki** : ses deux capitaines (un par personne) peuvent tourner ensemble une fois les scripts reposés. Son `boucle.sh` et son `passer.sh` ont divergé de ceux du plugin : reposer remplace ses versions par celles de 7.31.0. Son `CLAUDE.md` reçoit la phrase du fragment.
+**Le premier projet** : ses deux capitaines (un par personne) peuvent tourner ensemble une fois les scripts reposés. Son `boucle.sh` et son `passer.sh` ont divergé de ceux du plugin : reposer remplace ses versions par celles de 7.31.0. Son `CLAUDE.md` reçoit la phrase du fragment.
 
 ## 7.30.0 — 2026-11-19
 
@@ -705,9 +971,9 @@ Clé de contrat facultative `fusionsSansEffet` (`.claude/chaine.json`) : pour ch
    Le chemin du schéma est celui du projet ; l'expression est celle de `grep -E` (POSIX étendue : `[[:space:]]`, jamais `\s`), et chaque ligne ajoutée ou retirée doit lui correspondre en entier.
 4. Relancer le capitaine une fois cette PR entrée dans develop : la boucle prend les scripts de develop au tour suivant ; la veille tourne sur une copie : `bash scripts/chaine/boucle.sh --arreter`, nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée (skill `fusionner` § « Boucle »).
 
-**Iroki** : son `.husky/commit-msg` n'exige aucune mention de migration ; rien à ajouter au contrat. Reposer `passer.sh`, `sujet.sh` et `github.sh` remplace ses versions, qui ont divergé (`github.sh` de 549 lignes) : la repose est celle de 7.16.0, cette version n'en ajoute pas.
+**Le premier projet** : son `.husky/commit-msg` n'exige aucune mention de migration ; rien à ajouter au contrat. Reposer `passer.sh`, `sujet.sh` et `github.sh` remplace ses versions, qui ont divergé (`github.sh` de 549 lignes) : la repose est celle de 7.16.0, cette version n'en ajoute pas.
 
-**Fedora** (où le défaut a été vécu) : ajouter à `.claude/chaine.json` l'entrée de l'étape 3, avec le chemin de son schéma. Son hook `sans-migration` doit lire **tout** le message de commit : la mention est au deuxième paragraphe, après la ligne `Merge remote-tracking branch '…' into …` de git ; un hook qui ne lit que la première ligne ne la voit pas.
+**Le deuxième projet** (où le défaut a été vécu) : ajouter à `.claude/chaine.json` l'entrée de l'étape 3, avec le chemin de son schéma. Son hook `sans-migration` doit lire **tout** le message de commit : la mention est au deuxième paragraphe, après la ligne `Merge remote-tracking branch '…' into …` de git ; un hook qui ne lit que la première ligne ne la voit pas.
 
 Une session qui reçoit develop dans un sujet (PR de mise à jour, après un `rafraichir` refusé) fusionne par `bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop'` au lieu de `git merge origin/develop` : sa fusion porte la même mention (skill `sujet`, « Recevoir develop dans un sujet »).
 
@@ -724,7 +990,7 @@ Le socle de la chaîne pose un check `PR titre` (`.github/workflows/pr-titre.yml
 3. Ne pas ajouter `PR titre` aux checks exigés de `develop` : le capitaine reste le juge.
 4. Relancer le capitaine une fois cette PR entrée dans develop (`passer.sh` et `github.sh` changent, sans changer de comportement) : `bash scripts/chaine/boucle.sh --arreter`, nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée.
 
-**Iroki**, hors du plugin : son `scripts/ci/pr-titre.mjs` et son `.github/workflows/pr-titre.yml` (#628, et sa voie de réception, #539) sont à remplacer par ceux du socle ; sa voie `chore/<nom>-recoit-develop`, reconnue par le nom de branche, n'existe pas dans le plugin, qui reconnaît une PR de réception à sa forme (une seule fusion de `develop`, son premier commit, puis des retouches). Ses PR de réception qui n'ont pas cette forme seront refusées par le check comme par le capitaine du plugin.
+**Le premier projet**, hors du plugin : son `scripts/ci/pr-titre.mjs` et son `.github/workflows/pr-titre.yml` (#628, et sa voie de réception, #539) sont à remplacer par ceux du socle ; sa voie `chore/<nom>-recoit-develop`, reconnue par le nom de branche, n'existe pas dans le plugin, qui reconnaît une PR de réception à sa forme (une seule fusion de `develop`, son premier commit, puis des retouches). Ses PR de réception qui n'ont pas cette forme seront refusées par le check comme par le capitaine du plugin.
 
 ## 7.27.0 — 2026-11-19
 
@@ -738,7 +1004,7 @@ Une PR sans CI que GitHub dit en conflit se lit « prête (en conflit) » dans l
 2. Reposer les scripts, dans une PR du projet : `/maj-skills:fusionner poser`, puis `/maj-skills:sujet poser`.
 3. Relancer le capitaine une fois cette PR entrée dans develop : la boucle prend les scripts de develop au tour suivant ; la veille et son `file.sh` tournent sur une copie : `bash scripts/chaine/boucle.sh --arreter`, nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée (skill `fusionner` § « Boucle »).
 
-**Iroki** : son `file.sh` signale déjà ce cas par une note au titre (« [conflit avec la base, aucun check : mise à jour par le passage] », `file.sh:18-23` et `:155`), et son `relancer` résout déjà un conflit d'index (SPEC_ALL_SOC-4.28, SPEC_ALL_SOC-4.41), avec d'autres codes (6 outillage, 8 index régénérés, 9 push refusé). Reposer remplace ses deux scripts par ceux du plugin et perd ses ajouts locaux (`file.sh` diffère de 231 lignes, `sujet.sh` de 1 820) : son conducteur reporte ce changement à la main, ou repose puis reporte ses ajouts, et rejoue ses bancs propres (`file-mobile-e2e.test.mjs`, `file-ticket-titre.test.mjs`).
+**Le premier projet** : son `file.sh` signale déjà ce cas par une note au titre (« [conflit avec la base, aucun check : mise à jour par le passage] », `file.sh:18-23` et `:155`), et son `relancer` résout déjà un conflit d'index (<spec du projet>.28, <spec du projet>.41), avec d'autres codes (6 outillage, 8 index régénérés, 9 push refusé). Reposer remplace ses deux scripts par ceux du plugin et perd ses ajouts locaux (`file.sh` diffère de 231 lignes, `sujet.sh` de 1 820) : son conducteur reporte ce changement à la main, ou repose puis reporte ses ajouts, et rejoue ses bancs propres (`file-mobile-e2e.test.mjs`, `file-ticket-titre.test.mjs`).
 
 ## 7.26.1 — 2026-11-19
 
@@ -752,7 +1018,7 @@ Une PR sans CI que GitHub dit en conflit se lit « prête (en conflit) » dans l
 2. Reposer les scripts, dans une PR du projet : `/maj-skills:sujet poser` (`sujet.sh`, `sujet-refs.test.mjs`), puis `/maj-skills:fusionner poser` (`boucle.sh`, `renvoyer.sh`). Aucune clé de contrat.
 3. Relancer le capitaine une fois cette PR entrée dans develop : la boucle prend `sujet.sh` de develop au tour suivant ; la veille, elle, appelle `file.sh` de sa copie : nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée.
 
-**Iroki**, hors du plugin : son `sujet.sh` a divergé (voie `recevoir` et contrôle de `chore/<nom>-recoit-develop`) ; il ne repose pas `sujet.sh` du plugin, qui effacerait cette voie. Son correctif #643 (`scripts/chaine/sujet.sh:142-147`) équivaut à l'élagage ; il ne lui manque que l'avertissement d'un fetch en échec, à reporter à la main.
+**Le premier projet**, hors du plugin : son `sujet.sh` a divergé (voie `recevoir` et contrôle de `chore/<nom>-recoit-develop`) ; il ne repose pas `sujet.sh` du plugin, qui effacerait cette voie. Son correctif #643 (`scripts/chaine/sujet.sh:142-147`) équivaut à l'élagage ; il ne lui manque que l'avertissement d'un fetch en échec, à reporter à la main.
 
 ## 7.26.0 — 2026-11-19
 
@@ -768,7 +1034,7 @@ Une garde d'agent qui ne peut pas charger `regles.mjs` ou `entree.mjs` (ou qui l
 4. Recopier dans `docs/agents/pieges.md` la puce « Une garde d'agent cassée refuse tout outil » (l'ancienne conseillait `disableAllHooks`), dans `docs/agents/chaine-de-production.md` le paragraphe « Un fichier que les gardes chargent s'écrit d'un seul coup » et la dernière phrase du paragraphe « Jamais d'amend » du gabarit, et la ligne « Hooks d'agent » du fragment `claude-md-fusion.md` dans `CLAUDE.md`, si le projet les a gardées telles quelles.
 5. `node --test scripts/agent/*.test.mjs scripts/chaine/revue-exigee.test.mjs` : vert.
 
-**Iroki**, hors du plugin : ses consignes « Jamais d'amend » (#634) et « s'écrit d'un seul coup » (#653, `docs/agents/chaine-de-production.md:124`, `:126`) sont couvertes par ce gabarit et par la garde ; sa garde lit encore les commandes par expressions, et la repose de `regles.mjs` suppose son passage à la lecture par jetons (ticket 17).
+**Le premier projet**, hors du plugin : ses consignes « Jamais d'amend » (#634) et « s'écrit d'un seul coup » (#653, `docs/agents/chaine-de-production.md:124`, `:126`) sont couvertes par ce gabarit et par la garde ; sa garde lit encore les commandes par expressions, et la repose de `regles.mjs` suppose son passage à la lecture par jetons (ticket 17).
 
 ## 7.25.0 — 2026-11-19
 
@@ -783,7 +1049,7 @@ Une garde d'agent qui ne peut pas charger `regles.mjs` ou `entree.mjs` (ou qui l
 3. Dans la même PR, reporter dans `docs/agents/chaine-de-production.md` (§ 2, point 6) la précision du gabarit : la PR d'une livraison intermédiaire s'ouvre sans `à-fusionner`.
 4. Relancer le capitaine une fois cette PR entrée dans develop (`livrer-prets` est joué par la boucle, qui prend les scripts de develop au tour suivant ; rien à recopier pour la veille).
 
-**Iroki** : sa remontée A5 (le label posé avant la contre-revue) est corrigée ici. Son `sujet.sh` a divergé de 1 820 lignes : son `fait_sur` est déjà corrigé (`scripts/chaine/sujet.sh`, SOC-4.25), rien à reporter de ce côté ; son `livrer` porte en plus une comparaison e2e (`pas_pire_que_reference`) et les brouillons, absents du skill : reposer `sujet.sh` les ferait perdre, son conducteur reporte donc à la main le retrait du label dans `livrer`, `ETIQUETER=1` dans `livrer_prets` et la sortie 14.
+**Le premier projet** : sa remontée A5 (le label posé avant la contre-revue) est corrigée ici. Son `sujet.sh` a divergé de 1 820 lignes : son `fait_sur` est déjà corrigé (`scripts/chaine/sujet.sh`, <spec du projet>.25), rien à reporter de ce côté ; son `livrer` porte en plus une comparaison e2e (`pas_pire_que_reference`) et les brouillons, absents du skill : reposer `sujet.sh` les ferait perdre, son conducteur reporte donc à la main le retrait du label dans `livrer`, `ETIQUETER=1` dans `livrer_prets` et la sortie 14.
 
 ## 7.24.0 — 2026-11-18
 
@@ -798,7 +1064,7 @@ Une panne de GitHub (réponse vide, non JSON, ou corps d'erreur) n'est plus lue 
 3. Vérifier que `.husky/pre-push` est lancé par husky 9 (`.husky/_/h`, posé par `pnpm install`) : sans la trace de husky, un refus du hook se lit comme un refus du distant et arrête le capitaine.
 4. Relancer le capitaine une fois cette PR entrée dans develop : `bash scripts/chaine/boucle.sh --arreter`, nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée.
 
-**Iroki**, hors du plugin : ses scripts portent leur propre correctif de A4 (#633 : `pousser` en 3 ou 4 par `DERNIERE_SORTIE`, `scripts/chaine/github.sh:127-155` ; le renvoi de `boucle.sh:540-545` ; `passer.sh:254-262` ; le banc `boucle-pre-push-refuse.test.mjs`), que la repose remplace. Son masquage des URL à identifiants (`masquer_url`, `git_masque`, `SPEC_ALL_SOC-4.52`, `github.sh:207-214`) est désormais celui du plugin : la repose le garde ; rejouer son banc « SPEC_ALL_SOC-4.52 » contre le `github.sh` du plugin avant de retirer le sien.
+**Le premier projet**, hors du plugin : ses scripts portent leur propre correctif de A4 (#633 : `pousser` en 3 ou 4 par `DERNIERE_SORTIE`, `scripts/chaine/github.sh:127-155` ; le renvoi de `boucle.sh:540-545` ; `passer.sh:254-262` ; le banc `boucle-pre-push-refuse.test.mjs`), que la repose remplace. Son masquage des URL à identifiants (`masquer_url`, `git_masque`, `<spec du projet>.52`, `github.sh:207-214`) est désormais celui du plugin : la repose le garde ; rejouer son banc « <spec du projet>.52 » contre le `github.sh` du plugin avant de retirer le sien.
 
 ## 7.23.0 — 2026-11-18
 
@@ -814,7 +1080,7 @@ Rien d'obligatoire : aucun script déjà posé ne change, aucun capitaine à rel
 
 ### Ce qui change
 
-`next-id.mjs` fait un `fetch`, puis lit l'arbre de travail, `origin/develop`, tous les `origin/sujet/*` et `origin/docs/*`, et les fichiers des PR ouvertes (`scripts/docs/pr-ouvertes.mjs`, la lecture de `ticket-libre.mjs`). Il numérote aussi les tickets d'une spec : `node scripts/docs/next-id.mjs SPEC_ALL_SOC-4` rend le prochain index sur deux chiffres. Sans `gh`, le numéro sort, et la sortie d'erreur dit comment lire les PR ouvertes par l'outil GitHub MCP.
+`next-id.mjs` fait un `fetch`, puis lit l'arbre de travail, `origin/develop`, tous les `origin/sujet/*` et `origin/docs/*`, et les fichiers des PR ouvertes (`scripts/docs/pr-ouvertes.mjs`, la lecture de `ticket-libre.mjs`). Il numérote aussi les tickets d'une spec : `node scripts/docs/next-id.mjs <spec du projet>` rend le prochain index sur deux chiffres. Sans `gh`, le numéro sort, et la sortie d'erreur dit comment lire les PR ouvertes par l'outil GitHub MCP.
 
 ### Ce qu'un projet fait pour en profiter
 
@@ -822,7 +1088,7 @@ Rien d'obligatoire : aucun script déjà posé ne change, aucun capitaine à rel
 2. Reposer, dans une PR du projet : `/maj-skills:socle-monorepo` pour `scripts/docs/next-id.mjs`, `next-id-branches.mjs` et `next-id.test.mjs` (la ligne `references/scripts/docs/*` de `TABLE-RACINE.md` ; `pr-ouvertes.mjs` est arrivé avec la version du ticket 6). Aucune clé de contrat. Reposer aussi les documents que la PR change : `docs/methode/nomenclature.md` (socle-monorepo), et, de socle-chaine-de-production, `docs/agents/pieges.md` et le fragment `readme-commandes.md` (le § commandes du README).
 3. Numéroter un ticket par `next-id.mjs <SPEC>`, puis le réserver aussitôt (branche et PR brouillon).
 
-**Iroki**, hors du plugin : ses deux `SPEC_ALL_SOC-4.78` et ses deux `ADR_ALL_ARC-18` se renomment chez lui ; la repose de ces scripts suffit ensuite.
+**Le premier projet**, hors du plugin : ses deux `<spec du projet>.78` et ses deux `ADR_ALL_ARC-18` se renomment chez lui ; la repose de ces scripts suffit ensuite.
 
 ## 7.21.1 — 2026-11-18
 
@@ -839,11 +1105,11 @@ La recherche adversariale du ticket a fermé en plus : une expansion non citée 
 3. Recopier la ligne « Hooks d'agent » du fragment `claude-md-fusion.md` dans `CLAUDE.md`, si le projet l'a gardée telle quelle.
 4. `node --test scripts/agent/*.test.mjs` : vert.
 
-**Iroki** : sa garde lit encore les commandes par expressions (avant 7.12.0). Reposer `regles.mjs` du plugin remplace sa lecture et son correctif #652 : le passage à la lecture par jetons en est le préalable (spec, Hors périmètre). Rejouer ses bancs « SPEC_ALL_SOC-4.70 » contre le fichier du plugin avant de retirer les siens. Au moins dix de ses décisions changent :
+**Le premier projet** : sa garde lit encore les commandes par expressions (avant 7.12.0). Reposer `regles.mjs` du plugin remplace sa lecture et son correctif #652 : le passage à la lecture par jetons en est le préalable (spec, Hors périmètre). Rejouer ses bancs « <spec du projet>.70 » contre le fichier du plugin avant de retirer les siens. Au moins dix de ses décisions changent :
   - deviennent des refus : `git config --unset core.hooksPath` (retirer la clé rend `.git/hooks`, sans husky) ; `git -c core.hooksPath=/x status` et `… log` (aucun usage légitime, quelle que soit la sous-commande) ; `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=gc.autoDetach …` (une session n'a jamais à le taper) ;
   - une expansion non citée dans la valeur d'une option globale est refusée devant toute sous-commande : `git -C $(pwd) status`, `git -C $(pwd) fetch origin develop`, `git -C $(git rev-parse --show-toplevel) status` et `… log`, `git -C ${x:-a b} status`, `… diff --stat` et `… commit -m x`, `git -C $(pwd) commit -m x`, qu'il laisse passer, sont refusés (la forme citée, `git -C "$(pwd)" …`, passe) ;
   - passent : `git -C <(echo a b) commit -m x` et `… push origin feat/a`, qu'il refuse comme illisibles (une substitution de processus rend un seul chemin, et ne saute rien) ; `GIT_CONFIG_KEY_0=core.hooks"Path" git commit -m x` et `GIT_CONFIG_KEY_0='core.hooksPath' git commit -m x`, qu'il refuse (sans `GIT_CONFIG_COUNT`, git ne lit pas la clé) ;
-  - ses bancs « SPEC_ALL_SOC-4.70 » sont repris dans `regles.test.mjs` sous les titres « banc repris : … », chaque divergence nommée en commentaire.
+  - ses bancs « <spec du projet>.70 » sont repris dans `regles.test.mjs` sous les titres « banc repris : … », chaque divergence nommée en commentaire.
 
 ## 7.21.0 — 2026-11-18
 
@@ -858,7 +1124,7 @@ Un seul environnement de banc, `scripts/docs/environnement-de-banc.mjs` (socle-m
 3. Puis reposer : `/maj-skills:tickets poser` (son `depot-jouet.mjs` et `avancement.test.mjs`), `/maj-skills:revue-adversariale poser`, `/maj-skills:fusionner poser`, `/maj-skills:sujet poser`. Et recopier `coverage-diff.test.mjs` de socle-tests (`references/scripts/verify/`) vers `scripts/verify/` s'il est posé.
 4. `node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/chaine/*.test.mjs` : vert.
 
-**Iroki** : son `environnementGitIsole` (`scripts/chaine/git-isole.mjs`, #616) reste à lui, avec ses importeurs. Les bancs reposés depuis le plugin prennent `environnement-de-banc.mjs` ; les deux coexistent. Différence à connaître : le sien garde `GIT_AUTHOR_*` et `GIT_COMMITTER_*`, celui du plugin les retire. Retirer `git-isole.mjs` au profit du module du plugin est un choix de son conducteur, hors de cette version.
+**Le premier projet** : son `environnementGitIsole` (`scripts/chaine/git-isole.mjs`, #616) reste à lui, avec ses importeurs. Les bancs reposés depuis le plugin prennent `environnement-de-banc.mjs` ; les deux coexistent. Différence à connaître : le sien garde `GIT_AUTHOR_*` et `GIT_COMMITTER_*`, celui du plugin les retire. Retirer `git-isole.mjs` au profit du module du plugin est un choix de son conducteur, hors de cette version.
 
 ## 7.20.0 — 2026-11-18
 
@@ -873,7 +1139,7 @@ La veille du capitaine dure 75 minutes, et aucun passage ne commence à moins de
 3. Si la machine du capitaine perd un environnement à son recyclage (base locale), ajouter à `.claude/chaine.json` la clé `"preparerCapitaine": "<commande>"`, dans la même PR ou une autre (`.claude/**` est un chemin sensible : contre-revue). Un projet du socle Nest peut y mettre `bash scripts/db/demarrer-local.sh`.
 4. Relancer le capitaine une fois cette PR entrée dans develop : `bash scripts/chaine/boucle.sh --arreter`, nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée, sans `--duree 110` si le lancement le portait.
 
-**Iroki**, hors du plugin : sa commande de préparation (base en UTF8, migrée depuis `develop` seul, refus d'une migration absente de `develop`) s'écrit chez lui, puis se déclare dans `preparerCapitaine`.
+**Le premier projet**, hors du plugin : sa commande de préparation (base en UTF8, migrée depuis `develop` seul, refus d'une migration absente de `develop`) s'écrit chez lui, puis se déclare dans `preparerCapitaine`.
 
 ## 7.19.1 — 2026-11-18
 
@@ -887,7 +1153,7 @@ La veille du capitaine dure 75 minutes, et aucun passage ne commence à moins de
 2. Dans une PR du projet, recopier depuis `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-tests/references/scripts/verify/` vers `scripts/verify/` : `coverage-diff.mjs`, `coverage-diff-regles.mjs`, `coverage-diff.test.mjs` et `coverage-diff-regles.test.mjs`. Aucune commande `poser` : socle-tests se met à jour pièce par pièce (`SKILL.md:16`).
 3. Vérifier que l'étape de couverture de la CI porte `DATABASE_URL` (`SKILL.md:32`) : c'est elle qui juge ce que le pre-push signale.
 
-**Iroki** : ses deux correctifs (#633 et #649) sont déjà chez lui, sous une autre forme, sans `fusionRecalculee`. Recopier les fichiers du plugin remplace son `referenceDuDiff` et son `suiteSurBaseCible`, et y ajoute la fusion recalculée. À faire en une PR qui garde ses deux bancs (`coverage-diff-sans-base.test.mjs`, `coverage-diff-reception-develop.test.mjs`) et les rejoue contre les fichiers du plugin ; un message qui diffère se nomme dans la PR.
+**Le premier projet** : ses deux correctifs (#633 et #649) sont déjà chez lui, sous une autre forme, sans `fusionRecalculee`. Recopier les fichiers du plugin remplace son `referenceDuDiff` et son `suiteSurBaseCible`, et y ajoute la fusion recalculée. À faire en une PR qui garde ses deux bancs (`coverage-diff-sans-base.test.mjs`, `coverage-diff-reception-develop.test.mjs`) et les rejoue contre les fichiers du plugin ; un message qui diffère se nomme dans la PR.
 
 ## 7.19.0 — 2026-11-18
 
@@ -902,7 +1168,7 @@ La veille du capitaine dure 75 minutes, et aucun passage ne commence à moins de
 3. Puis reposer : `/maj-skills:tickets poser` (son `ticket-libre.mjs` et son test, `depot-jouet.mjs`).
 4. `node --test scripts/docs/*.test.mjs` : vert.
 
-**Iroki** : son `ticket-libre.mjs` est d'une version plus ancienne, qui lit encore les formes courtes (`ABC-1.03`) et importe de son `identifiants.mjs` `normaliser`, `formeCourte` et `slug`, sans `branchePorte`, `texteCite` ni `fichierDuTicket`. Le reposer tel quel demande aussi l'`identifiants.mjs` du socle, qui ne lit plus les formes courtes. Sinon, son conducteur réécrit le correctif dans sa version : `pr-ouvertes.mjs` recopié, puis la lecture des fichiers et des branches de PR fermées.
+**Le premier projet** : son `ticket-libre.mjs` est d'une version plus ancienne, qui lit encore les formes courtes (`ABC-1.03`) et importe de son `identifiants.mjs` `normaliser`, `formeCourte` et `slug`, sans `branchePorte`, `texteCite` ni `fichierDuTicket`. Le reposer tel quel demande aussi l'`identifiants.mjs` du socle, qui ne lit plus les formes courtes. Sinon, son conducteur réécrit le correctif dans sa version : `pr-ouvertes.mjs` recopié, puis la lecture des fichiers et des branches de PR fermées.
 
 ## 7.18.2 — 2026-11-18
 
@@ -916,7 +1182,7 @@ L'architecte et le conducteur relèvent l'état de leurs sessions au plus toutes
 2. Dans une PR du projet, reporter dans `docs/agents/chaine-de-production.md` (posé par `socle-chaine-de-production`, que le projet a pu amender) les trois changements du gabarit, § 5 : la ligne « Outils : » du prompt d'une fille, la ligne « Commits : » juste après « Intangibles » (qui ne change pas), et le paragraphe « Jamais d'amend » après l'étape 4.
 3. Un conducteur ou un architecte en cours reprend ces règles à sa prochaine session ; aucun capitaine à relancer.
 
-**Iroki** : son `docs/agents/chaine-de-production.md` porte déjà le paragraphe « Jamais d'amend » (l. 124, #634) ; il reçoit la ligne « Outils : » et la ligne « Commits : ».
+**Le premier projet** : son `docs/agents/chaine-de-production.md` porte déjà le paragraphe « Jamais d'amend » (l. 124, #634) ; il reçoit la ligne « Outils : » et la ligne « Commits : ».
 
 ## 7.18.1 — 2026-11-18
 
@@ -930,7 +1196,7 @@ Le gabarit `scripts/db/demarrer-local.sh` du socle Nest crée sa base en UTF8 (`
 2. Dans une PR du projet, recopier `~/.claude/plugins/marketplaces/maj/skills/backend/socle-nest-hexagonal/references/squelette/scripts/db/demarrer-local.sh` sur `scripts/db/demarrer-local.sh`, tel quel (il n'a aucun marqueur à substituer). Aucune commande `poser` : le socle Nest se pose une fois.
 3. Lancer `bash scripts/db/demarrer-local.sh`. S'il sort en 6, suivre les commandes qu'il imprime, puis rejouer les migrations. Le script de l'environnement cloud l'appelle avec `|| true` (`admin.md`) : un refus y passe inaperçu, il se voit au premier appel de la session.
 
-**Iroki** : rien à reposer. Son script (`SPEC_ALL_SOC-4.34`, #486 et #495) fait déjà tout cela, avec `COMPOSE_FICHIER` et son banc en plus ; le gabarit ne doit pas l'écraser.
+**Le premier projet** : rien à reposer. Son script (`<spec du projet>.34`, #486 et #495) fait déjà tout cela, avec `COMPOSE_FICHIER` et son banc en plus ; le gabarit ne doit pas l'écraser.
 
 ## 7.18.0 — 2026-11-18
 
@@ -945,7 +1211,7 @@ Le socle mobile pose `apps/mobile/docs/MOBILE_CI.md`, la méthode des parcours s
 2 bis. Un projet déjà posé ajoute la ligne `MOBILE_CI.md` à la carte de son `CLAUDE.md` et de son `README.md`, et le renvoi en tête de `apps/mobile/CLAUDE.md`.
 3. Si le ticket des parcours sur appareil du projet n'est pas fait, lui ajouter le renvoi du gabarit. S'il est fait, relire le workflow des parcours point par point contre la référence, et ouvrir un ticket par écart.
 
-**Iroki** : rien à reposer, la référence vient de ses correctifs (#637, #658 et `ADR_ALL_ARC-19`). Il peut la recopier pour ses nouvelles sessions ; ses réglages et ses points ouverts restent chez lui.
+**Le premier projet** : rien à reposer, la référence vient de ses correctifs (#637, #658 et `ADR_ALL_ARC-19`). Il peut la recopier pour ses nouvelles sessions ; ses réglages et ses points ouverts restent chez lui.
 
 ## 7.17.0 — 2026-11-18
 
@@ -960,13 +1226,13 @@ La fiche `.claude/rules/tests.md` du socle gagne « Le jour et l'heure » : le j
 3. Si socle-tests est posé, recopier `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-tests/references/gabarits/exemple.jour-metier.spec.ts` dans `docs/agents/gabarits/`.
 4. Écrire le fuseau du métier comme une constante du domaine, s'il ne l'est pas déjà.
 
-**Iroki** : sa fiche porte la même ligne d'une phrase. Il recopie la section, avec son propre fuseau du métier ; ses correctifs (#622, #638) appliquent déjà les trois points.
+**Le premier projet** : sa fiche porte la même ligne d'une phrase. Il recopie la section, avec son propre fuseau du métier ; ses correctifs (#622, #638) appliquent déjà les trois points.
 
 ## 7.16.0 — 2026-11-18
 
 ### Ce qui change
 
-- **La règle d'ascendance.** Juste avant chaque fusion, vers `develop` (`passer.sh`) comme vers un sujet (`sujet.sh fusionner`), le capitaine relit la branche cible et vérifie que la PR a été testée sur son dernier état (`ascendance`, dans `github.sh`). Il ne s'en remet plus au réglage « strict » de GitHub, qui a laissé entrer des PR en retard (`fedora`, 2026-11-18).
+- **La règle d'ascendance.** Juste avant chaque fusion, vers `develop` (`passer.sh`) comme vers un sujet (`sujet.sh fusionner`), le capitaine relit la branche cible et vérifie que la PR a été testée sur son dernier état (`ascendance`, dans `github.sh`). Il ne s'en remet plus au réglage « strict » de GitHub, qui a laissé entrer des PR en retard (un projet, 2026-11-18).
 - **Toute PR en retard est mise à jour et retestée avant sa fusion, documentation comprise.** Vers un sujet, une sous-PR en retard n'est plus squashée telle quelle : le capitaine y fusionne le sujet, pousse, attend la CI du nouveau sommet, contrôle de nouveau, puis la squashe. Vers `develop`, une cible qui a bougé pendant la CI fait reprendre la mise à jour, deux fois au plus, puis sortie 5. Un conflit hors des index générés est renvoyé, comme avant.
 - **Sortie 12 et arrêt du capitaine.** Après chaque fusion, l'arbre du squash est comparé à l'arbre testé. Un écart : commentaire sur la PR (marque `<!-- arbre-different-capitaine -->`), `à-fusionner` retiré, la boucle et la veille s'arrêtent en 12, le capitaine le dit à son lanceur.
 - **Une sous-PR étiquetée à la fois par sujet.** Le conducteur ne laisse `à-fusionner` qu'à la plus ancienne des sous-PR étiquetées d'un même sujet, et le repose sur la suivante quand la précédente est entrée (skill `chantier` § 6).

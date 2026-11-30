@@ -1,8 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "module": "CommonJS",
-    "moduleResolution": "Node",
+    "module": "Node16",
+    "moduleResolution": "Node16",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "target": "ES2022",
@@ -10,14 +10,13 @@
     "rootDir": "src",
     "rewriteRelativeImportExtensions": true,
     "declaration": false,
-    "baseUrl": ".",
     "paths": {
-      "@domain/*": ["src/domain/*"],
-      "@application/*": ["src/application/*"],
-      "@infrastructure/*": ["src/infrastructure/*"],
-      "@shared/*": ["src/domain/shared/*"],
-      "@test/*": ["src/utils/tests/*"],
-      "@db/*": ["src/db/*"]
+      "@domain/*": ["./src/domain/*"],
+      "@application/*": ["./src/application/*"],
+      "@infrastructure/*": ["./src/infrastructure/*"],
+      "@shared/*": ["./src/domain/shared/*"],
+      "@test/*": ["./src/utils/tests/*"],
+      "@db/*": ["./src/db/*"]
     }
   },
   "include": ["src/**/*"]

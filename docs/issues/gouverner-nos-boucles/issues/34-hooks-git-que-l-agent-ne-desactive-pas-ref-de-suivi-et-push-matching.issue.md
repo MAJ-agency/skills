@@ -7,7 +7,7 @@ Modèle: à fixer au triage — ce ticket est une matière, pas une instruction 
 Blocked by: 33
 Dépendances: —
 Fichiers chauds: `skills/chaine/socle-chaine-de-production/references/agent/regles.mjs`, `skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs`, `skills/chaine/socle-chaine-de-production/references/CONTENU.md`, `skills/chaine/socle-chaine-de-production/references/fragments/claude-md-fusion.md`, `.claude-plugin/plugin.json`
-Repris par : le ticket 17 de `capitaine-a-jour-et-teste` ([`17-les-gardes-lisent-git-apres-ses-options-globales.issue.md`](../../capitaine-a-jour-et-teste/issues/17-les-gardes-lisent-git-apres-ses-options-globales.issue.md), décision `A-28`, 2026-11-18), réécrit sur la lecture par jetons avec les cas d'Iroki #652 : ce ticket ne se lance plus seul.
+Repris par : le ticket 17 de `capitaine-a-jour-et-teste` ([`17-les-gardes-lisent-git-apres-ses-options-globales.issue.md`](../../capitaine-a-jour-et-teste/issues/17-les-gardes-lisent-git-apres-ses-options-globales.issue.md), décision `A-28`, 2026-11-18), réécrit sur la lecture par jetons avec les cas de la PR #652 du premier projet : ce ticket ne se lance plus seul.
 
 ## D'où il vient, et ce qui est déjà fermé
 
@@ -190,3 +190,4 @@ Trois outils, tenus par l'architecte, que la session de ce ticket redemande pour
   - Signalé par la session de la PR 98 (A-51 ter) : dans `$(…)`, bash ferme un here-doc sur `EOF)`, le lecteur par jetons ne le fait pas. `x=$(cat <<'EOF'` / `EOF)` / `git push --force origin feat/x` / `EOF` / `)` (une ligne par `/`) passe la garde sur `main`, sur 7.9.x et après la PR 98, alors que bash lance le push. Ce n'est pas une régression ; la description de la PR 98 le cite en « Hors périmètre ».
   - Signalés par la même session : les here-strings qui vont à un shell par un détour (`cat <<< 'git commit --no-verify -m x' | bash`, `sh -c "$(cat <<< …)"`, `eval "$(cat <<< …)"`, `… > s.sh; bash s.sh`) passent aussi sur `main`.
   - La levée des refus à tort des here-docs à apostrophe, laissés par A-51 ter, reste au ticket 35, pas ici.
+- 2026-11-16 — Architecte. Relevé par la relecture de SPEC_ALL_SOC-1.25 d'anchorpost (présent sur `main` aussi, pas une régression) : `claude --settings '{"disableAllHooks": true}' -p …` passe la garde, qui ne voit pas un `claude` imbriqué lancé sans hooks. À refuser ici (option `--settings` ou `--setting-sources` d'un `claude` lancé par l'agent, et toute variante qui désactive les hooks).

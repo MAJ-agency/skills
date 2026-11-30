@@ -1,6 +1,6 @@
 # Chaque PR vers `main` joue les bancs du dépôt, sans qu'une session y pense
 
-Status: ready-for-agent
+Status: Fait — PR 61 (`f2c5b54`, plugin 4.2.0)
 Type: task
 Modèle: sonnet
 Fichiers chauds: `.github/workflows/ci.yml`, `scripts/depot.test.mjs`

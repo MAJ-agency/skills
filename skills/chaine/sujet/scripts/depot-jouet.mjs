@@ -84,6 +84,22 @@ const ADR_INDEX = `import { existsSync, readdirSync, writeFileSync } from 'node:
 if (!existsSync('docs/adr')) process.exit(0);
 writeFileSync('docs/adr/README.md', readdirSync('docs/adr').filter((f) => /^ADR_/.test(f)).sort().map((f) => '- ' + f + '\\n').join(''));
 `;
+// Faux gate `tickets` du skill `tickets` (`scripts/verify/tickets.mjs` d'un projet) : il lit les fichiers suivis par git
+// depuis sa racine (le dossier du script, deux niveaux plus haut), sans dépendance, comme le vrai. Une carte qui porte
+// `GATE-ROUGE` le fait refuser (sortie 1, une ligne sur la sortie d'erreur) ; `GATE-NON-JOUE`, sortir en 2 (il ne peut
+// pas se lancer) ; sinon sortie 0.
+const GATE_TICKETS = `import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const racine = process.env.PROJET_RACINE || join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const suivis = execFileSync('git', ['ls-files', '-z'], { cwd: racine, encoding: 'utf8' }).split('\\0').filter((f) => f.endsWith('.map.md'));
+for (const f of suivis) {
+  const texte = readFileSync(join(racine, f), 'utf8');
+  if (texte.includes('GATE-NON-JOUE')) { console.error('tickets : dépendance absente'); process.exit(2); }
+  if (texte.includes('GATE-ROUGE')) { console.error('tickets : préambule'); console.error(f + ' : cellule de ## Dépassements refusée'); console.error(''); process.exit(1); }
+}
+`;
 const INDEX_GENERES = JSON.stringify({ index: [{ chemin: 'docs/adr/README.md', commande: 'node scripts/docs/adr-index.mjs' }] });
 
 // La grammaire des identifiants (skill `socle-monorepo`) : `scripts/docs/identifiants.mjs` dans un
@@ -201,6 +217,8 @@ export function depotJouet() {
     git('fetch', '-q', 'origin');
   };
   const developDistant = (chemin) => git('show', `origin/develop:${chemin}`);
+  // Pose le faux gate `tickets` dans l'arbre de travail (à committer par le banc).
+  const poserGateTickets = () => ecrire('scripts/verify/tickets.mjs', GATE_TICKETS);
 
   return {
     racine,
@@ -218,5 +236,6 @@ export function depotJouet() {
     lancer,
     developDistant,
     publierChaine,
+    poserGateTickets,
   };
 }

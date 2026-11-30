@@ -17,7 +17,7 @@
  *      (une personne, pas un identifiant `session_…`), `Conducteur:`, `## Coût` dès `4-vague-1` (aucune section
  *      `## Rétro` n'est exigée, pas même à `fini`) ; une ligne de `## Coût` au-delà du plafond de son rôle (`plafonds` de `.claude/chaine.json`,
  *      l'égalité compte : `fille` 400 k tokens, `conducteur` 400 k tokens, le coût ne se juge pas ; l'`architecte` n'a pas de plafond, tout autre rôle, `relecture` compris, n'est pas jugé) exige une
- *      ligne de `## Dépassements` pour la même session (sans contrat, aucun plafond ; une carte gelée n'est pas
+ *      ligne de `## Dépassements` sous le même libellé de session (sans contrat, aucun plafond ; une carte gelée n'est pas
  *      jugée sur ses dépassements) ; `Architecte:` est facultative. Une carte d'avant ces deux lignes, gelée
  *      dans la clé `fiches` de la dette, écrite une seule fois (`--geler-fiches`), garde l'ancienne règle :
  *      `Architecte:` non vide ;
@@ -40,14 +40,14 @@
  *      virgules puis ` — accord de <nom>, <AAAA-MM-JJ>` : la forme seule est jugée, la ligne n'est jamais exigée ;
  *  13. `Relecture:`, si la ligne est dans l'en-tête, vaut `double` ; elle n'est exigée qu'en régime 8 (règle 14) ;
  *  14. en régime 8 (la clé `relecture` de `.claude/chaine.json`, lue dans l'arbre de travail, A-97 ; lot 5c), la règle 7
- *      ne joue plus (`Label: contre-revue` n'est plus exigé, A-94), et un ticket ouvert qui cite une règle de criticité
- *      haute porte `Relecture: double` (A-90) ; la criticité se lit dans l'en-tête du fichier de la règle et dans l'index
+ *      ne joue plus (`Label: contre-revue` n'est plus exigé, A-94), et un ticket ouvert qui cite sur `Règles:` ou sur `Prouve:`
+ *      une règle de criticité haute porte `Relecture: double` (A-90) ; la criticité se lit dans l'en-tête du fichier de la règle et dans l'index
  *      Anchorpost (`anchorpost/anchorpost.json`), la plus haute des deux, la règle en vigueur si l'un des deux le dit (comme
  *      le calcul, A-134), par les lecteurs du calcul « double relecture
  *      exigée » (`scripts/chaine/double-relecture.mjs`, skill fusionner, exigé en régime 8 : sortie 2 sans lui) ;
  *  15. `Prouve:`, chaque ligne de l'en-tête : les règles qu'un ticket prouve sans les réaliser, lues comme `Règles:` (règle
  *      10) ; jamais une règle que `Règles:` cite aussi ; `Prouve: —` est refusée (K3 de la preuve suffisante) ;
- *  16. la preuve suffisante (K3, `SPEC_ALL_ANC-5` § 8) : quand l'index commis `anchorpost/anchorpost.json` est au pivot 3
+ *  16. la preuve suffisante (K3, spec de la preuve suffisante, § 8) : quand l'index commis `anchorpost/anchorpost.json` est au pivot 3
  *      (`"schema": "3"`), un ticket `ready-for-agent` (hors dette) dont `Règles:` ou `Prouve:` cite une règle sans
  *      criticité, sans cas attendu, ou absente de l'index, ou dont `## Surfaces` ne nomme pas chaque cas attendu de ces
  *      règles (`RULE_…#<cas>`), est refusé si l'index dit `project.sufficiency: enforce`, signalé sinon (`observe`, le

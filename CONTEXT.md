@@ -88,6 +88,18 @@ _Avoid_: PR de doc, PR sans code
 Ce qu'une PR de documentation déclare contenir avant sa première demande de relecture : ses fichiers, ses décisions, ses sujets ; un commentaire `Périmètre — <objet>`, jamais modifié.
 _Avoid_: scope, portée
 
+**Périmètre de CI**:
+Ce qu'un pipeline CircleCI vérifie, calculé par le job `perimetre` (`scripts/ci/perimetre.mjs`) et lu par les autres jobs : PR prête ou non, code ou documentation seule ; rouge quand rien ne serait vérifié. Sans lien avec le **Périmètre** déclaré par une PR de documentation.
+_Avoid_: périmètre (seul, pour la CI)
+
+**Documentation seule**:
+Un diff dont chaque fichier est sous un préfixe de la liste blanche `scripts/chemins-documentation.json` ; la CI n'y joue que les étapes de `pnpm check` qui lisent la documentation (`CHECK_DOC_SEULE=1`). Plus étroite que la **PR de documentation** : une règle, une spec ou un gabarit n'en sont jamais.
+_Avoid_: doc seule, diff de doc
+
+**Suite**:
+Un commentaire `Suite — <objet> — <ticket ou PR>` où l'auteur d'une PR de documentation cite le ticket ou la PR qui reçoit ce qu'il retire ou ce qu'un constat révèle hors de son périmètre ; au tri, la session de relecture classe « renvoyé en suite » un bloquant dont la levée demande une décision, un fait ou un fichier hors du périmètre déclaré, quand une suite nomme un ticket ou une PR qui existe.
+_Avoid_: report, reliquat
+
 ### Travail
 
 **Programme**:
@@ -96,6 +108,10 @@ _Avoid_: projet, épopée
 
 **Chantier**:
 Un lot de tickets issu d'une spec, mené par un conducteur de chantier et livré en une fois.
+
+**Libellé de session**:
+Le nom d'une session dans une carte, une passation ou un journal : `<rôle> <ticket, chantier ou programme> du <date>` (« fille 3 du 2026-11-29 »), unique dans le dépôt (une session qui en suit une autre du même libellé, le même jour, ajoute un rang : « … (2) ») ; c'est la clé de `## Coût` et de `## Dépassements`. La session se retrouve par `list_sessions` et ses étiquettes, jamais par un identifiant écrit dans la carte.
+_Avoid_: identifiant de session, `session_id` (dans une carte)
 
 **Responsable**:
 La personne nommée qui répond d'un chantier ou d'un programme.
@@ -114,8 +130,12 @@ La limite de mémoire de travail au-delà de laquelle une session est signalée 
 _Avoid_: budget, quota
 
 **Règle d'ascendance**:
-La vérification, juste avant chaque fusion, que la PR a été testée sur l'état de la branche où elle entre ; une PR en retard est mise à jour et retestée, sans exception.
+La vérification, juste avant chaque fusion, que la PR a été testée sur l'état de la branche où elle entre ; une PR en retard est mise à jour et retestée, sans autre exception que l'ascendance documentaire.
 _Avoid_: « à jour » au sens du réglage de GitHub
+
+**Ascendance documentaire**:
+Le réglage d'un projet (`ascendanceDocumentaire` du contrat, lu sur develop, désactivé par défaut) sous lequel une sous-PR verte, dont le sujet n'apporte depuis sa base que la documentation déclarée, entre sans mise à jour ni nouvelle CI ; l'arbre du squash est l'arbre testé plus ce seul delta, vérifié fichier par fichier.
+_Avoid_: dispense de CI, exception documentaire
 
 **Verrou du passage**:
 Le commentaire marqué `<!-- capitaine:passage <id> <epoch> -->` qu'un capitaine pose sur une PR au début de son passage et termine à sa sortie, TERM et INT compris, même pendant sa pose ou sa relecture : un autre capitaine saute la PR tant qu'il vit (90 minutes depuis sa date, le plus tard de l'epoch de la marque, réécrit à chaque rafraîchissement, et de sa création : au moins 90 minutes depuis sa pose ; un epoch en avance de plus de 5 minutes sur le lecteur est ignoré tant qu'il le reste, puis compte, donc une marque posée par une horloge en avance peut revivre jusqu'à son epoch + 90 minutes ; jamais de gel). Il évite le travail en double, la règle d'ascendance garde la sûreté. En code : `prendre_passage`, `rafraichir_passage`, `finir_passage` (`github.sh`), signés par `CAPITAINE_ID`.

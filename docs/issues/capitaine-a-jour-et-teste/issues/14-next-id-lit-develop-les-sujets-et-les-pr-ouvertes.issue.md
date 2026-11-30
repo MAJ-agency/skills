@@ -8,17 +8,17 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/monorepo/socle-monorepo/references/scripts/docs/next-id.mjs`, `skills/monorepo/socle-monorepo/references/scripts/docs/next-id-branches.mjs`, `skills/monorepo/socle-monorepo/references/scripts/docs/next-id.test.mjs`, `skills/monorepo/socle-monorepo/references/TABLE-RACINE.md`, `skills/chaine/tickets/SKILL.md`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 14 (point C14, décision `A-26` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-iroki.md`](../sources/2026-11-18-remontees-iroki.md), point 14. Spec du chantier 1 : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 6 (`A-14`). Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests** ; `next-id.test.mjs` 7 tests), puis le ticket 6 fusionné. Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
+Spec : [`../remontees-d-un-projet.spec.md`](../remontees-d-un-projet.spec.md), ticket 14 (point C14, décision `A-26` ; `A-34` pour la note). Source : [`../sources/2026-11-18-remontees-d-un-projet.md`](../sources/2026-11-18-remontees-d-un-projet.md), point 14. Spec du chantier 1 : [`../capitaine-a-jour-et-teste.spec.md`](../capitaine-a-jour-et-teste.spec.md), lot 6 (`A-14`). Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (`A-17`, `A-18`). Base : `origin/main` à `4a45634` (plugin **7.15.0**, **738 tests** ; `next-id.test.mjs` 7 tests), puis le ticket 6 fusionné. Faits relus à la source le 2026-11-18 ; les écarts avec la spec sont sous `## Comments`.
 
 ## Le besoin
 
-**Le défaut vécu chez Iroki.** Deux sessions de deux comptes ont créé en même temps deux `SPEC_ALL_SOC-4.78` et deux `ADR_ALL_ARC-18`. `next-id.mjs` relève le plus grand numéro dans l'arbre de travail et sur `origin/sujet/*` et `origin/docs/*` (`next-id-branches.mjs:13-37`), **sans `fetch`** (il le dit, `next-id.mjs:54-56`), **sans `origin/develop`** (une spec entrée dans develop après le dernier `pull` de la session n'est pas vue), et **sans les PR ouvertes** (une spec poussée sur `feat/…` n'est vue de personne). Et **aucun outil ne numérote un ticket `.NN`** : la session choisit l'index à la main, d'où les deux `SOC-4.78`.
+**Le défaut vécu chez le premier projet.** Deux sessions de deux comptes ont créé en même temps deux `<spec du projet>.78` et deux `ADR_ALL_ARC-18`. `next-id.mjs` relève le plus grand numéro dans l'arbre de travail et sur `origin/sujet/*` et `origin/docs/*` (`next-id-branches.mjs:13-37`), **sans `fetch`** (il le dit, `next-id.mjs:54-56`), **sans `origin/develop`** (une spec entrée dans develop après le dernier `pull` de la session n'est pas vue), et **sans les PR ouvertes** (une spec poussée sur `feat/…` n'est vue de personne). Et **aucun outil ne numérote un ticket `.NN`** : la session choisit l'index à la main, d'où les deux `<spec du projet>.78`.
 
 **Quand le ticket est fait** (`A-26`) :
 
 1. `next-id` fait un `fetch` de `develop`, des `sujet/*` et des `docs/*`, puis lit l'arbre de travail, `origin/develop`, tous les `origin/sujet/*`, les `origin/docs/*` et les fichiers des PR ouvertes.
 2. La lecture des PR ouvertes est celle de `ticket-libre.mjs` (`A-14`, ticket 6) : un seul module, partagé.
-3. `next-id <SPEC>` (un identifiant de spec, `SPEC_ALL_SOC-4`) rend le prochain index de ticket libre, sur deux chiffres, lu aux mêmes sources.
+3. `next-id <SPEC>` (un identifiant de spec, `SPEC_ALL_SOC-1`) rend le prochain index de ticket libre, sur deux chiffres, lu aux mêmes sources.
 4. Sans `gh` utilisable, le numéro sort quand même, sortie 0, et la sortie d'erreur dit que les PR ouvertes n'ont pas été lues et comment les lire par l'outil GitHub MCP.
 5. Le plugin prend une version, et `NOTES-DE-VERSION.md` dit ce qu'un projet repose.
 
@@ -35,8 +35,8 @@ Spec : [`../remontees-iroki.spec.md`](../remontees-iroki.spec.md), ticket 14 (po
 | idem | 51-56 | Les fichiers des PR ouvertes comptent comme les autres sources ; le message de la l. 54-56 devient celui de la Décision 4 (ou rien, quand tout a été lu). |
 | `sm/pr-ouvertes.mjs` | (ticket 6) | **Inchangé** : `next-id.mjs` l'importe (`import { lirePrOuvertes } from './pr-ouvertes.mjs'`), à côté d'`identifiants.mjs`. |
 | `sm/next-id.test.mjs` | modèle l. 9-66 (`depotJouet`), 89-106 | Les bancs (voir « Ordre de travail ») ; un faux `gh` écrit dans le banc (le socle pose ce banc sans la chaîne, donc sans `faux-gh.mjs`, l. 10-11). |
-| `skills/monorepo/socle-monorepo/references/TABLE-RACINE.md` | 14 | La numérotation : `next-id.mjs` rend aussi le prochain index d'un ticket (`node scripts/docs/next-id.mjs SPEC_ALL_SOC-4`), lu après un fetch (`pr-ouvertes.mjs` y est nommé par le ticket 6). |
-| `skills/chaine/tickets/SKILL.md` | 15, 61 | l. 15 : `next-id.mjs` numérote aussi les tickets. l. 61 : « Numéroter » : la forme ticket (`node scripts/docs/next-id.mjs SPEC_ALL_SOC-4` → `79`), les sources lues après un fetch, la consigne de réserver aussitôt (branche et PR brouillon) ; plus de « `git fetch origin` d'abord ». |
+| `skills/monorepo/socle-monorepo/references/TABLE-RACINE.md` | 14 | La numérotation : `next-id.mjs` rend aussi le prochain index d'un ticket (`node scripts/docs/next-id.mjs SPEC_ALL_SOC-1`), lu après un fetch (`pr-ouvertes.mjs` y est nommé par le ticket 6). |
+| `skills/chaine/tickets/SKILL.md` | 15, 61 | l. 15 : `next-id.mjs` numérote aussi les tickets. l. 61 : « Numéroter » : la forme ticket (`node scripts/docs/next-id.mjs SPEC_ALL_SOC-1` → `79`), les sources lues après un fetch, la consigne de réserver aussitôt (branche et PR brouillon) ; plus de « `git fetch origin` d'abord ». |
 | Version | — | `.claude-plugin/plugin.json:3`, `NOTES-DE-VERSION.md`. |
 
 **Ce que le ticket 6 aura changé** (à relire sur `main` avant de commencer ; [`6-ticket-libre-lit-les-fichiers-des-pr-ouvertes.issue.md`](6-ticket-libre-lit-les-fichiers-des-pr-ouvertes.issue.md), Décisions 1 et 3) : un module `sm/pr-ouvertes.mjs`, posé par `socle-monorepo` dans `scripts/docs/`, avec `lirePrOuvertes({ gh = ghReel, fichiers = true } = {})`, qui rend `{ verifiees: true, prs: [{ numero, tete, brouillon, titre, fichiers: [{ chemin, ancien, statut }] }] }`, ou `{ verifiees: false }` si `gh` manque ou échoue à un appel quelconque, jamais une liste partielle, et rien sur la console ; `ticket-libre.mjs` l'importe ; `tk/depot-jouet.mjs` le copie (`DU_SOCLE`) ; `TABLE-RACINE.md:14` le nomme. Un fichier de PR compte quand son statut est `added`, `modified`, `renamed`, `copied` ou `changed` ; un `removed`, ou l'ancien chemin d'un renommage, ne compte pas.
@@ -65,7 +65,7 @@ Précisions du ticket :
 
    > `PR ouvertes non lues (gh indisponible) : une PR ouverte peut déjà porter ce numéro. Par l'outil GitHub MCP : list_pull_requests (state open), puis pull_request_read get_files pour chacune ; prendre le suivant d'un numéro qu'un de leurs fichiers porte. Réserver aussitôt (branche et PR brouillon).`
 5. **Le mode ticket**, `next-id <SPEC>` :
-   - les fichiers qui comptent : ceux dont le **nom de base** (`chemin.split('/').pop()`) se lit par `identifiantDuTicket` (`identifiants.mjs:86-89`, `SPEC_ALL_SOC-4-x.03.issue.md` → `SPEC_ALL_SOC-4.03`), puis par `lireTicket` (`:61-66`), dont la spec est celle demandée ; jamais par `fichiersDeLaSpec`, qui exige un `/` devant le nom et ne lit donc pas un nom de base. Archive comprise (`issues/archive/` : un index archivé reste pris), aux mêmes sources que le mode spec ;
+   - les fichiers qui comptent : ceux dont le **nom de base** (`chemin.split('/').pop()`) se lit par `identifiantDuTicket` (`identifiants.mjs:86-89`, `SPEC_ALL_SOC-1-x.03.issue.md` → `SPEC_ALL_SOC-1.03`), puis par `lireTicket` (`:61-66`), dont la spec est celle demandée ; jamais par `fichiersDeLaSpec`, qui exige un `/` devant le nom et ne lit donc pas un nom de base. Archive comprise (`issues/archive/` : un index archivé reste pris), aux mêmes sources que le mode spec ;
    - la sortie : le plus grand `NN` trouvé, plus un, sur deux chiffres (`01` quand la spec n'a pas encore de ticket) ;
    - au-delà de `99` (la grammaire `TICKET`, `identifiants.mjs:37`, n'a que deux chiffres) : sortie 2, « plus d'index libre dans <SPEC> : découper une nouvelle spec » ;
    - une spec introuvable à toutes les sources n'est pas une erreur : `01`.
@@ -88,7 +88,7 @@ Titres à garder tels quels :
 2. « un sujet ouvert par une autre session après la dernière lecture compte » — l'autre clone pousse une spec sur `sujet/y`. **Rouge sur `main`**.
 3. « une spec que seule une PR ouverte ajoute compte » — le faux `gh` liste une PR dont les fichiers portent `docs/features/x/all/SPEC_ALL_SOC-5-x.spec.md` ; rend `6`. **Rouge sur `main`**.
 4. « gh indisponible : le numéro sort, sortie 0, et la sortie d'erreur dit comment lire les PR ouvertes par l'outil GitHub MCP ». **Rouge sur `main`** (aucune ligne).
-5. « tickets : next-id SPEC_ALL_SOC-4 rend le prochain index sur deux chiffres, lu dans l'arbre, develop, les sujets, les PR ouvertes et l'archive » — un `.03` dans l'arbre, un `.07` sur un sujet, un `.11` archivé sur develop, un `.12` dans une PR ouverte : `13` ; une spec sans ticket : `01`. **Rouge sur `main`** (forme refusée, sortie 2).
+5. « tickets : next-id SPEC_ALL_SOC-1 rend le prochain index sur deux chiffres, lu dans l'arbre, develop, les sujets, les PR ouvertes et l'archive » — un `.03` dans l'arbre, un `.07` sur un sujet, un `.11` archivé sur develop, un `.12` dans une PR ouverte : `13` ; une spec sans ticket : `01`. **Rouge sur `main`** (forme refusée, sortie 2).
 6. « tickets : au-delà de 99, sortie 2 et le message de découpage ».
 7. « fetch en échec : copies locales lues, numéro rendu, la sortie d'erreur le dit ».
 8 bis. « dépôt sans develop : le fetch ne nomme pas develop, les sujets et les docs sont lus, le numéro sort » — le dépôt nu n'a que `main` et une branche `sujet/z` porteuse d'une spec ; la sortie d'erreur ne dit pas « fetch impossible ».
@@ -110,7 +110,7 @@ Les 7 tests existants restent verts, `plusGrandSurBranches` compris (l. 127), et
 
   ### Ce qui change
 
-  `next-id.mjs` fait un `fetch`, puis lit l'arbre de travail, `origin/develop`, tous les `origin/sujet/*` et `origin/docs/*`, et les fichiers des PR ouvertes (`scripts/docs/pr-ouvertes.mjs`, la lecture de `ticket-libre.mjs`). Il numérote aussi les tickets d'une spec : `node scripts/docs/next-id.mjs SPEC_ALL_SOC-4` rend le prochain index sur deux chiffres. Sans `gh`, le numéro sort, et la sortie d'erreur dit comment lire les PR ouvertes par l'outil GitHub MCP.
+  `next-id.mjs` fait un `fetch`, puis lit l'arbre de travail, `origin/develop`, tous les `origin/sujet/*` et `origin/docs/*`, et les fichiers des PR ouvertes (`scripts/docs/pr-ouvertes.mjs`, la lecture de `ticket-libre.mjs`). Il numérote aussi les tickets d'une spec : `node scripts/docs/next-id.mjs SPEC_ALL_SOC-1` rend le prochain index sur deux chiffres. Sans `gh`, le numéro sort, et la sortie d'erreur dit comment lire les PR ouvertes par l'outil GitHub MCP.
 
   ### Ce qu'un projet fait pour en profiter
 
@@ -118,7 +118,7 @@ Les 7 tests existants restent verts, `plusGrandSurBranches` compris (l. 127), et
   2. Reposer, dans une PR du projet : `/maj-skills:socle-monorepo` pour `scripts/docs/next-id.mjs`, `next-id-branches.mjs` et `next-id.test.mjs` (la ligne `references/scripts/docs/*` de `TABLE-RACINE.md` ; `pr-ouvertes.mjs` est arrivé avec la version du ticket 6). Aucune clé de contrat.
   3. Numéroter un ticket par `next-id.mjs <SPEC>`, puis le réserver aussitôt (branche et PR brouillon).
 
-  **Iroki**, hors du plugin : ses deux `SPEC_ALL_SOC-4.78` et ses deux `ADR_ALL_ARC-18` se renomment chez lui ; la repose de ces scripts suffit ensuite.
+  **Le premier projet**, hors du plugin : ses deux `<spec du projet>.78` et ses deux `ADR_ALL_ARC-18` se renomment chez lui ; la repose de ces scripts suffit ensuite.
   ```
 
 ## Surfaces
@@ -129,7 +129,7 @@ Les 7 tests existants restent verts, `plusGrandSurBranches` compris (l. 127), et
 | Sujet ouvert ailleurs | idem, « un sujet ouvert par une autre session après la dernière lecture compte » |
 | PR ouvertes | idem, « une spec que seule une PR ouverte ajoute compte » |
 | Sans `gh` | idem, « gh indisponible : le numéro sort, sortie 0, et la sortie d'erreur dit comment lire les PR ouvertes par l'outil GitHub MCP » |
-| Mode ticket, archive, deux chiffres | idem, « tickets : next-id SPEC_ALL_SOC-4 rend le prochain index sur deux chiffres, lu dans l'arbre, develop, les sujets, les PR ouvertes et l'archive » |
+| Mode ticket, archive, deux chiffres | idem, « tickets : next-id SPEC_ALL_SOC-1 rend le prochain index sur deux chiffres, lu dans l'arbre, develop, les sujets, les PR ouvertes et l'archive » |
 | Au-delà de 99 | idem, « tickets : au-delà de 99, sortie 2 et le message de découpage » |
 | Fetch en échec | idem, « fetch en échec : copies locales lues, numéro rendu, la sortie d'erreur le dit » |
 | Dépôt sans `develop` | idem, « dépôt sans develop : le fetch ne nomme pas develop, les sujets et les docs sont lus, le numéro sort » |
@@ -154,7 +154,7 @@ Les 7 tests existants restent verts, `plusGrandSurBranches` compris (l. 127), et
 
 - La lecture des PR ouvertes elle-même (`pr-ouvertes.mjs`) et `ticket-libre.mjs` : ticket 6.
 - Une réservation atomique entre sessions (la fenêtre de la Décision 6).
-- Les doublons déjà créés chez Iroki.
+- Les doublons déjà créés chez le premier projet.
 - La repose dans les projets : chacun la fait d'après la note de version.
 
 ## Comments

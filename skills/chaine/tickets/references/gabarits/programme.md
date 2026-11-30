@@ -7,13 +7,13 @@ Fichier : `docs/programmes/{{nom-en-kebab}}.programme.md`. Ce n'est pas une cart
 ## Fiche
 
 Phase: {{grilling | spec | suivi | fini}} — {{précision : le tour du grilling, le chantier en cours}}
-Responsable: {{la personne qui répond du programme — un nom, jamais un session_id}}
-Architecte: {{session_id de la session d'architecte en cours}}
+Responsable: {{la personne qui répond du programme — un nom de personne, jamais l'identifiant d'une session}}
+Architecte: {{« architecte <programme> du <date> » : la session en cours, par son libellé}}
 Objectif: {{une phrase}}
 Dépôts: {{les dépôts du programme, et ce que chacun reçoit}}
 Source: {{chemin de l'entrée brute (passation, notes, artefact) — ni spec ni décision}}
-Capitaines: {{par dépôt : session_id, ou « absent »}}
-Relecteurs: {{par dépôt : session_id du Relecteur (régime 8), ou « absent »}}
+Capitaines: {{par dépôt : « capitaine <dépôt> du <date> », ou « absent »}}
+Relecteurs: {{par dépôt : « Relecteur <dépôt> du <date> » (régime 8), ou « absent »}}
 
 ## Chantiers
 
@@ -38,12 +38,14 @@ Décisions de l'architecte (choix techniques, sans effet sur ce que voit un util
 
 ## Coût
 
+<!-- La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> », jamais son identifiant ; on la retrouve par `list_sessions` et ses étiquettes. Une session qui en suit une autre du même libellé le même jour ajoute un rang, « architecte <programme> du <date> (2) ». -->
+
 | Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
 | ---- | ------ | ------- | ------ | ------------ | ------ |
 
 ## Passation
 
-{{Écrite quand le produit décide de changer d'architecte : où en est chaque chantier, ce qui attend le produit, les questions posées sans réponse, les sessions en vie (conducteurs, capitaines) à prévenir, et l'environnement à ouvrir pour la session de suite (dépôts, droit de pousser).}}
+{{Écrite quand le produit décide de changer d'architecte : où en est chaque chantier, ce qui attend le produit, les questions posées sans réponse, les sessions en vie (conducteurs, capitaines), nommées par leur rôle et retrouvées par `list_sessions` et leurs étiquettes, à prévenir, et l'environnement à ouvrir pour la session de suite (dépôts, droit de pousser).}}
 
 ## Journal
 

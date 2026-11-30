@@ -8,7 +8,7 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/architecte/references/lancement.md`, `skills/chaine/architecte/SKILL.md`, `scripts/depot.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (Fog, « Procédure du capitaine d'un dépôt sans la chaîne » ; décision `A-48` ; `P-6` : jamais de PR en retard sans nouveau test). Constat du 2026-11-18 : la PR 111 renvoyée deux fois par le capitaine de `skills`.
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (Fog, « Procédure du capitaine d'un dépôt sans la chaîne » ; décision `A-48` ; `P-6` : jamais de PR en retard sans nouveau test). Constat du 2026-11-18 : la PR 111 renvoyée deux fois par le capitaine de `skills`.
 
 ## Le besoin
 
@@ -40,4 +40,4 @@ Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../..
 - 2026-11-19 — Textes : le bloc « Procédure : » de `lancement.md` renvoie `behind` avec le commentaire exact du ticket (`<branche par défaut>` nommée) et dit « Tu ne mets jamais une branche à jour toi-même » sans nommer l'outil, pour que le banc du ticket (« ne contient plus `update_pull_request_branch` ») tienne. `architecte/SKILL.md` et `references/CONTENU.md` ne décrivaient pas la garde : rien à y changer. Les gardes d'agent du socle sont intactes.
 - 2026-11-19 — Bancs existants réécrits, pas assouplis : la liste de phrases attendues de la procédure (ancien `behind`, garde par `get_commit`) devient celle du renvoi, et le modèle `decider` du banc des commentaires perd `miseAJourParGithub` (une tête qui n'est pas l'ordre est « sommet-bouge », sans exception).
 - 2026-11-19 — Version : patch 7.29.1 sur 7.29.0 (main), pris après la fusion de origin/main (6b34a12) à la demande de l'architecte ; 7.28.1 d'abord, avant les PR 131 et ticket 3.
-- 2026-11-19 — Revue de ticket : le banc local « la tête qui n'est pas l'ordre… » ne vérifiait rien (le modèle `decider` ne lit plus le sommet) et la constante `BASE` était morte : tous deux retirés ; le bloc de texte de `lancement.md` reste tenu par le banc final. Le Fog du programme (`capitaine-a-jour-et-teste.programme.md`) est hors périmètre du ticket : laissé à l'architecte.
+- 2026-11-19 — Revue de ticket : le banc local « la tête qui n'est pas l'ordre… » ne vérifiait rien (le modèle `decider` ne lit plus le sommet) et la constante `BASE` était morte : tous deux retirés ; le bloc de texte de `lancement.md` reste tenu par le banc final. Le Fog du programme (sa carte, retirée de `main` le 2026-11-29 ; dans l'historique) est hors périmètre du ticket : laissé à l'architecte.

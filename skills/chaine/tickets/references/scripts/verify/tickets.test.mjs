@@ -31,13 +31,13 @@ const {
 } = await module('verify/tickets-regles.mjs');
 
 const NOM = 'SPEC_ALL_SOC-1-socle.06.issue.md';
-const EXISTANTS = new Set(['SPEC_ALL_SOC-1.05', 'SPEC_ALL_SOC-1.06', 'SPEC_FNSMR_STR-6.01']);
+const EXISTANTS = new Set(['SPEC_ALL_SOC-1.05', 'SPEC_ALL_SOC-1.06', 'SPEC_NORD_STR-6.01']);
 const existe = (id) => EXISTANTS.has(id);
 const PRET = `# SPEC_ALL_SOC-1.06 — Tableau\n\nStatus: ready-for-agent\nType: task\nBlocked by: 05\nModèle: sonnet\nFichiers chauds: —\n\n## Le besoin\n\nDu texte.\n\n## Où\n\n- \`scripts/docs/avancement.mjs\`\n\n## Décisions\n\n- Pourcentage = tickets faits.\n\n## Surfaces\n\n| surface | preuve |\n\n## Vérification\n\n\`node --test\`\n`;
 
 test("l'identifiant se lit dans le nom du fichier", () => {
   assert.equal(identifiant(NOM), 'SPEC_ALL_SOC-1.06');
-  assert.equal(identifiant('SPEC_FFSB_STR-1-secteurs-drome.01.issue.md'), 'SPEC_FFSB_STR-1.01');
+  assert.equal(identifiant('SPEC_EST_STR-1-secteurs.01.issue.md'), 'SPEC_EST_STR-1.01');
   assert.equal(identifiant('notes.md'), null);
   assert.ok(estArchive('docs/x/all/issues/archive/SPEC_ALL_SOC-1-socle.01.issue.md'));
 });
@@ -50,7 +50,7 @@ test('vocabulaire fermé de Status', () => {
 test('Blocked by : identifiants complets partout, numéros courts en tête seulement', () => {
   assert.deepEqual(ticketsCites('05', 'SPEC_ALL_SOC-1.06'), ['SPEC_ALL_SOC-1.05']);
   assert.deepEqual(ticketsCites('01, .03 (raison)', 'SPEC_ALL_SOC-1.06'), ['SPEC_ALL_SOC-1.01', 'SPEC_ALL_SOC-1.03']);
-  assert.deepEqual(ticketsCites('SPEC_FNSMR_STR-6.01 puis 10 adhérents', 'SPEC_ALL_SOC-1.06'), ['SPEC_FNSMR_STR-6.01']);
+  assert.deepEqual(ticketsCites('SPEC_NORD_STR-6.01 puis 10 adhérents', 'SPEC_ALL_SOC-1.06'), ['SPEC_NORD_STR-6.01']);
 });
 
 test('un ticket prêt conforme passe ; sans section ou sans modèle, il est refusé', () => {
@@ -67,9 +67,9 @@ test('identifiants en double : deux specs, ou un ticket au nom d’une autre spe
 });
 
 test('carte de chantier : fiche, phase, responsable et conducteur, coût dès la vague 1 ; à fini, aucune section `## Rétro` n’est exigée', () => {
-  const carte = (phase, extra = '') => controlerCarte({ nom: 'SPEC_ALL_SOC-1-socle.map.md', texte: `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: ${phase}\nResponsable: Camille Martin\nConducteur: session_y\n${extra}` });
+  const carte = (phase, extra = '') => controlerCarte({ nom: 'SPEC_ALL_SOC-1-socle.map.md', texte: `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: ${phase}\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-29\n${extra}` });
   assert.deepEqual(carte('1-grilling').erreurs, [], 'sans programme, la ligne `Architecte:` est facultative');
-  assert.deepEqual(carte('2-decoupage', 'Architecte: session_x\n').erreurs, []);
+  assert.deepEqual(carte('2-decoupage', 'Architecte: architecte demo du 2026-11-29\n').erreurs, []);
   assert.match(carte('4-vague-1').erreurs[0].message, /Coût/);
   assert.deepEqual(carte('4-vague-2', '\n## Coût\n\n| a |\n').erreurs, []);
   assert.deepEqual(carte('fini', '\n## Coût\n\n| a |\n').erreurs, [], 'le bilan de fin de chantier est supprimé : `fini` sans `## Rétro` passe');
@@ -80,7 +80,7 @@ test('carte de chantier : fiche, phase, responsable et conducteur, coût dès la
 });
 
 test('une carte peut nommer plusieurs sujets séparés par des virgules ; une liste mal formée est refusée, le message dit la forme attendue', () => {
-  const carte = (sujet) => controlerCarte({ nom: 'c.map.md', texte: `# Carte\n\nSujet: ${sujet}\n\n## Fiche\n\nPhase: 2-decoupage\nResponsable: Camille Martin\nConducteur: session_y\n` });
+  const carte = (sujet) => controlerCarte({ nom: 'c.map.md', texte: `# Carte\n\nSujet: ${sujet}\n\n## Fiche\n\nPhase: 2-decoupage\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-29\n` });
   assert.deepEqual(carte('sujet/a, sujet/b, sujet/c').erreurs, []);
   assert.deepEqual(carte('sujet/a,sujet/b').erreurs, []);
   for (const mal of ['sujet/a sujet/b', 'sujet/a,', 'sujet/a, b', 'sujet/A']) {
@@ -95,46 +95,46 @@ test('une carte peut nommer plusieurs sujets séparés par des virgules ; une li
 const FICHE = (lignes) => `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: 2-decoupage\n${lignes}`;
 
 test('une carte sans `Responsable:`, ou dont le responsable est un identifiant de session, est refusée, la ligne nommée', () => {
-  const sans = controlerCarte({ nom: 'c.map.md', texte: FICHE('Conducteur: session_y\n') }).erreurs;
+  const sans = controlerCarte({ nom: 'c.map.md', texte: FICHE('Conducteur: conducteur socle du 2026-11-29\n') }).erreurs;
   assert.equal(sans.length, 1);
   assert.match(sans[0].message, /carte c\.map\.md : `Responsable:` absent ou vide/);
-  const vide = controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable:\nConducteur: session_y\n') }).erreurs;
+  const vide = controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable:\nConducteur: conducteur socle du 2026-11-29\n') }).erreurs;
   assert.match(vide[0].message, /`Responsable:` absent ou vide/);
   assert.equal(vide[0].ligne, 8);
-  const session = controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable: session_017abc\nConducteur: session_y\n') }).erreurs;
+  const session = controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable: session_017abc\nConducteur: conducteur socle du 2026-11-29\n') }).erreurs;
   assert.equal(session.length, 1);
   assert.match(session[0].message, /`Responsable:` « session_017abc » : un identifiant de session ; attendu une personne/);
   assert.equal(session[0].ligne, 8);
-  const crlf = FICHE('Responsable: Camille Martin\nConducteur: session_y').replaceAll('\n', '\r\n');
+  const crlf = FICHE('Responsable: Camille Martin\nConducteur: conducteur socle du 2026-11-29').replaceAll('\n', '\r\n');
   assert.deepEqual(controlerCarte({ nom: 'c.map.md', texte: crlf }).erreurs, [], 'CRLF, dernière ligne sans fin de ligne');
   assert.equal(ficheNommeResponsableEtConducteur(crlf), true);
-  assert.match(controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable: session_017abc\r\nConducteur: session_y') }).erreurs[0].message, /identifiant de session/);
-  assert.match(controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable:  session_017abc\nConducteur: session_y\n') }).erreurs[0].message, /identifiant de session/, 'espaces avant la valeur');
-  assert.deepEqual(controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable: Camille session_x\nConducteur: session_y\n') }).erreurs, [], 'seule une valeur qui commence par session_ est refusée');
+  assert.match(controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable: session_017abc\r\nConducteur: conducteur socle du 2026-11-29') }).erreurs[0].message, /identifiant de session/);
+  assert.match(controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable:  session_017abc\nConducteur: conducteur socle du 2026-11-29\n') }).erreurs[0].message, /identifiant de session/, 'espaces avant la valeur');
+  assert.deepEqual(controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable: Camille session_x\nConducteur: conducteur socle du 2026-11-29\n') }).erreurs, [], 'seule une valeur qui commence par session_ est refusée');
   assert.match(controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable: Camille\nConducteur:\r\n') }).erreurs[0].message, /`Conducteur:` absent ou vide/);
-  const sansConducteur = controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable: Camille Martin\nArchitecte: session_x\n') }).erreurs;
+  const sansConducteur = controlerCarte({ nom: 'c.map.md', texte: FICHE('Responsable: Camille Martin\nArchitecte: architecte demo du 2026-11-29\n') }).erreurs;
   assert.equal(sansConducteur.length, 1);
   assert.match(sansConducteur[0].message, /`Conducteur:` absent ou vide/);
 });
 
 test('carte de chantier : la ligne Gel:, vide, datée ou écrite à la main, ne crée aucune erreur', () => {
   // Le « gel » du chantier (ligne `Gel:`) n'a rien à voir avec `ficheGelee`, la carte d'avant les rôles.
-  const base = 'Responsable: Camille Martin\nConducteur: session_y\n';
+  const base = 'Responsable: Camille Martin\nConducteur: conducteur socle du 2026-11-29\n';
   for (const gel of ['Gel:', 'Gel: 2026-11-13 — le produit change d\'avis', 'Gel: pause', '- **Gel :** à la main'])
     assert.deepEqual(controlerCarte({ nom: 'c.map.md', texte: FICHE(`${base}${gel}\n`) }).erreurs, [], gel);
   assert.deepEqual(controlerCarte({ nom: 'c.map.md', texte: FICHE(`${base}Gel:\r\n`) }).erreurs, [], 'CRLF');
 });
 
 test('une carte gelée passe avec `Architecte:` seul ; non gelée, la même carte est refusée', () => {
-  const ancienne = FICHE('Architecte: session_x\nConducteur: session_z\n');
+  const ancienne = FICHE('Architecte: architecte demo du 2026-11-29\nConducteur: conducteur socle du 2026-11-28\n');
   assert.deepEqual(controlerCarte({ nom: 'c.map.md', texte: ancienne, ficheGelee: true }).erreurs, []);
   const refus = controlerCarte({ nom: 'c.map.md', texte: ancienne }).erreurs;
   assert.equal(refus.length, 1);
   assert.match(refus[0].message, /`Responsable:` absent ou vide/);
-  const gelee = controlerCarte({ nom: 'c.map.md', texte: FICHE('Conducteur: session_z\n'), ficheGelee: true }).erreurs;
+  const gelee = controlerCarte({ nom: 'c.map.md', texte: FICHE('Conducteur: conducteur socle du 2026-11-28\n'), ficheGelee: true }).erreurs;
   assert.match(gelee[0].message, /`Architecte:` absent ou vide/);
   assert.equal(ficheNommeResponsableEtConducteur(ancienne), false);
-  assert.equal(ficheNommeResponsableEtConducteur(FICHE('Responsable: Camille Martin\nConducteur: session_y\n')), true);
+  assert.equal(ficheNommeResponsableEtConducteur(FICHE('Responsable: Camille Martin\nConducteur: conducteur socle du 2026-11-29\n')), true);
 });
 
 test('les fiches du skill passent ; une fiche réécrite par setup-matt-pocock-skills, ou absente, est nommée avec son remède', () => {
@@ -352,29 +352,29 @@ test('Type: absent, hors vocabulaire ou vide est refusé ; gelé dans la dette, 
   assert.equal(controlerTicket({ nom: NOM, texte: ticket('Status: needs-triage', '## Décisions\n\nType: task\n'), existe }).erreurs.length, 1, 'le corps n’est pas un en-tête');
 });
 
-const REGISTRE = new Set(['RULE_ALL_LIC-3', 'RULE_FNSMR_LIC-05']);
+const REGISTRE = new Set(['RULE_ALL_LIC-3', 'RULE_NORD_LIC-05']);
 const regleExiste = (id) => REGISTRE.has(id);
-const NOM_FNSMR = 'SPEC_FNSMR_STR-6-secteurs.02.issue.md';
-const avecRegles = (ligne, nom = NOM_FNSMR) => messages(controlerTicket({ nom, texte: ticket(`Status: needs-triage\nType: task\n${ligne}`), existe, regleExiste }));
+const NOM_NORD = 'SPEC_NORD_STR-6-secteurs.02.issue.md';
+const avecRegles = (ligne, nom = NOM_NORD) => messages(controlerTicket({ nom, texte: ticket(`Status: needs-triage\nType: task\n${ligne}`), existe, regleExiste }));
 
 test('Règles: virgules ou espaces, accents graves ou non ; seuls des identifiants de règle complets', () => {
-  assert.deepEqual(reglesCitees('RULE_ALL_LIC-3, RULE_FNSMR_LIC-05'), { cites: ['RULE_ALL_LIC-3', 'RULE_FNSMR_LIC-05'], malformes: [] });
-  assert.deepEqual(reglesCitees('`RULE_ALL_LIC-3` `RULE_FNSMR_LIC-05`,RULE_ALL_LIC-3'), { cites: ['RULE_ALL_LIC-3', 'RULE_FNSMR_LIC-05'], malformes: [] });
+  assert.deepEqual(reglesCitees('RULE_ALL_LIC-3, RULE_NORD_LIC-05'), { cites: ['RULE_ALL_LIC-3', 'RULE_NORD_LIC-05'], malformes: [] });
+  assert.deepEqual(reglesCitees('`RULE_ALL_LIC-3` `RULE_NORD_LIC-05`,RULE_ALL_LIC-3'), { cites: ['RULE_ALL_LIC-3', 'RULE_NORD_LIC-05'], malformes: [] });
   assert.deepEqual(reglesCitees('LIC-3, SPEC_ALL_SOC-1 voir rule_all_lic-3').malformes, ['LIC-3', 'SPEC_ALL_SOC-1', 'voir', 'rule_all_lic-3']);
 });
 
 test('Règles: existante passe ; absente, d’un autre contexte, mal formée ou vide est refusée', () => {
-  assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3, `RULE_FNSMR_LIC-05`'), []);
+  assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3, `RULE_NORD_LIC-05`'), []);
   assert.deepEqual(avecRegles('Règles : RULE_ALL_LIC-3'), [], 'la typographie française « Règles : » est un en-tête');
-  assert.deepEqual(avecRegles('Règles: RULE_FNSMR_LIC-7'), ["Règles cite RULE_FNSMR_LIC-7, absente du registre (docs/metier/regles/fnsmr/RULE_FNSMR_LIC-7.md)"]);
-  assert.deepEqual(avecRegles('Règles: RULE_FNSMR_LIC-5'), ["Règles cite RULE_FNSMR_LIC-5, absente du registre (docs/metier/regles/fnsmr/RULE_FNSMR_LIC-5.md)"], 'un identifiant s’écrit avec ses zéros');
-  assert.deepEqual(avecRegles('Règles: RULE_FNSMR_LIC-05', NOM), ['Règles cite RULE_FNSMR_LIC-05, du contexte FNSMR : un ticket du contexte ALL ne cite que des règles de ALL']);
-  assert.match(avecRegles('Règles: RULE_FFSA_LIC-1')[0], /du contexte FFSA : un ticket du contexte FNSMR ne cite que des règles de FNSMR ou de ALL/);
+  assert.deepEqual(avecRegles('Règles: RULE_NORD_LIC-7'), ["Règles cite RULE_NORD_LIC-7, absente du registre (docs/metier/regles/nord/RULE_NORD_LIC-7.md)"]);
+  assert.deepEqual(avecRegles('Règles: RULE_NORD_LIC-5'), ["Règles cite RULE_NORD_LIC-5, absente du registre (docs/metier/regles/nord/RULE_NORD_LIC-5.md)"], 'un identifiant s’écrit avec ses zéros');
+  assert.deepEqual(avecRegles('Règles: RULE_NORD_LIC-05', NOM), ['Règles cite RULE_NORD_LIC-05, du contexte NORD : un ticket du contexte ALL ne cite que des règles de ALL']);
+  assert.match(avecRegles('Règles: RULE_SUD_LIC-1')[0], /du contexte SUD : un ticket du contexte NORD ne cite que des règles de NORD ou de ALL/);
   assert.match(avecRegles('Règles: LIC-3')[0], /Règles cite « LIC-3 », qui n'est pas un identifiant de règle complet/);
   assert.match(avecRegles('Règles: RULE_ALL_LIC-3, voir la section 3')[0], /« voir »/);
   assert.deepEqual(avecRegles('Règles:'), ['ligne `Règles:` vide : citer au moins une règle, ou retirer la ligne']);
   assert.deepEqual(avecRegles(''), [], 'sans ligne `Règles:`, rien à vérifier');
-  assert.match(avecRegles('Règles: RULE_FNSMR_LIC-05', 'notes.issue.md')[0], /pas d'identifiant lisible, seules les règles de ALL/);
+  assert.match(avecRegles('Règles: RULE_NORD_LIC-05', 'notes.issue.md')[0], /pas d'identifiant lisible, seules les règles de ALL/);
   assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3', 'notes.issue.md'), []);
 });
 
@@ -396,14 +396,14 @@ test('Règles: `—` seul dit que le ticket ne réalise aucune règle et passe ;
   assert.match(avecRegles('Règles: —\nRègles: RULE_ALL_LIC-3').join(' | '), /Règles: — .*une autre ligne `Règles:`/);
   assert.match(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: —').join(' | '), /Règles: — .*une autre ligne `Règles:`/);
   assert.match(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: voir plus bas').join(' | '), /« voir »/, 'la seconde ligne est jugée');
-  assert.match(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: RULE_FNSMR_LIC-7').join(' | '), /RULE_FNSMR_LIC-7, absente du registre/);
-  assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: RULE_FNSMR_LIC-05'), [], 'deux lignes bien formées passent');
+  assert.match(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: RULE_NORD_LIC-7').join(' | '), /RULE_NORD_LIC-7, absente du registre/);
+  assert.deepEqual(avecRegles('Règles: RULE_ALL_LIC-3\nRègles: RULE_NORD_LIC-05'), [], 'deux lignes bien formées passent');
   // A-165 (1, 3) : `Règles:` se lit comme `Sensibles:`, puce étoile comprise, dans l'en-tête seul, fin de ligne CRLF ôtée.
   assert.match(avecRegles('Règles: —\n* Règles: RULE_ALL_LIC-3').join(' | '), /Règles: — .*une autre ligne `Règles:`/, 'puce étoile');
   assert.match(avecRegles('* Règles: voir plus bas').join(' | '), /« voir »/);
-  const corps = messages(controlerTicket({ nom: NOM_FNSMR, texte: ticket('Status: needs-triage\nType: task\nRègles: RULE_ALL_LIC-3', '\n## Contexte\n\nRègles: pas une ligne d’en-tête\n'), existe, regleExiste }));
+  const corps = messages(controlerTicket({ nom: NOM_NORD, texte: ticket('Status: needs-triage\nType: task\nRègles: RULE_ALL_LIC-3', '\n## Contexte\n\nRègles: pas une ligne d’en-tête\n'), existe, regleExiste }));
   assert.deepEqual(corps, [], 'une ligne `Règles:` du corps n’est pas jugée');
-  const crlf = controlerTicket({ nom: NOM_FNSMR, texte: '# x\r\n\r\nStatus: needs-triage\r\nType: task\r\nRègles: pas une règle\r\n', existe, regleExiste });
+  const crlf = controlerTicket({ nom: NOM_NORD, texte: '# x\r\n\r\nStatus: needs-triage\r\nType: task\r\nRègles: pas une règle\r\n', existe, regleExiste });
   assert.ok(crlf.erreurs.length > 0 && crlf.erreurs.every((e) => e.ligne === 5), `CRLF : la ligne mal formée est lue et refusée, à sa ligne : ${JSON.stringify(crlf.erreurs)}`);
   assert.match(crlf.erreurs[0].message, /« pas »/);
 });
@@ -534,34 +534,45 @@ test("Surfaces : la lecture d'une cellule garde la sémantique de l'ancienne exp
 
 const PLAFONDS = { contexteFille: 400000, contextePilote: 400000, renvoisParPR: 3 };
 const COUT = (...lignes) =>
-  `${FICHE('Responsable: Camille Martin\nConducteur: session_z\n')}\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| ---- | ------ | ------- | ------ | ------------ | ------ |\n${lignes.join('\n')}\n`;
+  `${FICHE('Responsable: Camille Martin\nConducteur: conducteur socle du 2026-11-28\n')}\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| ---- | ------ | ------- | ------ | ------------ | ------ |\n${lignes.join('\n')}\n`;
 const DEPASSEMENTS = (...lignes) =>
   `\n## Dépassements\n\n| Session | Ticket | Mesure | Décision du produit | Date |\n| ------- | ------ | ------ | ------------------- | ---- |\n${lignes.join('\n')}\n`;
 const juger = (texte, extra = {}) => controlerCarte({ nom: 'c.map.md', texte, plafonds: PLAFONDS, ...extra }).erreurs;
 
 test('une ligne de coût au-delà du plafond de son rôle est refusée sans ligne de dépassement pour sa session ; avec, elle passe', () => {
-  const fille = '| fille | SPEC_ALL_SOC-1.02 | session_f | sonnet | 410 k | 4,10 |';
+  const fille = '| fille | SPEC_ALL_SOC-1.02 | fille 3 du 2026-11-29 | sonnet | 410 k | 4,10 |';
   const refus = juger(COUT(fille));
   assert.equal(refus.length, 1);
-  assert.match(refus[0].message, /session session_f \(fille\) : contexte 410000 tokens ≥ plafond 400000, sans ligne dans `## Dépassements`/);
+  assert.match(refus[0].message, /session « fille 3 du 2026-11-29 » \(fille\) : contexte 410000 tokens ≥ plafond 400000, sans ligne dans `## Dépassements`/);
   assert.equal(refus[0].ligne, COUT(fille).split('\n').indexOf(fille) + 1);
-  assert.deepEqual(juger(COUT(fille) + DEPASSEMENTS('| session_f | SPEC_ALL_SOC-1.02 | 410 k | accepté par écrit | 2026-11-13 |')), []);
+  assert.deepEqual(juger(COUT(fille) + DEPASSEMENTS('| fille 3 du 2026-11-29 | SPEC_ALL_SOC-1.02 | 410 k | accepté par écrit | 2026-11-13 |')), []);
   // Une ligne pour une autre session ne couvre pas celle-ci.
-  assert.equal(juger(COUT(fille) + DEPASSEMENTS('| session_g | x | 1 | x | x |')).length, 1);
+  assert.equal(juger(COUT(fille) + DEPASSEMENTS('| fille 4 du 2026-11-29 | x | 1 | x | x |')).length, 1);
   // Le coût ne se juge pas, même énorme ou illisible ; le plafond de contexte est atteint à l'égalité.
-  assert.equal(juger(COUT('| fille | t | s1 | sonnet | 100 k | 500,00 |', '| fille | t | s8 | sonnet | 100 k | beaucoup |')).length, 0);
-  assert.equal(juger(COUT('| fille | t | s1 | sonnet | 399 999 | 19,99 |')).length, 0);
-  assert.match(juger(COUT('| fille | t | s9 | sonnet | 400 000 | 1,00 |'))[0].message, /s9 \(fille\) : contexte 400000 tokens ≥ plafond 400000/);
-  assert.match(juger(COUT('| conducteur | t | s2 | opus | 400 k | 50,00 |'))[0].message, /s2 \(conducteur\) : contexte 400000 tokens ≥ plafond 400000/);
-  assert.equal(juger(COUT('| conducteur | t | s3 | opus | 399 k | 50,00 |')).length, 0);
+  assert.equal(juger(COUT('| fille | t | fille 1 du 2026-11-29 | sonnet | 100 k | 500,00 |', '| fille | t | fille 8 du 2026-11-29 | sonnet | 100 k | beaucoup |')).length, 0);
+  assert.equal(juger(COUT('| fille | t | fille 1 du 2026-11-29 | sonnet | 399 999 | 19,99 |')).length, 0);
+  assert.match(juger(COUT('| fille | t | fille 9 du 2026-11-29 | sonnet | 400 000 | 1,00 |'))[0].message, /« fille 9 du 2026-11-29 » \(fille\) : contexte 400000 tokens ≥ plafond 400000/);
+  assert.match(juger(COUT('| conducteur | t | conducteur 2 du 2026-11-29 | opus | 400 k | 50,00 |'))[0].message, /« conducteur 2 du 2026-11-29 » \(conducteur\) : contexte 400000 tokens ≥ plafond 400000/);
+  assert.equal(juger(COUT('| conducteur | t | conducteur 3 du 2026-11-29 | opus | 399 k | 50,00 |')).length, 0);
   // L'architecte n'a pas de plafond (P-25) : jamais jugé, même illisible.
-  assert.equal(juger(COUT('| architecte | t | s6 | opus | 900 k | 90,00 |', '| architecte | t | s7 | opus | beaucoup | 90,00 |')).length, 0);
+  assert.equal(juger(COUT('| architecte | t | architecte 6 du 2026-11-29 | opus | 900 k | 90,00 |', '| architecte | t | architecte 7 du 2026-11-29 | opus | beaucoup | 90,00 |')).length, 0);
   // Un conducteur n'est jugé que sur son contexte, un capitaine ou un rôle libre n'est pas jugé.
-  assert.equal(juger(COUT('| capitaine | t | s4 | opus | 900 k | 90,00 |', '| ticket | t | s5 | opus | 900 k | 90,00 |')).length, 0);
+  assert.equal(juger(COUT('| capitaine | t | capitaine 4 du 2026-11-29 | opus | 900 k | 90,00 |', '| ticket | t | ticket 5 du 2026-11-29 | opus | 900 k | 90,00 |')).length, 0);
   // Une session de relecture d'une PR (rôle `relecture`) n'est pas jugée non plus, même illisible.
-  assert.equal(juger(COUT('| relecture | SPEC_ALL_SOC-1.02 | s10 | sonnet | 900 k | 9,00 |', '| relecture | t | s11 | sonnet | beaucoup | 9,00 |')).length, 0);
+  assert.equal(juger(COUT('| relecture | SPEC_ALL_SOC-1.02 | relecture PR 10 du 2026-11-29 | sonnet | 900 k | 9,00 |', '| relecture | t | relecture PR 11 du 2026-11-29 | sonnet | beaucoup | 9,00 |')).length, 0);
   // Sans contrat (plafonds null), rien n'est jugé.
   assert.deepEqual(controlerCarte({ nom: 'c.map.md', texte: COUT(fille) }).erreurs, []);
+});
+
+test('la clé de `## Dépassements` est le libellé : de deux filles du même jour au plafond, seule celle sans sa ligne est refusée (A-275 (2))', () => {
+  const trois = '| fille | 3 | fille 3 du 2026-11-29 | sonnet | 410 k | 4,10 |';
+  const quatre = '| fille | 4 | fille 4 du 2026-11-29 | sonnet | 420 k | 4,20 |';
+  const refus = juger(COUT(trois, quatre) + DEPASSEMENTS('| fille 3 du 2026-11-29 | 3 | 410 k | accepté | 2026-11-29 |'));
+  assert.equal(refus.length, 1);
+  assert.match(refus[0].message, /session « fille 4 du 2026-11-29 » \(fille\) : contexte 420000 tokens ≥ plafond 400000, sans ligne dans `## Dépassements` sous ce libellé/);
+  assert.equal(refus[0].ligne, COUT(trois, quatre).split('\n').indexOf(quatre) + 1);
+  // La clé est une égalité de cellules : chaque fille couverte par sa propre ligne, le même jour n'en confond aucune.
+  assert.deepEqual(juger(COUT(trois, quatre) + DEPASSEMENTS('| fille 3 du 2026-11-29 | 3 | 410 k | accepté | 2026-11-29 |', '| fille 4 du 2026-11-29 | 4 | 420 k | accepté | 2026-11-29 |')), []);
 });
 
 test('le contexte se lit en milliers (`174 k`), une cellule vide ou à relever n\'est pas jugée, une autre forme est une erreur', () => {
@@ -571,16 +582,16 @@ test('le contexte se lit en milliers (`174 k`), une cellule vide ou à relever n
   assert.equal(contexteEnTokens('174k'), 174000);
   for (const vu of ['beaucoup', '1,5 M', '12 k k', '-3']) assert.equal(contexteEnTokens(vu), null, vu);
   for (const cellule of ['', '—', 'à relever', '{{tokens}}'])
-    assert.deepEqual(juger(COUT(`| fille | t | s | sonnet | ${cellule} | — |`)), [], cellule);
-  const erreur = juger(COUT('| fille | t | s | sonnet | beaucoup | 2,20 |'));
+    assert.deepEqual(juger(COUT(`| fille | t | fille t du 2026-11-29 | sonnet | ${cellule} | — |`)), [], cellule);
+  const erreur = juger(COUT('| fille | t | fille t du 2026-11-29 | sonnet | beaucoup | 2,20 |'));
   assert.equal(erreur.length, 1);
   assert.match(erreur[0].message, /« Contexte max » « beaucoup » illisible/);
-  assert.equal(juger(COUT('| capitaine | t | s | sonnet | beaucoup | 2,20 |')).length, 0);
-  assert.equal(juger(COUT('| fille | t | s | sonnet | 726 k (compactée) | 2,20 |')).length, 1);
+  assert.equal(juger(COUT('| capitaine | t | capitaine t du 2026-11-29 | sonnet | beaucoup | 2,20 |')).length, 0);
+  assert.equal(juger(COUT('| fille | t | fille t du 2026-11-29 | sonnet | 726 k (compactée) | 2,20 |')).length, 1);
 });
 
 test('une carte gelée d\'avant les rôles n\'est pas jugée sur ses dépassements', () => {
-  const ancienne = `${FICHE('Architecte: session_x\nConducteur: session_z\n')}\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| --- | --- | --- | --- | --- | --- |\n| conducteur | t | s | opus | 726 k (compactée) | 30,72 |\n`;
+  const ancienne = `${FICHE('Architecte: architecte demo du 2026-11-29\nConducteur: conducteur socle du 2026-11-28\n')}\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| --- | --- | --- | --- | --- | --- |\n| conducteur | t | conducteur t du 2026-11-29 | opus | 726 k (compactée) | 30,72 |\n`;
   assert.deepEqual(juger(ancienne, { ficheGelee: true }), []);
   assert.equal(juger(ancienne).filter((e) => /Dépassements/.test(e.message)).length, 1);
 });
@@ -599,7 +610,7 @@ test('plafonds : contrat absent → aucun ; sans clé → défauts ; mal formée
 });
 
 test('le coût d’une fille ne se juge plus ici : une cellule illisible relève de `couts.mjs --verify`, pas des plafonds', () => {
-  assert.deepEqual(juger(COUT('| fille | t | s | sonnet | 100 k | 25 $ |')), []);
+  assert.deepEqual(juger(COUT('| fille | t | fille t du 2026-11-29 | sonnet | 100 k | 25 $ |')), []);
 });
 
 // ── Lot 5c : le gate en régime 8 ───────────────────────────────────────────────────────────────────────────────
@@ -619,6 +630,16 @@ test('lot 5c, régime 8 : `Label: contre-revue` n’est plus exigé ; un ticket 
   assert.deepEqual(erreurs(pret('', 'Règles: RULE_ALL_SOC-1\n', 'Relecture: double\n')), []);
   assert.deepEqual(erreurs(pret('', 'Règles: RULE_ALL_SOC-2\n')), [], 'moyenne');
   assert.deepEqual(erreurs(pret('', 'Règles: —\n')), []);
+  // `Prouve:` (A-262) : une règle haute prouvée, sans être réalisée, exige la même ligne.
+  const HAUTE_ABSENTE = ['régime 8 : ligne `Relecture: double` absente alors que le ticket cite RULE_ALL_SOC-1, règle de criticité haute (deux relectures indépendantes, A-90)'];
+  assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n')), HAUTE_ABSENTE, 'Prouve: haute, refusée');
+  // Sans ligne `Règles:`, l'écart se pose sur la ligne `Prouve:` (la 7e), pas sur la première ligne du fichier.
+  assert.deepEqual(controlerTicket({ nom, texte: pret('', 'Prouve: RULE_ALL_SOC-1\n'), existe, regleExiste, regime: 8, niveauDe }).erreurs.map((e) => e.ligne), [7], 'ligne de `Prouve:`');
+  assert.deepEqual(erreurs(pret('', 'Règles: RULE_ALL_SOC-2\nProuve: RULE_ALL_SOC-1\n')), HAUTE_ABSENTE, 'Règles: moyenne, Prouve: haute');
+  assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n'), 7), [], 'Prouve: en régime 7');
+  assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n', 'Relecture: double\n')), [], 'Prouve: avec la ligne');
+  assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-2\n')), [], 'Prouve: moyenne');
+  for (const status of ['Fait — PR #12', 'wontfix']) assert.deepEqual(erreurs(pret('', 'Prouve: RULE_ALL_SOC-1\n').replace('ready-for-agent', status)), [], `Prouve:, ${status}`);
   assert.match(erreurs(pret('', 'Règles: RULE_ALL_SOC-3\n'))[0], /la criticité de RULE_ALL_SOC-3 ne se lit pas \(ligne 2 : x\) : lue comme haute/);
   for (const status of ['Fait — PR #12', 'wontfix'])
     assert.deepEqual(erreurs(pret('', 'Règles: RULE_ALL_SOC-1\n').replace('ready-for-agent', status)), [], `${status} : fermé`);
@@ -652,7 +673,7 @@ test('K3 : la ligne Prouve: se lit comme Règles: (identifiant complet, registre
     "Prouve cite « LIC-3 », qui n'est pas un identifiant de règle complet (`RULE_<CTX>_<TRI>-<n>`, `RULE_ALL_LIC-3`) ; rien d'autre sur la ligne",
     'Prouve cite RULE_ALL_SOC-9, absente du registre (docs/metier/regles/all/RULE_ALL_SOC-9.md)',
   ]);
-  assert.deepEqual(k3Juger(k3({ prouve: 'Prouve: RULE_FNSMR_SOC-1\n' })).erreurs, ['Prouve cite RULE_FNSMR_SOC-1, du contexte FNSMR : un ticket du contexte ALL ne cite que des règles de ALL']);
+  assert.deepEqual(k3Juger(k3({ prouve: 'Prouve: RULE_NORD_SOC-1\n' })).erreurs, ['Prouve cite RULE_NORD_SOC-1, du contexte NORD : un ticket du contexte ALL ne cite que des règles de ALL']);
   assert.deepEqual(k3Juger(k3({ prouve: 'Prouve:\n' })).erreurs, ['ligne `Prouve:` vide : citer au moins une règle, ou retirer la ligne']);
   assert.deepEqual(k3Juger(k3({ prouve: 'Prouve: —\n' })).erreurs, ["Prouve: — ne dit rien : citer les règles que le ticket prouve sans les réaliser, ou retirer la ligne"]);
   assert.deepEqual(k3Juger(k3({ regles: 'Règles: RULE_ALL_SOC-1, RULE_ALL_SOC-3\n', prouve: 'Prouve: RULE_ALL_SOC-2, RULE_ALL_SOC-1\n' })).erreurs, [

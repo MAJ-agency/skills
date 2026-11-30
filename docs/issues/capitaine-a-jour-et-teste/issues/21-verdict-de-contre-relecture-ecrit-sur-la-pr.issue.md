@@ -8,7 +8,7 @@ Dépendances: — (aucune dépendance nouvelle)
 Fichiers chauds: `skills/chaine/architecte/references/lancement.md`, `skills/chaine/architecte/SKILL.md`, `scripts/depot.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 Label: contre-revue
 
-Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../../../programmes/capitaine-a-jour-et-teste.programme.md) (Journal du 2026-11-19, 09 h 35 et 15 h 20 UTC ; décision `A-48`). Demandé par le produit le 2026-11-19.
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique (Journal du 2026-11-19, 09 h 35 et 15 h 20 UTC ; décision `A-48`). Demandé par le produit le 2026-11-19.
 
 ## Le besoin
 
@@ -31,7 +31,7 @@ Programme : [`../../../programmes/capitaine-a-jour-et-teste.programme.md`](../..
 5. Le plugin prend une version mineure, sur la version de `main` au moment de la PR, après fusion de `origin/main` dans la branche, et `NOTES-DE-VERSION.md` en donne la note. Elle dit trois choses :
    - un capitaine ou une session déjà lancés gardent l'ancienne procédure jusqu'à leur relance ;
    - une PR déjà ordonnée sans aucun commentaire de verdict n'est pas renvoyée pour cela ; l'architecte qui a contre-relu une PR encore ouverte y écrit son verdict ;
-   - Iroki et Fedora, dépôts à la chaîne, n'ont rien à faire : leur capitaine (`fusionner`, `revue-exigee.mjs`) ne lit pas ces commentaires, et un verdict écrit sur leurs PR n'y est qu'une information.
+   - le premier projet et le deuxième projet, dépôts à la chaîne, n'ont rien à faire : leur capitaine (`fusionner`, `revue-exigee.mjs`) ne lit pas ces commentaires, et un verdict écrit sur leurs PR n'y est qu'une information.
 
 ## Décisions
 

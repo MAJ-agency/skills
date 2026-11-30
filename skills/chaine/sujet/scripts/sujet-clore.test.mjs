@@ -201,6 +201,19 @@ test("clore : un distant qui refuse la suppression (protection de branche, proxy
   assert.equal(r.status, 3, sortie(r));
   assert.match(r.stderr, /suppression refusée/);
   assert.match(r.stdout, /à jouer d'un poste local/);
+  assert.doesNotMatch(r.stdout, /proxy de la session/, "son refus n'écrit pas HTTP 403");
+  assert.equal(sommetDistant(d), sommet, "la branche reste");
+});
+
+// Ticket 108 (A-247), constat (16) de l'essai réel : le proxy d'une session cloud refuse la suppression (HTTP 403).
+test("clore : un push refusé qui écrit HTTP 403 donne la sortie 3, « proxy de la session » et « à jouer d'un poste local » dits, branche intacte", () => {
+  const d = sujetLivre();
+  const sommet = sommetDistant(d);
+  prePush(d, 'echo "error: RPC failed; HTTP 403 curl 22 The requested URL returned error: 403" >&2\nexit 1');
+  const r = clore(d, "demo");
+  assert.equal(r.status, 3, sortie(r));
+  assert.match(r.stdout, /refusée par le proxy de la session \(HTTP 403\)/);
+  assert.match(r.stdout, /à jouer d'un poste local : git push origin :refs\/heads\/sujet\/demo/);
   assert.equal(sommetDistant(d), sommet, "la branche reste");
 });
 
