@@ -187,7 +187,7 @@ Une **règle** (`RULE`) dit ce que le **logiciel** permet, exige, calcule ou ref
 | Ce que c'est                                                                         | Où ça va                                  | Exemple                                          |
 | ------------------------------------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------ |
 | une fonctionnalité voulue                                                            | une **demande** (`REQ`)                   | « Billetterie », « Partenaires »                 |
-| une règle de l'organisation cliente sans rapport avec le logiciel                    | un **document** (`DOC`), qui garde son énoncé, sa source et sa raison | une règle fédérale d'équipement, la composition d'une instance |
+| une règle de l'organisation cliente sans rapport avec le logiciel                    | un **document** (`DOC`), qui garde son énoncé, sa source et sa raison | une règle d'un organisme extérieur sur l'équipement, la composition d'une instance |
 | un doute sur l'application de la règle par le logiciel                               | reste une règle ; la question remonte au produit |                                          |
 
 ## Créer un trigramme absent du registre
