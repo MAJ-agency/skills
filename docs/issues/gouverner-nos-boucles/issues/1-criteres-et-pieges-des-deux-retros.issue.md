@@ -1,6 +1,6 @@
 # Les leçons des deux premières rétros deviennent des critères de revue et un piège
 
-Status: ready-for-agent
+Status: Fait — PR 59 (`cceb240`, plugin 4.2.0)
 Type: task
 Modèle: opus — formuler, à partir de cas vécus sur un projet, des critères qui valent pour tous les projets ; la formulation fait loi pour tous les relecteurs
 Fichiers chauds: `skills/chaine/revue-adversariale/references/criteres-socle.md`, `skills/chaine/revue-de-ticket/references/criteres-ticket.md`, `skills/chaine/socle-chaine-de-production/references/docs-agents/pieges.md`

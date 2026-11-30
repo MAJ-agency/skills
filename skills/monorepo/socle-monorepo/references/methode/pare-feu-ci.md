@@ -80,7 +80,7 @@ Patron applicable à toute transition sensible (un titre devient valide, un paie
 
 ### Gate — accessibilité
 
-> Applicable si le projet embarque une interface. Le RGAA est une **obligation légale** pour un service fédéral.
+> Applicable si le projet embarque une interface. Le RGAA est une **obligation légale** pour un service public.
 
 - **axe-core** sur les écrans clés, 0 violation de niveau bloquant.
 - Vérifications propres au SPA : `<title>` par route, gestion du focus au changement de route, régions `aria-live`.

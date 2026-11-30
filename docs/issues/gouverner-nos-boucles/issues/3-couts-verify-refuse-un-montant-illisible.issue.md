@@ -1,6 +1,6 @@
 # `couts.mjs --verify` sort en erreur sur un montant illisible (partie plugin de `SPEC_ALL_SOC-1.14`)
 
-Status: ready-for-agent
+Status: Fait — PR 60 (`1f29a3a`, plugin 4.2.0)
 Type: task
 Modèle: sonnet
 Fichiers chauds: `skills/chaine/tickets/references/scripts/docs/couts.mjs`, `skills/chaine/tickets/references/scripts/docs/couts.test.mjs`

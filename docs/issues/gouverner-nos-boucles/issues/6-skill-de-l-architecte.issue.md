@@ -1,6 +1,6 @@
 # L'architecte a son skill, un programme a sa carte, et le démarrage d'une session dit ce qui lui manque
 
-Status: ready-for-agent
+Status: Fait — PR 64 (`5a5e4f3`, plugin 4.2.0)
 Type: task
 Blocked by: 5
 Modèle: opus — un skill neuf à concevoir : ce que lit l'architecte, où il s'arrête, comment il lance une session qui démarre sans les skills, et quoi faire quand l'attache du dépôt est refusée
