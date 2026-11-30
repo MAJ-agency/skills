@@ -6,7 +6,7 @@ Une PR de documentation déclare son périmètre à l'ouverture et le garde jusq
 
 Phase: fini — tickets 1, 2, 3 et 5 fusionnés (#172, #173, #188, #208) ; ticket 4 retiré (P-5) ; preuve réelle au `## Fog`
 Responsable: le responsable du produit
-Architecte: architecte perimetre-fige du 2026-11-27 (2) (session de suite, ouverte par le produit le 2026-11-27, mode « Auto », dépôts `skills`, `anchorpost`, le deuxième projet ; `essai-relecture-8` à ajouter pour le ticket 4) ; précédente : architecte perimetre-fige du 2026-11-27
+Architecte: architecte perimetre-fige du 2026-11-30 (reprise ouverte par le produit le 2026-11-30, mode « Auto », pour le suivi de la preuve réelle) ; précédente : architecte perimetre-fige du 2026-11-27 (2)
 Objectif: une règle du régime 8, écrite dans les skills et vérifiée par des bancs et par un essai réel — périmètre déclaré, corrections limitées aux constats du verdict, fait nouveau renvoyé en suite, décision de plafond écrite par l'architecte.
 Dépôts: `MAJ-agency/skills` (skills `relecture`, `relecteur`, `fusionner`, `architecte`, `chantier`, `socle-chaine-de-production`, glossaire `CONTEXT.md`) ; `MAJ-agency/essai-relecture-8` (l'essai réel) ; les projets reçoivent la règle par la mise à jour du plugin et la repose des scripts.
 Source: le prompt d'ouverture de cette session (2026-11-27), résumé dans `## Source` — entrée brute, ni spec ni décision.
@@ -37,6 +37,7 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 - P-5 — (2026-11-28) Le ticket 4 (essai réel sur `essai-relecture-8`) est retiré, `wontfix`. Raison : il demanderait une configuration CircleCI du dépôt d'essai, et les bancs des tickets 2 et 3 tiennent la mécanique ; la preuve se prend sur la première PR de documentation d'un projet en régime 8. Réponse du produit à la recommandation : « oui ok ».
 - P-6 — (2026-11-29) Une erreur de forme de l'ordre de fusion ne fait plus avancer une PR vers le plafond, et le capitaine en dit la vraie cause : ticket 5. Réponse du produit à la proposition : « ok ».
 - A-20 — (2026-11-29) Un commentaire d'un compte `OWNER`, `MEMBER` ou `COLLABORATOR`, non édité, qui n'est pas un renvoi du capitaine, dont le corps contient la chaîne `à-fusionner au sommet ` sans être un ordre de la forme exacte, est un « ordre mal formé » : ordre entre accents graves, texte avant la ligne, citation `> …`, paragraphe après (ticket 5, décision 3). Raison : P-6 veut qu'aucune erreur de forme n'avance une PR vers le plafond ; une fausse alerte (un commentaire qui cite l'ordre) ne coûte qu'un renvoi qui ne compte pas.
+- A-21 — (2026-11-30) La carte reste sur `main` tant que la preuve réelle (P-5, `## Fog`) n'est pas notée au journal ; la PR qui la note retire ensuite la carte de `main`, comme le skill `architecte` le demande désormais à la phase `fini` (l'historique la garde). Raison : le suivi ouvert a besoin d'un lieu écrit jusqu'à la preuve.
 
 ## Fog
 
@@ -57,15 +58,16 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 | ticket 2 (archivée) | 2 | session du ticket perimetre-fige 2 du 2026-11-28 | opus | 405 k | 15,91 |
 | ticket 3 (archivée) | 3 | session du ticket perimetre-fige 3 du 2026-11-28 | opus | 381 k | 16,85 |
 | ticket 5 (archivée) | 5 | session du ticket perimetre-fige 5 du 2026-11-29 | sonnet | 189 k | 2,77 |
+| architecte (reprise) | — | architecte perimetre-fige du 2026-11-30 | opus | — | — |
 | capitaine `skills` (doublon, archivé) | — | capitaine skills du 2026-11-27 (2) | sonnet | 112 k | 0,47 |
 
 ## Passation
 
-Mise à jour le 2026-11-29 à la fin du programme.
+Mise à jour le 2026-11-30, à la reprise.
 
 - **Où en est le chantier.** Fini. Tickets 1 à 3 fusionnés dans `main` : #172 (8.6.0), #173 (8.8.0), #188 (8.10.0, remplace la #175, P-4). Ticket 4 retiré (P-5). Ticket 5 fusionné : #208 (9.2.0, P-6, A-20).
 - **Ce qui attend le produit.** Rien.
-- **Suivi ouvert.** La preuve en conditions réelles (P-5, `## Fog`) : noter au journal la première PR de documentation d'un projet en régime 8 et si elle converge avant le plafond.
+- **Suivi ouvert.** La preuve en conditions réelles (P-5, `## Fog`) : noter au journal la première PR de documentation d'un projet en régime 8 et si elle converge avant le plafond. Puis retirer la carte de `main` (A-21).
 - **Sessions en vie.** Aucune lancée par ce programme. Le capitaine de `skills` (capitaine skills du 2026-11-28) est celui de « gouverner nos boucles ».
 - **Environnement d'une session de suite.** `MAJ-agency/skills` seul ; la carte vit sur `main`.
 
@@ -109,6 +111,7 @@ Mise à jour le 2026-11-29 à la fin du programme.
 - 2026-11-29 19 h 05 UTC — Le dépôt est public : plus de nom, de dépôt client ni d'identifiant de session dans les textes ; ordre d'entrée convenu avec l'architecte de « gouverner nos boucles » (#208 avant sa #209).
 - 2026-11-29 19 h 46 UTC — PR #208 (ticket 5) fusionnée par le capitaine skills de « socles à jour » (`3fe8a77`, 9.2.0), contrôles verts avant la fusion, après une remise sur `main` ; arbre identique au sommet ordonné `ab77a12`, lu à la source ; l'ordre de la session posé seul sur sa ligne. Session du ticket 5 archivée (2,77 $). Programme fini.
 - 2026-11-29 22 h 50 UTC — Carte remise sur `main` après la réécriture des cartes au libellé (#212, ticket 124 de « gouverner nos boucles »).
+- 2026-11-30 — Reprise par l'architecte perimetre-fige du 2026-11-30, ouverte par le produit. Plugin chargé 8.4.0, marketplace 9.3.3 : le fichier du marketplace fait foi. Aucune session du programme en vie. Preuve réelle : aucune PR de documentation en régime 8 ouverte depuis la fusion du ticket 3 dans les dépôts de cette session ; le projet où le constat est né n'y est pas. A-21 prise.
 
 ## Source
 
