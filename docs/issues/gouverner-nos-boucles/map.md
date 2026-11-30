@@ -343,6 +343,7 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | capitaine skills du 2026-11-29 (2) | capitaine de `skills` (Sonnet ; à la demande, archivé, doublon du capitaine de « socles à jour ») | — | 0,56 | 137 k |
 | session du ticket 111 du 2026-11-29 | ticket (Opus, archivée) | 111 | 35,96 | 520 k |
 | session du ticket 124 du 2026-11-29 | ticket (Opus, archivée) | 124 | 20,60 | 482 k |
+| session du ticket 125 du 2026-11-29 | ticket (Opus, archivée) | 125 | 8,32 | 284 k |
 
 La ligne de l'architecte est un relevé du 2026-11-13 à 11 h 45 UTC, session en cours (elle était à 9,20 $ et 289 647 tokens à 8 h 52) ; la cellule de coût ne porte qu'un montant, pour rester lisible par `couts.mjs`.
 
@@ -1669,3 +1670,9 @@ La session de suite fait, dans cet ordre :
 - 2026-11-29 21 h 40 UTC — label de #212 retiré à la demande de l'architecte de « socles à jour » : #211 (9.3.2, deux renvois sur trois) passe d'abord ; #212 fusionnera main ensuite, verdict et ordre reposés au nouveau sommet.
 - 2026-11-29 22 h 15 UTC — #211 fusionnée (6d8e1a2, 9.3.2) ; #212 a fusionné main (4c778c5, merge vérifié : 20 fichiers de #211 seulement) ; CodeQL vert ; verdict, ordre et label reposés au sommet 4c778c5.
 - 2026-11-29 22 h 50 UTC — #212 fusionnée (`8e2d779`, 9.3.2) par le capitaine de « socles à jour » ; arbre de main `b2a64c1` identique au sommet ordonné `4c778c5`, parent `6d8e1a2`, lu à la source. Session du ticket 124 archivée (aucun réveil ; 20,60 $). Ticket 124 en `Fait`. La documentation de l'architecte repart de main (`A-276`) : commit de merge sur la branche de documentation, arbre égal à celui de main ; le journal tenu hors du dépôt pendant le gel est reporté ci-dessus. Suite : ticket 125 (PR3, le banc).
+- 2026-11-29 23 h 00 UTC — ticket 125 écrit (PR3), commité ; identifiants de tâche planifiée refusés par la couche 1 et retirés de map.md par la PR3 (validé) ; gel de map.md jusqu'à sa fusion, journal tenu ici.
+- 2026-11-29 23 h 10 UTC — ticket 125 relu (22 écarts) et corrigé (6daa9f1) ; liste du secret préparée hors du dépôt (23 entrées, ne trouve sur main que les 4 formes de skills/ que la PR3 corrige) ; session du ticket 125 lancée (Opus, base main 8e2d779), liste envoyée par message.
+- 2026-11-30 00 h 00 UTC — PR #215 (ticket 125, 9.3.3) livrée, d48765f ; main à ad656d5 (#213) fusionné dans la branche ; contre-relecture tour 1 : 1 bloquant (masquage d'un chemin à forme collée) et 10 écarts, envoyés ; workflow relu par l'architecte.
+- 2026-11-30 00 h 05 UTC — #215 tour 1 corrigé (64de3ff, delta lu, conforme ; exception CONTEXT.md, terme du glossaire, acceptée) ; #214 (périmètre figé, fin du programme) fusionnée sur main (6c05b9a, 9.3.2, sans mot privé) ; merge de main demandé à #215.
+- 2026-11-30 00 h 15 UTC — #215 : merge de #214 vérifié (4781e15, deux fichiers de documentation seulement), CodeQL vert ; verdict conforme (trois fichiers à secret relus), ordre et label posés ; le capitaine de « socles à jour » la prendra.
+- 2026-11-30 00 h 50 UTC — #215 fusionnée (`19e61af`, 9.3.3) par le capitaine de « socles à jour » ; arbre de main `3bbf05b` identique au sommet ordonné `4781e15`, parent `6c05b9a`, lu à la source. Premier passage du workflow « Dépôt public » sur main : rouge, sortie 2, « le secret manque ou est vide » (attendu tant que le produit n'a pas créé le secret ; journal relu : rien de privé). Session du ticket 125 archivée (aucun réveil ; 8,32 $). Ticket 125 en `Fait`. La mise en public de l'arbre est faite (PR1 #209, PR2 #212, PR3 #215).

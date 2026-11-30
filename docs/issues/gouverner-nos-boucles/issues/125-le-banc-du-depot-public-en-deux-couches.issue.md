@@ -1,6 +1,6 @@
 # Le banc du dépôt public, en deux couches : des motifs génériques dans `pnpm test`, la liste privée dans un workflow à part
 
-Status: ready-for-agent
+Status: Fait — PR #215 (19e61af, plugin 9.3.3)
 Type: tâche
 Modèle: opus
 Label: contre-revue
