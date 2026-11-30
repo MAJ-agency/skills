@@ -4,7 +4,7 @@ Carte de l'architecte B du programme « gouverner nos boucles », ouverte le 202
 
 ## Fiche
 
-Phase: suivi — publication de la CLI 2.0.4, bloquée par GitHub Actions ; puis relève 21 du conducteur (`.99`, `.98`, `SPEC_ALL_ANC-10`)
+Phase: suivi — relève 21 du conducteur (`.99`, `.98`, `SPEC_ALL_ANC-10`) ; CLI 2.0.4 publiée le 2026-11-30
 Architecte: architecte preuve-suffisante du 2026-11-30 (quatrième compte, depuis le 2026-11-30, 20 h 45 UTC ; avant lui architecte preuve-suffisante du 2026-11-27, troisième compte, et architecte preuve-suffisante du 2026-11-21, second compte, arrêtés) ; passations : [`passation/2026-11-30-architecte-anchorpost.md`](passation/2026-11-30-architecte-anchorpost.md) et les précédentes
 Objectif: mener le chantier `SPEC_ALL_ANC-5` (la preuve suffisante) jusqu'à sa livraison dans `develop`, puis la publication de la CLI 2.0.0.
 Dépôts: `MAJ-agency/anchorpost` ; `MAJ-agency/skills` pour cette carte seule.
@@ -15,7 +15,7 @@ Capitaines: Anchorpost — capitaine anchorpost du 2026-11-30 (Sonnet, quatrièm
 
 | Chantier | Dépôt | Spec | Conducteur | État |
 | --- | --- | --- | --- | --- |
-| La preuve suffisante | `MAJ-agency/anchorpost` | `SPEC_ALL_ANC-5` | conducteur preuve-suffisante du 2026-11-21 (Opus, relève 7, second compte, depuis le 2026-11-21, 16 h 51 UTC ; avant lui conducteur preuve-suffisante du 2026-11-20 (3) (relève 6) et conducteur preuve-suffisante du 2026-11-20 (2) (relève 5), premier compte ; avant eux conducteur preuve-suffisante du 2026-11-20, depuis le 2026-11-20, 02 h 32 UTC ; avant lui conducteur preuve-suffisante du 2026-11-19 (6), Opus, 19 h 53 à 02 h 32, 68,66 $, archivé ; avant lui conducteur preuve-suffisante du 2026-11-19 (5), Fable, 14 h 42 à 15 h 34, et conducteur preuve-suffisante du 2026-11-19 (4), 09 h 44 à 14 h 45, archivés) | 38 tickets faits ; `.55`, `.56`, `.57` entrés comme tickets (#324) ; `.54` (#325) à étiqueter après un commit de documentation |
+| La preuve suffisante | `MAJ-agency/anchorpost` | `SPEC_ALL_ANC-5` | conducteur preuve-suffisante du 2026-11-30 (Opus, relève 21, quatrième compte, depuis le 2026-11-30, 21 h 15 UTC ; avant lui les relèves 8 à 20, comptées dans la carte du chantier) ; avant lui conducteur preuve-suffisante du 2026-11-21 (Opus, relève 7, second compte, depuis le 2026-11-21, 16 h 51 UTC ; avant lui conducteur preuve-suffisante du 2026-11-20 (3) (relève 6) et conducteur preuve-suffisante du 2026-11-20 (2) (relève 5), premier compte ; avant eux conducteur preuve-suffisante du 2026-11-20, depuis le 2026-11-20, 02 h 32 UTC ; avant lui conducteur preuve-suffisante du 2026-11-19 (6), Opus, 19 h 53 à 02 h 32, 68,66 $, archivé ; avant lui conducteur preuve-suffisante du 2026-11-19 (5), Fable, 14 h 42 à 15 h 34, et conducteur preuve-suffisante du 2026-11-19 (4), 09 h 44 à 14 h 45, archivés) | 38 tickets faits ; `.55`, `.56`, `.57` entrés comme tickets (#324) ; `.54` (#325) à étiqueter après un commit de documentation |
 
 ## Décisions
 
@@ -85,7 +85,7 @@ Capitaines: Anchorpost — capitaine anchorpost du 2026-11-30 (Sonnet, quatrièm
 | architecte preuve-suffisante du 2026-11-27 | architecte B, troisième compte | environ 25 $ au 2026-11-29 |
 | capitaine anchorpost du 2026-11-27 | capitaine d'Anchorpost, troisième compte | 0,40 $, archivé le 2026-11-30 |
 | architecte preuve-suffisante du 2026-11-30 | architecte B, quatrième compte | lancé le 2026-11-30, 20 h 45 UTC |
-| capitaine anchorpost du 2026-11-30 | capitaine d'Anchorpost, quatrième compte (Sonnet) | lancé le 2026-11-30, 20 h 47 UTC |
+| capitaine anchorpost du 2026-11-30 | capitaine d'Anchorpost, quatrième compte (Sonnet) | lancé le 2026-11-30, 20 h 47 UTC ; 0,40 $ à 21 h 08 UTC |
 
 ## Passation
 
@@ -184,3 +184,6 @@ Rien encore.
 - 2026-11-30, 20 h 50 UTC — question au produit : la voie de publication de la 2.0.4 (recommandation : rétablir GitHub Actions le temps d'une publication).
 - 2026-11-30, 20 h 48 UTC — le capitaine anchorpost du 2026-11-30 suit le plugin 9.3.3 (installé et marketplace). Il fusionne #436 à 20 h 49 UTC (`3e64321`), hors du gel A-466.
 - 2026-11-30, 21 h 08 UTC — GitHub Actions remarche depuis 20 h 49 UTC : les tâches de la CI et de CodeQL obtiennent une machine et passent. La question au produit sur la voie de publication devient sans objet. `apps/cli/` et `packages/` de `develop` (`3e64321`) identiques à `32091c3`. Publication de la 2.0.4 lancée depuis `develop` (« Publier la CLI — 2.0.4 — PUBLICATION », run 46513662102), selon `P-B12`.
+- 2026-11-30, 21 h 14 UTC — **CLI 2.0.4 publiée** : run 46513662102 « Publier la CLI — 2.0.4 — PUBLICATION » sur `develop` `3e64321`, `success` ; npm sert 2.0.4 en `latest` à 21 h 14 UTC. Gel A-466 levé, capitaine prévenu.
+- 2026-11-30, 21 h 15 UTC — conducteur preuve-suffisante du 2026-11-30 lancé (relève 21, Opus, « auto », sur la passation `162a743`) : `.99`, `.98`, puis le ticket de `SPEC_ALL_ANC-10`, en tête A-463 ; `SPEC_ALL_ANC-9` attend la décision du produit ; #419 attend la validation des cas.
+- 2026-11-30, 21 h 20 UTC — copies des deux dépôts clients refaites dans la session de l'architecte, pour les mesures : dépôt client 1 (fige la CLI 2.0.3), dépôt client 2 (fige la 2.0.2). Aucune session d'architecte du dépôt client 2 n'est en vie : la consigne A-449 (étiquettes des parcours Maestro entre guillemets) passe par le produit.
