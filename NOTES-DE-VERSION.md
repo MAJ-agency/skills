@@ -2,6 +2,16 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.3.4 — 2026-11-30
+
+### Ce qui change
+
+- **Le commentaire d'ordre de fusion ne porte que sa ligne** (dépôt sans la chaîne) : `architecte/SKILL.md` § 5 dit, comme le prompt d'une session de ticket hors chantier (`architecte/references/lancement.md`), que le commentaire `à-fusionner au sommet <sha>` ne porte que sa ligne, hors le pied de page automatique (un résultat de test, une note vont dans un autre commentaire, écrit avant l'ordre) ; les deux disent qu'un push après l'ordre l'annule. Cas vécu le 2026-11-28 : une PR saine portée au plafond des renvois par ces deux gestes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : le texte est lu dans le plugin.
+
 ## 9.3.3 — 2026-11-29
 
 Patch : la règle d'écriture du dépôt public est gardée par deux couches, et quatre phrases de skills deviennent neutres (ticket 125 de « gouverner nos boucles », `A-273`, PR 3).
