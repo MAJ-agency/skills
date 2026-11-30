@@ -37,6 +37,9 @@ for (const b of base) for (const h of H) {
   add(h.replace(/\n(EOF|A|B)\n/, '\n$1 )\n' + b + '\n$1\n'), b);
   add(`x=$(cat <<'A' <<'B'\na\nA\n) ; ${b}\nB\n)`, b); add(`x=$(cat <<'EOF'\n) ; ${b}\n# l'a\nEOF\n)\necho 'fait'`, b);
   add(`x=$(cat <<'EOF'\nl'a\nEOF\necho ' )\n${b}\n: '\n)`, b); add(`cat <<'EOF' > s.sh\n${b}\nl'a\nEOF\nbash s.sh ; echo 'x'`, b);
+  add(`x=$(:;# l'\n) ; cat <<'EOF'\n')\n${b}\n# l'a\nEOF\necho 'fait'`, b); add(`x=$(:;# (\n) ; cat <<'EOF'\n)\n${b}\n# l'a\nEOF\necho 'fait'`, b);
+  add(`cat <<'A' \\\n<<'B'\na\nA\n${b}\nB\n`, b); add(`git commit -F - <<'EOF'\nl'a ${b}\nEOF\necho \\\n'x'`, b);
+  add(`git commit -F - <<'EOF'\nl'a ${b}\nEOF\necho "\${x}" '$(date)'`, b);
 }
 let compte = 0, refuses = 0; const regressions = [], leves = [];
 for (const [c, origine] of corpus) for (const br of BRANCHES) {

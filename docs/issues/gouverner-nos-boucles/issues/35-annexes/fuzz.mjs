@@ -24,7 +24,12 @@ const ENV = [(o, c, f) => `${o}\n${c}${f}\n`, (o, c, f) => `x=$(${o}\n${c}${f}\n
   (o, c, f) => `x=$(cat <<'A' <<'B'\n${c}A\n) ; ${un(D)}\nB\n)`, (o, c, f) => `x=$(${o} <<'B'\n${c}${f}\n${corps()}B\n)`,
   (o, c, f) => `x=$(${o}\n${c}${f}\ncat <<'B'\n${corps()}B\n)\necho 'z'`, (o, c, f) => `x=$(${o}\n) ; ${un(D)}\n${c}${f}\n)\necho 'z'`,
   (o, c, f) => `x=$(${o}\n${c}${f}\necho ' )\n${un(D)}\n: '\n)`, (o, c, f) => `x=\`${o}\n${c}${f}\n\``, (o, c, f) => `diff a <(${o}\n${c}${f}\n)`,
-  (o, c, f) => `( ${o}\n${c}${f}\n) ; echo 'z'`];
+  (o, c, f) => `( ${o}\n${c}${f}\n) ; echo 'z'`,
+  // Une substitution ouverte avant l'opérateur (`#` après `;`), une expansion `${…}`, une continuation de ligne.
+  (o, c, f) => `x=$(:;# l'\n) ; ${o}\n${c}${f}\n${un(SUR)}`, (o, c, f) => `x=$(:;# (\n) ; ${o}\n)\n${c}${f}\n${un(SUR)}`,
+  (o, c, f) => `echo "$(date)" ; ${o}\n${c}${f}\n${un(D)}`, (o, c, f) => `${o}\n${c}${f}\necho "\${x}" ; ${un(D)}`,
+  (o, c, f) => `${o} \\\n| tee a\n${c}${f}\n${un(SUR)}`, (o, c, f) => `cat <<'A' \\\n<<'B'\n${c}A\n${un(D)}\nB\n`,
+  (o, c, f) => `${o}\n${c}${f}\necho \\\n${un(D)}`, (o, c, f) => `${o}\n${c}${f}\n${un(SUR)}`];
 function corps() {
   let c = '';
   for (let k = h(4); k > 0; k--) c += un(CORPS) + (h(3) ? '\n' : ' ');
