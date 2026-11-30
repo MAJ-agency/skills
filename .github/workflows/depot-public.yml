@@ -1,0 +1,31 @@
+# La couche 2 du banc du dépôt public (ticket 125 de gouverner-nos-boucles) : la liste privée du secret
+# DEPOT_PUBLIC_MOTS cherchée dans l'arbre de main, au push sur main et à la main. Jamais sur une PR : une PR de
+# fourche n'a pas les secrets, et la couche 1 (`pnpm test`, ci.yml) la garde sans secret. Le script n'écrit que des
+# nombres, des catégories et des chemins ; un chemin qui porte une forme de la liste s'écrit par son rang.
+# Une PR qui touche ce fichier, scripts/depot-public.mjs ou scripts/depot-public-mots.mjs touche du code qui tourne
+# avec le secret : elle passe par la contre-relecture de l'architecte (ticket 125, « Limite »).
+name: Dépôt public
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  liste-privee:
+    # « Run workflow » sur une autre branche ferait tourner du code non relu avec le secret : main seulement.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - name: La liste privée contre l'arbre de main
+        env:
+          DEPOT_PUBLIC_MOTS: ${{ secrets.DEPOT_PUBLIC_MOTS }}
+        run: node scripts/depot-public-mots.mjs

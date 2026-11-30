@@ -18,7 +18,7 @@ Tout se cite par un identifiant complet `<TYPE>_<CTX>_<TRI>-<n>` : `RULE_ALL_LIC
 
 ## Ce qu'est une règle
 
-Une règle dit ce que le logiciel permet, exige, calcule ou refuse. Une fonctionnalité voulue (« Billetterie », « Partenaires ») est une **demande** `REQ`. Une règle de l'organisation cliente sans rapport avec le logiciel (une règle fédérale d'équipement, la composition d'une instance) est un **document** `DOC`, avec son énoncé, sa source et sa raison. Dans le doute, c'est une règle, et la question remonte au produit.
+Une règle dit ce que le logiciel permet, exige, calcule ou refuse. Une fonctionnalité voulue (« Billetterie », « Partenaires ») est une **demande** `REQ`. Une règle de l'organisation cliente sans rapport avec le logiciel (une règle d'un organisme extérieur sur l'équipement, la composition d'une instance) est un **document** `DOC`, avec son énoncé, sa source et sa raison. Dans le doute, c'est une règle, et la question remonte au produit.
 
 ## Une règle est un fichier
 
