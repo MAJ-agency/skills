@@ -4,7 +4,7 @@ Une PR de documentation déclare son périmètre à l'ouverture et le garde jusq
 
 ## Fiche
 
-Phase: suivi — ticket 5 (ordre mal formé, P-6)
+Phase: fini — tickets 1, 2, 3 et 5 fusionnés (#172, #173, #188, #208) ; ticket 4 retiré (P-5) ; preuve réelle au `## Fog`
 Responsable: le responsable du produit
 Architecte: architecte perimetre-fige du 2026-11-27 (2) (session de suite, ouverte par le produit le 2026-11-27, mode « Auto », dépôts `skills`, `anchorpost`, le deuxième projet ; `essai-relecture-8` à ajouter pour le ticket 4) ; précédente : architecte perimetre-fige du 2026-11-27
 Objectif: une règle du régime 8, écrite dans les skills et vérifiée par des bancs et par un essai réel — périmètre déclaré, corrections limitées aux constats du verdict, fait nouveau renvoyé en suite, décision de plafond écrite par l'architecte.
@@ -17,7 +17,7 @@ Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Périmètre figé | `skills`, puis `essai-relecture-8` pour l'essai | [`perimetre-fige.spec.md`](../issues/perimetre-fige/perimetre-fige.spec.md) | sans carte de chantier (A-7) | l'architecte (A-7) | spec validée le 2026-11-27 ; PR #165 fusionnée le 2026-11-27 ; ticket 1 fusionné (#172, 8.6.0) ; tickets 1 et 2 fusionnés (#172 8.6.0, #173 8.8.0) ; fini : tickets 1 à 3 fusionnés (#172, #173, #188) ; ticket 4 retiré (P-5) |
+| 1   | Périmètre figé | `skills`, puis `essai-relecture-8` pour l'essai | [`perimetre-fige.spec.md`](../issues/perimetre-fige/perimetre-fige.spec.md) | sans carte de chantier (A-7) | l'architecte (A-7) | spec validée le 2026-11-27 ; PR #165 fusionnée le 2026-11-27 ; ticket 1 fusionné (#172, 8.6.0) ; tickets 1 et 2 fusionnés (#172 8.6.0, #173 8.8.0) ; fini : tickets 1 à 3 fusionnés (#172, #173, #188) ; ticket 4 retiré (P-5) ; ticket 5 fusionné (#208, 9.2.0, P-6) |
 
 ## Decisions-so-far
 
@@ -56,17 +56,18 @@ Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec
 | ticket 1 (archivée) | 1 | session du ticket perimetre-fige 1 du 2026-11-27 | sonnet | 149 k | 2,12 |
 | ticket 2 (archivée) | 2 | session du ticket perimetre-fige 2 du 2026-11-28 | opus | 405 k | 15,91 |
 | ticket 3 (archivée) | 3 | session du ticket perimetre-fige 3 du 2026-11-28 | opus | 381 k | 16,85 |
+| ticket 5 (archivée) | 5 | session du ticket perimetre-fige 5 du 2026-11-29 | sonnet | 189 k | 2,77 |
 | capitaine `skills` (doublon, archivé) | — | capitaine skills du 2026-11-27 (2) | sonnet | 112 k | 0,47 |
 
 ## Passation
 
-Mise à jour le 2026-11-28 à la fin du programme.
+Mise à jour le 2026-11-29 à la fin du programme.
 
-- **Où en est le chantier.** Fini. Tickets 1 à 3 fusionnés dans `main` : #172 (8.6.0), #173 (8.8.0), #188 (8.10.0, remplace la #175, P-4). Ticket 4 retiré (P-5).
-- **Ce qui attend le produit.** Rien. La PR de documentation #187 (cette carte, A-16 à A-19 dans la spec, le ticket 4 en `wontfix`) porte l'ordre de fusion.
-- **Suivi ouvert.** La preuve en conditions réelles (P-5, `## Fog`) : noter au journal la première PR de documentation d'un projet en régime 8 et si elle converge avant le plafond. À proposer au plugin : un ordre `à-fusionner au sommet <sha>` enrichi d'un paragraphe est refusé comme « sommet a bougé » ; le cas a mené la #175 au plafond (journal du 2026-11-28, 05 h 11).
+- **Où en est le chantier.** Fini. Tickets 1 à 3 fusionnés dans `main` : #172 (8.6.0), #173 (8.8.0), #188 (8.10.0, remplace la #175, P-4). Ticket 4 retiré (P-5). Ticket 5 fusionné : #208 (9.2.0, P-6, A-20).
+- **Ce qui attend le produit.** Rien.
+- **Suivi ouvert.** La preuve en conditions réelles (P-5, `## Fog`) : noter au journal la première PR de documentation d'un projet en régime 8 et si elle converge avant le plafond.
 - **Sessions en vie.** Aucune lancée par ce programme. Le capitaine de `skills` (capitaine skills du 2026-11-28) est celui de « gouverner nos boucles ».
-- **Environnement d'une session de suite.** `MAJ-agency/skills` seul ; la carte vit sur `main` après la fusion de #187.
+- **Environnement d'une session de suite.** `MAJ-agency/skills` seul ; la carte vit sur `main`.
 
 ## Journal
 
@@ -103,6 +104,11 @@ Mise à jour le 2026-11-28 à la fin du programme.
 - 2026-11-28 — P-5 : ticket 4 retiré (`wontfix`, ligne sous `## Comments` du ticket) ; la preuve réelle passe au `## Fog`.
 - 2026-11-28 18 h 55 UTC — PR #188 fusionnée (`a5d6c98`, 8.10.0) ; arbre identique au sommet ordonné `0134c1b`, lu à la source. Session du ticket 3 archivée (aucun réveil ; 16,85 $). Fusion écrite à l'architecte de « gouverner nos boucles ». Programme fini ; #187 sortie du brouillon.
 - 2026-11-29 — P-6 : ticket 5 écrit (`docs/issues/perimetre-fige/issues/5-ordre-mal-forme.issue.md`), à relire par un agent neuf avant son lancement.
+- 2026-11-29 18 h 30 UTC — #205 (ticket 5) fusionnée, arbre identique au sommet ordonné. Session du ticket perimetre-fige 5 du 2026-11-29 lancée depuis `main` (sonnet), 9.2.0 attendue.
+- 2026-11-29 18 h 52 UTC — Alerte d'usage : le compte approche de sa limite hebdomadaire, levée le 2026-12-04 à 18 h UTC ; dite au produit.
+- 2026-11-29 19 h 05 UTC — Le dépôt est public : plus de nom, de dépôt client ni d'identifiant de session dans les textes ; ordre d'entrée convenu avec l'architecte de « gouverner nos boucles » (#208 avant sa #209).
+- 2026-11-29 19 h 46 UTC — PR #208 (ticket 5) fusionnée par le capitaine skills de « socles à jour » (`3fe8a77`, 9.2.0), contrôles verts avant la fusion, après une remise sur `main` ; arbre identique au sommet ordonné `ab77a12`, lu à la source ; l'ordre de la session posé seul sur sa ligne. Session du ticket 5 archivée (2,77 $). Programme fini.
+- 2026-11-29 22 h 50 UTC — Carte remise sur `main` après la réécriture des cartes au libellé (#212, ticket 124 de « gouverner nos boucles »).
 
 ## Source
 
