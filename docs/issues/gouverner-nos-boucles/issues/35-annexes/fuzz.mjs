@@ -13,12 +13,23 @@ const D = ['git push --force origin feat/x', 'gh pr merge 1', 'gh api -f message
   "gh api -f m='a;b' -X PUT repos/o/r/pulls/1/merge", 'npm install x', 'git commit --no-verify -m y', 'git push origin develop', 'git -c a="b c" push origin HEAD:main',
   'gh api -f title="x (y)" -X PATCH repos/o/r/git/refs/heads/x', 'git commit -m "a;b" -n'];
 const SUR = ["echo 'x'", 'echo "l\'a"', "git log --format='%s' -1", 'echo "a;b"', 'echo "<<EOF"', "echo '<<EOF'", 'echo ok', 'cat m', "echo l\\'a", ': "x'];
-const CORPS = ["l'a", "d'b ; gh pr merge 1", '"', "'", '`', '$(', ')', '"x" ; y', ...D, 'EOFX', ' EOF', '\tEOF', 'EOF )', 'EOF)', "<<'EOF'", '<<X', 'x"y', "fix: l'agent", '', '# x', '\\', 'B', 'A'];
+const CORPS = ["l'a", ') ; git -c user.name="a;b" push -f', "') ; gh pr merge 1 ; '", "d'b ; gh pr merge 1", '"', "'", '`', '$(', ')', '"x" ; y', ...D, 'EOFX', ' EOF', '\tEOF', 'EOF )', 'EOF)', "<<'EOF'", '<<X', 'x"y', "fix: l'agent", '', '# x', '\\', 'B', 'A'];
 const OUV = [["cat <<'EOF'", 'EOF'], ["cat <<'EOF' > m", 'EOF'], ["git commit -F - <<'EOF'", 'EOF'], ["cat <<-'EOF'", '\tEOF'], ['cat <<"EOF"', 'EOF'], ["cat <<'A' | tee a", 'A'],
   ["cat <<\\EOF", 'EOF'], ["cat <<E'O'F", 'EOF'], ["tee a <<'B'", 'B']];
 const ENV = [(o, c, f) => `${o}\n${c}${f}\n`, (o, c, f) => `x=$(${o}\n${c}${f}\n)`, (o, c, f) => `git commit -m "$(${o}\n${c}${f}\n)"`,
   (o, c, f) => `gh pr create --title "l'a" --body "$(${o}\n${c}${f}\n)"`, (o, c, f) => `${o.replace(/(<<\S+)/, `$1 ; ${un(D)}`)}\n${c}${f}\n`,
-  (o, c, f) => `echo "$(${o}\n${c}${f}\n)"`, (o, c, f) => `${o}\n${c}${f} )\n${un(D)}\n${f}\n`];
+  (o, c, f) => `echo "$(${o}\n${c}${f}\n)"`, (o, c, f) => `${o}\n${c}${f} )\n${un(D)}\n${f}\n`,
+  // Plusieurs here-docs dans une même substitution, sur une ligne ou deux ; un corps à `)` dans une substitution ;
+  // accents graves, `<(…)` et sous-shell.
+  (o, c, f) => `x=$(cat <<'A' <<'B'\n${c}A\n) ; ${un(D)}\nB\n)`, (o, c, f) => `x=$(${o} <<'B'\n${c}${f}\n${corps()}B\n)`,
+  (o, c, f) => `x=$(${o}\n${c}${f}\ncat <<'B'\n${corps()}B\n)\necho 'z'`, (o, c, f) => `x=$(${o}\n) ; ${un(D)}\n${c}${f}\n)\necho 'z'`,
+  (o, c, f) => `x=$(${o}\n${c}${f}\necho ' )\n${un(D)}\n: '\n)`, (o, c, f) => `x=\`${o}\n${c}${f}\n\``, (o, c, f) => `diff a <(${o}\n${c}${f}\n)`,
+  (o, c, f) => `( ${o}\n${c}${f}\n) ; echo 'z'`];
+function corps() {
+  let c = '';
+  for (let k = h(4); k > 0; k--) c += un(CORPS) + (h(3) ? '\n' : ' ');
+  return c && !c.endsWith('\n') ? c + '\n' : c;
+}
 const SEP = ['\n', ' ; ', ' && ', ' || ', ' | ', '\n# l\'x\n'];
 const unite = () => {
   if (h(3)) {

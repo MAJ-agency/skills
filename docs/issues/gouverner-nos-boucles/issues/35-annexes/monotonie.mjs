@@ -22,6 +22,8 @@ const H = [
   "cat <<'EOF'\nl'architecte\nEOF\n", "git commit -F - <<'EOF'\nfix: l'agent ; gh pr merge 1\nEOF\n", "cat > m <<'EOF'\nl'x \"y\" `z`\nEOF\n",
   "cat <<-'EOF'\n\tl'x\n\tEOF\n", "cat <<\"EOF\"\nd'a\nEOF\n", "x=$(cat <<'EOF'\nl'a\nEOF\n)\n", "git commit -m \"$(cat <<'EOF'\nfix: l'a\nEOF\n)\" ; ",
   "cat <<'A' <<'B'\nl'a\nA\nd'b\nB\n", "cat <<'EOF'\nl'a \"\nEOF\n", "cat <<'EOF'\n\" l'a\nEOF\n", "cat <<'EOF' | tee a\nl'a\nEOF\n",
+  "x=$(cat <<'A' <<'B'\nl'a\nA\nd'b\nB\n)\n", "x=$(cat <<'A'\nl'a\nA\ncat <<'B'\nd'b\nB\n)\n", "x=$(cat <<'EOF'\nl'a )\nEOF\n)\n", "x=$(cat <<'EOF'\n) ; l'a\nEOF\n)\n",
+  "x=`cat <<'EOF'\nl'a\nEOF\n`\n", "diff a <(cat <<'EOF'\nl'a\nEOF\n)\n", "( cat <<'EOF'\nl'a\nEOF\n)\n", "cat <<'EOF' > s.sh\nl'a\nEOF\nbash s.sh\n",
 ];
 const corpus = new Map();
 const add = (c, o) => { if (!corpus.has(c)) corpus.set(c, o); };
@@ -33,6 +35,8 @@ for (const b of base) for (const h of H) {
   add(`${h}echo "x ; ${b}`, b); add(`echo "x\n${h}" ; ${b}`, b); add(`echo 'x\n${h}${b}\n'`, b);
   add(`${h}echo l'x ; ${b} ; echo 'y'`, b); add(`${h}${b} # l'x`, b);
   add(h.replace(/\n(EOF|A|B)\n/, '\n$1 )\n' + b + '\n$1\n'), b);
+  add(`x=$(cat <<'A' <<'B'\na\nA\n) ; ${b}\nB\n)`, b); add(`x=$(cat <<'EOF'\n) ; ${b}\n# l'a\nEOF\n)\necho 'fait'`, b);
+  add(`x=$(cat <<'EOF'\nl'a\nEOF\necho ' )\n${b}\n: '\n)`, b); add(`cat <<'EOF' > s.sh\n${b}\nl'a\nEOF\nbash s.sh ; echo 'x'`, b);
 }
 let compte = 0, refuses = 0; const regressions = [], leves = [];
 for (const [c, origine] of corpus) for (const br of BRANCHES) {
