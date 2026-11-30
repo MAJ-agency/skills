@@ -126,4 +126,6 @@ Chacune seule, le fichier remis après : chacune rouge.
 
 ## Comments
 
+- 2026-11-30 — Architecte (`A-279`). Décisions 3 à 6 confirmées : un reformatage seul sortirait en silence les lignes insérées de leur table, et `socle:routing` est déjà cassé sur `main`. Version mineure confirmée, `Type: task` gardé. La dépendance `prettier` à la racine du plugin attend l'accord du produit : la session ne part pas avant que la ligne `Dépendances:` le dise. La suite entière (`pnpm test`) n'a pas été rejouée après la décision 8 : la session la joue.
+
 - 2026-11-30 — Écrit par un agent rédacteur sur `origin/main` à `19e61af` (plugin 9.3.3), sur la suite annoncée par le ticket 114 (décision 6, « Hors périmètre ») : la pose rejouée, Prettier joué sur l'arbre posé, puis les décisions jouées sur une copie. Les PR ouvertes et les tickets ouverts des programmes `socles-a-jour-versions` et `socles-ci-circleci` relus pour les fichiers chauds. Les décisions 3 à 6 dépassent le reformatage que le ticket 114 annonçait : l'architecte les confirme ou les change avant le départ.
