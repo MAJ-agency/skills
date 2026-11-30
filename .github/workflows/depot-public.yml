@@ -16,6 +16,8 @@ permissions:
   contents: read
 jobs:
   liste-privee:
+    # « Run workflow » sur une autre branche ferait tourner du code non relu avec le secret : main seulement.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

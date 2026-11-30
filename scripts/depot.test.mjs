@@ -225,6 +225,8 @@ test("lecteurs du workflow du dépôt public : entrées piégées", () => {
   assert.deepEqual(sousCle(WORKFLOW_JOUET + "\n  pull_request_target:", "on"), ["push:", "workflow_dispatch:"], "une clé après jobs: n'est pas sous on:");
   assert.deepEqual(sousCle(WORKFLOW_JOUET.replace("  workflow_dispatch:", "  workflow_dispatch:\n  pull_request_target:"), "on"), ["push:", "workflow_dispatch:", "pull_request_target:"]);
   assert.deepEqual(sousCle(WORKFLOW_JOUET, "permissions"), ["contents: read"]);
+  assert.deepEqual(sousCle("concurrency:\r\n  group: g\r\n  cancel-in-progress: false", "concurrency"), ["group: g", "cancel-in-progress: false"], "CRLF, dernière ligne sans fin");
+  assert.deepEqual(sousCle("concurrency:\n  group: g\n    x: y\njobs:\n  group: h", "concurrency"), ["group: g"], "plus indenté ou après la clé suivante : pas pris");
   assert.equal(sousCle("on: push", "on"), null, "variante voisine : on: sur une ligne");
   assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET), [{ dansEnv: true, lanceLeScript: true }], "dernière ligne sans fin");
   assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET.replace(/\n/g, "\r\n") + "\r\n"), [{ dansEnv: true, lanceLeScript: true }], "CRLF");
@@ -243,6 +245,9 @@ test("le workflow du dépôt public : au push sur main et à la main seulement, 
   assert.deepEqual(sousCle(w, "permissions"), ["contents: read"], `${DEPOT_PUBLIC} : permissions: contents: read`);
   assert.equal(lignes(w).filter((l) => /^\s*permissions:/.test(l)).length, 1, `${DEPOT_PUBLIC} : un seul bloc permissions:`);
   assert.ok(aLigne(w, /^\s+cancel-in-progress:\s*false\s*$/), `${DEPOT_PUBLIC} : cancel-in-progress: false`);
+  assert.deepEqual(sousCle(w, "concurrency"), ["group: ${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress: false"], `${DEPOT_PUBLIC} : concurrency sur le nom du workflow et la branche`);
+  assert.deepEqual(sousCle(w, "jobs"), ["liste-privee:"], `${DEPOT_PUBLIC} : un seul job`);
+  assert.ok(aLigne(w, /^ {4}if: github\.ref == 'refs\/heads\/main'\s*$/), `${DEPOT_PUBLIC} : le job ne tourne que sur main, workflow_dispatch compris`);
   assert.ok(aLigne(w, /^\s+timeout-minutes:\s*\d+\s*$/), `${DEPOT_PUBLIC} : timeout-minutes`);
   assert.ok(!/\bcache\s*:/.test(w), `${DEPOT_PUBLIC} : aucun cache:`);
   assert.ok(!aLigne(w, /^\s*(?:-\s+)?(?:run:\s*pnpm\b|uses:\s*pnpm\/)/), `${DEPOT_PUBLIC} : ni pnpm, ni installation`);

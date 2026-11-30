@@ -14,7 +14,7 @@
 // le fichier, la ligne et la règle, jamais la valeur trouvée. Il ne lit pas l'environnement.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -27,6 +27,7 @@ import {
   fichiersSuivis,
   lireSuivi,
   reglesDeLigne,
+  titulairesFautifs,
   trouvaillesCouche1,
   valeurResponsable,
 } from "./depot-public.mjs";
@@ -62,6 +63,12 @@ const EXCEPTIONS = Object.freeze([
     chemins: ["skills/chaine/tickets/references/gabarits/carte.map.md", "skills/chaine/tickets/references/gabarits/programme.md"],
     admise: (v) => v.startsWith("{{") && v.endsWith("}}"),
     raison: "un gabarit : la valeur est un `{{…}}` à remplir",
+  },
+  {
+    regle: REGLES.responsable,
+    chemins: ["CONTEXT.md"],
+    admise: (v) => v === "",
+    raison: "le terme du glossaire, `**Responsable**:` sans valeur : sa définition suit, elle ne nomme personne",
   },
   {
     regle: REGLES.responsable,
@@ -115,6 +122,9 @@ test("ligne Responsable: : seule la valeur « le responsable du produit » est a
   assert.deepEqual(regles("* Responsable: le responsable du produit  "), []);
   assert.deepEqual(regles(`Le Responsable: ${jouet}`), [], "pas en début de ligne");
   assert.deepEqual(regles(`Responsables: ${jouet}`), [], "variante voisine");
+  assert.deepEqual(regles(`**Responsable** : ${jouet}`), [REGLES.responsable], "en gras");
+  assert.deepEqual(regles(`- **Responsable**: ${jouet}`), [REGLES.responsable], "en gras, dans une puce");
+  assert.deepEqual(regles("**Responsable** : le responsable du produit"), []);
   assert.equal(valeurResponsable("Responsable: x\r"), "x");
   const t = trouvaillesCouche1("a.md", `# T\r\nResponsable: ${jouet}\r\nResponsable: le responsable du produit`);
   assert.deepEqual(t.map((x) => [x.ligne, x.regle]), [[2, REGLES.responsable]], "CRLF, dernière ligne sans fin");
@@ -122,7 +132,7 @@ test("ligne Responsable: : seule la valeur « le responsable du produit » est a
 
 test("branche à initiales : refusée ; `claude/<mot>-<mot>-<hachage>` admise", () => {
   assert.deepEqual(regles("git push origin " + "claude-" + "zq-fix/x"), [REGLES.branche]);
-  assert.deepEqual(regles("claude/jolly-mayer-5c9pr2/"), []);
+  assert.deepEqual(regles("claude/brave-otter-4k2xq9/"), []);
   assert.deepEqual(regles("claude-code/"), [], "un seul mot après le tiret");
 });
 
@@ -158,15 +168,35 @@ test("le chemin d'un fichier est lu comme une ligne, et un binaire par son chemi
   assert.deepEqual(trouvaillesCouche1("a.md", null), []);
 });
 
-test("auteur et titulaire : l'organisation", () => {
-  const plugin = JSON.parse(readFileSync(join(RACINE, ".claude-plugin/plugin.json"), "utf8"));
-  const marketplace = JSON.parse(readFileSync(join(RACINE, ".claude-plugin/marketplace.json"), "utf8"));
-  const licence = readFileSync(join(RACINE, "LICENSE"), "utf8");
-  assert.equal(plugin.author?.name, ORGANISATION, ".claude-plugin/plugin.json : author.name");
-  assert.equal(marketplace.owner?.name, ORGANISATION, ".claude-plugin/marketplace.json : owner.name");
-  const copyright = licence.split(/\r?\n/).filter((l) => /^Copyright\b/.test(l));
-  assert.equal(copyright.length, 1, "LICENSE : une ligne Copyright");
-  assert.match(copyright[0], /^Copyright \(c\) \d{4} MAJ-agency$/, "LICENSE : la titulaire");
+test("auteur et titulaire : un jouet refusé, sa variante voisine admise", () => {
+  const admis = { plugin: { author: { name: "Orga" } }, marketplace: { owner: { name: "Orga" } }, licence: "MIT\r\n\r\nCopyright (c) 2026 Orga" };
+  assert.deepEqual(titulairesFautifs(admis, "Orga"), [], "CRLF, dernière ligne sans fin");
+  assert.deepEqual(titulairesFautifs({ ...admis, plugin: { author: { name: "Autre" } } }, "Orga"), [".claude-plugin/plugin.json : author.name"]);
+  assert.deepEqual(titulairesFautifs({ ...admis, marketplace: { owner: { name: "Orga2" } } }, "Orga"), [".claude-plugin/marketplace.json : owner.name"]);
+  assert.deepEqual(titulairesFautifs({ ...admis, licence: "Copyright (c) 2026 Orga et Autre" }, "Orga"), ["LICENSE : Copyright"]);
+  assert.deepEqual(titulairesFautifs({ ...admis, licence: "Copyright (c) 2026 Orga\nCopyright (c) 2026 Autre" }, "Orga"), ["LICENSE : Copyright"]);
+  assert.deepEqual(titulairesFautifs({ ...admis, licence: "Copyright (c) 2026 Orga \n" }, "Orga"), [], "espace finale");
+});
+
+test("auteur et titulaire du dépôt : l'organisation", () => {
+  const lire = (f) => readFileSync(join(RACINE, f), "utf8");
+  const fautes = titulairesFautifs(
+    { plugin: JSON.parse(lire(".claude-plugin/plugin.json")), marketplace: JSON.parse(lire(".claude-plugin/marketplace.json")), licence: lire("LICENSE") },
+    ORGANISATION,
+  );
+  assert.deepEqual(fautes, [], `auteur ou titulaire autre que l'organisation : ${fautes.join(" ; ")}`);
+});
+
+test("les exceptions : la valeur exceptée ailleurs est refusée, une autre valeur sur le chemin excepté aussi", () => {
+  const verdict = "skills/chaine/relecture/references/verdict.md";
+  assert.equal(admise({ regle: REGLES.session, chemin: verdict, valeur: FICTIF }), true);
+  assert.equal(admise({ regle: REGLES.session, chemin: "docs/autre.md", valeur: FICTIF }), false, "la valeur ailleurs");
+  assert.equal(admise({ regle: REGLES.session, chemin: verdict, valeur: "session_0" + "b".repeat(20) }), false, "une autre valeur");
+  assert.equal(admise({ regle: REGLES.adresse, chemin: verdict, valeur: FICTIF }), false, "une autre règle");
+  const gabarit = "skills/chaine/tickets/references/gabarits/programme.md";
+  assert.equal(admise({ regle: REGLES.responsable, chemin: gabarit, valeur: "{{x}}" }), true);
+  assert.equal(admise({ regle: REGLES.responsable, chemin: gabarit, valeur: "Camille" }), false);
+  assert.equal(admise({ regle: REGLES.responsable, chemin: "docs/programmes/x.programme.md", valeur: "{{x}}" }), false);
 });
 
 // --- Les lecteurs de l'arbre, sur un dépôt jouet ----------------------------------------------------------------
@@ -182,11 +212,17 @@ test("l'arbre lu : chaque fichier suivi ; un supprimé sans git rm est sauté ; 
   writeFileSync(join(depot, "d", "b.bin"), Buffer.from([0x41, 0x00, 0x42]));
   writeFileSync(join(depot, "parti.md"), "x");
   writeFileSync(join(depot, "non-suivi.md"), "x");
-  execFileSync("git", ["add", "a.md", "d/b.bin", "parti.md"], { cwd: depot, env });
+  writeFileSync(join(depot, "l1.md"), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
+  symlinkSync("d", join(depot, "lien-dossier"));
+  symlinkSync("absent", join(depot, "lien-mort"));
+  execFileSync("git", ["add", "a.md", "d/b.bin", "l1.md", "lien-dossier", "lien-mort", "parti.md"], { cwd: depot, env });
   rmSync(join(depot, "parti.md"));
-  assert.deepEqual(fichiersSuivis(depot, { env }), ["a.md", "d/b.bin", "parti.md"]);
+  assert.deepEqual(fichiersSuivis(depot, env), ["a.md", "d/b.bin", "l1.md", "lien-dossier", "lien-mort", "parti.md"]);
   assert.deepEqual(lireSuivi(depot, "a.md"), { texte: "texte\n" });
   assert.deepEqual(lireSuivi(depot, "d/b.bin"), { texte: null });
+  assert.deepEqual(lireSuivi(depot, "l1.md"), { texte: "caf\uFFFD\n", latin1: "café\n" }, "latin1 quand l'UTF-8 échoue");
+  assert.deepEqual(lireSuivi(depot, "lien-dossier"), { texte: "d" }, "un lien vers un dossier : sa cible, jamais suivie");
+  assert.deepEqual(lireSuivi(depot, "lien-mort"), { texte: "absent" }, "un lien mort : sa cible");
   assert.equal(lireSuivi(depot, "parti.md"), null);
 });
 
@@ -198,7 +234,7 @@ test("les empreintes de la PR 1 trouvent un nom, seul ou collé, et pas un voisi
 });
 
 // --- L'arbre du dépôt -------------------------------------------------------------------------------------------
-const ARBRE = fichiersSuivis(RACINE, { env: environnementDeBanc() })
+const ARBRE = fichiersSuivis(RACINE, environnementDeBanc())
   .map((chemin) => ({ chemin, contenu: lireSuivi(RACINE, chemin) }))
   .filter((f) => f.contenu !== null);
 
@@ -222,9 +258,14 @@ test("le dépôt public : aucun fichier suivi ne porte un nom de projet connu pa
   assert.deepEqual(fautes, [], `noms de projets (noms-de-projets.mjs) : ${fautes.join(" ; ")}`);
 });
 
-test("chaque exception déclarée a sa raison et ses chemins", () => {
+test("chaque exception déclarée a sa raison, et chacun de ses chemins porte encore sa valeur (pas d'exception morte)", () => {
+  const trouvees = ARBRE.flatMap(({ chemin, contenu }) => trouvaillesCouche1(chemin, contenu.texte));
+  const mortes = [];
   for (const e of EXCEPTIONS) {
     assert.ok(Object.values(REGLES).includes(e.regle), e.regle);
     assert.ok(e.raison.length > 10 && e.chemins.length > 0, e.regle);
+    for (const c of e.chemins)
+      if (!trouvees.some((t) => t.chemin === c && t.regle === e.regle && e.admise(t.valeur))) mortes.push(`${c} (${e.regle})`);
   }
+  assert.deepEqual(mortes, [], `exceptions mortes, à retirer du banc : ${mortes.join(" ; ")}`);
 });

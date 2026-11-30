@@ -8,16 +8,30 @@
 // Ce module ne porte que les règles : aucun mot privé, aucune exception (elles vivent dans le banc de la couche 1),
 // aucune lecture de l'environnement. Aucune RegExp n'est construite à partir de données : les expressions sont des
 // littéraux, et la recherche des formes de la liste est une égalité de tableaux de mots.
+// Limites de la couche 1 : un contexte en chemin en majuscules (`docs/demandes/<CTX>/`) et un contexte admis suivi
+// d'un tiret et d'un sigle (`docs/demandes/nord-<sigle>/`) ne sont pas pris ; seule la couche 2 les garde.
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync, readlinkSync, readSync } from "node:fs";
 import { join } from "node:path";
 
 // --- L'arbre lu -------------------------------------------------------------------------------------------------
 
-/** Les chemins que `git ls-files` liste depuis `racine`, dans son ordre (le rang d'un chemin est son index + 1). */
-/** `env` : l'environnement du `git` lancé, celui du processus par défaut (un banc passe `environnementDeBanc()`). */
-export function fichiersSuivis(racine, { env } = {}) {
-  const sortie = execFileSync("git", ["ls-files", "-z"], { cwd: racine, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+/** `env` sans `DEPOT_PUBLIC_MOTS` : ce que reçoit tout processus lancé par les deux couches. */
+export const sansLaListe = (env) => Object.fromEntries(Object.entries(env).filter(([cle]) => cle !== "DEPOT_PUBLIC_MOTS"));
+
+/**
+ * Les chemins que `git ls-files` liste depuis `racine`, dans son ordre (le rang d'un chemin est son index + 1).
+ * `env` est l'environnement de l'appelant (un banc passe `environnementDeBanc()`) ; `git` le reçoit sans
+ * `DEPOT_PUBLIC_MOTS`, et son erreur standard n'est pas recopiée.
+ */
+export function fichiersSuivis(racine, env) {
+  const sortie = execFileSync("git", ["ls-files", "-z"], {
+    cwd: racine,
+    env: sansLaListe(env),
+    stdio: ["ignore", "pipe", "ignore"],
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
   return sortie.split("\0").filter(Boolean);
 }
 
@@ -35,14 +49,24 @@ function estBinaire(fichier) {
 
 /**
  * Le contenu d'un fichier suivi : `null` s'il manque sur le disque (supprimé sans `git rm`), `{ texte: null }` s'il
- * est binaire (seul son chemin se lit), `{ texte }` sinon. Une erreur de lecture se propage : l'appelant décide de
- * ce qu'il en écrit.
+ * est binaire (seul son chemin se lit), `{ texte }` sinon. Un lien symbolique n'est jamais suivi : son texte est sa
+ * cible, comme `git` la garde. Un texte que l'UTF-8 ne décode pas (U+FFFD) porte aussi sa lecture en `latin1`. Une
+ * erreur de lecture se propage : l'appelant décide de ce qu'il en écrit.
  */
 export function lireSuivi(racine, chemin) {
   const fichier = join(racine, chemin);
-  if (!existsSync(fichier)) return null;
+  let etat;
+  try {
+    etat = lstatSync(fichier);
+  } catch (e) {
+    if (e?.code === "ENOENT") return null;
+    throw e;
+  }
+  if (etat.isSymbolicLink()) return { texte: readlinkSync(fichier, "utf8") };
   if (estBinaire(fichier)) return { texte: null };
-  return { texte: readFileSync(fichier, "utf8") };
+  const texte = readFileSync(fichier, "utf8");
+  if (texte.includes("\uFFFD")) return { texte, latin1: readFileSync(fichier, "latin1") };
+  return { texte };
 }
 
 export const lignesDe = (texte) => String(texte).split(/\r?\n/);
@@ -101,9 +125,12 @@ export function adresseAdmise(adresse) {
   return DOMAINES_RESERVES.includes(domaine) || SUFFIXES_RESERVES.some((s) => domaine.endsWith(s));
 }
 
-/** La valeur d'une ligne `Responsable:` (début de ligne, après espaces, `>`, `*`, `+` ou `-`), `null` sinon. */
+/**
+ * La valeur d'une ligne `Responsable:` (début de ligne, après espaces, `>`, `*`, `+` ou `-` ; un gras
+ * `**Responsable** :` compris), `null` sinon.
+ */
 export function valeurResponsable(ligne) {
-  const m = /^[\s>*+-]*Responsable\s*:([^\n]*)$/.exec(ligne);
+  const m = /^[\s>*+-]*Responsable[\s*]*:([^\n]*)$/.exec(ligne);
   return m ? m[1].trim() : null;
 }
 
@@ -140,6 +167,20 @@ export function trouvaillesCouche1(chemin, texte) {
   return trouvees;
 }
 
+/**
+ * Les auteurs et titulaires qui ne sont pas `organisation` : `author.name` de `plugin.json`, `owner.name` de
+ * `marketplace.json`, la ligne `Copyright` de `LICENSE`. Rend la liste des fautes, vide quand tout est à elle.
+ */
+export function titulairesFautifs({ plugin, marketplace, licence }, organisation) {
+  const fautes = [];
+  if (plugin?.author?.name !== organisation) fautes.push(".claude-plugin/plugin.json : author.name");
+  if (marketplace?.owner?.name !== organisation) fautes.push(".claude-plugin/marketplace.json : owner.name");
+  const copyright = lignesDe(licence).filter((l) => /^Copyright\b/.test(l));
+  const titulaire = copyright.length === 1 ? /^Copyright \(c\) \d{4} (\S+)\s*$/.exec(copyright[0])?.[1] : undefined;
+  if (titulaire !== organisation) fautes.push("LICENSE : Copyright");
+  return fautes;
+}
+
 // --- Couche 2 : la liste privée ---------------------------------------------------------------------------------
 
 export const CATEGORIES = Object.freeze(["personne", "depot", "sigle", "secteur"]);
@@ -173,6 +214,16 @@ export function lireListe(texte) {
   }
   if (entrees.length === 0) return { erreur: "vide" };
   return { entrees };
+}
+
+/**
+ * Vrai quand un chemin contient une forme, même collée à d'autres lettres (`<depot>Config`, `regles<sigle>.md`) :
+ * la forme jointe ou un de ses mots, cherchés dans le chemin normalisé sans séparateurs, par `includes`. Ce n'est
+ * pas une trouvaille, c'est le critère du masquage : masquer trop ne coûte rien.
+ */
+export function cheminPorteForme(chemin, entrees) {
+  const compact = motsDe(chemin).join("");
+  return entrees.some((e) => compact.includes(e.mots.join("")) || e.mots.some((m) => compact.includes(m)));
 }
 
 /** Vrai quand `forme` est une suite de mots consécutifs de `mots`, comparés par égalité de chaînes. */

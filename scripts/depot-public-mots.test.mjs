@@ -6,13 +6,13 @@
 // `DEPOT_PUBLIC_MOTS` à la valeur jouet donnée ou le retire.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
-import { lireListe, motsDe, normaliser } from "./depot-public.mjs";
+import { cheminPorteForme, lireListe, motsDe, normaliser } from "./depot-public.mjs";
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(ICI, "depot-public-mots.mjs");
@@ -112,6 +112,48 @@ test("un chemin qui porte la forme ne s'écrit jamais : son rang dans git ls-fil
     "4 entrées, 4 fichiers lus, 4 trouvailles",
   ]);
   assert.ok(!porte(r.tout, ...FORMES), "la sortie ne porte aucune forme");
+});
+
+test("un chemin où la forme est collée à d'autres lettres ne s'écrit jamais non plus", () => {
+  const { entrees } = lireListe(LISTE);
+  for (const c of ["docs/ZorglubX/b.md", "zzqx2024/a.md", "regleszzqx.md", "CarnetDuPilote.md", "x-pilote-y"]) assert.ok(cheminPorteForme(c, entrees), c);
+  assert.ok(!cheminPorteForme("docs/propre/a.md", entrees));
+  const depot = depotJouet("colle", { "a.md": "propre\n", "docs/ZorglubX/b.md": "un zorglub\n", "regleszzqx.md": "x\n" });
+  rmSync(join(depot, "regleszzqx.md"));
+  mkdirSync(join(depot, "regleszzqx.md"));
+  const r = jouerCouche2(LISTE, [], { cwd: depot });
+  assert.equal(r.statut, 2, r.tout);
+  assert.equal(r.sortie, "fichier n° 2 de git ls-files:1 : entrée n° 1 (personne)\n4 entrées, 2 fichiers lus, 1 trouvailles\n");
+  assert.equal(r.erreur, "depot-public-mots : fichier n° 3 de git ls-files : illisible\n");
+  assert.ok(!porte(r.tout, ...FORMES, "ZorglubX", "regleszzqx"), "ni la forme, ni le chemin");
+});
+
+test("un lien symbolique n'est jamais suivi : sa cible se lit comme son texte, un lien vers un dossier ne fait pas sortir en 2", () => {
+  const depot = depotJouet("liens", { "zorglub-dossier/a.md": "propre\n" });
+  symlinkSync("zorglub-dossier", join(depot, "lien"));
+  symlinkSync("propre", join(depot, "lien-mort"));
+  execFileSync("git", ["add", "lien", "lien-mort"], { cwd: depot, env: environnementDeBanc() });
+  const r = jouerCouche2(LISTE, [], { cwd: depot });
+  assert.equal(r.statut, 1, r.tout);
+  assert.equal(r.erreur, "");
+  assert.deepEqual(r.sortie.trimEnd().split("\n"), [
+    "lien:1 : entrée n° 1 (personne)",
+    "fichier n° 3 de git ls-files (chemin) : entrée n° 1 (personne)",
+    "4 entrées, 3 fichiers lus, 2 trouvailles",
+  ]);
+  assert.ok(!porte(r.tout, ...FORMES));
+});
+
+test("un texte que l'UTF-8 ne décode pas est aussi lu en latin1", () => {
+  // « Éléphantine » en latin1 : É = 0xC9, é = 0xE9, invalides en UTF-8.
+  const latin1 = Buffer.from("une r\xe8gle \xc9l\xe9phantine\nun zorglub\n", "latin1");
+  const depot = depotJouet("latin1", { "a.md": latin1 });
+  const r = jouerCouche2(LISTE, [], { cwd: depot });
+  assert.equal(r.statut, 1, r.tout);
+  assert.equal(r.sortie, "a.md:1 : entrée n° 4 (secteur)\na.md:2 : entrée n° 1 (personne)\n4 entrées, 1 fichiers lus, 2 trouvailles\n", "sans doublon");
+  const fichier = join(tmp, "pr-latin1.txt");
+  writeFileSync(fichier, latin1);
+  assert.equal(jouerCouche2(LISTE, ["--fichier", fichier]).sortie, "le fichier donné:1 : entrée n° 4 (secteur)\nle fichier donné:2 : entrée n° 1 (personne)\n4 entrées, 1 fichier lu, 2 trouvailles\n");
 });
 
 test("une erreur de lecture d'un fichier dont le chemin porte la forme : son rang seul, sortie 2", () => {
