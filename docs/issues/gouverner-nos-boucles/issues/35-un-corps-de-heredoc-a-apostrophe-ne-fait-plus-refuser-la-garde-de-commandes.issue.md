@@ -1,6 +1,6 @@
 # La garde de commandes lit le corps d'un heredoc comme des commandes dès qu'il porte une apostrophe : la seconde lecture de 7.9.x saute le corps sûr d'un here-doc seul, dans une commande que toutes les versions de bash lisent pareil
 
-Status: ready-for-agent
+Status: wontfix
 Type: défaut
 Label: contre-revue
 Modèle: opus — la garde de commandes est un hook de sécurité, et la décision 2 (« un corps est sûr ») est le seul point où une erreur laisserait passer une commande ; le code, les quatre tests et les trois phrases de documentation sont donnés mot pour mot (et en un patch, `35-annexes/correctif.patch`, qui s'applique à `main` à `50c50f2`), et la preuve de monotonie se rejoue par trois scripts d'annexe (`A-278`, `A-282`).
@@ -355,6 +355,8 @@ Pour la session :
 Correctif : la version de correctif suivante de `main` au moment de la PR, avec sa note en tête de `NOTES-DE-VERSION.md`.
 
 ## Comments
+
+- 2026-11-30 — Architecte (`A-283`). **Abandonné.** Troisième tour de relecture neuve : deux contournements de plus, `!(…)` sous `shopt -s extglob` et `$[ … ]`, qui avalent le `<<` dans une lecture brute de bash. Joués par l'architecte sur une copie de `main` à `50c50f2` avec le patch de ce ticket : la garde laisse passer les deux commandes, `main` les refuse ; exécutées par bash 5.2 avec un `git` factice qui écrit ses arguments, les deux lancent `git -c user.name=a;b push --force origin feat/x`. En trois tours, huit contournements ; chaque liste d'exclusion en laisse un autre, parce que le correctif suppose que bash voit un here-doc là où le lecteur le voit. Le refus à tort est gardé. Contournement pour un agent : écrire le message dans un fichier, puis `git commit -F <fichier>`. Le patch et les annexes restent dans l'historique de cette branche ; les huit commandes vont au banc de la garde par un ticket à part, comme refus attendus.
 
 - 2026-11-30 — Architecte (`A-282`). Second tour de relecture neuve « pas prêt » : une substitution ouverte avant l'opérateur, que bash 3.2 et 4.0 à 5.1 prolongent dans le corps (doute du relecteur, rien d'exécuté), et une continuation de ligne entre deux opérateurs. Règle restreinte à une commande entière sans aucune forme dont la lecture varie avec la version de bash (`$(`, `<(`, `>(`, accent grave, `${`, `\` en fin de ligne) et à un seul here-doc. P8 redevient refusé, comme sur `main` : accepté. Troisième tour de relecture neuve demandé.
 
