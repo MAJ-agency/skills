@@ -33,7 +33,7 @@ Le besoin : **toute session qui écrit dans ce dépôt reçoit la consigne, et u
 4. **Le script lit la PR comme `actions/checkout` l'extrait.** Sur `pull_request`, l'extraction est `refs/pull/<n>/merge`, un commit de fusion dont le premier parent est `main` et le second la tête de la PR : les commits de la PR sont `HEAD^1..HEAD^2`, ceux de la branche et eux seuls, merges de `main` dans la branche compris, l'historique de `main` exclu. L'extraction est à `fetch-depth: 0`, faute de quoi `HEAD^2` manque : le script sort alors en 2, jamais en vert muet. Le corps se lit dans le fichier de l'événement (`GITHUB_EVENT_PATH`, `pull_request.body`) et n'est jamais interpolé dans une commande ; le workflow n'a que `contents: read` et aucun secret, et une PR de fourche y passe comme une autre. Hors CI, le même script lit `origin/main..HEAD`, sans corps : une session le joue avant un push.
 5. **La forme refusée est une ligne qui commence par `Claude-Session:`**, casse et blancs de tête ignorés, blancs admis avant le deux-points. Une mention du nom en cours de ligne (« la ligne `Claude-Session:` est omise », dans un ticket ou une note) passe : c'est la ligne d'attribution qui publie l'identifiant, non le mot. `Co-Authored-By:` passe. Un refus nomme le commit (12 caractères) ou « corps de la PR », et le numéro de ligne, jamais la valeur.
 6. **Les lignes déjà dans l'historique restent** (`P-63` (2)) : le contrôle ne lit que les commits de la PR, jamais `main`. Le banc le prouve : le commit de base de son jouet porte la ligne, et le cas vert passe.
-7. **Un banc dans `pnpm test`**, `scripts/attribution.test.mjs`, prouve le script sur un dépôt jouet construit comme l'extraction d'une PR, et garde la section du `CLAUDE.md` et la forme du workflow (« Le code, mot pour mot », 2). Le workflow lui-même ne se joue qu'en CI : la preuve vivante est sur la PR (« Vérification », 4).
+7. **Un banc dans `pnpm test`**, `scripts/attribution.test.mjs`, prouve le script sur un dépôt jouet construit comme l'extraction d'une PR, et garde la section du `CLAUDE.md` et la forme du workflow (« Le code, mot pour mot », 2). Le chemin CI du script (`GITHUB_EVENT_PATH` vers un événement de PR, `HEAD` à deux parents) est éprouvé par `pnpm test` : chaque cas « sur une PR » du test 2 pose `GITHUB_EVENT_PATH` vers l'événement factice que le banc écrit dans son jouet, dont `HEAD` est un commit de fusion. **Le banc vide `GITHUB_EVENT_PATH` dans son environnement de base** (`GITHUB_EVENT_PATH: ""` dans `ENV`) : `environnementDeBanc()` (`socle-monorepo/references/scripts/docs/environnement-de-banc.mjs`, l. 12-18) la garde, et dans le job `bancs` d'une PR elle vise l'événement réel ; sans ce vidage, l'appel « hors CI » du banc lirait l'événement réel et sortirait en 2. Le script lit une valeur vide comme absente. Le workflow lui-même ne se joue qu'en CI : la preuve vivante est sur la PR (« Vérification », 4).
 8. **Le `README.md` le dit**, une phrase à la suite de la ligne 211, qui décrit les deux couches du banc du dépôt public (« Le code, mot pour mot », 5).
 9. **Les commits de la session et le corps de sa PR ne portent pas la ligne** (décision 2, et ticket 125, décision 8) ; le workflow neuf le vérifie sur la PR même qui l'ajoute.
 10. **La version** : le correctif suivant de `main` au moment de la PR, au troisième chiffre (9.3.5 si `main` est encore à 9.3.4 ; les tickets 126 et 127 livrent en même temps : la session lit `main` juste avant de pousser), dans `.claude-plugin/plugin.json` et `NOTES-DE-VERSION.md`. Motif : ticket 125, décision 9, une PR qui ajoute un banc sous `scripts/` n'est plus de documentation seule. La note dit, sous « Ce qui change », que les commits et corps de PR du dépôt `skills` ne portent plus la ligne `Claude-Session:` (`P-69`), que le workflow « Attribution » refuse une PR qui la porte, et qu'aucun gabarit ne change ; sous « Ce qu'un projet fait pour en profiter » : rien, la règle ne vaut que pour ce dépôt.
@@ -140,7 +140,9 @@ import { lignesDAttribution } from "./attribution.mjs";
 const ICI = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(ICI, "attribution.mjs");
 const LIGNE = "Claude" + "-Session: https://claude.ai/code/<session>";
-const ENV = { ...environnementDeBanc(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.org", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.org" };
+// `environnementDeBanc()` garde `GITHUB_EVENT_PATH` : dans le job `bancs` d'une PR, il vise l'événement réel. Le banc
+// le vide, et chaque cas « sur une PR » le pose vers l'événement factice de son jouet.
+const ENV = { ...environnementDeBanc(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.org", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.org", GITHUB_EVENT_PATH: "" };
 
 test("lignesDAttribution : la ligne, sa casse, ses blancs de tête ; pas Co-Authored-By ni une mention en cours de ligne", () => {
   assert.deepEqual(lignesDAttribution(`fix: x\n\nCo-Authored-By: C <n@example.org>\n${LIGNE}`), [4]);
@@ -219,6 +221,8 @@ test("le CLAUDE.md du dépôt porte la consigne, et le workflow joue le script �
 # et aucun corps de PR ne porte une ligne `Claude-Session:`. À part de ci.yml : il se rejoue à l'édition du corps
 # (`edited`) sans relancer les bancs, en quelques secondes. Le corps se lit dans le fichier de l'événement, jamais
 # interpolé dans une commande. Le nom du job (`attribution`) est celui qu'un administrateur rend obligatoire.
+# Une PR qui touche ce fichier ou scripts/attribution.mjs se contrôle avec sa propre version : elle passe par la
+# contre-relecture de l'architecte, qui vérifie ce point (ticket 128, « Limite »).
 name: Attribution
 on:
   pull_request:
@@ -252,7 +256,7 @@ Ce dépôt est public. Ses messages de commit et ses corps de PR ne portent jama
 5. `README.md`, à la suite de la phrase qui finit la ligne 211 (« … le secret : ticket 125 de `gouverner-nos-boucles`). »), dans le même paragraphe :
 
 ```markdown
-Les messages de commit et les corps de PR ne portent jamais la ligne d'attribution `Claude-Session:` (`P-69`, consigne dans `CLAUDE.md`) : `.github/workflows/attribution.yml` refuse une PR qui la porte (`scripts/attribution.mjs`), et l'historique antérieur reste tel quel.
+Les messages de commit et les corps de PR ne portent jamais la ligne d'attribution `Claude-Session:` (`P-69`, consigne dans `CLAUDE.md`) : `.github/workflows/attribution.yml` refuse une PR qui la porte (`scripts/attribution.mjs`), et l'historique antérieur reste tel quel. Une PR qui touche l'un de ces deux fichiers se contrôle avec sa propre version : elle passe par la contre-relecture de l'architecte (ticket 128, « Limite »).
 ```
 
 ## Où
@@ -289,20 +293,25 @@ Chacune seule, le fichier remis après. Toutes jouées en écrivant ce ticket, s
 | le corps n'est plus lu (`corps = "";`) | 1 test (le cas « le corps la porte ») |
 | la plage devient `HEAD^2..HEAD` (le seul commit de fusion) | 1 test (le cas « un commit de la PR la porte ») |
 | `principal` rend toujours 0 | 2 tests (les deux cas rouges) |
+| `GITHUB_EVENT_PATH: ""` retiré de `ENV` du banc, le banc lancé avec une variable `GITHUB_EVENT_PATH` réelle qui vise un événement de PR | 3 tests (l'appel « hors CI » des trois cas du test 2 sort en 2) |
 | la section « Dépôt public » retirée de `CLAUDE.md` | 1 test (le test 4) |
 
 ## Vérification
 
-1. Le banc ciblé : `env -u NODE_PATH node --test scripts/attribution.test.mjs`, vert. Joué en écrivant ce ticket : 6 tests, 6 passés.
+1. Le banc ciblé, deux fois : `env -u NODE_PATH node --test scripts/attribution.test.mjs`, vert ; puis avec une variable `GITHUB_EVENT_PATH` réelle, comme dans le job `bancs` d'une PR : `echo '{"pull_request":{"body":"x"}}' > "$TMPDIR/evenement.json"` puis `GITHUB_EVENT_PATH="$TMPDIR/evenement.json" env -u NODE_PATH node --test scripts/attribution.test.mjs`, vert. Joué en écrivant ce ticket, sur une copie de `main` à `29fb692` : 6 tests, 6 passés, les deux fois ; sans le vidage de la décision 7, 3 échecs la deuxième fois.
 2. Le script sur la copie : un commit sans la ligne au-dessus de `origin/main`, `node scripts/attribution.mjs` sort en 0 (« attribution : 0 trouvaille(s), origin/main..HEAD ») ; un commit de plus qui la porte, sortie 1 (« commit <sha>, ligne 3 : ligne Claude-Session: ») ; lancé par un lien symbolique, même sortie. Avec un événement de PR sur une tête sans commit de fusion, sortie 2 ; avec un événement qui n'est pas une PR, sortie 2. **Joué en écrivant ce ticket, rouge puis vert.** La session ne rejoue pas ce cas sur sa branche : un commit qui porte la ligne entrerait dans l'historique de sa PR.
 3. La suite entière, en tâche de fond, sans `NODE_PATH` : `env -u NODE_PATH timeout 1800 pnpm test`, sortie 0, `# fail 0`, le relevé recopié dans la PR (le compte de `main` au départ, plus les six tests neufs). Joué en écrivant ce ticket : `scripts/attribution.test.mjs` et `scripts/depot-public.test.mjs` ensemble, 21 tests, 21 passés ; `scripts/points-d-entree.test.mjs`, 84 sur 84.
-4. **La preuve vivante, sur la PR** : le job `attribution` est vert sur la PR. Puis la session édite le corps de sa PR pour y ajouter, en dernière ligne, la ligne `Claude-Session: <essai du ticket 128>` (une valeur fictive, aucun identifiant), lit le job `attribution` relancé par `edited` : rouge, « corps de la PR, ligne <n> » ; retire la ligne : vert. Les deux liens de jobs vont dans la PR.
+4. **La preuve vivante, sur la PR** : le job `bancs` est vert (le banc tourne sous la variable `GITHUB_EVENT_PATH` réelle de la PR, décision 7), et le job `attribution` est vert sur la PR. Puis la session édite le corps de sa PR pour y ajouter, en dernière ligne, la ligne `Claude-Session: <essai du ticket 128>` (une valeur fictive, aucun identifiant), lit le job `attribution` relancé par `edited` : rouge, « corps de la PR, ligne <n> » ; retire la ligne : vert. Les deux liens de jobs vont dans la PR.
 5. `node --test scripts/depot-public.test.mjs` à la racine : 0 échec. Les adresses des jouets sont sous `example.org` : une adresse sous un autre domaine y rougit (vu en écrivant ce ticket).
 6. `git log origin/main..HEAD --format=%B | grep -ci "^ *claude-session"` sur la branche vaut 0, et `node scripts/attribution.mjs` y sort en 0.
 
 ## Le geste de l'administrateur
 
 Le job `attribution` ne bloque une fusion que si la protection de `main` l'exige. Après la fusion, un administrateur ajoute le check `attribution` aux contrôles exigés de `main`, à côté de `bancs` (Settings, Branches, la règle de `main`). D'ici là, le job rougit sans bloquer, et seul le capitaine qui lit les checks de la PR le voit. La PR le dit dans son corps, et l'architecte le porte à la passation.
+
+## Limite
+
+Une PR qui modifie `scripts/attribution.mjs` ou `.github/workflows/attribution.yml` se contrôle avec sa propre version : `pull_request` joue le workflow et le script de la PR, qui peut les neutraliser et passer au vert. Sans `CODEOWNERS`, seule la contre-relecture de l'architecte tient ce point, comme pour `depot-public.yml` (ticket 125, « Limite ») : l'en-tête du workflow et le `README.md` le disent, et le verdict de toute PR qui touche ces fichiers le vérifie.
 
 ## Ce qui n'a pas été établi
 
@@ -318,3 +327,5 @@ Le job `attribution` ne bloque une fusion que si la protection de `main` l'exige
 - Un contrôle des commentaires de PR : ils n'entrent pas dans l'historique de `main`.
 
 ## Comments
+
+- 2026-12-02 — Architecte. Relecture neuve « pas prêt » (banc rouge en CI par `GITHUB_EVENT_PATH`, Vérification 4, limite du contrôle sur sa propre version) ; corrigé par le rédacteur, delta lu par l'architecte. Prêt.
