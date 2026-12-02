@@ -1,0 +1,54 @@
+# Check « PR titre » de la chaîne de production sur GitHub Actions (skill socle-chaine-de-production, ADR « CI sur
+# CircleCI ou GitHub Actions ») : montre à l'auteur d'une PR vers develop ou un sujet ce que le capitaine refusera, avec
+# les fonctions du capitaine (scripts/github/pr-titre.mjs). Pendant du job `pr-titre` de .circleci/config.yml.
+# Workflow à part de ci.yml : `edited` y relancerait toute la CI à chaque retouche de la description.
+# Non exigé par la protection de develop : le capitaine reste le juge ; ce check montre son refus plus tôt.
+# Aucun `if:` de job (un job sauté compte comme réussi) : le périmètre est joué en première étape, les étapes suivantes
+# s'arrêtent par un `if:` d'étape. Les brouillons sont vérifiés.
+# Le titre et le corps sont écrits par l'auteur : ils passent par `env:`, jamais dans un `run:` (gate actions-durcie) ;
+# la tête, la base et le sommet sont confirmés par git dans pr-titre.mjs.
+name: PR titre
+on:
+  pull_request:
+    branches: ["develop", "sujet/**"]
+    types: [opened, edited, reopened, ready_for_review, synchronize]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  pr-titre:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Périmètre des changements
+        id: perimetre
+        run: node scripts/ci/perimetre.mjs
+      - name: pnpm 12 (npm global, puis le packageManager)
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.titre == 'true'
+        run: |
+          npm install --global pnpm@12
+          pnpm --version
+      - name: pnpm install
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.titre == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Titre et description, comme le capitaine
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.titre == 'true'
+        env:
+          PR_TITRE: ${{ github.event.pull_request.title }}
+          PR_CORPS: ${{ github.event.pull_request.body }}
+          PR_NUMERO: ${{ github.event.pull_request.number }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          PR_TETE: ${{ github.event.pull_request.head.ref }}
+          PR_SOMMET: ${{ github.event.pull_request.head.sha }}
+          PR_OUVERTE: ${{ github.event.pull_request.created_at }}
+        run: node scripts/github/pr-titre.mjs

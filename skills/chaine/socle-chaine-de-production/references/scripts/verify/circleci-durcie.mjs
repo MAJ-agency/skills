@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // =============================================================================
-// Gate `circleci-durcie` (skill socle-chaine-de-production, ADR « CI sur CircleCI ») : la config CircleCI
+// Gate `circleci-durcie` (skill socle-chaine-de-production, ADR « CI sur CircleCI ou GitHub Actions ») : la config CircleCI
 // est durcie. Règles, sur .circleci/*.yml :
 //   1. toute image (`image:`) est épinglée par son empreinte `@sha256:<64 hex>` ;
 //   2. aucun orbe (`orbs:`) : un orbe exécute du code tiers que rien n'audite ici ;

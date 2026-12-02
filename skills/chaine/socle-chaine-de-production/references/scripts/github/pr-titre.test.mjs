@@ -464,3 +464,43 @@ test('sous CircleCI : aucune valeur de l’API ne devient un argument de git ou 
     await api.fermer();
   }
 });
+
+test('sous Actions : les entrées de l’événement sont confirmées par git — tête égale à GITHUB_HEAD_REF, base de origin, sommet au HEAD — sinon 3', () => {
+  const d = depotJouet();
+  const sommet = d.branche('feat/x', 'origin/develop', { 'apps/x.ts': 'export const x = 1;\n' }, 'feat: x');
+  const chemin = projetCircleci();
+  const entrees = { PR_TITRE: 'feat(demo): x', PR_BASE: 'develop', PR_TETE: 'feat/x', PR_SOMMET: sommet, PR_CORPS: REVUE, GITHUB_HEAD_REF: 'feat/x' };
+  const ok = check(d, entrees, { ci: true, script: chemin });
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, CONFORME);
+  const refus = check(d, { ...entrees, PR_CORPS: '' }, { ci: true, script: chemin });
+  assert.equal(refus.status, 1, refus.stdout + refus.stderr);
+  for (const [cas, motif] of [
+    [{ GITHUB_HEAD_REF: 'feat/autre' }, /GITHUB_HEAD_REF/],
+    [{ GITHUB_HEAD_REF: '' }, /GITHUB_HEAD_REF/],
+    [{ PR_BASE: 'sujet/inconnu' }, /n'est pas une branche de origin/],
+    [{ PR_SOMMET: d.git('rev-parse', 'origin/develop') }, /pas au sommet de la PR/],
+  ]) {
+    const r = check(d, { ...entrees, ...cas }, { ci: true, script: chemin });
+    assert.equal(r.status, 3, `${JSON.stringify(cas)} : ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, motif);
+    assert.doesNotMatch(r.stdout, CONFORME);
+  }
+});
+
+// Le workflow `pr-titre.yml` de GitHub Actions (posé, ou le gabarit du plugin), pendant du job de CircleCI : aucun `if:` de
+// job, le périmètre en première étape, le check arrêté par un `if:` d'étape sur `titre`, les valeurs de l'événement par
+// `env:` seulement. Aucun saut : le workflow se lit dans le projet comme dans le plugin.
+const WORKFLOW = [new URL('../../.github/workflows/pr-titre.yml', import.meta.url), new URL('../../ci/pr-titre.yml', import.meta.url)].find(existsSync);
+test('le workflow pr-titre d’Actions : un job pr-titre, sans if: de job, périmètre d’abord, entrées par env:', () => {
+  assert.ok(WORKFLOW, 'workflow pr-titre.yml introuvable');
+  const yml = readFileSync(WORKFLOW, 'utf8');
+  assert.deepEqual([...yml.slice(yml.indexOf('\njobs:')).matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1]), ['pr-titre']);
+  assert.doesNotMatch(yml, /^ {4}if:/m, 'aucun if: de job');
+  assert.match(yml, /id: perimetre\n\s+run: node scripts\/ci\/perimetre\.mjs/);
+  const etape = yml.slice(yml.indexOf('Titre et description, comme le capitaine'));
+  assert.match(etape, /if: steps\.perimetre\.outputs\.pret == 'true' && steps\.perimetre\.outputs\.titre == 'true'/);
+  for (const v of ['PR_TITRE', 'PR_CORPS', 'PR_NUMERO', 'PR_BASE', 'PR_TETE', 'PR_SOMMET', 'PR_OUVERTE']) assert.match(etape, new RegExp(`${v}: \\$\\{\\{ github\\.event\\.pull_request\\.`));
+  assert.match(etape, /run: node scripts\/github\/pr-titre\.mjs\n/);
+  assert.match(yml, /types: \[opened, edited, reopened, ready_for_review, synchronize\]/);
+});

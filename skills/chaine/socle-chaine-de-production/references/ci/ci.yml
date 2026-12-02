@@ -1,0 +1,148 @@
+# CI de la chaîne de production sur GitHub Actions (skill socle-chaine-de-production, ADR « CI sur CircleCI ou GitHub
+# Actions »). Posée avec .circleci/config.yml : une seule des deux est active, choisie sur les plateformes, sans changer
+# le dépôt (docs/agents/chaine-admin.md, case « CI »).
+#
+# CE QU'IL FAUT SAVOIR D'ACTIONS
+#   - Les jobs portent les noms des jobs de CircleCI, sans le préfixe `ci/circleci: ` : `qualite`, `commits`, `test-db`,
+#     exigés sur develop et sur main. Aucun `name:` ne les renomme. Le titre de PR a son workflow, pr-titre.yml.
+#   - Un job sauté par un `if:` de job compte comme réussi : aucun job n'a de `if:`. Chaque job joue
+#     scripts/ci/perimetre.mjs en première étape, qui écrit /tmp/espace/ci/perimetre.json et ses sorties (`pret`,
+#     `code`, `doc`, `titre`) ; les étapes suivantes s'arrêtent par des `if:` d'étape quand il n'y a rien à vérifier.
+#     Le périmètre est rouge quand rien ne serait vérifié (événement illisible, base inconnue du clone).
+#   - Les brouillons sont vérifiés : la sortie du brouillon (`ready_for_review`) relance un run sur le même sommet.
+#   - Le clone est la tête de la PR, jamais la fusion d'essai (`ref: head.sha`), avec tout l'historique
+#     (`fetch-depth: 0`) : les branches de base sont sous refs/remotes/origin/. Aucun job ne fait de `git fetch` :
+#     les identifiants ne sont pas gardés dans le clone (`persist-credentials: false`).
+#
+# DURCISSEMENT (`pnpm check:actions` : gate actions-durcie)
+#   - Aucune expression `${{ … }}` dans un `run:` : une valeur de l'événement passe par `env:`.
+#   - Permissions déclarées, en lecture seule ; actions épinglées par empreinte de 40 caractères, version en clair après.
+#   - Ni cache, ni action tierce pour pnpm : pnpm s'installe par npm, comme sous CircleCI.
+#
+# MARQUEURS `# socle-tests:<lieu>` : le skill socle-tests insère ses morceaux juste avant chacun. Ne pas les retirer.
+name: CI
+on:
+  pull_request:
+    branches: ["develop", "main", "sujet/**"]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: ["develop", "main"]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  # Miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes qui lisent la
+  # documentation (CHECK_DOC_SEULE=1). Puis, sur une PR vers develop, l'ordre des migrations.
+  qualite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Périmètre des changements
+        id: perimetre
+        run: node scripts/ci/perimetre.mjs
+      - name: pnpm 12 (npm global, puis le packageManager)
+        if: steps.perimetre.outputs.pret == 'true'
+        run: |
+          npm install --global pnpm@12
+          pnpm --version
+      - name: pnpm install
+        if: steps.perimetre.outputs.pret == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: pnpm check
+        if: steps.perimetre.outputs.pret == 'true'
+        run: |
+          CHECK_DOC_SEULE=$([ "$(jq -r .doc /tmp/espace/ci/perimetre.json)" = true ] && echo 1 || echo 0)
+          export CHECK_DOC_SEULE
+          pnpm check
+      # socle-tests:qualite-apres
+      # Même calcul que le capitaine (scripts/chaine/passer.sh) : l'auteur voit le refus avant lui.
+      - name: Ordre des migrations (PR vers develop)
+        if: steps.perimetre.outputs.pret == 'true'
+        run: |
+          f=/tmp/espace/ci/perimetre.json
+          [ "$(jq -r .evenement "$f")" = pr ] && [ "$(jq -r .base "$f")" = develop ] ||
+            { echo "Hors PR vers develop : contrôle sauté"; exit 0; }
+          pnpm check:migrations-ordre
+
+  # Jumeau CI du hook commit-msg : PR → les commits hors develop ; push → ceux du premier parent. Avec `pnpm install`
+  # puis `pnpm exec` : commitlint cherche `@commitlint/config-conventional` dans le node_modules du dépôt.
+  commits:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Périmètre des changements
+        id: perimetre
+        run: node scripts/ci/perimetre.mjs
+      - name: pnpm 12 (npm global, puis le packageManager)
+        if: steps.perimetre.outputs.pret == 'true'
+        run: |
+          npm install --global pnpm@12
+          pnpm --version
+      - name: pnpm install
+        if: steps.perimetre.outputs.pret == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: commitlint
+        if: steps.perimetre.outputs.pret == 'true'
+        run: |
+          f=/tmp/espace/ci/perimetre.json
+          DE=$(jq -r .de "$f"); A=$(jq -r .a "$f"); HORS=$(jq -r .hors "$f")
+          [ -n "$DE" ] || { echo "Premier commit de la branche : rien à relire"; exit 0; }
+          pnpm exec node scripts/chaine/commits-a-relire.mjs --de "$DE" --a "$A" ${HORS:+--hors "$HORS"}
+
+  # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
+  test-db:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        env:
+          POSTGRES_USER: {{PROJET_SNAKE}}
+          POSTGRES_PASSWORD: {{PROJET_SNAKE}}
+          POSTGRES_DB: {{PROJET_SNAKE}}_test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Périmètre des changements
+        id: perimetre
+        run: node scripts/ci/perimetre.mjs
+      - name: pnpm 12 (npm global, puis le packageManager)
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.code == 'true'
+        run: |
+          npm install --global pnpm@12
+          pnpm --version
+      - name: pnpm install
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.code == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Suites Postgres de l'API (test:db)
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.code == 'true'
+        env:
+          DATABASE_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
+          DATABASE_MIGRATOR_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
+        run: pnpm --filter @{{SCOPE}}/{{PROJET}}-api test:db
+      # socle-tests:test-db-apres
+
+  # socle-tests:jobs

@@ -1,5 +1,7 @@
-# CI de la chaîne de production sur CircleCI (skill socle-chaine-de-production, ADR « CI sur CircleCI »).
+# CI de la chaîne de production sur CircleCI (skill socle-chaine-de-production, ADR « CI sur CircleCI ou GitHub Actions »).
 # Mode d'emploi de l'admin : docs/agents/chaine-admin.md.
+# Posée avec les workflows GitHub Actions du socle : une seule des deux CI est active, choisie sur les plateformes ; un
+# job ajouté ici s'ajoute aussi à ces workflows, sous le même nom.
 #
 # CE QU'IL FAUT SAVOIR DE CIRCLECI
 #   - L'organisation CircleCI est de type OAuth : chaque push de chaque branche crée un pipeline
