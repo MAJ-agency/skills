@@ -2,14 +2,15 @@
 // =============================================================================
 // Gate `actions-durcie` (skill socle-chaine-de-production, ADR « CI sur CircleCI ou GitHub Actions ») : les workflows
 // GitHub Actions posés par le socle sont durcis. Règles, sur .github/workflows/*.yml :
-//   1. aucune expression `${{ … }}` dans un `run:`, en ligne ou en bloc : une valeur de l'événement passe par `env:`
+//   1. aucune expression `${{ … }}` dans un `run:`, en ligne, en bloc ou sur ses lignes de suite : une valeur de l'événement passe par `env:`
 //      (injection dans une commande) ; les expressions de `if:`, `with:`, `env:` et `concurrency:` restent permises ;
 //   2. des permissions déclarées au niveau du workflow (`permissions:` en colonne 0), et aucune en écriture
 //      (`: write`, `write-all`) ;
 //   3. toute action (`uses:`) épinglée par une empreinte de 40 caractères hexadécimaux ; une action locale (`./…`)
 //      est permise ;
 //   4. tout `actions/checkout` avec `persist-credentials: false` : le jeton n'est pas gardé dans le clone ;
-//   5. aucun déclencheur `pull_request_target` : il donne à une PR de fourche le jeton et les secrets de la base.
+//   5. aucun déclencheur `pull_request_target` : il donne à une PR de fourche le jeton et les secrets de la base ;
+//   6. aucune étape en style flux (`- { run: … }`), que la lecture ligne à ligne des règles 1, 3 et 4 ne verrait pas.
 // Lecture ligne à ligne, sans bibliothèque YAML (zizmor ne revient pas : aucune dépendance nouvelle).
 //
 // Usage : node scripts/verify/actions-durcie.mjs [fichier…]  (défaut : .github/workflows/*.yml)
@@ -43,6 +44,8 @@ export function ecarts(texte) {
     if (/^\s*(?:permissions:\s*['"]?write-all|[a-z-]+:\s*['"]?write)['"]?\s*$/.test(code) || /^\s*permissions:\s*\{[^}]*:\s*write\b/.test(code))
       sortie.push(`ligne ${n} : permission en écriture (lecture seule attendue)`);
     if (/\bpull_request_target\b/.test(code)) sortie.push(`ligne ${n} : déclencheur pull_request_target interdit`);
+    // Une étape en style flux (`- { run: …, uses: … }`) échappe à la lecture ligne à ligne des règles 1, 3 et 4 : refusée.
+    if (/^\s*-\s*\{.*\b(?:run|uses)\s*:/.test(code)) sortie.push(`ligne ${n} : étape en style flux { … } (l'écrire en bloc)`);
     const uses = code.match(/^\s*(?:-\s*)?uses:\s*['"]?([^\s'"]+)/);
     if (uses && !uses[1].startsWith('./') && !EMPREINTE.test(uses[1]))
       sortie.push(`ligne ${n} : action non épinglée par empreinte de 40 caractères (${uses[1]})`);
@@ -55,10 +58,10 @@ export function ecarts(texte) {
     if (!m) continue;
     // Le retrait de la clé `run` (après le tiret d'une étape) : le bloc est fait des lignes plus indentées qu'elle.
     const base = m[1].length;
+    // Bloc (`|`, `>`) ou scalaire simple ou entre guillemets sur plusieurs lignes : les lignes de suite sont plus indentées.
     const bloc = [m[2]];
     let j = i + 1;
-    if (/^[|>][-+]?\s*(#.*)?$/.test(m[2].trim()))
-      while (j < lignes.length && (lignes[j].trim() === '' || retrait(lignes[j]) > base)) bloc.push(lignes[j++]);
+    while (j < lignes.length && (lignes[j].trim() === '' || retrait(lignes[j]) > base)) bloc.push(lignes[j++]);
     if (bloc.some((l) => EXPRESSION.test(l))) sortie.push(`ligne ${i + 1} : expression \${{ … }} dans un run: (passer par env:)`);
   }
 

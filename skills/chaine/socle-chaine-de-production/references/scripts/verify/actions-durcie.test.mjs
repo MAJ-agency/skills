@@ -68,3 +68,19 @@ test('fins de ligne CRLF lues comme LF', () => {
   assert.equal(ecarts(`${tete}${checkout}      - run: |\n          echo \${{ github.head_ref }}\n`.replace(/\n/g, '\r\n')).length, 1);
   assert.deepEqual(ecarts(`${tete}${checkout}      - run: echo ok\n`.replace(/\n/g, '\r\n')), []);
 });
+
+test('expression sur une ligne de suite d’un scalaire simple ou entre guillemets refusée ; étape en style flux refusée', () => {
+  assert.equal(ecarts(`${tete}${checkout}      - run: echo un\n          \${{ github.head_ref }}\n`).length, 1);
+  assert.equal(ecarts(`${tete}${checkout}      - run: "echo un\n          \${{ github.head_ref }}"\n`).length, 1);
+  assert.equal(ecarts(`${tete}${checkout}      - { run: "echo ok" }\n`).length, 1);
+  assert.equal(ecarts(`${tete}${checkout}      - { name: x, uses: actions/setup-node@v4 }\n`).length, 1, 'le style flux refusé, l’action comprise');
+  // La variante voisine : une clé de l'étape suivante au même retrait que run ne fait pas partie de son scalaire.
+  assert.deepEqual(ecarts(`${tete}${checkout}      - run: echo un\n        env:\n          T: \${{ github.head_ref }}\n`), []);
+});
+
+test('dernière ligne sans fin de ligne lue ; permissions déclarées au seul niveau d’un job refusées', () => {
+  assert.equal(ecarts(`${tete}${checkout}      - run: echo \${{ github.head_ref }}`).length, 1);
+  assert.deepEqual(ecarts(`${tete}${checkout}      - run: echo ok`), []);
+  const job = `name: x\non: [pull_request]\njobs:\n  j:\n    permissions:\n      contents: read\n    runs-on: ubuntu-24.04\n    steps:\n${checkout}`;
+  assert.deepEqual(ecarts(job), ['ligne 1 : permissions non déclarées au niveau du workflow (`permissions:` attendu)']);
+});
