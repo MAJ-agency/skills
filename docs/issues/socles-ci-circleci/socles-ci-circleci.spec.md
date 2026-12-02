@@ -70,6 +70,9 @@ Relevé du 2026-11-29 (lecture seule) sur `develop` du troisième projet (`f26b4
 - A-46 — (2026-12-02) `socle-tests` insère ses fragments dans les deux fichiers, aux mêmes marqueurs (ticket 6). Raison : un projet passé sur Actions ne perd ni la couverture du diff ni les preuves.
 - A-47 — (2026-12-02) Mutation sous Actions : même cadence que sous CircleCI, mesure précédente relue par l'artefact du run précédent (ticket 6). Raison : possible sans jeton nouveau sous Actions.
 
+- A-48 à A-51 — (2026-12-02, seconde relecture) Sous Actions : checkout de la tête de la PR, `fetch-depth: 0`, `persist-credentials: false`, aucun `git fetch` ; périmètre tiré de l'événement, sans API ni jeton, écrit au chemin lu par les jobs et dans `$GITHUB_OUTPUT`, arrêts par `if:` d'étape ; empreintes reprises de la CI de `skills`, pas leurs entrées ; la garde refuse toute expression dans un `run:`. Détail dans le ticket 5. Raison : un dépôt privé sans identifiants persistés ne fetche pas, et la CI construit la tête, jamais la fusion d'essai (`socle-tests/SKILL.md` l. 17).
+- A-52 — (2026-12-02, seconde relecture) `socle-tests` sous Actions : insertion par `insererSocleTestsActions`, `mutation.yml` posé avec `apps/api/` seulement, permissions `contents: read, actions: read`. Détail dans le ticket 6.
+
 ## Hors périmètre
 
 - La CI du dépôt `skills` (fait 6).
