@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.3.6 — 2026-12-02
+## 9.3.7 — 2026-12-02
 
 ### Ce qui change
 
@@ -15,6 +15,18 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.3.6 — 2026-12-02
+
+Patch : la ligne `Claude-Session:` est omise des commits et des corps de PR du dépôt (ticket 128 de « gouverner nos boucles », `P-69`).
+
+### Ce qui change
+
+- Les commits et les corps de PR du dépôt `skills` ne portent plus la ligne `Claude-Session:` : la consigne est dans le `CLAUDE.md` du dépôt. Le workflow « Attribution » (`.github/workflows/attribution.yml`, `scripts/attribution.mjs`) refuse une PR dont un commit ou le corps porte la ligne. Aucun gabarit ne change.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : la règle ne vaut que pour ce dépôt.
 
 ## 9.3.5 — 2026-12-02
 
