@@ -345,6 +345,9 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | session du ticket 124 du 2026-11-29 | ticket (Opus, archivée) | 124 | 20,60 | 482 k |
 | session du ticket 125 du 2026-11-29 | ticket (Opus, archivée) | 125 | 8,32 | 284 k |
 | capitaine skills du 2026-11-30 | capitaine (Sonnet, archivé) | — (doublon, sans outil GitHub MCP) | 0,31 | 97 k |
+| session du ticket 127 du 2026-12-02 | ticket (Sonnet, en vie) | 127, PR #218 | 0,44 au relevé de 11 h 06 | 113 k |
+| session du ticket 126 du 2026-12-02 | ticket (Opus, en vie) | 126 | à relever | — |
+| session du ticket 128 du 2026-12-02 | ticket (Sonnet, en vie) | 128 | à relever | — |
 
 La ligne de l'architecte est un relevé du 2026-11-13 à 11 h 45 UTC, session en cours (elle était à 9,20 $ et 289 647 tokens à 8 h 52) ; la cellule de coût ne porte qu'un montant, pour rester lisible par `couts.mjs`.
 
@@ -1691,3 +1694,4 @@ La session de suite fait, dans cet ordre :
 - 2026-12-02 10 h 47 UTC — **P-69** (produit, « ok » à « Omet-on la ligne `Claude-Session:` dans toutes les PR du dépôt ? ») : la ligne est omise de tous les commits et corps de PR du dépôt. Raison : elle publie un identifiant de session dans l'historique de `main`, que la règle du dépôt public (`A-275`) interdit dans l'arbre ; le titre de la PR, le ticket et la carte suffisent à retrouver qui a fait quoi. Les lignes déjà dans l'historique restent (`P-63` (2)). Un ticket porte la consigne dans les prompts de lancement et un contrôle des messages de commit.
 - 2026-12-02 10 h 55 UTC — Dix branches anciennes supprimées par le produit, depuis son poste (avant le 23 novembre, ou dont le contenu est entré sur `main`), lu par `git ls-remote` : restent `main`, les branches des PR ouvertes, deux branches de sessions en cours, deux branches de « socles à jour » et celle de la #203 fermée, à trancher par leurs programmes.
 - 2026-12-02 11 h 00 UTC — Les trois branches restantes d'autres programmes lues à la source : `fusionner-pipeline-circleci-verifie` (#203, fermée par l'architecte de « socles à jour », décision A-37 de sa carte : défaut déjà tenu sur `main` depuis #198), `docs/socles-a-jour-suivi-3` (#206, fermée par son auteur, remplacée par la PR suivante) et `docs/socles-a-jour-suivi-2` (sans PR, antérieure à la carte de `main`). Aucun architecte de « socles à jour » visible sur ce compte ; suppression proposée au produit.
+- 2026-12-02 11 h 06 UTC — Ticket 127 livré : PR #218 (9.3.5, trois fichiers), contre-relue par un relecteur neuf, conforme au sommet `fa8096a`, verdict écrit sur la PR au nom du relecteur. Sessions des tickets 126 et 128 lancées (Opus et Sonnet, depuis `main`, 9.3.4 suivie) ; le ticket 128, écrit et relu (« pas prêt », corrigé), arrive sur `main` par la PR de sa session.
