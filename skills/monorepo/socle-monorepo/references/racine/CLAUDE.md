@@ -8,6 +8,7 @@
 
 ## Les règles vivent ici — carte d'orientation
 
+<!-- prettier-ignore-start -->
 | Document                                                       | Fait autorité sur                                                                           |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | [`README.md`](README.md)                                       | démarrage, outils, comment se repérer dans le dépôt (pour un humain)                        |
@@ -19,8 +20,8 @@
 | [`docs/methode/pare-feu-ci.md`](docs/methode/pare-feu-ci.md)   | les invariants vérifiés par la machine                                                      |
 | [`GLOSSARY.md`](GLOSSARY.md)                                   | le langage ubiquitaire (glossaire, et rien d'autre)                                         |
 | [`.claude/rules/`](.claude/rules/)                             | fiches transverses chargées par chemin — `tests.md` pour tout test ou configuration de test, `dependances.md` pour tout `package.json` |
-
 <!-- socle:routing -->
+<!-- prettier-ignore-end -->
 
 <!-- socle:avant-code -->
 

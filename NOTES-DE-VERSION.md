@@ -2,6 +2,24 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.4.0 — 2026-12-02
+
+Mineure : le socle posé en « chaîne seule » passe `format:check`, et les lignes que les skills insèrent restent dans leur table (ticket 126 de « gouverner nos boucles »).
+
+### Ce qui change
+
+- **Les gabarits posés sont au format Prettier.** Les vingt gabarits que la pose « chaîne seule » laissait rouges à `prettier --check .` (dix-neuf, plus `anchorpost/manifest.json` avec Anchorpost) sont reformatés avec la configuration `.prettierrc` du socle : `socle-monorepo` (racine, méthode, tickets), `socle-chaine-de-production` (méthode, administration, ADR de la CI), `tickets` (quatre gabarits) et `anchorpost` (manifeste).
+- **Les cinq zones qui ferment une table** (`socle:tests`, `socle:prerequis`, `socle:commandes`, `socle:regles`, `socle:routing`) : le marqueur est collé à la dernière ligne de la table, et la table et son marqueur sont placés entre `<!-- prettier-ignore-start -->` et `<!-- prettier-ignore-end -->`. Prettier ne sépare plus les lignes insérées de leur table et ne réaligne plus ses colonnes. La table de routage du `CLAUDE.md` posé était déjà coupée : une ligne vide la séparait de son marqueur, et les lignes de routage du socle de la chaîne, d'Anchorpost et des services s'affichaient hors de la table. La table des contextes de `docs/methode/nomenclature.md`, dont la largeur dépend du titre du projet, porte `<!-- prettier-ignore -->`.
+- **Le gabarit de règle** (`docs/agents/gabarits/regle.md`, skill `tickets`) est inscrit au `.prettierignore` posé. Son en-tête YAML porte des repères `{{…}}`, que Prettier lit comme des objets et éclate.
+- **Le tranchage des branches** (`socle-monorepo`, étape 1) : un marqueur retiré emporte la ligne vide qui le suit seulement si une ligne vide le précède. Deux lignes vides ne restent plus à la place d'un marqueur, et deux paragraphes ne se collent pas.
+- **Les fragments d'arborescence** (`readme-ou-vit-quoi.md` du socle de la chaîne, d'Anchorpost et des quatre services) portent leur propre bloc de code et finissent par une ligne vide : ils se posent sous le bloc de l'arbre du `README.md`. Le fragment d'Anchorpost est désormais posé, comme `anchorpost/SKILL.md` le dit.
+- **Le garde du plugin** `scripts/socle-pose-passe-son-gate.test.mjs` joue `format:check` sur le socle posé, avec et sans Anchorpost ; trois tests neufs vérifient qu'une ligne insérée à chacune des cinq zones reste dans sa table, le tranchage, et qu'aucun fichier posé ne porte un repère `{{…}}` éclaté par Prettier. `prettier` entre dans les dépendances de développement du plugin.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet neuf : rien, les gabarits posés sont au format.
+- Un projet déjà posé peut faire à la main, dans ses fichiers : placer chacune des cinq tables à zone d'insertion et son marqueur entre `<!-- prettier-ignore-start -->` et `<!-- prettier-ignore-end -->`, le marqueur collé à la dernière ligne ; placer `<!-- prettier-ignore -->` au-dessus de la table des contextes de `docs/methode/nomenclature.md` ; retirer la ligne vide au-dessus de `<!-- socle:routing -->` de son `CLAUDE.md`, pour que les lignes de routage entrent dans la table ; ajouter `docs/agents/gabarits/regle.md` à son `.prettierignore`.
+
 ## 9.3.6 — 2026-12-02
 
 Patch : la ligne `Claude-Session:` est omise des commits et des corps de PR du dépôt (ticket 128 de « gouverner nos boucles », `P-69`).

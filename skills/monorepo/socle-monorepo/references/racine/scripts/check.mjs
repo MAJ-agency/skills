@@ -64,9 +64,7 @@ function documentationSteps() {
 }
 const docOnly = process.env.CHECK_DOC_SEULE === "1";
 const docSteps = docOnly ? documentationSteps() : null;
-const selected = docSteps
-  ? steps.filter(([name]) => docSteps.has(name))
-  : steps;
+const selected = docSteps ? steps.filter(([name]) => docSteps.has(name)) : steps;
 if (docOnly)
   console.log(
     docSteps

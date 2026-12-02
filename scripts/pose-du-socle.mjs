@@ -3,7 +3,7 @@
 // gabarit sans la clé `relecture`). Lu par `references-posees.test.mjs` (ticket 90) ; une table, pour que la pose de la
 // racine (`socle-monorepo`, TABLE-RACINE.md) puisse s'y ajouter sans réécrire le garde.
 // `poserLaChaineSeule` pose cette racine et le socle de la chaîne en « chaîne seule », sans service : le garde
-// `socle-pose-passe-son-gate.test.mjs` (ticket 114) y joue `lint` et `check:contexte`.
+// `socle-pose-passe-son-gate.test.mjs` (ticket 114) y joue `lint`, `format:check` (ticket 126) et `check:contexte`.
 // `jouerEnGroupe` joue un banc dans son propre groupe de processus et le tue en entier au délai (A-259).
 import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -197,6 +197,35 @@ export function jouerEnGroupe(args, { cwd, env, borne }) {
 // (`poser-chaine-seule.mjs`, A-261) sans en changer les gestes. Elle recopie les SKILL.md à la main : rien ne la tient
 // alignée sur eux ; un geste qu'ils écrivent en prose et qu'elle ne suit pas lui échappe.
 // Ne commite rien et n'installe rien : `git init`, les dépendances et `git add -A` sont joués par l'appelant.
+// Branches des gabarits (`socle-monorepo`, étape 1) : garder A (mono-tenant, sans rôles), retirer B avec ses marqueurs,
+// retirer les marqueurs de A. Un marqueur retiré emporte la ligne vide qui le suit seulement si une ligne vide le précède :
+// sinon deux lignes vides resteraient (Prettier les refuse), ou deux paragraphes se colleraient (ticket 126, décision 5).
+// Le lookbehind ne consomme rien : deux marqueurs voisins se lisent chacun sur le texte d'origine.
+export function trancher(texte) {
+  return texte
+    .replace(/(?<=\n\n)^<!-- ══ (TENANT|ROLES)-B ══ -->\n[\s\S]*?^<!-- ══ \/\1-B ══ -->\n\n/gm, '')
+    .replace(/^<!-- ══ (TENANT|ROLES)-B ══ -->\n[\s\S]*?^<!-- ══ \/\1-B ══ -->\n/gm, '')
+    .replace(/(?<=\n\n)^<!-- ══ \/?(TENANT|ROLES)-A ══ -->\n\n/gm, '')
+    .replace(/^<!-- ══ \/?(TENANT|ROLES)-A ══ -->\n/gm, '');
+}
+
+// Le geste d'insertion des skills (`socle-monorepo`, étape 1 ; `socle-chaine-de-production`, étape 2.3) : le fragment
+// `dossier/fragment`, passé par `substituer`, s'écrit juste au-dessus de `marqueur` dans `projet/fichier`, ou en fin de
+// fichier quand `marqueur` est `null`. Un fragment qui finit par une ligne vide la garde (un bloc de code ne touche pas le
+// marqueur) ; les autres finissent par une seule fin de ligne (une ligne de table reste collée au marqueur).
+export function inserer(projet, fichier, marqueur, dossier, fragment, substituer = (t) => t) {
+  const p = join(projet, fichier);
+  const t = readFileSync(p, 'utf8');
+  const f = substituer(readFileSync(join(dossier, fragment), 'utf8'));
+  if (marqueur === null) {
+    writeFileSync(p, `${t.replace(/\n*$/, '\n\n')}${f}`);
+    return;
+  }
+  if (!t.includes(marqueur)) throw new Error(`${fichier} : ${marqueur} absent`);
+  const corps = f.replace(/\n*$/, /\n\n$/.test(f) ? '\n\n' : '\n');
+  writeFileSync(p, t.replace(marqueur, () => `${corps}${marqueur}`));
+}
+
 // Rend `{ poses, restes }` : les fichiers posés (chemins du projet) et ceux où reste un placeholder `{{…}}`.
 // Option `anchorpost` : y ajoute ce que disent les étapes 3 à 5 de `skills/chaine/anchorpost/SKILL.md` (le manifeste, un
 // bouchon de l'index, le gate relais, la fiche d'écriture, le routage, la recette de l'administrateur) ; la CLI n'est pas
@@ -216,11 +245,6 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
   const poses = [];
   const substituer = (texte, n) =>
     texte.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k === 'N' && n !== undefined ? String(n) : VALEURS[k] ?? m));
-  // Branches : garder A (mono-tenant, sans rôles), retirer B, retirer les marqueurs (socle-monorepo, étape 1).
-  const trancher = (texte) =>
-    texte
-      .replace(/^<!-- ══ (TENANT|ROLES)-B ══ -->\n[\s\S]*?^<!-- ══ \/\1-B ══ -->\n/gm, '')
-      .replace(/^<!-- ══ \/?(TENANT|ROLES)-A ══ -->\n/gm, '');
   const binaire = (f) => /\.(png|jpg|woff2?)$/.test(f);
   function poser(source, destination, { n } = {}) {
     const d = join(projet, destination);
@@ -325,21 +349,12 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
   for (const [cle, slug] of [['CHAINE', 'chaine-de-production'], ['SUJET', 'branches-de-sujet'], ['RECETTE', 'recette-humaine'], ['RELECTURE', 'relecture-independante'], ['CI', 'ci-sur-circleci']])
     poser(join(C, `adr/ADR_ALL_ARC-N-${slug}.md`), `docs/adr/ADR_ALL_ARC-${ADR[cle]}-${slug}.md`, { n: ADR[cle] });
   {
-    const inserer = (fichier, marqueur, fragment) => {
-      const p = join(projet, fichier);
-      const t = readFileSync(p, 'utf8');
-      const f = substituer(readFileSync(join(C, 'fragments', fragment), 'utf8'));
-      if (marqueur === null) writeFileSync(p, `${t.replace(/\n*$/, '\n\n')}${f}`);
-      else {
-        if (!t.includes(marqueur)) throw new Error(`${fichier} : ${marqueur} absent`);
-        writeFileSync(p, t.replace(marqueur, `${f.replace(/\n*$/, '\n')}${marqueur}`));
-      }
-    };
-    inserer('CLAUDE.md', '<!-- socle:routing -->', 'claude-md-routing.md');
-    inserer('CLAUDE.md', null, 'claude-md-fusion.md');
-    inserer('README.md', '<!-- socle:commandes -->', 'readme-commandes.md');
-    inserer('README.md', '<!-- socle:ou-vit-quoi -->', 'readme-ou-vit-quoi.md');
-    inserer('README.md', '<!-- socle:prerequis -->', 'readme-prerequis.md');
+    const fragments = join(C, 'fragments');
+    inserer(projet, 'CLAUDE.md', '<!-- socle:routing -->', fragments, 'claude-md-routing.md', substituer);
+    inserer(projet, 'CLAUDE.md', null, fragments, 'claude-md-fusion.md', substituer);
+    inserer(projet, 'README.md', '<!-- socle:commandes -->', fragments, 'readme-commandes.md', substituer);
+    inserer(projet, 'README.md', '<!-- socle:ou-vit-quoi -->', fragments, 'readme-ou-vit-quoi.md', substituer);
+    inserer(projet, 'README.md', '<!-- socle:prerequis -->', fragments, 'readme-prerequis.md', substituer);
   }
   poser(join(C, 'admin.md'), 'docs/agents/chaine-admin.md');
   // package.json : check:tickets (tickets, avec scripts/ci/ de l'étape 6), check:migrations-ordre (fusionner),
@@ -388,9 +403,9 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
     writeFileSync(contratChemin, `${JSON.stringify(contrat, null, 2)}\n`);
     // Étape 5 : la fiche d'écriture, posée telle quelle, puis le routage et la recette de l'administrateur.
     poser(join(A, 'rules/anchorpost.md'), '.claude/rules/anchorpost.md');
-    const claude = join(projet, 'CLAUDE.md');
-    const routage = `${readFileSync(join(A, 'fragments/claude-md-routing.md'), 'utf8').trimEnd()}\n`;
-    writeFileSync(claude, readFileSync(claude, 'utf8').replace('<!-- socle:routing -->', `${routage}<!-- socle:routing -->`));
+    inserer(projet, 'CLAUDE.md', '<!-- socle:routing -->', join(A, 'fragments'), 'claude-md-routing.md');
+    // `anchorpost/SKILL.md`, étape 5 : son fragment d'arborescence dans la zone du README.
+    inserer(projet, 'README.md', '<!-- socle:ou-vit-quoi -->', join(A, 'fragments'), 'readme-ou-vit-quoi.md');
     const admin = join(projet, 'docs/agents/chaine-admin.md');
     writeFileSync(admin, `${readFileSync(admin, 'utf8').trimEnd()}\n\n${readFileSync(join(A, 'fragments/admin.md'), 'utf8')}`);
   }

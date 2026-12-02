@@ -14,8 +14,6 @@
   ],
   "sufficiency": "observe",
   "epics": [],
-  "documents": [
-    { "role": "glossary", "path": "GLOSSARY.md", "title": "Glossaire" }
-  ],
+  "documents": [{ "role": "glossary", "path": "GLOSSARY.md", "title": "Glossaire" }],
   "roles": {}
 }
