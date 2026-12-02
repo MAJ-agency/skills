@@ -19,7 +19,9 @@
 #   - Permissions déclarées, en lecture seule ; actions épinglées par empreinte de 40 caractères, version en clair après.
 #   - Ni cache, ni action tierce pour pnpm : pnpm s'installe par npm, comme sous CircleCI.
 #
-# MARQUEURS `# socle-tests:<lieu>` : le skill socle-tests insère ses morceaux juste avant chacun. Ne pas les retirer.
+# MARQUEURS `# socle-tests:<lieu>` : le skill socle-tests insère ses morceaux juste avant chacun (couverture du diff
+# dans `test-db`, rapport de preuves dans `qualite`), comme dans .circleci/config.yml. Ne pas les retirer. La mutation
+# a son workflow, .github/workflows/mutation.yml, posé par socle-tests.
 name: CI
 on:
   pull_request:
@@ -144,5 +146,3 @@ jobs:
           DATABASE_MIGRATOR_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
         run: pnpm --filter @{{SCOPE}}/{{PROJET}}-api test:db
       # socle-tests:test-db-apres
-
-  # socle-tests:jobs

@@ -120,7 +120,8 @@ test("le job mutation (CircleCI) : regles à chaque push de develop, noyau à la
   exiger(`${CIRCLECI_TESTS}/qualite-apres.yml`, [
     '[ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : rapport de preuves sauté"; exit 0; } BASE=$(jq -r .base "$f") node scripts/verify/preuves.mjs --base "origin/$BASE"',
   ]);
-  assert.ok(!existsSync(join(RACINE, "skills/monorepo/socle-tests/references/ci")), "le workflow Actions mutation.yml n'est plus posé");
+  // Ticket 6 (A-47) : le workflow Actions de mutation est rétabli, à côté du job CircleCI ; il est jugé plus bas.
+  assert.ok(existsSync(join(RACINE, "skills/monorepo/socle-tests/references/ci/mutation.yml")), "le workflow Actions mutation.yml est rétabli (A-47)");
 });
 
 test("la lecture des commandes : un bloc en CRLF, une commande sur sa ligne, la fin d'un bloc à la clé suivante", () => {
@@ -176,4 +177,92 @@ test("la config du socle de la chaîne, où socle-tests insère ses étapes, pas
   const sansFinDeLigne = insererSocleTests(gabarit, { lireFragment: (f) => fragments(f).replace(/\n+$/, "") });
   assert.equal(enCrlf, config, "fragment en CRLF : inséré en LF");
   assert.equal(sansFinDeLigne, config, "fragment sans fin de ligne : une fin de ligne avant le marqueur");
+});
+
+// Ticket 6 de « socles CI CircleCI » (A-46, A-47, A-52) : `socle-tests` insère aussi ses fragments dans le `ci.yml`
+// d'Actions, aux marqueurs de même nom, et pose un workflow de mutation à la même cadence que le job CircleCI.
+const ACTIONS_TESTS = "skills/monorepo/socle-tests/references/actions";
+const CI_GABARIT = "skills/chaine/socle-chaine-de-production/references/ci/ci.yml";
+/** Les étapes d'un job d'un workflow Actions (`  <job>:` jusqu'au job suivant), chacune depuis son tiret. */
+const etapesDuJob = (w, job) => {
+  const l = w.split("\n");
+  const debut = l.indexOf(`  ${job}:`);
+  const fin = l.findIndex((x, i) => i > debut && /^ {2}\S/.test(x));
+  return l.slice(debut + 1, fin < 0 ? undefined : fin).join("\n").split(/^ {6}- /m).slice(1);
+};
+
+test("socle-tests insère la couverture du diff et le rapport de preuves dans le ci.yml d'Actions, aux mêmes marqueurs que config.yml (A-46)", async () => {
+  const { insererSocleTestsActions } = await import("./pose-du-socle.mjs");
+  const { ecarts } = await import(join(RACINE, "skills/chaine/socle-chaine-de-production/references/scripts/verify/actions-durcie.mjs"));
+  const gabarit = readFileSync(join(RACINE, CI_GABARIT), "utf8");
+  for (const lieu of ["test-db-apres", "qualite-apres"]) assert.match(gabarit, new RegExp(`^ *# socle-tests:${lieu}$`, "m"), `marqueur ${lieu} de ci.yml (A-46)`);
+  assert.doesNotMatch(gabarit, /# socle-tests:jobs/, "la mutation a son workflow : aucun marqueur de job dans ci.yml");
+  const { ci, mutation } = insererSocleTestsActions(gabarit);
+  assert.equal(mutation, readFileSync(join(RACINE, "skills/monorepo/socle-tests/references/ci/mutation.yml"), "utf8"), "avec apps/api : le workflow de mutation à poser");
+  assert.deepEqual(insererSocleTestsActions(gabarit, { api: false }), { ci, mutation: null }, "sans apps/api : même ci.yml, pas de workflow de mutation");
+  assert.deepEqual(ecarts(ci), [], "actions-durcie sur ci.yml inséré");
+  exiger(`${ACTIONS_TESTS}/test-db-apres.yml`, [
+    "- name: Couverture du diff (PR) if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.code == 'true'",
+    "DATABASE_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test",
+    '[ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : couverture du diff sautée"; exit 0; } BASE=$(jq -r .base "$f") pnpm check:coverage --base "origin/$BASE"',
+  ]);
+  exiger(`${ACTIONS_TESTS}/qualite-apres.yml`, [
+    "- name: Rapport de preuves (PR) if: steps.perimetre.outputs.pret == 'true'",
+    '[ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : rapport de preuves sauté"; exit 0; } BASE=$(jq -r .base "$f") node scripts/verify/preuves.mjs --base "origin/$BASE"',
+  ]);
+  // Les acquis du ticket 5 (A-48, A-49) : aucun fetch, le périmètre au chemin lu par les jobs, un if: d'étape.
+  for (const f of ["test-db-apres.yml", "qualite-apres.yml"]) {
+    const texte = readFileSync(join(RACINE, ACTIONS_TESTS, f), "utf8");
+    assert.doesNotMatch(texte.replace(/^\s*#.*$/gm, ""), /git fetch|branches-de-base|\$\{\{/, `${f} : ni fetch, ni pendant de branches-de-base, ni expression`);
+    assert.match(texte, /f=\/tmp\/espace\/ci\/perimetre\.json\n/, `${f} : le périmètre lu au chemin d'Actions`);
+  }
+  const testDb = etapesDuJob(ci, "test-db");
+  const qualite = etapesDuJob(ci, "qualite");
+  const nomDe = (e) => /name: (.*)/.exec(e)?.[1];
+  const ordre = (etapes, a, b) => etapes.findIndex((e) => nomDe(e) === a) < etapes.findIndex((e) => nomDe(e) === b);
+  assert.ok(ordre(testDb, "Suites Postgres de l'API (test:db)", "Couverture du diff (PR)"), "la couverture après test:db");
+  assert.ok(ordre(qualite, "pnpm check", "Rapport de preuves (PR)"), "les preuves après pnpm check");
+  assert.ok(ordre(qualite, "Rapport de preuves (PR)", "Ordre des migrations (PR vers develop)"), "avant l'ordre des migrations");
+  assert.match(ci, /pnpm check:coverage --base "origin\/\$BASE"\n {6}# socle-tests:test-db-apres\n/, "le marqueur reste en place");
+  assert.match(ci, /preuves\.mjs --base "origin\/\$BASE"\n {6}# socle-tests:qualite-apres\n/);
+  // Marqueur absent ou voisin : la pose s'arrête ; CRLF gardé ; un fragment en CRLF ou sans fin de ligne entre en LF.
+  for (const lieu of ["test-db-apres", "qualite-apres"]) {
+    assert.throws(() => insererSocleTestsActions(gabarit.replace(`# socle-tests:${lieu}\n`, "")), new RegExp(`\\.github/workflows/ci\\.yml : marqueur « # socle-tests:${lieu} » absent`));
+    assert.throws(() => insererSocleTestsActions(gabarit.replace(`# socle-tests:${lieu}\n`, `# socle-tests:${lieu} \n`)), /absent/);
+    assert.throws(() => insererSocleTestsActions(gabarit.replace(`# socle-tests:${lieu}\n`, `# socle-tests:${lieu}-x\n`)), /absent/, "variante voisine");
+  }
+  const sansFin = gabarit.replace(/\n$/, "");
+  assert.ok(sansFin.endsWith("# socle-tests:test-db-apres"), "le marqueur de test-db est la dernière ligne de ci.yml");
+  assert.equal(insererSocleTestsActions(sansFin).ci, ci.replace(/\n$/, ""), "dernière ligne sans fin de ligne : même insertion");
+  const crlf = insererSocleTestsActions(gabarit.replace(/\n/g, "\r\n")).ci;
+  assert.equal(crlf, ci.replace(/\n/g, "\r\n"), "CRLF : même insertion, fins de ligne gardées");
+  const fragment = (f) => readFileSync(join(RACINE, ACTIONS_TESTS, f), "utf8");
+  assert.equal(insererSocleTestsActions(gabarit, { lireFragment: (f) => fragment(f).replace(/\n/g, "\r\n") }).ci, ci, "fragment en CRLF : inséré en LF");
+  assert.equal(insererSocleTestsActions(gabarit, { lireFragment: (f) => fragment(f).replace(/\n+$/, "") }).ci, ci, "fragment sans fin de ligne");
+});
+
+test("le workflow Actions de mutation : regles à chaque push de develop, noyau à la demande, mesure précédente relue par l'artefact du run précédent (A-47, A-52)", async () => {
+  const MUTATION = "skills/monorepo/socle-tests/references/ci/mutation.yml";
+  const texte = readFileSync(join(RACINE, MUTATION), "utf8");
+  exiger(MUTATION, [
+    'on: push: branches: ["develop"] workflow_dispatch: inputs: cible:',
+    "type: choice options: [regles, noyau] default: regles",
+    "permissions: contents: read actions: read",
+    "if: github.ref == 'refs/heads/develop'",
+    "CIBLE: ${{ github.event_name == 'push' && 'regles' || inputs.cible }}",
+    "- name: Mutation du noyau if: env.CIBLE == 'noyau' run: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation",
+    "- name: Mutation des règles qui ont des preuves if: env.CIBLE == 'regles' run: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation:regles",
+    "if: env.CIBLE == 'regles' && steps.precedente.outputs.id != '' continue-on-error: true",
+    "name: mesure-regles run-id: ${{ steps.precedente.outputs.id }} github-token: ${{ github.token }} path: ${{ runner.temp }}/precedente",
+    '--precedente "$RUNNER_TEMP/precedente/mesure-regles.json" >> "$GITHUB_STEP_SUMMARY"',
+  ]);
+  // A-51 : la saisie ne passe jamais dans un `run:` (gate actions-durcie) ; elle n'est lue que par `env:`.
+  const { ecarts } = await import(join(RACINE, "skills/chaine/socle-chaine-de-production/references/scripts/verify/actions-durcie.mjs"));
+  assert.deepEqual(ecarts(texte), [], "actions-durcie");
+  assert.deepEqual(texte.split("\n").filter((l) => /inputs\.cible/.test(l) && !/^\s*#/.test(l)).map((l) => l.trim()), ["CIBLE: ${{ github.event_name == 'push' && 'regles' || inputs.cible }}"], "la saisie lue par env: seul");
+  assert.doesNotMatch(texte, /schedule:|pull_request|: write/, "ni planification, ni PR, ni écriture");
+  assert.doesNotMatch(texte.replace(/^\s*#.*$/gm, ""), /git fetch|pnpm\/action-setup|\bcache\s*:|sudo /, "ni fetch, ni pnpm/action-setup, ni cache, ni sudo (A-48, A-50)");
+  const pos = (n) => texte.indexOf(`name: ${n}`);
+  assert.ok(pos("Run de la mesure précédente") < pos("Mesure précédente\n") && pos("Mesure précédente\n") < pos("Synthèse par règle"), "la mesure précédente est relue avant la synthèse");
+  assert.ok(pos("Mutation des règles qui ont des preuves") < pos("Synthèse par règle") && pos("Synthèse par règle") < pos("Mesure datée"), "la mesure se publie après que la synthèse l'a écrite");
 });

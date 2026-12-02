@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { sautesAttendus } from "./sautes-admis.mjs";
-import { CONFIG_CIRCLECI, insererSocleTests } from "./pose-du-socle.mjs";
+import { CI_ACTIONS, CONFIG_CIRCLECI, insererSocleTests, insererSocleTestsActions } from "./pose-du-socle.mjs";
 import { environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
 import { availableParallelism } from "node:os";
 import { readFileSync } from "node:fs";
@@ -83,6 +83,10 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     for (const [source, destination] of [...FICHIERS_POSES, ...RACINE_PROJET]) poser(source, destination);
     // La config posée porte ce que `socle-tests` y insère ; ce projet n'a pas `apps/api/` : ni `cible` ni `mutation`.
     writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), "utf8"), { api: false }));
+    // De même dans le workflow Actions (A-46) ; sans `apps/api/`, pas de workflow de mutation.
+    const actions = insererSocleTestsActions(readFileSync(join(projet, CI_ACTIONS), "utf8"), { api: false });
+    assert.equal(actions.mutation, null, "sans apps/api, pas de workflow de mutation");
+    writeFileSync(join(projet, CI_ACTIONS), actions.ci);
     mkdirSync(join(projet, ".husky"), { recursive: true });
     writeFileSync(join(projet, ".husky/pre-commit"), PRE_COMMIT_PROJET, { mode: 0o755 });
     // Les bancs posés à plat dans scripts/chaine/ et scripts/github/ (socle de la chaîne : PR titre).

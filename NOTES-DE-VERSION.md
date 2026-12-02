@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.6.0 — 2026-12-02
+
+Mineure : `socle-tests` insère la couverture du diff, le rapport de preuves et la mutation dans les deux CI, CircleCI et GitHub Actions (ticket 6 de « socles CI CircleCI »). Un projet qui passe sur Actions garde ces trois contrôles.
+
+### Ce qui change
+
+- **Les fragments Actions.** `socle-tests` insère dans `.github/workflows/ci.yml` du socle de la chaîne, aux marqueurs de même nom que dans `.circleci/config.yml`, la couverture du diff dans le job `test-db` (marqueur `# socle-tests:test-db-apres`) et le rapport de preuves dans le job `qualite` (marqueur `# socle-tests:qualite-apres`). Mêmes commandes que sous CircleCI, sur une PR seule, contre la base lue dans le périmètre. Chaque étape s'arrête par un `if:` d'étape sur les sorties du périmètre. Aucun `git fetch` : chaque job clone déjà la tête de la PR avec tout l'historique. Chaque fichier présent reçoit ses fragments.
+- **Le marqueur `# socle-tests:jobs` quitte `ci.yml`.** La mutation n'est pas un job de `ci.yml` : elle a son workflow.
+- **Le workflow `Mutation` revient sous Actions** (`.github/workflows/mutation.yml`, posé si `apps/api/` existe). Même cadence que le job CircleCI : la mutation des règles qui ont des preuves à chaque push de `develop`, celle du noyau par un déclenchement à la main sur develop avec `cible: noyau`. Le passage suivant relit la mesure précédente dans l'artefact `mesure-regles` du run précédent, par le jeton du workflow en lecture (`actions: read`), et dit chaque baisse de score d'une règle moyenne. Sous CircleCI, rien ne change : la mesure précédente n'est pas relue sans jeton CircleCI. `actions/upload-artifact` (v4.6.2) et `actions/download-artifact` (v4.3.0) sont épinglés par empreinte ; le workflow passe `actions-durcie`.
+- **Les ADR gabarits** « score de mutation » et « tests sans infrastructure » nomment les deux CI.
+- **La recette de l'admin** (case **CI**) nomme le workflow « Mutation » : à désactiver sous CircleCI, à activer sous Actions, avec les deux actions d'artefact parmi les actions autorisées.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer `socle-tests`, pièce par pièce : les fragments de `references/actions/` dans `.github/workflows/ci.yml`, avant leurs marqueurs (`{{SCOPE}}`, `{{PROJET}}` et `{{PROJET_SNAKE}}` substitués) ; `references/ci/mutation.yml` dans `.github/workflows/mutation.yml` si le projet a `apps/api/` ; puis `pnpm check:actions`. Le point 3 et le point 5 de l'ADR du score de mutation du projet, et le point 3 de son ADR des tests sans infrastructure, s'amendent comme les gabarits. Un projet qui pose « Mutation » sous CircleCI désactive ce workflow dans Actions, comme « CI » et « PR titre » : la case **CI** de `docs/agents/chaine-admin.md` le dit désormais, et le projet la reprend du socle de la chaîne. Un projet qui reste sous CircleCI sans reposer `socle-tests` n'a rien à faire.
+
 ## 9.5.1 — 2026-12-02
 
 Patch : les scripts de la chaîne lisent les listes de GitHub page par page, sans `gh api --paginate` (ticket 4 de « définitions d'agents »).
