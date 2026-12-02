@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // =============================================================================
-// Périmètre d'un pipeline CircleCI (job `perimetre` de .circleci/config.yml, skill socle-chaine-de-production,
-// ADR « CI sur CircleCI ») : ce que le pipeline vérifie, écrit dans un JSON que les autres jobs lisent
-// (commande `sauter-si`).
+// Périmètre d'un pipeline CircleCI (job `perimetre` de .circleci/config.yml) ou d'un run GitHub Actions (première
+// étape de chaque job de .github/workflows/ci.yml et pr-titre.yml), skill socle-chaine-de-production, ADR « CI sur
+// CircleCI ou GitHub Actions » : ce que la CI vérifie, écrit dans un JSON que les jobs lisent (commande `sauter-si`
+// sous CircleCI, `if:` d'étape sous Actions). Sous Actions, voir `executerActions` plus bas.
 //
 // Un job exclu du pipeline ne publie AUCUN statut sur GitHub : les jobs tournent donc toujours, lisent ce
 // fichier et s'arrêtent d'eux-mêmes, verts, quand ils n'ont rien à vérifier.
@@ -29,10 +30,13 @@
 // Environnement : CIRCLE_BRANCH, CIRCLE_SHA1, EVENEMENT (`pipeline.event.name` : push, pull_request, api
 // pour un déclenchement à la main), CIRCLE_PROJECT_USERNAME et CIRCLE_PROJECT_REPONAME (ou DEPOT,
 // propriétaire/dépôt, ou le remote `origin`), GITHUB_TOKEN_LECTURE, GITHUB_API_URL (facultatif).
+// Sous GitHub Actions (GITHUB_ACTIONS=true) : GITHUB_EVENT_NAME, GITHUB_EVENT_PATH (la PR, sa base, son sommet, son
+// brouillon), GITHUB_SHA, GITHUB_REF_NAME, GITHUB_OUTPUT ; ni API, ni jeton, ni fetch (`executerActions`). Le JSON va à
+// SORTIE_ACTIONS, et `pret`, `code`, `doc`, `titre` dans GITHUB_OUTPUT.
 // Sorties : 0 vérifié ou arrêt vert · 1 rouge (rien ne serait vérifié, ou lecture impossible).
 // =============================================================================
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,6 +44,8 @@ const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Chemin fixe du JSON écrit, persisté par le job `perimetre` (racine /tmp/espace-sortie). */
 export const SORTIE = '/tmp/espace-sortie/ci/perimetre.json';
+/** Sous Actions, le JSON est écrit là où les jobs le lisent : chaque job joue le périmètre lui-même. */
+export const SORTIE_ACTIONS = '/tmp/espace/ci/perimetre.json';
 /** Relecture de la PR d'une branche qui n'en a pas encore : au plus 3 minutes, toutes les 15 s. */
 export const ATTENTE_MS = 180_000;
 export const PAS_MS = 15_000;
@@ -234,7 +240,93 @@ export async function executer({ env, git, chercher, attendre, chemins, delai = 
   };
 }
 
+/** Le sommet que l'événement donne n'est comparé à `HEAD` que s'il a la forme d'un sha complet. */
+const SHA = /^[0-9a-f]{40}$/;
+
+/** Le résultat rouge (ou d'arrêt) sous Actions : rien n'est vérifié. */
+const nonVerifie = (code, evenement, tete, note, pr = null) => ({
+  code,
+  resultat: { evenement, pr, base: '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '', pret: false, code: false, doc: false, titre: false, notes: [note] },
+});
+
+/**
+ * Le périmètre d'un run GitHub Actions (`GITHUB_ACTIONS=true`), toutes dépendances injectées (tests) : rend
+ * `{ code, resultat }` comme `executer`. Aucun appel à l'API, aucun jeton, aucun `git fetch` (A-48, A-49) : la PR
+ * vient de l'événement (`evenement()`, le JSON de GITHUB_EVENT_PATH), le clone est celui de `actions/checkout`
+ * (tête de la PR, `fetch-depth: 0`, branches de base sous `refs/remotes/origin/`).
+ *   - `pull_request` vers develop, main ou `sujet/…` : vérifiée contre sa base, brouillon compris (A-41 : sous
+ *     Actions, la sortie du brouillon relance un run sur le même sommet) ;
+ *   - `pull_request` vers une autre base : arrêt vert (`pret` faux), comme sous CircleCI ;
+ *   - `push` sur develop ou main : tout ;
+ *   - tout autre événement ou branche (aucun déclencheur de ci.yml ne les produit) : rouge, rien n'est vérifié.
+ * Ce qui devient un argument de git ne vient jamais tel quel de l'événement : la base est prise dans la liste des
+ * branches de origin que git connaît (`git for-each-ref`), la tête est `HEAD`, égale au `head.sha` de l'événement.
+ */
+export function executerActions({ env, git, evenement, chemins }) {
+  const nom = env.GITHUB_EVENT_NAME ?? '';
+  const tete = git('rev-parse', 'HEAD');
+
+  if (nom === 'push') {
+    const branche = env.GITHUB_REF_NAME ?? '';
+    if (branche !== 'develop' && branche !== 'main')
+      return nonVerifie(1, 'push', tete, `Push sur ${JSON.stringify(branche)} : hors develop et main, rien n'est vérifié.`);
+    if (env.GITHUB_SHA && env.GITHUB_SHA !== tete)
+      return nonVerifie(1, 'push', tete, `Le clone n'est pas au sommet poussé (${env.GITHUB_SHA}) : rien n'est vérifié.`);
+    let de = '';
+    try {
+      de = git('rev-parse', `${tete}^1`);
+    } catch {
+      /* premier commit : rien à relire */
+    }
+    return {
+      code: 0,
+      resultat: {
+        evenement: 'push', pr: null, base: branche, base_sha: de, tete_sha: tete, de, a: tete, hors: '',
+        pret: true, code: true, doc: false, titre: false, notes: [`Push sur ${branche} : contrôle complet.`],
+      },
+    };
+  }
+
+  if (nom !== 'pull_request') return nonVerifie(1, nom, tete, `Événement ${JSON.stringify(nom)} : hors pull_request et push, rien n'est vérifié.`);
+
+  const pr = evenement()?.pull_request;
+  const numero = Number.isInteger(pr?.number) && pr.number > 0 ? pr.number : null;
+  if (numero === null || typeof pr?.base?.ref !== 'string' || !SHA.test(pr?.head?.sha ?? ''))
+    return nonVerifie(1, 'pr', tete, "Événement pull_request illisible (numéro, base ou sommet) : rien n'est vérifié.");
+  if (pr.head.sha !== tete)
+    return nonVerifie(1, 'pr', tete, `Le clone n'est pas à la tête de la PR #${numero} (${pr.head.sha}) : rien n'est vérifié (actions/checkout, ref: head.sha).`, numero);
+  if (!baseVerifiee(pr.base.ref))
+    return nonVerifie(0, 'pr', tete, `PR #${numero} vers ${pr.base.ref} : base hors develop, main et sujet/, rien à vérifier.`, numero);
+
+  const connues = git('for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin/').split('\n').filter(Boolean);
+  const base = connues.find((b) => b === pr.base.ref);
+  if (base === undefined)
+    return nonVerifie(1, 'pr', tete, `Base ${JSON.stringify(pr.base.ref)} absente des branches de origin du clone : rien n'est vérifié (fetch-depth: 0).`, numero);
+  const fusion = git('merge-base', `origin/${base}`, tete);
+  const fichiers = git('diff', '--name-only', '--no-renames', fusion, tete).split('\n').filter(Boolean);
+  const d = decider(fichiers, chemins);
+  const brouillon = pr.draft === true ? ' (brouillon : vérifié aussi, A-41)' : '';
+  return {
+    code: 0,
+    resultat: {
+      evenement: 'pr', pr: numero, base, base_sha: fusion, tete_sha: tete, de: fusion, a: tete, hors: 'origin/develop',
+      pret: true, code: d.code, doc: d.doc, titre: base === 'develop' || base.startsWith('sujet/'),
+      notes: [`PR #${numero} vers ${base}${brouillon}.`, d.note],
+    },
+  };
+}
+
 async function principal(env = process.env) {
+  if (env.GITHUB_ACTIONS === 'true') {
+    const evenement = () => JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
+    const { code, resultat } = executerActions({ env, git, evenement, chemins: lireChemins() });
+    ecrire(resultat, SORTIE_ACTIONS, env.GITHUB_OUTPUT);
+    if (code !== 0) {
+      process.stderr.write(`perimetre : ROUGE — ${resultat.notes[0]}\n`);
+      process.exit(code);
+    }
+    return;
+  }
   const branche = env.CIRCLE_BRANCH ?? '';
   const chercher = async () => {
     const [proprietaire] = depot(env).split('/');
@@ -251,9 +343,11 @@ async function principal(env = process.env) {
   }
 }
 
-function ecrire(resultat) {
-  mkdirSync(dirname(SORTIE), { recursive: true });
-  writeFileSync(SORTIE, `${JSON.stringify(resultat, null, 2)}\n`);
+/** Le JSON au chemin `sortie` ; sous Actions, `pret`, `code`, `doc` et `titre` aussi dans `$GITHUB_OUTPUT` (`if:` d'étape). */
+function ecrire(resultat, sortie = SORTIE, sortieActions = '') {
+  mkdirSync(dirname(sortie), { recursive: true });
+  writeFileSync(sortie, `${JSON.stringify(resultat, null, 2)}\n`);
+  if (sortieActions) appendFileSync(sortieActions, ['pret', 'code', 'doc', 'titre'].map((c) => `${c}=${resultat[c] === true}\n`).join(''));
   for (const n of resultat.notes) process.stdout.write(`${n}\n`);
   process.stdout.write(`${JSON.stringify({ ...resultat, notes: undefined })}\n`);
 }

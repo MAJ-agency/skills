@@ -30,6 +30,10 @@
 // de l'API n'entre dans la ligne de commande d'un sous-processus : la tête est CIRCLE_BRANCH, le sommet CIRCLE_SHA1, la
 // base une branche de origin lue par git (`entreesDeCircleci`). Une lecture impossible : 3.
 //
+// Sous GitHub Actions (`GITHUB_ACTIONS=true`, job `pr-titre` de .github/workflows/pr-titre.yml) : les entrées viennent
+// de l'événement par `env:` ; la tête, la base et le sommet sont confirmés par git (`confirmerActions`). Aucun appel
+// réseau.
+//
 // Outils : `../chaine/sujet.sh` et `../chaine/revue-exigee.mjs` dans un projet (`scripts/github/` → `scripts/chaine/`) ;
 // dans le plugin, `../../../../sujet/scripts/sujet.sh` et `../../../../fusionner/scripts/revue-exigee.mjs`. En CI
 // (`GITHUB_ACTIONS=true` ou `CIRCLECI=true`), seul le chemin du projet vaut : un outil absent rend le check rouge, sans
@@ -156,12 +160,35 @@ async function entreesDeCircleci(env) {
   };
 }
 
+/**
+ * Sous GitHub Actions (`GITHUB_ACTIONS=true`, job `pr-titre` de .github/workflows/pr-titre.yml) : les entrées viennent de
+ * l'événement, passées par `env:`, jamais dans un `run:`. Ce qui devient un argument de git ou de `sujet.sh` est confirmé
+ * par git, comme sous CircleCI (A-49) :
+ *   - PR_TETE égale à GITHUB_HEAD_REF, la tête de la PR que le runner donne ;
+ *   - PR_BASE prise dans la liste fermée des branches de `origin` que le clone connaît (`git for-each-ref`) ;
+ *   - PR_SOMMET égal à `git rev-parse HEAD` (le checkout de `head.sha`).
+ * Un désaccord, ou une lecture impossible : 3.
+ */
+function confirmerActions(e, env) {
+  if ((env.GITHUB_HEAD_REF ?? '') === '' || e.tete !== env.GITHUB_HEAD_REF)
+    echouer(3, `PR titre : PR_TETE n'est pas la tête de la PR que donne le runner (GITHUB_HEAD_REF) : le check ne conclut pas`);
+  const refs = lancer('git', ['for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin/']);
+  if (refs.status !== 0) lectureEchouee('git for-each-ref refs/remotes/origin/', refs);
+  const base = lignes(refs.stdout).find((b) => b === e.base);
+  if (base === undefined) echouer(3, `PR titre : la base de la PR #${e.n} n'est pas une branche de origin que ce clone connaît (fetch-depth: 0) : le check ne conclut pas`);
+  const tete = lancer('git', ['rev-parse', 'HEAD']);
+  if (tete.status !== 0) lectureEchouee('git rev-parse HEAD', tete);
+  if (tete.stdout.trim() !== e.sommet) echouer(3, `PR titre : le clone n'est pas au sommet de la PR #${e.n} (actions/checkout, ref: head.sha) : le check ne conclut pas`);
+  return { ...e, base, sommet: tete.stdout.trim() };
+}
+
 async function principal() {
   const circleci = process.env.CIRCLECI === 'true';
   const enCI = process.env.GITHUB_ACTIONS === 'true' || circleci;
   const env = circleci ? await entreesDeCircleci(process.env) : process.env;
-  const e = entrees(env);
+  const lues = entrees(env);
   const { sujet, revue } = outils(enCI);
+  const e = process.env.GITHUB_ACTIONS === 'true' && !circleci ? confirmerActions(lues, env) : lues;
   const { motifsDuCapitaine, lireBase, regimeDeLaPr } = await import(pathToFileURL(revue).href);
   // Clone superficiel : merge-base faux, dit tel quel (jamais « refs absentes »).
   const superficiel = lancer('git', ['rev-parse', '--is-shallow-repository']);
