@@ -664,7 +664,7 @@ pr_json() { lire_github "$DEPOT/pulls/$1"; }
 demande_de_la_pr() {
   local brut
   brut=$(lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate) || return 5
-  # Un `--paginate` concatène des tableaux : un seul tableau, ou rien.
+  # Des pages concaténées (lire_github --paginate) : un seul tableau, ou rien.
   brut=$(jq -s 'if all(.[]; type == "array") then add else error("pages") end' <<<"$brut" 2>/dev/null) || {
     echo "GitHub illisible ($DEPOT/issues/<n>/comments) : pages qui ne sont pas des tableaux" >&2
     return 5
@@ -727,7 +727,7 @@ revue_du_capitaine() {
     brut=$(lire_github "$DEPOT/issues/$(jq -r .number <<<"$pr")/comments?per_page=100" --paginate) || return 5
   fi
   commentaires=$(mktemp)
-  # Un `--paginate` concatène des tableaux : un seul tableau, ou rien.
+  # Des pages concaténées (lire_github --paginate) : un seul tableau, ou rien.
   if ! jq -s 'if all(.[]; type == "array") then add else error("pages") end' <<<"$brut" >"$commentaires" 2>/dev/null; then
     rm -f "$commentaires"
     echo "GitHub illisible ($DEPOT/issues/<n>/comments) : pages qui ne sont pas des tableaux" >&2
