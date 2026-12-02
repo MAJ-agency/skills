@@ -11,11 +11,13 @@ paths:
 
 S'applique dès qu'on lit ou écrit un test ou une configuration de test. Le détail par couche est dans le `CLAUDE.md` de chaque service ; les gates et leur cadence dans `docs/methode/pare-feu-ci.md`. Cette fiche dit ce qui vaut pour toutes les briques.
 
+<!-- prettier-ignore-start -->
 | Type                     | Outil      | Emplacement                                   | Suffixe        |
 | ------------------------ | ---------- | --------------------------------------------- | -------------- |
 | Unitaire, sans infra     | Vitest     | à côté du code                                | `.spec.ts`     |
 | Scripts et skills        | `node --test` | à côté du script                           | `.test.mjs`    |
 <!-- socle:tests -->
+<!-- prettier-ignore-end -->
 
 Le critère de séparation est **le besoin d'infrastructure**, pas la couche : une suite qui exige une base ou un service se nomme `*.db.spec.ts` et ne tourne que par la commande dédiée de sa brique. Tout le reste tourne partout, au pre-commit comme au pre-push, sans base.
 
@@ -64,6 +66,7 @@ Un test désactivé porte son ticket sur la ligne au-dessus, dans la directive q
 - Le gate `coverage-diff` (`pnpm check:coverage`, pre-push et job CI `test-db`) refuse tout fichier de code du diff qu'aucun test n'exécute, ou sous 80 % de lignes / 70 % de branches (90 % de lignes pour un fichier nouveau) ; les suites sur base comptent quand `DATABASE_URL` est définie. Posé par le skill `socle-tests`. Un plancher daté se relève quand la mesure progresse, jamais ne baisse.
 
 <!-- ══ TENANT-B ══ -->
+
 ## Tests d'isolation — bloquants
 
 Trois tests prouvent l'isolation des tenants et bloquent la fusion (`docs/methode/pare-feu-ci.md` § isolation) : fuite cross-tenant (sous A, rien de B n'est lisible, une écriture violant `WITH CHECK` est refusée), fuite de GUC (le réglage tenant est remis à zéro hors transaction), introspection SQL (toute table `public` est RLS-forcée ou dans l'allowlist versionnée).
@@ -78,4 +81,5 @@ Une fonction pure qui porte un invariant métier chiffré — montants, quantit�
 - `pnpm check` : build, lint, typecheck, cycles, toutes briques — ne joue aucun test.
 - `pnpm check:commit` : typecheck et tests sans infra, joué au pre-commit.
 - `pnpm check:gates` : les gates propres à chaque brique, chacune expose le sien.
+
 <!-- socle:tests-commandes -->

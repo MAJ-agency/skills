@@ -10,3 +10,4 @@ apps/web/                le client web Next.js
     components/shared/   composants réutilisés par plusieurs features
     lib/                 socle transverse : client HTTP, query provider, clés, env
 ```
+

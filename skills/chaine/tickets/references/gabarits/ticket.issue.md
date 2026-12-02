@@ -32,9 +32,9 @@ Maquette: {{fichier du dépôt : maquette HTML et section, ou planche recopiée 
 
 ## Surfaces
 
-| Surface               | Preuve                     |
-| --------------------- | -------------------------- |
-| {{écran, endpoint…}}  | {{le test qui la prouve — pour un défaut : `chemin/du/fichier.spec.ts` « titre exact du test », le gate vérifie qu'il existe et n'est pas désactivé quand le ticket est `Fait`}} |
+| Surface                        | Preuve                                                                                                                                                                                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| {{écran, endpoint…}}           | {{le test qui la prouve — pour un défaut : `chemin/du/fichier.spec.ts` « titre exact du test », le gate vérifie qu'il existe et n'est pas désactivé quand le ticket est `Fait`}}                                                             |
 | {{RULE_<CTX>_<TRI>-<n>#<cas>}} | {{projet suivi par Anchorpost, index au pivot 3 : une ligne par cas attendu des règles de `Règles:` et de `Prouve:`, la preuve qui le portera (`[RULE_…#<cas>]` en tête de son titre) ou le ticket qui la portera ; sinon retirer la ligne}} |
 
 ## Vérification

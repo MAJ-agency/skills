@@ -222,7 +222,8 @@ test("lancement.md : la phrase du régime coupée en deux, seule la moitié des 
 test("les documents posés sont ceux du régime 8 : la méthode, le fragment, le tracker, la conception, la criticité, la recette (A-93, A-87, P-62)", () => {
   const cdp = lire(CDP);
   const roles = entre(cdp, "## 1. Les rôles", "## 2. Le cycle");
-  for (const r of ["| Relecteur            | un par dépôt ", "| Session de relecture | une par PR et par tour ", "poser `à-fusionner` (une livraison de sujet exceptée) ;"]) assert.ok(roles.includes(r), `rôles : « ${r} »`);
+  // Motifs sans largeur de colonne : un reformatage par Prettier réaligne la table (ticket 126, décision 8).
+  for (const r of [/^\| Relecteur +\| un par dépôt /m, /^\| Session de relecture +\| une par PR et par tour /m, /poser `à-fusionner` \(une livraison de sujet exceptée\) ;/]) assert.match(roles, r, `rôles : ${r}`);
   assert.ok(!roles.includes("Relecteur adversaire"), "le relecteur adversaire de la session qui code n'est plus un rôle");
   assert.ok(entre(cdp, "## 2. Le cycle", "## 3. Un ticket").includes("4 bis. **Relecture.** Toute PR, documentation comprise, est relue par une session de relecture que lance le Relecteur du dépôt ; la session qui l'a écrite ne se relit pas."), "le cycle porte la relecture");
   const s3 = entre(cdp, "## 3. Un ticket prêt pour agent", "## 4. Branches");

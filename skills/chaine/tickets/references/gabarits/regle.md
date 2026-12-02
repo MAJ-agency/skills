@@ -1,6 +1,6 @@
 ---
 id: RULE_{{CTX}}_{{TRI}}-{{n}}
-title: {{Le titre de la règle, en une ligne, sans point final}}
+title: { { Le titre de la règle, en une ligne, sans point final } }
 validation:
   status: candidate # candidate | validated | rejected | obsolete — seul un humain écrit validated
   # date: AAAA-MM-JJ        obligatoire dès que le statut n'est plus candidate
@@ -10,7 +10,11 @@ validation:
 # epics: [ {{id-du-module}} ]   les modules (EPIC du manifeste) de la règle ; en plus, le module des specs qui la déclarent en `Règles:` ; sans aucun, la règle est « sans module » (un domaine ne donne pas de module ; CLI ≥ 1.2.0)
 # instanceOf: RULE_ALL_{{TRI}}-{{m}}   la règle de socle que cette règle instancie ; elle hérite de ses preuves tant qu'elle n'en a pas en propre
 sources:
-  - { ref: {{réunion du AAAA-MM-JJ, document, grilling et numéro de question}}, path: {{docs/metier/reunions/…}}, at: {{horodatage ou section}} }
+  - {
+      ref: { { réunion du AAAA-MM-JJ, document, grilling et numéro de question } },
+      path: { { docs/metier/reunions/… } },
+      at: { { horodatage ou section } },
+    }
 # decisions:
 #   - { date: AAAA-MM-JJ, text: …, by: Prénom Nom }
 # links:

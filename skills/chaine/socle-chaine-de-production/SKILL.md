@@ -40,7 +40,7 @@ Rien d'autre : les branches sont `develop` et `main`, les labels ont leurs noms,
 7. **La méthode** : `references/docs-agents/chaine-de-production.md` → `docs/agents/chaine-de-production.md`, et `references/docs-agents/pieges.md` → `docs/agents/pieges.md`.
 8. **Les ADR** : `node scripts/docs/next-id.mjs ADR ALL ARC` cinq fois, de suite, chaque ADR copiée avant l'appel suivant ; `references/adr/ADR_ALL_ARC-N-chaine-de-production.md`, `ADR_ALL_ARC-N-branches-de-sujet.md`, `ADR_ALL_ARC-N-recette-humaine.md`, `ADR_ALL_ARC-N-relecture-independante.md`, `ADR_ALL_ARC-N-ci-sur-circleci.md` → `docs/adr/ADR_ALL_ARC-<n>-….md`, `{{N}}` et `{{DATE}}` substitués. `{{ADR_CHAINE}}`, `{{ADR_SUJET}}` et `{{ADR_RELECTURE}}` valent ces identifiants dans tous les fichiers posés.
 9. **La branche `develop`** : `references/scripts/github/develop.sh` → `scripts/github/develop.sh`, puis `bash scripts/github/develop.sh` : crée `develop` sur le distant depuis `origin/main` si elle n'existe pas, et la rapatrie (`origin/develop`). **Jamais `git push origin origin/main:refs/heads/develop` à la main** : le script est idempotent, rapatrie `origin/develop` et donne ses sorties. Il pousse sous le hook pre-push, jamais en le sautant : le push ne porte que `origin/main`, déjà sur le distant, et le pre-push du socle (`husky/pre-push`) conclut qu'il n'a rien à contrôler. Un `.husky/pre-push` antérieur au socle 7.0.1 refuserait ce push (`pnpm check` sur l'arbre de travail, `coverage-diff` sans `origin/develop`) : reposer le hook, jamais le sauter ; l'API GitHub (`POST git/refs`) n'est pas une option, le proxy des sessions cloud la refuse. Push refusé (droits) : la ligne va dans `chaine-admin.md`. La branche par défaut et sa protection sont à l'admin (`chaine-admin.md`).
-10. **Les fragments** : chaque fragment s'insère immédiatement au-dessus du marqueur de sa zone, sans le supprimer :
+10. **Les fragments** : chaque fragment s'insère tel quel, sa ligne vide finale comprise, immédiatement au-dessus du marqueur de sa zone, sans le supprimer :
 
 | Fragment                                     | Fichier racine | Zone                                   |
 | -------------------------------------------- | -------------- | -------------------------------------- |
@@ -50,7 +50,7 @@ Rien d'autre : les branches sont `develop` et `main`, les labels ont leurs noms,
 | `references/fragments/readme-ou-vit-quoi.md` | `README.md`    | `<!-- socle:ou-vit-quoi -->`           |
 | `references/fragments/readme-prerequis.md`   | `README.md`    | `<!-- socle:prerequis -->`             |
 
-Un fragment d'arborescence prend le style de l'arbre déjà dessiné dans le fichier (indentation ou `├──`), à l'intérieur de son bloc de code, pas en dessous.
+Un fragment d'arborescence porte son propre bloc de code et finit par une ligne vide : il se pose en dessous du bloc de l'arbre déjà dessiné, dans le même style (indentation ou `├──`).
 
 11. **La liste de l'admin** : `references/admin.md` → `docs/agents/chaine-admin.md`, cases à cocher par l'humain.
 

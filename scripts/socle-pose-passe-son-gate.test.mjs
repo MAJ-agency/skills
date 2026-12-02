@@ -1,8 +1,10 @@
 // Ticket 114 (A-261) : le socle posé en « chaîne seule » passe son propre gate. Le garde pose un dépôt comme les skills le
-// disent (`poserLaChaineSeule`, `pose-du-socle.mjs`), puis y joue `lint` et `check:contexte`, lus dans son `package.json`,
-// après les deux gestes que les skills écrivent pour le premier `pnpm check` : le registre des coûts et le gel des
-// références nommées. Le prochain gabarit qui rougit le lint ou `references-agent` d'un projet neuf rougit ici.
-// Prettier n'est pas joué (ticket 114, décision 6) ; ni `pnpm` : il basculerait vers le `packageManager` du gabarit.
+// disent (`poserLaChaineSeule`, `pose-du-socle.mjs`), puis y joue `lint`, `format:check` (ticket 126) et `check:contexte`,
+// lus dans son `package.json`, après les deux gestes que les skills écrivent pour le premier `pnpm check` : le registre des
+// coûts et le gel des références nommées. Le prochain gabarit qui rougit le lint, le format ou `references-agent` d'un
+// projet neuf rougit ici.
+// `pnpm` n'est pas joué : il basculerait vers le `packageManager` du gabarit. Deux tests de plus (ticket 126) : les lignes
+// insérées aux cinq zones qui ferment une table restent dans leur table, hors de portée de Prettier ; `trancher`.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -10,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
-import { jouerEnGroupe, poserLaChaineSeule, RACINE } from './pose-du-socle.mjs';
+import { inserer, jouerEnGroupe, poserLaChaineSeule, RACINE, trancher } from './pose-du-socle.mjs';
 
 // Les références que les gabarits posés en « chaîne seule » nomment vers une brique non posée, gelées à l'allumage. Par
 // fichier et par référence, sans numéro de ligne (il bouge à chaque retouche d'un gabarit). Une de plus, ou de moins,
@@ -34,7 +36,7 @@ const cle = ([fichier, reference]) => `${fichier} → ${reference}`;
 // Une pose avec Anchorpost (ticket versions 2, A-30) : la fiche `.claude/rules/anchorpost.md` posée telle quelle ne
 // rougit pas le gate `references-agent`, et n'ajoute aucune entrée aux références gelées.
 for (const anchorpost of [false, true])
-test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : ''} passe son lint et son check:contexte`, { timeout: 600_000 }, async () => {
+test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : ''} passe son lint, son format:check et son check:contexte`, { timeout: 600_000 }, async () => {
   const racine = mkdtempSync(join(tmpdir(), 'socle-pose-gate-'));
   try {
     const projet = join(racine, 'projet');
@@ -82,6 +84,8 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
 
     const lint = await jouer('lint', scripts.lint);
     assert.equal(lint.status, 0, `lint : ${dire(lint)}`);
+    const format = await jouer('format:check', scripts['format:check']);
+    assert.equal(format.status, 0, `format:check : ${dire(format)}`);
 
     // Socle de la chaîne, étape 3 : le registre des coûts, puis le gel (étape 7 de `socle-monorepo`).
     const couts = await jouer('couts', 'node scripts/docs/couts.mjs');
@@ -119,4 +123,76 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
+});
+
+// Ticket 126, décision 3 : les cinq zones qui ferment une table. Une ligne insérée par le geste des skills (`inserer`),
+// plus large que toutes les colonnes, reste une ligne de la table, et la table et son marqueur sont hors de portée de
+// Prettier (`prettier-ignore-start` au-dessus de l'en-tête, `prettier-ignore-end` sous le marqueur).
+const ZONES_DE_TABLE = [
+  ['CLAUDE.md', 'socle:routing'],
+  ['README.md', 'socle:prerequis'],
+  ['README.md', 'socle:commandes'],
+  ['README.md', 'socle:regles'],
+  ['.claude/rules/tests.md', 'socle:tests'],
+];
+const lignesNonVides = (chemin) => readFileSync(join(RACINE, chemin), 'utf8').split('\n').filter((l) => l.trim() !== '');
+
+for (const anchorpost of [false, true])
+test(`les lignes insérées aux zones de table${anchorpost ? ' avec Anchorpost' : ''} restent dans leur table, et l'arbre dans un bloc de code`, () => {
+  const racine = mkdtempSync(join(tmpdir(), 'socle-pose-zones-'));
+  try {
+    const projet = join(racine, 'projet');
+    const dossier = join(racine, 'fragments');
+    mkdirSync(projet);
+    mkdirSync(dossier);
+    poserLaChaineSeule(projet, { anchorpost });
+
+    for (const [fichier, zone] of ZONES_DE_TABLE) {
+      const marqueur = `<!-- ${zone} -->`;
+      const essai = `| essai-126 ${zone} | une ligne insérée par le test, plus large que toutes les colonnes de la table, pour qu'un réalignement se voie |`;
+      writeFileSync(join(dossier, `${zone}.md`), `${essai}\n`);
+      inserer(projet, fichier, marqueur, dossier, `${zone}.md`);
+
+      const lignes = readFileSync(join(projet, fichier), 'utf8').split('\n');
+      const i = lignes.indexOf(marqueur);
+      assert.ok(i > 0, `${fichier} : ${marqueur} absent`);
+      assert.equal(lignes[i + 1], '<!-- prettier-ignore-end -->', `${fichier} : la ligne sous ${marqueur}`);
+      let debut = i;
+      while (debut > 0 && lignes[debut - 1].startsWith('|')) debut -= 1;
+      const bloc = lignes.slice(debut, i);
+      assert.ok(bloc.length >= 1, `${fichier} : aucune ligne de table collée à ${marqueur}`);
+      assert.match(bloc[1] ?? '', /^\| *:?-{3,}/, `${fichier} : la table de ${marqueur} n'a pas de ligne de séparation en deuxième ligne`);
+      assert.equal(lignes[debut - 1], '<!-- prettier-ignore-start -->', `${fichier} : la ligne au-dessus de la table de ${marqueur}`);
+      assert.ok(bloc.includes(essai), `${fichier} : la ligne insérée à ${marqueur} est hors de la table`);
+      if (zone === 'socle:routing') {
+        const attendues = [
+          ...lignesNonVides('skills/chaine/socle-chaine-de-production/references/fragments/claude-md-routing.md'),
+          ...(anchorpost ? lignesNonVides('skills/chaine/anchorpost/references/fragments/claude-md-routing.md') : []),
+        ];
+        for (const l of attendues) assert.ok(bloc.includes(l), `CLAUDE.md : la ligne de routage « ${l} » est hors de la table`);
+      }
+    }
+
+    // `socle:ou-vit-quoi` : les fragments d'arborescence se posent dans un bloc de code (décision 6).
+    const readme = readFileSync(join(projet, 'README.md'), 'utf8').split('\n');
+    const dansUnBloc = (n) => readme.slice(0, n).filter((l) => l.startsWith('```')).length % 2 === 1;
+    const arbre = readme.map((l, n) => [l, n]).filter(([l]) => l.startsWith('├──'));
+    assert.ok(arbre.length >= 6, `README.md : ${arbre.length} lignes « ├── », le fragment de la chaîne en a six`);
+    for (const [l, n] of arbre) assert.ok(dansUnBloc(n), `README.md : « ${l} » hors d'un bloc de code`);
+    const anchor = readme.map((l, n) => [l, n]).filter(([l]) => l.startsWith('anchorpost/ '));
+    if (anchorpost) {
+      assert.ok(anchor.length >= 1, 'README.md : la ligne « anchorpost/ » du fragment d\'Anchorpost manque');
+      for (const [l, n] of anchor) assert.ok(dansUnBloc(n), `README.md : « ${l} » hors d'un bloc de code`);
+    } else assert.deepEqual(anchor, [], 'README.md : une ligne « anchorpost/ » sans Anchorpost');
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+// Ticket 126, décision 5 : un marqueur retiré emporte la ligne vide qui le suit seulement si une ligne vide le précède.
+test('trancher retire les marqueurs et la branche B sans laisser deux lignes vides ni coller deux paragraphes', () => {
+  assert.equal(trancher('texte\n<!-- ══ /TENANT-A ══ -->\n\nSuite'), 'texte\n\nSuite');
+  assert.equal(trancher('texte\n\n<!-- ══ /TENANT-A ══ -->\n\nSuite'), 'texte\n\nSuite');
+  assert.equal(trancher('a\n\n<!-- ══ TENANT-B ══ -->\n\nY\n\n<!-- ══ /TENANT-B ══ -->\n\nZ\n'), 'a\n\nZ\n');
+  assert.equal(trancher('a\n<!-- ══ ROLES-B ══ -->\nY\n<!-- ══ /ROLES-B ══ -->\n\nZ\n'), 'a\n\nZ\n');
 });

@@ -15,10 +15,10 @@ Règles: {{les règles que la spec réalise, identifiants complets séparés par
 
 ## Tickets
 
-| Ticket        | Objet                | Bloqué par |
-| ------------- | -------------------- | ---------- |
-| {{ID}}.01     | {{objet}}            | —          |
-| {{ID}}.02     | {{objet}}            | 01         |
+| Ticket    | Objet     | Bloqué par |
+| --------- | --------- | ---------- |
+| {{ID}}.01 | {{objet}} | —          |
+| {{ID}}.02 | {{objet}} | 01         |
 
 ## Hors périmètre
 
