@@ -1,6 +1,6 @@
 # La ligne `Claude-Session:` est omise de tous les commits et corps de PR du dépôt, et un workflow refuse une PR qui la porte
 
-Status: ready-for-agent
+Status: en cours
 Type: task
 Modèle: sonnet — un script, son banc et un workflow à recopier mot pour mot, une section du `CLAUDE.md` et une phrase du `README.md` ; tout a été joué sur une copie de `main` en écrivant ce ticket, rouge puis vert. La règle est `P-69` ; qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Label: contre-revue

@@ -88,12 +88,14 @@ Il n'y a **pas de sommaire** dans `docs/adr/` : le nom d'un fichier porte son id
 
 ## Prérequis
 
+<!-- prettier-ignore-start -->
 | Outil      | Version                | Pour quoi                                                          |
 | ---------- | ---------------------- | ------------------------------------------------------------------ |
 | **Node**   | 26 (`.nvmrc`) ; plancher `^22.22.3 \|\| ^24.15.0 \|\| >=26.0.0` (`engines`) | lancer et construire les services |
 | **pnpm**   | ≥ 12                   | gestionnaire de paquets du monorepo (installé comme dit ci-dessous) |
 | **git**    | —                      | tout                                                               |
 <!-- socle:prerequis -->
+<!-- prettier-ignore-end -->
 
 ## Démarrage
 
@@ -116,20 +118,24 @@ pnpm check
 
 `build` + `lint` + `typecheck` + `check:cycles` + `check:gates` (les gates propres à chaque brique : frontières d'architecture, dérive de contrat, cliquet de dette). C'est aussi ce que joue le hook `pre-push`, donc un push qui casse la qualité est refusé avant d'atteindre le dépôt.
 
+<!-- prettier-ignore-start -->
 | Commande                                            | Effet                                                          |
 | --------------------------------------------------- | -------------------------------------------------------------- |
 | `pnpm build` · `pnpm lint` · `pnpm typecheck`       | par brique, orchestré par Turborepo                            |
 | `pnpm test`                                          | les tests de chaque brique                                     |
 <!-- socle:commandes -->
+<!-- prettier-ignore-end -->
 
 ### Puis lire, dans cet ordre
 
 1. Ce fichier — tu y es.
 2. [`docs/features/socle/all/issues/`](docs/features/socle/all/issues/) — ce qui reste à faire et à trancher.
+
 <!-- socle:lire-ensuite -->
 
 ## Les règles à suivre
 
+<!-- prettier-ignore-start -->
 | Document                                                       | Fait autorité sur                                                     |
 | -------------------------------------------------------------- | --------------------------------------------------------------------- |
 | [`docs/methode/grilling.md`](docs/methode/grilling.md)         | comment interroger un plan avant de l'écrire                          |
@@ -138,11 +144,14 @@ pnpm check
 | [`docs/methode/conception.md`](docs/methode/conception.md)     | modules profonds, TDD, revue                                          |
 | [`docs/methode/pare-feu-ci.md`](docs/methode/pare-feu-ci.md)   | les invariants que la machine doit garantir                           |
 <!-- socle:regles -->
+<!-- prettier-ignore-end -->
 
 Quelques règles transverses, pour ne pas avoir à les chercher :
 
 - **Les identifiants de code sont en anglais, généralistes ; la prose est en {{LANGUE}}** — commentaires, commits (conventional commits), documentation, textes d'interface (`ADR_ALL_ARC-4`). `GLOSSARY.md` donne le nom en code de chaque terme métier. Exceptions assumées : les règles impératives des services (`apps/<service>/CLAUDE.md`, leurs guidelines) et `packages/CLAUDE.md` restent en anglais, pour rester diffables avec leur gabarit d'origine.
+
 <!-- socle:regles-transverses -->
+
 - **Tout ce qui se cite porte un identifiant `<TYPE>_<CTX>_<TRI>-<n>`** (`RULE_ALL_LIC-3`, `SPEC_ALL_SOC-1`, `ADR_ALL_ARC-1`) et se cite par cet identifiant, jamais par son chemin. Si le sujet n'a pas de trigramme, **on l'inscrit au registre avant de créer le fichier**.
 - **Aucun invariant critique ne dépend d'un relecteur** : chacun est un test bloquant en CI.
 - **Rien n'est « validé » sans un geste humain.** Ni skill, ni agent n'écrit ce statut.
@@ -151,10 +160,10 @@ Quelques règles transverses, pour ne pas avoir à les chercher :
 
 Un README faux est pire que pas de README : il envoie chercher une commande qui n'existe pas, ou tait celle qui existe.
 
-| Déclencheur                                       | À mettre à jour ici                    |
-| ------------------------------------------------- | -------------------------------------- |
-| Une commande de développement change              | **Démarrage**                          |
-| Un outil devient nécessaire                       | **Prérequis**                          |
-| Un dossier de premier niveau apparaît / disparaît | **Où vit quoi**                        |
-| Une règle transverse est ajoutée ou levée         | **Les règles à suivre**                |
+| Déclencheur                                       | À mettre à jour ici                        |
+| ------------------------------------------------- | ------------------------------------------ |
+| Une commande de développement change              | **Démarrage**                              |
+| Un outil devient nécessaire                       | **Prérequis**                              |
+| Un dossier de premier niveau apparaît / disparaît | **Où vit quoi**                            |
+| Une règle transverse est ajoutée ou levée         | **Les règles à suivre**                    |
 | Le premier module métier arrive                   | l'encadré d'état — il dit « aucun métier » |

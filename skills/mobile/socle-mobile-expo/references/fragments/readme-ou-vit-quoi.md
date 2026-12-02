@@ -10,3 +10,4 @@ apps/mobile/             le client mobile Expo
     components/ui/       Screen (coquille d'écran), Button — en NativeWind
     lib/                 client HTTP (Bearer), Keychain, query provider, clés, env
 ```
+

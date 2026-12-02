@@ -29,16 +29,16 @@ Le premier modèle arrêtait tous les jobs verts sur une PR en brouillon ou une 
 
 ## Alternatives écartées
 
-| Option                                                         | Pourquoi écartée                                                                                                               |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Rester sur GitHub Actions                                      | Il ne démarre plus : aucune PR n'entre.                                                                                        |
-| Arrêter vert un brouillon ou une branche sans PR               | Un vert sans vérification : le sommet sorti du brouillon sans push serait fusionné sur des verts qui n'ont rien vérifié.       |
-| Relancer le pipeline à la sortie du brouillon (API CircleCI)   | Un jeton CircleCI dans chaque environnement de session, des crédits CI de plus ; un oubli resterait vert.                       |
-| Rouge immédiat sur une branche sans PR                         | Une PR s'ouvre juste après son push : elle resterait rouge, sans pipeline pour la reverdir.                                    |
-| « Only build pull requests »                                   | En organisation OAuth, plus aucun workflow ne démarre.                                                                         |
-| Configuration dynamique (setup workflow), job exclu            | Un job exclu ne publie aucun statut : les checks exigés resteraient en attente.                                                |
-| Commitlint par `pnpm dlx`                                      | La config étend `@commitlint/config-conventional`, introuvable hors du `node_modules` du dépôt ; une plage de version y échoue. |
-| Valeurs `pipeline.event.github.*` passées par `environment:`   | Elles n'existent pas en OAuth, et une valeur que l'auteur d'une PR contrôle finirait dans une commande.                         |
+| Option                                                       | Pourquoi écartée                                                                                                                |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Rester sur GitHub Actions                                    | Il ne démarre plus : aucune PR n'entre.                                                                                         |
+| Arrêter vert un brouillon ou une branche sans PR             | Un vert sans vérification : le sommet sorti du brouillon sans push serait fusionné sur des verts qui n'ont rien vérifié.        |
+| Relancer le pipeline à la sortie du brouillon (API CircleCI) | Un jeton CircleCI dans chaque environnement de session, des crédits CI de plus ; un oubli resterait vert.                       |
+| Rouge immédiat sur une branche sans PR                       | Une PR s'ouvre juste après son push : elle resterait rouge, sans pipeline pour la reverdir.                                     |
+| « Only build pull requests »                                 | En organisation OAuth, plus aucun workflow ne démarre.                                                                          |
+| Configuration dynamique (setup workflow), job exclu          | Un job exclu ne publie aucun statut : les checks exigés resteraient en attente.                                                 |
+| Commitlint par `pnpm dlx`                                    | La config étend `@commitlint/config-conventional`, introuvable hors du `node_modules` du dépôt ; une plage de version y échoue. |
+| Valeurs `pipeline.event.github.*` passées par `environment:` | Elles n'existent pas en OAuth, et une valeur que l'auteur d'une PR contrôle finirait dans une commande.                         |
 
 ## Conséquences
 

@@ -138,10 +138,10 @@ Principe directeur, non négociable :
 
 > **La fraîcheur de la documentation ne peut pas reposer sur la vigilance humaine.** Ce qui est dérivable du code est régénéré et vérifié par la machine ; ce qui relève du jugement est écrit par un humain, éventuellement assisté, jamais auto-mergé.
 
-| Couche                      | Contenu                                   | Change comment        | Automatisation                                |
-| --------------------------- | ----------------------------------------- | --------------------- | --------------------------------------------- |
-| **1 — Généré déterministe** | ERD, contrats OpenAPI, graphe de modules  | fonction pure du code | **régénéré + vérifié en CI** (gate doc-drift) |
-| **2 — Narratif**            | ADR, docs de domaine, runbooks, glossaire | décision humaine      | **assisté** en PR (propose, un humain valide) |
+| Couche                      | Contenu                                                                                                      | Change comment        | Automatisation                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------- | ---------------------------------------------- |
+| **1 — Généré déterministe** | ERD, contrats OpenAPI, graphe de modules                                                                     | fonction pure du code | **régénéré + vérifié en CI** (gate doc-drift)  |
+| **2 — Narratif**            | ADR, docs de domaine, runbooks, glossaire                                                                    | décision humaine      | **assisté** en PR (propose, un humain valide)  |
 | **3 — Assemblage visuel**   | Anchorpost, qui lit l'index `anchorpost/anchorpost.json` (couche 1) et les documents du manifeste (couche 2) | lecture à chaque push | aucun calcul côté site : il lit l'index commis |
 
 - Les générateurs de la couche 1 doivent être **déterministes** (tri stable, aucun horodatage dans la sortie) — sinon le gate clignote et on apprend à l'ignorer.
