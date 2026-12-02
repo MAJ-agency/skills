@@ -55,6 +55,9 @@ const VOISINS = [
   // La config CircleCI du socle de la chaîne (étape 6) : `circleci-durcie.test.mjs` et `pr-titre.test.mjs` la lisent posée,
   // avec ce que `socle-tests` y insère (`insererSocleTests`), comme dans un projet réel.
   ['skills/chaine/socle-chaine-de-production/references/circleci/config.yml', '.circleci/config.yml'],
+  // Les workflows Actions du socle de la chaîne (étape 6, A-40) : `actions-durcie.test.mjs` les lit posés.
+  ['skills/chaine/socle-chaine-de-production/references/ci/ci.yml', '.github/workflows/ci.yml'],
+  ['skills/chaine/socle-chaine-de-production/references/ci/pr-titre.yml', '.github/workflows/pr-titre.yml'],
 ];
 export const CONFIG_CIRCLECI = '.circleci/config.yml';
 const FRAGMENTS_SOCLE_TESTS = 'skills/monorepo/socle-tests/references/circleci';
@@ -344,6 +347,8 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
   poser(join(C, 'labels.sh'), 'scripts/github/labels.sh');
   poserDossier(join(C, 'scripts/ci'), 'scripts/ci');
   poser(join(C, 'circleci/config.yml'), '.circleci/config.yml');
+  poser(join(C, 'ci/ci.yml'), '.github/workflows/ci.yml');
+  poser(join(C, 'ci/pr-titre.yml'), '.github/workflows/pr-titre.yml');
   poser(join(C, 'docs-agents/chaine-de-production.md'), 'docs/agents/chaine-de-production.md');
   poser(join(C, 'docs-agents/pieges.md'), 'docs/agents/pieges.md');
   for (const [cle, slug] of [['CHAINE', 'chaine-de-production'], ['SUJET', 'branches-de-sujet'], ['RECETTE', 'recette-humaine'], ['RELECTURE', 'relecture-independante'], ['CI', 'ci-sur-circleci']])
@@ -358,8 +363,9 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
   }
   poser(join(C, 'admin.md'), 'docs/agents/chaine-admin.md');
   // package.json : check:tickets (tickets, avec scripts/ci/ de l'étape 6), check:migrations-ordre (fusionner),
-  // check:settings (étape 2.4 bis), check:circleci (étape 6) ;
-  // scripts/check.mjs : check:tickets après lint, check:settings après check:contexte, check:circleci après check:settings.
+  // check:settings (étape 2.4 bis), check:circleci et check:actions (étape 6) ;
+  // scripts/check.mjs : check:tickets après lint, check:settings après check:contexte, check:circleci après check:settings,
+  // check:actions après check:circleci.
   {
     const p = join(projet, 'package.json');
     const pkg = JSON.parse(readFileSync(p, 'utf8'));
@@ -367,6 +373,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
     pkg.scripts['check:migrations-ordre'] = 'node scripts/chaine/migrations-ordre.mjs origin/develop HEAD';
     pkg.scripts['check:settings'] = 'node scripts/verify/settings-json.mjs';
     pkg.scripts['check:circleci'] = 'node scripts/verify/circleci-valider.mjs';
+    pkg.scripts['check:actions'] = 'node scripts/verify/actions-durcie.mjs';
     writeFileSync(p, `${JSON.stringify(pkg, null, 2)}\n`);
     const k = join(projet, 'scripts/check.mjs');
     let t = readFileSync(k, 'utf8');
@@ -374,6 +381,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
     t = t.replace(/(  \[\n    "check:contexte",)/, `${etape('check:tickets', 'pnpm check:tickets', 'un ticket, une carte ou un banc de la chaîne est rouge : le message nomme le fichier.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:settings', 'pnpm check:settings', '.claude/settings.json ne tient pas le contrat des hooks : le message dit la ligne.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:circleci', 'pnpm check:circleci', '.circleci/config.yml n’est pas durcie ou CircleCI la refuse : le message nomme la ligne.')}$1`);
+    t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:actions', 'pnpm check:actions', 'un workflow de .github/workflows/ n’est pas durci : le message nomme la ligne.')}$1`);
     writeFileSync(k, t);
   }
   if (anchorpost) {

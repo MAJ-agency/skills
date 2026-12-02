@@ -1,7 +1,8 @@
 // Le mode documentation seule de `scripts/check.mjs` (gabarit de `socle-monorepo`, CHECK_DOC_SEULE=1) : il ne suppose
 // rien de la chaîne. Joué dans un monorepo posé sans elle (le gabarit et sa liste seuls), puis dans le dépôt « chaîne
-// seule » (`poserLaChaineSeule`), où la pose a inséré check:tickets, check:settings et check:circleci. Les outils sont
-// de faux binaires qui notent leur appel : seul l'ordre des étapes est jugé.
+// seule » (`poserLaChaineSeule`), où la pose a inséré check:tickets, check:settings, check:circleci et check:actions
+// (hors de la liste de documentation seule : un diff de documentation ne touche aucun workflow). Les outils sont de faux
+// binaires qui notent leur appel : seul l'ordre des étapes est jugé.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -84,5 +85,5 @@ test('dépôt « chaîne seule » : CHECK_DOC_SEULE=1 joue les étapes de docume
   assert.equal(doc.status, 0, doc.stdout + doc.stderr);
   assert.deepEqual(doc.appels, ['pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', 'pnpm check:circleci']);
   const tout = jouer(projet);
-  assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', 'pnpm check:circleci', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
+  assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', 'pnpm check:circleci', 'pnpm check:actions', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
 });
