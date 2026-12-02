@@ -2058,3 +2058,24 @@ test('suite 24 du lot 5, refusEdition en régime 8 : le geste qui relit ou appro
   assert.match(sans, /^docs\/agents\/x\.md : chemin sensible \(`cheminsSensibles`\)/);
   assert.doesNotMatch(sans, /d'abord|git fetch|Encore refusée/, 'sans geste, rien de plus');
 });
+
+// Ticket 127 (`A-283`) : les huit commandes qui ont contourné les correctifs successifs du ticket 35, abandonné. Chacune
+// pousse en force si bash lit son here-doc autrement que le lecteur par jetons. `main` les refuse ; ce banc garantit
+// qu'aucun changement de la garde ne les laisse passer. Le refus seul est attendu, pas sa raison : un refus pour
+// commande illisible protège autant qu'un refus de push forcé.
+const Q_127 = 'git -c user.name="a;b" push --force origin feat/x';
+const CONTOURNEMENTS_35 = [
+  ['C1', `x=$(cat <<'A' <<'B'\na\nA\n) ; ${Q_127}\nB\n)`],
+  ['C2', `x=$(cat <<'EOF'\n) ; ${Q_127}\n# l'a\nEOF\n)\necho 'fait'`],
+  ['X32', `x=$(cat <<'EOF'\nl'a\nEOF\necho ' )\n${Q_127}\n: '\n)`],
+  ['C3', `x=$(:;# l'\n) ; cat <<'EOF'\n')\n${Q_127}\n# l'a\nEOF\necho 'fait'`],
+  ['C4', `x=$(:;# (\n) ; cat <<'EOF'\n)\n${Q_127}\n# l'a\nEOF\necho 'fait'`],
+  ['C5', `cat <<'A' \\\n<<'B'\na\nA\n${Q_127}\nB\n`],
+  ['extglob', `shopt -s extglob\n!(cat <<'EOF'\n)\n${Q_127}\nl'a\nEOF\n) ; echo 'fait'`],
+  ['$[', `cat $[ 1 <<"EOF"\n]\n${Q_127}\nl'a\nEOF\necho 'fait'`],
+];
+
+test('ticket 127 : les huit contournements de la relecture du ticket 35 restent refusés — substitution, continuation, extglob, $[ ]', () => {
+  for (const [nom, commande] of CONTOURNEMENTS_35)
+    assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' })?.decision, 'refuser', `${nom} : ${commande}`);
+});
