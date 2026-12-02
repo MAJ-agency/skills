@@ -4,7 +4,8 @@
 // coûts et le gel des références nommées. Le prochain gabarit qui rougit le lint, le format ou `references-agent` d'un
 // projet neuf rougit ici.
 // `pnpm` n'est pas joué : il basculerait vers le `packageManager` du gabarit. Deux tests de plus (ticket 126) : les lignes
-// insérées aux cinq zones qui ferment une table restent dans leur table, hors de portée de Prettier ; `trancher`.
+// insérées aux cinq zones qui ferment une table restent dans leur table, hors de portée de Prettier ; `trancher` ; aucun
+// repère `{{…}}` éclaté par Prettier dans un fichier posé.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -195,4 +196,22 @@ test('trancher retire les marqueurs et la branche B sans laisser deux lignes vid
   assert.equal(trancher('texte\n\n<!-- ══ /TENANT-A ══ -->\n\nSuite'), 'texte\n\nSuite');
   assert.equal(trancher('a\n\n<!-- ══ TENANT-B ══ -->\n\nY\n\n<!-- ══ /TENANT-B ══ -->\n\nZ\n'), 'a\n\nZ\n');
   assert.equal(trancher('a\n<!-- ══ ROLES-B ══ -->\nY\n<!-- ══ /ROLES-B ══ -->\n\nZ\n'), 'a\n\nZ\n');
+});
+
+// Un repère `{{…}}` que Prettier aurait éclaté en `{ { … } }` (un en-tête YAML le lit comme un objet) n'est plus un repère :
+// aucun fichier posé n'en porte, dans les deux passages (contre-relecture du ticket 126).
+for (const anchorpost of [false, true])
+test(`aucun repère {{…}} éclaté par Prettier dans les fichiers posés${anchorpost ? ' avec Anchorpost' : ''}`, () => {
+  const racine = mkdtempSync(join(tmpdir(), 'socle-pose-reperes-'));
+  try {
+    const { poses } = poserLaChaineSeule(racine, { anchorpost });
+    const eclates = poses
+      .filter((f) => !/\.(png|jpg|woff2?)$/.test(f))
+      .flatMap((f) => readFileSync(join(racine, f), 'utf8').split('\n').map((l, n) => [f, n + 1, l]))
+      .filter(([, , l]) => /\{ \{[^{}\n]*\} \}/.test(l))
+      .map(([f, n, l]) => `${f}:${n} ${l.trim()}`);
+    assert.deepEqual(eclates, [], 'repères éclatés en « { { … } } »');
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
 });

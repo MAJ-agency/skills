@@ -113,6 +113,7 @@ Tous dans `scripts/socle-pose-passe-son-gate.test.mjs`.
    - `trancher('a\n\n<!-- ══ TENANT-B ══ -->\n\nY\n\n<!-- ══ /TENANT-B ══ -->\n\nZ\n')` vaut `'a\n\nZ\n'` ;
    - `trancher('a\n<!-- ══ ROLES-B ══ -->\nY\n<!-- ══ /ROLES-B ══ -->\n\nZ\n')` vaut `'a\n\nZ\n'`.
 4. **Aucune nouvelle assertion de nombre de fichiers** : le seuil `poses.length >= 150` reste.
+5. **Aucun repère éclaté** (contre-relecture du tour 1), un test neuf, pour chacun des deux passages : `poserLaChaineSeule` dans un dossier neuf ; aucune ligne d'un fichier posé (hors images et polices) ne répond à `/\{ \{[^{}\n]*\} \}/`, la forme que Prettier donne à un repère `{{…}}` lu comme un objet dans un en-tête YAML. L'en-tête de `tickets/references/gabarits/regle.md` garde sa forme de `main`, et le `.prettierignore` posé porte `docs/agents/gabarits/regle.md`.
 
 ## Mutations
 
@@ -127,6 +128,8 @@ Chacune seule, le fichier remis après : chacune rouge. Toutes jouées en écriv
 | le fragment `readme-ou-vit-quoi.md` de la chaîne sans son bloc de code | le garde (`format:check`, deux passages) et le test 2 (deux passages) |
 | la ligne vide finale retirée du même fragment | le garde, `format:check`, deux passages |
 | `<!-- prettier-ignore -->` retiré de `nomenclature.md` | le garde, `format:check`, deux passages |
+| `regle.md` (gabarit `tickets`) reformaté par Prettier | le test 5, deux passages |
+| la ligne `docs/agents/gabarits/regle.md` retirée du `.prettierignore` posé | le garde, `format:check`, deux passages |
 
 ## Vérification
 
@@ -154,6 +157,8 @@ Les trois zones collées à une liste, `socle:lire-ensuite` (`README.md:129`, so
 - Passer les gabarits de tous les skills à Prettier dans un gate du plugin : le garde ne lit que ce que la pose « chaîne seule » pose.
 
 ## Comments
+
+- 2026-12-02 — Session du ticket, tour 2 (contre-relecture non conforme au sommet `814e4b0`). Le reformatage avait éclaté les repères de l'en-tête YAML de `tickets/references/gabarits/regle.md` (`title: { { … } }`, la ligne `sources`). L'en-tête est rendu à sa forme de `main`. Le gabarit posé est mis hors de portée de Prettier par une ligne du `.prettierignore` du socle. Les deux voies ont été essayées : `# prettier-ignore` dans l'en-tête YAML tient aussi, mais il serait recopié dans chaque règle écrite d'après le gabarit. Test 5 et deux mutations ajoutés, toutes deux rouges. `git diff origin/main -- skills | grep "{ {"` est vide : aucun autre repère des dix-neuf autres gabarits n'a changé.
 
 - 2026-12-02 — Session du ticket. Décisions 1 à 9 appliquées telles qu'écrites, sur `main` à `29fb692` (plugin 9.3.4) ; version 9.4.0. Le garde, rouge avant les gabarits (quatre tests rouges sur cinq, `trancher` déjà corrigé), puis vert : cinq tests sur cinq en 4,3 s. Les sept mutations rejouées, chacune seule, chacune rouge comme la table le dit. `env -u NODE_PATH timeout 1800 pnpm test` : 1749 tests, 1749 passés, 0 échec, 0 sauté, en 16 min 20 s, sortie 0 (1746 de `main`, aucun banc changé depuis `19e61af`, plus les trois tests neufs). Choix pris prudemment : le fragment d'arborescence de la chaîne garde ses `├──` dans son bloc de code (le test 2 les exige) ; `/maj-skills:revue-de-ticket` n'est pas jouée, ni le ticket ni le dépôt ne l'invoquent et `Label: contre-revue` confie la contre-relecture à l'architecte.
 
