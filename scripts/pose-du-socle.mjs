@@ -64,7 +64,8 @@ export const CI_ACTIONS = '.github/workflows/ci.yml';
 const FRAGMENTS_SOCLE_TESTS = 'skills/monorepo/socle-tests/references/circleci';
 const FRAGMENTS_SOCLE_TESTS_ACTIONS = 'skills/monorepo/socle-tests/references/actions';
 // Le workflow de mutation sous Actions (A-47), posé par `socle-tests` si `apps/api/` existe, comme le job CircleCI.
-export const MUTATION_ACTIONS = ['skills/monorepo/socle-tests/references/ci/mutation.yml', '.github/workflows/mutation.yml'];
+const MUTATION_ACTIONS = 'skills/monorepo/socle-tests/references/ci/mutation.yml';
+export const WORKFLOW_MUTATION = '.github/workflows/mutation.yml';
 
 // Insère `fragment` juste avant le marqueur `# socle-tests:<lieu>` de `texte` (la ligne exacte, sans rien d'autre que son
 // retrait), qui reste en place ; un marqueur absent lève, au nom du fichier `fichier`.
@@ -110,15 +111,19 @@ export function insererSocleTests(config, { api = true, lireFragment = (f) => re
  * « CI CircleCI ») : chaque fragment de `references/actions/` juste avant son marqueur, de même nom que dans
  * `config.yml` (`# socle-tests:test-db-apres`, `# socle-tests:qualite-apres`), qui reste en place. Pendant
  * d'`insererSocleTests`, sans checkout à réécrire : chaque job d'Actions clone déjà la tête avec tout l'historique
- * (A-48). La mutation n'est pas un job de `ci.yml` : c'est son workflow, `MUTATION_ACTIONS`, posé à part. Mêmes
- * marqueurs absents, mêmes fins de ligne que l'insertion CircleCI.
+ * (A-48). Mêmes marqueurs absents, mêmes fins de ligne que l'insertion CircleCI. Rend `{ ci, mutation }` : le texte
+ * inséré, et le workflow de mutation à poser sous `WORKFLOW_MUTATION` (`references/ci/mutation.yml`), qui n'est pas un
+ * job de `ci.yml` ; sans `apps/api/` (`api: false`), `mutation` vaut `null`, comme le job CircleCI absent.
  */
-export function insererSocleTestsActions(ci, { lireFragment = (f) => readFileSync(join(RACINE, FRAGMENTS_SOCLE_TESTS_ACTIONS, f), 'utf8') } = {}) {
+export function insererSocleTestsActions(
+  ci,
+  { api = true, lireFragment = (f) => readFileSync(join(RACINE, FRAGMENTS_SOCLE_TESTS_ACTIONS, f), 'utf8'), lireMutation = () => readFileSync(join(RACINE, MUTATION_ACTIONS), 'utf8') } = {},
+) {
   const crlf = ci.includes('\r\n');
   let t = ci.replace(/\r\n?/g, '\n');
   t = avantLeMarqueur(CI_ACTIONS, t, 'test-db-apres', enLf(lireFragment('test-db-apres.yml')));
   t = avantLeMarqueur(CI_ACTIONS, t, 'qualite-apres', enLf(lireFragment('qualite-apres.yml')));
-  return crlf ? t.replace(/\n/g, '\r\n') : t;
+  return { ci: crlf ? t.replace(/\n/g, '\r\n') : t, mutation: api ? lireMutation() : null };
 }
 
 /**
@@ -156,8 +161,9 @@ export function poserLeSocle(projet, { regime }) {
   // `socle-tests` insère ses étapes dans la config posée ; le jouet a `apps/api/` (les gabarits Stryker, ci-dessus).
   writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), 'utf8')));
   // Puis dans le workflow Actions, et le workflow de mutation (le jouet a `apps/api/`).
-  writeFileSync(join(projet, CI_ACTIONS), insererSocleTestsActions(readFileSync(join(projet, CI_ACTIONS), 'utf8')));
-  poser(...MUTATION_ACTIONS);
+  const actions = insererSocleTestsActions(readFileSync(join(projet, CI_ACTIONS), 'utf8'));
+  writeFileSync(join(projet, CI_ACTIONS), actions.ci);
+  writeFileSync(join(projet, WORKFLOW_MUTATION), actions.mutation);
 
   const contrat = JSON.parse(readFileSync(join(RACINE, CONTRAT), 'utf8'));
   if (regime === 8) contrat.relecture.depuis = '2026-11-22T00:00:00Z';

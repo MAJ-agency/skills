@@ -58,7 +58,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mesure-regles&per_page=30" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "develop" and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.created_at) | last | .workflow_run.id // empty') || id=''
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mesure-regles&per_page=100" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "develop" and .workflow_run.head_repository_id == .workflow_run.repository_id)] | sort_by(.created_at) | last | .workflow_run.id // empty') || id=''
           if [ -n "$id" ]; then echo "id=$id" >> "$GITHUB_OUTPUT"; else echo "aucune mesure précédente"; fi
       - name: Mesure précédente
         if: env.CIBLE == 'regles' && steps.precedente.outputs.id != ''

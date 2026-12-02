@@ -84,7 +84,9 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     // La config posée porte ce que `socle-tests` y insère ; ce projet n'a pas `apps/api/` : ni `cible` ni `mutation`.
     writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), "utf8"), { api: false }));
     // De même dans le workflow Actions (A-46) ; sans `apps/api/`, pas de workflow de mutation.
-    writeFileSync(join(projet, CI_ACTIONS), insererSocleTestsActions(readFileSync(join(projet, CI_ACTIONS), "utf8")));
+    const actions = insererSocleTestsActions(readFileSync(join(projet, CI_ACTIONS), "utf8"), { api: false });
+    assert.equal(actions.mutation, null, "sans apps/api, pas de workflow de mutation");
+    writeFileSync(join(projet, CI_ACTIONS), actions.ci);
     mkdirSync(join(projet, ".husky"), { recursive: true });
     writeFileSync(join(projet, ".husky/pre-commit"), PRE_COMMIT_PROJET, { mode: 0o755 });
     // Les bancs posés à plat dans scripts/chaine/ et scripts/github/ (socle de la chaîne : PR titre).

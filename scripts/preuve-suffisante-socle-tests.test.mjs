@@ -197,7 +197,9 @@ test("socle-tests insère la couverture du diff et le rapport de preuves dans le
   const gabarit = readFileSync(join(RACINE, CI_GABARIT), "utf8");
   for (const lieu of ["test-db-apres", "qualite-apres"]) assert.match(gabarit, new RegExp(`^ *# socle-tests:${lieu}$`, "m"), `marqueur ${lieu} de ci.yml (A-46)`);
   assert.doesNotMatch(gabarit, /# socle-tests:jobs/, "la mutation a son workflow : aucun marqueur de job dans ci.yml");
-  const ci = insererSocleTestsActions(gabarit);
+  const { ci, mutation } = insererSocleTestsActions(gabarit);
+  assert.equal(mutation, readFileSync(join(RACINE, "skills/monorepo/socle-tests/references/ci/mutation.yml"), "utf8"), "avec apps/api : le workflow de mutation à poser");
+  assert.deepEqual(insererSocleTestsActions(gabarit, { api: false }), { ci, mutation: null }, "sans apps/api : même ci.yml, pas de workflow de mutation");
   assert.deepEqual(ecarts(ci), [], "actions-durcie sur ci.yml inséré");
   exiger(`${ACTIONS_TESTS}/test-db-apres.yml`, [
     "- name: Couverture du diff (PR) if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.code == 'true'",
@@ -231,12 +233,12 @@ test("socle-tests insère la couverture du diff et le rapport de preuves dans le
   }
   const sansFin = gabarit.replace(/\n$/, "");
   assert.ok(sansFin.endsWith("# socle-tests:test-db-apres"), "le marqueur de test-db est la dernière ligne de ci.yml");
-  assert.equal(insererSocleTestsActions(sansFin), ci.replace(/\n$/, ""), "dernière ligne sans fin de ligne : même insertion");
-  const crlf = insererSocleTestsActions(gabarit.replace(/\n/g, "\r\n"));
+  assert.equal(insererSocleTestsActions(sansFin).ci, ci.replace(/\n$/, ""), "dernière ligne sans fin de ligne : même insertion");
+  const crlf = insererSocleTestsActions(gabarit.replace(/\n/g, "\r\n")).ci;
   assert.equal(crlf, ci.replace(/\n/g, "\r\n"), "CRLF : même insertion, fins de ligne gardées");
   const fragment = (f) => readFileSync(join(RACINE, ACTIONS_TESTS, f), "utf8");
-  assert.equal(insererSocleTestsActions(gabarit, { lireFragment: (f) => fragment(f).replace(/\n/g, "\r\n") }), ci, "fragment en CRLF : inséré en LF");
-  assert.equal(insererSocleTestsActions(gabarit, { lireFragment: (f) => fragment(f).replace(/\n+$/, "") }), ci, "fragment sans fin de ligne");
+  assert.equal(insererSocleTestsActions(gabarit, { lireFragment: (f) => fragment(f).replace(/\n/g, "\r\n") }).ci, ci, "fragment en CRLF : inséré en LF");
+  assert.equal(insererSocleTestsActions(gabarit, { lireFragment: (f) => fragment(f).replace(/\n+$/, "") }).ci, ci, "fragment sans fin de ligne");
 });
 
 test("le workflow Actions de mutation : regles à chaque push de develop, noyau à la demande, mesure précédente relue par l'artefact du run précédent (A-47, A-52)", async () => {
