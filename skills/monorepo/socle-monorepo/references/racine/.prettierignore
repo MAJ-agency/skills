@@ -20,5 +20,9 @@ scripts/github/
 scripts/verify/
 # /socle:poses-du-plugin
 
+# Gabarit de règle (skill `tickets`) : son en-tête YAML porte des repères `{{…}}` que Prettier lit comme des objets
+# et éclate en accolades espacées. Une règle écrite d'après lui, ses repères remplis, reste formatée.
+docs/agents/gabarits/regle.md
+
 # Fichiers GÉNÉRÉS : les reformater les fait diverger de leur source et casse
 # les gates de dérive. Chaque service ajoute les siens ci-dessous.

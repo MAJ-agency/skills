@@ -13,26 +13,26 @@ Le _pourquoi_ de cette règle, avec ses alternatives écartées, vit dans [`ADR_
 <TYPE>_<CTX>_<TRI>-<n>.<NN>       SPEC_NORD_PAY-3.02   (un ticket)
 ```
 
-| Partie   | Ce qu'elle dit                                  | Forme                                             |
-| -------- | ----------------------------------------------- | ------------------------------------------------- |
-| `TYPE`   | ce que c'est                                    | l'un des six types ci-dessous                     |
-| `CTX`    | le contexte, `ALL` pour ce qui vaut partout     | majuscules, `[A-Z][A-Z0-9]*` ; `ALL` toujours écrit |
-| `TRI`    | le **sujet**, pas le dossier                    | 2 à 4 lettres majuscules, du [registre](#registre-des-trigrammes) |
-| `n`      | la séquence, unique par type, contexte et trigramme | sans zéro de tête pour un document neuf ; un identifiant existant **ne se renomme pas**, même avec ses zéros (`LIC-05`), sauf pour résoudre une collision de sigles avant la première lecture par Anchorpost ([collision de sigles](#résoudre-une-collision-de-sigles)) |
-| `NN`     | l'index d'un ticket dans sa spec                | deux chiffres                                     |
+| Partie | Ce qu'elle dit                                      | Forme                                                                                                                                                                                                                                                                   |
+| ------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TYPE` | ce que c'est                                        | l'un des six types ci-dessous                                                                                                                                                                                                                                           |
+| `CTX`  | le contexte, `ALL` pour ce qui vaut partout         | majuscules, `[A-Z][A-Z0-9]*` ; `ALL` toujours écrit                                                                                                                                                                                                                     |
+| `TRI`  | le **sujet**, pas le dossier                        | 2 à 4 lettres majuscules, du [registre](#registre-des-trigrammes)                                                                                                                                                                                                       |
+| `n`    | la séquence, unique par type, contexte et trigramme | sans zéro de tête pour un document neuf ; un identifiant existant **ne se renomme pas**, même avec ses zéros (`LIC-05`), sauf pour résoudre une collision de sigles avant la première lecture par Anchorpost ([collision de sigles](#résoudre-une-collision-de-sigles)) |
+| `NN`   | l'index d'un ticket dans sa spec                    | deux chiffres                                                                                                                                                                                                                                                           |
 
 Un tiret bas sépare le type, le contexte et le trigramme. Un tiret simple ne précède que le numéro. Aucune autre forme.
 
 ### Les six types
 
-| Type   | Ce qu'il désigne                                                      | Où il vit                                   | Exemple              |
-| ------ | --------------------------------------------------------------------- | ------------------------------------------- | -------------------- |
-| `RULE` | une règle métier du registre                                          | `docs/metier/regles/<ctx>/`                 | `RULE_ALL_LIC-3`     |
-| `SPEC` | une spec de feature ; ses tickets portent son identifiant suivi de `.NN` | `docs/features/<feature>/<ctx>/`         | `SPEC_ALL_LIC-12`    |
-| `ADR`  | une décision et son pourquoi                                          | `docs/adr/`, un sous-dossier par sujet      | `ADR_ALL_ARC-11`     |
-| `DSG`  | un document de design (charte, tokens, planche)                       | `docs/design/`                              | `DSG_ALL_DES-1`      |
-| `DOC`  | un guide : architecture, infrastructure, référence fonctionnelle      | `docs/architecture/`, `docs/infrastructure/`, `docs/metier/reference/` | `DOC_ALL_API-2` |
-| `REQ`  | une demande de la MOA, avant sa spec                                  | `docs/demandes/<ctx>/`                      | `REQ_ALL_LIC-7`      |
+| Type   | Ce qu'il désigne                                                         | Où il vit                                                              | Exemple           |
+| ------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------- |
+| `RULE` | une règle métier du registre                                             | `docs/metier/regles/<ctx>/`                                            | `RULE_ALL_LIC-3`  |
+| `SPEC` | une spec de feature ; ses tickets portent son identifiant suivi de `.NN` | `docs/features/<feature>/<ctx>/`                                       | `SPEC_ALL_LIC-12` |
+| `ADR`  | une décision et son pourquoi                                             | `docs/adr/`, un sous-dossier par sujet                                 | `ADR_ALL_ARC-11`  |
+| `DSG`  | un document de design (charte, tokens, planche)                          | `docs/design/`                                                         | `DSG_ALL_DES-1`   |
+| `DOC`  | un guide : architecture, infrastructure, référence fonctionnelle         | `docs/architecture/`, `docs/infrastructure/`, `docs/metier/reference/` | `DOC_ALL_API-2`   |
+| `REQ`  | une demande de la MOA, avant sa spec                                     | `docs/demandes/<ctx>/`                                                 | `REQ_ALL_LIC-7`   |
 
 Un ticket n'a pas de type à lui : il n'existe pas sans sa spec (`SPEC_ALL_LIC-12.03`). Une carte de chantier porte l'identifiant de sa spec (`SPEC_ALL_LIC-12-<slug>.map.md`). Un compte rendu de réunion est daté et n'a pas d'identifiant.
 
@@ -83,15 +83,15 @@ anchorpost/                      manifest.json (écrit à la main) et anchorpost
 
 **Le dossier de contexte existe toujours**, même pour un projet à un seul contexte : `docs/metier/regles/all/`, `docs/features/<feature>/all/`, `docs/demandes/all/`. Pas de doute possible sur ce qui vaut partout.
 
-| Thème              | Dossier                 | Contenu                                                           | Frontière                                                                                  |
-| ------------------ | ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **ADR**            | `docs/adr/`             | les décisions et leur _pourquoi_                                  | un arbitrage entre alternatives ; sans alternative écartée, ce n'est pas une ADR           |
-| **Architecture**   | `docs/architecture/`    | guides techniques qui ne sont **pas** des décisions               | comment faire une fois décidé ; le _pourquoi_ reste dans l'ADR citée                       |
-| **Infrastructure** | `docs/infrastructure/`  | hébergement, base, CI/CD, déploiement                             | où et comment ça tourne ; jamais ce que le métier exige                                    |
-| **Design**         | `docs/design/`          | charte, tokens, planches, prototypes                              | ce que l'utilisateur voit et touche ; jamais une règle métier déguisée en écran            |
-| **Métier**         | `docs/metier/`          | `regles/` (le registre), `reference/`, `reunions/`                | **ce qui reste vrai après** la livraison ; une règle s'y écrit **une fois**                |
-| **Feature**        | `docs/features/`        | un dossier par feature, un sous-dossier par contexte              | **du travail en cours** ; une spec **cite** les règles, elle ne les formule jamais         |
-| **Demande**        | `docs/demandes/`        | ce que la MOA demande, avant qu'une spec existe                   | une demande naît d'un grilling et meurt dans une spec                                      |
+| Thème              | Dossier                | Contenu                                              | Frontière                                                                          |
+| ------------------ | ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **ADR**            | `docs/adr/`            | les décisions et leur _pourquoi_                     | un arbitrage entre alternatives ; sans alternative écartée, ce n'est pas une ADR   |
+| **Architecture**   | `docs/architecture/`   | guides techniques qui ne sont **pas** des décisions  | comment faire une fois décidé ; le _pourquoi_ reste dans l'ADR citée               |
+| **Infrastructure** | `docs/infrastructure/` | hébergement, base, CI/CD, déploiement                | où et comment ça tourne ; jamais ce que le métier exige                            |
+| **Design**         | `docs/design/`         | charte, tokens, planches, prototypes                 | ce que l'utilisateur voit et touche ; jamais une règle métier déguisée en écran    |
+| **Métier**         | `docs/metier/`         | `regles/` (le registre), `reference/`, `reunions/`   | **ce qui reste vrai après** la livraison ; une règle s'y écrit **une fois**        |
+| **Feature**        | `docs/features/`       | un dossier par feature, un sous-dossier par contexte | **du travail en cours** ; une spec **cite** les règles, elle ne les formule jamais |
+| **Demande**        | `docs/demandes/`       | ce que la MOA demande, avant qu'une spec existe      | une demande naît d'un grilling et meurt dans une spec                              |
 
 **Créés paresseusement** : un dossier naît avec son premier document, sauf le dossier de contexte `all/`, que le socle pose.
 
@@ -103,29 +103,29 @@ anchorpost/                      manifest.json (écrit à la main) et anchorpost
 
 Le nom du fichier porte l'identifiant complet. Un `grep` de l'identifiant trouve le fichier et toutes ses citations.
 
-| Objet                   | Nom du fichier                                              |
-| ----------------------- | ----------------------------------------------------------- |
-| règle                   | `RULE_<CTX>_<TRI>-<n>.md` (le titre est dans l'en-tête, pas dans le nom) |
-| spec                    | `SPEC_<CTX>_<TRI>-<n>-<slug>.spec.md`                       |
-| ticket                  | `issues/SPEC_<CTX>_<TRI>-<n>-<slug>.<NN>.issue.md`          |
-| carte de chantier       | `SPEC_<CTX>_<TRI>-<n>-<slug>.map.md`                        |
-| ADR, design, guide      | `ADR_<CTX>_<TRI>-<n>-<slug>.md`, `DSG_…`, `DOC_…`           |
-| demande                 | `REQ_<CTX>_<TRI>-<n>-<slug>.md`                             |
+| Objet              | Nom du fichier                                                           |
+| ------------------ | ------------------------------------------------------------------------ |
+| règle              | `RULE_<CTX>_<TRI>-<n>.md` (le titre est dans l'en-tête, pas dans le nom) |
+| spec               | `SPEC_<CTX>_<TRI>-<n>-<slug>.spec.md`                                    |
+| ticket             | `issues/SPEC_<CTX>_<TRI>-<n>-<slug>.<NN>.issue.md`                       |
+| carte de chantier  | `SPEC_<CTX>_<TRI>-<n>-<slug>.map.md`                                     |
+| ADR, design, guide | `ADR_<CTX>_<TRI>-<n>-<slug>.md`, `DSG_…`, `DOC_…`                        |
+| demande            | `REQ_<CTX>_<TRI>-<n>-<slug>.md`                                          |
 
 Le slug est en kebab-case minuscule, dans la langue du titre. Le nom de branche d'un ticket reprend l'identifiant en minuscules, tirets bas et points devenus tirets : `feat/spec-nord-pay-3-02-<nom>`.
 
 ### Hors nomenclature
 
-| Chemin                                  | Convention                                                                 |
-| --------------------------------------- | -------------------------------------------------------------------------- |
-| `docs/methode/`                         | nom parlant (`grilling.md`) : ce sont les règles elles-mêmes               |
-| `docs/sources/`                         | `<sujet>-<AAAA-MM-JJ>.<ext>`, entrées brutes datées à la source            |
-| `docs/metier/reunions/`                 | `reunion-<AAAA-MM-JJ>-<sujet>.md` ; une réunion n'est pas un sujet         |
-| `docs/design/proto/`                    | prototypes HTML jetables, un par parcours ; du code qu'on jette            |
-| `docs/agents/`                          | config des skills et gabarits                                              |
-| `anchorpost/`                           | `manifest.json`, `anchorpost.json` : noms fixes, lus par la CLI            |
-| `README.md`, `CLAUDE.md`, `GLOSSARY.md` | noms conventionnels, jamais renommés                                       |
-| `docs/questions-ouvertes.md`            | nom conventionnel, les questions non arbitrées                             |
+| Chemin                                  | Convention                                                         |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| `docs/methode/`                         | nom parlant (`grilling.md`) : ce sont les règles elles-mêmes       |
+| `docs/sources/`                         | `<sujet>-<AAAA-MM-JJ>.<ext>`, entrées brutes datées à la source    |
+| `docs/metier/reunions/`                 | `reunion-<AAAA-MM-JJ>-<sujet>.md` ; une réunion n'est pas un sujet |
+| `docs/design/proto/`                    | prototypes HTML jetables, un par parcours ; du code qu'on jette    |
+| `docs/agents/`                          | config des skills et gabarits                                      |
+| `anchorpost/`                           | `manifest.json`, `anchorpost.json` : noms fixes, lus par la CLI    |
+| `README.md`, `CLAUDE.md`, `GLOSSARY.md` | noms conventionnels, jamais renommés                               |
+| `docs/questions-ouvertes.md`            | nom conventionnel, les questions non arbitrées                     |
 
 **Pas de sommaire écrit à la main.** Le nom du fichier porte son identité, lister le dossier suffit. Le seul index est **généré** : `anchorpost/anchorpost.json`, quand le projet est suivi par Anchorpost ([`decisions.md`](decisions.md#documentation-vivante--trois-couches)).
 
@@ -152,6 +152,7 @@ Le tableau ne contient que les trigrammes **structurels**. Les trigrammes de **s
 
 ### Contextes du projet
 
+<!-- prettier-ignore -->
 | Contexte | Nom affiché | Statut |
 | -------- | ----------- | ------ |
 | `ALL`    | {{TITRE}}   | le socle, toujours présent |
@@ -184,11 +185,11 @@ On relit le plan, puis `--apply`, puis `--check`, qui doit sortir 0. Il demande 
 
 Une **règle** (`RULE`) dit ce que le **logiciel** permet, exige, calcule ou refuse. Ce qui n'en est pas une va ailleurs :
 
-| Ce que c'est                                                                         | Où ça va                                  | Exemple                                          |
-| ------------------------------------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------ |
-| une fonctionnalité voulue                                                            | une **demande** (`REQ`)                   | « Billetterie », « Partenaires »                 |
-| une règle de l'organisation cliente sans rapport avec le logiciel                    | un **document** (`DOC`), qui garde son énoncé, sa source et sa raison | une règle d'un organisme extérieur sur l'équipement, la composition d'une instance |
-| un doute sur l'application de la règle par le logiciel                               | reste une règle ; la question remonte au produit |                                          |
+| Ce que c'est                                                      | Où ça va                                                              | Exemple                                                                            |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| une fonctionnalité voulue                                         | une **demande** (`REQ`)                                               | « Billetterie », « Partenaires »                                                   |
+| une règle de l'organisation cliente sans rapport avec le logiciel | un **document** (`DOC`), qui garde son énoncé, sa source et sa raison | une règle d'un organisme extérieur sur l'équipement, la composition d'une instance |
+| un doute sur l'application de la règle par le logiciel            | reste une règle ; la question remonte au produit                      |                                                                                    |
 
 ## Créer un trigramme absent du registre
 

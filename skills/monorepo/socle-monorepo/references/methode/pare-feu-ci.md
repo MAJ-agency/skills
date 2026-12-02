@@ -29,6 +29,7 @@ Chaque gate protège **un** invariant. À définir précisément pour le projet 
 La forme suit la décision prise sur la multi-tenance (`ADR_ALL_ARC-2`, posée avec l'API par `socle-nest-hexagonal`).
 
 <!-- ══ TENANT-A ══ -->
+
 **Le gate d'appartenance.** Il n'y a pas de filet : la vérification explicite dans le use case EST la protection. Le gate le prouve.
 
 1. Pour chaque route touchant une ressource possédée, un cas « compte A demande la ressource de compte B » → refus (404 de préférence : ne pas révéler l'existence).
@@ -36,6 +37,7 @@ La forme suit la décision prise sur la multi-tenance (`ADR_ALL_ARC-2`, posée a
 
 <!-- ══ /TENANT-A ══ -->
 <!-- ══ TENANT-B ══ -->
+
 **Le gate anti-fuite tenant.** Trois vérifications, jouées contre une base migrée :
 
 1. **Introspection SQL.** Toute table du schéma `public` doit satisfaire : `relrowsecurity AND relforcerowsecurity` (RLS activée **et** forcée), colonne `tenant_id NOT NULL`, et des policies portant `USING` **et** `WITH CHECK`. Toute table non conforme doit figurer dans une **allowlist versionnée** — sinon échec.

@@ -41,7 +41,7 @@ Poser **la frontière en un seul tour**, chacune avec une recommandation, puis a
 
 > **Ne pas poser d'autres questions ici.** L'hébergement, l'authentification, l'observabilité : tout ça part en tickets à l'étape 6. Les poser maintenant, c'est demander d'arbitrer avant de savoir. Les réponses 6 et 7 sont **transmises à chaque skill de service** : lancé seul, un skill de service repose la question qui lui manque.
 
-**Les fichiers à branches.** Plusieurs gabarits portent **deux branches entre marqueurs** `<!-- ══ TENANT-A ══ -->` / `<!-- ══ TENANT-B ══ -->` (mono / multi-tenant) et `<!-- ══ ROLES-A ══ -->` / `<!-- ══ ROLES-B ══ -->` (sans / avec rôles), fermées par `<!-- ══ /… ══ -->`. Après la copie, **garder la branche choisie, supprimer l'autre et les quatre marqueurs**. Un fichier livré avec ses deux branches est un fichier **non tranché** : la vérification finale le refuse.
+**Les fichiers à branches.** Plusieurs gabarits portent **deux branches entre marqueurs** `<!-- ══ TENANT-A ══ -->` / `<!-- ══ TENANT-B ══ -->` (mono / multi-tenant) et `<!-- ══ ROLES-A ══ -->` / `<!-- ══ ROLES-B ══ -->` (sans / avec rôles), fermées par `<!-- ══ /… ══ -->`. Après la copie, **garder la branche choisie, supprimer l'autre et les quatre marqueurs**. Un marqueur retiré, ou une branche retirée avec ses marqueurs, emporte la ligne vide qui le suit seulement si une ligne vide le précède ; sinon, seule la ligne du marqueur part. Un fichier livré avec ses deux branches est un fichier **non tranché** : la vérification finale le refuse.
 
 Les placeholders des gabarits, **communs à tous les skills de service** : `{{PROJET}}` (kebab), `{{PROJET_SNAKE}}` (snake, pour les identifiants SQL), `{{SCOPE}}`, `{{TITRE}}`, `{{DESCRIPTION}}`, `{{LANGUE}}`, `{{DATE}}` (AAAA-MM-JJ).
 
@@ -51,7 +51,7 @@ Copier `references/` vers le dépôt selon la table de [`references/TABLE-RACINE
 
 **Ne pas créer** `apps/`, `packages/`, `docs/architecture/`, `docs/demandes/` ni `docs/features/<autre>/` : ils naissent avec leur premier fichier. Seul `docs/metier/regles/all/` est posé d'avance : le dossier de contexte existe toujours (`ADR_ALL_ARC-1`).
 
-**Les zones d'insertion.** `README.md`, `CLAUDE.md` et `.claude/rules/tests.md` contiennent des marqueurs `<!-- socle:<zone> -->` : c'est là que chaque skill de service insère ses lignes (une ligne de table, un paragraphe, un bloc). Les marqueurs **restent dans le fichier généré** — invisibles au rendu, ils permettent d'ajouter un service plus tard. Ne pas les supprimer, ne pas les déplacer.
+**Les zones d'insertion.** `README.md`, `CLAUDE.md` et `.claude/rules/tests.md` contiennent des marqueurs `<!-- socle:<zone> -->` : c'est là que chaque skill de service insère ses lignes (une ligne de table, un paragraphe, un bloc). Les marqueurs **restent dans le fichier généré** — invisibles au rendu, ils permettent d'ajouter un service plus tard. Ne pas les supprimer, ne pas les déplacer. Cinq zones ferment une table (`socle:tests`, `socle:prerequis`, `socle:commandes`, `socle:regles`, `socle:routing`) : leur marqueur est collé à la dernière ligne de la table, et la table et son marqueur se tiennent entre `<!-- prettier-ignore-start -->` et `<!-- prettier-ignore-end -->`, pour que Prettier ne sépare pas les lignes insérées de leur table.
 
 Détail de ce que contient la racine et pourquoi : [`references/CONTENU.md`](references/CONTENU.md).
 

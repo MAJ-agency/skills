@@ -15,24 +15,36 @@
 const EN_TETES_HISTORIQUES = new Set([]);
 
 export default {
-  extends: ['@commitlint/config-conventional'],
+  extends: ["@commitlint/config-conventional"],
   rules: {
-    'type-enum': [
+    "type-enum": [
       2,
-      'always',
-      ['feat', 'fix', 'refactor', 'test', 'docs', 'chore', 'ci', 'style', 'perf', 'build', 'revert'],
+      "always",
+      [
+        "feat",
+        "fix",
+        "refactor",
+        "test",
+        "docs",
+        "chore",
+        "ci",
+        "style",
+        "perf",
+        "build",
+        "revert",
+      ],
     ],
-    'scope-case': [2, 'always', 'lower-case'],
+    "scope-case": [2, "always", "lower-case"],
     // Sujet en français : accents, majuscules sur les noms propres. La casse imposée par
     // config-conventional est pensée pour l'anglais.
-    'subject-case': [0],
-    'header-max-length': [2, 'always', 120],
-    'body-max-line-length': [0],
-    'footer-max-line-length': [0],
+    "subject-case": [0],
+    "header-max-length": [2, "always", 120],
+    "body-max-line-length": [0],
+    "footer-max-line-length": [0],
   },
   // Commits produits par GitHub : fusion d'un sujet ou d'une livraison.
   ignores: [
     (msg) => /^Merge (pull request|branch|remote-tracking branch)/.test(msg),
-    (msg) => EN_TETES_HISTORIQUES.has(msg.split('\n', 1)[0]),
+    (msg) => EN_TETES_HISTORIQUES.has(msg.split("\n", 1)[0]),
   ],
 };

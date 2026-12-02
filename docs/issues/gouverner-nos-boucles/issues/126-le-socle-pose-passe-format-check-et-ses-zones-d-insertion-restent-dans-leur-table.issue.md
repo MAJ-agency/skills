@@ -1,11 +1,11 @@
 # Le socle posé en « chaîne seule » passe `format:check` : les gabarits au format qu'ils posent, et les lignes insérées restent dans leur table
 
-Status: needs-info
+Status: en cours — session du ticket 126, branche `ticket-126-socle-format-check`
 Type: task
 Modèle: opus — vingt gabarits de quatre skills à reformater, cinq tables à zone d'insertion à mettre hors de portée de Prettier, deux gestes de la pose (`trancher`, `inserer`) à sortir de `poserLaChaineSeule` et à corriger, les phrases des deux `SKILL.md` qui les écrivent, un garde qui gagne un gate et deux tests neufs ; un reformatage naïf passe pour juste et détache en silence les lignes que les skills insèrent (« La cause », 3). Les choix sont écrits ci-dessous et ont été joués sur une copie ; qui veut en changer un l'écrit à son lanceur, il ne tranche pas.
 Label: contre-revue
 Blocked by: —
-Dépendances: `prettier`
+Dépendances: `prettier` — accord du produit, 2026-12-02
 Fichiers chauds: `scripts/pose-du-socle.mjs` (`trancher`, 220-223 ; le bloc d'`inserer`, 327-343 ; le bloc `anchorpost`, 364-396, le routage 391-393) ; `scripts/socle-pose-passe-son-gate.test.mjs` (l'en-tête, 1-5 ; l'import, 13 ; après le `lint`, 83-84 ; deux tests neufs en fin de fichier) ; `package.json` et `pnpm-lock.yaml` du plugin (par `pnpm add -D`, jamais à la main) ; les vingt gabarits de « Les fichiers » et les six fragments `readme-ou-vit-quoi.md` ; `skills/monorepo/socle-monorepo/SKILL.md` (44, 54) ; `skills/chaine/socle-chaine-de-production/SKILL.md` (43, 53) ; `scripts/bascule.test.mjs` (225, une assertion) ; `.claude-plugin/plugin.json` et `NOTES-DE-VERSION.md`. **Seul dans sa PR.** Les tickets 96 et 104, qui changeaient `docs-agents/chaine-de-production.md` et devaient passer avant (ticket 114, « Hors périmètre »), sont `Fait` (PR 170 et 177). La PR #161, ouverte depuis le 2026-11-24 et en conflit avec `main`, change `docs-agents/chaine-de-production.md` et `fragments/claude-md-fusion.md` : si elle entre la première, la session reformate le gabarit sur `main` à jour ; sinon, la PR #161 reprend le gabarit reformaté. Aucune autre PR ouverte ne touche ces fichiers hors des fichiers de version. Aucun ticket ouvert des programmes `socles-a-jour-versions` et `socles-ci-circleci` ne les touche (le ticket 3 de `socles-ci-circleci`, `needs-triage`, ne touche que `fusionner`, `chantier` et `sujet`). Lignes lues sur `origin/main` à `19e61af` (plugin 9.3.3), relues à `50c50f2` (plugin 9.3.4) : aucun de ces fichiers n'a changé entre les deux.
 
 ## Le besoin
@@ -113,6 +113,7 @@ Tous dans `scripts/socle-pose-passe-son-gate.test.mjs`.
    - `trancher('a\n\n<!-- ══ TENANT-B ══ -->\n\nY\n\n<!-- ══ /TENANT-B ══ -->\n\nZ\n')` vaut `'a\n\nZ\n'` ;
    - `trancher('a\n<!-- ══ ROLES-B ══ -->\nY\n<!-- ══ /ROLES-B ══ -->\n\nZ\n')` vaut `'a\n\nZ\n'`.
 4. **Aucune nouvelle assertion de nombre de fichiers** : le seuil `poses.length >= 150` reste.
+5. **Aucun repère éclaté** (contre-relecture du tour 1), un test neuf, pour chacun des deux passages : `poserLaChaineSeule` dans un dossier neuf ; aucune ligne d'un fichier posé (hors images et polices) ne répond à `/\{ \{[^{}\n]*\} \}/`, la forme que Prettier donne à un repère `{{…}}` lu comme un objet dans un en-tête YAML. L'en-tête de `tickets/references/gabarits/regle.md` garde sa forme de `main`, et le `.prettierignore` posé porte `docs/agents/gabarits/regle.md`.
 
 ## Mutations
 
@@ -127,6 +128,8 @@ Chacune seule, le fichier remis après : chacune rouge. Toutes jouées en écriv
 | le fragment `readme-ou-vit-quoi.md` de la chaîne sans son bloc de code | le garde (`format:check`, deux passages) et le test 2 (deux passages) |
 | la ligne vide finale retirée du même fragment | le garde, `format:check`, deux passages |
 | `<!-- prettier-ignore -->` retiré de `nomenclature.md` | le garde, `format:check`, deux passages |
+| `regle.md` (gabarit `tickets`) reformaté par Prettier | le test 5, deux passages |
+| la ligne `docs/agents/gabarits/regle.md` retirée du `.prettierignore` posé | le garde, `format:check`, deux passages |
 
 ## Vérification
 
@@ -154,6 +157,10 @@ Les trois zones collées à une liste, `socle:lire-ensuite` (`README.md:129`, so
 - Passer les gabarits de tous les skills à Prettier dans un gate du plugin : le garde ne lit que ce que la pose « chaîne seule » pose.
 
 ## Comments
+
+- 2026-12-02 — Session du ticket, tour 2 (contre-relecture non conforme au sommet `814e4b0`). Le reformatage avait éclaté les repères de l'en-tête YAML de `tickets/references/gabarits/regle.md` (`title: { { … } }`, la ligne `sources`). L'en-tête est rendu à sa forme de `main`. Le gabarit posé est mis hors de portée de Prettier par une ligne du `.prettierignore` du socle. Les deux voies ont été essayées : `# prettier-ignore` dans l'en-tête YAML tient aussi, mais il serait recopié dans chaque règle écrite d'après le gabarit. Test 5 et deux mutations ajoutés, toutes deux rouges. `git diff origin/main -- skills | grep "{ {"` est vide : aucun autre repère des dix-neuf autres gabarits n'a changé.
+
+- 2026-12-02 — Session du ticket. Décisions 1 à 9 appliquées telles qu'écrites, sur `main` à `29fb692` (plugin 9.3.4) ; version 9.4.0. Le garde, rouge avant les gabarits (quatre tests rouges sur cinq, `trancher` déjà corrigé), puis vert : cinq tests sur cinq en 4,3 s. Les sept mutations rejouées, chacune seule, chacune rouge comme la table le dit. `env -u NODE_PATH timeout 1800 pnpm test` : 1749 tests, 1749 passés, 0 échec, 0 sauté, en 16 min 20 s, sortie 0 (1746 de `main`, aucun banc changé depuis `19e61af`, plus les trois tests neufs). Choix pris prudemment : le fragment d'arborescence de la chaîne garde ses `├──` dans son bloc de code (le test 2 les exige) ; `/maj-skills:revue-de-ticket` n'est pas jouée, ni le ticket ni le dépôt ne l'invoquent et `Label: contre-revue` confie la contre-relecture à l'architecte.
 
 - 2026-11-30 — Architecte. Statut `needs-info` : le ticket est relu et prêt, il n'attend que l'accord du produit sur la dépendance `prettier` ; il passe `ready-for-agent` quand la ligne `Dépendances:` porte cet accord.
 
