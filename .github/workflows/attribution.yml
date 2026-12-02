@@ -1,0 +1,26 @@
+# Le contrôle de la ligne d'attribution (ticket 128 de gouverner-nos-boucles, P-69) : aucun commit d'une PR vers main
+# et aucun corps de PR ne porte une ligne `Claude-Session:`. À part de ci.yml : il se rejoue à l'édition du corps
+# (`edited`) sans relancer les bancs, en quelques secondes. Le corps se lit dans le fichier de l'événement, jamais
+# interpolé dans une commande. Le nom du job (`attribution`) est celui qu'un administrateur rend obligatoire.
+# Une PR qui touche ce fichier ou scripts/attribution.mjs se contrôle avec sa propre version : elle passe par la
+# contre-relecture de l'architecte, qui vérifie ce point (ticket 128, « Limite »).
+name: Attribution
+on:
+  pull_request:
+    branches: ['main']
+    types: [opened, edited, synchronize, reopened]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  attribution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - run: node scripts/attribution.mjs
