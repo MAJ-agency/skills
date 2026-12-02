@@ -922,23 +922,15 @@ test('N10 — la reprise après arbitrage (règle 4) : un tour neuf aux mêmes s
   assert.equal(d.json(r)[0].distribution, distribution(2, sha, ['session_rel1'], ' (après arbitrage, non compté)'));
 });
 
-// Un faux `gh` qui coupe en deux pages la réponse paginée des commentaires (`[a][b]`, ou `[a]` et `[b]` sur deux
-// lignes). Son texte ne contient rien de variable (A-181) : le faux GitHub et le séparateur des pages lui viennent de
-// l'environnement (`BANC_FAUX_GH`, `BANC_SEPARATEUR`).
-const DEUX_PAGES = `#!/bin/sh
-case "$*" in *--paginate*comments*) out=$(node "$BANC_FAUX_GH" "$@") || exit $?; printf '%s' "$out" | node -e 'let s="";process.stdin.on("data",(c)=>(s+=c)).on("end",()=>{const a=JSON.parse(s);const h=Math.ceil(a.length/2);process.stdout.write(JSON.stringify(a.slice(0,h))+process.env.BANC_SEPARATEUR+JSON.stringify(a.slice(h))+"\\n")})'; exit 0 ;; esac
-exec node "$BANC_FAUX_GH" "$@"
-`;
-
+// Deux pages de commentaires, comme GitHub : cent commentaires sans forme après la distribution, le verdict en 102e
+// position, sur la seconde page (`per_page=100`). Une lecture de la seule première page ne le verrait pas.
 test('N12 — deux pages de commentaires : la décision les lit toutes, le verdict de la seconde compte', () => {
-  for (const separateur of ['', '\n']) {
-    const d = monter();
-    const sha = pr(d);
-    ajouter(d, [distribution(1, sha, ['session_rel1']), 2], [verdict(sha, 1, 'session_rel1', 'validé'), 3]);
-    Object.assign(d.env, { BANC_FAUX_GH: join(CHAINE, 'sujet/scripts/faux-gh.mjs'), BANC_SEPARATEUR: separateur });
-    writeFileSync(join(d.racine, 'bin/gh'), DEUX_PAGES);
-    assert.deepEqual(d.json(d.lancer('passe')).map((g) => [g.regle, g.poser]), [[2, 'à-fusionner']], JSON.stringify(separateur));
-  }
+  const d = monter();
+  const sha = pr(d);
+  const bruit = Array.from({ length: 100 }, (_, i) => [`Note de passage ${i + 1}`, 2]);
+  ajouter(d, [distribution(1, sha, ['session_rel1']), 2], ...bruit, [verdict(sha, 1, 'session_rel1', 'validé'), 3]);
+  assert.ok(d.etat().pulls[0].commentaires.length > 101, 'le verdict est au-delà de la première page');
+  assert.deepEqual(d.json(d.lancer('passe')).map((g) => [g.regle, g.poser]), [[2, 'à-fusionner']]);
 });
 
 test('N13 — la panne : une session remplacée, la remplaçante muette au-delà du délai : `Relecture en panne`, l’architecte, l’auteur et le conducteur prévenus', () => {
@@ -1265,11 +1257,10 @@ test('contre-relecture 147 — les événements sur deux pages, la dernière pos
   const d = monter();
   const sha = pr(d, { labels: ['à-relire', 'à-reprendre'] });
   ajouter(d, [distribution(1, sha, ['session_rel1']), 2], [verdict(sha, 1, 'session_rel1', 'refusé'), 3]);
-  const evenements = [['labeled', 'à-reprendre', 1], ['unlabeled', 'à-reprendre', 2], ['labeled', 'à-reprendre', 4], ['labeled', 'à-relire', 4]].map(([event, label, m]) => ({ event, label, created_at: minute(m) }));
+  // Cent événements d'une autre étiquette d'abord : les quatre qui décident sont sur la seconde page (`per_page=100`).
+  const bruit = Array.from({ length: 100 }, () => ({ event: 'labeled', label: 'bruit', created_at: minute(0) }));
+  const evenements = [...bruit, ...[['labeled', 'à-reprendre', 1], ['unlabeled', 'à-reprendre', 2], ['labeled', 'à-reprendre', 4], ['labeled', 'à-relire', 4]].map(([event, label, m]) => ({ event, label, created_at: minute(m) }))];
   d.github({ pulls: [{ ...d.etat().pulls[0], evenements }] });
-  // Comme GitHub : sans `--paginate`, la première page seule ; avec, les deux, à la suite.
-  Object.assign(d.env, { BANC_FAUX_GH: join(CHAINE, 'sujet/scripts/faux-gh.mjs') });
-  writeFileSync(join(d.racine, 'bin/gh'), '#!/bin/sh\ncase "$*" in *issues/12/events*) out=$(node "$BANC_FAUX_GH" "$@") || exit $?; case "$*" in *--paginate*) tout=1 ;; *) tout= ;; esac; printf \'%s\' "$out" | TOUT="$tout" node -e \'let s="";process.stdin.on("data",(c)=>(s+=c)).on("end",()=>{const a=JSON.parse(s);const h=Math.ceil(a.length/2);process.stdout.write(JSON.stringify(a.slice(0,h))+(process.env.TOUT?JSON.stringify(a.slice(h)):"")+"\\n")})\'; exit 0 ;; esac\nexec node "$BANC_FAUX_GH" "$@"\n');
   const g = d.json(d.lancer('jouer', '12'))[0];
   assert.deepEqual([g.geste, g.poser, g.lignes], ['etiqueter', 'à-reprendre', []], JSON.stringify(g));
 });

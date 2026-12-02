@@ -506,7 +506,9 @@ const pannePour = (d, n) => {
   const marque = join(d.racine, `panne-${n}`);
   writeFileSync(marque, "");
   const fauxGh = new URL(existsSync(new URL("./faux-gh.mjs", import.meta.url)) ? "./faux-gh.mjs" : "../../sujet/scripts/faux-gh.mjs", import.meta.url).pathname;
-  writeFileSync(join(d.racine, "bin", "gh"), `#!/bin/sh\ncase " $* " in *issues/${n}/comments*) case " $* " in *" --jq "*) ;; *) if [ -f ${JSON.stringify(marque)} ]; then rm -f ${JSON.stringify(marque)}; echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; fi ;; esac ;; esac\nexec node ${JSON.stringify(fauxGh)} "$@"\n`, { mode: 0o755 });
+  // La panne vise la lecture de la boucle, jamais le compte des renvois de `file.sh` (`renvois_de`), qui lit les mêmes
+  // commentaires par le même appel : un appel dont un processus parent joue `file.sh` passe.
+  writeFileSync(join(d.racine, "bin", "gh"), `#!/bin/sh\nde_file() { p=$PPID; while [ -n "$p" ] && [ "$p" -gt 1 ]; do case "$(ps -o args= -p "$p")" in *file.sh*) return 0 ;; esac; p=$(ps -o ppid= -p "$p" | tr -d ' '); done; return 1; }\ncase " $* " in *issues/${n}/comments*) if [ -f ${JSON.stringify(marque)} ] && ! de_file; then rm -f ${JSON.stringify(marque)}; echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; fi ;; esac\nexec node ${JSON.stringify(fauxGh)} "$@"\n`, { mode: 0o755 });
   return marque;
 };
 const reprise = (n) => new RegExp(`^\\[#${n}\\] REPRISE à la veille suivante : commentaires de #${n} illisibles \\(GitHub\\), aucune sous-PR de sujet\\/lot n'est prise à ce tour$`, "m");
