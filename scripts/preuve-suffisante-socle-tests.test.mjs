@@ -227,7 +227,11 @@ test("socle-tests insère la couverture du diff et le rapport de preuves dans le
   for (const lieu of ["test-db-apres", "qualite-apres"]) {
     assert.throws(() => insererSocleTestsActions(gabarit.replace(`# socle-tests:${lieu}\n`, "")), new RegExp(`\\.github/workflows/ci\\.yml : marqueur « # socle-tests:${lieu} » absent`));
     assert.throws(() => insererSocleTestsActions(gabarit.replace(`# socle-tests:${lieu}\n`, `# socle-tests:${lieu} \n`)), /absent/);
+    assert.throws(() => insererSocleTestsActions(gabarit.replace(`# socle-tests:${lieu}\n`, `# socle-tests:${lieu}-x\n`)), /absent/, "variante voisine");
   }
+  const sansFin = gabarit.replace(/\n$/, "");
+  assert.ok(sansFin.endsWith("# socle-tests:test-db-apres"), "le marqueur de test-db est la dernière ligne de ci.yml");
+  assert.equal(insererSocleTestsActions(sansFin), ci.replace(/\n$/, ""), "dernière ligne sans fin de ligne : même insertion");
   const crlf = insererSocleTestsActions(gabarit.replace(/\n/g, "\r\n"));
   assert.equal(crlf, ci.replace(/\n/g, "\r\n"), "CRLF : même insertion, fins de ligne gardées");
   const fragment = (f) => readFileSync(join(RACINE, ACTIONS_TESTS, f), "utf8");
