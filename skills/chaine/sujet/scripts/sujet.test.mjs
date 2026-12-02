@@ -720,14 +720,17 @@ test("livrer ouvre la PR sans à-fusionner, et le dit", () => {
   assert.deepEqual(j.filter((e) => /labels$/.test(e.route)), []);
 });
 
-test("livrer sans gh utilisable : sortie 14, fichier de titre et de corps hors de l'arbre, aucune PR, l'aide MCP affichée", () => {
+test("livrer sans gh utilisable : sortie 14, fichier de titre et de corps hors de l'arbre, aucune PR, l'aide REST affichée", () => {
   const d = sujetAvecCarte("5-livraison");
   d.github({ pulls: [], compteIllisible: true });
   const r = d.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison");
   assert.equal(r.status, 14, r.stdout + r.stderr);
   assert.match(r.stdout, /PR NON OUVERTE \(compte illisible \(gh: Resource not accessible by integration \(HTTP 403\)\)\)/);
-  assert.match(r.stdout, /list_pull_requests\(owner: "[^"]+", repo: "[^"]+", base: "sujet\/demo", state: "open"\)/);
-  assert.match(r.stdout, /create_pull_request\(owner: "[^"]+", repo: "[^"]+", base: "develop", head: "sujet\/demo"/);
+  assert.match(r.stdout, /gh api "repos\/[^/]+\/[^/]+\/pulls\?state=open&base=sujet\/demo&per_page=100&page=1"/);
+  assert.match(r.stdout, /gh api repos\/[^/]+\/[^/]+\/pulls -f title=<ligne 1 du fichier> -f head=sujet\/demo -f base=develop/);
+  assert.match(r.stdout, /gh api repos\/[^/]+\/[^/]+\/issues\/<n>\/labels -f "labels\[\]=à-fusionner"/);
+  assert.match(r.stdout, /rejouer une fois les appels REST/);
+  assert.match(r.stdout, /l'outil GitHub MCP, s'il est chargé/);
   const chemin = /Fichier : (\S+)/.exec(r.stdout)[1];
   assert.ok(chemin.startsWith("/"));
   const fichier = readFileSync(chemin, "utf8").split("\n");
@@ -753,7 +756,7 @@ test("livrer sans gh utilisable en phase 4 : aucune branche jetable poussée, l'
   d.github({ pulls: [], compteIllisible: true });
   const r = d.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison intermédiaire");
   assert.equal(r.status, 14, r.stdout + r.stderr);
-  const tete = /head: "(livraison\/demo-\d{8}-\d{4})"/.exec(r.stdout)[1];
+  const tete = /-f head=(livraison\/demo-\d{8}-\d{4}) /.exec(r.stdout)[1];
   assert.match(r.stdout, new RegExp(`git push origin origin/sujet/demo:refs/heads/${tete}`));
   assert.equal(d.git("ls-remote", "--heads", "origin", "livraison/*"), "");
   assert.deepEqual(d.journal().filter((e) => e.methode === "POST"), []);
@@ -931,7 +934,7 @@ test("livrer sans gh utilisable, livraison intermédiaire avec un commit de rég
   assert.equal(r.status, 14, r.stdout + r.stderr);
   const [, sha, tete] = /git push origin ([0-9a-f]{40}):refs\/heads\/(livraison\/demo-\d{8}-\d{4})/.exec(r.stdout) ?? [];
   assert.ok(sha, r.stdout);
-  assert.ok(r.stdout.includes(`head: "${tete}"`), r.stdout);
+  assert.ok(r.stdout.includes(`-f head=${tete} `), r.stdout);
   assert.equal(sujet(d, "--format=%s", sha), REGENERE);
   assert.equal(sujet(d, "--format=%P", sha), avant);
   assert.doesNotMatch(r.stdout, /git push origin origin\/sujet\/demo:/);

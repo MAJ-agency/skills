@@ -2,6 +2,23 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.6.0 — 2026-12-02
+
+Mineure : les textes et les messages de la chaîne donnent `gh api` en REST en premier, l'outil GitHub MCP en seconde voie s'il est chargé ; la sortie du brouillon, sans voie REST, passe par le repli A-38 (ticket 5 de « définitions d'agents »).
+
+### Ce qui change
+
+- **Les skills** (`chantier`, `revue-adversariale`, `sujet`, `tickets`, `relecture`, `revue-de-ticket`, `fusionner`) écrivent l'appel REST de chaque geste : lire une PR, lire ses commentaires et ses fichiers page par page, créer une PR, changer sa base ou son corps, poser un label, écrire un commentaire.
+- **Les fichiers posés dans les projets** suivent : le fragment `CLAUDE.md` de la fusion, `chaine-de-production.md`, `admin.md`, `labels.sh`, `issue-tracker.md`.
+- **Les messages des scripts** (`sujet.sh`, `avancement.mjs`, `ticket-libre.mjs`, `next-id.mjs`) donnent l'appel REST. Après un échec de `gh`, ils disent de rejouer cet appel une fois, puis l'outil GitHub MCP s'il est chargé, sinon d'écrire l'échec à qui a lancé la session.
+- **La sortie du brouillon** n'a pas de voie REST (`PATCH pulls/<n>` n'accepte pas `draft`). Sans l'outil GitHub MCP, la session passe directement par le repli A-38 : fermer la PR brouillon, la rouvrir hors brouillon par `POST pulls`, reprendre base, titre, corps et étiquettes, puis pousser. Les gestes du repli s'écrivent en REST. La PR de cadrage d'un chantier rouverte ainsi change de numéro : le conducteur écrit le nouveau numéro dans la carte du chantier. L'essai d'`admin.md` devient l'essai du repli.
+- **`RAISON_GH_ECRIT`** (`regles.mjs`) nomme `gh api` en premier ; la règle ne change pas. Les gardes des outils MCP restent, l'outil restant une seconde voie.
+- **Les bancs** qui épinglent ces textes suivent, sans être assouplis.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer le fragment `CLAUDE.md` de la fusion, `chaine-de-production.md`, `issue-tracker.md`, `labels.sh`, et les scripts `avancement.mjs`, `ticket-libre.mjs` et `next-id.mjs`.
+
 ## 9.5.1 — 2026-12-02
 
 Patch : les scripts de la chaîne lisent les listes de GitHub page par page, sans `gh api --paginate` (ticket 4 de « définitions d'agents »).

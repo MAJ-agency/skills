@@ -16,7 +16,7 @@
  *      fichiers ajoutent ou modifient celui du ticket (`pr-ouvertes.mjs`, `gh api` en REST :
  *      `SPEC_ALL_XYZ-1.45` a été pris deux fois, sa PR ne le citait ni dans le titre ni dans la
  *      branche). Sans `gh` authentifié (session cloud), le script ne conclut pas : il donne les
- *      recherches à faire par l'outil GitHub MCP.
+ *      appels REST (`gh api`) à rejouer une fois, puis l'outil GitHub MCP s'il est chargé.
  *
  * Usage : node scripts/docs/ticket-libre.mjs SPEC_ALL_SOC-1.03
  * Sorties : 0 libre · 1 pris (le script dit par qui ; ticket archivé compris) · 2 usage ou ticket introuvable
@@ -127,7 +127,7 @@ if (pris.length) {
   if (surRepli.length) {
     const [o, r] = depot();
     console.log(`\nBranche sans vérification de sa PR (gh indisponible) : si toutes ses PR sont fermées, elle ne prend pas le ticket.`);
-    for (const b of surRepli) console.log(`  ${b} : list_pull_requests(owner: "${o}", repo: "${r}", head: "${o}:${b}", state: "all")`);
+    for (const b of surRepli) console.log(`  ${b} : gh api "repos/${o}/${r}/pulls?state=all&head=${o}:${b}&per_page=100&page=1"`);
   }
   process.exit(1);
 }
@@ -135,11 +135,11 @@ if (!prVerifiees) {
   const [o, r] = depot();
   console.log(
     `\nPR NON VÉRIFIÉES (gh indisponible) : statut et branches libres, mais une PR ouverte peut déjà le prendre.
-Chercher par l'outil GitHub MCP avant de commencer, sur des PR ouvertes seulement :
-  search_pull_requests(owner: "${o}", repo: "${r}", query: "${id} is:open")
+Rejouer une fois ces appels REST avant de commencer, sur des PR ouvertes seulement (sinon l'outil GitHub MCP, s'il est chargé : search_pull_requests, list_pull_requests, pull_request_read get_files ; sinon écrire l'échec à qui a lancé la session) :
+  gh api -X GET search/issues -f q='${id} repo:${o}/${r} is:pr is:open'
     → ne retenir que la PR dont le titre ou la branche porte l'identifiant entier (pas ${id}0, pas la spec seule)
-  list_pull_requests(owner: "${o}", repo: "${r}", state: "open")
-    → pour chaque PR : pull_request_read(method: "get_files", owner: "${o}", repo: "${r}", pullNumber: <n>)
+  gh api "repos/${o}/${r}/pulls?state=open&per_page=100&page=N"
+    → pour chaque PR : gh api "repos/${o}/${r}/pulls/<n>/files?per_page=100&page=N"
       le ticket est pris si elle ajoute ou modifie un fichier nommé ${id.replace(/\.\d+$/, '')}-<slug>.${id.split('.').pop()}.issue.md hors de issues/archive/
 Aucun résultat → libre : le réserver tout de suite (branche + PR brouillon, docs/agents/issue-tracker.md).`,
   );

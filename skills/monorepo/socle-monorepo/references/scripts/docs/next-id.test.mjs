@@ -209,14 +209,16 @@ test('une spec que seule une PR ouverte ajoute compte', () => {
   assert.doesNotMatch(r2.stderr, /non lues/, 'tout a été lu : rien à dire');
 });
 
-test('gh indisponible : le numéro sort, sortie 0, et la sortie d\'erreur dit comment lire les PR ouvertes par l\'outil GitHub MCP', () => {
+test('gh indisponible : le numéro sort, sortie 0, et la sortie d\'erreur donne la lecture REST des PR ouvertes, puis l\'outil GitHub MCP', () => {
   const d = depotJouet({ fichiers: SOC2 });
   const r = lancer(d, 'SPEC', 'ALL', 'SOC');
   assert.equal(r.status, 0);
   assert.equal(r.stdout, '3\n');
   assert.match(r.stderr, /PR ouvertes non lues \(gh indisponible\)/);
-  assert.match(r.stderr, /list_pull_requests/);
-  assert.match(r.stderr, /pull_request_read get_files/);
+  assert.match(r.stderr, /gh api "repos\/<propriétaire>\/<dépôt>\/pulls\?state=open&per_page=100&page=N"/);
+  assert.match(r.stderr, /pulls\/<n>\/files\?per_page=100&page=N/);
+  assert.ok(r.stderr.indexOf('gh api') < r.stderr.indexOf('outil GitHub MCP'), 'gh api en premier');
+  assert.match(r.stderr, /écrire l'échec à qui a lancé la session/);
   assert.match(r.stderr, /Réserver aussitôt/);
 });
 
