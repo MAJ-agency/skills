@@ -1,6 +1,6 @@
 # Les lectures GitHub des scripts paginent page par page, sans `--paginate` (correctif)
 
-Status: ready-for-agent
+Status: Fait — PR #225
 Type: task
 Modèle: opus — une fonction de lecture centrale à paginer sans changer son contrat, un faux GitHub à rendre fidèle aux pages, une dizaine de bancs qui en dépendent.
 Blocked by: 3
