@@ -345,7 +345,8 @@ Vague 1 fusionnée le 2026-11-13 par le capitaine de `skills` (`main` à `8eb1c9
 | session du ticket 124 du 2026-11-29 | ticket (Opus, archivée) | 124 | 20,60 | 482 k |
 | session du ticket 125 du 2026-11-29 | ticket (Opus, archivée) | 125 | 8,32 | 284 k |
 | capitaine skills du 2026-11-30 | capitaine (Sonnet, archivé) | — (doublon, sans outil GitHub MCP) | 0,31 | 97 k |
-| session du ticket 127 du 2026-12-02 | ticket (Sonnet, en vie) | 127, PR #218 | 0,44 au relevé de 11 h 06 | 113 k |
+| session du ticket 127 du 2026-12-02 | ticket (Sonnet, archivée) | 127, PR #218 | 0,44 | 113 k |
+| capitaine skills du 2026-12-02 | capitaine (Sonnet, archivé) | — (fusion refusée par le contrôle des permissions) | 0,42 | 98 k |
 | session du ticket 126 du 2026-12-02 | ticket (Opus, en vie) | 126 | à relever | — |
 | session du ticket 128 du 2026-12-02 | ticket (Sonnet, en vie) | 128 | à relever | — |
 
@@ -1695,3 +1696,4 @@ La session de suite fait, dans cet ordre :
 - 2026-12-02 10 h 55 UTC — Dix branches anciennes supprimées par le produit, depuis son poste (avant le 23 novembre, ou dont le contenu est entré sur `main`), lu par `git ls-remote` : restent `main`, les branches des PR ouvertes, deux branches de sessions en cours, deux branches de « socles à jour » et celle de la #203 fermée, à trancher par leurs programmes.
 - 2026-12-02 11 h 00 UTC — Les trois branches restantes d'autres programmes lues à la source : `fusionner-pipeline-circleci-verifie` (#203, fermée par l'architecte de « socles à jour », décision A-37 de sa carte : défaut déjà tenu sur `main` depuis #198), `docs/socles-a-jour-suivi-3` (#206, fermée par son auteur, remplacée par la PR suivante) et `docs/socles-a-jour-suivi-2` (sans PR, antérieure à la carte de `main`). Aucun architecte de « socles à jour » visible sur ce compte ; suppression proposée au produit.
 - 2026-12-02 11 h 06 UTC — Ticket 127 livré : PR #218 (9.3.5, trois fichiers), contre-relue par un relecteur neuf, conforme au sommet `fa8096a`, verdict écrit sur la PR au nom du relecteur. Sessions des tickets 126 et 128 lancées (Opus et Sonnet, depuis `main`, 9.3.4 suivie) ; le ticket 128, écrit et relu (« pas prêt », corrigé), arrive sur `main` par la PR de sa session.
+- 2026-12-02 12 h 15 UTC — #218 fusionnée à la main par le produit (`713d769`, 9.3.5) ; arbre de `main` identique au sommet relu `fa8096a`, lu à la source. Le capitaine skills du 2026-12-02 (procédure en `gh api` REST, `A-284`) avait tout vérifié, mais le contrôle automatique des permissions a refusé son appel de fusion : il est archivé, le produit fusionne à la main. #219 (tour 2 conforme à `e96390b`) et #220 (conforme à `20995a4`) : la #220 fusionne `main` (conflit de version), puis la #219. Session du ticket 127 archivée.
