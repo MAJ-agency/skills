@@ -33,6 +33,8 @@ Relevé du 2026-11-29 (lecture seule) sur `develop` du troisième projet (`f26b4
 6. **Chemins sensibles** : `.circleci/**` et `scripts/ci/**` rejoignent `cheminsSensibles` de `chaine.json`.
 7. **Recette de l'admin** (`admin.md`) réécrite pour CircleCI : projet CircleCI avec « All pushes », « Only build pull requests » décoché, annulation des workflows redondants, secrets non passés aux forks, contexte `<dépôt>-github-lecture` restreint au projet avec `GITHUB_TOKEN_LECTURE` (jeton GitHub à grain fin, *Pull requests: read* et *Contents: read*, limité au dépôt, un an) ; checks exigés basculés vers `ci/circleci: <job>` après un premier pipeline vert : ceux du workflow `pr` sur `develop`, ceux du workflow `push` sur `main` (A-27) ; aucun ruleset de checks sur `sujet/*` (A-29).
 
+**Amendement du 2026-12-02 (P-3).** La règle 1 change : le socle pose **les deux** CI, CircleCI et GitHub Actions, et un projet passe de l'une à l'autre par des réglages de plateforme, sans modifier son dépôt (ticket 5). Les règles 3 à 7 restent ; celles qui ne valent que sous CircleCI le disent (A-41).
+
 ## Décisions de conception
 
 - A-13 — zizmor (linter de workflows Actions) n'est plus posé : il n'a plus d'objet sans `.github/workflows/` ; `circleci-durcie` tient le durcissement. Raison : règle 1.
@@ -58,6 +60,18 @@ Relevé du 2026-11-29 (lecture seule) sur `develop` du troisième projet (`f26b4
 - A-36 — (2026-11-29) `preuves.mjs` écrit le rapport entier sur la sortie standard sous `CIRCLECI=true` seulement ; en local (pre-push, fin de tour), rien ne change. Raison : sous CircleCI, le journal du job tient lieu du résumé du job d'Actions ; en local, la sortie du gate reste celle d'aujourd'hui.
 
 - A-38 — (2026-11-29) Si GitHub refuse à la session la sortie du brouillon (constaté sur le troisième projet), elle ferme sa PR brouillon et en ouvre une neuve hors brouillon depuis la même branche, puis pousse ; l'admin vérifie le droit à la pose (`admin.md`). La neuve reprend base, titre, corps et étiquettes ; tout se fait dans le même tour, du commentaire de renvoi sur l'ancienne à `Status: Fait — PR #<n>` et au push. Elle suit le régime de sa propre date d'ouverture ; si GitHub refuse aussi la fermeture, la session s'arrête et l'écrit à qui l'a lancée. Ticket 4. Raison : sans repli, la règle 3 laisse une session incapable de finir seule ; ouvrir une PR hors brouillon demande moins de droits que la sortie du brouillon, et le push qui suit crée le pipeline qui compte.
+
+- A-40 — (2026-12-02) Le socle pose `.circleci/config.yml` **et** les workflows Actions (`ci.yml`, `pr-titre.yml` ; la mutation par `socle-tests`), rétablis depuis le parent de `fa5319c` et mis à jour. Une seule CI est active, choisie sur les plateformes. Raison : P-3 ; aucune clé de configuration à tenir, les lecteurs lisent déjà les deux.
+- A-41 — (2026-12-02) Actions vérifie aussi les brouillons, sans `if:` sur `draft`. Raison : sous Actions, un job sauté compte comme réussi (ADR, l. 13) : ce serait D1. La règle « sortir du brouillon, puis pousser » reste une règle de CircleCI, sans effet sous Actions.
+- A-42 — (2026-12-02) `perimetre.mjs` lit aussi l'environnement d'Actions et écrit le même `perimetre.json`, joué en première étape de chaque job d'Actions ; aucun job `perimetre` sous Actions. Raison : une seule logique de périmètre (documentation seule, arrêt de `test-db`, plage de `commits`, bases) sous les deux CI.
+- A-43 — (2026-12-02) Sous Actions, `ci.yml` porte `qualite`, `commits`, `test-db`, exigés sur `develop` et `main` ; `pr-titre.yml` porte `pr-titre`, non exigé ; actions épinglées aux empreintes de la CI du dépôt `skills`. Raison : les noms des checks exigés ne diffèrent d'une CI à l'autre que par le préfixe `ci/circleci: `, seul réglage du passage.
+- A-44 — (2026-12-02) Garde `actions-durcie.mjs` dans un script `check:actions` inséré par la pose (comme A-26) ; `zizmor` ne revient pas. Raison : aucune dépendance nouvelle sans accord humain.
+- A-45 — (2026-12-02) L'ADR garde son nom de fichier, son titre devient « CI sur CircleCI ou GitHub Actions ». Version : mineure. Raison : le nom est figé par la pose ; un ajout au contrat, rien de retiré.
+- A-46 — (2026-12-02) `socle-tests` insère ses fragments dans les deux fichiers, aux mêmes marqueurs (ticket 6). Raison : un projet passé sur Actions ne perd ni la couverture du diff ni les preuves.
+- A-47 — (2026-12-02) Mutation sous Actions : même cadence que sous CircleCI, mesure précédente relue par l'artefact du run précédent (ticket 6). Raison : possible sans jeton nouveau sous Actions.
+
+- A-48 à A-51 — (2026-12-02, seconde relecture) Sous Actions : checkout de la tête de la PR, `fetch-depth: 0`, `persist-credentials: false`, aucun `git fetch` ; périmètre tiré de l'événement, sans API ni jeton, écrit au chemin lu par les jobs et dans `$GITHUB_OUTPUT`, arrêts par `if:` d'étape ; empreintes reprises de la CI de `skills`, pas leurs entrées ; la garde refuse toute expression dans un `run:`. Détail dans le ticket 5. Raison : un dépôt privé sans identifiants persistés ne fetche pas, et la CI construit la tête, jamais la fusion d'essai (`socle-tests/SKILL.md` l. 17).
+- A-52 — (2026-12-02, seconde relecture) `socle-tests` sous Actions : insertion par `insererSocleTestsActions`, `mutation.yml` posé avec `apps/api/` seulement, permissions `contents: read, actions: read`. Détail dans le ticket 6.
 
 ## Hors périmètre
 
