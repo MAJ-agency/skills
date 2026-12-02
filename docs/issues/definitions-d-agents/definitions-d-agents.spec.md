@@ -49,6 +49,7 @@ Sources : la page des sous-agents (`https://code.claude.com/docs/en/sub-agents`)
 | --- | --- | --- |
 | [1](issues/1-definitions-relecture-et-criticite.issue.md) | Les deux définitions, la liste du plugin, le banc ; `relecture` et `criticite` les lancent, avec le repli (8.4.0) | opus |
 | [2](issues/2-revues-de-ticket-adversariale-et-roles.issue.md) | `revue-de-ticket`, `revue-adversariale`, `architecte` § 5 et `chantier/references/regime-7.md` lancent `maj-skills:axe-de-relecture`, avec le repli (8.5.0) | sonnet |
+| [3](issues/3-github-par-gh-api.issue.md) | Suite du 2026-12-02 : les sessions de la chaîne joignent GitHub par `gh api` REST sans les outils GitHub MCP ; pagination des lectures (correctif) | sonnet |
 
 ## Hors périmètre
 
