@@ -53,7 +53,7 @@ function depotJouet({ fichiers = {}, branches = [] } = {}) {
 import { readFileSync } from 'node:fs';
 let d;
 try { d = JSON.parse(readFileSync(process.env.FAUX_GH, 'utf8')); } catch { process.exit(1); }
-const chemin = process.argv[4] ?? '';
+const chemin = process.argv.find((a) => a.startsWith('repos/')) ?? '';
 const fichiers = /pulls\\/(\\d+)\\/files/.exec(chemin);
 if (fichiers) {
   const pr = d.prs.find((p) => p.numero === Number(fichiers[1]));

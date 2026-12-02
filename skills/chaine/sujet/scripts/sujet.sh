@@ -1500,7 +1500,7 @@ relancer() {
 # deux premiers mots de la branche (`chore/tableau-bord-stats` → `chore/tableau-bord-*`). Une clé qui réunit au moins 2 PR est une
 # série. Sortie : « clé<TAB>#n #m …<TAB>prio:haute ? », une par série.
 series() {
-  gh api --paginate "$DEPOT/pulls?state=open&per_page=100" --jq '.[] | select(.draft | not)
+  lire_github "$DEPOT/pulls?state=open&per_page=100" --paginate | jq -r '.[] | select(.draft | not)
     | select(any(.labels[].name; . == "hors-sujet") | not)
     | select((.head.repo.full_name // "") == (.base.repo.full_name // ""))
     | [.number, .base.ref, .head.ref, (any(.labels[].name; . == "prio:haute")), .title] | @tsv' |
@@ -1590,7 +1590,7 @@ regrouper() {
 series_a_regrouper() {
   local existants=$1 essai=${2:-} vers_develop cle prs haute nom spec p mobile
   # Une série dont aucune PR ne vise develop n'a rien à recibler (piles seules) : ignorée.
-  vers_develop=" $(gh api --paginate "$DEPOT/pulls?state=open&per_page=100&base=develop" --jq '.[].number' | tr '\n' ' ')"
+  vers_develop=" $(lire_github "$DEPOT/pulls?state=open&per_page=100&base=develop" --paginate | jq -r '.[].number' | tr '\n' ' ')"
   while IFS="$(printf '\t')" read -r cle prs haute; do
     [ -n "$cle" ] && [ -z "$haute" ] || continue
     set -- $prs
@@ -1834,9 +1834,9 @@ clore() {
   # celui d'origin, posé explicitement : gh résoudrait sinon `{owner}/{repo}` sur GH_REPO, un remote `upstream`
   # ou le dépôt par défaut de `gh repo set-default`.
   ouvertes=$(
-    GH_REPO=$depot gh api --paginate "$DEPOT/pulls?state=open&per_page=100&base=$(uri "$branche")" --jq '.[].number' &&
-      GH_REPO=$depot gh api --paginate "$DEPOT/pulls?state=open&per_page=100&head={owner}:$(uri "$branche")" --jq '.[].number'
-  ) || sortir 11 "PR ouvertes de $branche illisibles (GitHub) : rien n'est supprimé"
+    GH_REPO=$depot lire_github "$DEPOT/pulls?state=open&per_page=100&base=$(uri "$branche")" --paginate &&
+      GH_REPO=$depot lire_github "$DEPOT/pulls?state=open&per_page=100&head={owner}:$(uri "$branche")" --paginate
+  ) && ouvertes=$(jq -r '.[].number' <<<"$ouvertes") || sortir 11 "PR ouvertes de $branche illisibles (GitHub) : rien n'est supprimé"
   [ -z "$ouvertes" ] || sortir 4 "des PR ouvertes ont $branche pour base ou pour tête (#$(sort -un <<<"$ouvertes" | paste -sd' ' - | sed 's/ / #/g')) : les fusionner ou les fermer avant de clore"
   # Le sommet relu juste avant la suppression doit être celui qu'on a vérifié.
   relu=$(sommet_distant "$branche") || sortir 11 "origin injoignable : rien n'est supprimé"
