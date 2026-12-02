@@ -4,7 +4,7 @@ Les skills socles posent un projet neuf avec des outils à jour et une CI qui to
 
 ## Fiche
 
-Phase: suivi — chantier 1 livré (#201, #200) ; chantier 2 : tickets 1, 2 et 4 livrés (#198, #204, #211, 9.3.2), ticket 3 en attente de la PR #182 (hors programme) ; ticket 5 (les deux CI, P-3) prêt ; ticket hors chantier `relecture-c4` livré (#210, 9.3.1)
+Phase: suivi — chantier 1 livré (#201, #200) ; chantier 2 : tickets 1, 2 et 4 livrés (#198, #204, #211, 9.3.2), ticket 3 en attente de la PR #182 (hors programme) ; tickets 5 et 6 (les deux CI, P-3) écrits, relus une fois ; ticket hors chantier `relecture-c4` livré (#210, 9.3.1)
 Responsable: le responsable du produit
 Architecte: architecte socles-a-jour du 2026-11-29 (lancée le 2026-11-29 par l'architecte du programme du troisième projet, architecte du troisième projet du 2026-11-29, par qui passent les questions au produit ; mode « Auto » ; dépôts `skills`, le troisième projet et `anchorpost` en lecture)
 Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
@@ -35,7 +35,7 @@ Les deux en parallèle (P-1).
 Décisions du produit :
 
 - P-1 — (2026-11-29, avant l'ouverture) Option A : deux chantiers en parallèle, « Versions des socles » sur Sonnet, « CI CircleCI » sur Opus. Une version qui ne passe pas reste, avec sa raison écrite. Toute dépendance optionnelle qu'un outil exige est déclarée explicitement.
-- P-3 — (2026-12-02) « je veux pouvoir demain repasser sur GitHub sans m'embêter, sans faire de changement », puis « oui » à « garde-t-on les deux CI dans le plugin ? ». Le socle pose CircleCI et GitHub Actions ; un projet passe de l'une à l'autre par des réglages (spec CI amendée, A-40 à A-44, ticket CI 5). Question posée par l'architecte « définitions d'agents », faute d'architecte de ce programme en vie.
+- P-3 — (2026-12-02) « je veux pouvoir demain repasser sur GitHub sans m'embêter, sans faire de changement », puis « oui » à « garde-t-on les deux CI dans le plugin ? ». Le socle pose CircleCI et GitHub Actions ; un projet passe de l'une à l'autre par des réglages (spec CI amendée, A-40 à A-47, tickets CI 5 et 6). Question posée par l'architecte « définitions d'agents », faute d'architecte de ce programme en vie.
 - P-2 — (2026-11-29) Les deux specs sont validées : « oui », lancer les deux chantiers. Le produit a aussi accepté qu'un ticket du programme du troisième projet corrige le défaut des brouillons (D1) dans le troisième projet ; c'est l'architecte du troisième projet qui l'ouvre.
 
 Décisions de l'architecte :
@@ -109,4 +109,4 @@ Décisions de l'architecte :
 - 2026-11-29 21 h 20 UTC — #210 (`relecture-c4`, 9.3.1) fusionnée après un renvoi pour conflit, arbre identique au sommet ordonné ; session archivée.
 - 2026-11-29 22 h 05 UTC — #211 (CI 4, 9.3.2) fusionnée après deux renvois pour conflit (#209, #210), arbre identique au sommet ordonné ; l'autre programme a retiré sa PR de carte de la file pour lui éviter un troisième renvoi ; session archivée. Le repli de la sortie du brouillon n'a pas été joué en vrai : GitHub l'a acceptée sur `skills`.
 - 2026-11-29 22 h 50 UTC — Reste : le ticket CI 3, qui attend la PR #182. Le capitaine de `skills` est archivé après la fusion de cette PR de carte.
-- 2026-12-02 — Décision du produit P-3 (les deux CI posées), reçue par l'architecte « définitions d'agents », qui l'écrit ici avec la spec CI amendée (A-40 à A-44) et le ticket CI 5, faute d'architecte de ce programme en vie ; le ticket est relu par un agent neuf avant son lancement.
+- 2026-12-02 — Décision du produit P-3 (les deux CI posées), reçue par l'architecte « définitions d'agents », qui l'écrit ici avec la spec CI amendée et le ticket CI 5, faute d'architecte de ce programme en vie. Première relecture par un agent neuf : 2 bloquants (le brouillon sous Actions, le périmètre sous Actions) et 10 à corriger, tranchés (A-41 à A-47) ; ticket coupé en 5 (la chaîne) et 6 (`socle-tests`).

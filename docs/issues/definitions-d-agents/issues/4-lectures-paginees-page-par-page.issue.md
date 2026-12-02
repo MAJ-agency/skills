@@ -1,0 +1,28 @@
+# Les lectures GitHub des scripts paginent page par page, sans `--paginate` (correctif)
+
+Status: ready-for-agent
+Type: task
+Modèle: opus — une fonction de lecture centrale à paginer sans changer son contrat, un faux GitHub à rendre fidèle aux pages, une dizaine de bancs qui en dépendent.
+Blocked by: —
+Dépendances: aucune nouvelle
+Fichiers chauds: `skills/chaine/fusionner/scripts/github.sh` (`lire_github`, l. 543-586 ; l. 38), `skills/chaine/sujet/scripts/sujet.sh` (l. 1503, 1593, 1837-1838), `skills/chaine/sujet/scripts/faux-gh.mjs` (l. 288-297, 360-367) et `faux-gh.test.mjs`, `skills/chaine/fusionner/scripts/github.test.mjs`, `skills/chaine/relecteur/scripts/relecteur.mjs` (l. 158) et `relecteur.test.mjs`, `skills/monorepo/socle-monorepo/references/scripts/docs/pr-ouvertes.mjs` (l. 27, 44, 69) et `pr-ouvertes.test.mjs`, `skills/chaine/relecture/SKILL.md` (l. 44), `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`, `graphify-out/`
+
+Programme : « définitions d'agents », suite du 2026-12-02 (ticket [3](3-github-par-gh-api.issue.md)). Part de `main` (9.4.0).
+
+## Le besoin
+
+`avancement.mjs` (`tickets/references/scripts/docs/`, l. 112) pagine déjà à la main, avec cette raison : « `--paginate` suit des liens que le proxy des sessions cloud refuse ». Les scripts de `fusionner`, `sujet`, du Relecteur et `pr-ouvertes.mjs` lisent encore par `gh api --paginate`. Une file de plus de cent PR ou une PR de plus de cent commentaires y est donc lue en partie ou pas du tout : un ordre ou un renvoi peut être manqué.
+
+## Ce qui est à faire
+
+1. **L'essai, d'abord.** Dans la session, lire une liste de plus de cent éléments par `gh api --paginate` puis page par page (par exemple `repos/MAJ-agency/skills/pulls?state=closed&per_page=100`). Noter sous `## Comments` les deux nombres et toute erreur. Quel qu'en soit le résultat, les points 2 à 4 se font : la raison d'`avancement.mjs` suffit, et une lecture qui réussit une fois ne prouve pas qu'elle réussit toujours.
+2. **`lire_github <route> --paginate` garde son option et sa sortie** (les pages écrites l'une après l'autre) : aucun appelant ne change. À l'intérieur, la fonction lit `page=1, 2, …` avec `per_page` de la route (100 par défaut) jusqu'à une page plus courte. La longueur d'une page est celle du tableau, ou de `.check_runs` quand la page est un objet. Une page illisible fait échouer toute la lecture, comme aujourd'hui.
+3. **Les `gh api --paginate` directs** (`github.sh` l. 38, `sujet.sh` l. 1503, 1593, 1837-1838, `relecteur.mjs` l. 158, `pr-ouvertes.mjs` l. 27, 44, 69) passent par `lire_github`, ou par une pagination de même forme dans le langage du fichier. `relecture/SKILL.md` l. 44 ne prescrit plus `--paginate`.
+4. **Le faux GitHub** (`faux-gh.mjs`) respecte `page` et `per_page` sur `pulls`, `issues/<n>/comments`, `issues/<n>/events` et `commits/<sha>/check-runs` (pages en objet). Les bancs qui découpent des pages (`faux-gh.test.mjs` l. 351-366, `github.test.mjs` l. 227-233, `relecteur.test.mjs` l. 929, 1270-1272, `pr-ouvertes.test.mjs` l. 43) suivent : chacun a un cas sur plusieurs pages, et une lecture qui ne lirait que la première page le fait rougir.
+5. **Version** : le correctif suivant de `main`, avec sa note ; « Ce qu'un projet fait pour en profiter » : reposer les scripts de `fusionner`, de `sujet`, du Relecteur et `pr-ouvertes.mjs` (`socle-monorepo`).
+
+## Hors périmètre
+
+- Les textes de la procédure du capitaine sans chaîne : ticket 3.
+
+## Comments
