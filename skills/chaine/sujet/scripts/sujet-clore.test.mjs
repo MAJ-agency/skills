@@ -406,10 +406,14 @@ test("une URL de push qui diverge de l'URL de lecture (pushurl, pushInsteadOf) r
 test("les PR ouvertes se lisent juste avant la relecture finale du sommet, après la carte", () => {
   const corps = readFileSync(SCRIPT, "utf8").match(/^clore\(\) \{[\s\S]*?^\}/m)?.[0] ?? "";
   const place = (motif) => corps.search(motif);
-  assert.ok(place(/sujet_livre "\$nom"/) >= 0 && place(/gh api/) >= 0);
-  assert.ok(place(/sujet_livre "\$nom"/) < place(/gh api/), "sujet_livre avant la lecture des PR");
-  assert.ok(place(/commit_carte_livree/) < place(/gh api/), "la carte avant la lecture des PR");
-  assert.ok(place(/gh api/) < place(/a bougé pendant les vérifications/), "les PR avant la relecture du sommet");
+  // La lecture des PR ouvertes passe par `lire_github`, page par page (ticket 4 de « définitions d'agents »).
+  const lecture = /lire_github "\$DEPOT\/pulls\?state=open/;
+  assert.ok(place(/sujet_livre "\$nom"/) >= 0 && place(lecture) >= 0);
+  assert.equal(corps.match(new RegExp(lecture.source, "g"))?.length, 2, "les PR de base et de tête, toutes deux par lire_github");
+  assert.doesNotMatch(corps, /gh api/, "aucune lecture directe par gh api");
+  assert.ok(place(/sujet_livre "\$nom"/) < place(lecture), "sujet_livre avant la lecture des PR");
+  assert.ok(place(/commit_carte_livree/) < place(lecture), "la carte avant la lecture des PR");
+  assert.ok(place(lecture) < place(/a bougé pendant les vérifications/), "les PR avant la relecture du sommet");
 });
 
 test("une URL d'origin qui ne donne pas owner/repo (un seul segment après l'hôte) refuse en 4, rien n'est supprimé", () => {

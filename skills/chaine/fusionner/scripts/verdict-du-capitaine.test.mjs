@@ -507,7 +507,9 @@ test("régime 8, passer.sh : `cheminsSensibles` illisible sur la base rend tout 
 
 test("régime 8, passer.sh : les commentaires se lisent sur toutes leurs pages (A-108) : un second tour `refusé`, en page 2, est vu ; renvoyée, jamais fusionnée", () => {
   const d = monter();
-  versDevelop(d, { fil: (sha) => [...valide(sha), D(2, sha, ["session_rel2"]), V(sha, 2, "session_rel2", "refusé")], autres: { pageCommentaires: 2 } });
+  // Cent commentaires sans forme entre les deux tours : le second tour est sur la seconde page (`per_page=100`, comme GitHub).
+  const bruit = Array.from({ length: 100 }, (_, i) => `Note de passage ${i + 1}`);
+  versDevelop(d, { fil: (sha) => [...valide(sha), ...bruit, D(2, sha, ["session_rel2"]), V(sha, 2, "session_rel2", "refusé")] });
   const r = passer(d);
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(dernier(r), /aucun tour de relecture validé pour le contenu de ce sommet/);
