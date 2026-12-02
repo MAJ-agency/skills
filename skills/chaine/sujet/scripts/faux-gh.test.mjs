@@ -348,20 +348,39 @@ test('faux gh, événements : une pose d’étiquette absente ajoute `labeled`, 
   assert.deepEqual(JSON.parse(gh(d, 'repos/{owner}/{repo}/issues/4/events').stdout), [], 'une PR sans événement : une liste vide');
 });
 
-test('faux gh, pageCommentaires : sans --paginate, la première page ; avec, chaque page à son tour, --jq joué sur chacune, comme gh (contre-relecture de la PR 149)', () => {
+test('faux gh, pages : `page` et `per_page` sur pulls, commentaires, événements et check-runs, comme GitHub ; --paginate refusé', () => {
   const d = depotJouet();
-  d.github({ pageCommentaires: 2, pulls: [{ number: 1, title: 't', head: 'x', base: 'develop', labels: [], commentaires: ['a', 'b', 'c'] }] });
-  const route = 'repos/{owner}/{repo}/issues/1/comments?per_page=100';
-  assert.deepEqual(JSON.parse(gh(d, route).stdout).map((c) => c.body), ['a', 'b'], 'sans --paginate : la première page');
-  const pages = gh(d, '--paginate', route).stdout.trim().split('\n').map((l) => JSON.parse(l).map((c) => c.body));
-  assert.deepEqual(pages, [['a', 'b'], ['c']], 'avec --paginate : deux pages, l’une après l’autre');
-  assert.equal(gh(d, '--paginate', route, '--jq', '.[].body').stdout, 'a\nb\nc\n');
-  d.github({ pageCommentaires: undefined });
-  assert.deepEqual(JSON.parse(gh(d, route).stdout).map((c) => c.body), ['a', 'b', 'c'], 'sans le réglage : tout, comme avant');
+  const sha = 'a'.repeat(40);
+  d.github({
+    checks: { [sha]: { un: 'SUCCESS', deux: 'FAILURE', trois: 'IN_PROGRESS' } },
+    pulls: [
+      ...[3, 2].map((n) => ({ number: n, title: `t${n}`, head: `x${n}`, base: 'develop', labels: [] })),
+      {
+        number: 1, title: 't1', head: 'x1', base: 'develop', labels: [], commentaires: ['a', 'b', 'c'],
+        evenements: ['p', 'q', 'r'].map((label) => ({ event: 'labeled', label, created_at: '2026-11-20T09:00:00Z' })),
+      },
+    ],
+  });
+  const lire = (route) => JSON.parse(gh(d, route).stdout);
+  assert.deepEqual(lire('repos/{owner}/{repo}/pulls?state=open&per_page=2').map((p) => p.number), [3, 2]);
+  assert.deepEqual(lire('repos/{owner}/{repo}/pulls?state=open&per_page=2&page=2').map((p) => p.number), [1]);
+  assert.deepEqual(lire('repos/{owner}/{repo}/pulls?state=open&per_page=2&page=3'), [], 'au-delà de la dernière page : une page vide');
+  assert.deepEqual(lire('repos/{owner}/{repo}/issues/1/comments?per_page=2').map((c) => c.body), ['a', 'b']);
+  assert.deepEqual(lire('repos/{owner}/{repo}/issues/1/comments?per_page=2&page=2').map((c) => c.body), ['c']);
+  assert.equal(gh(d, 'repos/{owner}/{repo}/issues/1/comments?per_page=2&page=2', '--jq', '.[].body').stdout, 'c\n');
+  assert.deepEqual(lire('repos/{owner}/{repo}/issues/1/events?per_page=2&page=2').map((e) => e.label.name), ['r']);
+  const runs = lire(`repos/{owner}/{repo}/commits/${sha}/check-runs?per_page=2&page=2`);
+  assert.equal(runs.total_count, 3, 'total_count : le nombre total');
+  assert.deepEqual(runs.check_runs.map((r) => r.name), ['trois']);
+  assert.equal(lire('repos/{owner}/{repo}/issues/1/comments').length, 3, 'sans per_page : 30 par défaut');
+  const refus = gh(d, '--paginate', 'repos/{owner}/{repo}/issues/1/comments?per_page=100');
+  assert.notEqual(refus.status, 0, '--paginate refusé');
+  assert.equal(refus.stdout, '');
+  assert.match(refus.stderr, /--paginate refusé/);
 });
 
-test('faux gh, pageCommentaires : une PR sans commentaire, paginée, rend une page vide, comme gh', () => {
+test('faux gh, pages : une PR sans commentaire rend une page vide, comme GitHub', () => {
   const d = depotJouet();
-  d.github({ pageCommentaires: 2, pulls: [{ number: 1, title: 't', head: 'x', base: 'develop', labels: [], commentaires: [] }] });
-  assert.equal(gh(d, '--paginate', 'repos/{owner}/{repo}/issues/1/comments?per_page=100').stdout, '[]\n');
+  d.github({ pulls: [{ number: 1, title: 't', head: 'x', base: 'develop', labels: [], commentaires: [] }] });
+  assert.equal(gh(d, 'repos/{owner}/{repo}/issues/1/comments?per_page=100&page=1').stdout, '[]\n');
 });

@@ -27,3 +27,14 @@ Programme : « définitions d'agents », suite du 2026-12-02 (ticket [3](3-githu
 - Les textes de la procédure du capitaine sans chaîne : ticket 3.
 
 ## Comments
+
+**Essai (point 1), 2026-12-02, session cloud.** `gh api --paginate 'repos/MAJ-agency/skills/pulls?state=closed&per_page=100'` : code 0, 217 PR, aucune erreur. Page par page (`page=1, 2, 3`, `per_page=100`) : 217 PR en trois pages, aucune erreur. Ce jour, le proxy n'a pas refusé les liens de `--paginate` ; les points 2 à 4 sont faits quand même, comme le ticket le prévoit.
+
+**Choix pris pendant le ticket.**
+
+- `lire_github --paginate` écrit ses pages à la fin de la lecture, pas au fil des pages : une panne sur la page 2 ne laisse ainsi rien sur la sortie standard, comme le contrat de la fonction l'exige pour tout refus. Le banc multi-page l'a révélé.
+- Une lecture sans `--paginate` refuse désormais une sortie de plusieurs valeurs JSON (`[1,2]` puis `[3]`) : une seule page est attendue.
+- `--absent` ne vaut que pour la page 1 d'une lecture paginée.
+- Une page qui n'est ni un tableau ni un objet à `.check_runs` est refusée (sortie 5) : sa longueur ne se mesure pas.
+- Le faux GitHub applique `per_page` 30 par défaut, comme GitHub ; aucune route lue par la chaîne n'en dépend, toutes portent `per_page=100`.
+- Les bancs du Relecteur (N12, événements de la contre-relecture 147) et du verdict du capitaine (A-108) placent cent commentaires ou événements sans effet devant ceux qui décident : la décision se lit sur la seconde page. Avec une `lire_github` mutée pour ne lire que la page 1, ces bancs et celui de `github.test.mjs` rougissent.

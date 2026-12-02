@@ -2,6 +2,21 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.4.2 — 2026-12-02
+
+Patch : les scripts de la chaîne lisent les listes de GitHub page par page, sans `gh api --paginate` (ticket 4 de « définitions d'agents »).
+
+### Ce qui change
+
+- **`lire_github <route> --paginate`** (`fusionner/scripts/github.sh`) garde son option et sa sortie, les pages écrites l'une après l'autre. À l'intérieur, la fonction lit `page=1, 2, …` avec le `per_page` de la route (100 quand elle n'en porte pas), jusqu'à une page plus courte. La longueur d'une page est celle du tableau, ou de `.check_runs` pour les check-runs d'un commit. Une page illisible fait échouer toute la lecture, sans rien écrire sur la sortie standard. Une page vide après une page pleine ne s'écrit pas. Au-delà de 50 pages, la lecture sort en 5. Raison : `gh api --paginate` suit des liens que le proxy des sessions cloud refuse ; une file de plus de cent PR ou une PR de plus de cent commentaires pouvait être lue en partie, et un ordre ou un renvoi manqué.
+- **Les lectures directes par `gh api --paginate` passent par `lire_github`** : le compte des renvois (`renvois_de`), les séries de la file et la clôture d'un sujet (`sujet.sh`). Chacune garde son contrat d'échec : compte 0 et « commentaires illisibles » pour les renvois, sortie 11 pour la clôture.
+- **`pr-ouvertes.mjs`** (`socle-monorepo`) lit les PR ouvertes, leurs fichiers et les PR d'une branche page par page, avec le même plafond de 50 pages. Une page en échec donne toujours « non vérifié », jamais une liste partielle.
+- **Le faux GitHub des bancs** (`faux-gh.mjs`) refuse `--paginate` et respecte `page` et `per_page` sur les PR, les commentaires, les événements et les check-runs, comme GitHub. Le réglage `pageCommentaires` disparaît. Les bancs de `github.sh`, du Relecteur, du verdict du capitaine et de `pr-ouvertes.mjs` ont chacun un cas sur plusieurs pages, qui échoue quand seule la première page est lue.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer les scripts de `fusionner`, de `sujet` et du Relecteur (étape 0 de chaque skill), et `pr-ouvertes.mjs` (`socle-monorepo`).
+
 ## 9.4.1 — 2026-12-02
 
 Patch : le capitaine d'un dépôt sans la chaîne et l'architecte lisent et écrivent GitHub par `gh api` en REST, sans les outils GitHub MCP (ticket 3 de « définitions d'agents »).
