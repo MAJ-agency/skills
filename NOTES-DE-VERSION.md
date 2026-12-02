@@ -22,6 +22,20 @@ Mineure : le socle de la chaîne pose les deux CI, CircleCI et GitHub Actions ; 
 - Un projet neuf : rien, les deux CI sont posées ; l'admin joue une variante de la case **CI**.
 - Un projet déjà posé reprend l'étape 6 : il reçoit `.github/workflows/ci.yml`, `.github/workflows/pr-titre.yml`, `scripts/verify/actions-durcie.mjs` et son banc, le script `check:actions` et son étape de `scripts/check.mjs`, puis la nouvelle version de `scripts/ci/perimetre.mjs`, `scripts/github/pr-titre.mjs`, de l'ADR et de `docs/agents/chaine-admin.md`. Aucun projet n'a à changer de CI.
 
+## 9.4.1 — 2026-12-02
+
+Patch : le capitaine d'un dépôt sans la chaîne et l'architecte lisent et écrivent GitHub par `gh api` en REST, sans les outils GitHub MCP (ticket 3 de « définitions d'agents »).
+
+### Ce qui change
+
+- **La procédure du capitaine d'un dépôt sans la chaîne** (`architecte/references/lancement.md`) nomme, pour chaque geste, l'appel `gh api` : liste des PR ouvertes, lecture d'une PR, des commentaires, des contrôles et du statut d'un sommet, écriture d'un commentaire, retrait du label `à-fusionner`, fusion par squash avec le sha du sommet. Les lectures paginées se font par `per_page=100&page=N`. Si le mode « Auto » refuse un appel, le capitaine écrit la commande refusée et le message dans son compte rendu et à l'architecte, sans chercher une autre voie. Aucune règle de fusion ne change.
+- **Le skill `architecte`** (`SKILL.md`, `CONTENU.md`) vérifie l'accès à GitHub par une lecture REST (`gh api repos/<dépôt> --jq .full_name`), jamais par `gh auth status`, et lit une PR par `gh api repos/<dépôt>/pulls/<n>`.
+- **Les bancs de `depot.test.mjs`** exigent les appels `gh api` à la place des noms d'outils MCP et refusent toujours `gh pr`, `gh issue`, GraphQL, `--paginate` et la timeline.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien : le texte est lu dans le plugin.
+
 ## 9.4.0 — 2026-12-02
 
 Mineure : le socle posé en « chaîne seule » passe `format:check`, et les lignes que les skills insèrent restent dans leur table (ticket 126 de « gouverner nos boucles »).
