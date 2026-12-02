@@ -56,3 +56,14 @@ Ce qui lit déjà les deux CI : `checks_commit` de `github.sh` (statuts de commi
 - La CI du dépôt `skills` ; le passage réel d'un projet existant.
 
 ## Comments
+
+- (2026-12-02, session du ticket) Choix non tranchés par le ticket, pris prudemment :
+  - Sous Actions, une PR vers une base hors `develop`, `main` et `sujet/` rend `pret` faux (arrêt vert), comme sous CircleCI : les déclencheurs de `ci.yml` n'en produisent pas. A-42 (« `pret` vrai pour tout `pull_request` ») vaut pour les bases que les déclencheurs couvrent.
+  - Sous Actions, un `push` hors `develop` et `main`, ou un autre événement, est **rouge** (aucun déclencheur ne le produit ; rouge plutôt qu'un vert sans vérification).
+  - Sous Actions, `de` et `base_sha` valent le merge-base calculé par git avec `origin/<base>`, pas le `base.sha` de l'événement : la valeur est confirmée par git (A-49).
+  - `perimetre.mjs` écrit aussi `titre` dans `$GITHUB_OUTPUT` (en plus de `pret`, `code`, `doc`) : `pr-titre.yml` s'en sert pour son `if:` d'étape.
+  - `actions-durcie` refuse aussi `pull_request_target`, que zizmor refusait : aucune dépendance nouvelle.
+  - `check:actions` n'entre pas dans la liste `etapes` de la documentation seule (`chemins-documentation.json`, `socle-monorepo`) : un diff de documentation ne touche aucun workflow.
+  - Les marqueurs `# socle-tests:qualite-apres`, `test-db-apres` et `jobs` sont placés dans `ci.yml` pour le ticket 6.
+  - Postgres de `test-db` épinglé par empreinte, comme sous CircleCI.
+  - Les gabarits YAML portent des guillemets doubles : le `format:check` du projet posé (Prettier) les exige.

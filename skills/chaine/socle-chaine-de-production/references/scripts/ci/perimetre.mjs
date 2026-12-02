@@ -240,7 +240,7 @@ export async function executer({ env, git, chercher, attendre, chemins, delai = 
   };
 }
 
-/** Un sha de commit complet. */
+/** Le sommet que l'événement donne n'est comparé à `HEAD` que s'il a la forme d'un sha complet. */
 const SHA = /^[0-9a-f]{40}$/;
 
 /** Le résultat rouge (ou d'arrêt) sous Actions : rien n'est vérifié. */

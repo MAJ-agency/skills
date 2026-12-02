@@ -1529,7 +1529,6 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
   const ci = lire("ci.yml");
   const titre = lire("pr-titre.yml");
   const { ecarts } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/actions-durcie.mjs`));
-  // Les jobs : les clés à quatre espaces sous `jobs:`, jusqu'à la fin.
   const jobsDe = (w) => [...w.slice(w.indexOf("\njobs:")).matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1]);
   const circleci = readFileSync(join(RACINE, CIRCLECI), "utf8");
   const workflowPr = /^ {2}pr:\n([\s\S]*?)(?=^ {2}push:)/m.exec(circleci.slice(circleci.indexOf("\nworkflows:")))?.[1] ?? "";
