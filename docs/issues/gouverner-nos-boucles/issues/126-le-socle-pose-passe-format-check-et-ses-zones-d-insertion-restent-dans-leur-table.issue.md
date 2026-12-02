@@ -1,6 +1,6 @@
 # Le socle posé en « chaîne seule » passe `format:check` : les gabarits au format qu'ils posent, et les lignes insérées restent dans leur table
 
-Status: ready-for-agent
+Status: en cours — session du ticket 126, branche `ticket-126-socle-format-check`
 Type: task
 Modèle: opus — vingt gabarits de quatre skills à reformater, cinq tables à zone d'insertion à mettre hors de portée de Prettier, deux gestes de la pose (`trancher`, `inserer`) à sortir de `poserLaChaineSeule` et à corriger, les phrases des deux `SKILL.md` qui les écrivent, un garde qui gagne un gate et deux tests neufs ; un reformatage naïf passe pour juste et détache en silence les lignes que les skills insèrent (« La cause », 3). Les choix sont écrits ci-dessous et ont été joués sur une copie ; qui veut en changer un l'écrit à son lanceur, il ne tranche pas.
 Label: contre-revue
