@@ -155,6 +155,8 @@ Les trois zones collées à une liste, `socle:lire-ensuite` (`README.md:129`, so
 
 ## Comments
 
+- 2026-12-02 — Session du ticket. Décisions 1 à 9 appliquées telles qu'écrites, sur `main` à `29fb692` (plugin 9.3.4) ; version 9.4.0. Le garde, rouge avant les gabarits (quatre tests rouges sur cinq, `trancher` déjà corrigé), puis vert : cinq tests sur cinq en 4,3 s. Les sept mutations rejouées, chacune seule, chacune rouge comme la table le dit. `env -u NODE_PATH timeout 1800 pnpm test` : 1749 tests, 1749 passés, 0 échec, 0 sauté, en 16 min 20 s, sortie 0 (1746 de `main`, aucun banc changé depuis `19e61af`, plus les trois tests neufs). Choix pris prudemment : le fragment d'arborescence de la chaîne garde ses `├──` dans son bloc de code (le test 2 les exige) ; `/maj-skills:revue-de-ticket` n'est pas jouée, ni le ticket ni le dépôt ne l'invoquent et `Label: contre-revue` confie la contre-relecture à l'architecte.
+
 - 2026-11-30 — Architecte. Statut `needs-info` : le ticket est relu et prêt, il n'attend que l'accord du produit sur la dépendance `prettier` ; il passe `ready-for-agent` quand la ligne `Dépendances:` porte cet accord.
 
 - 2026-11-30 — Architecte. Relecture neuve « pas prêt » (huit constats) ; ticket corrigé par le rédacteur selon les arbitrages, delta lu par l'architecte : cinq zones de table, test d'insertion par zone, tranchage sûr, `inserer` exportée, trois mutations neuves. `pnpm test` : 1749 sur 1749 sur une copie de `main` à `50c50f2` avec le correctif. Zones collées à une liste renvoyées à un ticket de pose avec services (`A-280`). La dépendance `prettier` attend toujours l'accord du produit.
