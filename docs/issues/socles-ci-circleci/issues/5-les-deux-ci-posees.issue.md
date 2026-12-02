@@ -1,6 +1,6 @@
 # Le socle de la chaîne pose les deux CI, CircleCI et GitHub Actions : un projet passe de l'une à l'autre par des réglages, sans changer le dépôt
 
-Status: ready-for-agent
+Status: Fait — PR #224
 Type: task
 Modèle: opus — deux gabarits Actions à rétablir et mettre à jour, `perimetre.mjs` à faire lire l'environnement d'Actions, une garde de durcissement, la pose, l'ADR, la recette de l'admin dans les deux sens, des bancs qui figent l'absence d'Actions à inverser sans en sauter aucun.
 Blocked by: —
