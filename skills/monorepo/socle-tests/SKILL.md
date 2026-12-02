@@ -7,7 +7,7 @@ description: Pose dans un monorepo du socle les gates de qualité des tests que 
 
 La fiche `.claude/rules/tests.md` du socle monorepo écrit les règles — tests creux interdits, couverture du diff, propriétés, plancher daté — et promet les machines qui les tiennent. Ce skill les pose. **Il n'écrit aucun test** : il pose ce qui refuse un mauvais test et ce qui mesure l'absence de test.
 
-Tous les gabarits vivent dans [`references/`](references/). Les copier **verbatim** puis substituer `{{PROJET}}`, `{{SCOPE}}`, `{{DATE}}`, `{{N}}`. Ce que chaque pièce fait et pourquoi : [`references/CONTENU.md`](references/CONTENU.md).
+Tous les gabarits vivent dans [`references/`](references/). Les copier **verbatim** puis substituer `{{PROJET}}`, `{{PROJET_SNAKE}}` (fragments Actions), `{{SCOPE}}`, `{{DATE}}`, `{{N}}`. Ce que chaque pièce fait et pourquoi : [`references/CONTENU.md`](references/CONTENU.md).
 
 ## Avant de commencer — vérifier le terrain
 

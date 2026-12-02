@@ -1,6 +1,6 @@
 # `socle-tests` insère couverture, preuves et mutation dans les deux CI
 
-Status: ready-for-agent
+Status: en cours — ci-6-socle-tests-deux-ci
 Type: task
 Modèle: opus — des marqueurs et une insertion à dupliquer pour un second gabarit, un workflow de mutation à rétablir, deux ADR gabarits, les bancs d'insertion.
 Blocked by: 5
