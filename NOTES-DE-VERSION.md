@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.4.1 — 2026-12-02
+## 9.4.2 — 2026-12-02
 
 ### Ce qui change
 
@@ -15,6 +15,20 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.4.1 — 2026-12-02
+
+Patch : le capitaine d'un dépôt sans la chaîne et l'architecte lisent et écrivent GitHub par `gh api` en REST, sans les outils GitHub MCP (ticket 3 de « définitions d'agents »).
+
+### Ce qui change
+
+- **La procédure du capitaine d'un dépôt sans la chaîne** (`architecte/references/lancement.md`) nomme, pour chaque geste, l'appel `gh api` : liste des PR ouvertes, lecture d'une PR, des commentaires, des contrôles et du statut d'un sommet, écriture d'un commentaire, retrait du label `à-fusionner`, fusion par squash avec le sha du sommet. Les lectures paginées se font par `per_page=100&page=N`. Si le mode « Auto » refuse un appel, le capitaine écrit la commande refusée et le message dans son compte rendu et à l'architecte, sans chercher une autre voie. Aucune règle de fusion ne change.
+- **Le skill `architecte`** (`SKILL.md`, `CONTENU.md`) vérifie l'accès à GitHub par une lecture REST (`gh api repos/<dépôt> --jq .full_name`), jamais par `gh auth status`, et lit une PR par `gh api repos/<dépôt>/pulls/<n>`.
+- **Les bancs de `depot.test.mjs`** exigent les appels `gh api` à la place des noms d'outils MCP et refusent toujours `gh pr`, `gh issue`, GraphQL, `--paginate` et la timeline.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien : le texte est lu dans le plugin.
 
 ## 9.4.0 — 2026-12-02
 
