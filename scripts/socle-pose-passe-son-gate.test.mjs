@@ -119,6 +119,11 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
     assert.match(circleci.stdout, /circleci-durcie: 1 fichier\(s\) durci\(s\)/, dire(circleci));
     assert.match(circleci.stdout, /CLI circleci absente hors CI/, dire(circleci));
 
+    // Les workflows Actions posés avec elle (étape 6, A-40, A-44) : `check:actions` joue `actions-durcie` sur les deux.
+    const actions = await jouer('check:actions', scripts['check:actions']);
+    assert.equal(actions.status, 0, `check:actions : ${dire(actions)}`);
+    assert.match(actions.stdout, /actions-durcie: 2 fichier\(s\) durci\(s\)/, dire(actions));
+
     // Chaque geste retire ce qu'il crée (A-258).
     assert.deepEqual(readdirSync(temporaire), [], 'dossiers laissés dans TMPDIR');
   } finally {

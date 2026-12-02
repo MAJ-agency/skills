@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.4.2 — 2026-12-02
+## 9.5.1 — 2026-12-02
 
 ### Ce qui change
 
@@ -15,6 +15,26 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.5.0 — 2026-12-02
+
+Mineure : le socle de la chaîne pose les deux CI, CircleCI et GitHub Actions ; un projet passe de l'une à l'autre par des réglages des deux plateformes, sans changer son dépôt (ticket 5 de « socles CI CircleCI », décision P-3 du produit).
+
+### Ce qui change
+
+- **Les workflows GitHub Actions reviennent dans le socle.** L'étape 6 de `socle-chaine-de-production` pose `.circleci/config.yml`, `.github/workflows/ci.yml` et `.github/workflows/pr-titre.yml`. `ci.yml` porte les jobs `qualite`, `commits` et `test-db`, les noms des jobs de CircleCI sans le préfixe `ci/circleci: ` ; `pr-titre.yml` porte `pr-titre`, non exigé. Une seule CI est active : l'admin l'active sur sa plateforme et désactive l'autre.
+- **Sous GitHub Actions, les brouillons sont vérifiés.** Aucun job n'a de `if:` : un job sauté compterait comme réussi. Chaque job joue `scripts/ci/perimetre.mjs` en première étape, puis arrête ses étapes par un `if:` d'étape quand il n'y a rien à vérifier. La sortie du brouillon relance un run sur le même sommet.
+- **`perimetre.mjs` lit aussi l'environnement d'Actions.** La PR, sa base et son sommet viennent de l'événement du run (`GITHUB_EVENT_PATH`), sans appel à l'API GitHub ni jeton. La base est prise dans les branches de `origin` que le clone connaît ; aucun job ne fait de `git fetch`. Le script écrit le même `perimetre.json` que sous CircleCI, et `pret`, `code`, `doc`, `titre` dans les sorties de l'étape.
+- **`pr-titre.mjs` sous Actions** confirme par git ce que l'événement lui passe : la tête égale à `GITHUB_HEAD_REF`, la base parmi les branches de `origin`, le sommet égal à `HEAD`.
+- **Un gate neuf, `actions-durcie`** (`scripts/verify/actions-durcie.mjs`, script `check:actions`, étape `check:actions` de `scripts/check.mjs` après `check:circleci`) : aucune expression `${{ … }}` dans un `run:`, permissions déclarées et en lecture, actions épinglées par empreinte de 40 caractères, `persist-credentials: false` sur chaque `actions/checkout`, aucun `pull_request_target`. zizmor ne revient pas.
+- **La recette de l'admin** (`chaine-admin.md`) a une case **CI** en deux variantes, CircleCI et GitHub Actions : activer l'une, désactiver l'autre, remplacer les checks exigés. La variante Actions dit les actions autorisées, le jeton du workflow en lecture et l'approbation des PR de fourches.
+- **L'ADR** `ADR_ALL_ARC-N-ci-sur-circleci.md` garde son nom de fichier ; son titre devient « CI sur CircleCI ou GitHub Actions ».
+- **Le capitaine** (`fusionner`), devant une règle de checks exigés vide, nomme les checks des deux CI et renvoie à la case **CI** de la recette.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet neuf : rien, les deux CI sont posées ; l'admin joue une variante de la case **CI**.
+- Un projet déjà posé reprend l'étape 6 : il reçoit `.github/workflows/ci.yml`, `.github/workflows/pr-titre.yml`, `scripts/verify/actions-durcie.mjs` et son banc, le script `check:actions` et son étape de `scripts/check.mjs`, puis la nouvelle version de `scripts/ci/perimetre.mjs`, `scripts/github/pr-titre.mjs`, de l'ADR et de `docs/agents/chaine-admin.md`. Aucun projet n'a à changer de CI.
 
 ## 9.4.1 — 2026-12-02
 

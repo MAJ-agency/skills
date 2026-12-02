@@ -1,6 +1,6 @@
 # Le socle de la chaîne pose les deux CI, CircleCI et GitHub Actions : un projet passe de l'une à l'autre par des réglages, sans changer le dépôt
 
-Status: ready-for-agent
+Status: Fait — PR #224
 Type: task
 Modèle: opus — deux gabarits Actions à rétablir et mettre à jour, `perimetre.mjs` à faire lire l'environnement d'Actions, une garde de durcissement, la pose, l'ADR, la recette de l'admin dans les deux sens, des bancs qui figent l'absence d'Actions à inverser sans en sauter aucun.
 Blocked by: —
@@ -56,3 +56,15 @@ Ce qui lit déjà les deux CI : `checks_commit` de `github.sh` (statuts de commi
 - La CI du dépôt `skills` ; le passage réel d'un projet existant.
 
 ## Comments
+
+- (2026-12-02, session du ticket) Choix non tranchés par le ticket, pris prudemment :
+  - Sous Actions, une PR vers une base hors `develop`, `main` et `sujet/` rend `pret` faux (arrêt vert), comme sous CircleCI : les déclencheurs de `ci.yml` n'en produisent pas. A-42 (« `pret` vrai pour tout `pull_request` ») vaut pour les bases que les déclencheurs couvrent.
+  - Sous Actions, un `push` hors `develop` et `main`, ou un autre événement, est **rouge** (aucun déclencheur ne le produit ; rouge plutôt qu'un vert sans vérification).
+  - Sous Actions, `de` et `base_sha` valent le merge-base calculé par git avec `origin/<base>`, pas le `base.sha` de l'événement : la valeur est confirmée par git (A-49).
+  - `perimetre.mjs` écrit aussi `titre` dans `$GITHUB_OUTPUT` (en plus de `pret`, `code`, `doc`) : `pr-titre.yml` s'en sert pour son `if:` d'étape.
+  - `actions-durcie` refuse aussi `pull_request_target`, que zizmor refusait : aucune dépendance nouvelle.
+  - `check:actions` n'entre pas dans la liste `etapes` de la documentation seule (`chemins-documentation.json`, `socle-monorepo`) : un diff de documentation ne touche aucun workflow.
+  - Les marqueurs `# socle-tests:qualite-apres`, `test-db-apres` et `jobs` sont placés dans `ci.yml` pour le ticket 6.
+  - Postgres de `test-db` épinglé par empreinte, comme sous CircleCI.
+  - Les gabarits YAML portent des guillemets doubles : le `format:check` du projet posé (Prettier) les exige.
+- (2026-12-02, session du ticket) Recette d'un service tiers (critère T8 de la revue) : les pages de documentation de GitHub (réglages Actions d'un dépôt, événements, désactivation d'un workflow, checks exigés et jobs sautés, variables par défaut, `GITHUB_OUTPUT`) et de CircleCI (« Stop Building ») n'ont pas pu être lues depuis la session : les hôtes `docs.github.com` et `circleci.com` ne se résolvent pas dans son réseau. Les libellés de la variante GitHub Actions de `admin.md` et la commande d'arrêt de CircleCI sont donc écrits sans vérification datée. L'admin les confronte à la console au premier passage ; un libellé différent se corrige dans `admin.md`.
