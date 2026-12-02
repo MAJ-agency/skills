@@ -232,3 +232,4 @@ Rien encore.
 - 2026-12-02 — Relève 25 au travail (maj-skills 9.5.1, celle du marketplace ; 9.5.0 installée). Relève 24 archivée.
 - 2026-12-02 — Accord de l'architecte sur .07 au sommet 696fdae : dépôt client 1 54,5 s, index identique au sommet précédent (24 preuves regagnées, conformes à A-496, A-497 et A-498) ; dépôt client 2 14,9 s, identique.
 - 2026-12-02 — Accord de l'architecte sur .07 au sommet 09a5c20 : depuis 696fdae, seuls deux tests, l'index et le ticket changent ; la mesure précédente vaut. Label laissé au conducteur.
+- 2026-12-02 — .07 entrée dans le sujet. Fille de .07 archivée. A-499 (conducteur) : un test de charge ancien dépasse sa limite sous couverture (66 s), ticket de suite pour le ranger avec les tests de charge. .10 lancée.
