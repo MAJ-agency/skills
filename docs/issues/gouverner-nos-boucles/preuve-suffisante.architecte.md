@@ -4,7 +4,7 @@ Carte de l'architecte B du programme « gouverner nos boucles », ouverte le 202
 
 ## Fiche
 
-Phase: suivi — relève 22 du conducteur (`.99`, `.98`, `SPEC_ALL_ANC-10`) ; CLI 2.0.4 publiée le 2026-11-30
+Phase: spec — la spec des suites de `SPEC_ALL_ANC-5` (renvois d'`A-463`, `A-465`, `A-410`, `A-416`, `A-419`, option (c) d'`A-477`, E-1 de #445) ; `.99` et `.98` entrés dans le sujet le 2026-12-02 ; aucune session en vie
 Architecte: architecte preuve-suffisante du 2026-11-30 (quatrième compte, depuis le 2026-11-30, 20 h 45 UTC ; avant lui architecte preuve-suffisante du 2026-11-27, troisième compte, et architecte preuve-suffisante du 2026-11-21, second compte, arrêtés) ; passations : [`passation/2026-11-30-architecte-anchorpost.md`](passation/2026-11-30-architecte-anchorpost.md) et les précédentes
 Objectif: mener le chantier `SPEC_ALL_ANC-5` (la preuve suffisante) jusqu'à sa livraison dans `develop`, puis la publication de la CLI 2.0.0.
 Dépôts: `MAJ-agency/anchorpost` ; `MAJ-agency/skills` pour cette carte seule.
@@ -85,7 +85,7 @@ Capitaines: Anchorpost — capitaine anchorpost du 2026-11-30 (Sonnet, quatrièm
 | architecte preuve-suffisante du 2026-11-27 | architecte B, troisième compte | environ 25 $ au 2026-11-29 |
 | capitaine anchorpost du 2026-11-27 | capitaine d'Anchorpost, troisième compte | 0,40 $, archivé le 2026-11-30 |
 | architecte preuve-suffisante du 2026-11-30 | architecte B, quatrième compte | lancé le 2026-11-30, 20 h 45 UTC |
-| capitaine anchorpost du 2026-11-30 | capitaine d'Anchorpost, quatrième compte (Sonnet) | lancé le 2026-11-30, 20 h 47 UTC ; 0,40 $ à 21 h 08 UTC |
+| capitaine anchorpost du 2026-11-30 | capitaine d'Anchorpost, quatrième compte (Sonnet) | 9,47 $, 146 780 tokens, archivé le 2026-12-02 à 04 h 12 UTC |
 
 ## Passation
 
@@ -211,3 +211,4 @@ Rien encore.
 - 2026-12-02, 02 h 25 UTC — **#438 (`.99`) entrée dans le sujet** par le squash `851d27b`, `test-db` vert au sommet `d8fb43f` (02 h 07 UTC) ; relu à la source : six fichiers, `apps/cli/` identique au sommet de la PR, `.circleci/` n'en diffère que par deux commentaires venus de `develop` par le sujet. La cause de `test-db` rouge était la durée sans sortie de la couverture du diff : confirmée par le vert. Fille (4) archivée par moi, aucun réveil à elle (277 123 tokens, 9,68 $, dans la carte du chantier). Coût des quatre filles de `.99` : environ 50 $. Suite : `.98`, après le report de `develop` dans le sujet. Conducteur (relève 22) à 342 000 tokens, relève annoncée au-delà de 400 000.
 - 2026-12-02, 03 h 25 UTC — `.98` livrée par #445 (sommet `5324fa3`, règle haute `RULE_ALL_ANC-19`, mutants de `check.ts` et `commands/index.ts` tués en local à 100 % selon la fille) : **accord**. Trois simplifications de `commands/index.ts` lues à la source, neutres pour l'index ; dépôt client 1 à 768 Mo en 61,9 s, dépôt client 2 à 512 Mo en 14,9 s, index identiques à la 2.0.4 ; revue de sécurité sans bloquant. Décision par défaut de la fille (« même portée » pour `RULE_ALL_ANC-19#source-invalide`) conforme à l'amendement de la MOA du 2026-11-22. Accord écrit sur la PR, dit au conducteur.
 - 2026-12-02, 03 h 32 UTC — #445 (`.98`) : verdict conforme du conducteur et `à-fusionner` au sommet `5324fa3`, six contrôles exigés verts ; mutation de `check.ts` et `commands/index.ts` de 86,31 % à 100 %. Règle haute `RULE_ALL_ANC-19` : produit informé (la règle, ce qui change, mon accord, le verdict du conducteur). Quatre points non bloquants aux suites, dont l'invariant sans test de la ligne « dont N alertes » (`commands/index.ts:106`). Relève du conducteur annoncée après l'entrée de #445.
+- 2026-12-02, 04 h 12 UTC — relève 22 : passation au commit de carte `d049d79` (vérifié sur le sujet), « relève prête » ; archivée par moi (392 551 tokens, 26,38 $, dans la carte du chantier). Fille de `.98` archivée (260 654 tokens, 8,19 $). #445 entrée par `4b3349d`, `apps/cli/` identique au sommet accordé. Capitaine archivé, sa garde supprimée d'abord : aucun ordre de fusion attendu avant la spec des suites. Aucune session du programme en vie ; plus de contrôle de vie armé. Suite : écrire la spec des suites de `SPEC_ALL_ANC-5` (prochain identifiant libre), la faire valider, puis lancer la relève 23 et un capitaine.
