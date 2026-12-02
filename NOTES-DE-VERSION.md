@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.3.5 — 2026-12-02
+## 9.3.6 — 2026-12-02
 
 Patch : la ligne `Claude-Session:` est omise des commits et des corps de PR du dépôt (ticket 128 de « gouverner nos boucles », `P-69`).
 
