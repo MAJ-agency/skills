@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.3.5 — 2026-12-01
+## 9.3.6 — 2026-12-02
 
 ### Ce qui change
 
@@ -15,6 +15,18 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.3.5 — 2026-12-02
+
+Patch : le banc de la garde de commandes exige le refus des huit commandes qui ont contourné les correctifs du ticket 35 (ticket 127 de « gouverner nos boucles », `A-283`).
+
+### Ce qui change
+
+- **Huit refus attendus au banc de la garde** : `regles.test.mjs` compte un test de plus. Il exige que `decisionCommande` refuse chacune des huit commandes relevées à la relecture du ticket 35 (deux here-docs sur une ligne, here-doc dans une substitution, continuation de ligne, `!(…)` sous `extglob`, `$[ … ]`). Le test attend le refus, pas sa raison. La garde ne change pas.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet qui veut ce test repose `scripts/agent/regles.test.mjs`.
 
 ## 9.3.4 — 2026-11-30
 
