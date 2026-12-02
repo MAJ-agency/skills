@@ -2,6 +2,18 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.3.5 — 2026-12-02
+
+Patch : la ligne `Claude-Session:` est omise des commits et des corps de PR du dépôt (ticket 128 de « gouverner nos boucles », `P-69`).
+
+### Ce qui change
+
+- Les commits et les corps de PR du dépôt `skills` ne portent plus la ligne `Claude-Session:` : la consigne est dans le `CLAUDE.md` du dépôt. Le workflow « Attribution » (`.github/workflows/attribution.yml`, `scripts/attribution.mjs`) refuse une PR dont un commit ou le corps porte la ligne. Aucun gabarit ne change.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : la règle ne vaut que pour ce dépôt.
+
 ## 9.3.4 — 2026-11-30
 
 ### Ce qui change
