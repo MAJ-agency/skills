@@ -1,6 +1,6 @@
 # Les textes et messages de la chaîne donnent `gh api` en REST en premier, et la sortie du brouillon sans outil MCP passe par le repli A-38
 
-Status: ready-for-agent
+Status: Fait — PR #227
 Type: task
 Modèle: sonnet — une liste fermée de textes et de messages à reprendre, une règle déjà écrite (A-38) à citer, les bancs qui les épinglent ; les décisions sont prises ici.
 Blocked by: 3, 4

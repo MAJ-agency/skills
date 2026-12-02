@@ -40,7 +40,7 @@
 #                         `--abandon-si-conflit` (capitaine) annule la fusion au lieu de la laisser en cours
 #   livrer <nom> <titre>  ouvre la PR sujet/<nom> → develop, SANS `à-fusionner` (la session qui livre le pose après la
 #                         relecture de la PR) ; sans `gh` utilisable, écrit le titre et le corps dans un fichier et sort
-#                         en 14 (ouverture par l'outil GitHub MCP) ; refuse une migration
+#                         en 14 (ouverture par `gh api` en REST) ; refuse une migration
 #                         plus ancienne que la dernière de develop, et tant qu'une sous-PR est ouverte ;
 #                         livraison intermédiaire (carte avant `5-livraison`) : la PR part de `livraison/<nom>-<date>`, jetable, et `sujet/<nom>` survit.
 #                         Arbre de travail propre exigé (6) ; une branche locale sujet/<nom> aux commits absents d'origin
@@ -141,7 +141,7 @@
 # commentaire marqué `<!-- capitaine:passage <id> <epoch> -->`, verrou du passage de github.sh), ou qui n'est plus éligible une fois
 # le verrou pris · 64 `fusionner` sans CAPITAINE_ID ou avec un CAPITAINE_ID mal formé ; `relancer` avec un CAPITAINE_ID mal
 # formé (sans lui, joué à la main par la session propriétaire : aucun verrou posé, et il le dit) · 9 `carte <nom>` refusée, ou `geler`/`degeler` dont le push échoue deux fois (rien n'est poussé)
-# 14 `livrer` : `gh` inutilisable ou lecture GitHub en échec, PR non ouverte, fichier de livraison écrit (ouvrir par l'outil GitHub MCP)
+# 14 `livrer` : `gh` inutilisable ou lecture GitHub en échec, PR non ouverte, fichier de livraison écrit (rejouer l'ouverture en REST)
 # `fusionner`, `rafraichir`, `relancer`, `livrer` : 5 la branche a bougé pendant l'écriture, relancer ; `relancer` : 5 aussi sur une PR illisible (GitHub)
 # `fusionner` encore : la sous-PR a bougé pendant sa mise à jour, ses checks sont encore en cours après l'attente sur un
 # sommet que le capitaine n'a pas poussé, ou le sujet a bougé trois fois pendant la CI (reprise au tour suivant, aucun
@@ -588,8 +588,8 @@ recibler_specs() {
   if gh api -X PATCH "$DEPOT/pulls/$1" -f base="$2" >/dev/null 2>&1; then
     echo "PR de specs #$1 reciblée sur $2 : les tickets partent de $2 une fois les specs fusionnées dedans"
   else
-    echo "PR de specs #$1 NON reciblée (gh indisponible ou refusé) : la recibler par l'outil GitHub MCP"
-    echo "  update_pull_request(pullNumber: $1, base: \"$2\")"
+    echo "PR de specs #$1 NON reciblée (gh indisponible ou refusé) : rejouer une fois l'appel REST ci-dessous ; sinon l'outil GitHub MCP (update_pull_request, base), s'il est chargé ; sinon écrire l'échec à qui a lancé la session"
+    echo "  gh api -X PATCH $DEPOT/pulls/$1 -f base=\"$2\""
   fi
 }
 
@@ -1439,11 +1439,11 @@ livraison_sans_gh() {
   Livraison intermédiaire : la branche jetable n'est pas poussée ; la pousser d'abord (git push origin ${regenere:-origin/sujet/$nom}:refs/heads/$tete)."
   # Le commit de régénération n'est sur aucune branche distante : la consigne le nomme par son sha.
   cat <<EOT
-PR NON OUVERTE ($cause) : l'ouvrir par l'outil GitHub MCP.$pousser_d_abord
-  D'abord : list_pull_requests(owner: "$owner", repo: "$repo", base: "sujet/$nom", state: "open") ne rend rien ; sinon, ne pas livrer.
-  Puis : create_pull_request(owner: "$owner", repo: "$repo", base: "develop", head: "$tete", title: <ligne 1 du fichier>, body: <le fichier à partir de la ligne 3>)
+PR NON OUVERTE ($cause) : rejouer une fois les appels REST ci-dessous ; sinon l'ouvrir par l'outil GitHub MCP, s'il est chargé ; sinon écrire l'échec à qui a lancé la session.$pousser_d_abord
+  D'abord : gh api "repos/$owner/$repo/pulls?state=open&base=sujet/$nom&per_page=100&page=1" ne rend aucune PR (une liste vide) ; sinon, ne pas livrer.
+  Puis : gh api repos/$owner/$repo/pulls -f title=<ligne 1 du fichier> -f head=$tete -f base=develop -f body=<le fichier à partir de la ligne 3> -F draft=false
   Fichier : $fichier
-  Puis poser à-fusionner après la relecture de la PR (issue_write).
+  Puis poser à-fusionner après la relecture de la PR : gh api repos/$owner/$repo/issues/<n>/labels -f "labels[]=à-fusionner".
 EOT
   exit 14
 }

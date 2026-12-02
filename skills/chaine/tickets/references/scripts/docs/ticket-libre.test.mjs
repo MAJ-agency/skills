@@ -8,11 +8,11 @@ const SCRIPT = script('docs/ticket-libre.mjs');
 const TICKET = 'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.03.issue.md';
 const lancer = ({ travail, bin }, id = 'SPEC_ALL_SOC-1.03') => spawnSync(process.execPath, [SCRIPT, id], { cwd: travail, env: { ...ENV, PATH: bin }, encoding: 'utf8' });
 
-test('libre côté git, PR non vérifiées sans gh : sortie 3 et la recherche MCP', () => {
+test('libre côté git, PR non vérifiées sans gh : sortie 3 et la recherche REST', () => {
   const r = lancer(depotJouet({ fichiers: { [TICKET]: '# SPEC_ALL_SOC-1.03\n\nStatus: ready-for-agent\n' } }));
   assert.equal(r.status, 3, r.stderr);
   assert.match(r.stdout, /PR NON VÉRIFIÉES/);
-  assert.match(r.stdout, /search_pull_requests\(owner: "[^"]+", repo: "origine", query: "SPEC_ALL_SOC-1\.03 is:open"\)/);
+  assert.match(r.stdout, /gh api -X GET search\/issues -f q='SPEC_ALL_SOC-1\.03 repo:[^/]+\/origine is:pr is:open'/);
 });
 
 test('pris : ligne Status en cours sur develop, ou branche distante qui porte le slug', () => {
@@ -129,13 +129,13 @@ test('sans gh, le repli fait lire les fichiers des PR ouvertes et ne retient que
   const r = lancer(d);
   assert.equal(r.status, 1, r.stdout);
   assert.match(r.stdout, /branche distante : feat\/spec-all-soc-1-03-couche \(PR non vérifiée\)/);
-  assert.match(r.stdout, /list_pull_requests\(owner: "[^"]+", repo: "origine", head: "[^"]+:feat\/spec-all-soc-1-03-couche", state: "all"\)/);
+  assert.match(r.stdout, /gh api "repos\/[^/]+\/origine\/pulls\?state=all&head=[^&]+:feat\/spec-all-soc-1-03-couche&per_page=100&page=1"/);
   const libre = lancer(depotJouet({ fichiers: LIBRE_ST }));
   assert.equal(libre.status, 3, libre.stdout);
-  assert.match(libre.stdout, /query: "SPEC_ALL_SOC-1\.03 is:open"/);
+  assert.match(libre.stdout, /-f q='SPEC_ALL_SOC-1\.03 repo:[^/]+\/origine is:pr is:open'/);
   assert.match(libre.stdout, /identifiant entier/);
-  assert.match(libre.stdout, /list_pull_requests\(owner: "[^"]+", repo: "origine", state: "open"\)/);
-  assert.match(libre.stdout, /pull_request_read\(method: "get_files", owner: "[^"]+", repo: "origine", pullNumber: <n>\)/);
+  assert.match(libre.stdout, /gh api "repos\/[^/]+\/origine\/pulls\?state=open&per_page=100&page=N"/);
+  assert.match(libre.stdout, /gh api "repos\/[^/]+\/origine\/pulls\/<n>\/files\?per_page=100&page=N"/);
   assert.match(libre.stdout, /SPEC_ALL_SOC-1-<slug>\.03\.issue\.md/);
 });
 

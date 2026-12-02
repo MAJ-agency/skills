@@ -5,7 +5,7 @@
 //   node scripts/chaine/demande.mjs --session <id|—> --conducteur <id|—> [--branche <nom>]
 //
 // Écrit sur la sortie une ligne, `À relire — sommet <sha> — Session: <…> — Conducteur: <…>`, que la session copie
-// telle quelle dans `add_issue_comment` : le script n'écrit rien sur GitHub. C'est le seul endroit qui écrit la forme
+// telle quelle dans un commentaire (`gh api repos/<dépôt>/issues/<n>/comments`) : le script n'écrit rien sur GitHub. C'est le seul endroit qui écrit la forme
 // de la demande ; `decision-relecteur.mjs` (`FORME_DEMANDE`) la lit, tolérant, et ne change pas.
 //
 // Le sommet vient de git, jamais du clavier. Sans `--branche`, c'est `HEAD`, et il doit être poussé : une branche

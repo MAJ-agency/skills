@@ -13,7 +13,7 @@
  * Sources, dans l'ordre : le `fetch` (develop s'il existe sur le distant, `sujet/*` et `docs/*`), puis l'arbre
  * de travail, `origin/develop`, `origin/sujet/*`, `origin/docs/*` et les fichiers des PR ouvertes
  * (`pr-ouvertes.mjs`, la lecture de `ticket-libre.mjs`). Sans `gh`, le numéro sort quand même (sortie 0) et
- * la sortie d'erreur dit comment lire les PR ouvertes par l'outil GitHub MCP.
+ * la sortie d'erreur donne la lecture REST des PR ouvertes (`gh api`) à rejouer une fois, puis l'outil GitHub MCP s'il est chargé.
  *
  * Usage : node scripts/docs/next-id.mjs SPEC ALL SOC     → 2
  *         node scripts/docs/next-id.mjs RULE ALL LIC     → 4
@@ -110,7 +110,7 @@ if (prs.verifiees) {
 if (!fetchFait) console.error('fetch impossible : copies locales lues (origin/develop, origin/sujet/*, origin/docs/* du dernier fetch).');
 if (!prs.verifiees) {
   console.error(
-    'PR ouvertes non lues (gh indisponible) : une PR ouverte peut déjà porter ce numéro. Par l\'outil GitHub MCP : list_pull_requests (state open), puis pull_request_read get_files pour chacune ; prendre le suivant d\'un numéro qu\'un de leurs fichiers porte. Réserver aussitôt (branche et PR brouillon).',
+    'PR ouvertes non lues (gh indisponible) : une PR ouverte peut déjà porter ce numéro. Rejouer une fois `gh api "repos/<propriétaire>/<dépôt>/pulls?state=open&per_page=100&page=N"`, puis `gh api "repos/<propriétaire>/<dépôt>/pulls/<n>/files?per_page=100&page=N"` pour chacune ; sinon l\'outil GitHub MCP (list_pull_requests, pull_request_read get_files), s\'il est chargé ; sinon écrire l\'échec à qui a lancé la session. Prendre le suivant d\'un numéro qu\'un de leurs fichiers porte. Réserver aussitôt (branche et PR brouillon).',
   );
 }
 

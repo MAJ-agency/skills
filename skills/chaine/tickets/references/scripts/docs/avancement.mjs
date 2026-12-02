@@ -15,8 +15,8 @@
  * `ci/circleci: <job>`) du dernier commit d'une PR ouverte. Relecture
  * indépendante : « À reprendre » (`à-reprendre`, ou `fusion-bloquée` sans `à-relire`) et « En relecture » (`à-relire`), lus sur
  * les étiquettes de la PR ouverte d'un ticket.
- * Sans `gh` : avancement sans PR ni CI, avec la recherche `search_pull_requests` à faire par
- * l'outil GitHub MCP, sortie 3.
+ * Sans `gh` : avancement sans PR ni CI, avec la recherche REST (`gh api search/issues`) à rejouer une fois,
+ * puis l'outil GitHub MCP `search_pull_requests` s'il est chargé, sortie 3.
  *
  * Usage : node scripts/docs/avancement.mjs <sujet/nom|SPEC> [--json]
  */
@@ -224,7 +224,7 @@ if (!prs) {
     .slice(-2);
   const requete = `${arg.startsWith("sujet/") ? `base:${arg}` : arg} is:pr`;
   console.error(
-    `\nPR et CI non lues (\`gh api\` indisponible) : \`search_pull_requests\` par l'outil GitHub MCP, requête \`${requete}\` (owner: "${depot[0]}", repo: "${depot[1]}").`,
+    `\nPR et CI non lues (\`gh api\` indisponible) : rejouer une fois \`gh api -X GET search/issues -f q='${requete} repo:${depot[0]}/${depot[1]} is:open'\` ; sinon l'outil GitHub MCP \`search_pull_requests\` (requête \`${requete}\`, owner: "${depot[0]}", repo: "${depot[1]}"), s'il est chargé ; sinon écrire l'échec à qui a lancé la session.`,
   );
   process.exit(3);
 }
