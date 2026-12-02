@@ -1,11 +1,11 @@
 # Le socle posé en « chaîne seule » passe `format:check` : les gabarits au format qu'ils posent, et les lignes insérées restent dans leur table
 
-Status: needs-info
+Status: ready-for-agent
 Type: task
 Modèle: opus — vingt gabarits de quatre skills à reformater, cinq tables à zone d'insertion à mettre hors de portée de Prettier, deux gestes de la pose (`trancher`, `inserer`) à sortir de `poserLaChaineSeule` et à corriger, les phrases des deux `SKILL.md` qui les écrivent, un garde qui gagne un gate et deux tests neufs ; un reformatage naïf passe pour juste et détache en silence les lignes que les skills insèrent (« La cause », 3). Les choix sont écrits ci-dessous et ont été joués sur une copie ; qui veut en changer un l'écrit à son lanceur, il ne tranche pas.
 Label: contre-revue
 Blocked by: —
-Dépendances: `prettier`
+Dépendances: `prettier` — accord du produit, 2026-12-02
 Fichiers chauds: `scripts/pose-du-socle.mjs` (`trancher`, 220-223 ; le bloc d'`inserer`, 327-343 ; le bloc `anchorpost`, 364-396, le routage 391-393) ; `scripts/socle-pose-passe-son-gate.test.mjs` (l'en-tête, 1-5 ; l'import, 13 ; après le `lint`, 83-84 ; deux tests neufs en fin de fichier) ; `package.json` et `pnpm-lock.yaml` du plugin (par `pnpm add -D`, jamais à la main) ; les vingt gabarits de « Les fichiers » et les six fragments `readme-ou-vit-quoi.md` ; `skills/monorepo/socle-monorepo/SKILL.md` (44, 54) ; `skills/chaine/socle-chaine-de-production/SKILL.md` (43, 53) ; `scripts/bascule.test.mjs` (225, une assertion) ; `.claude-plugin/plugin.json` et `NOTES-DE-VERSION.md`. **Seul dans sa PR.** Les tickets 96 et 104, qui changeaient `docs-agents/chaine-de-production.md` et devaient passer avant (ticket 114, « Hors périmètre »), sont `Fait` (PR 170 et 177). La PR #161, ouverte depuis le 2026-11-24 et en conflit avec `main`, change `docs-agents/chaine-de-production.md` et `fragments/claude-md-fusion.md` : si elle entre la première, la session reformate le gabarit sur `main` à jour ; sinon, la PR #161 reprend le gabarit reformaté. Aucune autre PR ouverte ne touche ces fichiers hors des fichiers de version. Aucun ticket ouvert des programmes `socles-a-jour-versions` et `socles-ci-circleci` ne les touche (le ticket 3 de `socles-ci-circleci`, `needs-triage`, ne touche que `fusionner`, `chantier` et `sujet`). Lignes lues sur `origin/main` à `19e61af` (plugin 9.3.3), relues à `50c50f2` (plugin 9.3.4) : aucun de ces fichiers n'a changé entre les deux.
 
 ## Le besoin
