@@ -231,3 +231,4 @@ Rien encore.
 - 2026-12-02 — Passation de la relève 24 reçue (carte du chantier 9b98a0b, décision libre A-499). Relève 25 lancée sur le sujet, en mode Auto ; la fille de .07 lui enverra le nouveau sommet. Relève 24 à archiver dès la reprise confirmée ; fille de .06 déjà archivée.
 - 2026-12-02 — Relève 25 au travail (maj-skills 9.5.1, celle du marketplace ; 9.5.0 installée). Relève 24 archivée.
 - 2026-12-02 — Accord de l'architecte sur .07 au sommet 696fdae : dépôt client 1 54,5 s, index identique au sommet précédent (24 preuves regagnées, conformes à A-496, A-497 et A-498) ; dépôt client 2 14,9 s, identique.
+- 2026-12-02 — Accord de l'architecte sur .07 au sommet 09a5c20 : depuis 696fdae, seuls deux tests, l'index et le ticket changent ; la mesure précédente vaut. Label laissé au conducteur.
