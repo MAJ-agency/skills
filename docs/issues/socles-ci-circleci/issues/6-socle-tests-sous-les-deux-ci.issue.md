@@ -36,3 +36,12 @@ Programme : [`../../../programmes/socles-a-jour.programme.md`](../../../programm
 - Les gabarits de la chaîne : ticket 5.
 
 ## Comments
+
+- (2026-12-02, session du ticket) Choix non tranchés par le ticket, pris prudemment :
+  - `insererSocleTestsActions(texte, { lireFragment })` ne prend pas d'option `api` : les deux fragments de `ci.yml` ne dépendent pas de `apps/api/`. Le workflow de mutation est un fichier à part (`MUTATION_ACTIONS`), que `poserLeSocle` pose pour le projet jouet, qui a `apps/api/`.
+  - Le marqueur `# socle-tests:jobs` quitte `ci.yml` : A-46 nomme deux marqueurs, et la mutation a son workflow. Rien ne s'y insérait.
+  - La couverture du diff sous Actions porte `DATABASE_URL` et `DATABASE_MIGRATOR_URL` dans l'`env:` de son étape, comme l'étape `test:db` : sous Actions, l'environnement est par étape. Le fragment emploie `{{PROJET_SNAKE}}`, que `socle-tests` substitue comme le socle de la chaîne.
+  - `mutation.yml` : la saisie `cible` vaut `regles` par défaut, comme le paramètre CircleCI (le gabarit rétabli disait `noyau`). Le job porte `if: github.ref == 'refs/heads/develop'` : un déclenchement à la main sur une autre branche est sauté ; le workflow n'est jamais un check exigé.
+  - La mesure précédente : `gh api` trouve le run du dernier artefact `mesure-regles` de develop, puis `actions/download-artifact` le télécharge par `run-id`, à la place de `gh run download` du gabarit rétabli : les deux actions d'artefact du ticket servent. Un téléchargement en échec (`continue-on-error`) laisse la synthèse dire qu'aucune baisse ne se juge.
+  - Comme dans `ci.yml` (A-50) : pnpm par `npm install --global pnpm@12`, ni `pnpm/action-setup` ni cache (le gabarit rétabli avait les deux). Le checkout de `mutation.yml` garde la référence de l'événement, sans `fetch-depth: 0` : la mutation ne lit pas l'historique.
+  - Empreintes des actions d'artefact vérifiées par `git ls-remote --tags` (l'appel `gh api repos/actions/<action>/...` est refusé dans cette session, hors du périmètre de ses dépôts) : `upload-artifact` v4.6.2 → `ea165f8d65b6e75b540449e92b4886f43607fa02`, `download-artifact` v4.3.0 → `d3f86a106a0bac45b974a628896c90dbdf5c8093`, étiquettes légères (l'empreinte est celle du commit).

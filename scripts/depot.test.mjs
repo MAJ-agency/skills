@@ -1578,6 +1578,26 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
   assert.match(titre, /PR_TITRE: \$\{\{ github\.event\.pull_request\.title \}\}/, "le titre par env:");
 });
 
+// Socle CI, ticket 6 (A-47, A-52) : le workflow de mutation de `socle-tests` sous Actions. Les empreintes de la CI de
+// `skills`, plus les deux actions d'artefact, vérifiées contre leur étiquette chez GitHub à l'écriture du ticket
+// (`git ls-remote --tags` : étiquettes légères, l'empreinte est celle du commit).
+const ARTEFACTS = ["actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2", "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0"];
+test("le workflow Actions de mutation de socle-tests est durci : empreintes de la CI de skills et des deux actions d'artefact, lecture seule", async () => {
+  const MUTATION = "skills/monorepo/socle-tests/references/ci/mutation.yml";
+  const w = readFileSync(join(RACINE, MUTATION), "utf8");
+  const { ecarts } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/actions-durcie.mjs`));
+  assert.deepEqual(ecarts(w), [], `${MUTATION} : gate actions-durcie`);
+  assert.deepEqual(runAvecExpression(w), [], `${MUTATION} : aucune expression dans un run: (A-51)`);
+  assert.deepEqual(actionsMalEpinglees(w), [], `${MUTATION} : actions épinglées, version en clair`);
+  assert.deepEqual(sousCle(w, "permissions"), ["contents: read", "actions: read # lire l'artefact de la mesure précédente"], `${MUTATION} : contents: read, actions: read (A-52)`);
+  const usesDe = (x) => [...x.matchAll(/^\s*-?\s*uses:\s*(\S+ # \S+)\s*$/gm)].map((m) => m[1]);
+  const permises = [...usesDe(workflow()), ...ARTEFACTS];
+  for (const u of usesDe(w)) assert.ok(permises.includes(u), `${MUTATION} : ${u} n'est ni une action épinglée de ${CI} ni une action d'artefact vérifiée`);
+  for (const a of ARTEFACTS) assert.ok(usesDe(w).includes(a), `${MUTATION} : ${a} attendue`);
+  assert.equal(usesDe(w).length, nombreActions(w), `${MUTATION} : chaque uses: est lu`);
+  assert.deepEqual(nomsDeProjets(w), [], "aucun nom de projet");
+});
+
 test("le contrat du socle protège la CI CircleCI : .circleci/** et scripts/ci/** dans cheminsSensibles", () => {
   const contrat = JSON.parse(readFileSync(join(RACINE, `${SOCLE}/references/chaine.json`), "utf8"));
   for (const c of [".circleci/**", "scripts/ci/**"]) assert.ok(contrat.cheminsSensibles.includes(c), c);

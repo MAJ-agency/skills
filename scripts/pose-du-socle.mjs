@@ -60,7 +60,21 @@ const VOISINS = [
   ['skills/chaine/socle-chaine-de-production/references/ci/pr-titre.yml', '.github/workflows/pr-titre.yml'],
 ];
 export const CONFIG_CIRCLECI = '.circleci/config.yml';
+export const CI_ACTIONS = '.github/workflows/ci.yml';
 const FRAGMENTS_SOCLE_TESTS = 'skills/monorepo/socle-tests/references/circleci';
+const FRAGMENTS_SOCLE_TESTS_ACTIONS = 'skills/monorepo/socle-tests/references/actions';
+// Le workflow de mutation sous Actions (A-47), posé par `socle-tests` si `apps/api/` existe, comme le job CircleCI.
+export const MUTATION_ACTIONS = ['skills/monorepo/socle-tests/references/ci/mutation.yml', '.github/workflows/mutation.yml'];
+
+// Insère `fragment` juste avant le marqueur `# socle-tests:<lieu>` de `texte` (la ligne exacte, sans rien d'autre que son
+// retrait), qui reste en place ; un marqueur absent lève, au nom du fichier `fichier`.
+function avantLeMarqueur(fichier, texte, lieu, fragment) {
+  const m = new RegExp(`^ *# socle-tests:${lieu}$`, 'm').exec(texte);
+  if (!m) throw new Error(`${fichier} : marqueur « # socle-tests:${lieu} » absent`);
+  return texte.slice(0, m.index) + fragment + texte.slice(m.index);
+}
+// Un fragment lu en LF, une fin de ligne et une seule.
+const enLf = (texte) => texte.replace(/\r\n?/g, '\n').replace(/\n*$/, '\n');
 
 /**
  * La config CircleCI du socle de la chaîne, avec ce que `socle-tests` y insère à la pose (son étape 2, point 4 ; A-34 de
@@ -72,13 +86,9 @@ const FRAGMENTS_SOCLE_TESTS = 'skills/monorepo/socle-tests/references/circleci';
  * ligne entre en LF, une fin de ligne et une seule. `lireFragment` (par défaut, le fichier du skill) sert aux bancs.
  */
 export function insererSocleTests(config, { api = true, lireFragment = (f) => readFileSync(join(RACINE, FRAGMENTS_SOCLE_TESTS, f), 'utf8') } = {}) {
-  const lire = (f) => lireFragment(f).replace(/\r\n?/g, '\n').replace(/\n*$/, '\n');
+  const lire = (f) => enLf(lireFragment(f));
   const crlf = config.includes('\r\n');
-  const avant = (texte, lieu, fragment) => {
-    const m = new RegExp(`^ *# socle-tests:${lieu}$`, 'm').exec(texte);
-    if (!m) throw new Error(`${CONFIG_CIRCLECI} : marqueur « # socle-tests:${lieu} » absent`);
-    return texte.slice(0, m.index) + fragment + texte.slice(m.index);
-  };
+  const avant = (texte, lieu, fragment) => avantLeMarqueur(CONFIG_CIRCLECI, texte, lieu, fragment);
   let t = config.replace(/\r\n?/g, '\n');
   const debut = t.indexOf('\n  test-db:\n');
   const fin = t.indexOf('# socle-tests:test-db-apres', debut);
@@ -92,6 +102,22 @@ export function insererSocleTests(config, { api = true, lireFragment = (f) => re
     t = avant(t, 'jobs', `${lire('mutation.yml')}\n`);
     t = avant(t, 'workflow-push', lire('workflow-push.yml'));
   }
+  return crlf ? t.replace(/\n/g, '\r\n') : t;
+}
+
+/**
+ * Le workflow `ci.yml` d'Actions du socle de la chaîne, avec ce que `socle-tests` y insère (A-46, A-52 de la spec
+ * « CI CircleCI ») : chaque fragment de `references/actions/` juste avant son marqueur, de même nom que dans
+ * `config.yml` (`# socle-tests:test-db-apres`, `# socle-tests:qualite-apres`), qui reste en place. Pendant
+ * d'`insererSocleTests`, sans checkout à réécrire : chaque job d'Actions clone déjà la tête avec tout l'historique
+ * (A-48). La mutation n'est pas un job de `ci.yml` : c'est son workflow, `MUTATION_ACTIONS`, posé à part. Mêmes
+ * marqueurs absents, mêmes fins de ligne que l'insertion CircleCI.
+ */
+export function insererSocleTestsActions(ci, { lireFragment = (f) => readFileSync(join(RACINE, FRAGMENTS_SOCLE_TESTS_ACTIONS, f), 'utf8') } = {}) {
+  const crlf = ci.includes('\r\n');
+  let t = ci.replace(/\r\n?/g, '\n');
+  t = avantLeMarqueur(CI_ACTIONS, t, 'test-db-apres', enLf(lireFragment('test-db-apres.yml')));
+  t = avantLeMarqueur(CI_ACTIONS, t, 'qualite-apres', enLf(lireFragment('qualite-apres.yml')));
   return crlf ? t.replace(/\n/g, '\r\n') : t;
 }
 
@@ -129,6 +155,9 @@ export function poserLeSocle(projet, { regime }) {
   for (const [source, destination] of VOISINS) poser(source, destination);
   // `socle-tests` insère ses étapes dans la config posée ; le jouet a `apps/api/` (les gabarits Stryker, ci-dessus).
   writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), 'utf8')));
+  // Puis dans le workflow Actions, et le workflow de mutation (le jouet a `apps/api/`).
+  writeFileSync(join(projet, CI_ACTIONS), insererSocleTestsActions(readFileSync(join(projet, CI_ACTIONS), 'utf8')));
+  poser(...MUTATION_ACTIONS);
 
   const contrat = JSON.parse(readFileSync(join(RACINE, CONTRAT), 'utf8'));
   if (regime === 8) contrat.relecture.depuis = '2026-11-22T00:00:00Z';
