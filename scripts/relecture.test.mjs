@@ -1023,8 +1023,12 @@ test("les gestes des étapes 2 à 6, joués comme la session les joue, sur une s
   const livraison = p.joue("axes", m);
   talonRe("export const securityReviewExigee = undefined;");
   const avant = p.joue("axes", m);
+  // Un revue-exigee.mjs importé ne joue jamais son interface en ligne de commande : `process.argv[1]` n'est pas son chemin.
+  writeFileSync(re, `import { realpathSync } from 'node:fs';\nimport { fileURLToPath } from 'node:url';\nexport * from './revue-exigee-vrai.mjs';\nlet entree = false;\ntry { entree = realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]); } catch {}\nif (entree) process.exit(1);\n`);
+  const importe = p.joue("axes", m);
   writeFileSync(re, vraiRe);
   rmSync(reVrai);
+  assert.ok(importe.status === 0 && importe.stdout.split("\n").includes("/security-review : par PR"), importe.sortie);
   assert.ok(livraison.stdout.split("\n").includes("/security-review : à la livraison du sujet"), livraison.sortie);
   assert.ok(avant.stdout.split("\n").includes("/security-review : par PR"), avant.sortie);
   assert.equal(p.joue("axes", m).status, 0);

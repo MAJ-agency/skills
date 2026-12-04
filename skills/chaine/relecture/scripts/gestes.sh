@@ -441,15 +441,17 @@ axes() {
   # Le moment de `/security-review` (`C4`), lu sur le contrat de la base : « par PR » (le défaut), ou « à la livraison
   # du sujet » quand `relecture.securityReview` vaut `livraison` et que la PR vise un sujet (`securityReviewExigee`). Un
   # contrat illisible, ou un revue-exigee.mjs posé d'avant, sans la fonction : « par PR ».
+  # Le premier argument est un mot, jamais le chemin du module : `process.argv[1]` égal à ce chemin ferait jouer au
+  # script son interface en ligne de commande (son point d'entrée), et la lecture sortirait en échec.
   securite=$({ git show "origin/$base:.claude/chaine.json" 2> /dev/null || true; } | node --input-type=module -e '
-const m = await import(process.argv[1]);
+const m = await import(process.argv[2]);
 const { readFileSync } = await import("node:fs");
 const t = readFileSync(0, "utf8");
 const c = typeof m.lireCleRelecture === "function" && t !== "" ? m.lireCleRelecture(t) : null;
 const mode = c !== null && typeof c === "object" ? c.securityReview ?? "pr" : "pr";
-const parPr = typeof m.securityReviewExigee !== "function" || m.securityReviewExigee({ sensible: true, securityReview: mode, base: process.argv[2] });
+const parPr = typeof m.securityReviewExigee !== "function" || m.securityReviewExigee({ sensible: true, securityReview: mode, base: process.argv[3] });
 process.stdout.write(parPr ? "par PR" : "à la livraison du sujet");
-' "$S/scripts/chaine/revue-exigee.mjs" "$base") || quitter 12 "revue-exigee.mjs en échec à la lecture de relecture.securityReview : jamais « à la livraison »"
+' securite "$S/scripts/chaine/revue-exigee.mjs" "$base") || quitter 12 "revue-exigee.mjs en échec à la lecture de relecture.securityReview : jamais « à la livraison »"
   # Les tickets de la PR, un par ligne (une PR qui regroupe plusieurs tickets les cite tous dans son titre) ; un
   # identifiant.mjs posé d'avant, sans `tickets-de-pr` : le ticket seul de `ticket-de-pr`.
   ticket=$(node "$S/scripts/chaine/identifiant.mjs" tickets-de-pr "$(cat "$B/titre.txt")" "$tete" 2> /dev/null) ||
