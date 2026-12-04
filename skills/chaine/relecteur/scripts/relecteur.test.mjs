@@ -609,11 +609,44 @@ test('X3 — `depuis` : `Z` avec ou sans millisecondes, jamais `+00:00` ; `model
     [{ depuis: '2026-13-45T09:00:00Z' }, 'contrat-illisible'],
     [{ depuis: '2026-11-20T09:00:00Z', ordinaire: { modele: 'sonnet', effort: 'high' } }, 'distribuer'],
     [{ depuis: '2026-11-20T09:00:00Z', ordinaire: { modele: 'claude-opus-4-1-20250805', effort: 'medium' } }, 'contrat-illisible'],
+    [{ depuis: '2026-11-20T09:00:00Z', documentationSimple: true }, 'distribuer'],
+    [{ depuis: '2026-11-20T09:00:00Z', documentationSimple: false }, 'distribuer'],
+    [{ depuis: '2026-11-20T09:00:00Z', documentationSimple: 'oui' }, 'contrat-illisible'],
+    [{ depuis: '2026-11-20T09:00:00Z', documentationSimple: null }, 'contrat-illisible'],
   ]) {
     const m = monter({ contrat: { relecture } });
     pr(m);
     assert.deepEqual(m.json(m.lancer('passe')).map((g) => g.geste), [geste], JSON.stringify(relecture));
   }
+});
+
+test('`relecture.documentationSimple` : une PR de pure documentation qui touche une règle haute, une session au couple ordinaire ; la descente d\'une règle haute, deux au couple sensible ; une PR de code, deux', () => {
+  const REGLE = 'docs/metier/regles/all/RULE_ALL_FAC-16.md';
+  const regle = (niveau) => `---\nid: RULE_ALL_FAC-16\ntitle: "Le total"\nvalidation:\n  status: validated\n  date: 2026-11-16\ncriticality: ${niveau}\n---\n\nLe total est la somme des lignes.\n`;
+  // Une PR de documentation porte sa déclaration de périmètre (sans elle, `Périmètre absent`).
+  const faits = (m) => {
+    ajouter(m, ['Périmètre — la règle du total\nFichiers: docs/, src/\nDécisions: aucune\nSujets: aucun', 2]);
+    return m.json(m.lancer('passe')).map((g) => [g.geste, g.nombre, g.faits.exiges, g.faits.effort]);
+  };
+  const SIMPLE = { ...CONTRAT, relecture: { ...CONTRAT.relecture, documentationSimple: true } };
+  // Sans le réglage : une règle haute neuve demande deux sessions, au couple sensible.
+  const sans = monter();
+  pr(sans, { fichiers: { [REGLE]: regle('high') } });
+  assert.deepEqual(faits(sans), [['distribuer', 2, 2, 'xhigh']]);
+  // Avec : une session, au couple ordinaire.
+  const avec = monter({ contrat: SIMPLE });
+  pr(avec, { fichiers: { [REGLE]: regle('high') } });
+  assert.deepEqual(faits(avec), [['distribuer', 1, 1, 'medium']]);
+  // La descente d'une règle haute de develop : deux sessions, au couple sensible.
+  const descente = monter({ contrat: SIMPLE });
+  descente.branche('develop', 'origin/develop', { [REGLE]: regle('high') });
+  descente.git('switch', '-q', '--detach', 'origin/develop');
+  pr(descente, { fichiers: { [REGLE]: regle('medium') } });
+  assert.deepEqual(faits(descente), [['distribuer', 2, 2, 'xhigh']]);
+  // Du code avec la règle : le calcul entier.
+  const code = monter({ contrat: SIMPLE });
+  pr(code, { fichiers: { [REGLE]: regle('high'), 'src/a.mjs': 'export const a = 1;\n' } });
+  assert.deepEqual(faits(code), [['distribuer', 2, 2, 'xhigh']]);
 });
 
 test('X5 — un fichier `--sessions` mal formé sort en 2, sa cause dite', () => {

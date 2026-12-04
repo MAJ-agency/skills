@@ -3,7 +3,7 @@
 // jouet, aucun processus, aucune horloge : l'instant est une entrée.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ILLISIBLE, MENTION_ARBITRAGE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireNote, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
+import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireNote, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
 import { LectureIllisible, PIED, ecrireVerdict } from './verdict.mjs';
 
 const [V1, V2, V3, V4, T, V5, T2] = ['a', 'b', 'c', 'd', 'e', 'f', '9'].map((c) => c.repeat(40));
@@ -227,6 +227,56 @@ test("H11 — trois refus : le plafond tombe au troisième refus (r1), puis `à-
   assert.deepEqual(joue({ commentaires: ecarte, tete: V3 }), { regle: 4, geste: 'distribuer', tour: 4, sommet: V3, nombre: 1, preferees: ['r1'], mention: MENTION_ARBITRAGE });
   // Un second plafond après une décision : le plus récent des deux commentaires fait foi.
   assert.equal(joue({ commentaires: fil(...plafond, DECISION, TEXTE_PLAFOND, DEMANDE(V4)), tete: V4 }).regle, 1);
+});
+
+const FINALE = (tour = 3, sommet = V3, auteur = 'session_architecte') => `Décision de plafond finale — tour ${tour} — sommet ${sommet} — ${auteur}`;
+
+test("décision de plafond finale — elle vaut décision (le compte repart), relance un tour non compté sur la même tête quand elle suit chaque refus, et vaut pour la suite de la PR", () => {
+  const plafond = [
+    DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé'),
+    DEMANDE(V2), D(2, V2, ['r1']), verdict(2, 'r1', 'refusé', { sommet: V2 }),
+    DEMANDE(V3), D(3, V3, ['r1']), verdict(3, 'r1', 'refusé', { sommet: V3 }),
+    TEXTE_PLAFOND,
+  ];
+  const m = lireMarques(fil(...plafond, `${FINALE()}\nLe fond est clos : seuls la sécurité et les règles hautes bloquent encore.`));
+  assert.deepEqual([m.decisions.length, m.finales.length, m.finales[0].tour, m.finales[0].sommet, m.finales[0].auteur], [1, 1, 3, V3, 'session_architecte']);
+  // Tête inchangée, la décision plus récente que le refus du tour 3 : un tour neuf, non compté, aux mêmes sessions.
+  const decide = [...plafond, FINALE(), DEMANDE(V3)];
+  assert.deepEqual(joue({ commentaires: fil(...decide), tete: V3 }), { regle: 4, geste: 'distribuer', tour: 4, sommet: V3, nombre: 1, preferees: ['r1'], mention: MENTION_FINALE });
+  assert.equal(lireDistribution(D(4, V3, ['r1'], MENTION_FINALE)).mention, MENTION_FINALE, 'la mention se relit');
+  // Le tour de reprise, validé (les constats hors sécurité et règles hautes rangés en doutes) : `à-fusionner`.
+  const repris = [...decide, D(4, V3, ['r1'], MENTION_FINALE)];
+  assert.equal(joue({ commentaires: fil(...repris, verdict(4, 'r1', 'validé', { sommet: V3 })), tete: V3 }).poser, 'à-fusionner');
+  // Refusé encore (un constat de sécurité) : la décision n'est plus plus récente que le refus, `à-reprendre` ; la reprise ne compte pas.
+  const encore = fil(...repris, verdict(4, 'r1', 'refusé', { sommet: V3 }));
+  assert.deepEqual(joue({ commentaires: encore, tete: V3 }), { regle: 4, geste: 'etiqueter', poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES('verdict écrit sur la PR 12 : refusé') });
+  assert.equal(comptes({ commentaires: encore, tete: V3 }), 0);
+  // La tête change après la décision : un tour ordinaire (règle 6) ; la décision vaut pour toute la suite (skill relecture).
+  assert.deepEqual(joue({ commentaires: fil(...plafond, FINALE(), DEMANDE(V4)), tete: V4 }), { regle: 6, geste: 'distribuer', tour: 4, sommet: V4, nombre: 1, preferees: ['r1'], mention: null });
+  // Sur une PR `à-fusionner` (un refus tardif), la décision ne relance rien : `à-reprendre`, comme pour un arbitrage.
+  assert.equal(joue({ commentaires: fil(...decide), tete: V3, etiquettes: ['à-fusionner'] }).poser, 'à-reprendre');
+  // Le capitaine lit la marque sans l'arrêter.
+  assert.equal(tourValide(pr({ commentaires: fil(...repris, verdict(4, 'r1', 'validé', { sommet: V3 })), tete: V3 })).numero, 4);
+});
+
+test("décision de plafond finale — plus ancienne qu'un refus, sans plafond avant elle, hors de sa forme, modifiée ou d'un compte sans droit", () => {
+  const deux = [DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé'), DEMANDE(V2), D(2, V2, ['r1']), verdict(2, 'r1', 'refusé', { sommet: V2 })];
+  // Aucun plafond avant elle : lecture illisible, pour le Relecteur comme pour le capitaine.
+  const orpheline = fil(...deux, FINALE(2, V2), DEMANDE(V2));
+  const g = joue({ commentaires: orpheline, tete: V2 });
+  assert.deepEqual([g.geste, g.commentaire], ['illisible', `${TEXTE_ILLISIBLE}commentaire 106 : ${CAUSE_FINALE_SANS_PLAFOND}`]);
+  assert.throws(() => tourValide(pr({ commentaires: orpheline, tete: V2 })), LectureIllisible);
+  // Après le plafond, mais plus ancienne que le dernier refus : `à-reprendre`, aucune reprise.
+  const plafond = [...deux, DEMANDE(V3), D(3, V3, ['r1']), verdict(3, 'r1', 'refusé', { sommet: V3 }), TEXTE_PLAFOND];
+  const ancienne = fil(...plafond, FINALE(), DEMANDE(V3), D(4, V3, ['r1'], MENTION_FINALE), verdict(4, 'r1', 'refusé', { sommet: V3 }), DEMANDE(V3));
+  assert.equal(joue({ commentaires: ancienne, tete: V3 }).poser, 'à-reprendre');
+  // Hors de sa forme : sommet abrégé, auteur absent, ligne en plus sur la première : illisible, jamais une décision ordinaire.
+  for (const corps of [`Décision de plafond finale — tour 3 — sommet ${V3.slice(0, 8)} — session_architecte`, `Décision de plafond finale — tour 3 — sommet ${V3}`, 'Décision de plafond finale', `${FINALE()} — et plus`]) {
+    const r = joue({ commentaires: fil(...plafond, corps, DEMANDE(V3)), tete: V3 });
+    assert.deepEqual([r.geste, r.commentaire], ['illisible', `${TEXTE_ILLISIBLE}commentaire 110 : préfixe « Décision de plafond finale » sans la forme de sa marque`], corps);
+  }
+  // Modifiée, ou d'un compte sans droit : écartée ; la décision reste attendue (règle 1).
+  for (const hors of [{ edite: true }, { de: 'NONE' }]) assert.equal(joue({ commentaires: fil(...plafond, { corps: FINALE(), ...hors }, DEMANDE(V3)), tete: V3 }).regle, 1, JSON.stringify(hors));
 });
 
 test("H12 — Relecteur relancé à neuf, session orpheline : la file se reprend sur les seuls commentaires, le verdict de l'orpheline est ignoré", () => {

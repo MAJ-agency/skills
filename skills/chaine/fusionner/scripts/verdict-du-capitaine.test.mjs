@@ -336,6 +336,28 @@ test("régime 8, passer.sh : deux verdicts exigés (le ticket porte `Relecture: 
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
 });
 
+test("régime 8, passer.sh : `relecture.documentationSimple` : une PR de pure documentation entre sur un seul verdict, même quand deux seraient exigés ; une PR de code en garde deux", () => {
+  const monterSimple = () => {
+    const d = monter({ ...CONTRAT, relecture: { ...CONTRAT.relecture, documentationSimple: true } });
+    d.git("switch", "-q", "develop");
+    d.ecrire(TICKET, "# SPEC_ALL_DEMO-1.01 — x\n\nStatus: ready-for-agent\nRelecture: double\n\n## Le besoin\n\nx\n");
+    d.commit("docs: ticket double");
+    d.git("push", "-q", "origin", "HEAD:develop");
+    d.git("fetch", "-q", "origin");
+    return d;
+  };
+  const doc = monterSimple();
+  versDevelop(doc, { tete: "feat/spec-all-demo-1-01-x" });
+  const r = passer(doc);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /FUSIONNÉE/);
+  const code = monterSimple();
+  versDevelop(code, { tete: "feat/spec-all-demo-1-01-x", fichiers: { "docs/a.md": "a\n", "scripts/x.sh": "echo x\n" }, titre: "feat(x): x" });
+  const r2 = passer(code);
+  assert.equal(r2.status, 4, r2.stdout + r2.stderr);
+  assert.match(dernier(r2), /\(deux verdicts validés de deux sessions exigés\)/);
+});
+
 test("régime 8, passer.sh : GitHub illisible sur les commentaires de la PR : pause (5), jamais un verdict lu vide", () => {
   const d = monter();
   versDevelop(d, { autres: { pannes: [{ route: "^issues/30/comments", fois: 1 }] } });

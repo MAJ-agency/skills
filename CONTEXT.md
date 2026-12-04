@@ -19,7 +19,7 @@ La session qui fait tourner un chantier à partir d'une spec validée : elle dé
 _Avoid_: architecte (ancien sens, cartes d'avant le 2026-11-13), chef de chantier
 
 **Session fille**:
-La session qui réalise un ticket, et un seul, puis s'arrête.
+La session qui réalise un ticket, ou un groupe de tickets que le conducteur confie à une même PR (même module, mêmes fichiers chauds, ou l'un qui débloque l'autre dans la vague), puis s'arrête.
 _Avoid_: worker, sous-agent (un sous-agent vit dans la session qui le lance)
 
 **Capitaine de fusion**:
@@ -71,6 +71,10 @@ La décision d'un arbitre, qui n'est jamais l'auteur, de maintenir ou d'écarter
 **Décision de plafond**:
 Ce que décide l'architecte après le troisième tour refusé d'une PR. Ce plafond compte des tours de relecture, pas la mémoire de travail d'une session (« Plafond », plus bas). Au plafond de sa propre PR, voir le skill `architecte`, § 5.
 _Avoid_: arbitrage
+
+**Décision de plafond finale**:
+La décision de plafond qui clôt le fond d'une PR pour toute sa suite : seul un constat de sécurité ou de l'axe Règles métier sur une règle haute bloque encore, tout autre constat devient un doute et part en suite sur le ticket. Marque : `Décision de plafond finale — tour <k> — sommet <sha> — <auteur>`.
+_Avoid_: arbitrage, décision définitive
 
 **Étiquette**:
 Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, `fusion-bloquée`.

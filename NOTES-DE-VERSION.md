@@ -2,6 +2,20 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.6.0 — 2026-12-04
+
+Mineure : décision de plafond finale, relecture simple des PR de pure documentation, plusieurs tickets dans une PR (décision du produit du 2026-12-04, déléguée à l'architecte).
+
+### Ce qui change
+
+- **La décision de plafond finale.** Passé le troisième tour refusé d'une PR, l'architecte (ou le conducteur sans programme) peut écrire sur la PR un commentaire dont la première ligne est exactement `Décision de plafond finale — tour <k> — sommet <sha> — <auteur>` (le dernier tour refusé, son sommet en 40 caractères, l'identifiant de sa session), suivie de la raison et de ses lignes `Arbitrage — … — écarté — <raison>`. `decision-relecteur.mjs` la lit : elle vaut décision de plafond (le compte repart de zéro) ; plus récente que chaque refus du dernier tour, sur une tête inchangée, la règle 4 rend `distribuer` avec la mention neuve `après décision finale, non compté` (même fraîcheur qu'un arbitrage) ; écrite sans `Plafond — décision attendue` avant elle, elle est une lecture illisible ; hors de sa forme, aussi. Elle vaut pour toute la suite de la PR, code compris : la session de relecture (skill `relecture`, étape 7) ne bloque plus que sur un constat de sécurité (`C3`, `C4`, une faille) ou de l'axe Règles métier sur une règle haute ; tout autre constat juste devient un doute sous « Relevés tardifs », le verdict peut être `validé`, et l'auteur recopie ces relevés en suite dans `## Comments` de son ticket. Skills `architecte` (§ 5), `chantier` (« Recevoir un plafond »), `relecteur`, `relecture`, ADR « relecture indépendante » (point 5 bis), glossaire.
+- **La relecture simple des PR de pure documentation**, sur option : `relecture.documentationSimple` (booléen, `false` dans le gabarit du contrat ; une autre valeur rend la clé illisible, `contrat-illisible`). À `true`, une PR dont aucun fichier n'exige la revue (`relectureSimple` de `revue-exigee.mjs`, la définition du périmètre de documentation) a une seule session, au couple `ordinaire`, même si elle touche une règle haute ou un ticket qui en cite une ; `double-relecture.mjs --documentation-simple` ne garde que la descente d'une règle haute (motif neuf `descente`, deux sessions, couple `sensible`) et un en-tête illisible. Les PR de code ne changent pas. Le Relecteur et le capitaine font le même calcul. Raison : la criticité porte sur le code qui réalise ou prouve la règle ; l'énoncé est validé par le produit.
+- **Plusieurs tickets dans une PR.** Le conducteur regroupe dans une même fille et une même PR les tickets qui vont ensemble (même module, mêmes fichiers chauds, ou l'un qui débloque l'autre dans la vague), jusqu'à une PR de l'ordre de 800 lignes de diff hors fichiers générés et lockfiles. Le titre les cite tous, la branche porte le premier ; chacun est réservé et passé à `Fait` dans la même PR. `ticketsDeLaPr` (`double-relecture.mjs`, donc `chemins-sensibles.mjs`) lit chaque ticket cité par le titre ; `identifiant.mjs tickets-de-pr` les rend un par ligne, et la session de relecture donne à l'axe Ticket le contexte de chacun. Skills `chantier` (§ 3, point 3 bis), `tickets` (« Réserver un ticket », point 5), méthode `chaine-de-production.md` § 4.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer les scripts de `fusionner` (`decision-relecteur.mjs`, `double-relecture.mjs`, `revue-exigee.mjs`, `identifiant.mjs`) par l'étape 0 du skill ; pour la relecture simple, ajouter `"documentationSimple": true` à la clé `relecture` de `.claude/chaine.json` (un chemin sensible : sur la branche d'un ticket dont la ligne `Sensibles:` le couvre). Le reste se lit dans le plugin.
+
 ## 9.5.1 — 2026-12-02
 
 Patch : les scripts de la chaîne lisent les listes de GitHub page par page, sans `gh api --paginate` (ticket 4 de « définitions d'agents »).

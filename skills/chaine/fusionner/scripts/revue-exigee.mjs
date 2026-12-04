@@ -231,6 +231,19 @@ export function exigeRevue(fichiers, base = SANS_BASE) {
   return cheminExige(fichiers, base) !== null;
 }
 
+/**
+ * La relecture simple d'une PR de pure documentation (`relecture.documentationSimple` du contrat de la base) : vrai
+ * quand le réglage vaut `true` et que le diff propre n'exige pas la revue (`exigeRevue`, la définition du périmètre
+ * d'une PR de documentation). `double-relecture.mjs` reçoit alors `--documentation-simple` : un seul verdict, même si
+ * le diff touche le fichier d'une règle haute ou un ticket qui en cite une, sauf la descente d'une règle haute. Une PR
+ * qui touche du code garde le calcul entier. Le Relecteur et le capitaine l'appellent tous deux. Motif : la criticité
+ * porte sur le code qui réalise la règle ou la prouve, et la double relecture se fait sur la PR de code ; l'énoncé
+ * d'une règle est validé par le produit, qui reste la garde du sens.
+ */
+export function relectureSimple({ documentationSimple, fichiers, base = SANS_BASE }) {
+  return documentationSimple === true && !exigeRevue(fichiers, base);
+}
+
 /** La description a-t-elle un titre « Revue de ticket » ou « Revue adversariale » hors bloc de code ? */
 export function aSectionRevue(corps) {
   let dansBloc = false;
@@ -395,10 +408,12 @@ const MODELES = ['opus', 'sonnet'];
 const DEPUIS = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?Z$/;
 /**
  * La clé `relecture` d'un contrat `.claude/chaine.json`, son texte (`null` : pas de fichier) : `null` sans fichier ou
- * sans clé (régime 7), `'illisible'` pour une clé mal formée ou un JSON illisible, sinon `{ depuis }` en millisecondes.
+ * sans clé (régime 7), `'illisible'` pour une clé mal formée ou un JSON illisible, sinon `{ depuis, documentationSimple }`,
+ * `depuis` en millisecondes, `documentationSimple` un booléen (`false` sans le réglage).
  * La forme est celle que le Relecteur lit (`contrat` de `relecteur.mjs`, A-179) : `depuis` en UTC, `Z`, avec ou sans
  * millisecondes, un instant qui existe ; `delai`, des minutes, un entier, 1 ou plus ; `ordinaire` et `sensible`,
- * `{ modele: opus | sonnet, effort: low | medium | high | xhigh | max }`. Une clé que le Relecteur ne lit pas, le
+ * `{ modele: opus | sonnet, effort: low | medium | high | xhigh | max }` ; `documentationSimple`, facultatif, un
+ * booléen (`relectureSimple`). Une clé que le Relecteur ne lit pas, le
  * capitaine ne la lit pas non plus : la PR n'est alors ni relue, ni fusionnée.
  */
 export function lireCleRelecture(texte) {
@@ -416,14 +431,15 @@ export function lireCleRelecture(texte) {
   if (r === null || typeof r !== 'object' || typeof r.depuis !== 'string' || !DEPUIS.test(r.depuis) || !Number.isFinite(Date.parse(r.depuis))) return 'illisible';
   if (r.delai !== undefined && !(Number.isSafeInteger(r.delai) && r.delai >= 1)) return 'illisible';
   if (!couple(r.ordinaire) || !couple(r.sensible)) return 'illisible';
-  return { depuis: Date.parse(r.depuis) };
+  if (r.documentationSimple !== undefined && typeof r.documentationSimple !== 'boolean') return 'illisible';
+  return { depuis: Date.parse(r.depuis), documentationSimple: r.documentationSimple === true };
 }
 
 /**
  * Le régime d'une PR (A-97) : 8 quand sa base, `develop` ou `sujet/<nom>` et celle-là seule, porte la clé `relecture`
  * et que la PR a été ouverte strictement après `depuis` ; 7 sinon, une base hors de la chaîne comprise (comme le
  * Relecteur, qui ne la regarde pas). `base` : un nom de branche, ou `origin/<branche>` ; `ouverte` : le `created_at` de
- * la PR. Rend `{ regime: 7 | 8 }`, ou `{ illisible }`, sa cause : contrat qui ne se lit pas, clé mal formée, date
+ * la PR. Rend `{ regime: 7 }`, `{ regime: 8, documentationSimple }` (le réglage de la clé), ou `{ illisible }`, sa cause : contrat qui ne se lit pas, clé mal formée, date
  * d'ouverture illisible. `lire(ref, chemin)` : comme pour `lireBase`.
  */
 export function regimeDeLaPr({ base, ouverte }, lire = lireGit) {
@@ -440,7 +456,7 @@ export function regimeDeLaPr({ base, ouverte }, lire = lireGit) {
   if (cle === 'illisible') return { illisible: `clé relecture de origin/${nom}:.claude/chaine.json mal formée` };
   const t = Date.parse(ouverte ?? '');
   if (typeof ouverte !== 'string' || !Number.isFinite(t)) return { illisible: `date d'ouverture de la PR illisible (« ${ouverte ?? ''} »)` };
-  return { regime: t > cle.depuis ? 8 : 7 };
+  return t > cle.depuis ? { regime: 8, documentationSimple: cle.documentationSimple } : { regime: 7 };
 }
 
 /**
@@ -494,9 +510,13 @@ function sansOutil(calcul, r) {
   const cause = `${r.stderr ?? ''}\n${r.stdout ?? ''}`.split('\n').map((l) => l.replace(/^#\s*(?:illisible\s*:\s*)?/, '').trim()).find((l) => l !== '' && l !== 'illisible');
   throw new Error(`${calcul} : un outil de la chaîne manque au poste (sortie 69) : ${cause ?? 'sans cause écrite'}`);
 }
-/** Le nombre de verdicts exigés (`double-relecture.mjs`, à côté) : 1, 2, ou `'illisible'`. */
-function exigesDe(fichiers, { base, tete, titre, branche }) {
-  const r = spawnSync(process.execPath, [join(ICI, 'double-relecture.mjs'), '--base', base, '--tete', tete, '--titre', titre, '--branche', branche], {
+/**
+ * Le nombre de verdicts exigés (`double-relecture.mjs`, à côté) : 1, 2, ou `'illisible'`. `simple` : la PR est de pure
+ * documentation en relecture simple (`relectureSimple`) : `--documentation-simple`, seule la descente d'une règle haute
+ * (ou un en-tête illisible) en exige encore deux.
+ */
+function exigesDe(fichiers, { base, tete, titre, branche, simple = false }) {
+  const r = spawnSync(process.execPath, [join(ICI, 'double-relecture.mjs'), '--base', base, '--tete', tete, '--titre', titre, '--branche', branche, ...(simple ? ['--documentation-simple'] : [])], {
     input: fichiers.length ? `${fichiers.join('\n')}\n` : '',
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
@@ -512,7 +532,7 @@ function memeContenuDe(v, t, base) {
 }
 
 /** Le verdict d'une PR en régime 8, sur les faits que le Relecteur lit : `{ tour }` ou `{ motif }` ; `Illisible` sinon. */
-async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentaires: fichier }) {
+async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentaires: fichier, documentationSimple = false }) {
   // Un calcul absent à côté est une panne de l'outil (sortie 3), jamais une lecture illisible (21) : `spawnSync` d'un
   // script absent rend un code que les lecteurs disent « illisible », et la PR serait sautée à chaque passage sans que
   // personne ne le sache (décision 4 du ticket 71).
@@ -528,8 +548,10 @@ async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentair
     throw new Illisible(`commentaires de la PR illisibles (${fichier} : ${e.message})`);
   }
   try {
-    const sensible = fichiers.length > 0 && cheminSensible(fichiers, lireBase(`origin/${base}`)) !== null;
-    const exiges = exigesDe(fichiers, { base, tete, titre, branche });
+    const contexte = lireBase(`origin/${base}`);
+    const sensible = fichiers.length > 0 && cheminSensible(fichiers, contexte) !== null;
+    // Une PR de pure documentation, le réglage `documentationSimple` posé : un verdict suffit, sauf descente (`relectureSimple`).
+    const exiges = exigesDe(fichiers, { base, tete, titre, branche, simple: relectureSimple({ documentationSimple, fichiers, base: contexte }) });
     const memeContenu = {};
     for (const s of sommetsDesTours(commentaires)) if (s !== tete) memeContenu[s] = memeContenuDe(s, tete, base);
     return verdictDuCapitaine({ commentaires, tete, exiges, sensible, memeContenu, tourValide });
@@ -549,6 +571,7 @@ if (estPointEntree()) {
   }
   const base = process.argv[4] ? lireBase(process.argv[4]) : SANS_BASE;
   let regime = 7;
+  let documentationSimple = false;
   if (options.ouverte !== undefined) {
     const lu = regimeDeLaPr({ base: process.argv[4] ?? '', ouverte: options.ouverte });
     if (lu.illisible) {
@@ -556,6 +579,7 @@ if (estPointEntree()) {
       process.exit(21);
     }
     regime = lu.regime;
+    documentationSimple = lu.documentationSimple === true;
   }
   // Avec `--ouverte`, la première ligne dit le régime, sur une PR éligible comme sur un refus (le motif suit, en dernière ligne).
   const enTete = options.ouverte === undefined ? '' : `régime ${regime}\n`;
@@ -567,7 +591,7 @@ if (estPointEntree()) {
   if (regime === 8) {
     let lu;
     try {
-      lu = await verdictEnLigne({ fichiers, base: process.argv[4].replace(/^origin\//, ''), tete: options.tete, titre: process.argv[3] ?? '', branche: options.branche, commentaires: options.commentaires });
+      lu = await verdictEnLigne({ fichiers, base: process.argv[4].replace(/^origin\//, ''), tete: options.tete, titre: process.argv[3] ?? '', branche: options.branche, commentaires: options.commentaires, documentationSimple });
     } catch (e) {
       // Une panne de l'outil (un module absent, une exception) n'est jamais un refus : sortie 3, « côté capitaine »
       // (`passer.sh` : 3 ; `sujet.sh` : 11), jamais 1, que le capitaine lirait « renvoi ».
