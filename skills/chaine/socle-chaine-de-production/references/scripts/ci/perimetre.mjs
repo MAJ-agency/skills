@@ -26,17 +26,21 @@
 //   - doc   : documentation seule (`pnpm check` en CHECK_DOC_SEULE=1 dans `qualite`), d'après la liste
 //             blanche de scripts/chemins-documentation.json ;
 //   - titre : une PR lue vers develop ou un sujet (job `pr-titre`).
+// S'y ajoute un drapeau par job lourd de scripts/ci/jobs.json (`api` pour `test-db` dans le gabarit) : un job lourd
+// ne tourne que si le diff touche un de ses chemins (`jobsLourds`). Ce fichier est de la donnée propre au projet ; la
+// fiche .claude/rules/perimetre-ci.md dit comment le tenir, et `node scripts/ci/perimetre.mjs --verifier` (gate
+// `check:perimetre`) refuse un dossier de apps/ ou packages/ qu'il ne classe pas.
 //
 // Environnement : CIRCLE_BRANCH, CIRCLE_SHA1, EVENEMENT (`pipeline.event.name` : push, pull_request, api
 // pour un déclenchement à la main), CIRCLE_PROJECT_USERNAME et CIRCLE_PROJECT_REPONAME (ou DEPOT,
 // propriétaire/dépôt, ou le remote `origin`), GITHUB_TOKEN_LECTURE, GITHUB_API_URL (facultatif).
 // Sous GitHub Actions (GITHUB_ACTIONS=true) : GITHUB_EVENT_NAME, GITHUB_EVENT_PATH (la PR, sa base, son sommet, son
 // brouillon), GITHUB_SHA, GITHUB_REF_NAME, GITHUB_OUTPUT ; ni API, ni jeton, ni fetch (`executerActions`). Le JSON va à
-// SORTIE_ACTIONS, et `pret`, `code`, `doc`, `titre` dans GITHUB_OUTPUT.
+// SORTIE_ACTIONS, et `pret`, `code`, `doc`, `titre` et les drapeaux des jobs lourds dans GITHUB_OUTPUT.
 // Sorties : 0 vérifié ou arrêt vert · 1 rouge (rien ne serait vérifié, ou lecture impossible).
 // =============================================================================
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -69,6 +73,58 @@ export function decider(fichiers, chemins) {
   if (fichiers.length === 0) return { code: true, doc: false, note: 'Diff vide ou illisible : contrôle complet.' };
   const doc = chemins ? documentationSeule(fichiers, chemins) : false;
   return { code: !doc, doc, note: `${fichiers.length} fichier(s) modifié(s) ; documentation seule : ${doc}` };
+}
+
+/** Les drapeaux sans scripts/ci/jobs.json lisible : `api` (job `test-db`) suit `code`, comme avant ce fichier. */
+export const DRAPEAUX_PAR_DEFAUT = ['api'];
+/** Un nom de drapeau : une clé du JSON du périmètre, et un nom de sortie d'étape sous Actions. */
+export const NOM_DRAPEAU = /^[a-z][a-z0-9_]*$/;
+const RESERVES = new Set(['evenement', 'pr', 'base', 'base_sha', 'tete_sha', 'de', 'a', 'hors', 'pret', 'code', 'doc', 'titre', 'notes']);
+
+/** Les défauts de scripts/ci/jobs.json, une phrase chacun ; aucun : le fichier est utilisable. */
+export function defautsJobs(jobs) {
+  const liste = (v) => Array.isArray(v) && v.every((p) => typeof p === 'string' && p.length > 0);
+  if (!jobs || typeof jobs !== 'object' || !jobs.drapeaux || typeof jobs.drapeaux !== 'object')
+    return ['scripts/ci/jobs.json : objet `drapeaux` absent.'];
+  const d = [];
+  for (const [nom, chemins] of Object.entries(jobs.drapeaux)) {
+    if (!NOM_DRAPEAU.test(nom) || RESERVES.has(nom)) d.push(`drapeau ${JSON.stringify(nom)} : nom refusé (minuscules, chiffres, _ ; pas une clé du périmètre).`);
+    if (!liste(chemins) || chemins.length === 0) d.push(`drapeau ${JSON.stringify(nom)} : liste de chemins vide ou mal formée.`);
+  }
+  if (Object.keys(jobs.drapeaux).length === 0) d.push('scripts/ci/jobs.json : aucun drapeau.');
+  if (!liste(jobs.sansJobLourd ?? [])) d.push('scripts/ci/jobs.json : `sansJobLourd` doit être une liste de chemins.');
+  return d;
+}
+
+/**
+ * Les drapeaux des jobs lourds d'un diff. Tous vrais quand le doute existe : PR vers develop ou main (livraison d'un
+ * sujet, ou PR hors sujet), push, diff vide, fichier de jobs absent ou défectueux, ou un fichier qui n'est ni de la
+ * documentation, ni sous un chemin d'un drapeau, ni sous `sansJobLourd` (garde-fou : un dossier inconnu joue tout).
+ * Tous faux sur de la documentation seule. Sinon, un drapeau est vrai si un fichier est sous un de ses chemins.
+ */
+export function jobsLourds(fichiers, { code, doc }, { jobs, chemins, tout = false } = {}) {
+  const valide = jobs && defautsJobs(jobs).length === 0;
+  const noms = valide ? Object.keys(jobs.drapeaux) : DRAPEAUX_PAR_DEFAUT;
+  const tous = (v, note) => ({ drapeaux: Object.fromEntries(noms.map((n) => [n, v])), note });
+  if (!code) return tous(false, 'Jobs lourds : aucun (rien à vérifier, ou documentation seule).');
+  if (!valide) return tous(true, 'Jobs lourds : tous (scripts/ci/jobs.json absent ou défectueux).');
+  if (tout) return tous(true, 'Jobs lourds : tous (PR vers develop ou main, ou push).');
+  if (fichiers.length === 0) return tous(true, 'Jobs lourds : tous (diff vide ou illisible).');
+  const sous = (f, prefixes) => prefixes.some((p) => f.startsWith(p));
+  const lourds = Object.values(jobs.drapeaux).flat();
+  const inconnus = fichiers.filter(
+    (f) => !(chemins && documentationSeule([f], chemins)) && !sous(f, lourds) && !sous(f, jobs.sansJobLourd ?? []),
+  );
+  if (inconnus.length > 0) return tous(true, `Jobs lourds : tous (${inconnus.length} fichier(s) hors des chemins classés, dont ${inconnus[0]}).`);
+  const drapeaux = Object.fromEntries(noms.map((n) => [n, fichiers.some((f) => sous(f, jobs.drapeaux[n]))]));
+  const actifs = noms.filter((n) => drapeaux[n]);
+  return { drapeaux, note: `Jobs lourds : ${actifs.length ? actifs.join(', ') : 'aucun'} (d'après scripts/ci/jobs.json).` };
+}
+
+/** Les dossiers de apps/ et packages/ qu'aucun chemin de scripts/ci/jobs.json ne classe (gate `check:perimetre`). */
+export function nonClasses(dossiers, jobs) {
+  const classes = [...Object.values(jobs.drapeaux).flat(), ...(jobs.sansJobLourd ?? [])];
+  return dossiers.filter((d) => !classes.some((p) => `${d}/`.startsWith(p) || p.startsWith(`${d}/`)));
 }
 
 /** `push` pour develop ou main hors événement de PR (fusion, ou pipeline manuel qui la rejoue), `pr` sinon. */
@@ -153,6 +209,32 @@ export async function github(chemin, env = process.env) {
   return r.json();
 }
 
+function lireJobs() {
+  try {
+    return JSON.parse(readFileSync(join(RACINE, 'scripts/ci/jobs.json'), 'utf8'));
+  } catch {
+    return undefined; // fichier absent ou illisible : tous les jobs lourds tournent
+  }
+}
+
+/** Le gate `check:perimetre` : scripts/ci/jobs.json bien formé, et chaque dossier de apps/ et packages/ classé. */
+function verifier() {
+  const jobs = lireJobs();
+  if (jobs === undefined) return ['scripts/ci/jobs.json absent ou illisible : le reposer depuis le gabarit du socle de la chaîne.'];
+  const defauts = defautsJobs(jobs);
+  if (defauts.length) return defauts;
+  const dossiers = ['apps', 'packages'].flatMap((racine) => {
+    try {
+      return readdirSync(join(RACINE, racine), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => `${racine}/${e.name}`);
+    } catch {
+      return [];
+    }
+  });
+  return nonClasses(dossiers, jobs).map(
+    (d) => `${d} : classé nulle part dans scripts/ci/jobs.json. L'ajouter sous le drapeau des jobs lourds qu'il exige, ou sous \`sansJobLourd\` (fiche .claude/rules/perimetre-ci.md).`,
+  );
+}
+
 function lireChemins() {
   try {
     return JSON.parse(readFileSync(join(RACINE, 'scripts/chemins-documentation.json'), 'utf8'));
@@ -167,7 +249,7 @@ function lireChemins() {
  * null ; `attendre(ms)` une promesse ; `chemins` la liste de documentation (undefined : contrôle complet). Seul un
  * pipeline déclenché par l'API (`api`, à la main) vérifie un brouillon : un nom d'événement inconnu ou vide ne l'excuse pas.
  */
-export async function executer({ env, git, chercher, attendre, chemins, delai = ATTENTE_MS, pas = PAS_MS }) {
+export async function executer({ env, git, chercher, attendre, chemins, jobs, delai = ATTENTE_MS, pas = PAS_MS }) {
   const branche = env.CIRCLE_BRANCH ?? '';
   const tete = env.CIRCLE_SHA1 || git('rev-parse', 'HEAD');
   const evenement = env.EVENEMENT ?? '';
@@ -185,7 +267,8 @@ export async function executer({ env, git, chercher, attendre, chemins, delai = 
       code: 0,
       resultat: {
         evenement: 'push', pr: null, base: branche, base_sha: de, tete_sha: tete, de, a: tete, hors: '',
-        pret: true, code: true, doc: false, titre: false, notes: [`Push sur ${branche} : contrôle complet.`],
+        pret: true, code: true, doc: false, titre: false, ...jobsLourds([], { code: true }, { jobs, tout: true }).drapeaux,
+        notes: [`Push sur ${branche} : contrôle complet.`],
       },
     };
   }
@@ -197,7 +280,7 @@ export async function executer({ env, git, chercher, attendre, chemins, delai = 
       code: v.etat === 'rouge' ? 1 : 0,
       resultat: {
         evenement: 'pr', pr: pr?.number ?? null, base: pr?.base.ref ?? '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '',
-        pret: false, code: false, doc: false, titre: false, notes: [v.note],
+        pret: false, code: false, doc: false, titre: false, ...jobsLourds([], { code: false }, { jobs }).drapeaux, notes: [v.note],
       },
     };
 
@@ -213,13 +296,15 @@ export async function executer({ env, git, chercher, attendre, chemins, delai = 
       code: 1,
       resultat: {
         evenement: 'pr', pr: v.pr?.number ?? null, base: '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '',
-        pret: false, code: false, doc: false, titre: false, notes: [`Base ${JSON.stringify(v.base)} absente des branches de origin : rien n'est vérifié.`],
+        pret: false, code: false, doc: false, titre: false, ...jobsLourds([], { code: false }, { jobs }).drapeaux,
+        notes: [`Base ${JSON.stringify(v.base)} absente des branches de origin : rien n'est vérifié.`],
       },
     };
   git('fetch', '--quiet', '--force', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`);
   const fusion = git('merge-base', `origin/${base}`, tete);
   const fichiers = git('diff', '--name-only', '--no-renames', fusion, tete).split('\n').filter(Boolean);
   const d = decider(fichiers, chemins);
+  const lourds = jobsLourds(fichiers, d, { jobs, chemins, tout: base === 'develop' || base === 'main' });
   return {
     code: 0,
     resultat: {
@@ -235,7 +320,8 @@ export async function executer({ env, git, chercher, attendre, chemins, delai = 
       code: d.code,
       doc: d.doc,
       titre: v.pr !== null && (base === 'develop' || base.startsWith('sujet/')),
-      notes: [v.note, d.note],
+      ...lourds.drapeaux,
+      notes: [v.note, d.note, lourds.note],
     },
   };
 }
@@ -244,9 +330,12 @@ export async function executer({ env, git, chercher, attendre, chemins, delai = 
 const SHA = /^[0-9a-f]{40}$/;
 
 /** Le résultat rouge (ou d'arrêt) sous Actions : rien n'est vérifié. */
-const nonVerifie = (code, evenement, tete, note, pr = null) => ({
+const nonVerifie = (code, evenement, tete, note, pr = null, jobs = undefined) => ({
   code,
-  resultat: { evenement, pr, base: '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '', pret: false, code: false, doc: false, titre: false, notes: [note] },
+  resultat: {
+    evenement, pr, base: '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '', pret: false, code: false, doc: false, titre: false,
+    ...jobsLourds([], { code: false }, { jobs }).drapeaux, notes: [note],
+  },
 });
 
 /**
@@ -262,7 +351,7 @@ const nonVerifie = (code, evenement, tete, note, pr = null) => ({
  * Ce qui devient un argument de git ne vient jamais tel quel de l'événement : la base est prise dans la liste des
  * branches de origin que git connaît (`git for-each-ref`), la tête est `HEAD`, égale au `head.sha` de l'événement.
  */
-export function executerActions({ env, git, evenement, chemins }) {
+export function executerActions({ env, git, evenement, chemins, jobs }) {
   const nom = env.GITHUB_EVENT_NAME ?? '';
   const tete = git('rev-parse', 'HEAD');
 
@@ -282,7 +371,8 @@ export function executerActions({ env, git, evenement, chemins }) {
       code: 0,
       resultat: {
         evenement: 'push', pr: null, base: branche, base_sha: de, tete_sha: tete, de, a: tete, hors: '',
-        pret: true, code: true, doc: false, titre: false, notes: [`Push sur ${branche} : contrôle complet.`],
+        pret: true, code: true, doc: false, titre: false, ...jobsLourds([], { code: true }, { jobs, tout: true }).drapeaux,
+        notes: [`Push sur ${branche} : contrôle complet.`],
       },
     };
   }
@@ -305,21 +395,29 @@ export function executerActions({ env, git, evenement, chemins }) {
   const fusion = git('merge-base', `origin/${base}`, tete);
   const fichiers = git('diff', '--name-only', '--no-renames', fusion, tete).split('\n').filter(Boolean);
   const d = decider(fichiers, chemins);
+  const lourds = jobsLourds(fichiers, d, { jobs, chemins, tout: base === 'develop' || base === 'main' });
   const brouillon = pr.draft === true ? ' (brouillon : vérifié aussi, A-41)' : '';
   return {
     code: 0,
     resultat: {
       evenement: 'pr', pr: numero, base, base_sha: fusion, tete_sha: tete, de: fusion, a: tete, hors: 'origin/develop',
-      pret: true, code: d.code, doc: d.doc, titre: base === 'develop' || base.startsWith('sujet/'),
-      notes: [`PR #${numero} vers ${base}${brouillon}.`, d.note],
+      pret: true, code: d.code, doc: d.doc, titre: base === 'develop' || base.startsWith('sujet/'), ...lourds.drapeaux,
+      notes: [`PR #${numero} vers ${base}${brouillon}.`, d.note, lourds.note],
     },
   };
 }
 
 async function principal(env = process.env) {
+  if (process.argv.includes('--verifier')) {
+    const defauts = verifier();
+    for (const d of defauts) process.stderr.write(`✗ ${d}\n`);
+    if (defauts.length) process.exit(1);
+    process.stdout.write('✔ check:perimetre — scripts/ci/jobs.json classe chaque dossier de apps/ et packages/.\n');
+    return;
+  }
   if (env.GITHUB_ACTIONS === 'true') {
     const evenement = () => JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
-    const { code, resultat } = executerActions({ env, git, evenement, chemins: lireChemins() });
+    const { code, resultat } = executerActions({ env, git, evenement, chemins: lireChemins(), jobs: lireJobs() });
     ecrire(resultat, SORTIE_ACTIONS, env.GITHUB_OUTPUT);
     if (code !== 0) {
       process.stderr.write(`perimetre : ROUGE — ${resultat.notes[0]}\n`);
@@ -335,7 +433,7 @@ async function principal(env = process.env) {
     return prs.find((p) => p.head.sha === tete) ?? prs[0] ?? null;
   };
   const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
-  const { code, resultat } = await executer({ env, git, chercher, attendre, chemins: lireChemins() });
+  const { code, resultat } = await executer({ env, git, chercher, attendre, chemins: lireChemins(), jobs: lireJobs() });
   ecrire(resultat);
   if (code !== 0) {
     process.stderr.write(`perimetre : ROUGE — ${resultat.notes[0]}\n`);
@@ -343,11 +441,12 @@ async function principal(env = process.env) {
   }
 }
 
-/** Le JSON au chemin `sortie` ; sous Actions, `pret`, `code`, `doc` et `titre` aussi dans `$GITHUB_OUTPUT` (`if:` d'étape). */
+/** Le JSON au chemin `sortie` ; sous Actions, les booléens (`pret`, `code`, `doc`, `titre`, drapeaux) aussi dans `$GITHUB_OUTPUT`. */
 function ecrire(resultat, sortie = SORTIE, sortieActions = '') {
   mkdirSync(dirname(sortie), { recursive: true });
   writeFileSync(sortie, `${JSON.stringify(resultat, null, 2)}\n`);
-  if (sortieActions) appendFileSync(sortieActions, ['pret', 'code', 'doc', 'titre'].map((c) => `${c}=${resultat[c] === true}\n`).join(''));
+  const booleens = Object.keys(resultat).filter((c) => typeof resultat[c] === 'boolean');
+  if (sortieActions) appendFileSync(sortieActions, booleens.map((c) => `${c}=${resultat[c] === true}\n`).join(''));
   for (const n of resultat.notes) process.stdout.write(`${n}\n`);
   process.stdout.write(`${JSON.stringify({ ...resultat, notes: undefined })}\n`);
 }

@@ -308,8 +308,9 @@ test('une variable d’entrée manque : sortie 2 ; un corps vide n’en est pas 
 // Le job `pr-titre` de la config CircleCI (posée, ou le gabarit du plugin) : workflow `pr` seul, contexte du jeton de
 // lecture, après `perimetre`, arrêté sans PR lue (`titre`), PR_NUMERO lu dans le périmètre, jamais une valeur de la PR
 // interpolée. Aucun saut : la config se lit dans le projet comme dans le plugin.
+// Dans un projet, seule la CI choisie à la pose est là : le test de l'autre n'est pas écrit (jamais sauté).
 const CONFIG = [new URL('../../.circleci/config.yml', import.meta.url), new URL('../../circleci/config.yml', import.meta.url)].find(existsSync);
-test('le job pr-titre de CircleCI : workflow pr seul, contexte du jeton de lecture, après perimetre, PR_NUMERO du périmètre', () => {
+if (CONFIG || !PROJET) test('le job pr-titre de CircleCI : workflow pr seul, contexte du jeton de lecture, après perimetre, PR_NUMERO du périmètre', () => {
   assert.ok(CONFIG, 'config CircleCI introuvable');
   const yml = readFileSync(CONFIG, 'utf8');
   const job = /^ {2}pr-titre:\n([\s\S]*?)(?=^ {2}\S|^\S)/m.exec(yml.slice(yml.indexOf('\njobs:')))?.[1] ?? '';
@@ -492,7 +493,7 @@ test('sous Actions : les entrées de l’événement sont confirmées par git �
 // job, le périmètre en première étape, le check arrêté par un `if:` d'étape sur `titre`, les valeurs de l'événement par
 // `env:` seulement. Aucun saut : le workflow se lit dans le projet comme dans le plugin.
 const WORKFLOW = [new URL('../../.github/workflows/pr-titre.yml', import.meta.url), new URL('../../ci/pr-titre.yml', import.meta.url)].find(existsSync);
-test('le workflow pr-titre d’Actions : un job pr-titre, sans if: de job, périmètre d’abord, entrées par env:', () => {
+if (WORKFLOW || !PROJET) test('le workflow pr-titre d’Actions : un job pr-titre, sans if: de job, périmètre d’abord, entrées par env:', () => {
   assert.ok(WORKFLOW, 'workflow pr-titre.yml introuvable');
   const yml = readFileSync(WORKFLOW, 'utf8');
   assert.deepEqual([...yml.slice(yml.indexOf('\njobs:')).matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1]), ['pr-titre']);

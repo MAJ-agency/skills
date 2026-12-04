@@ -1489,22 +1489,22 @@ test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr 
   assert.deepEqual(ecarts(w), [], "gate circleci-durcie");
   assert.doesNotMatch(w, /^orbs:/m);
   assert.doesNotMatch(w, /zizmor|\.github\/workflows/, "zizmor n'est plus posé (A-13)");
-  assert.doesNotMatch(w, /mutation/, "le job mutation relève du ticket 2");
+  assert.doesNotMatch(w, /^ {2}mutation:|- mutation/m, "le job et le workflow mutation viennent de socle-tests, à ses marqueurs");
   assert.doesNotMatch(w, /anchorpost/i, "aucun nom de projet");
   assert.deepEqual(nomsDeProjets(w), [], "aucun nom de projet");
   const workflows = w.slice(w.indexOf("\nworkflows:"));
   // Chaque workflow (clé à deux espaces), jusqu'au suivant ou la fin : la liste de ses jobs, dans l'ordre.
   const jobs = {};
   for (const m of workflows.matchAll(/^ {2}(\S+):\n([\s\S]*?)(?=^ {2}\S|$(?![\s\S]))/gm)) jobs[m[1]] = [...m[2].matchAll(/^ {6}- ([a-z-]+)/gm)].map((x) => x[1]);
-  assert.deepEqual(jobs.pr, ["perimetre", "qualite", "commits", "test-db", "pr-titre"]);
-  assert.deepEqual(jobs.push, ["perimetre", "qualite", "commits", "test-db"]);
+  assert.deepEqual(jobs.pr, ["perimetre", "qualite", "test-db", "pr-titre"]);
+  assert.deepEqual(jobs.push, ["perimetre", "qualite", "test-db"]);
   assert.deepEqual(jobs.push, jobs.pr.filter((j) => j !== "pr-titre"), "mêmes noms dans les deux workflows (A-27)");
   const contexte = [...workflows.matchAll(/^ {6}- ([a-z-]+):\n {10}context: \[\{\{PROJET\}\}-github-lecture\]$/gm)].map((m) => m[1]);
   assert.deepEqual(contexte, ["perimetre", "pr-titre"], "le jeton de lecture sur perimetre et pr-titre du workflow pr seuls");
   assert.equal((w.match(/context:/g) ?? []).length, 2);
   // Chaque job du workflow pr lit le périmètre et s'arrête vert sans rien à vérifier, perimetre excepté.
   const definitions = w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:"));
-  for (const j of ["qualite", "commits", "test-db", "pr-titre"]) {
+  for (const j of ["qualite", "test-db", "pr-titre"]) {
     // Le corps du job : de sa clé à la clé suivante, lu ligne à ligne (aucun motif bâti sur une variable).
     const lignesDef = definitions.split("\n");
     const debut = lignesDef.indexOf(`  ${j}:`);
@@ -1518,7 +1518,7 @@ test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr 
   assert.match(definitions, /CHECK_DOC_SEULE=/);
   assert.match(definitions, /pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "le paquet API paramétré");
   assert.match(w, /POSTGRES_DB: \{\{PROJET_SNAKE\}\}_test/, "la base de test paramétrée");
-  assert.match(definitions, /git fetch --quiet --unshallow origin/, "commits complète un clone superficiel");
+  assert.match(definitions, /qualite:[\s\S]*checkout:\n {10}method: full[\s\S]*commits-a-relire\.mjs/, "qualite juge les messages de commit sur un clone complet");
   assert.match(definitions, /pnpm exec node scripts\/chaine\/commits-a-relire\.mjs/, "commitlint par pnpm exec, jamais pnpm dlx");
   assert.deepEqual(w.split("\n").filter((l) => !/^\s*#/.test(l) && /pnpm dlx/.test(l)), [], "aucune commande en pnpm dlx");
 });
@@ -1536,7 +1536,8 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
   const workflowPr = /^ {2}pr:\n([\s\S]*?)(?=^ {2}push:)/m.exec(circleci.slice(circleci.indexOf("\nworkflows:")))?.[1] ?? "";
   const jobsPr = [...workflowPr.matchAll(/^ {6}- ([a-z-]+)/gm)].map((m) => m[1]);
   assert.deepEqual(jobsDe(ci), jobsPr.filter((j) => j !== "perimetre" && j !== "pr-titre"), "ci.yml : les jobs du workflow pr de CircleCI, moins perimetre et pr-titre (A-43)");
-  assert.deepEqual(jobsDe(ci), ["qualite", "commits", "test-db"]);
+  assert.deepEqual(jobsDe(ci), ["qualite", "test-db"]);
+  for (const w of [ci, readFileSync(join(RACINE, CIRCLECI), "utf8")]) assert.match(w, /qualite:[\s\S]*commits-a-relire\.mjs[\s\S]*pnpm check\n/, "les messages de commit, en tête de qualite");
   assert.deepEqual(jobsDe(titre), ["pr-titre"]);
   for (const [nom, w] of [["ci.yml", ci], ["pr-titre.yml", titre]]) {
     assert.deepEqual(ecarts(w), [], `${nom} : gate actions-durcie`);
@@ -1573,7 +1574,7 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
   assert.deepEqual(sousCle(titre, "permissions"), ["contents: read", "pull-requests: read"]);
   assert.match(ci, /pull_request:\n {4}branches: \["develop", "main", "sujet\/\*\*"\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \["develop", "main"\]\n/);
   assert.match(titre, /pull_request:\n {4}branches: \["develop", "sujet\/\*\*"\]\n {4}types: \[opened, edited, reopened, ready_for_review, synchronize\]\n/);
-  assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.code == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "test-db arrêté sur la documentation seule");
+  assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.api == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "test-db sur le drapeau api (scripts/ci/jobs.json)");
   assert.match(ci, /image: postgres:16@sha256:[0-9a-f]{64}\n/, "Postgres épinglé par empreinte, comme sous CircleCI");
   assert.match(titre, /PR_TITRE: \$\{\{ github\.event\.pull_request\.title \}\}/, "le titre par env:");
 });

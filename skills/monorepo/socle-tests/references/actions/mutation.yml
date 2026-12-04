@@ -1,0 +1,62 @@
+# Score de mutation (skill socle-tests, ADR « score de mutation »), posé dans `.github/workflows/mutation.yml`. Même
+# règle que sous CircleCI (workflow `mutation` de .circleci/config.yml) :
+#  - chaque dimanche, 03:43 UTC, sur develop : la mutation des règles qui ont des preuves (`regles`), sans plancher ;
+#  - à la demande (Actions → Mutation → Run workflow, sur develop) : `noyau` (le plancher du noyau critique) ou `regles`.
+# Jamais sur une PR, jamais un check exigé. Sans index Anchorpost, `regles` reste vert, ne mute rien et le dit. La synthèse
+# par règle va dans le journal et le résumé du job ; la mesure datée et les rapports en artefacts. La mesure précédente
+# n'est pas relue, comme sous CircleCI : la synthèse dit « Pas de mesure précédente lisible : aucune baisse ne se juge. »
+name: Mutation
+on:
+  schedule:
+    - cron: "43 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      cible:
+        description: "Périmètre muté : regles (rapport, sans plancher) ou noyau (plancher du noyau critique)"
+        type: choice
+        options: [regles, noyau]
+        default: regles
+permissions:
+  contents: read
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+jobs:
+  mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      # Le déclenchement planifié n'a pas de saisie : `regles`. La saisie passe par l'environnement, jamais par un `run:`.
+      CIBLE: ${{ github.event_name == 'schedule' && 'regles' || inputs.cible }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: pnpm 12 (npm global, puis le packageManager)
+        run: |
+          npm install --global pnpm@12
+          pnpm --version
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+      - name: Mutation du noyau
+        if: env.CIBLE == 'noyau'
+        run: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation
+      - name: Mutation des règles qui ont des preuves
+        if: env.CIBLE == 'regles'
+        run: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation:regles
+      # `always()` : un passage interrompu (délai, Stryker tué) dit « pas de rapport » au lieu de se taire.
+      - name: Synthèse par règle
+        if: env.CIBLE == 'regles' && always()
+        working-directory: apps/api
+        run: node ../../scripts/verify/mutation-regles-synthese.mjs --mesure reports/mutation/mesure-regles.json --precedente /tmp/aucune-mesure-precedente.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Rapports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutation
+          path: apps/api/reports/mutation/
+          if-no-files-found: ignore
+          retention-days: 28

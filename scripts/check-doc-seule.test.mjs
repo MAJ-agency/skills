@@ -1,6 +1,6 @@
 // Le mode documentation seule de `scripts/check.mjs` (gabarit de `socle-monorepo`, CHECK_DOC_SEULE=1) : il ne suppose
 // rien de la chaîne. Joué dans un monorepo posé sans elle (le gabarit et sa liste seuls), puis dans le dépôt « chaîne
-// seule » (`poserLaChaineSeule`), où la pose a inséré check:tickets, check:settings, check:circleci et check:actions
+// seule » (`poserLaChaineSeule`), où la pose a inséré check:tickets, check:settings, le gate de la CI choisie et check:perimetre
 // (hors de la liste de documentation seule : un diff de documentation ne touche aucun workflow). Les outils sont de faux
 // binaires qui notent leur appel : seul l'ordre des étapes est jugé.
 import assert from 'node:assert/strict';
@@ -78,12 +78,14 @@ test('une étape rouge en documentation seule arrête check et rend sa sortie', 
   assert.match(r.stderr, /échec à l'étape « check:contexte »/);
 });
 
-test('dépôt « chaîne seule » : CHECK_DOC_SEULE=1 joue les étapes de documentation que la pose a insérées, dans leur ordre', () => {
-  const projet = join(temporaire(), 'projet');
-  poserLaChaineSeule(projet);
-  const doc = jouer(projet, { CHECK_DOC_SEULE: '1' });
-  assert.equal(doc.status, 0, doc.stdout + doc.stderr);
-  assert.deepEqual(doc.appels, ['pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', 'pnpm check:circleci']);
-  const tout = jouer(projet);
-  assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', 'pnpm check:circleci', 'pnpm check:actions', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
-});
+for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm check:actions']])
+  test(`dépôt « chaîne seule » sous ${ci} : CHECK_DOC_SEULE=1 joue les étapes de documentation que la pose a insérées, dans leur ordre`, () => {
+    const projet = join(temporaire(), 'projet');
+    poserLaChaineSeule(projet, { ci });
+    const doc = jouer(projet, { CHECK_DOC_SEULE: '1' });
+    assert.equal(doc.status, 0, doc.stdout + doc.stderr);
+    // `check:circleci` lit de la documentation (la liste blanche le nomme) ; `check:actions` et `check:perimetre` non.
+    assert.deepEqual(doc.appels, ['pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', ...(ci === 'circleci' ? [gate] : [])]);
+    const tout = jouer(projet);
+    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', gate, 'pnpm check:perimetre', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
+  });

@@ -1,0 +1,10 @@
+      # Le rapport de preuves (socle-tests, gate `preuves`), sur une PR seule, contre sa base lue dans le périmètre. Sous
+      # Actions, le rapport entier va dans le résumé du job (GITHUB_STEP_SUMMARY) ; il ne refuse qu'en `enforce`. Même
+      # règle que le fragment CircleCI.
+      - name: Rapport de preuves (PR)
+        if: steps.perimetre.outputs.pret == 'true'
+        run: |
+          f=/tmp/espace/ci/perimetre.json
+          [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : rapport de preuves sauté"; exit 0; }
+          BASE=$(jq -r .base "$f")
+          node scripts/verify/preuves.mjs --base "origin/$BASE"
