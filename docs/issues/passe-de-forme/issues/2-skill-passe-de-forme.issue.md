@@ -45,14 +45,14 @@ Le conducteur compte les corrections de forme en attente en fin de vague, après
 
 ## Critères d'acceptation
 
-| Critère | Preuve |
-| --- | --- |
-| `plugin.json` déclare le skill, son `SKILL.md` existe, son frontmatter a `name` et `description` | `scripts/depot.test.mjs` (l. 27-37), inchangé |
-| Le skill nomme les trois gardes, n'édite aucun fichier hors `appliquer`, et chaque sous-commande qu'il cite existe dans l'usage de `corrections-de-forme.mjs` | un banc neuf `scripts/passe-de-forme.test.mjs` : il lit le `SKILL.md` et l'usage du script (`node … ` sans argument), et exige chaque phrase des gardes |
-| Le prompt commence par une phrase, jamais par « / », et nomme le fichier du skill dans le marketplace | `scripts/passe-de-forme.test.mjs` |
-| `chantier/SKILL.md` nomme `compter sujet/<nom>`, `--seuil 1` après la dernière vague et avant une recette, `sonnet` et `low`, le tag `role:forme`, et l'attente de la fusion de la PR de la passe avant la vague suivante | `scripts/passe-de-forme.test.mjs` (phrases exigées, comme `scripts/bascule.test.mjs` le fait pour `chantier`) |
-| README : la ligne du tableau et l'arbre nomment `passe-de-forme` | `scripts/passe-de-forme.test.mjs` |
-| `pnpm test` vert, aucun banc sauté ni assoupli | `pnpm test` |
+| Critère                                                                                                                                                                                                                   | Preuve                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugin.json` déclare le skill, son `SKILL.md` existe, son frontmatter a `name` et `description`                                                                                                                          | `scripts/depot.test.mjs` (l. 27-37), inchangé                                                                                                           |
+| Le skill nomme les trois gardes, n'édite aucun fichier hors `appliquer`, et chaque sous-commande qu'il cite existe dans l'usage de `corrections-de-forme.mjs`                                                             | un banc neuf `scripts/passe-de-forme.test.mjs` : il lit le `SKILL.md` et l'usage du script (`node … ` sans argument), et exige chaque phrase des gardes |
+| Le prompt commence par une phrase, jamais par « / », et nomme le fichier du skill dans le marketplace                                                                                                                     | `scripts/passe-de-forme.test.mjs`                                                                                                                       |
+| `chantier/SKILL.md` nomme `compter sujet/<nom>`, `--seuil 1` après la dernière vague et avant une recette, `sonnet` et `low`, le tag `role:forme`, et l'attente de la fusion de la PR de la passe avant la vague suivante | `scripts/passe-de-forme.test.mjs` (phrases exigées, comme `scripts/bascule.test.mjs` le fait pour `chantier`)                                           |
+| README : la ligne du tableau et l'arbre nomment `passe-de-forme`                                                                                                                                                          | `scripts/passe-de-forme.test.mjs`                                                                                                                       |
+| `pnpm test` vert, aucun banc sauté ni assoupli                                                                                                                                                                            | `pnpm test`                                                                                                                                             |
 
 ## Vérification
 

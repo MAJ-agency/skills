@@ -33,15 +33,15 @@ La dernière vague fusionnée, le capitaine livre le sujet à son tour suivant (
 
 ## Critères d'acceptation
 
-| Critère | Preuve |
-| --- | --- |
-| Un sujet de chantier prêt, une correction en attente : pas de PR de livraison, la ligne « passe de forme due » | `sujet.test.mjs`, cas neuf |
-| Le même sujet, la sous-PR marquée `Forme — passe #<p>` et `<p>` fusionnée : la PR de livraison s'ouvre, étiquetée `à-fusionner` | `sujet.test.mjs`, cas neuf |
-| Un compte illisible (GitHub en échec, ou script absent) : pas de livraison, la cause écrite | `sujet.test.mjs`, deux cas neufs |
-| Un sujet `sujet-auto` avec une correction en attente se livre | `sujet.test.mjs`, cas neuf |
-| `--dry-run` annonce le refus et n'ouvre rien | `sujet.test.mjs`, cas neuf |
-| Les cas `livrer-prets` existants (l. 349-400) restent verts sans changement de leurs assertions | `sujet.test.mjs` |
-| `pnpm test` vert, aucun banc sauté ni assoupli | `pnpm test` |
+| Critère                                                                                                                         | Preuve                           |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Un sujet de chantier prêt, une correction en attente : pas de PR de livraison, la ligne « passe de forme due »                  | `sujet.test.mjs`, cas neuf       |
+| Le même sujet, la sous-PR marquée `Forme — passe #<p>` et `<p>` fusionnée : la PR de livraison s'ouvre, étiquetée `à-fusionner` | `sujet.test.mjs`, cas neuf       |
+| Un compte illisible (GitHub en échec, ou script absent) : pas de livraison, la cause écrite                                     | `sujet.test.mjs`, deux cas neufs |
+| Un sujet `sujet-auto` avec une correction en attente se livre                                                                   | `sujet.test.mjs`, cas neuf       |
+| `--dry-run` annonce le refus et n'ouvre rien                                                                                    | `sujet.test.mjs`, cas neuf       |
+| Les cas `livrer-prets` existants (l. 349-400) restent verts sans changement de leurs assertions                                 | `sujet.test.mjs`                 |
+| `pnpm test` vert, aucun banc sauté ni assoupli                                                                                  | `pnpm test`                      |
 
 ## Vérification
 

@@ -39,18 +39,18 @@ La session de relecture écrit chaque correction de forme sous « Pour la passe 
 
 ## Critères d'acceptation
 
-| Critère | Preuve |
-| --- | --- |
-| Plus aucune « passe qualité » hors de `NOTES-DE-VERSION.md` et de `docs/issues/` | `grep -rn "passe qualité" skills/ scripts/ CONTEXT.md README.md` ne rend rien |
-| `lireCorrections` lit les deux formes et compte les illisibles | `verdict.test.mjs`, les cas du point 2 |
-| `controle` refuse une puce hors forme et un compte faux, accepte l'exemple de `verdict.md` | `scripts/relecture.test.mjs` |
-| `compter` : seuil du contrat, `--seuil`, défaut 10, valeur illisible (sortie 21), contrat sans `relecture` (0) | `corrections-de-forme.test.mjs` |
-| Une PR traitée (`Forme — passe #<p>`, `<p>` ouverte ou fusionnée ; `Forme — passe sans PR`) ne compte plus ; `<p>` fermée sans fusion, si ; une marque modifiée ou d'un compte hors des trois associations ne compte pas | `corrections-de-forme.test.mjs` |
-| Une PR de branche `forme/…` ne compte pas ; deux verdicts qui portent la même correction n'en font qu'une | `corrections-de-forme.test.mjs` |
-| `lister` rend chaque `etat` : `applicable`, `hors-documentation`, `relecture-lourde`, `texte-introuvable` (absent, ou présent deux fois), `fichier-absent` | `corrections-de-forme.test.mjs` |
-| `appliquer` n'écrit que les `id` nommés, refuse un `id` non `applicable` sans rien écrire, rend `texte-introuvable` une correction que la précédente a effacée, écrit `forme.md` | `corrections-de-forme.test.mjs` |
-| Une lecture GitHub en échec sort en 5, jamais « 0 correction » | `corrections-de-forme.test.mjs` |
-| Le point d'entrée agit par chaque chemin de lancement | `scripts/points-d-entree.test.mjs` |
+| Critère                                                                                                                                                                                                                  | Preuve                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Plus aucune « passe qualité » hors de `NOTES-DE-VERSION.md` et de `docs/issues/`                                                                                                                                         | `grep -rn "passe qualité" skills/ scripts/ CONTEXT.md README.md` ne rend rien |
+| `lireCorrections` lit les deux formes et compte les illisibles                                                                                                                                                           | `verdict.test.mjs`, les cas du point 2                                        |
+| `controle` refuse une puce hors forme et un compte faux, accepte l'exemple de `verdict.md`                                                                                                                               | `scripts/relecture.test.mjs`                                                  |
+| `compter` : seuil du contrat, `--seuil`, défaut 10, valeur illisible (sortie 21), contrat sans `relecture` (0)                                                                                                           | `corrections-de-forme.test.mjs`                                               |
+| Une PR traitée (`Forme — passe #<p>`, `<p>` ouverte ou fusionnée ; `Forme — passe sans PR`) ne compte plus ; `<p>` fermée sans fusion, si ; une marque modifiée ou d'un compte hors des trois associations ne compte pas | `corrections-de-forme.test.mjs`                                               |
+| Une PR de branche `forme/…` ne compte pas ; deux verdicts qui portent la même correction n'en font qu'une                                                                                                                | `corrections-de-forme.test.mjs`                                               |
+| `lister` rend chaque `etat` : `applicable`, `hors-documentation`, `relecture-lourde`, `texte-introuvable` (absent, ou présent deux fois), `fichier-absent`                                                               | `corrections-de-forme.test.mjs`                                               |
+| `appliquer` n'écrit que les `id` nommés, refuse un `id` non `applicable` sans rien écrire, rend `texte-introuvable` une correction que la précédente a effacée, écrit `forme.md`                                         | `corrections-de-forme.test.mjs`                                               |
+| Une lecture GitHub en échec sort en 5, jamais « 0 correction »                                                                                                                                                           | `corrections-de-forme.test.mjs`                                               |
+| Le point d'entrée agit par chaque chemin de lancement                                                                                                                                                                    | `scripts/points-d-entree.test.mjs`                                            |
 
 ## Vérification
 
