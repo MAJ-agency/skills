@@ -5,7 +5,7 @@ Type: task
 Modèle: opus — une garde dans la boucle du capitaine, en shell, sur un chemin sensible des projets, avec ses cas au banc du dépôt jouet et du faux `gh`.
 Blocked by: 2
 Dépendances: aucune nouvelle
-Fichiers chauds: `skills/chaine/sujet/scripts/sujet.sh` (`livrer_prets`, l. 1709-1725 ; en-tête l. 53-54), `skills/chaine/sujet/scripts/sujet.test.mjs` (cas `livrer-prets`, l. 349-400), `skills/chaine/sujet/SKILL.md` (« Livrer », l. 94), `skills/chaine/fusionner/SKILL.md` (s'il décrit `livrer-prets`), `NOTES-DE-VERSION.md`, `.claude-plugin/plugin.json`, `graphify-out/`
+Fichiers chauds: `skills/chaine/sujet/scripts/sujet.sh` (`livrer_prets`, l. 1709-1725 ; en-tête l. 53-54 ; `ici`, l. 166), `skills/chaine/sujet/scripts/sujet.test.mjs` (cas `livrer-prets`, l. 349-400), `skills/chaine/sujet/SKILL.md` (« Livrer », l. 94), `skills/chaine/sujet/references/CONTENU.md` (l. 5), `skills/chaine/fusionner/scripts/boucle.sh` (commentaire d'en-tête, l. 52-53), `NOTES-DE-VERSION.md`, `.claude-plugin/plugin.json`, `graphify-out/`
 
 Spec : [`../passe-de-forme.spec.md`](../passe-de-forme.spec.md) (fait 7, décision du produit 4, A-15, A-17). Précédents : tickets [1](1-passe-de-forme.issue.md) (le script) et [2](2-skill-passe-de-forme.issue.md) (le conducteur lance la passe après la dernière vague). Bloqué par 2 : sans le conducteur qui lance la passe, cette garde retiendrait les sujets sans fin. Part de `main` après le ticket 2.
 
@@ -15,33 +15,33 @@ La dernière vague fusionnée, le capitaine livre le sujet à son tour suivant (
 
 ## Décisions (spec, A-15)
 
-- Dans `livrer_prets`, pour chaque sujet « prêt à livrer » qui déclare ses tickets (sa ligne dans `carte`, `carte_sujets`), après le test `sujet-manuel` et avant la livraison : `node "$CHAINE/corrections-de-forme.mjs" compter "sujet/$nom" --seuil 1` (`$CHAINE` : le dossier de `sujet.sh`, où l'étape 0 de `fusionner` pose le script).
+- Dans `livrer_prets`, pour chaque sujet « prêt à livrer » qui déclare ses tickets (sa ligne dans `carte`, `carte_sujets`), après le test `sujet-manuel` et avant la livraison : `node "$forme" compter "sujet/$nom" --seuil 1`, le chemin pris comme pour les scripts voisins (l. 1015-1016, 1363-1364) : `forme="$ici/corrections-de-forme.mjs"`, puis `[ -f "$forme" ] || forme="$ici/../../fusionner/scripts/corrections-de-forme.mjs"` (`$ici`, l. 166 : le dossier de `sujet.sh` ; dans un projet, `scripts/chaine/`, où l'étape 0 de `fusionner` pose le script ; dans le plugin, le skill `fusionner`). Ni l'un ni l'autre : le cas « script absent » ci-dessous.
   - `passe non due` : la livraison continue, comme aujourd'hui.
   - `passe due` : `echo "sujet/$nom prêt, mais passe de forme due : livraison après sa fusion"`, et `continue`.
   - Sortie non nulle, ou script absent : `echo "sujet/$nom prêt, mais corrections de forme illisibles (<cause>) : livraison reprise au tour suivant"`, et `continue`. Jamais lu « 0 ». Un script absent se dit tel : « reposer l'étape 0 de `fusionner` ».
-- Un sujet `sujet-auto` (né d'un regroupement, sans tickets déclarés) n'est pas gardé : aucun conducteur ne lancerait la passe (Q-5 de la spec).
-- `livrer` à la main n'est pas gardé (Q-1 de la spec).
+- Un sujet `sujet-auto` (né d'un regroupement, sans tickets déclarés) n'est pas gardé : aucun conducteur ne lancerait la passe (A-20 de la spec).
+- `livrer` à la main n'est pas gardé (réponse par défaut de Q-1 de la spec).
 - `--dry-run` annonce le même refus, sans rien ouvrir.
 - `etat` ne change pas : sa colonne reste « prêt à livrer ». Le refus se lit dans la sortie de `livrer-prets`, comme celui de `sujet-manuel`.
 
 ## Ce qui est à faire
 
 1. `sujet.sh` : la garde ci-dessus ; l'en-tête de `livrer-prets` (l. 53-54) et le commentaire de `livrer_prets` (l. 1709-1712) la disent.
-2. `sujet/SKILL.md` « Livrer » : une phrase, « un sujet de chantier avec des corrections de forme en attente n'est pas livré : le conducteur lance la passe de forme, et la livraison suit sa fusion ». `fusionner/SKILL.md`, s'il décrit les refus de `livrer-prets`, la même phrase.
-3. Bancs dans `sujet.test.mjs` : le faux `gh` porte une sous-PR fusionnée avec un verdict (marque, `OWNER`, jamais modifié) dont la rubrique « Pour la passe de forme » a une correction ; le dépôt jouet porte `scripts/chaine/corrections-de-forme.mjs`, `verdict.mjs`, `revue-exigee.mjs`, `double-relecture.mjs`, `github.sh` (comme il porte déjà les voisins de `sujet.sh`), et un contrat avec la clé `relecture`.
+2. `sujet/SKILL.md` « Livrer » (l. 94) : une phrase, « un sujet de chantier avec des corrections de forme en attente n'est pas livré : le conducteur lance la passe de forme, et la livraison suit sa fusion ». `sujet/references/CONTENU.md` l. 5 (le geste `livrer-prets`) et le commentaire d'en-tête de `fusionner/scripts/boucle.sh` l. 52-53 (« sauf label `sujet-manuel` sur une de ses sous-PR ») nomment aussi ce refus. `fusionner/SKILL.md` ne décrit pas les refus de `livrer-prets` : rien à y changer.
+3. Bancs dans `sujet.test.mjs`. Le banc lance `sujet.sh` depuis le plugin (`SCRIPT = script("sujet", "sujet.sh")`, l. 11) : le repli trouve `fusionner/scripts/corrections-de-forme.mjs` et ses voisins (`github.sh`, `verdict.mjs`, `revue-exigee.mjs`, `double-relecture.mjs`) dans le plugin, rien à copier dans le jouet. Les cas neufs partent de `sujetsALivrer()` (l. 291) ; le sujet `pret` y reçoit un contrat `.claude/chaine.json` avec la clé `relecture` (`depuis` avant la sous-PR #60) et le faux `gh` un verdict sur #60 (marque, `OWNER`, jamais modifié) dont la rubrique « Pour la passe de forme » porte une correction. **Script absent** : une copie isolée de `sujet.sh`, avec `github.sh` à côté et rien d'autre, dans un dossier temporaire du banc, lancée à la place de `SCRIPT` : ni `$ici/corrections-de-forme.mjs` ni `$ici/../../fusionner/scripts/corrections-de-forme.mjs` n'existent. **Cas existants** : le jouet n'a pas de `.claude/chaine.json`, donc `compter` rend 0 sans lire GitHub (ticket 1, point 4) : les cas des l. 349 (`--dry-run`) et 374 (la PR du sujet prêt, journal `POST pulls`, `POST issues/64/labels`) restent verts, assertions inchangées ; la PR les joue avant et après le changement.
 4. **Version.** La mineure suivante de `main`, sa note : « Ce qui change » (la livraison automatique attend la passe de forme), « Ce qu'un projet fait pour en profiter » (reposer `sujet` et l'étape 0 de `fusionner`). Puis `graphify update .`.
 
 ## Critères d'acceptation
 
-| Critère                                                                                                                         | Preuve                           |
-| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Un sujet de chantier prêt, une correction en attente : pas de PR de livraison, la ligne « passe de forme due »                  | `sujet.test.mjs`, cas neuf       |
-| Le même sujet, la sous-PR marquée `Forme — passe #<p>` et `<p>` fusionnée : la PR de livraison s'ouvre, étiquetée `à-fusionner` | `sujet.test.mjs`, cas neuf       |
-| Un compte illisible (GitHub en échec, ou script absent) : pas de livraison, la cause écrite                                     | `sujet.test.mjs`, deux cas neufs |
-| Un sujet `sujet-auto` avec une correction en attente se livre                                                                   | `sujet.test.mjs`, cas neuf       |
-| `--dry-run` annonce le refus et n'ouvre rien                                                                                    | `sujet.test.mjs`, cas neuf       |
-| Les cas `livrer-prets` existants (l. 349-400) restent verts sans changement de leurs assertions                                 | `sujet.test.mjs`                 |
-| `pnpm test` vert, aucun banc sauté ni assoupli                                                                                  | `pnpm test`                      |
+| Critère                                                                                                                            | Preuve                           |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Un sujet de chantier prêt, une correction en attente : pas de PR de livraison, la ligne « passe de forme due »                     | `sujet.test.mjs`, cas neuf       |
+| Le même sujet, la sous-PR marquée `Forme — passe #<p>` et `<p>` fusionnée : la PR de livraison s'ouvre, étiquetée `à-fusionner`    | `sujet.test.mjs`, cas neuf       |
+| Un compte illisible (GitHub en échec, ou script absent) : pas de livraison, la cause écrite                                        | `sujet.test.mjs`, deux cas neufs |
+| Un sujet `sujet-auto` avec une correction en attente se livre                                                                      | `sujet.test.mjs`, cas neuf       |
+| `--dry-run` annonce le refus et n'ouvre rien                                                                                       | `sujet.test.mjs`, cas neuf       |
+| Les cas `livrer-prets` existants (l. 349 et 374, et les suivants jusqu'à l. 400) restent verts sans changement de leurs assertions | `sujet.test.mjs`                 |
+| `pnpm test` vert, aucun banc sauté ni assoupli                                                                                     | `pnpm test`                      |
 
 ## Vérification
 
@@ -49,7 +49,7 @@ La dernière vague fusionnée, le capitaine livre le sujet à son tour suivant (
 
 ## Hors périmètre
 
-- Garder `livrer` à la main (Q-1) ; garder un sujet `sujet-auto` (Q-5).
+- Garder `livrer` à la main (réponse par défaut de Q-1) ; garder un sujet `sujet-auto` (A-20).
 - Le script et le skill : tickets 1 et 2.
 
 ## Comments
