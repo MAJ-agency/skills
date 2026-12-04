@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.7.1 — 2026-12-04
+
+Correctif : la recette des réglages GitHub Actions nomme les actions tierces à autoriser, et la CI de ce dépôt joue ses bancs en jobs parallèles.
+
+### Ce qui change
+
+- **`references/admin.md`, réglage « Actions permissions ».** La recette disait de n'autoriser que les actions créées par GitHub. C'est juste pour les workflows posés par le socle, mais un dépôt plus ancien emploie souvent `pnpm/action-setup` ou une autre action tierce : avec ce seul réglage, sa CI s'arrête sur « not allowed ». La recette fait relever les actions des workflows du dépôt (`git grep -h "uses:" -- .github/workflows | sort -u`) et les écrire dans le champ de la liste, coche l'épinglage par empreinte obligatoire, et signale le même réglage au niveau de l'organisation. Il vaut aussi sous CircleCI, pour les workflows Actions qu'un dépôt garde.
+- **La CI de ce dépôt** (pas celle des projets) joue ses bancs en groupes parallèles, par `scripts/bancs.mjs` : les bancs rapides en deux tranches, et les bancs de pose (`poses`, `references`) dans leurs propres jobs. Une PR de documentation seule (SKILL.md, notes, `docs/`) saute les bancs de pose. Le job `bancs` rassemble les résultats et garde son nom : le check exigé sur `main` ne change pas. `pnpm test` joue toujours tout, et un banc vérifie que les groupes couvrent exactement les mêmes fichiers.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien dans le dépôt. L'admin d'un projet sous GitHub Actions relit le réglage « Actions permissions » de son dépôt (case **CI** de `chaine-admin.md`) et y ajoute les actions tierces que ses workflows emploient.
+
 ## 9.7.0 — 2026-12-04
 
 Mineure : `test-db` ne tourne sur une sous-PR de sujet que si elle touche l'API ou un paquet, d'après un fichier de jobs lourds propre au projet ; le job `commits` devient une étape de `qualite` ; la pose demande la CI et n'en pose qu'une, aux mêmes règles de qualité ; `socle-tests` retrouve GitHub Actions ; la mutation revient au dimanche (lot D du plan « chaîne et Aikido »).
@@ -53,6 +66,7 @@ Patch : les scripts de la chaîne lisent les listes de GitHub page par page, san
 ### Ce qu'un projet fait pour en profiter
 
 Reposer les scripts de `fusionner`, de `sujet` et du Relecteur (étape 0 de chaque skill), et `pr-ouvertes.mjs` (`socle-monorepo`).
+
 ## 9.5.0 — 2026-12-02
 
 Mineure : le socle de la chaîne pose les deux CI, CircleCI et GitHub Actions ; un projet passe de l'une à l'autre par des réglages des deux plateformes, sans changer son dépôt (ticket 5 de « socles CI CircleCI », décision P-3 du produit).
@@ -545,7 +559,7 @@ Rien à reposer : du texte de skill, lu dans le marketplace. Un Relecteur déjà
 - **Une PR de documentation déclare son périmètre** avant sa première demande de relecture (spec « périmètre figé », règle 1) : un commentaire de quatre lignes, `Périmètre — <objet>`, `Fichiers:` (chemins, ou dossiers finis par `/`, séparés par « , », aucun motif à étoile), `Décisions:` et `Sujets:`, chaque valeur non vide. Seul le premier compte ; modifié après sa création, il est une lecture illisible (`Lecture illisible — commentaire <id> : déclaration de périmètre modifiée après sa création`). Une **PR de documentation** est une PR dont le diff propre n'exige pas la revue au sens de `revue-exigee.mjs`, lu sur le contrat de la base.
 - **Le Relecteur contrôle le périmètre avant de distribuer un tour neuf**, là où la règle 6 distribuerait, et là seulement : sans déclaration, le geste neuf `perimetre` pose `à-reprendre` puis écrit `Périmètre absent` ; un fichier non admis, `Périmètre dépassé — <fichiers>` (triés, séparés par « , »). Aucune session n'est lancée, aucun tour ne compte ; une ligne à l'auteur et au conducteur. Tant que la marque de refus est plus récente que la dernière demande `À relire`, le geste ne fait que tenir `à-reprendre` ; une demande neuve refait le contrôle sur la tête du moment.
 - **Les fichiers admis** : au tour 1, tout le diff propre est couvert par `Fichiers:`. Ensuite, chaque fichier du **delta** (les fichiers du diff propre de la tête ou de celui du sommet du dernier tour distribué dont le contenu diffère entre ces deux sommets ; une fusion de la base dans la branche n'y entre pas) est couvert par `Fichiers:`, ou nommé par un bloquant d'un refus du dernier tour refusé (sa cellule « Fichier et ligne » et les chemins entre accents graves de son constat, `A-10`), ou par un écarté au motif `faux` (`A-9`). Un delta qui ne se calcule pas est une lecture illisible (`delta du périmètre : <cause>`).
-- **La machine lit dans le corps d'un verdict les fichiers que nomment ses bloquants et ses écartés « faux »** (`fichiersNommes` de `verdict.mjs`), ces endroits seuls. Chaque puce « Écartés au tri » s'écrit désormais `` - `<fichier>:<ligne>` : <motif> — <le critère cité, s'il y en a un>, <pourquoi> ``, le motif étant `sans critère`, `faux`, `arbitrage`, `develop` ou `doublon` (le lecteur accepte aussi `suite`, que le ticket 3 fera écrire) ; tout fichier d'un constat s'écrit entre accents graves. `gestes.sh controle` refuse un brouillon dont une de ces lignes ne se lit pas. Un verdict que la machine ne lit pas (une session partie d'un instantané d'avant) : le contrôle du delta ne joue pas pour ce tour, `passe` rend `distribuer` avec `faits.perimetre: 'verdict illisible'`.
+- **La machine lit dans le corps d'un verdict les fichiers que nomment ses bloquants et ses écartés « faux »** (`fichiersNommes` de `verdict.mjs`), ces endroits seuls. Chaque puce « Écartés au tri » s'écrit désormais ``- `<fichier>:<ligne>` : <motif> — <le critère cité, s'il y en a un>, <pourquoi>``, le motif étant `sans critère`, `faux`, `arbitrage`, `develop` ou `doublon` (le lecteur accepte aussi `suite`, que le ticket 3 fera écrire) ; tout fichier d'un constat s'écrit entre accents graves. `gestes.sh controle` refuse un brouillon dont une de ces lignes ne se lit pas. Un verdict que la machine ne lit pas (une session partie d'un instantané d'avant) : le contrôle du delta ne joue pas pour ce tour, `passe` rend `distribuer` avec `faits.perimetre: 'verdict illisible'`.
 - **Quatre marques neuves** dans `decision-relecteur.mjs` : `Périmètre — `, `Périmètre absent`, `Périmètre dépassé — `, `Suite — <objet> — <ticket ou PR>` ; chacune sans sa forme est une lecture illisible, et la session de relecture ne commence aucune ligne par elles.
 - **La transition** : une PR dont un tour est déjà distribué sans déclaration plus ancienne que la première distribution finit sans contrôle ; une PR de code n'est jamais contrôlée.
 - **La méthode** (`chaine-de-production.md` § 5, étapes 5 et 6) porte les règles 1, 2 et 3 et la partie auteur de la règle 4, mot pour mot, avec leur numéro ; le fragment `CLAUDE.md` de la fusion, `architecte` § 5 et `chantier` § 6 disent la déclaration ; « Périmètre » et « PR de documentation » entrent au glossaire.
@@ -1096,6 +1110,7 @@ Clé de contrat facultative `fusionsSansEffet` (`.claude/chaine.json`) : pour ch
    ```
 
    Le chemin du schéma est celui du projet ; l'expression est celle de `grep -E` (POSIX étendue : `[[:space:]]`, jamais `\s`), et chaque ligne ajoutée ou retirée doit lui correspondre en entier.
+
 4. Relancer le capitaine une fois cette PR entrée dans develop : la boucle prend les scripts de develop au tour suivant ; la veille tourne sur une copie : `bash scripts/chaine/boucle.sh --arreter`, nouvelle copie dans `<scratchpad>/outils`, puis `veille.sh` relancée (skill `fusionner` § « Boucle »).
 
 **Le premier projet** : son `.husky/commit-msg` n'exige aucune mention de migration ; rien à ajouter au contrat. Reposer `passer.sh`, `sujet.sh` et `github.sh` remplace ses versions, qui ont divergé (`github.sh` de 549 lignes) : la repose est celle de 7.16.0, cette version n'en ajoute pas.
@@ -1233,10 +1248,11 @@ La recherche adversariale du ticket a fermé en plus : une expansion non citée 
 4. `node --test scripts/agent/*.test.mjs` : vert.
 
 **Le premier projet** : sa garde lit encore les commandes par expressions (avant 7.12.0). Reposer `regles.mjs` du plugin remplace sa lecture et son correctif #652 : le passage à la lecture par jetons en est le préalable (spec, Hors périmètre). Rejouer ses bancs « <spec du projet>.70 » contre le fichier du plugin avant de retirer les siens. Au moins dix de ses décisions changent :
-  - deviennent des refus : `git config --unset core.hooksPath` (retirer la clé rend `.git/hooks`, sans husky) ; `git -c core.hooksPath=/x status` et `… log` (aucun usage légitime, quelle que soit la sous-commande) ; `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=gc.autoDetach …` (une session n'a jamais à le taper) ;
-  - une expansion non citée dans la valeur d'une option globale est refusée devant toute sous-commande : `git -C $(pwd) status`, `git -C $(pwd) fetch origin develop`, `git -C $(git rev-parse --show-toplevel) status` et `… log`, `git -C ${x:-a b} status`, `… diff --stat` et `… commit -m x`, `git -C $(pwd) commit -m x`, qu'il laisse passer, sont refusés (la forme citée, `git -C "$(pwd)" …`, passe) ;
-  - passent : `git -C <(echo a b) commit -m x` et `… push origin feat/a`, qu'il refuse comme illisibles (une substitution de processus rend un seul chemin, et ne saute rien) ; `GIT_CONFIG_KEY_0=core.hooks"Path" git commit -m x` et `GIT_CONFIG_KEY_0='core.hooksPath' git commit -m x`, qu'il refuse (sans `GIT_CONFIG_COUNT`, git ne lit pas la clé) ;
-  - ses bancs « <spec du projet>.70 » sont repris dans `regles.test.mjs` sous les titres « banc repris : … », chaque divergence nommée en commentaire.
+
+- deviennent des refus : `git config --unset core.hooksPath` (retirer la clé rend `.git/hooks`, sans husky) ; `git -c core.hooksPath=/x status` et `… log` (aucun usage légitime, quelle que soit la sous-commande) ; `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=gc.autoDetach …` (une session n'a jamais à le taper) ;
+- une expansion non citée dans la valeur d'une option globale est refusée devant toute sous-commande : `git -C $(pwd) status`, `git -C $(pwd) fetch origin develop`, `git -C $(git rev-parse --show-toplevel) status` et `… log`, `git -C ${x:-a b} status`, `… diff --stat` et `… commit -m x`, `git -C $(pwd) commit -m x`, qu'il laisse passer, sont refusés (la forme citée, `git -C "$(pwd)" …`, passe) ;
+- passent : `git -C <(echo a b) commit -m x` et `… push origin feat/a`, qu'il refuse comme illisibles (une substitution de processus rend un seul chemin, et ne saute rien) ; `GIT_CONFIG_KEY_0=core.hooks"Path" git commit -m x` et `GIT_CONFIG_KEY_0='core.hooksPath' git commit -m x`, qu'il refuse (sans `GIT_CONFIG_COUNT`, git ne lit pas la clé) ;
+- ses bancs « <spec du projet>.70 » sont repris dans `regles.test.mjs` sous les titres « banc repris : … », chaque divergence nommée en commentaire.
 
 ## 7.21.0 — 2026-11-18
 
@@ -1335,7 +1351,7 @@ Le socle mobile pose `apps/mobile/docs/MOBILE_CI.md`, la méthode des parcours s
 
 1. Mettre à jour le plugin : `claude plugin marketplace update maj`, puis `claude plugin update maj-skills@maj`, puis redémarrer Claude Code.
 2. Si le socle mobile est posé, recopier `~/.claude/plugins/marketplaces/maj/skills/mobile/socle-mobile-expo/references/mobile/docs/MOBILE_CI.md` dans `apps/mobile/docs/`, dans une PR du projet. Aucune commande `poser`.
-2 bis. Un projet déjà posé ajoute la ligne `MOBILE_CI.md` à la carte de son `CLAUDE.md` et de son `README.md`, et le renvoi en tête de `apps/mobile/CLAUDE.md`.
+   2 bis. Un projet déjà posé ajoute la ligne `MOBILE_CI.md` à la carte de son `CLAUDE.md` et de son `README.md`, et le renvoi en tête de `apps/mobile/CLAUDE.md`.
 3. Si le ticket des parcours sur appareil du projet n'est pas fait, lui ajouter le renvoi du gabarit. S'il est fait, relire le workflow des parcours point par point contre la référence, et ouvrir un ticket par écart.
 
 **Le premier projet** : rien à reposer, la référence vient de ses correctifs (#637, #658 et `ADR_ALL_ARC-19`). Il peut la recopier pour ses nouvelles sessions ; ses réglages et ses points ouverts restent chez lui.
