@@ -16,7 +16,7 @@ Mineure : `test-db` ne tourne sur une sous-PR de sujet que si elle touche l'API 
 
 ### Ce qu'un projet fait pour en profiter
 
-**D'abord, côté admin :** retirer `commits` (`ci/circleci: commits` sous CircleCI) des checks exigés sur `develop` et sur `main`, **dans la même heure** que la fusion de la nouvelle config : un check exigé qu'aucune CI ne publie bloque toute PR. Puis reposer `.circleci/config.yml` et `.github/workflows/ci.yml` (sans job `commits`), `scripts/ci/perimetre.mjs` et son banc, poser `scripts/ci/jobs.json` et le classer selon ses apps et paquets, poser la fiche, ajouter le script et l'étape `check:perimetre`, puis passer `test-db` sur le drapeau `api` dans `.circleci/config.yml` et `.github/workflows/ci.yml`. Ce sont des chemins sensibles : sur la branche d'un ticket dont la ligne `Sensibles:` les couvre. Un projet dont le `perimetre.mjs` est propre (fedora) porte l'idée dans son script, sans le remplacer.
+**D'abord, côté admin :** retirer `commits` (`ci/circleci: commits` sous CircleCI) des checks exigés sur `develop` et sur `main`, **dans la même heure** que la fusion de la nouvelle config : un check exigé qu'aucune CI ne publie bloque toute PR. Puis reposer `.circleci/config.yml` et `.github/workflows/ci.yml` (sans job `commits`), `scripts/ci/perimetre.mjs` et son banc, poser `scripts/ci/jobs.json` et le classer selon ses apps et paquets, poser la fiche, ajouter le script et l'étape `check:perimetre`, puis passer `test-db` sur le drapeau `api` dans `.circleci/config.yml` et `.github/workflows/ci.yml`. Ce sont des chemins sensibles : sur la branche d'un ticket dont la ligne `Sensibles:` les couvre. Un projet dont le `perimetre.mjs` est un script à lui en reprend l'idée, sans le remplacer.
 
 ## 9.6.0 — 2026-12-04
 
