@@ -1,0 +1,103 @@
+# Chaîne et Aikido : carte du programme
+
+Ce programme rend la chaîne de production moins chère et plus rapide. Il suit l'analyse du 4 décembre 2026 : diagnostic du coût de la relecture et de la CI, plus la place qu'Aikido peut prendre. Cette carte est la mémoire durable de l'architecte : une session cloud repart d'un conteneur neuf, et seul ce qui est commité survit. Une session de suite lit cette carte, puis la source. Elle reprend à la phase écrite et ne repose aucune question déjà tranchée.
+
+## Fiche
+
+Phase: suivi — lot D livré (#230, 9.7.0) ; CI du dépôt `skills` accélérée (#231, 9.7.1) ; lot A (passe de forme) : spec et ticket en écriture
+Responsable: le responsable du produit
+Architecte: architecte chaine-aikido du 2026-12-04 (session ouverte par le produit depuis l'application, mode « Auto », dépôts `skills`, `anchorpost`, le deuxième et le troisième projet)
+Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
+Dépôts: `MAJ-agency/skills` (le plugin). Les projets ne reçoivent les changements que par une repose du plugin, faite par leur propre architecte ou leur propre ticket.
+Source: l'analyse « chaîne et Aikido » du 2026-12-04 et les mesures CircleCI du même jour, tenues hors du dépôt (elles nomment des projets clients). Leur plan d'action est résumé dans `## Source`. C'est une entrée brute, ni une spec ni une décision.
+Capitaines: `skills` : capitaine skills du 2026-12-04 (lancé à 23 h 05 UTC ; procédure d'un dépôt sans la chaîne, donnée en entier dans son prompt)
+Relecteurs: `skills` : absent (dépôt sans la chaîne)
+
+## Source
+
+Le plan d'action de l'analyse, réduit à ce qui touche le plugin :
+
+- **Lot A, la passe de forme (T10).** Le nom et le principe sont décidés (P-1).
+- **Lot B, empêcher la forme de relancer des tours.**
+  - Chaque bloquant porte une justification : ce qu'un agent coderait différemment.
+  - Plafond automatique au troisième refus.
+  - Proposé, non décidé.
+- **Lot C, réduire le coût d'un tour.** Proposé, non décidé :
+  - T1, valeurs par défaut du gabarit ;
+  - T2, à partir du deuxième tour, ne relire que le delta ;
+  - T3, un seul axe pour une PR de documentation ;
+  - T5, cadrer par vague.
+- **Lot D, la CI.** Choix de la CI à la pose et drapeaux par job. Livré (#230).
+- **Mesure de la CI** (action 16). Faite le 2026-12-04, en lecture seule. Constats :
+  - le deuxième projet porte 99 % des crédits ;
+  - 19 % des crédits sont perdus en passages annulés ;
+  - `develop` n'y a jamais été vert sur la semaine ;
+  - la mutation coûte presque rien.
+- **Hors plugin, chez les projets :**
+  - chemins sensibles `scripts/ci/**` ;
+  - retour du troisième projet et d'`anchorpost` sur GitHub Actions ;
+  - branchement d'Aikido.
+
+  Ce travail revient à l'architecte de chaque projet, pas à ce programme.
+
+## Chantiers
+
+Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
+
+| n°  | Chantier                       | Dépôt    | Spec                                        | Conducteur   | État                                                         |
+| --- | ------------------------------ | -------- | ------------------------------------------- | ------------ | ------------------------------------------------------------ |
+| 1   | Lot D : CI choisie à la pose   | `skills` | —                                           | l'architecte | fusionné (#230, 9.7.0)                                       |
+| 2   | CI du dépôt en jobs parallèles | `skills` | —                                           | l'architecte | fusionné (#231, 9.7.1)                                       |
+| 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` (en écriture) | l'architecte | spec et ticket en écriture, puis relecture par un agent neuf |
+
+## Decisions-so-far
+
+Décisions du produit :
+
+- P-1 — (2026-12-04) Lot A : un skill `passe-de-forme`.
+  - Les relecteurs notent les défauts de forme et leur correction dans leur verdict ; la passe les applique en une PR.
+  - Trois gardes : corrections des verdicts seulement, documentation seulement, aucun changement de sens.
+  - Le conducteur la déclenche en fin de vague au-delà d'un seuil, toujours avant la livraison, et à la demande avant une recette.
+  - Relecture légère de sa PR.
+- P-2 — (2026-12-04) La règle « dans le doute, le défaut bloque » est gardée.
+- P-3 — (2026-12-04) La mutation reste hebdomadaire. Ses survivants donneront plus tard des tickets automatiques (`## Fog`).
+- P-4 — (2026-12-04) Retour du troisième projet et d'`anchorpost` sur GitHub Actions. Les réglages d'administrateur sont faits par le produit. La config CircleCI est retirée du troisième projet.
+- P-5 — (2026-12-04) Le nettoyage des workflows du deuxième projet attend (« on verra plus tard »).
+- P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
+
+Décisions de l'architecte :
+
+- A-1 — Pas de conducteur ni de sujet. Des tickets hors chantier, lancés par l'architecte et relus par un agent neuf. Raison : `skills` n'a pas la chaîne (ni `develop`, ni `.claude/chaine.json`). C'est l'usage des programmes précédents de ce dépôt.
+- A-2 — Les lots B et C ne sont pas écrits avant une décision du produit. Raison : ils changent le coût et la sévérité de la relecture, donc ce que le produit paie et ce qu'il reçoit. Ce n'est pas un choix technique.
+- A-3 — La carte, la spec et les tickets du programme entrent dans `main` par une PR de documentation, fusionnée par le capitaine. Les sessions de ticket ne partent qu'ensuite. Raison : une session lancée lit `main`.
+
+## Fog
+
+- Lots B et C : à faire décider par le produit. Question à poser au réveil du produit, avec la recommandation :
+  - valider T1 et T3, qui sont sans risque sur ce qu'un vert prouve ;
+  - mesurer avant T2 (action 15).
+- Tickets automatiques pour les survivants de mutation (P-3). Plus tard, sans date. Ils vivent dans `socle-tests`.
+- Chemins sensibles `scripts/ci/**` dans les deux projets clients (action 4). C'est à proposer à l'architecte de chaque projet. Ce n'est pas un travail du plugin.
+
+## Coût
+
+| Session                                | Rôle       | Coût relevé                                            |
+| -------------------------------------- | ---------- | ------------------------------------------------------ |
+| architecte chaine-aikido du 2026-12-04 | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons) |
+| capitaine skills du 2026-12-04         | capitaine  | à relever                                              |
+
+## Passation
+
+À la relève, la session de suite :
+
+1. lit cette carte ;
+2. relève le capitaine par `list_sessions` (tag `role:capitaine`, titre « Skills — Capitaine de fusion ») ;
+3. reprend le chantier 3 à son état.
+
+Elle ne pose au produit que les questions de `## Fog`.
+
+## Journal
+
+- 2026-12-04 23 h UTC — Mode architecte ouvert par le produit (P-6). Carte écrite. Capitaine de `skills` lancé. Spec et ticket du lot A confiés à un sous-agent.
+- 2026-12-04 — PR #230 (9.7.0, lot D et CI choisie à la pose) et PR #231 (9.7.1, CI du dépôt en jobs parallèles, environ 18 min ramenées à 9 min) fusionnées.
+- 2026-12-04 — Mesure CircleCI faite en lecture seule (action 16). Le rapport reste hors du dépôt.
