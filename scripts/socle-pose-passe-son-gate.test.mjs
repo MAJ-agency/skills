@@ -8,7 +8,7 @@
 // repère `{{…}}` éclaté par Prettier dans un fichier posé.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
@@ -36,8 +36,9 @@ const cle = ([fichier, reference]) => `${fichier} → ${reference}`;
 
 // Une pose avec Anchorpost (ticket versions 2, A-30) : la fiche `.claude/rules/anchorpost.md` posée telle quelle ne
 // rougit pas le gate `references-agent`, et n'ajoute aucune entrée aux références gelées.
-for (const anchorpost of [false, true])
-test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : ''} passe son lint, son format:check et son check:contexte`, { timeout: 600_000 }, async () => {
+// Chaque CI une fois : sans Anchorpost sous CircleCI, avec Anchorpost sous GitHub Actions (la pose ne porte qu'une CI).
+for (const [anchorpost, ci] of [[false, 'circleci'], [true, 'actions']])
+test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : ''} sous ${ci} passe son lint, son format:check et son check:contexte`, { timeout: 600_000 }, async () => {
   const racine = mkdtempSync(join(tmpdir(), 'socle-pose-gate-'));
   try {
     const projet = join(racine, 'projet');
@@ -45,7 +46,7 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
     mkdirSync(projet);
     mkdirSync(temporaire);
 
-    const { poses, restes } = poserLaChaineSeule(projet, { anchorpost });
+    const { poses, restes } = poserLaChaineSeule(projet, { anchorpost, ci });
     assert.ok(poses.length >= 150, `${poses.length} fichiers posés : la pose ne pose pas ce qu'elle croit`);
     assert.deepEqual(restes, [], 'placeholders restants dans les fichiers posés');
     // La spec que la pose écrit elle-même, hors gabarit : ses titres en début de ligne, une seule fin de ligne.
@@ -112,17 +113,25 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
     const contexte = await jouer('check:contexte', scripts['check:contexte']);
     assert.equal(contexte.status, 0, `check:contexte : ${dire(contexte)}`);
 
-    // La CI posée (étape 6) : `check:circleci` joue `circleci-durcie` sur la `.circleci/config.yml` substituée, puis, hors CI
-    // et sans la CLI CircleCI sur le PATH, annonce le saut de `circleci config validate`.
-    const circleci = await jouer('check:circleci', scripts['check:circleci']);
-    assert.equal(circleci.status, 0, `check:circleci : ${dire(circleci)}`);
-    assert.match(circleci.stdout, /circleci-durcie: 1 fichier\(s\) durci\(s\)/, dire(circleci));
-    assert.match(circleci.stdout, /CLI circleci absente hors CI/, dire(circleci));
-
-    // Les workflows Actions posés avec elle (étape 6, A-40, A-44) : `check:actions` joue `actions-durcie` sur les deux.
-    const actions = await jouer('check:actions', scripts['check:actions']);
-    assert.equal(actions.status, 0, `check:actions : ${dire(actions)}`);
-    assert.match(actions.stdout, /actions-durcie: 2 fichier\(s\) durci\(s\)/, dire(actions));
+    // La seule CI posée (étape 6), et rien de l'autre : ni son fichier, ni son gate, ni son script.
+    if (ci === 'circleci') {
+      // `check:circleci` joue `circleci-durcie` sur la `.circleci/config.yml` substituée, puis, hors CI et sans la CLI
+      // CircleCI sur le PATH, annonce le saut de `circleci config validate`.
+      const circleci = await jouer('check:circleci', scripts['check:circleci']);
+      assert.equal(circleci.status, 0, `check:circleci : ${dire(circleci)}`);
+      assert.match(circleci.stdout, /circleci-durcie: 1 fichier\(s\) durci\(s\)/, dire(circleci));
+      assert.match(circleci.stdout, /CLI circleci absente hors CI/, dire(circleci));
+      assert.ok(!existsSync(join(projet, '.github/workflows/ci.yml')) && !existsSync(join(projet, 'scripts/verify/actions-durcie.mjs')) && !scripts['check:actions'], 'rien de GitHub Actions');
+    } else {
+      // `check:actions` joue `actions-durcie` sur les deux workflows posés (A-40, A-44).
+      const actions = await jouer('check:actions', scripts['check:actions']);
+      assert.equal(actions.status, 0, `check:actions : ${dire(actions)}`);
+      assert.match(actions.stdout, /actions-durcie: 2 fichier\(s\) durci\(s\)/, dire(actions));
+      assert.ok(!existsSync(join(projet, '.circleci')) && !existsSync(join(projet, 'scripts/verify/circleci-durcie.mjs')) && !scripts['check:circleci'], 'rien de CircleCI');
+    }
+    // Le gate du périmètre (étape 6) : sans apps/ ni packages/, rien à classer.
+    const perimetre = await jouer('check:perimetre', scripts['check:perimetre']);
+    assert.equal(perimetre.status, 0, `check:perimetre : ${dire(perimetre)}`);
 
     // Chaque geste retire ce qu'il crée (A-258).
     assert.deepEqual(readdirSync(temporaire), [], 'dossiers laissés dans TMPDIR');

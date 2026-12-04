@@ -9,13 +9,16 @@ import {
   baseVerifiee,
   brancheDuCapitaine,
   decider,
+  defautsJobs,
   DEPOT_VALIDE,
   depot,
   documentationSeule,
   github,
   executer,
   executerActions,
+  jobsLourds,
   lirePr,
+  nonClasses,
   mode,
   verdict,
 } from './perimetre.mjs';
@@ -321,4 +324,60 @@ test('Actions : PR vers une autre base : arrêt vert ; base inconnue du clone, s
     assert.match(r.resultat.notes[0], note);
     assert.ok(!g.appels.some((a) => a.startsWith('merge-base') || a.startsWith('diff') || a.startsWith('fetch')), g.appels.join(' ; '));
   }
+});
+
+// Jobs lourds (scripts/ci/jobs.json) : `test-db` ne tourne sur une sous-PR de sujet que si elle touche l'API ou un paquet.
+const jobs = { drapeaux: { api: ['apps/api/', 'packages/'] }, sansJobLourd: ['apps/web/', 'apps/mobile/'] };
+const code = { code: true, doc: false };
+
+test('jobsLourds : vrai si le diff touche un chemin du drapeau, faux sous sansJobLourd ou en documentation seule', () => {
+  assert.deepEqual(jobsLourds(['apps/api/src/a.ts'], code, { jobs, chemins }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds(['packages/contracts/x.ts', 'apps/web/p.tsx'], code, { jobs, chemins }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds(['apps/web/p.tsx', 'docs/adr/x.md'], code, { jobs, chemins }).drapeaux, { api: false });
+  assert.deepEqual(jobsLourds(['docs/adr/x.md'], { code: false, doc: true }, { jobs, chemins }).drapeaux, { api: false });
+});
+
+test('jobsLourds : dans le doute tout tourne — fichier hors des chemins classés, base develop ou main, diff vide, fichier de jobs absent ou défectueux', () => {
+  const r = jobsLourds(['apps/web/p.tsx', 'pnpm-lock.yaml'], code, { jobs, chemins });
+  assert.deepEqual(r.drapeaux, { api: true });
+  assert.match(r.note, /hors des chemins classés, dont pnpm-lock\.yaml/);
+  assert.deepEqual(jobsLourds(['apps/nouvelle/a.ts'], code, { jobs, chemins }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds(['apps/web/p.tsx'], code, { jobs, chemins, tout: true }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds([], code, { jobs, chemins }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds(['apps/web/p.tsx'], code, { chemins }).drapeaux, { api: true }, 'sans fichier : `api` suit `code`');
+  assert.deepEqual(jobsLourds(['apps/web/p.tsx'], code, { jobs: { drapeaux: { pret: ['x/'] } }, chemins }).drapeaux, { api: true });
+});
+
+test('defautsJobs : noms de drapeau réservés ou mal formés, listes vides, objet absent', () => {
+  assert.deepEqual(defautsJobs(jobs), []);
+  assert.equal(defautsJobs(undefined).length, 1);
+  assert.equal(defautsJobs({ drapeaux: {} }).length, 1);
+  assert.equal(defautsJobs({ drapeaux: { code: ['apps/api/'] } }).length, 1);
+  assert.equal(defautsJobs({ drapeaux: { 'test-db': ['apps/api/'] } }).length, 1);
+  assert.equal(defautsJobs({ drapeaux: { api: [] } }).length, 1);
+  assert.equal(defautsJobs({ drapeaux: { api: ['apps/api/'] }, sansJobLourd: 'apps/web/' }).length, 1);
+});
+
+test('nonClasses : un dossier de apps/ ou packages/ sous aucun chemin est nommé (gate check:perimetre)', () => {
+  assert.deepEqual(nonClasses(['apps/api', 'apps/web', 'packages/contracts', 'apps/admin'], jobs), ['apps/admin']);
+  assert.deepEqual(nonClasses(['packages/ui'], { drapeaux: { api: ['packages/ui/src/'] } }), [], 'un chemin plus fin classe le dossier');
+});
+
+test('executer : sous-PR de sujet hors API : test-db arrêté ; PR vers develop : test-db joué ; push : joué ; brouillon : arrêté', async () => {
+  const web = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit(['apps/web/p.tsx']).git, chercher: async () => pr(false, 'sujet/a'), attendre: immediat, chemins, jobs });
+  assert.equal(web.resultat.api, false);
+  const develop = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit(['apps/web/p.tsx']).git, chercher: async () => pr(false), attendre: immediat, chemins, jobs });
+  assert.equal(develop.resultat.api, true);
+  const push = await executer({ env: env({ CIRCLE_BRANCH: 'develop', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => null, attendre: immediat, chemins, jobs });
+  assert.equal(push.resultat.api, true);
+  const brouillon = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => pr(true), attendre: immediat, chemins, jobs });
+  assert.equal(brouillon.resultat.api, false);
+});
+
+test('Actions : sous-PR de sujet hors API : api faux ; la même vers develop : api vrai', () => {
+  const g = () => fauxGitActions(['apps/web/p.tsx']).git;
+  const sujet = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false, 'sujet/a'), chemins, jobs });
+  assert.equal(sujet.resultat.api, false);
+  const develop = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false), chemins, jobs });
+  assert.equal(develop.resultat.api, true);
 });

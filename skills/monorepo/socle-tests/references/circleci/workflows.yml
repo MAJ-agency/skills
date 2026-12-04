@@ -1,0 +1,13 @@
+
+  # Mutation (socle-tests) : sur la planification du dimanche (`planifie` = `mutation`, les règles qui ont des preuves)
+  # ou sur un pipeline lancé à la main sur develop (`mutation` ou `mutation-noyau`). Jamais sur une PR ni à un push :
+  # aucun check exigé n'en dépend. Même règle que `.github/workflows/mutation.yml` sous Actions.
+  mutation:
+    when:
+      or:
+        - equal: [mutation, << pipeline.parameters.planifie >>]
+        - equal: [mutation-noyau, << pipeline.parameters.planifie >>]
+    jobs:
+      - perimetre
+      - mutation:
+          requires: [perimetre]
