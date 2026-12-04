@@ -24,15 +24,16 @@ test('destinationDuDossier : agent/ et scripts/<d>/ de references/ ont leur plac
   assert.ok(bancsDesReferences().length >= 25, 'les bancs des références sont lus');
 });
 
-for (const regime of [8, 7]) {
-  test(`les bancs de references/, posés dans un projet au régime ${regime} (contrat du gabarit), y passent`, { timeout: 900_000 }, async (t) => {
+// Chaque CI une fois, chaque régime une fois : CircleCI au régime 8, GitHub Actions au régime 7 (la pose ne porte qu'une CI).
+for (const [regime, ci] of [[8, 'circleci'], [7, 'actions']]) {
+  test(`les bancs de references/, posés dans un projet au régime ${regime} sous ${ci} (contrat du gabarit), y passent`, { timeout: 900_000 }, async (t) => {
     const racine = mkdtempSync(join(tmpdir(), `references-posees-${regime}-`));
     try {
       const projet = join(racine, 'projet');
       const temporaire = join(racine, 'tmp');
       mkdirSync(projet);
       mkdirSync(temporaire);
-      const { bancs, fautes } = poserLeSocle(projet, { regime });
+      const { bancs, fautes } = poserLeSocle(projet, { regime, ci });
       assert.deepEqual(fautes, [], 'la pose');
       const contrat = JSON.parse(readFileSync(join(projet, '.claude/chaine.json'), 'utf8'));
       assert.equal(Object.hasOwn(contrat, 'relecture'), regime === 8, 'le régime du contrat posé');
