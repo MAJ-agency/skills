@@ -325,6 +325,27 @@ test('une sous-PR vers un sujet : le diff propre est celui de `sujet.sh a-juger`
   assert.equal(e.json(e.lancer('passe'))[0].faits.sensible, true);
 });
 
+test('`relecture.securityReview` à `livraison` : une sous-PR de sujet sensible entre sur un `validé` sans « /security-review: lancée », au couple sensible ; une PR vers develop la garde exigée', () => {
+  const contrat = { ...CONTRAT, relecture: { ...CONTRAT.relecture, securityReview: 'livraison' } };
+  const valide = (d, sha) => {
+    const p = d.etat().pulls[0];
+    p.commentaires.push({ body: distribution(1, sha, ['session_rel1']), created_at: minute(2) }, { body: verdict(sha, 1, 'session_rel1', 'validé', { securite: 'non requise' }), created_at: minute(3) });
+    d.github({ pulls: [p] });
+    return d.json(d.lancer('passe'))[0];
+  };
+  const d = monter({ contrat });
+  d.branche('sujet/demo', 'origin/develop', { 'docs/demo.md': 'demo\n' }, 'chore(sujet): demo');
+  const sha = pr(d, { base: 'sujet/demo', depuis: 'sujet/demo', tete: 'feat/c', fichiers: { 'scripts/agent/c.mjs': 'export const c = 1;\n' } });
+  const [g] = d.json(d.lancer('passe'));
+  assert.deepEqual([g.geste, g.faits.sensible, g.faits.effort], ['distribuer', true, 'xhigh'], 'le couple reste celui des PR sensibles');
+  assert.deepEqual([valide(d, sha).geste, d.etat().pulls[0].labels], ['etiqueter', ['à-relire']]);
+  assert.equal(d.json(d.lancer('jouer', '12'))[0].poser, 'à-fusionner', 'à la livraison : la sous-PR entre sans la ligne');
+  const e = monter({ contrat });
+  const s2 = pr(e, { fichiers: { 'scripts/agent/garde.mjs': 'export const g = 1;\n' } });
+  const h = valide(e, s2);
+  assert.deepEqual([h.regle, h.geste], [5, 'reecrire'], 'vers develop : la ligne reste exigée, le verdict se lit incomplet');
+});
+
 test('un diff propre qui ne se lit pas (la tête est introuvable) : sa cause tracée, l’architecte prévenu ; jamais une distribution', () => {
   const d = monter();
   pr(d);
@@ -609,11 +630,48 @@ test('X3 — `depuis` : `Z` avec ou sans millisecondes, jamais `+00:00` ; `model
     [{ depuis: '2026-13-45T09:00:00Z' }, 'contrat-illisible'],
     [{ depuis: '2026-11-20T09:00:00Z', ordinaire: { modele: 'sonnet', effort: 'high' } }, 'distribuer'],
     [{ depuis: '2026-11-20T09:00:00Z', ordinaire: { modele: 'claude-opus-4-1-20250805', effort: 'medium' } }, 'contrat-illisible'],
+    [{ depuis: '2026-11-20T09:00:00Z', documentationSimple: true }, 'distribuer'],
+    [{ depuis: '2026-11-20T09:00:00Z', documentationSimple: false }, 'distribuer'],
+    [{ depuis: '2026-11-20T09:00:00Z', documentationSimple: 'oui' }, 'contrat-illisible'],
+    [{ depuis: '2026-11-20T09:00:00Z', documentationSimple: null }, 'contrat-illisible'],
+    [{ depuis: '2026-11-20T09:00:00Z', securityReview: 'pr' }, 'distribuer'],
+    [{ depuis: '2026-11-20T09:00:00Z', securityReview: 'livraison' }, 'distribuer'],
+    [{ depuis: '2026-11-20T09:00:00Z', securityReview: 'sujet' }, 'contrat-illisible'],
+    [{ depuis: '2026-11-20T09:00:00Z', securityReview: true }, 'contrat-illisible'],
   ]) {
     const m = monter({ contrat: { relecture } });
     pr(m);
     assert.deepEqual(m.json(m.lancer('passe')).map((g) => g.geste), [geste], JSON.stringify(relecture));
   }
+});
+
+test('`relecture.documentationSimple` : une PR de pure documentation qui touche une règle haute, une session au couple ordinaire ; la descente d\'une règle haute, deux au couple sensible ; une PR de code, deux', () => {
+  const REGLE = 'docs/metier/regles/all/RULE_ALL_FAC-16.md';
+  const regle = (niveau) => `---\nid: RULE_ALL_FAC-16\ntitle: "Le total"\nvalidation:\n  status: validated\n  date: 2026-11-16\ncriticality: ${niveau}\n---\n\nLe total est la somme des lignes.\n`;
+  // Une PR de documentation porte sa déclaration de périmètre (sans elle, `Périmètre absent`).
+  const faits = (m) => {
+    ajouter(m, ['Périmètre — la règle du total\nFichiers: docs/, src/\nDécisions: aucune\nSujets: aucun', 2]);
+    return m.json(m.lancer('passe')).map((g) => [g.geste, g.nombre, g.faits.exiges, g.faits.effort]);
+  };
+  const SIMPLE = { ...CONTRAT, relecture: { ...CONTRAT.relecture, documentationSimple: true } };
+  // Sans le réglage : une règle haute neuve demande deux sessions, au couple sensible.
+  const sans = monter();
+  pr(sans, { fichiers: { [REGLE]: regle('high') } });
+  assert.deepEqual(faits(sans), [['distribuer', 2, 2, 'xhigh']]);
+  // Avec : une session, au couple ordinaire.
+  const avec = monter({ contrat: SIMPLE });
+  pr(avec, { fichiers: { [REGLE]: regle('high') } });
+  assert.deepEqual(faits(avec), [['distribuer', 1, 1, 'medium']]);
+  // La descente d'une règle haute de develop : deux sessions, au couple sensible.
+  const descente = monter({ contrat: SIMPLE });
+  descente.branche('develop', 'origin/develop', { [REGLE]: regle('high') });
+  descente.git('switch', '-q', '--detach', 'origin/develop');
+  pr(descente, { fichiers: { [REGLE]: regle('medium') } });
+  assert.deepEqual(faits(descente), [['distribuer', 2, 2, 'xhigh']]);
+  // Du code avec la règle : le calcul entier.
+  const code = monter({ contrat: SIMPLE });
+  pr(code, { fichiers: { [REGLE]: regle('high'), 'src/a.mjs': 'export const a = 1;\n' } });
+  assert.deepEqual(faits(code), [['distribuer', 2, 2, 'xhigh']]);
 });
 
 test('X5 — un fichier `--sessions` mal formé sort en 2, sa cause dite', () => {
@@ -1394,6 +1452,18 @@ test('périmètre — une PR de documentation d\'un projet : un tour refusé, pu
   assert.equal(d.etat().pulls[0].commentaires.at(-1).body, `Périmètre dépassé — ${adr}`);
   assert.equal(distribuer(d, tete, 'opus/medium', 'session_rel1').status, 3, '`distribuer` sort en 3');
   assert.equal(nombreDeDistributions(d), 1, 'le compte des tours reste à un');
+});
+
+test('une session neuve à chaque tour : le tour neuf (règle 6) nomme la session du tour clos dans `archiver`, et `distribuer` refuse de la réemployer', () => {
+  const d = monter();
+  const { tete } = tour1Refuse(d, { 'docs/a.md': 'a corrigé\n' });
+  const [g] = d.json(d.lancer('passe'));
+  assert.deepEqual([g.regle, g.geste, g.tour, g.preferees, g.archiver], [6, 'distribuer', 2, [], ['session_rel1']]);
+  assert.equal(distribuer(d, tete, 'opus/medium', 'session_rel1').status, 2, 'la session du tour clos ne relit pas le tour neuf');
+  assert.equal(nombreDeDistributions(d), 1, 'rien n’est écrit');
+  const r = distribuer(d, tete, 'opus/medium', 'session_rel2');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(d.json(r)[0].distribution, distribution(2, tete, ['session_rel2']));
 });
 
 test('périmètre — une correction dans un fichier que nomme un bloquant est admise ; une fusion de develop dans la branche n’est pas un dépassement', () => {

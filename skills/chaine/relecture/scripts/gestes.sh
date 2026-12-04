@@ -420,7 +420,7 @@ axes() {
   rm -f -- "$B/axes.fait" "$B/sensibles.txt" "$B/ticket.txt" "$B/binaires-sensibles.txt" "$B/sans-ligne.txt"
   if [ ! -s "$B/fichiers.txt" ] && [ ! -s "$B/resolution.txt" ]; then touch "$B/axes.fait"; quitter 0 "aucun fichier à relire : ni axe, ni C3, ni C4"; fi
   [ -s "$B/titre.txt" ] || quitter 12 "titre.txt absent : l'écrire par l'outil d'écriture de fichier"
-  local s=0 ticket
+  local s=0 ticket securite
   node "$S/scripts/chaine/revue-exigee.mjs" '' '' "origin/$base" < "$B/fichiers.txt" > /dev/null 2> "$B/revue-exigee.err" || s=$?
   case $s in
     0)
@@ -438,7 +438,22 @@ axes() {
     *) quitter 12 "revue-exigee.mjs en échec, sortie $s" ;;
   esac
   (cd "$A" && node "$S/scripts/chaine/chemins-sensibles.mjs" "origin/$base" < "$B/fichiers.txt") > "$B/sensibles.txt" || quitter 12 "chemins-sensibles.mjs en échec : jamais « rien de sensible »"
-  ticket=$(node "$S/scripts/chaine/identifiant.mjs" ticket-de-pr "$(cat "$B/titre.txt")" "$tete") || quitter 12 "identifiant.mjs en échec : jamais « pas de ticket »"
+  # Le moment de `/security-review` (`C4`), lu sur le contrat de la base : « par PR » (le défaut), ou « à la livraison
+  # du sujet » quand `relecture.securityReview` vaut `livraison` et que la PR vise un sujet (`securityReviewExigee`). Un
+  # contrat illisible, ou un revue-exigee.mjs posé d'avant, sans la fonction : « par PR ».
+  securite=$({ git show "origin/$base:.claude/chaine.json" 2> /dev/null || true; } | node --input-type=module -e '
+const m = await import(process.argv[1]);
+const { readFileSync } = await import("node:fs");
+const t = readFileSync(0, "utf8");
+const c = typeof m.lireCleRelecture === "function" && t !== "" ? m.lireCleRelecture(t) : null;
+const mode = c !== null && typeof c === "object" ? c.securityReview ?? "pr" : "pr";
+const parPr = typeof m.securityReviewExigee !== "function" || m.securityReviewExigee({ sensible: true, securityReview: mode, base: process.argv[2] });
+process.stdout.write(parPr ? "par PR" : "à la livraison du sujet");
+' "$S/scripts/chaine/revue-exigee.mjs" "$base") || quitter 12 "revue-exigee.mjs en échec à la lecture de relecture.securityReview : jamais « à la livraison »"
+  # Les tickets de la PR, un par ligne (une PR qui regroupe plusieurs tickets les cite tous dans son titre) ; un
+  # identifiant.mjs posé d'avant, sans `tickets-de-pr` : le ticket seul de `ticket-de-pr`.
+  ticket=$(node "$S/scripts/chaine/identifiant.mjs" tickets-de-pr "$(cat "$B/titre.txt")" "$tete" 2> /dev/null) ||
+    ticket=$(node "$S/scripts/chaine/identifiant.mjs" ticket-de-pr "$(cat "$B/titre.txt")" "$tete") || quitter 12 "identifiant.mjs en échec : jamais « pas de ticket »"
   printf '%s' "${ticket:+$ticket$'\n'}" > "$B/ticket.txt"
   : > "$B/binaires-sensibles.txt"
   if [ -s "$B/binaires.txt" ]; then
@@ -450,7 +465,8 @@ axes() {
   fi
   dire "chemins sensibles : $(lignes "$B/sensibles.txt")"
   [ ! -s "$B/sensibles.txt" ] || cat "$B/sensibles.txt"
-  dire "ticket : ${ticket:-aucun}" "binaires sous un chemin sensible : $(lignes "$B/binaires-sensibles.txt")"
+  [ ! -s "$B/sensibles.txt" ] || dire "/security-review : $securite"
+  dire "ticket : $(paste -sd, "$B/ticket.txt" | sed 's/,/, /g' | grep . || echo aucun)" "binaires sous un chemin sensible : $(lignes "$B/binaires-sensibles.txt")"
   [ ! -s "$B/binaires-sensibles.txt" ] || cut -f1 "$B/binaires-sensibles.txt"
   dire "binaires illisibles : $(lignes "$B/illisibles.txt")"
   touch "$B/axes.fait"
@@ -502,16 +518,27 @@ garde() {
   dire "empreinte identique"
 }
 
-# Le contexte du ticket, par le script de la base, dans l'arbre à part ; son chemin, lu dans sa sortie.
+# Le contexte des tickets de la PR, par le script de la base, dans l'arbre à part : un bloc par ticket, dans l'ordre de
+# `ticket.txt`, séparés par une ligne vide ; le chemin de chacun, lu dans sa sortie. Un ticket introuvable : sortie 2.
 contexte_ticket() {
-  local id s=0
+  local id ids s=0 fichier
   [ -f "$B/axes.fait" ] || quitter 12 "ticket.txt absent : jouer axes d'abord"
-  id=$(cat "$B/ticket.txt" 2> /dev/null) || quitter 12 "ticket.txt absent : jouer axes d'abord"
-  [ -n "$id" ] || return 3
-  PROJET_RACINE="$A" node "$S/scripts/chaine/contexte-ticket.mjs" "$id" > "$B/contexte.txt" 2> "$B/contexte.err" || s=$?
-  [ "$s" = 0 ] || return "$s"
-  FICHIER_TICKET=$(sed -n '3s/^## Ticket — //p' "$B/contexte.txt")
-  [ -n "$FICHIER_TICKET" ] || return 12
+  ids=$(cat "$B/ticket.txt" 2> /dev/null) || quitter 12 "ticket.txt absent : jouer axes d'abord"
+  [ -n "$ids" ] || return 3
+  : > "$B/contexte.txt"
+  FICHIER_TICKET=''
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    PROJET_RACINE="$A" node "$S/scripts/chaine/contexte-ticket.mjs" "$id" > "$B/contexte-un.txt" 2> "$B/contexte.err" || s=$?
+    [ "$s" = 0 ] || return "$s"
+    fichier=$(sed -n '3s/^## Ticket — //p' "$B/contexte-un.txt")
+    [ -n "$fichier" ] || return 12
+    [ ! -s "$B/contexte.txt" ] || printf '\n' >> "$B/contexte.txt"
+    cat "$B/contexte-un.txt" >> "$B/contexte.txt"
+    FICHIER_TICKET="${FICHIER_TICKET:+$FICHIER_TICKET, }$fichier"
+  done <<< "$ids"
+  rm -f -- "$B/contexte-un.txt"
+  [ -n "$FICHIER_TICKET" ] || return 3
 }
 contexte() {
   lire_pr

@@ -302,14 +302,14 @@ test("les textes nomment la commande de la demande, la forme une fois à l'étap
 
 test("le gabarit du contrat porte la clé relecture, lue par le capitaine telle quelle ; la phrase des clés du socle les compte (A-100, A-108, A-128)", async () => {
   const gabarit = JSON.parse(lire(`${C}/socle-chaine-de-production/references/chaine.json`));
-  assert.deepEqual(gabarit.relecture, { depuis: "{{DEPUIS}}", delai: 120, ordinaire: { modele: "opus", effort: "medium" }, sensible: { modele: "opus", effort: "xhigh" } });
+  assert.deepEqual(gabarit.relecture, { depuis: "{{DEPUIS}}", delai: 120, ordinaire: { modele: "opus", effort: "medium" }, sensible: { modele: "opus", effort: "xhigh" }, documentationSimple: false, securityReview: "pr" });
   assert.match(gabarit.$comment, /`relecture` : la relecture indépendante/);
   const { lireCleRelecture } = await import(pathToFileURL(join(RACINE, `${C}/fusionner/scripts/revue-exigee.mjs`)).href);
   const pose = JSON.stringify({ ...gabarit, relecture: { ...gabarit.relecture, depuis: "2026-11-22T08:00:00Z" } });
-  assert.deepEqual(lireCleRelecture(pose), { depuis: Date.parse("2026-11-22T08:00:00Z") }, "le gabarit, `depuis` substitué, se lit");
+  assert.deepEqual(lireCleRelecture(pose), { depuis: Date.parse("2026-11-22T08:00:00Z"), documentationSimple: false, securityReview: "pr" }, "le gabarit, `depuis` substitué, se lit");
   assert.equal(lireCleRelecture(JSON.stringify(gabarit)), "illisible", "un `{{DEPUIS}}` oublié se lit illisible : aucune PR n'entre, du côté sûr");
   // Les valeurs par défaut du Relecteur sont celles du gabarit (P-64).
-  assert.ok(lire(`${C}/relecteur/scripts/relecteur.mjs`).includes("const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' } };"));
+  assert.ok(lire(`${C}/relecteur/scripts/relecteur.mjs`).includes("const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false, securityReview: 'pr' };"));
   const NOMBRES = ["Une", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix"];
   const ORDINAUX = ["", "", "", "", "", "", "", "huitième", "neuvième", "dixième"];
   const cles = Object.keys(gabarit).filter((k) => k !== "$comment");

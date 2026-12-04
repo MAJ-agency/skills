@@ -118,7 +118,7 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const MODELES = ['opus', 'sonnet'];
 const ETATS = ['vivante', 'morte', 'plafond', 'couple'];
-const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' } };
+const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false, securityReview: 'pr' };
 
 class Arret extends Error {
   constructor(code, message) {
@@ -195,7 +195,8 @@ const rapatrier = () => gitOk('fetch', '-q', '--prune', 'origin', '+refs/heads/*
 
 // La clé `relecture` du contrat d'une base : `null` (pas de contrat, ou pas de clé : régime 7), `'illisible'`, ou
 // la clé lue, ses valeurs par défaut complétées. `depuis` : UTC en `Z`, avec ou sans millisecondes ; un décalage
-// (`+00:00`) n'est pas admis. `modele` : un alias, `opus` ou `sonnet`, jamais un identifiant daté.
+// (`+00:00`) n'est pas admis. `modele` : un alias, `opus` ou `sonnet`, jamais un identifiant daté. `documentationSimple` :
+// un booléen, `false` par défaut ; une autre valeur rend la clé illisible.
 function contrat(base) {
   if (git('cat-file', '-e', `refs/remotes/origin/${base}:.claude/chaine.json`).status !== 0) return null;
   let c;
@@ -210,7 +211,9 @@ function contrat(base) {
   if (r === null || typeof r !== 'object' || typeof r.depuis !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?Z$/.test(r.depuis) || !Number.isFinite(Date.parse(r.depuis))) return 'illisible';
   if (r.delai !== undefined && !(Number.isSafeInteger(r.delai) && r.delai >= 1)) return 'illisible';
   if (!couple(r.ordinaire) || !couple(r.sensible)) return 'illisible';
-  return { depuis: Date.parse(r.depuis), delai: r.delai ?? DEFAUTS.delai, ordinaire: r.ordinaire ?? DEFAUTS.ordinaire, sensible: r.sensible ?? DEFAUTS.sensible };
+  if (r.documentationSimple !== undefined && typeof r.documentationSimple !== 'boolean') return 'illisible';
+  if (r.securityReview !== undefined && !['pr', 'livraison'].includes(r.securityReview)) return 'illisible';
+  return { depuis: Date.parse(r.depuis), delai: r.delai ?? DEFAUTS.delai, ordinaire: r.ordinaire ?? DEFAUTS.ordinaire, sensible: r.sensible ?? DEFAUTS.sensible, documentationSimple: r.documentationSimple ?? DEFAUTS.documentationSimple, securityReview: r.securityReview ?? DEFAUTS.securityReview };
 }
 
 // Le diff propre de la PR : `{ fichiers }`, un chemin par élément, ou `{ cause, a }` quand il ne se lit pas, `a` étant
@@ -256,10 +259,26 @@ function sansOutil(calcul, r) {
   arreter(6, `${calcul} : un outil de la chaîne manque au poste (sortie 69) : ${cause ?? 'sans cause écrite'}`);
 }
 
-function exiges(fichiers, pr) {
-  const r = jouer('node', [join(CHAINE, 'double-relecture.mjs'), '--base', pr.base, '--tete', pr.tete, '--titre', pr.titre, '--branche', pr.branche], { input: fichiers.length ? `${fichiers.join('\n')}\n` : '' });
+// `simple` : une PR de pure documentation en relecture simple (`relectureSimple`) : `--documentation-simple`.
+function exiges(fichiers, pr, simple = false) {
+  const r = jouer('node', [join(CHAINE, 'double-relecture.mjs'), '--base', pr.base, '--tete', pr.tete, '--titre', pr.titre, '--branche', pr.branche, ...(simple ? ['--documentation-simple'] : [])], { input: fichiers.length ? `${fichiers.join('\n')}\n` : '' });
   sansOutil('double-relecture.mjs', r);
   return r.status === 0 ? 1 : r.status === 20 ? 2 : 'illisible';
+}
+
+// La relecture simple d'une PR de pure documentation (`relecture.documentationSimple`) : `relectureSimple` de
+// `revue-exigee.mjs`, la fonction que le capitaine joue. Des scripts posés d'avant, sans elle : jamais simple.
+function simple({ revue: r }, cle, fichiers, pr) {
+  if (!cle.documentationSimple || typeof r.relectureSimple !== 'function' || typeof r.lireBase !== 'function') return false;
+  return r.relectureSimple({ documentationSimple: true, fichiers, base: r.lireBase(`origin/${pr.base}`) });
+}
+
+// La ligne `/security-review: lancée` exigée dans le verdict (`securityReviewExigee` de `revue-exigee.mjs`) : une PR
+// sensible, sauf une sous-PR de sujet quand `relecture.securityReview` vaut `livraison`. Un `revue-exigee.mjs` posé
+// d'avant, sans la fonction : exigée dès que la PR est sensible, comme avant le réglage.
+function securite({ revue: r }, cle, estSensible, pr) {
+  if (typeof r.securityReviewExigee !== 'function') return estSensible;
+  return r.securityReviewExigee({ sensible: estSensible, securityReview: cle.securityReview, base: pr.base });
 }
 
 function horloge() {
@@ -318,7 +337,7 @@ async function decision(json, sessions) {
     const lue = liste(pr, json);
     if (lue.cause !== undefined) return { ...tete, ...illisible(d, commentaires, commun, lue) };
     const { fichiers } = lue;
-    const faits = { sensible: sensible(fichiers, pr.base), exiges: exiges(fichiers, pr) };
+    const faits = { sensible: sensible(fichiers, pr.base), exiges: exiges(fichiers, pr, simple(await modules(), cle, fichiers, pr)) };
     const memeContenu = {};
     // La raison de chaque calcul : la dernière ligne non vide de sa sortie d'erreur (la sortie standard est le mot du
     // verdict), pour la note de même contenu (A-224) ; la décision, pure, ne la reçoit pas.
@@ -331,7 +350,7 @@ async function decision(json, sessions) {
       raisons[s] = (r.stderr ?? '').split('\n').map((l) => l.trim()).filter(Boolean).at(-1) ?? 'sans raison écrite';
     }
     const perimetre = faitsDuPerimetre(await modules(), pr, json, fichiers, commentaires);
-    const decide = d.decider({ ...commun, commentaires, exiges: faits.exiges, sensible: faits.sensible, memeContenu, ...(perimetre === undefined ? {} : { perimetre }) });
+    const decide = d.decider({ ...commun, commentaires, exiges: faits.exiges, sensible: securite(await modules(), cle, faits.sensible, pr), memeContenu, ...(perimetre === undefined ? {} : { perimetre }) });
     const geste = decide.note === undefined ? decide : { ...decide, note: { ...decide.note, raison: raisons[decide.note.sommet] ?? 'sans raison écrite' } };
     const marques = d.lireMarques(commentaires, { tolerant: true });
     const demande = marques.demandes.at(-1) ?? { auteur: null, conducteur: null };
@@ -471,8 +490,12 @@ async function distribuer(argv) {
   if (couple !== voulu) arreter(3, `PR ${n} : le couple est maintenant ${voulu}, pas ${couple} : aucune distribution écrite`);
   if (ids.length !== attendu) arreter(2, `PR ${n} : ${g.geste} attend ${attendu} session(s), ${ids.length} reçue(s)`);
   if (g.geste !== 'distribuer' && ids.some((s) => g.sessions.includes(s))) arreter(2, `PR ${n} : une session ajoutée est déjà du tour`);
+  // Une session neuve à chaque tour : celles du tour clos (`archiver`, règle 6) ne se réemploient pas.
+  if (g.geste === 'distribuer' && ids.some((s) => (g.archiver ?? []).includes(s))) arreter(2, `PR ${n} : une session du tour clos ne relit pas le tour neuf`);
   const forme = {
-    distribuer: () => ({ sessions: ids, mention: g.regle === 4 ? d.MENTION_ARBITRAGE : null, cible: null }),
+    // La mention du geste (`après arbitrage, non compté` ou `après décision finale, non compté` en règle 4) ; une décision
+    // posée d'avant qui ne la rendrait pas : celle de l'arbitrage en règle 4.
+    distribuer: () => ({ sessions: ids, mention: g.mention ?? (g.regle === 4 ? d.MENTION_ARBITRAGE : null), cible: null }),
     completer: () => ({ sessions: [...g.sessions, ...ids], mention: 'complète', cible: null }),
     remplacer: () => ({ sessions: g.sessions.map((s) => (s === g.session ? ids[0] : s)), mention: 'remplace', cible: g.session }),
     reecrire: () => ({ sessions: g.sessions, mention: 'relance', cible: g.session }),

@@ -545,10 +545,15 @@ test('lot 5a, lireCleRelecture : la forme que le Relecteur lit, ni plus ni moins
   assert.equal(revueExigee.lireCleRelecture('{ "relecture": {'), 'illisible');
   // La clé se nomme entre guillemets : un contrat cassé dont un chemin sensible contient « relecture » reste en régime 7.
   assert.equal(revueExigee.lireCleRelecture('{ "cheminsSensibles": ["skills/chaine/relecture/**", "relecture/"],\n'), null, 'chemin qui contient le mot');
-  assert.deepEqual(lire({ relecture: { depuis: '2026-12-01T10:00:00Z' } }), { depuis: Date.UTC(2026, 11, 1, 10) });
-  assert.deepEqual(lire({ relecture: { depuis: '2026-02-30T10:00:00Z' } }), { depuis: Date.UTC(2026, 2, 2, 10) });
-  assert.deepEqual(lire({ relecture: { depuis: '2026-12-01T10:00:00.250Z', delai: 30, ordinaire: { modele: 'sonnet', effort: 'low' }, sensible: { modele: 'opus', effort: 'max' } } }), { depuis: Date.UTC(2026, 11, 1, 10, 0, 0, 250) });
-  for (const r of [null, 'x', {}, { depuis: '2026-12-01T10:00:00+00:00' }, { depuis: '2026-12-01' }, { depuis: '2026-12-01T10:00:00Z', delai: 0 }, { depuis: '2026-12-01T10:00:00Z', delai: 1.5 }, { depuis: '2026-12-01T10:00:00Z', ordinaire: { modele: 'claude-opus-4-1', effort: 'high' } }, { depuis: '2026-12-01T10:00:00Z', sensible: { modele: 'opus', effort: 'fort' } }, { depuis: '2026-12-01T10:00:00Z', sensible: null }])
+  assert.deepEqual(lire({ relecture: { depuis: '2026-12-01T10:00:00Z' } }), { depuis: Date.UTC(2026, 11, 1, 10), documentationSimple: false, securityReview: 'pr' });
+  assert.deepEqual(lire({ relecture: { depuis: '2026-02-30T10:00:00Z' } }), { depuis: Date.UTC(2026, 2, 2, 10), documentationSimple: false, securityReview: 'pr' });
+  assert.deepEqual(lire({ relecture: { depuis: '2026-12-01T10:00:00.250Z', delai: 30, ordinaire: { modele: 'sonnet', effort: 'low' }, sensible: { modele: 'opus', effort: 'max' } } }), { depuis: Date.UTC(2026, 11, 1, 10, 0, 0, 250), documentationSimple: false, securityReview: 'pr' });
+  assert.deepEqual(lire({ relecture: { depuis: '2026-12-01T10:00:00Z', documentationSimple: true } }), { depuis: Date.UTC(2026, 11, 1, 10), documentationSimple: true, securityReview: 'pr' });
+  assert.deepEqual(lire({ relecture: { depuis: '2026-12-01T10:00:00Z', documentationSimple: false } }), { depuis: Date.UTC(2026, 11, 1, 10), documentationSimple: false, securityReview: 'pr' });
+  assert.deepEqual(lire({ relecture: { depuis: '2026-12-01T10:00:00Z', securityReview: 'livraison' } }), { depuis: Date.UTC(2026, 11, 1, 10), documentationSimple: false, securityReview: 'livraison' });
+  assert.deepEqual(lire({ relecture: { depuis: '2026-12-01T10:00:00Z', securityReview: 'pr' } }), { depuis: Date.UTC(2026, 11, 1, 10), documentationSimple: false, securityReview: 'pr' });
+  for (const securityReview of ['PR', 'sujet', true, null, 1]) assert.equal(lire({ relecture: { depuis: '2026-12-01T10:00:00Z', securityReview } }), 'illisible', String(securityReview));
+  for (const r of [null, 'x', {}, { depuis: '2026-12-01T10:00:00+00:00' }, { depuis: '2026-12-01' }, { depuis: '2026-12-01T10:00:00Z', delai: 0 }, { depuis: '2026-12-01T10:00:00Z', delai: 1.5 }, { depuis: '2026-12-01T10:00:00Z', ordinaire: { modele: 'claude-opus-4-1', effort: 'high' } }, { depuis: '2026-12-01T10:00:00Z', sensible: { modele: 'opus', effort: 'fort' } }, { depuis: '2026-12-01T10:00:00Z', sensible: null }, { depuis: '2026-12-01T10:00:00Z', documentationSimple: 'oui' }, { depuis: '2026-12-01T10:00:00Z', documentationSimple: 1 }, { depuis: '2026-12-01T10:00:00Z', documentationSimple: null }])
     assert.equal(lire({ relecture: r }), 'illisible', JSON.stringify(r));
 });
 
@@ -560,9 +565,11 @@ test('lot 5a, regimeDeLaPr : 8 si la base porte la clé et la PR est ouverte str
     if (texte instanceof Error) throw texte;
     return texte;
   };
-  assert.deepEqual(revueExigee.regimeDeLaPr({ base: 'develop', ouverte: '2026-11-17T09:00:01Z' }, lire(contrat)), { regime: 8 });
+  assert.deepEqual(revueExigee.regimeDeLaPr({ base: 'develop', ouverte: '2026-11-17T09:00:01Z' }, lire(contrat)), { regime: 8, documentationSimple: false, securityReview: 'pr' });
   assert.deepEqual(lus, ['refs/remotes/origin/develop:.claude/chaine.json'], 'la base seule, par sa réf distante');
-  assert.deepEqual(revueExigee.regimeDeLaPr({ base: 'origin/sujet/lot', ouverte: '2026-11-17T10:00:00Z' }, lire(contrat)), { regime: 8 });
+  const simple = JSON.stringify({ relecture: { depuis: '2026-11-17T09:00:00Z', documentationSimple: true } });
+  assert.deepEqual(revueExigee.regimeDeLaPr({ base: 'develop', ouverte: '2026-11-17T09:00:01Z' }, lire(simple)), { regime: 8, documentationSimple: true, securityReview: 'pr' });
+  assert.deepEqual(revueExigee.regimeDeLaPr({ base: 'origin/sujet/lot', ouverte: '2026-11-17T10:00:00Z' }, lire(contrat)), { regime: 8, documentationSimple: false, securityReview: 'pr' });
   assert.deepEqual(revueExigee.regimeDeLaPr({ base: 'develop', ouverte: '2026-11-17T09:00:00Z' }, lire(contrat)), { regime: 7 }, 'à l’instant même : pas après');
   assert.deepEqual(revueExigee.regimeDeLaPr({ base: 'develop', ouverte: '2026-11-17T08:00:00Z' }, lire(contrat)), { regime: 7 });
   assert.deepEqual(revueExigee.regimeDeLaPr({ base: 'main', ouverte: '2026-11-17T10:00:00Z' }, lire(contrat)), { regime: 7 });
@@ -603,4 +610,34 @@ test('lot 5a, CLI : les options suivent les trois arguments, toutes ou aucune ; 
   const corps = spawnSync(process.execPath, [cli, '--ouverte', 'feat: x', 'origin/develop'], { input: 'apps/x.ts\n', encoding: 'utf8', env: jouet.environnementDeBanc() });
   assert.equal(corps.status, 1, 'le corps « --ouverte » est un corps : la section manque');
   assert.match(corps.stdout, /sans section « Revue de ticket »/);
+});
+
+test('`relecture.securityReview` : `/security-review: lancée` exigée sur chaque PR sensible à `pr`, sauf une sous-PR de sujet à `livraison`', () => {
+  const exigee = (securityReview, base, sensible = true) => revueExigee.securityReviewExigee({ sensible, securityReview, base });
+  assert.equal(exigee(undefined, 'sujet/lot'), true, 'sans le réglage : chaque PR sensible');
+  assert.equal(exigee('pr', 'sujet/lot'), true);
+  assert.equal(exigee('livraison', 'sujet/lot'), false, 'une sous-PR de sujet : à la livraison');
+  assert.equal(exigee('livraison', 'origin/sujet/lot'), false);
+  assert.equal(exigee('livraison', 'develop'), true, 'une PR vers develop, hors sujet, la garde');
+  assert.equal(exigee('livraison', 'origin/develop'), true);
+  for (const r of ['pr', 'livraison']) assert.equal(exigee(r, 'develop', false), false, 'une PR qui ne touche aucun chemin sensible');
+  assert.deepEqual(revueExigee.SECURITY_REVIEW, ['pr', 'livraison']);
+  const contrat = JSON.stringify({ relecture: { depuis: '2026-11-17T09:00:00Z', securityReview: 'livraison' } });
+  assert.deepEqual(revueExigee.regimeDeLaPr({ base: 'sujet/lot', ouverte: '2026-11-17T09:00:01Z' }, () => contrat), { regime: 8, documentationSimple: false, securityReview: 'livraison' });
+});
+
+test('relecture simple des PR de pure documentation : le réglage `documentationSimple`, et un diff qui n\'exige pas la revue', () => {
+  const regle = 'docs/metier/regles/all/RULE_ALL_FAC-3.md';
+  // Une PR de cadrage : une règle haute, une spec, un ticket ; le réglage posé : un verdict suffit.
+  assert.equal(revueExigee.relectureSimple({ documentationSimple: true, fichiers: [regle, 'docs/features/x/all/SPEC_ALL_FAC-1-x.spec.md'] }), true);
+  assert.equal(revueExigee.relectureSimple({ documentationSimple: true, fichiers: [] }), true, 'un diff vide est de la documentation, comme pour le périmètre');
+  // Sans le réglage, ou réglé à faux : le calcul de double-relecture.mjs garde la main.
+  for (const documentationSimple of [false, undefined, 'true', 1]) assert.equal(revueExigee.relectureSimple({ documentationSimple, fichiers: [regle] }), false, String(documentationSimple));
+  // Du code dans le diff, ou ce que la chaîne exécute : jamais simple.
+  for (const code of ['apps/api/src/total.ts', 'scripts/docs/x.mjs', 'CLAUDE.md', 'docs/agents/chaine-de-production.md', '.claude/chaine.json', 'package.json'])
+    assert.equal(revueExigee.relectureSimple({ documentationSimple: true, fichiers: [regle, code] }), false, code);
+  // Un chemin sensible de la base, ou un contrat illisible : jamais simple.
+  const base = { ...revueExigee.SANS_BASE, sensibles: ['docs/metier/regles/**'] };
+  assert.equal(revueExigee.relectureSimple({ documentationSimple: true, fichiers: [regle], base }), false);
+  assert.equal(revueExigee.relectureSimple({ documentationSimple: true, fichiers: [regle], base: { ...revueExigee.SANS_BASE, illisible: 'contrat illisible' } }), false);
 });
