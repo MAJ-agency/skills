@@ -513,7 +513,8 @@ const ETATS_DE_SESSION = ['vivante', 'morte', 'plafond', 'couple'];
  * @property {import('./verdict.mjs').Commentaire[]} commentaires  TOUS, toutes pages lues, dans l'ordre de création
  * @property {string} tete                            son sommet (40 caractères hexadécimaux, en minuscules)
  * @property {number|'illisible'} exiges              « double relecture exigée » : 1, ou 2 (entier, 1 ou plus)
- * @property {boolean} sensible                       son diff propre touche un chemin sensible
+ * @property {boolean} sensible                       son verdict doit porter `/security-review: lancée` : son diff propre touche
+ *                                                    un chemin sensible (`securityReviewExigee` de `revue-exigee.mjs`)
  * @property {Record<string, boolean|'illisible'>} [memeContenu]  une clé par sommet que `sommetsDesTours` rend, sans exception
  * @property {number} maintenant                      l'instant, en millisecondes depuis l'époque (un nombre fini)
  * @property {number} [delaiMs]                       `relecture.delai` en millisecondes ; `DELAI_MS` par défaut
@@ -583,7 +584,14 @@ export function decider(etat) {
   const double = exiges >= 2 ? ', double' : '';
   const retirer = (poser) => ETIQUETTES.filter((e) => e !== poser && porte(e));
   const etiqueter = (regle, poser, texte) => (porte(poser) && retirer(poser).length === 0 ? rien(regle, 'etiquette-en-place') : { regle, geste: 'etiqueter', poser, retirer: retirer(poser), lignes: auxDeux(texte) });
-  const distribuer = (regle, mention) => ({ regle, geste: 'distribuer', tour: (dernier?.numero ?? 0) + 1, sommet: tete, nombre: exiges, preferees: dernier?.sessions ?? [], mention });
+  // Une session neuve à chaque tour : la règle 6 ouvre un tour sur un sommet neuf, sans `preferees`, et nomme
+  // dans `archiver` les sessions du tour clos ; la reprise de la règle 4 (après arbitrage ou décision finale) relit le
+  // même sommet, et garde les sessions du tour (`preferees`), comme la relance d'un verdict incomplet.
+  const distribuer = (regle, mention) => {
+    const avant = dernier?.sessions ?? [];
+    const neuf = regle === 6;
+    return { regle, geste: 'distribuer', tour: (dernier?.numero ?? 0) + 1, sommet: tete, nombre: exiges, preferees: neuf ? [] : avant, archiver: neuf ? avant : [], mention };
+  };
   const REFUS = `verdict écrit sur la PR ${numero} : refusé${double}`;
   // La note de même contenu (A-224, A-239 (1)) : le tour qui juge porte sur un autre sommet que la tête, et aucune
   // note ne porte encore cette tête et ce tour. `null` sinon.

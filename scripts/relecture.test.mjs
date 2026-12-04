@@ -577,7 +577,8 @@ test("les règles de suite, par leur texte : une liste vide après un échec n'e
     "Elle ne lit le verdict d'aucune autre session de relecture : quand deux sessions relisent la même PR, chacune juge seule",
     "Un nom de branche qui porte autre chose que des lettres, des chiffres, `.`, `_`, `/` et `-` n'entre dans aucune commande : le verdict est `incomplet`, la cause écrite ; le script refuse aussi un tel nom, et celui d'un sujet.",
     "Aucun chemin ne s'écrit dans une commande : le script les lit dans les listes de git.",
-    "jamais une autre PR : chaque tour efface les brouillons du précédent",
+    "Une session relit un tour d'une PR, jamais une autre PR : le tour suivant, sur un sommet neuf, reçoit une session neuve.",
+    "chaque reprise efface les brouillons de la précédente",
     // L'étape 2.
     "vérifie que le sommet est là",
     "Sans sa ligne « étape 2 : faite », rien ne se joue, et le verdict est `incomplet`, la cause écrite",
@@ -616,7 +617,9 @@ test("les règles de suite, par leur texte : une liste vide après un échec n'e
     "plus récent qu'un `refusé` compté qui porte ce constat (étape 1) : il ne se relève plus",
     "Une ligne que le diff **retire** (son numéro sur la base) : le constat se garde, sauf si `develop` retire le même morceau, au même endroit", "jamais par son seul texte, et dans le doute le constat reste",
     "une commande en échec, ou toute autre sortie : le constat se garde.",
-    "Un écart à un critère est bloquant, même gênant ; un doute reste un doute, et n'empêche pas `validé`.",
+    "Un écart à un critère est bloquant, même gênant, sauf s'il est de pure rédaction ; un doute reste un doute, et n'empêche pas `validé`.",
+    "« un agent qui code à partir de ce texte écrirait-il un code différent, ou la preuve attendue manquerait-elle ? »",
+    "n'est bloquant à aucun tour : ramené à un doute, hors du tableau, il s'écrit sous « Pour la passe qualité », avec le correctif proposé mot pour mot",
     // L'étape 8, le tour suivant, les interdits.
     "De même quand un fichier binaire est sous un chemin sensible, ou qu'un binaire est illisible (`illisibles.txt`). Le verdict `incomplet` nomme chaque cause, et qui la lève.",
     "vaut `lancée` si la vérification de `C4` est sortie en 0 et que la commande a tourné, `non requise` sans chemin sensible",
@@ -649,7 +652,8 @@ test("les règles de suite, par leur texte : une liste vide après un échec n'e
     "Un tour distribué après une décision de plafond est borné comme les autres.",
     "Les lignes modifiées se lisent sur la sortie d'une commande, jamais de tête",
     "encore, la borne ne joue pas pour ce tour, chaque constat garde sa gravité, et la ligne « Relevés tardifs » le dit, avec la cause.",
-    "le diff entier, et pas seulement ce qui a changé. Sur une PR de documentation à déclaration retenue, le tri borne ensuite ce qui bloque (étape 7).",
+    "le diff entier, et pas seulement ce qui a changé. Sur toute PR, le tri borne ensuite ce qui bloque (étape 7).",
+    "**Les tours suivants sont bornés**, sur toute PR, code compris : chaque tour reçoit une session neuve",
   ]);
   exigerDans(GESTES, [
     "**Une commande se lit par son code de sortie.** Une liste vide après une sortie non nulle n'est jamais « rien à relire », « rien de sensible » ni « aucun index périmé »",
@@ -999,7 +1003,7 @@ test("les gestes des étapes 2 à 6, joués comme la session les joue, sur une s
   assert.equal(r4.status, 0, r4.sortie);
   assert.ok(!existsSync(join(p.session, "titre-execute")) && !existsSync(join(B, "titre-execute")), "le titre n'est jamais exécuté");
   const l4 = r4.stdout.trim().split("\n");
-  assert.deepEqual(l4, ["revue exigée : oui", "chemins sensibles : 2", `${JETON}\tapps/api/src/auth/`, `${TOTAL}\tapps/api/src/facture/`, "ticket : SPEC_ALL_FAC-1.03", "binaires sous un chemin sensible : 0", "binaires illisibles : 0", "axes : sortie 0"], "les chemins sensibles : le contrat de la base et celui de la tête, par le script de la base");
+  assert.deepEqual(l4, ["revue exigée : oui", "chemins sensibles : 2", `${JETON}\tapps/api/src/auth/`, `${TOTAL}\tapps/api/src/facture/`, "/security-review : par PR", "ticket : SPEC_ALL_FAC-1.03", "binaires sous un chemin sensible : 0", "binaires illisibles : 0", "axes : sortie 0"], "les chemins sensibles : le contrat de la base et celui de la tête, par le script de la base");
   // Un outil en échec ne se lit jamais « rien de sensible ».
   const cs = join(p.session, "scripts/chaine/chemins-sensibles.mjs");
   const vrai = readFileSync(cs, "utf8");
@@ -1007,6 +1011,22 @@ test("les gestes des étapes 2 à 6, joués comme la session les joue, sur une s
   const enEchec = p.joue("axes", m);
   writeFileSync(cs, vrai);
   assert.deepEqual([enEchec.status, enEchec.stdout.trim().split("\n").at(-2)], [12, "chemins-sensibles.mjs en échec : jamais « rien de sensible »"], enEchec.sortie);
+  assert.equal(p.joue("axes", m).status, 0);
+  // `relecture.securityReview` à `livraison` sur le contrat de la base, lu par le revue-exigee.mjs de la base (un talon
+  // ici) : la ligne dit « à la livraison du sujet » ; un revue-exigee.mjs posé d'avant, sans la fonction : « par PR ».
+  const re = join(p.session, "scripts/chaine/revue-exigee.mjs");
+  const vraiRe = readFileSync(re, "utf8");
+  const reVrai = join(p.session, "scripts/chaine/revue-exigee-vrai.mjs");
+  writeFileSync(reVrai, vraiRe);
+  const talonRe = (plus) => writeFileSync(re, `export * from './revue-exigee-vrai.mjs';\nexport const lireCleRelecture = () => ({ securityReview: 'livraison' });\n${plus}\n`);
+  talonRe("export { securityReviewExigee } from './revue-exigee-vrai.mjs';");
+  const livraison = p.joue("axes", m);
+  talonRe("export const securityReviewExigee = undefined;");
+  const avant = p.joue("axes", m);
+  writeFileSync(re, vraiRe);
+  rmSync(reVrai);
+  assert.ok(livraison.stdout.split("\n").includes("/security-review : à la livraison du sujet"), livraison.sortie);
+  assert.ok(avant.stdout.split("\n").includes("/security-review : par PR"), avant.sortie);
   assert.equal(p.joue("axes", m).status, 0);
 
   // C1 : l'index des ADR n'a pas été régénéré par la PR, ni celui des consignes, que sa commande lit dans le sommet

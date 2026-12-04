@@ -35,7 +35,7 @@ La session qui aiguille les relectures d'un dépôt : elle lance une session de 
 _Avoid_: « relecteur » pour autre chose (la session qui relit est une session de relecture, son sous-agent un axe)
 
 **Session de relecture**:
-La session que le Relecteur lance pour relire une PR, et qui écrit le verdict ; ce n'est jamais l'auteur de la PR.
+La session que le Relecteur lance pour relire un tour d'une PR, et qui écrit le verdict ; ce n'est jamais l'auteur de la PR. Un tour neuf, sur un sommet neuf, en reçoit une neuve.
 _Avoid_: relecteur
 
 **Axe**:
@@ -47,7 +47,7 @@ Une définition de sous-agent livrée par le plugin, lancée par un skill sous s
 _Avoid_: « agent personnalisé », « type d'agent » pour une définition
 
 **Constat**:
-Ce qu'un axe relève. Deux gravités : bloquant (un écart à un critère écrit : il se corrige, ou se conteste) et doute (une question, sans obligation).
+Ce qu'un axe relève. Deux gravités : bloquant (un écart à un critère écrit : il se corrige, ou se conteste) et doute (une question, sans obligation). Un écart de pure rédaction, qui ne changerait ni le code écrit à partir du texte ni la preuve attendue, est un doute, renvoyé à la passe qualité.
 _Avoid_: défaut, « à corriger », mineur
 
 **Verdict**:
@@ -75,6 +75,10 @@ _Avoid_: arbitrage
 **Décision de plafond finale**:
 La décision de plafond qui clôt le fond d'une PR pour toute sa suite : seul un constat de sécurité ou de l'axe Règles métier sur une règle haute bloque encore, tout autre constat devient un doute et part en suite sur le ticket. Marque : `Décision de plafond finale — tour <k> — sommet <sha> — <auteur>`.
 _Avoid_: arbitrage, décision définitive
+
+**Passe qualité**:
+Une passe, hors de la relecture, qui reprend les constats de pure rédaction qu'un verdict range sous « Pour la passe qualité », chacun avec son correctif mot pour mot. La relecture livre un minimum de qualité ; la qualité approfondie revient à cette passe.
+_Avoid_: revue de style
 
 **Étiquette**:
 Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, `fusion-bloquée`.

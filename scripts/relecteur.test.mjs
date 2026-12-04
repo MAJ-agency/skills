@@ -83,7 +83,7 @@ test("contre-relecture de la PR 146 — aucun geste laissé à improviser : le d
   const texte = lire(`${SKILL}/SKILL.md`);
   exigerA(ligne(texte, "## La veille", "- **`VEILLE ARRÊTÉE sortie <c>`**"), "la puce `VEILLE ARRÊTÉE`", ["quand cette suite dit « rejouer au réveil suivant » (9, 12, autre), relancer la veille avec `--attendre` : sa fin est ce réveil"]);
   exigerA(section(texte, "## L'état des sessions"), "« L'état des sessions »", ["Une session seulement attendue (`rien`, raison `attente`) n'est `couple` que si `get_session` rend les deux champs et que l'un diffère ; un champ absent la laisse `vivante`, et elle ne s'écrit jamais `morte` pour son couple."]);
-  exigerA(section(texte, "## Les lignes"), "« Les lignes »", ["Les lignes du Relecteur lui-même à l'architecte ont quatre formes, et aucune autre : « PR <n> : <cause> ; PR tue »"]);
+  exigerA(section(texte, "## Les lignes"), "« Les lignes »", ["Les lignes du Relecteur lui-même à l'architecte ont cinq formes, et aucune autre : « PR <n> : <cause> ; PR tue »"]);
   // A-182 : un champ que get_session ne rend pas, dans les deux sections qui le lisent.
   const phrase = "Sans compte de tokens (`context_usage`), la session n'est pas tenue au plafond ; sans `effort_level`, le couple n'est pas tenu pour égal, et la PR reçoit une session neuve.";
   const skillA182 = lire(`${SKILL}/SKILL.md`);
@@ -213,21 +213,22 @@ test("suite du ticket 66 (ticket 69) — chaque phrase neuve à sa place : `--at
   ]);
   // 17 : comment l'installation se retente.
   exigerA(section(texte, "## Mise en place (une fois par session)"), "« Mise en place »", ["Une installation en échec ne se retente qu'au lockfile suivant de develop, ou dans un Relecteur neuf (son dossier est neuf) : la cause « dépendances de develop » le dit à l'architecte."]);
-  assert.ok(!texte.includes("ont trois formes"), "les lignes à l'architecte ont quatre formes");
+  assert.ok(!texte.includes("ont trois formes") && !texte.includes("ont quatre formes"), "les lignes à l'architecte ont cinq formes");
 });
 
-test("contre-relecture de la PR 147 — les quatre formes des lignes à l'architecte, chacune dans leur phrase, et aucune autre ; la borne de 12 et d'une sortie hors de la table, à leur ligne", () => {
+test("contre-relecture de la PR 147 — les cinq formes des lignes à l'architecte, chacune dans leur phrase, et aucune autre ; la borne de 12 et d'une sortie hors de la table, à leur ligne", () => {
   const texte = lire(`${SKILL}/SKILL.md`);
   // A-183, point 4 : la liste elle-même, pas seulement son début ni la quatrième forme écrite ailleurs dans la section.
-  const phrase = ligne(texte, "## Les lignes", "Les lignes du Relecteur lui-même à l'architecte ont quatre formes, et aucune autre : ");
+  const phrase = ligne(texte, "## Les lignes", "Les lignes du Relecteur lui-même à l'architecte ont cinq formes, et aucune autre : ");
   const formes = phrase.slice(0, phrase.indexOf(" La `<cause>`"));
-  exigerA(formes, "la phrase des quatre formes", [
+  exigerA(formes, "la phrase des cinq formes", [
     "« PR <n> : <cause> ; PR tue » quand il fait taire une PR",
     "« Relecteur arrêté : <cause> » quand il s'arrête",
     "« PR <n> : session <id> orpheline, à archiver »",
+    "« PR <n> : session <id> du tour <k> clos, à archiver », une fois la distribution du tour neuf écrite, pour chaque session de `archiver`",
     "« PR <n> : send_message en échec vers <session> : <sa dernière ligne non vide> », une ligne perdue",
   ]);
-  assert.equal(formes.split("« ").length - 1, 4, "quatre formes, et aucune autre");
+  assert.equal(formes.split("« ").length - 1, 5, "cinq formes, et aucune autre");
   // R5 s'appuie sur « la seconde fois » de 12 et d'une sortie hors de la table : chacune à sa ligne, comme celle de 9.
   const sorties = "## Les sorties de `passe`, `jouer` et `distribuer`";
   for (const debut of ["| 9 |", "| 12 |", "| autre, ou aucune (l'outil a arrêté la commande) |"])

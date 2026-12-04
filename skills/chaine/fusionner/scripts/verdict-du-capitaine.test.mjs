@@ -183,6 +183,27 @@ test("régime 8, passer.sh : sur un chemin sensible, un `validé` sans `/securit
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
 });
 
+test("régime 8 : `relecture.securityReview` à `livraison` : une sous-PR de sujet sensible entre sans `/security-review: lancée` ; une PR vers develop la garde exigée", () => {
+  const LIVRAISON = { ...CONTRAT, relecture: { ...CONTRAT.relecture, securityReview: "livraison" } };
+  const d = avecTicket(monter(LIVRAISON));
+  versDevelop(d, SENSIBLE);
+  const r = passer(d);
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(dernier(r), /chemin sensible : `\/security-review: lancée` exigée dans le verdict/);
+  const s = avecTicket(monter(LIVRAISON));
+  s.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+  const sha = s.branche(SENSIBLE.tete, "origin/sujet/lot", SENSIBLE.fichiers);
+  s.git("switch", "-q", "--detach", "origin/develop");
+  s.github({
+    exiges: ["qualite"],
+    checks: { "*": { qualite: "SUCCESS" } },
+    pulls: [{ number: 80, title: SENSIBLE.titre, head: SENSIBLE.tete, base: "sujet/lot", labels: ["à-fusionner"], commentaires: valide(sha, "non requise") }],
+  });
+  const r2 = fusionner(s);
+  assert.equal(r2.status, 0, r2.stdout + r2.stderr);
+  assert.match(r2.stdout, /#80 fusionnée dans sujet\/lot/);
+});
+
 test("régime 8, passer.sh : une PR empilée sur une parente fusionnée est renvoyée : le Relecteur ne la relirait pas", () => {
   const d = monter();
   const parente = d.branche("feat/parente", "origin/develop", { "docs/p.md": "p\n" });

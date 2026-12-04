@@ -244,6 +244,22 @@ export function relectureSimple({ documentationSimple, fichiers, base = SANS_BAS
   return documentationSimple === true && !exigeRevue(fichiers, base);
 }
 
+/** Les valeurs du réglage `relecture.securityReview` : `pr` (le défaut) ou `livraison`. */
+export const SECURITY_REVIEW = Object.freeze(['pr', 'livraison']);
+
+/**
+ * La ligne `/security-review: lancée` est-elle exigée dans le verdict d'une PR qui touche un chemin sensible
+ * (`sensible`) ? Avec `relecture.securityReview` à `pr` (le défaut), oui, sur chaque PR. À `livraison`, une sous-PR de
+ * sujet (base `sujet/<nom>`) en est dispensée : `/security-review` se lance une fois, sur la livraison du sujet (skill
+ * `chantier`, phase 5), et la fouille approfondie revient à un outil externe d'analyse ; une PR vers `develop`, hors
+ * sujet, la garde. Les critères de sécurité des axes (injection, tenant, secrets, gardes d'authentification) restent
+ * joués et bloquants sur chaque PR : seule la commande change de moment. Le Relecteur, le capitaine et la session de
+ * relecture l'appellent tous trois.
+ */
+export function securityReviewExigee({ sensible, securityReview = 'pr', base }) {
+  return sensible === true && !(securityReview === 'livraison' && /^(?:origin\/)?sujet\//.test(String(base ?? '')));
+}
+
 /** La description a-t-elle un titre « Revue de ticket » ou « Revue adversariale » hors bloc de code ? */
 export function aSectionRevue(corps) {
   let dansBloc = false;
@@ -408,12 +424,13 @@ const MODELES = ['opus', 'sonnet'];
 const DEPUIS = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?Z$/;
 /**
  * La clé `relecture` d'un contrat `.claude/chaine.json`, son texte (`null` : pas de fichier) : `null` sans fichier ou
- * sans clé (régime 7), `'illisible'` pour une clé mal formée ou un JSON illisible, sinon `{ depuis, documentationSimple }`,
- * `depuis` en millisecondes, `documentationSimple` un booléen (`false` sans le réglage).
+ * sans clé (régime 7), `'illisible'` pour une clé mal formée ou un JSON illisible, sinon `{ depuis, documentationSimple,
+ * securityReview }`, `depuis` en millisecondes, `documentationSimple` un booléen (`false` sans le réglage),
+ * `securityReview` `pr` ou `livraison` (`pr` sans le réglage).
  * La forme est celle que le Relecteur lit (`contrat` de `relecteur.mjs`, A-179) : `depuis` en UTC, `Z`, avec ou sans
  * millisecondes, un instant qui existe ; `delai`, des minutes, un entier, 1 ou plus ; `ordinaire` et `sensible`,
  * `{ modele: opus | sonnet, effort: low | medium | high | xhigh | max }` ; `documentationSimple`, facultatif, un
- * booléen (`relectureSimple`). Une clé que le Relecteur ne lit pas, le
+ * booléen (`relectureSimple`) ; `securityReview`, facultatif, `pr` ou `livraison` (`securityReviewExigee`). Une clé que le Relecteur ne lit pas, le
  * capitaine ne la lit pas non plus : la PR n'est alors ni relue, ni fusionnée.
  */
 export function lireCleRelecture(texte) {
@@ -432,14 +449,15 @@ export function lireCleRelecture(texte) {
   if (r.delai !== undefined && !(Number.isSafeInteger(r.delai) && r.delai >= 1)) return 'illisible';
   if (!couple(r.ordinaire) || !couple(r.sensible)) return 'illisible';
   if (r.documentationSimple !== undefined && typeof r.documentationSimple !== 'boolean') return 'illisible';
-  return { depuis: Date.parse(r.depuis), documentationSimple: r.documentationSimple === true };
+  if (r.securityReview !== undefined && !SECURITY_REVIEW.includes(r.securityReview)) return 'illisible';
+  return { depuis: Date.parse(r.depuis), documentationSimple: r.documentationSimple === true, securityReview: r.securityReview ?? 'pr' };
 }
 
 /**
  * Le régime d'une PR (A-97) : 8 quand sa base, `develop` ou `sujet/<nom>` et celle-là seule, porte la clé `relecture`
  * et que la PR a été ouverte strictement après `depuis` ; 7 sinon, une base hors de la chaîne comprise (comme le
  * Relecteur, qui ne la regarde pas). `base` : un nom de branche, ou `origin/<branche>` ; `ouverte` : le `created_at` de
- * la PR. Rend `{ regime: 7 }`, `{ regime: 8, documentationSimple }` (le réglage de la clé), ou `{ illisible }`, sa cause : contrat qui ne se lit pas, clé mal formée, date
+ * la PR. Rend `{ regime: 7 }`, `{ regime: 8, documentationSimple, securityReview }` (les réglages de la clé), ou `{ illisible }`, sa cause : contrat qui ne se lit pas, clé mal formée, date
  * d'ouverture illisible. `lire(ref, chemin)` : comme pour `lireBase`.
  */
 export function regimeDeLaPr({ base, ouverte }, lire = lireGit) {
@@ -456,7 +474,7 @@ export function regimeDeLaPr({ base, ouverte }, lire = lireGit) {
   if (cle === 'illisible') return { illisible: `clé relecture de origin/${nom}:.claude/chaine.json mal formée` };
   const t = Date.parse(ouverte ?? '');
   if (typeof ouverte !== 'string' || !Number.isFinite(t)) return { illisible: `date d'ouverture de la PR illisible (« ${ouverte ?? ''} »)` };
-  return t > cle.depuis ? { regime: 8, documentationSimple: cle.documentationSimple } : { regime: 7 };
+  return t > cle.depuis ? { regime: 8, documentationSimple: cle.documentationSimple, securityReview: cle.securityReview } : { regime: 7 };
 }
 
 /**
@@ -532,7 +550,7 @@ function memeContenuDe(v, t, base) {
 }
 
 /** Le verdict d'une PR en régime 8, sur les faits que le Relecteur lit : `{ tour }` ou `{ motif }` ; `Illisible` sinon. */
-async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentaires: fichier, documentationSimple = false }) {
+async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentaires: fichier, documentationSimple = false, securityReview = 'pr' }) {
   // Un calcul absent à côté est une panne de l'outil (sortie 3), jamais une lecture illisible (21) : `spawnSync` d'un
   // script absent rend un code que les lecteurs disent « illisible », et la PR serait sautée à chaque passage sans que
   // personne ne le sache (décision 4 du ticket 71).
@@ -549,7 +567,8 @@ async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentair
   }
   try {
     const contexte = lireBase(`origin/${base}`);
-    const sensible = fichiers.length > 0 && cheminSensible(fichiers, contexte) !== null;
+    // `sensible`, pour le calcul : la ligne `/security-review: lancée` exigée (`securityReviewExigee`).
+    const sensible = securityReviewExigee({ sensible: fichiers.length > 0 && cheminSensible(fichiers, contexte) !== null, securityReview, base });
     // Une PR de pure documentation, le réglage `documentationSimple` posé : un verdict suffit, sauf descente (`relectureSimple`).
     const exiges = exigesDe(fichiers, { base, tete, titre, branche, simple: relectureSimple({ documentationSimple, fichiers, base: contexte }) });
     const memeContenu = {};
@@ -572,6 +591,7 @@ if (estPointEntree()) {
   const base = process.argv[4] ? lireBase(process.argv[4]) : SANS_BASE;
   let regime = 7;
   let documentationSimple = false;
+  let securityReview = 'pr';
   if (options.ouverte !== undefined) {
     const lu = regimeDeLaPr({ base: process.argv[4] ?? '', ouverte: options.ouverte });
     if (lu.illisible) {
@@ -580,6 +600,7 @@ if (estPointEntree()) {
     }
     regime = lu.regime;
     documentationSimple = lu.documentationSimple === true;
+    securityReview = lu.securityReview ?? 'pr';
   }
   // Avec `--ouverte`, la première ligne dit le régime, sur une PR éligible comme sur un refus (le motif suit, en dernière ligne).
   const enTete = options.ouverte === undefined ? '' : `régime ${regime}\n`;
@@ -591,7 +612,7 @@ if (estPointEntree()) {
   if (regime === 8) {
     let lu;
     try {
-      lu = await verdictEnLigne({ fichiers, base: process.argv[4].replace(/^origin\//, ''), tete: options.tete, titre: process.argv[3] ?? '', branche: options.branche, commentaires: options.commentaires, documentationSimple });
+      lu = await verdictEnLigne({ fichiers, base: process.argv[4].replace(/^origin\//, ''), tete: options.tete, titre: process.argv[3] ?? '', branche: options.branche, commentaires: options.commentaires, documentationSimple, securityReview });
     } catch (e) {
       // Une panne de l'outil (un module absent, une exception) n'est jamais un refus : sortie 3, « côté capitaine »
       // (`passer.sh` : 3 ; `sujet.sh` : 11), jamais 1, que le capitaine lirait « renvoi ».

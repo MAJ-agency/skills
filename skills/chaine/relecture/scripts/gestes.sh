@@ -420,7 +420,7 @@ axes() {
   rm -f -- "$B/axes.fait" "$B/sensibles.txt" "$B/ticket.txt" "$B/binaires-sensibles.txt" "$B/sans-ligne.txt"
   if [ ! -s "$B/fichiers.txt" ] && [ ! -s "$B/resolution.txt" ]; then touch "$B/axes.fait"; quitter 0 "aucun fichier à relire : ni axe, ni C3, ni C4"; fi
   [ -s "$B/titre.txt" ] || quitter 12 "titre.txt absent : l'écrire par l'outil d'écriture de fichier"
-  local s=0 ticket
+  local s=0 ticket securite
   node "$S/scripts/chaine/revue-exigee.mjs" '' '' "origin/$base" < "$B/fichiers.txt" > /dev/null 2> "$B/revue-exigee.err" || s=$?
   case $s in
     0)
@@ -438,6 +438,18 @@ axes() {
     *) quitter 12 "revue-exigee.mjs en échec, sortie $s" ;;
   esac
   (cd "$A" && node "$S/scripts/chaine/chemins-sensibles.mjs" "origin/$base" < "$B/fichiers.txt") > "$B/sensibles.txt" || quitter 12 "chemins-sensibles.mjs en échec : jamais « rien de sensible »"
+  # Le moment de `/security-review` (`C4`), lu sur le contrat de la base : « par PR » (le défaut), ou « à la livraison
+  # du sujet » quand `relecture.securityReview` vaut `livraison` et que la PR vise un sujet (`securityReviewExigee`). Un
+  # contrat illisible, ou un revue-exigee.mjs posé d'avant, sans la fonction : « par PR ».
+  securite=$({ git show "origin/$base:.claude/chaine.json" 2> /dev/null || true; } | node --input-type=module -e '
+const m = await import(process.argv[1]);
+const { readFileSync } = await import("node:fs");
+const t = readFileSync(0, "utf8");
+const c = typeof m.lireCleRelecture === "function" && t !== "" ? m.lireCleRelecture(t) : null;
+const mode = c !== null && typeof c === "object" ? c.securityReview ?? "pr" : "pr";
+const parPr = typeof m.securityReviewExigee !== "function" || m.securityReviewExigee({ sensible: true, securityReview: mode, base: process.argv[2] });
+process.stdout.write(parPr ? "par PR" : "à la livraison du sujet");
+' "$S/scripts/chaine/revue-exigee.mjs" "$base") || quitter 12 "revue-exigee.mjs en échec à la lecture de relecture.securityReview : jamais « à la livraison »"
   # Les tickets de la PR, un par ligne (une PR qui regroupe plusieurs tickets les cite tous dans son titre) ; un
   # identifiant.mjs posé d'avant, sans `tickets-de-pr` : le ticket seul de `ticket-de-pr`.
   ticket=$(node "$S/scripts/chaine/identifiant.mjs" tickets-de-pr "$(cat "$B/titre.txt")" "$tete" 2> /dev/null) ||
@@ -453,6 +465,7 @@ axes() {
   fi
   dire "chemins sensibles : $(lignes "$B/sensibles.txt")"
   [ ! -s "$B/sensibles.txt" ] || cat "$B/sensibles.txt"
+  [ ! -s "$B/sensibles.txt" ] || dire "/security-review : $securite"
   dire "ticket : $(paste -sd, "$B/ticket.txt" | sed 's/,/, /g' | grep . || echo aucun)" "binaires sous un chemin sensible : $(lignes "$B/binaires-sensibles.txt")"
   [ ! -s "$B/binaires-sensibles.txt" ] || cut -f1 "$B/binaires-sensibles.txt"
   dire "binaires illisibles : $(lignes "$B/illisibles.txt")"

@@ -118,7 +118,7 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const MODELES = ['opus', 'sonnet'];
 const ETATS = ['vivante', 'morte', 'plafond', 'couple'];
-const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false };
+const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false, securityReview: 'pr' };
 
 class Arret extends Error {
   constructor(code, message) {
@@ -212,7 +212,8 @@ function contrat(base) {
   if (r.delai !== undefined && !(Number.isSafeInteger(r.delai) && r.delai >= 1)) return 'illisible';
   if (!couple(r.ordinaire) || !couple(r.sensible)) return 'illisible';
   if (r.documentationSimple !== undefined && typeof r.documentationSimple !== 'boolean') return 'illisible';
-  return { depuis: Date.parse(r.depuis), delai: r.delai ?? DEFAUTS.delai, ordinaire: r.ordinaire ?? DEFAUTS.ordinaire, sensible: r.sensible ?? DEFAUTS.sensible, documentationSimple: r.documentationSimple ?? DEFAUTS.documentationSimple };
+  if (r.securityReview !== undefined && !['pr', 'livraison'].includes(r.securityReview)) return 'illisible';
+  return { depuis: Date.parse(r.depuis), delai: r.delai ?? DEFAUTS.delai, ordinaire: r.ordinaire ?? DEFAUTS.ordinaire, sensible: r.sensible ?? DEFAUTS.sensible, documentationSimple: r.documentationSimple ?? DEFAUTS.documentationSimple, securityReview: r.securityReview ?? DEFAUTS.securityReview };
 }
 
 // Le diff propre de la PR : `{ fichiers }`, un chemin par élément, ou `{ cause, a }` quand il ne se lit pas, `a` étant
@@ -270,6 +271,14 @@ function exiges(fichiers, pr, simple = false) {
 function simple({ revue: r }, cle, fichiers, pr) {
   if (!cle.documentationSimple || typeof r.relectureSimple !== 'function' || typeof r.lireBase !== 'function') return false;
   return r.relectureSimple({ documentationSimple: true, fichiers, base: r.lireBase(`origin/${pr.base}`) });
+}
+
+// La ligne `/security-review: lancée` exigée dans le verdict (`securityReviewExigee` de `revue-exigee.mjs`) : une PR
+// sensible, sauf une sous-PR de sujet quand `relecture.securityReview` vaut `livraison`. Un `revue-exigee.mjs` posé
+// d'avant, sans la fonction : exigée dès que la PR est sensible, comme avant le réglage.
+function securite({ revue: r }, cle, estSensible, pr) {
+  if (typeof r.securityReviewExigee !== 'function') return estSensible;
+  return r.securityReviewExigee({ sensible: estSensible, securityReview: cle.securityReview, base: pr.base });
 }
 
 function horloge() {
@@ -341,7 +350,7 @@ async function decision(json, sessions) {
       raisons[s] = (r.stderr ?? '').split('\n').map((l) => l.trim()).filter(Boolean).at(-1) ?? 'sans raison écrite';
     }
     const perimetre = faitsDuPerimetre(await modules(), pr, json, fichiers, commentaires);
-    const decide = d.decider({ ...commun, commentaires, exiges: faits.exiges, sensible: faits.sensible, memeContenu, ...(perimetre === undefined ? {} : { perimetre }) });
+    const decide = d.decider({ ...commun, commentaires, exiges: faits.exiges, sensible: securite(await modules(), cle, faits.sensible, pr), memeContenu, ...(perimetre === undefined ? {} : { perimetre }) });
     const geste = decide.note === undefined ? decide : { ...decide, note: { ...decide.note, raison: raisons[decide.note.sommet] ?? 'sans raison écrite' } };
     const marques = d.lireMarques(commentaires, { tolerant: true });
     const demande = marques.demandes.at(-1) ?? { auteur: null, conducteur: null };
@@ -481,6 +490,8 @@ async function distribuer(argv) {
   if (couple !== voulu) arreter(3, `PR ${n} : le couple est maintenant ${voulu}, pas ${couple} : aucune distribution écrite`);
   if (ids.length !== attendu) arreter(2, `PR ${n} : ${g.geste} attend ${attendu} session(s), ${ids.length} reçue(s)`);
   if (g.geste !== 'distribuer' && ids.some((s) => g.sessions.includes(s))) arreter(2, `PR ${n} : une session ajoutée est déjà du tour`);
+  // Une session neuve à chaque tour : celles du tour clos (`archiver`, règle 6) ne se réemploient pas.
+  if (g.geste === 'distribuer' && ids.some((s) => (g.archiver ?? []).includes(s))) arreter(2, `PR ${n} : une session du tour clos ne relit pas le tour neuf`);
   const forme = {
     // La mention du geste (`après arbitrage, non compté` ou `après décision finale, non compté` en règle 4) ; une décision
     // posée d'avant qui ne la rendrait pas : celle de l'arbitrage en règle 4.
