@@ -122,4 +122,3 @@ jobs:
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'
         run: pnpm --filter @{{SCOPE}}/{{PROJET}}-api test:db
       # socle-tests:test-db-apres
-

@@ -88,7 +88,8 @@ test("le gabarit des index générés ne nomme aucun chemin sous apps/ : l'entr�
   assert.doesNotMatch(gabarit, /apps\//, "le gabarit ne nomme aucune brique qu'un projet peut ne pas avoir");
   const entree = '{ "chemin": "apps/api/openapi.json", "commande": "pnpm --filter @<scope>/<projet>-api openapi:emit", "verification": "pnpm --filter @<scope>/<projet>-api openapi:check" }';
   const chaine = lire(`${CHAINE}/SKILL.md`);
-  const etapeChaine = chaine.slice(chaine.indexOf('3. **Les index générés**'), chaine.indexOf('\n4. **'));
+  const debutChaine = chaine.indexOf('3. **Les index générés**');
+  const etapeChaine = chaine.slice(debutChaine, chaine.indexOf('\n4. **', debutChaine));
   assert.ok(etapeChaine.includes(entree), "socle-chaine-de-production, étape 3 : l'entrée OpenAPI entière");
   const nest = lire('skills/backend/socle-nest-hexagonal/SKILL.md');
   const etapeNest = nest.slice(nest.indexOf('## Étape 3'), nest.indexOf('## Étape 4'));

@@ -28,7 +28,7 @@ Le skill ne peut pas le faire : l'API GitHub refuse ces réglages depuis une ses
   4. **Activer les workflows** s'ils ont été désactivés : Actions → « CI » → **Enable workflow**, de même pour « PR titre ».
   5. **Un premier run vert** sur une PR, brouillon compris : sous Actions, un brouillon est vérifié, et sa sortie du brouillon relance un run sur le même sommet.
   6. **GitHub, les checks exigés**, recopiés depuis cette PR. Sur **`develop`** et sur **`main`** : `qualite`, `test-db` — **jamais** `pr-titre`, non exigé : le capitaine reste le juge. **Aucun ruleset de checks sur `sujet/*`**, pour la même raison que sous CircleCI. Si le dépôt passait de CircleCI à GitHub Actions, retirer en même temps les checks `ci/circleci: …` : un check exigé qu'aucune CI ne publie bloque toute PR, même à la main.
-  7. **La mutation du dimanche** est dans `.github/workflows/mutation.yml` (posé par `socle-tests` si le projet a `apps/api/`) : rien à créer ; l'activer comme « CI » s'il a été désactivé.
+  7. **La mutation du dimanche** est le workflow « Mutation » d'Actions, que `socle-tests` pose si le projet a `apps/api/` : rien à créer ; l'activer comme « CI » s'il a été désactivé.
   8. **Un dépôt d'avant la 9.7.0 qui porte aussi CircleCI** : CircleCI → Project Settings → Overview → **Stop Building**, puis retirer `.circleci/` du dépôt (étape 6 du socle de la chaîne). Supprimer le contexte `<dépôt>-github-lecture` et révoquer son jeton.
 
   Sous Actions, la règle « sortir du brouillon, puis pousser » est sans effet : la sortie du brouillon lance un run. Un run rouge d'Actions peut être relancé par le capitaine (`boucle.sh`).
