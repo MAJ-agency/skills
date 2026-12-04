@@ -7,7 +7,7 @@
 #     exigés sur develop et sur main. Aucun `name:` ne les renomme. Le titre de PR a son workflow, pr-titre.yml.
 #   - Un job sauté par un `if:` de job compte comme réussi : aucun job n'a de `if:`. Chaque job joue
 #     scripts/ci/perimetre.mjs en première étape, qui écrit /tmp/espace/ci/perimetre.json et ses sorties (`pret`,
-#     `code`, `doc`, `titre`) ; les étapes suivantes s'arrêtent par des `if:` d'étape quand il n'y a rien à vérifier.
+#     `code`, `doc`, `titre`, et `api` pour test-db, d'après scripts/ci/jobs.json) ; les étapes suivantes s'arrêtent par des `if:` d'étape quand il n'y a rien à vérifier.
 #     Le périmètre est rouge quand rien ne serait vérifié (événement illisible, base inconnue du clone).
 #   - Les brouillons sont vérifiés : la sortie du brouillon (`ready_for_review`) relance un run sur le même sommet.
 #   - Le clone est la tête de la PR, jamais la fusion d'essai (`ref: head.sha`), avec tout l'historique
@@ -130,15 +130,15 @@ jobs:
         id: perimetre
         run: node scripts/ci/perimetre.mjs
       - name: pnpm 12 (npm global, puis le packageManager)
-        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.code == 'true'
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'
         run: |
           npm install --global pnpm@12
           pnpm --version
       - name: pnpm install
-        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.code == 'true'
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'
         run: pnpm install --frozen-lockfile
       - name: Suites Postgres de l'API (test:db)
-        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.code == 'true'
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'
         env:
           DATABASE_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
           DATABASE_MIGRATOR_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test

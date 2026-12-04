@@ -1573,7 +1573,7 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
   assert.deepEqual(sousCle(titre, "permissions"), ["contents: read", "pull-requests: read"]);
   assert.match(ci, /pull_request:\n {4}branches: \["develop", "main", "sujet\/\*\*"\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \["develop", "main"\]\n/);
   assert.match(titre, /pull_request:\n {4}branches: \["develop", "sujet\/\*\*"\]\n {4}types: \[opened, edited, reopened, ready_for_review, synchronize\]\n/);
-  assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.code == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "test-db arrêté sur la documentation seule");
+  assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.api == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "test-db sur le drapeau api (scripts/ci/jobs.json)");
   assert.match(ci, /image: postgres:16@sha256:[0-9a-f]{64}\n/, "Postgres épinglé par empreinte, comme sous CircleCI");
   assert.match(titre, /PR_TITRE: \$\{\{ github\.event\.pull_request\.title \}\}/, "le titre par env:");
 });

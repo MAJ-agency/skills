@@ -2,6 +2,21 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.7.0 — 2026-12-04
+
+Mineure : `test-db` ne tourne sur une sous-PR de sujet que si elle touche l'API ou un paquet, d'après un fichier de jobs lourds propre au projet (lot D du plan « chaîne et Aikido », points 1 à 4).
+
+### Ce qui change
+
+- **`scripts/ci/jobs.json`**, nouveau fichier posé avec `perimetre.mjs` : chaque clé de `drapeaux` nomme un job lourd et ses chemins (`api` : `apps/api/`, `packages/`), et `sansJobLourd` ce qu'aucun job lourd ne vérifie (`apps/web/`, `apps/mobile/`). Le périmètre écrit un drapeau par clé dans `perimetre.json`, et sous Actions dans les sorties de l'étape. Un drapeau est vrai si le diff touche un de ses chemins. Il est vrai partout sur une PR vers develop ou main, sur un push, sur un diff vide, sans fichier lisible, ou dès qu'un fichier n'est ni de la documentation, ni sous un drapeau, ni sous `sansJobLourd`. Sans fichier, `api` suit `code`, comme avant.
+- **`test-db`** passe de `pret code` à `pret api` sous CircleCI, et de `outputs.code` à `outputs.api` sous Actions : une sous-PR de sujet web ou mobile ne paie plus Postgres ni les suites de l'API. La livraison du sujet les rejoue sur tout le sujet. Sous `socle-tests`, la couverture du diff tourne dans `test-db` : sur une sous-PR qui le saute, seul le hook pre-push la joue, et la PR de livraison la rejoue.
+- **Le gate `check:perimetre`** (`node scripts/ci/perimetre.mjs --verifier`) refuse un `jobs.json` mal formé et un dossier de `apps/` ou `packages/` qu'aucun chemin ne classe. Il est posé dans `pnpm check` après `check:actions`.
+- **La fiche `.claude/rules/perimetre-ci.md`** dit à un agent comment tenir le fichier : dans le doute, sous `api`.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer `scripts/ci/perimetre.mjs` et son banc, poser `scripts/ci/jobs.json` et le classer selon ses apps et paquets, poser la fiche, ajouter le script et l'étape `check:perimetre`, puis passer `test-db` sur le drapeau `api` dans `.circleci/config.yml` et `.github/workflows/ci.yml`. Ce sont des chemins sensibles : sur la branche d'un ticket dont la ligne `Sensibles:` les couvre. Un projet dont le `perimetre.mjs` est propre (fedora) porte l'idée dans son script, sans le remplacer.
+
 ## 9.6.0 — 2026-12-04
 
 Mineure : décision de plafond finale, relecture simple des PR de pure documentation, plusieurs tickets dans une PR, constats de pure rédaction renvoyés à une passe qualité, une session de relecture neuve à chaque tour, moment de `/security-review` au choix (décisions du produit du 2026-12-04, déléguées à l'architecte).

@@ -1,0 +1,7 @@
+{
+  "_": "Jobs lourds de la CI, lu par scripts/ci/perimetre.mjs ; fiche .claude/rules/perimetre-ci.md. Chaque clé de `drapeaux` est un drapeau du périmètre (`api` arrête ou lance `test-db`) : vrai si le diff d'une sous-PR de sujet touche un de ses chemins. `sansJobLourd` : ce qui ne demande aucun job lourd. Un fichier hors documentation, hors drapeaux et hors `sansJobLourd` lance tout ; une PR vers develop ou main et un push lancent tout. Le gate `check:perimetre` refuse un dossier de apps/ ou packages/ classé nulle part.",
+  "drapeaux": {
+    "api": ["apps/api/", "packages/"]
+  },
+  "sansJobLourd": ["apps/web/", "apps/mobile/"]
+}

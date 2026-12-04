@@ -207,11 +207,12 @@ jobs:
             pnpm exec node scripts/chaine/commits-a-relire.mjs --de "$DE" --a "$A" ${HORS:+--hors "$HORS"}
 
   # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
+  # Joué si la PR touche l'API ou un paquet (drapeau `api`, scripts/ci/jobs.json), et toujours vers develop ou main.
   test-db:
     executor: pile-test
     steps:
       - sauter-si:
-          drapeaux: pret code
+          drapeaux: pret api
       - checkout
       - installer
       # Pas de contrôle de santé sur les services CircleCI : Postgres n'ouvre son port TCP qu'une fois son
