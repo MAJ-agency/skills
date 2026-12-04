@@ -4,7 +4,7 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 ## 9.7.0 — 2026-12-04
 
-Mineure : `test-db` ne tourne sur une sous-PR de sujet que si elle touche l'API ou un paquet, d'après un fichier de jobs lourds propre au projet (lot D du plan « chaîne et Aikido », points 1 à 4).
+Mineure : `test-db` ne tourne sur une sous-PR de sujet que si elle touche l'API ou un paquet, d'après un fichier de jobs lourds propre au projet ; le job `commits` devient une étape de `qualite` (lot D du plan « chaîne et Aikido », points 1 à 4 et 6).
 
 ### Ce qui change
 
@@ -12,10 +12,11 @@ Mineure : `test-db` ne tourne sur une sous-PR de sujet que si elle touche l'API 
 - **`test-db`** passe de `pret code` à `pret api` sous CircleCI, et de `outputs.code` à `outputs.api` sous Actions : une sous-PR de sujet web ou mobile ne paie plus Postgres ni les suites de l'API. La livraison du sujet les rejoue sur tout le sujet. Sous `socle-tests`, la couverture du diff tourne dans `test-db` : sur une sous-PR qui le saute, seul le hook pre-push la joue, et la PR de livraison la rejoue.
 - **Le gate `check:perimetre`** (`node scripts/ci/perimetre.mjs --verifier`) refuse un `jobs.json` mal formé et un dossier de `apps/` ou `packages/` qu'aucun chemin ne classe. Il est posé dans `pnpm check` après `check:actions`.
 - **La fiche `.claude/rules/perimetre-ci.md`** dit à un agent comment tenir le fichier : dans le doute, sous `api`.
+- **Plus de job `commits`.** Les messages de commit se jugent en première étape de `qualite`, sous les deux CI : un démarrage, un clone et un `pnpm install` de moins par pipeline, pour quelques secondes de commitlint. Un message refusé rend `qualite` rouge, et l'étape en échec le nomme.
 
 ### Ce qu'un projet fait pour en profiter
 
-Reposer `scripts/ci/perimetre.mjs` et son banc, poser `scripts/ci/jobs.json` et le classer selon ses apps et paquets, poser la fiche, ajouter le script et l'étape `check:perimetre`, puis passer `test-db` sur le drapeau `api` dans `.circleci/config.yml` et `.github/workflows/ci.yml`. Ce sont des chemins sensibles : sur la branche d'un ticket dont la ligne `Sensibles:` les couvre. Un projet dont le `perimetre.mjs` est propre (fedora) porte l'idée dans son script, sans le remplacer.
+**D'abord, côté admin :** retirer `commits` (`ci/circleci: commits` sous CircleCI) des checks exigés sur `develop` et sur `main`, **dans la même heure** que la fusion de la nouvelle config : un check exigé qu'aucune CI ne publie bloque toute PR. Puis reposer `.circleci/config.yml` et `.github/workflows/ci.yml` (sans job `commits`), `scripts/ci/perimetre.mjs` et son banc, poser `scripts/ci/jobs.json` et le classer selon ses apps et paquets, poser la fiche, ajouter le script et l'étape `check:perimetre`, puis passer `test-db` sur le drapeau `api` dans `.circleci/config.yml` et `.github/workflows/ci.yml`. Ce sont des chemins sensibles : sur la branche d'un ticket dont la ligne `Sensibles:` les couvre. Un projet dont le `perimetre.mjs` est propre (fedora) porte l'idée dans son script, sans le remplacer.
 
 ## 9.6.0 — 2026-12-04
 

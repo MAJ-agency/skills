@@ -24,7 +24,7 @@ const { depotJouet, script } = await import(
 const GITHUB = script("fusionner", "github.sh");
 const fonction = (d, corps) =>
   spawnSync("bash", ["-c", `source ${GITHUB}; ${corps}`], { cwd: d.travail, env: d.env, encoding: "utf8" });
-const REGLAGE = /^RÉGLAGE DU DÉPÔT : la branche develop \(ruleset 42\) porte une règle « Require status checks to pass » \(required_status_checks\) qui n'exige aucun check ; toute PR vers develop s'y lirait « prête \(sans CI\) » et n'entrerait jamais\. À un admin : y ajouter les checks exigés de la CI active, sous CircleCI ci\/circleci: perimetre, ci\/circleci: qualite, ci\/circleci: commits, ci\/circleci: test-db, sous GitHub Actions qualite, commits, test-db ; jamais pr-titre \(docs\/agents\/chaine-admin\.md, case « CI », les checks exigés de sa variante\) ; puis relancer le capitaine\.$/m;
+const REGLAGE = /^RÉGLAGE DU DÉPÔT : la branche develop \(ruleset 42\) porte une règle « Require status checks to pass » \(required_status_checks\) qui n'exige aucun check ; toute PR vers develop s'y lirait « prête \(sans CI\) » et n'entrerait jamais\. À un admin : y ajouter les checks exigés de la CI active, sous CircleCI ci\/circleci: perimetre, ci\/circleci: qualite, ci\/circleci: test-db, sous GitHub Actions qualite, test-db ; jamais pr-titre \(docs\/agents\/chaine-admin\.md, case « CI », les checks exigés de sa variante\) ; puis relancer le capitaine\.$/m;
 const pr = (number, head) => ({ number, title: `docs(demo): ${head.slice(5)}`, head, base: "develop", labels: ["à-fusionner"] });
 
 test("checks_exiges : une règle de checks exigés vide sur develop sort en 6, RÉGLAGE DU DÉPÔT nommant la branche, la règle et le geste, rien sur la sortie standard ; sans règle, [] ; une règle qui exige, sa liste", () => {

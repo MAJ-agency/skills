@@ -3,7 +3,7 @@
 # le dépôt (docs/agents/chaine-admin.md, case « CI »).
 #
 # CE QU'IL FAUT SAVOIR D'ACTIONS
-#   - Les jobs portent les noms des jobs de CircleCI, sans le préfixe `ci/circleci: ` : `qualite`, `commits`, `test-db`,
+#   - Les jobs portent les noms des jobs de CircleCI, sans le préfixe `ci/circleci: ` : `qualite` (messages de commit compris), `test-db`,
 #     exigés sur develop et sur main. Aucun `name:` ne les renomme. Le titre de PR a son workflow, pr-titre.yml.
 #   - Un job sauté par un `if:` de job compte comme réussi : aucun job n'a de `if:`. Chaque job joue
 #     scripts/ci/perimetre.mjs en première étape, qui écrit /tmp/espace/ci/perimetre.json et ses sorties (`pret`,
@@ -33,7 +33,7 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  # Miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes qui lisent la
+  # Les messages de commit (jumeau du hook commit-msg), puis le miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes qui lisent la
   # documentation (CHECK_DOC_SEULE=1). Puis, sur une PR vers develop, l'ordre des migrations.
   qualite:
     runs-on: ubuntu-24.04
@@ -57,6 +57,15 @@ jobs:
       - name: pnpm install
         if: steps.perimetre.outputs.pret == 'true'
         run: pnpm install --frozen-lockfile
+      # Jumeau CI du hook commit-msg, en tête : PR → les commits hors develop ; push → ceux du premier parent. `pnpm exec` :
+      # commitlint cherche `@commitlint/config-conventional` dans le node_modules du dépôt.
+      - name: Messages de commit (commitlint)
+        if: steps.perimetre.outputs.pret == 'true'
+        run: |
+          f=/tmp/espace/ci/perimetre.json
+          DE=$(jq -r .de "$f"); A=$(jq -r .a "$f"); HORS=$(jq -r .hors "$f")
+          [ -n "$DE" ] || { echo "Premier commit de la branche : rien à relire"; exit 0; }
+          pnpm exec node scripts/chaine/commits-a-relire.mjs --de "$DE" --a "$A" ${HORS:+--hors "$HORS"}
       - name: pnpm check
         if: steps.perimetre.outputs.pret == 'true'
         run: |
@@ -72,38 +81,6 @@ jobs:
           [ "$(jq -r .evenement "$f")" = pr ] && [ "$(jq -r .base "$f")" = develop ] ||
             { echo "Hors PR vers develop : contrôle sauté"; exit 0; }
           pnpm check:migrations-ordre
-
-  # Jumeau CI du hook commit-msg : PR → les commits hors develop ; push → ceux du premier parent. Avec `pnpm install`
-  # puis `pnpm exec` : commitlint cherche `@commitlint/config-conventional` dans le node_modules du dépôt.
-  commits:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: .nvmrc
-      - name: Périmètre des changements
-        id: perimetre
-        run: node scripts/ci/perimetre.mjs
-      - name: pnpm 12 (npm global, puis le packageManager)
-        if: steps.perimetre.outputs.pret == 'true'
-        run: |
-          npm install --global pnpm@12
-          pnpm --version
-      - name: pnpm install
-        if: steps.perimetre.outputs.pret == 'true'
-        run: pnpm install --frozen-lockfile
-      - name: commitlint
-        if: steps.perimetre.outputs.pret == 'true'
-        run: |
-          f=/tmp/espace/ci/perimetre.json
-          DE=$(jq -r .de "$f"); A=$(jq -r .a "$f"); HORS=$(jq -r .hors "$f")
-          [ -n "$DE" ] || { echo "Premier commit de la branche : rien à relire"; exit 0; }
-          pnpm exec node scripts/chaine/commits-a-relire.mjs --de "$DE" --a "$A" ${HORS:+--hors "$HORS"}
 
   # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
   test-db:

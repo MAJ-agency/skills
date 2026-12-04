@@ -25,7 +25,7 @@
 #   - Le cache est commun à toutes les branches et immuable : une clé déjà prise n'est jamais réécrite.
 #   - Les conteneurs de service n'ont pas de contrôle de santé : on attend que le port réponde.
 #   - `checkout` fait un clone superficiel : `method: full` là où l'historique et la base de fusion
-#     servent ; `commits` complète l'historique s'il le faut.
+#     servent (`qualite`, qui juge aussi les messages de commit).
 #
 # DURCISSEMENT (`pnpm check:circleci` : gate circleci-durcie, puis `circleci config validate`)
 #   - Toute image est épinglée par son empreinte (`@sha256:…`), version en clair avant.
@@ -146,7 +146,7 @@ jobs:
           paths:
             - ci
 
-  # Miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes
+  # Les messages de commit, puis le miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes
   # qui lisent la documentation (CHECK_DOC_SEULE=1). Puis, sur une PR vers develop, l'ordre des migrations.
   qualite:
     executor:
@@ -169,6 +169,16 @@ jobs:
             tar xzf /tmp/circleci.tgz -C "$HOME/bin" circleci
             echo 'export PATH="$HOME/bin:$PATH"' >> "$BASH_ENV"
       - branches-de-base
+      # Jumeau CI du hook commit-msg, en tête : il ne coûte que quelques secondes. PR → les commits hors develop ;
+      # push → ceux du premier parent. `pnpm exec` : commitlint cherche `@commitlint/config-conventional` dans le
+      # node_modules du dépôt (un `pnpm dlx` y échoue). Le clone est complet (`method: full`).
+      - run:
+          name: Messages de commit (commitlint)
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            DE=$(jq -r .de "$f"); A=$(jq -r .a "$f"); HORS=$(jq -r .hors "$f")
+            [ -n "$DE" ] || { echo "Premier commit de la branche : rien à relire"; exit 0; }
+            pnpm exec node scripts/chaine/commits-a-relire.mjs --de "$DE" --a "$A" ${HORS:+--hors "$HORS"}
       - run:
           name: pnpm check
           command: |
@@ -184,27 +194,6 @@ jobs:
             [ "$(jq -r .evenement "$f")" = pr ] && [ "$(jq -r .base "$f")" = develop ] ||
               { echo "Hors PR vers develop : contrôle sauté"; exit 0; }
             pnpm check:migrations-ordre
-
-  # Jumeau CI du hook commit-msg : PR → les commits hors develop ; push → ceux du premier parent. Avec
-  # `pnpm install` puis `pnpm exec` : commitlint cherche `@commitlint/config-conventional` dans le
-  # node_modules du dépôt (un `pnpm dlx` y échoue). `commits-a-relire.mjs` refuse un clone superficiel :
-  # l'historique est complété avant.
-  commits:
-    executor: node
-    steps:
-      - sauter-si:
-          drapeaux: pret
-      - checkout
-      - installer
-      - run:
-          name: commitlint
-          command: |
-            f=/tmp/espace/ci/perimetre.json
-            DE=$(jq -r .de "$f"); A=$(jq -r .a "$f"); HORS=$(jq -r .hors "$f"); BASE=$(jq -r .base "$f")
-            [ -n "$DE" ] || { echo "Premier commit de la branche : rien à relire"; exit 0; }
-            [ "$(git rev-parse --is-shallow-repository)" = false ] || git fetch --quiet --unshallow origin
-            git fetch --quiet --force origin "+refs/heads/develop:refs/remotes/origin/develop" "+refs/heads/$BASE:refs/remotes/origin/$BASE"
-            pnpm exec node scripts/chaine/commits-a-relire.mjs --de "$DE" --a "$A" ${HORS:+--hors "$HORS"}
 
   # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
   # Joué si la PR touche l'API ou un paquet (drapeau `api`, scripts/ci/jobs.json), et toujours vers develop ou main.
@@ -264,8 +253,6 @@ workflows:
           context: [{{PROJET}}-github-lecture]
       - qualite:
           requires: [perimetre]
-      - commits:
-          requires: [perimetre]
       - test-db:
           requires: [perimetre]
       - pr-titre:
@@ -280,8 +267,6 @@ workflows:
     jobs:
       - perimetre
       - qualite:
-          requires: [perimetre]
-      - commits:
           requires: [perimetre]
       - test-db:
           requires: [perimetre]
