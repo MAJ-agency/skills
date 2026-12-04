@@ -98,6 +98,12 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-04 23 h 52 UTC — Contrôle de vie.
+  - Le capitaine `skills` tourne. Aucune PR n'a l'ordre de fusion.
+  - Lot A : la spec et trois tickets sont écrits, puis repris après trois relectures par un agent neuf. Un quatrième tour est en cours.
+  - Hors programme, le troisième projet : la PR qui retire la config CircleCI est ouverte (P-4) et sa relecture est demandée.
+  - `anchorpost#469` (SOC-1.28 wontfix) est fusionnée.
+  - Le correctif `skills#229` de l'architecte du troisième projet (relecture en sortie 12 depuis la 9.6.0) est relu et juste. Le mode « Auto » a refusé que je pose son ordre de fusion : il attend le produit.
 - 2026-12-04 23 h UTC — Mode architecte ouvert par le produit (P-6). Carte écrite. Capitaine de `skills` lancé. Spec et ticket du lot A confiés à un sous-agent.
 - 2026-12-04 — PR #230 (9.7.0, lot D et CI choisie à la pose) et PR #231 (9.7.1, CI du dépôt en jobs parallèles, environ 18 min ramenées à 9 min) fusionnées.
 - 2026-12-04 — Mesure CircleCI faite en lecture seule (action 16). Le rapport reste hors du dépôt.
