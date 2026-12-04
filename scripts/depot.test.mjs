@@ -1489,7 +1489,7 @@ test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr 
   assert.deepEqual(ecarts(w), [], "gate circleci-durcie");
   assert.doesNotMatch(w, /^orbs:/m);
   assert.doesNotMatch(w, /zizmor|\.github\/workflows/, "zizmor n'est plus posé (A-13)");
-  assert.doesNotMatch(w, /mutation/, "le job mutation relève du ticket 2");
+  assert.doesNotMatch(w, /^ {2}mutation:|- mutation/m, "le job et le workflow mutation viennent de socle-tests, à ses marqueurs");
   assert.doesNotMatch(w, /anchorpost/i, "aucun nom de projet");
   assert.deepEqual(nomsDeProjets(w), [], "aucun nom de projet");
   const workflows = w.slice(w.indexOf("\nworkflows:"));

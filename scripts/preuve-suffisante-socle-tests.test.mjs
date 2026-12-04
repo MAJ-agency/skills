@@ -52,7 +52,7 @@ test("le relais preuves dit qu'il sort en 2 quand la CLI est un paquet de l'espa
     // Constat 1 du tour 3 : contre le sujet, ni le gate ni la CI ne voient ce qu'elle défait de develop ; la livraison le juge.
     "Au pre-push et en fin de tour, une branche de mise à jour d'un sujet se compare à la plus proche de ses deux bases, jamais à la fusion recalculée de `coverage-diff`, et chacune a son angle mort : le sujet quand il a plus de commits que develop n'en apporte, la base de la CI, qui ne voit pas plus que le gate ce que la mise à jour défait de develop (une règle, un cas, une criticité remis comme sur le sujet) : la livraison du sujet, comparée à develop, le juge ; sinon develop, qui ne voit pas ce que la mise à jour défait du sujet (une règle, un cas, une criticité remis comme sur develop) : la CI, qui compare à la cible de la PR, le juge.",
     // Ticket 2 de « socles CI CircleCI » : le rapport de preuves s'insère dans le job `qualite` de la config CircleCI.
-    "au marqueur `# socle-tests:qualite-apres` (dans `qualite`, après `pnpm check`, avant l'ordre des migrations) : le rapport de preuves, `node scripts/verify/preuves.mjs --base \"origin/$BASE\"`, la base lue de même, sur une PR seule",
+    "au marqueur `# socle-tests:qualite-apres` (dans `qualite`, après `pnpm check`, avant l'ordre des migrations) : le rapport de preuves, `node scripts/verify/preuves.mjs --base \"origin/$BASE\"`, sur une PR seule",
     "dans un dépôt où la CLI est un paquet de l'espace de travail et non une dépendance installée (le dépôt de la CLI elle-même), ce fichier n'existe pas et le relais sort en 2, au pre-push comme en fin de tour ; ce dépôt l'adapte à la pose, comme son relais `anchorpost.mjs`.",
   ]);
   // Constat 2 du tour 3 : le catalogue du skill dit les deux bases comme SKILL.md, et les quatre imports comme la note.
@@ -91,13 +91,13 @@ const commandes = (texte) => {
   return out;
 };
 
-test("le job mutation (CircleCI) : regles à chaque push de develop, noyau à la demande par le paramètre cible, synthèse dans le journal, mesure en artefact, sans mesure précédente", () => {
+test("le job mutation (CircleCI) : les règles chaque dimanche, le noyau à la demande, par le paramètre planifie, synthèse dans le journal, mesure en artefact, sans mesure précédente", () => {
   const MUTATION = `${CIRCLECI_TESTS}/mutation.yml`;
   const texte = readFileSync(join(RACINE, MUTATION), "utf8");
   exiger(MUTATION, [
     "mutation: executor: name: node taille: large",
-    "- when: condition: equal: [noyau, << pipeline.parameters.cible >>] steps: - run: name: Mutation du noyau no_output_timeout: 60m command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation",
-    "- when: condition: equal: [regles, << pipeline.parameters.cible >>] steps: - run: name: Mutation des règles qui ont des preuves no_output_timeout: 60m command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation:regles",
+    "- when: condition: equal: [mutation-noyau, << pipeline.parameters.planifie >>] steps: - run: name: Mutation du noyau no_output_timeout: 60m command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation",
+    "- when: condition: equal: [mutation, << pipeline.parameters.planifie >>] steps: - run: name: Mutation des règles qui ont des preuves no_output_timeout: 60m command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api mutation:regles",
     // A-33 : un fichier absent, la synthèse écrit « Pas de mesure précédente lisible : aucune baisse ne se juge. »
     "name: Synthèse par règle when: always working_directory: apps/api command: node ../../scripts/verify/mutation-regles-synthese.mjs --mesure reports/mutation/mesure-regles.json --precedente /tmp/aucune-mesure-precedente.json",
     "- store_artifacts: path: apps/api/reports/mutation",
@@ -110,8 +110,11 @@ test("le job mutation (CircleCI) : regles à chaque push de develop, noyau à la
   assert.doesNotMatch(texte, COMMANDE_EN_FLUX, `${MUTATION} : une commande en flux`);
   assert.ok(texte.indexOf("name: Mutation des règles qui ont des preuves") < texte.indexOf("name: Synthèse par règle"), "la synthèse lit le rapport de la mutation");
   assert.ok(texte.indexOf("name: Synthèse par règle") < texte.indexOf("- store_artifacts:"), "la mesure se publie après que la synthèse l'a écrite");
-  exiger(`${CIRCLECI_TESTS}/parametres.yml`, ["parameters: cible: type: enum enum: [regles, noyau] default: regles"]);
-  exiger(`${CIRCLECI_TESTS}/workflow-push.yml`, ["- mutation: requires: [perimetre] filters: branches: only: develop"]);
+  // La mutation a son workflow, sur `planifie` seul (planification du dimanche ou pipeline à la main) : jamais à un push.
+  exiger(`${CIRCLECI_TESTS}/workflows.yml`, [
+    "mutation: when: or: - equal: [mutation, << pipeline.parameters.planifie >>] - equal: [mutation-noyau, << pipeline.parameters.planifie >>] jobs: - perimetre - mutation: requires: [perimetre]",
+  ]);
+  for (const f of ["parametres.yml", "workflow-push.yml"]) assert.ok(!existsSync(join(RACINE, CIRCLECI_TESTS, f)), `${f} : plus de paramètre cible ni de mutation à chaque push`);
   // La couverture et les preuves : sur une PR seule, la base lue dans le périmètre, jamais interpolée.
   exiger(`${CIRCLECI_TESTS}/test-db-apres.yml`, [
     "- branches-de-base - run: name: Couverture du diff (PR)",
@@ -120,7 +123,50 @@ test("le job mutation (CircleCI) : regles à chaque push de develop, noyau à la
   exiger(`${CIRCLECI_TESTS}/qualite-apres.yml`, [
     '[ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : rapport de preuves sauté"; exit 0; } BASE=$(jq -r .base "$f") node scripts/verify/preuves.mjs --base "origin/$BASE"',
   ]);
-  assert.ok(!existsSync(join(RACINE, "skills/monorepo/socle-tests/references/ci")), "le workflow Actions mutation.yml n'est plus posé");
+});
+
+// Sous GitHub Actions, les mêmes règles (ADR « CI sur CircleCI ou GitHub Actions », table d'équivalence) : la couverture du
+// diff dans test-db et le rapport de preuves dans qualite, sur une PR seule, la base lue dans le périmètre ; la mutation
+// chaque dimanche sur develop (les règles) et à la main (le noyau ou les règles), jamais sur une PR.
+const ACTIONS_TESTS = "skills/monorepo/socle-tests/references/actions";
+test("les morceaux GitHub Actions de socle-tests : mêmes règles que sous CircleCI, workflow de mutation durci", async () => {
+  const { ecarts } = await import(join(RACINE, "skills/chaine/socle-chaine-de-production/references/scripts/verify/actions-durcie.mjs"));
+  const lire = (f) => readFileSync(join(RACINE, ACTIONS_TESTS, f), "utf8");
+  const corps = (t) => t.replace(/^\s*#.*\n/gm, "");
+  const cc = (f) => corps(readFileSync(join(RACINE, CIRCLECI_TESTS, f), "utf8"));
+  // La commande de chaque règle, mot pour mot sous les deux CI.
+  for (const f of ["test-db-apres.yml", "qualite-apres.yml"]) {
+    const run = (t) => /\|\n([\s\S]*)$/.exec(corps(t))[1].replace(/^\s+/gm, "");
+    assert.equal(run(lire(f)), run(cc(f).replace(/^\s*- branches-de-base\n/m, "")), `${f} : la même commande que sous CircleCI`);
+  }
+  assert.match(lire("test-db-apres.yml"), /if: steps\.perimetre\.outputs\.pret == 'true' && steps\.perimetre\.outputs\.api == 'true'\n/, "couverture : les conditions de test-db");
+  assert.match(lire("qualite-apres.yml"), /if: steps\.perimetre\.outputs\.pret == 'true'\n/);
+  const m = lire("mutation.yml");
+  assert.deepEqual(ecarts(m), [], "mutation.yml : actions-durcie");
+  assert.match(m, /on:\n {2}schedule:\n {4}- cron: "43 3 \* \* 0"\n {2}workflow_dispatch:\n/, "chaque dimanche, et à la main");
+  assert.doesNotMatch(m, /pull_request|^\s+push:/m, "jamais sur une PR ni à un push");
+  assert.match(m, /CIBLE: \$\{\{ github\.event_name == 'schedule' && 'regles' \|\| inputs\.cible \}\}/, "planifié : les règles");
+  assert.match(m, /run: pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api mutation\n/);
+  assert.match(m, /run: pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api mutation:regles\n/);
+  assert.match(m, /--precedente \/tmp\/aucune-mesure-precedente\.json/, "comme sous CircleCI : aucune mesure précédente relue");
+  assert.match(m, /uses: actions\/upload-artifact@[0-9a-f]{40} # v\S+\n[\s\S]*path: apps\/api\/reports\/mutation\//, "les rapports en artefacts, comme store_artifacts");
+});
+
+test("le ci.yml du socle de la chaîne, où socle-tests insère ses étapes, passe actions-durcie ; la couverture après test:db, les preuves après pnpm check", async () => {
+  const { insererSocleTestsActions } = await import("./pose-du-socle.mjs");
+  const { ecarts } = await import(join(RACINE, "skills/chaine/socle-chaine-de-production/references/scripts/verify/actions-durcie.mjs"));
+  const gabarit = readFileSync(join(RACINE, "skills/chaine/socle-chaine-de-production/references/ci/ci.yml"), "utf8");
+  for (const lieu of ["test-db-apres", "qualite-apres"]) assert.match(gabarit, new RegExp(`^ *# socle-tests:${lieu}$`, "m"), `marqueur ${lieu}`);
+  const ci = insererSocleTestsActions(gabarit);
+  assert.deepEqual(ecarts(ci), []);
+  const testDb = ci.slice(ci.indexOf("\n  test-db:\n"));
+  assert.match(testDb, /^ {4}env:\n {6}DATABASE_URL: /m, "la base de test pour tout le job : la couverture compte les suites sur base");
+  assert.ok(testDb.indexOf("name: Suites Postgres de l'API (test:db)") < testDb.indexOf("name: Couverture du diff (PR)"));
+  const qualite = ci.slice(ci.indexOf("\n  qualite:\n"), ci.indexOf("\n  test-db:\n"));
+  assert.ok(qualite.indexOf("pnpm check\n") < qualite.indexOf("name: Rapport de preuves (PR)"));
+  assert.ok(qualite.indexOf("name: Rapport de preuves (PR)") < qualite.indexOf("name: Ordre des migrations"));
+  assert.throws(() => insererSocleTestsActions(gabarit.replace("# socle-tests:qualite-apres", "")), /marqueur « # socle-tests:qualite-apres » absent/);
+  assert.equal(insererSocleTestsActions(gabarit.replace(/\n/g, "\r\n")), ci.replace(/\n/g, "\r\n"));
 });
 
 test("la lecture des commandes : un bloc en CRLF, une commande sur sa ligne, la fin d'un bloc à la clé suivante", () => {
@@ -134,31 +180,32 @@ test("la lecture des commandes : un bloc en CRLF, une commande sur sa ligne, la 
     assert.doesNotMatch(voisin, COMMANDE_EN_FLUX, voisin);
 });
 
-test("la config du socle de la chaîne, où socle-tests insère ses étapes, passe circleci-durcie ; mutation au workflow push seul, sur develop ; sans apps/api, ni cible ni mutation", async () => {
+test("la config du socle de la chaîne, où socle-tests insère ses étapes, passe circleci-durcie ; mutation dans son workflow, sur planifie seul ; sans apps/api, ni job ni workflow mutation", async () => {
   const { insererSocleTests } = await import("./pose-du-socle.mjs");
   const { ecarts } = await import(join(RACINE, "skills/chaine/socle-chaine-de-production/references/scripts/verify/circleci-durcie.mjs"));
   const gabarit = readFileSync(join(RACINE, "skills/chaine/socle-chaine-de-production/references/circleci/config.yml"), "utf8");
-  for (const lieu of ["parametres", "jobs", "workflow-push", "test-db-apres", "qualite-apres"])
+  for (const lieu of ["jobs", "workflows", "test-db-apres", "qualite-apres"])
     assert.match(gabarit, new RegExp(`^ *# socle-tests:${lieu}$`, "m"), `marqueur ${lieu} du gabarit (A-34)`);
   const config = insererSocleTests(gabarit);
   assert.deepEqual(ecarts(config), [], "circleci-durcie sur la config insérée");
   const workflows = config.slice(config.indexOf("\nworkflows:"));
   const pr = workflows.slice(0, workflows.indexOf("\n  push:"));
-  const push = workflows.slice(workflows.indexOf("\n  push:"));
-  assert.doesNotMatch(pr, /- mutation/, "mutation n'est jamais un check exigé : absent du workflow pr");
-  assert.match(push, /^ {6}- mutation:\n {10}requires: \[perimetre\]\n {10}filters:\n {12}branches:\n {14}only: develop$/m);
-  assert.match(config, /^version: 2\.1\n(?:#.*\n)*parameters:\n {2}cible:\n {4}type: enum\n/m, "cible, paramètre de pipeline de premier niveau");
+  const push = workflows.slice(workflows.indexOf("\n  push:"), workflows.indexOf("\n  mutation:"));
+  assert.doesNotMatch(pr + push, /- mutation/, "mutation n'est jamais un check exigé ni joué à un push : absent des workflows pr et push");
+  for (const w of [pr, push]) assert.match(w, /when: >-\n {6}pipeline\.parameters\.planifie == "" and\n/, "un passage planifié ne rejoue pas la CI ordinaire");
+  assert.match(workflows, /^ {2}mutation:\n {4}when:\n {6}or:\n/m, "le workflow mutation, sur planifie");
+  assert.match(config, /^version: 2\.1\n(?:#.*\n|\n)*parameters:\n {2}planifie:\n {4}type: string\n {4}default: ""\n/m, "planifie, paramètre de pipeline du socle de la chaîne");
   assert.match(config, /^ {2}mutation:\n {4}executor:\n/m);
   const testDb = config.slice(config.indexOf("\n  test-db:\n"), config.indexOf("\n  pr-titre:"));
   assert.match(testDb, /- checkout:\n {10}method: full\n/, "la couverture du diff lit l'historique");
   assert.doesNotMatch(testDb, /- checkout\n/);
   assert.ok(testDb.indexOf("name: Suites Postgres de l'API (test:db)") < testDb.indexOf("name: Couverture du diff (PR)"), "la couverture après test:db");
-  const qualite = config.slice(config.indexOf("\n  qualite:\n"), config.indexOf("\n  commits:"));
+  const qualite = config.slice(config.indexOf("\n  qualite:\n"), config.indexOf("\n  test-db:\n"));
   assert.ok(qualite.indexOf("pnpm check\n") < qualite.indexOf("name: Rapport de preuves (PR)"), "les preuves après pnpm check");
   assert.ok(qualite.indexOf("name: Rapport de preuves (PR)") < qualite.indexOf("name: Ordre des migrations"), "avant l'ordre des migrations");
   const sansApi = insererSocleTests(gabarit, { api: false });
   assert.deepEqual(ecarts(sansApi), []);
-  assert.doesNotMatch(sansApi, /^parameters:|^ {2}mutation:|- mutation:/m, "sans apps/api : ni cible ni mutation");
+  assert.doesNotMatch(sansApi, /^ {2}mutation:|- mutation:/m, "sans apps/api : ni job ni workflow mutation");
   assert.match(sansApi, /name: Couverture du diff \(PR\)/);
   assert.throws(() => insererSocleTests(gabarit.replace("# socle-tests:jobs", "")), /marqueur « # socle-tests:jobs » absent/);
   // Une config de projet peut avoir été réécrite par un éditeur (CRLF, dernière fin de ligne retirée, espace ajoutée) :
@@ -169,8 +216,8 @@ test("la config du socle de la chaîne, où socle-tests insère ses étapes, pas
   assert.equal(crlf, config.replace(/\n/g, "\r\n"), "CRLF : même insertion, fins de ligne gardées");
   assert.doesNotMatch(crlf, /[^\r]\n/);
   const sansFin = gabarit.replace(/\n$/, "");
-  assert.ok(sansFin.endsWith("# socle-tests:workflow-push"), "le marqueur du workflow push est la dernière ligne du gabarit");
-  assert.match(insererSocleTests(sansFin), /only: develop\n {6}# socle-tests:workflow-push$/);
+  assert.ok(sansFin.endsWith("# socle-tests:workflows"), "le marqueur des workflows est la dernière ligne du gabarit");
+  assert.match(insererSocleTests(sansFin), /requires: \[perimetre\]\n {2}# socle-tests:workflows$/);
   const fragments = (f) => readFileSync(join(RACINE, "skills/monorepo/socle-tests/references/circleci", f), "utf8");
   const enCrlf = insererSocleTests(gabarit, { lireFragment: (f) => fragments(f).replace(/\n/g, "\r\n") });
   const sansFinDeLigne = insererSocleTests(gabarit, { lireFragment: (f) => fragments(f).replace(/\n+$/, "") });

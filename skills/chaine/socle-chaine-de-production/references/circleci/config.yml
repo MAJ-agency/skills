@@ -39,7 +39,14 @@
 # MARQUEURS `# socle-tests:<lieu>` : le skill socle-tests insère ses morceaux juste avant chacun (couverture du
 # diff, rapport de preuves, score de Stryker) ; ils restent en place. Ne pas les retirer.
 version: 2.1
-# socle-tests:parametres
+
+# Passage planifié : vide pour la CI ordinaire. Une planification CircleCI (Project Settings → Triggers) ou un pipeline
+# lancé à la main le pose (`mutation`, `mutation-noyau` : skill socle-tests) ; les workflows `pr` et `push` ne tournent
+# alors pas. Lu par des `when:`, jamais interpolé dans une commande.
+parameters:
+  planifie:
+    type: string
+    default: ""
 
 executors:
   node:
@@ -244,10 +251,11 @@ workflows:
   # l'application GitHub). La PR est lue par la branche.
   pr:
     when: >-
-      (pipeline.event.name == "pull_request" and
+      pipeline.parameters.planifie == "" and
+      ((pipeline.event.name == "pull_request" and
       (pipeline.event.github.pull_request.base.ref == "develop" or pipeline.event.github.pull_request.base.ref == "main"
       or pipeline.event.github.pull_request.base.ref starts-with "sujet/"))
-      or (pipeline.event.name != "pull_request" and pipeline.git.branch != "develop" and pipeline.git.branch != "main")
+      or (pipeline.event.name != "pull_request" and pipeline.git.branch != "develop" and pipeline.git.branch != "main"))
     jobs:
       - perimetre:
           context: [{{PROJET}}-github-lecture]
@@ -263,6 +271,7 @@ workflows:
   # pas lu. Mêmes noms de jobs que `pr` : `main` exige ceux-ci, sans `perimetre`.
   push:
     when: >-
+      pipeline.parameters.planifie == "" and
       pipeline.event.name != "pull_request" and (pipeline.git.branch == "develop" or pipeline.git.branch == "main")
     jobs:
       - perimetre
@@ -270,4 +279,5 @@ workflows:
           requires: [perimetre]
       - test-db:
           requires: [perimetre]
-      # socle-tests:workflow-push
+
+  # socle-tests:workflows

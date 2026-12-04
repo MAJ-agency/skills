@@ -26,7 +26,7 @@ Créée sur le distant depuis `origin/main`, une fois, puis rapatriée : la couv
 
 ## La CI — `circleci/config.yml`, `ci/ci.yml`, `ci/pr-titre.yml`, `scripts/ci/perimetre.mjs`, `scripts/verify/circleci-*.mjs`, `scripts/verify/actions-durcie.mjs`
 
-Deux CI posées, une seule active, choisie par l'admin sur les plateformes ; le dépôt ne change pas pour passer de l'une à l'autre (ADR « CI sur CircleCI ou GitHub Actions », `chaine-admin.md`, case « CI »).
+Une seule CI, choisie à la pose (question 4 de l'étape 1) : CircleCI ou GitHub Actions, aux **mêmes règles de qualité** (table du point 10 de l'ADR « CI sur CircleCI ou GitHub Actions ») ; seule la technique diffère. La CI du projet est celle dont le fichier est posé ; en changer, c'est reposer l'étape 6 avec l'autre réponse, puis la case « CI » de `chaine-admin.md`. Vécu : du 2026-12-02 au 2026-12-04, le socle posait les deux CI, une seule active ; elles ont dérivé sans que rien ne le voie, `socle-tests` n'insérant ses morceaux que sous CircleCI.
 
 Sous CircleCI : `.circleci/config.yml` sans orbe, images épinglées par empreinte, quatre jobs, chacun un statut `ci/circleci: <job>`. Le workflow `pr` (toute branche hors develop et main) porte `perimetre`, `qualite`, `test-db` et `pr-titre` ; le workflow `push` (develop et main) les trois premiers, de mêmes noms, pour que `main` exige les siens. Un job absent du pipeline ne publie aucun statut : chacun y est, lit le périmètre (commande `sauter-si`) et s'arrête vert s'il n'a rien à vérifier.
 

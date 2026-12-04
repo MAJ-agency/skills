@@ -1,0 +1,10 @@
+      # La couverture du diff (socle-tests, gate `coverage-diff`), sur une PR seule, contre sa base lue dans le
+      # périmètre, suites sur base comprises (DATABASE_URL du job). Le clone a tout l'historique (`fetch-depth: 0`) et
+      # les branches de base. Même règle que le fragment CircleCI : mêmes conditions, même commande.
+      - name: Couverture du diff (PR)
+        if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'
+        run: |
+          f=/tmp/espace/ci/perimetre.json
+          [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : couverture du diff sautée"; exit 0; }
+          BASE=$(jq -r .base "$f")
+          pnpm check:coverage --base "origin/$BASE"

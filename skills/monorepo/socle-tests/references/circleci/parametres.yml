@@ -1,8 +1,0 @@
-# Paramètre du job `mutation` (socle-tests, ADR « score de mutation ») : `regles` à chaque push de develop (défaut) ;
-# `noyau` sur un pipeline lancé à la main (Trigger Pipeline sur develop, paramètre `cible`). Lu par des `when:`, jamais
-# interpolé dans une commande (règle 3 de circleci-durcie).
-parameters:
-  cible:
-    type: enum
-    enum: [regles, noyau]
-    default: regles

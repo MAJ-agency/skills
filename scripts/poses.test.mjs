@@ -29,8 +29,8 @@ const POSES = [
 // Fichiers posés un à un, et non par dossier : de `references/scripts/github/`, le socle de la chaîne ne pose que
 // le check `PR titre`, avec son banc (étape 4 ter) ; `develop.sh` part seul, sans son banc (étape 9). Le check lit ses
 // entrées sous CircleCI par `scripts/ci/perimetre.mjs` (étape 6), et son banc lit le job `pr-titre` de la config posée,
-// où `socle-tests` a inséré ses étapes (`insererSocleTests`), comme dans un projet réel. Les workflows Actions sont
-// posés avec elle (étape 6, A-40).
+// où `socle-tests` a inséré ses étapes (`insererSocleTests`), comme dans un projet réel. La pose ne porte qu'une CI :
+// ce projet est sous CircleCI ; les bancs posés sous GitHub Actions se jouent dans `references-posees.test.mjs`.
 const SOCLE_GITHUB = "skills/chaine/socle-chaine-de-production/references/scripts/github";
 const SOCLE_CI = "skills/chaine/socle-chaine-de-production/references/scripts/ci";
 const FICHIERS_POSES = [
@@ -38,9 +38,6 @@ const FICHIERS_POSES = [
   [`${SOCLE_GITHUB}/pr-titre.test.mjs`, "scripts/github/pr-titre.test.mjs"],
   [`${SOCLE_CI}/perimetre.mjs`, "scripts/ci/perimetre.mjs"],
   ["skills/chaine/socle-chaine-de-production/references/circleci/config.yml", ".circleci/config.yml"],
-  // Les workflows Actions, posés avec la config CircleCI (étape 6, A-40).
-  ["skills/chaine/socle-chaine-de-production/references/ci/ci.yml", ".github/workflows/ci.yml"],
-  ["skills/chaine/socle-chaine-de-production/references/ci/pr-titre.yml", ".github/workflows/pr-titre.yml"],
 ];
 // Fichiers de la racine du projet que les bancs posés lisent (socle-monorepo, TABLE-RACINE.md).
 const RACINE_PROJET = [
@@ -81,7 +78,7 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     for (const [dossier, vers] of POSES)
       for (const nom of readdirSync(join(RACINE, dossier))) poser(`${dossier}/${nom}`, `${vers}/${nom}`);
     for (const [source, destination] of [...FICHIERS_POSES, ...RACINE_PROJET]) poser(source, destination);
-    // La config posée porte ce que `socle-tests` y insère ; ce projet n'a pas `apps/api/` : ni `cible` ni `mutation`.
+    // La config posée porte ce que `socle-tests` y insère ; ce projet n'a pas `apps/api/` : ni job ni workflow `mutation`.
     writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), "utf8"), { api: false }));
     mkdirSync(join(projet, ".husky"), { recursive: true });
     writeFileSync(join(projet, ".husky/pre-commit"), PRE_COMMIT_PROJET, { mode: 0o755 });

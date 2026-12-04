@@ -94,6 +94,10 @@ jobs:
           POSTGRES_DB: {{PROJET_SNAKE}}_test
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    # La base de test pour tout le job : test:db, et la couverture du diff qu'y insère socle-tests (suites sur base).
+    env:
+      DATABASE_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
+      DATABASE_MIGRATOR_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -116,10 +120,6 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Suites Postgres de l'API (test:db)
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'
-        env:
-          DATABASE_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
-          DATABASE_MIGRATOR_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
         run: pnpm --filter @{{SCOPE}}/{{PROJET}}-api test:db
       # socle-tests:test-db-apres
 
-  # socle-tests:jobs
