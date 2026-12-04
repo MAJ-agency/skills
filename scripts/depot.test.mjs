@@ -144,13 +144,19 @@ test("aucun workflow n'utilise que des actions épinglées par empreinte", () =>
   }
 });
 
-test("le workflow de contrôle se lance sur toute PR vers main et joue pnpm test", () => {
+// Les groupes de `scripts/bancs.mjs` couvrent exactement les bancs de `pnpm test` (banc `bancs.test.mjs`) : le workflow
+// joue chaque groupe, et le job `bancs`, exigé sur main, rassemble leurs résultats.
+test("le workflow de contrôle se lance sur toute PR vers main et joue tous les groupes de bancs", () => {
   const w = workflow();
   assert.ok(surPrVersMain(w), `${CI} : déclencheur pull_request vers main attendu`);
   assert.ok(!aLigne(w, /^\s+types:/), `${CI} : pas de filtre types: (brouillons compris)`);
   assert.ok(!aLigne(w, /^\s+push:/), `${CI} : pas de déclencheur push`);
   assert.ok(commande(w, "pnpm install --frozen-lockfile"), `${CI} : installation figée attendue`);
-  assert.ok(commande(w, "pnpm test"), `${CI} : pnpm test attendu`);
+  assert.ok(aLigne(w, /^\s+run: node scripts\/bancs\.mjs jouer rapides --tranche "\$TRANCHE\/2"$/), `${CI} : groupe rapides en deux tranches attendu`);
+  assert.ok(aLigne(w, /^\s+tranche: \[1, 2\]$/), `${CI} : les deux tranches du groupe rapides attendues`);
+  for (const g of ["poses", "references"]) assert.ok(commande(w, `node scripts/bancs.mjs jouer ${g}`), `${CI} : groupe ${g} attendu`);
+  assert.ok(aLigne(w, /^ {2}bancs:$/), `${CI} : job bancs attendu (le check exigé sur main)`);
+  assert.ok(aLigne(w, /^\s+needs: \[perimetre, rapides, poses, references\]$/), `${CI} : bancs rassemble perimetre et les trois groupes`);
 });
 
 // Le workflow de la couche 2 du banc du dépôt public (ticket 125, décision 6) : il lit le secret DEPOT_PUBLIC_MOTS,

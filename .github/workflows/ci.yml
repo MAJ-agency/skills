@@ -1,5 +1,10 @@
-# Contrôle automatique d'une PR vers main : installer le dépôt, puis jouer tous les bancs (`pnpm test`).
-# Le nom du job (`bancs`) est celui qu'un administrateur rend obligatoire dans la protection de main.
+# Contrôle automatique d'une PR vers main : installer le dépôt, puis jouer tous les bancs, en jobs parallèles.
+# `pnpm test` joue tout d'un coup, en local ; ici, `scripts/bancs.mjs` en joue des groupes, dont il vérifie qu'ils
+# couvrent exactement les mêmes fichiers (banc `bancs.test.mjs`) :
+#   - rapides : tous les bancs sauf ceux de pose, en deux tranches ;
+#   - poses et references : les bancs qui posent un vrai projet, sautés sur une PR de documentation seule.
+# Le job `bancs` rassemble leurs résultats : c'est son nom qu'un administrateur rend obligatoire dans la protection
+# de main. Il est rouge dès qu'un groupe échoue ou est annulé, et dès que `perimetre` n'a pas conclu.
 # Ni `packageManager` ni `.nvmrc` dans ce dépôt : les versions de Node et de pnpm sont données ici.
 name: CI
 on:
@@ -11,7 +16,41 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  bancs:
+  perimetre:
+    runs-on: ubuntu-24.04
+    outputs:
+      lourds: ${{ steps.lourds.outputs.lourds }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - id: lourds
+        env:
+          BASE: ${{ github.base_ref }}
+        run: node scripts/bancs.mjs lourds --base "origin/$BASE"
+
+  rapides:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tranche: [1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with: { version: 10.28.0 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - env:
+          TRANCHE: ${{ matrix.tranche }}
+        run: node scripts/bancs.mjs jouer rapides --tranche "$TRANCHE/2"
+
+  poses:
+    needs: perimetre
+    if: needs.perimetre.outputs.lourds == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -21,4 +60,35 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - run: node scripts/bancs.mjs jouer poses
+
+  references:
+    needs: perimetre
+    if: needs.perimetre.outputs.lourds == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with: { version: 10.28.0 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/bancs.mjs jouer references
+
+  bancs:
+    needs: [perimetre, rapides, poses, references]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          PERIMETRE: ${{ needs.perimetre.result }}
+          RAPIDES: ${{ needs.rapides.result }}
+          POSES: ${{ needs.poses.result }}
+          REFERENCES: ${{ needs.references.result }}
+        run: |
+          echo "perimetre=$PERIMETRE rapides=$RAPIDES poses=$POSES references=$REFERENCES"
+          [ "$PERIMETRE" = success ] && [ "$RAPIDES" = success ] || exit 1
+          for r in "$POSES" "$REFERENCES"; do
+            [ "$r" = success ] || [ "$r" = skipped ] || exit 1
+          done
