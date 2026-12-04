@@ -18,7 +18,7 @@ Commits : jamais `git commit --amend` ; une correction est un commit de plus.
 
 ## Le message qui relance une session
 
-Pour un tour suivant de la même PR, une reprise après arbitrage, ou une relance après un verdict `incomplet`, le Relecteur écrit la distribution, puis ce message à la session, par `send_message`. Il ne dit rien du verdict d'avant ni de ce qu'il faut regarder.
+Pour une reprise au même sommet (après arbitrage, après décision finale) ou une relance après un verdict `incomplet`, le Relecteur écrit la distribution, puis ce message à la session, par `send_message`. Il ne dit rien du verdict d'avant ni de ce qu'il faut regarder. Un tour neuf, sur un sommet neuf, ne relance jamais : il crée une session neuve, avec le prompt plus haut.
 
 ```text
 Relance : PR <n>, tour <tour>, sommet <sommet>. Rejoue le skill relecture depuis l'étape 1, sur ce sommet : la distribution qui te nomme est sur la PR. Sécurité : le compte rendu de `/security-review` n'est pas la fin de ton tour : joue aussitôt `revenir`, puis le tri et le verdict, dans le même tour, sans t'arrêter ni attendre.

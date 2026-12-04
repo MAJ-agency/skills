@@ -7,10 +7,19 @@
 //     criticité haute (sans ligne `Règles:` sur le ticket, celle de sa spec est lue à sa place ; `Prouve:` est une
 //     ligne de ticket, la spec n'en donne pas) ;
 //   - son diff touche le fichier d'une règle haute, ou un fichier que le champ `code` de cette règle nomme ;
-//   - elle change le niveau d'une règle vers ou depuis « haute » (une criticité fixée sur une feature, par exemple).
+//   - elle change le niveau d'une règle vers ou depuis « haute » (une criticité fixée sur une feature, par exemple) :
+//     motif `niveau` pour une montée, `descente` pour une règle haute qui descend, sort de vigueur ou disparaît.
+//
+// `--documentation-simple` (relecture simple d'une PR de pure documentation, `relecture.documentationSimple` du
+// contrat) : qui appelle a jugé la PR de pure documentation (`relectureSimple` de revue-exigee.mjs). Seules restent
+// alors les causes `descente` (la descente de criticité d'une règle haute garde deux relectures) et `en-tête
+// illisible` (un en-tête qui ne se lit pas ne prouve pas qu'aucune règle ne descend) ; le ticket n'est pas lu. Motif :
+// la criticité porte sur le code qui réalise la règle ou la prouve ; la double relecture se fait sur la PR de code ;
+// l'énoncé d'une règle est validé par le produit, qui reste la garde du sens.
 //
 //   git -c core.quotePath=false diff --no-renames --name-only <départ> <sommet> \
 //     | node scripts/chaine/double-relecture.mjs --base <branche> --tete <sha> [--titre <titre>] [--branche <branche de tête>]
+//       [--documentation-simple]
 //
 // Entrée standard : les fichiers changés de la PR, un par ligne, tels que `git diff --name-only --no-renames` les
 // écrit. `--no-renames` : sans lui, un fichier de code renommé ne paraît plus sous son ancien nom, celui que la
@@ -20,8 +29,8 @@
 // une réf symbolique ; le calcul lit `refs/remotes/origin/<branche>` en entier, que qui appelle vient de relire : ni
 // un tag ni une branche locale du même nom ne la remplacent. `--tete` : le sommet de la PR, un sha de 40 caractères.
 // `--titre`, `--branche` : le titre de la PR et le nom de sa branche de tête,
-// d'où se lit son ticket (`ticketDeLaPr` de la grammaire ; quand le titre et la branche en nomment deux, les deux
-// sont lus).
+// d'où se lisent ses tickets (`ticketsDeLaPr` : chaque ticket que le titre cite, une PR qui regroupe plusieurs tickets
+// les citant tous, et celui de la branche ; tous sont lus, et l'un suffit).
 //
 // Tout se lit dans des objets git, jamais dans l'arbre de travail, et dans un dépôt propre : un dépôt nu jetable,
 // créé sous le dossier temporaire, qui emprunte les objets du dépôt réel (`objects/info/alternates`), sans
@@ -86,6 +95,7 @@ const HORS_VIGUEUR = ['rejected', 'obsolete'];
 // Deux motifs de cause qui ne disent pas « haute », mais « pas lu » : on ne prouve pas ce qu'on ne lit pas (`A-143`).
 export const EN_TETE_ILLISIBLE = 'en-tête illisible';
 export const TICKET_INTROUVABLE = 'ticket introuvable';
+export const DESCENTE = 'descente';
 
 // La grammaire des identifiants, cherchée comme le fait identifiant.mjs : `../docs/` (un projet, et la copie de la
 // boucle), à côté de ce fichier (copie à plat), puis dans le plugin.
@@ -839,7 +849,9 @@ export function doubleRelecture({ lecteur, ...pr }) {
   }
 }
 
-function calculer({ fichiers, base: cible, tete: sha, tickets = [], develop: integration = DEVELOP, lecteur }) {
+function calculer({ fichiers, base: cible, tete: sha, tickets: lesTickets = [], develop: integration = DEVELOP, lecteur, documentationSimple = false }) {
+  // Une PR de pure documentation en relecture simple : le ticket n'est pas lu, seules la descente et l'illisible comptent.
+  const tickets = documentationSimple ? [] : lesTickets;
   const causes = [];
   const illisibles = [];
   const remarques = [];
@@ -943,7 +955,7 @@ function calculer({ fichiers, base: cible, tete: sha, tickets = [], develop: int
     const avant = hautesDe(depart, 'le départ de la PR');
     const apres = hautesDe(commitDe(tete), nomDe(tete));
     for (const [cle, r] of [...avant.regles, ...apres.regles])
-      if (avant.regles.has(cle) !== apres.regles.has(cle)) causes.push({ sujet: r.cle, motif: 'niveau', chemin: apres.source, ref: nomDe(tete) });
+      if (avant.regles.has(cle) !== apres.regles.has(cle)) causes.push({ sujet: r.cle, motif: avant.regles.has(cle) ? DESCENTE : 'niveau', chemin: apres.source, ref: nomDe(tete) });
   });
 
   // 3. Le ticket : `Relecture: double`, ou une règle haute citée en `Règles:` ou `Prouve:`, sur la base, develop, la tête et chaque
@@ -985,7 +997,8 @@ function calculer({ fichiers, base: cible, tete: sha, tickets = [], develop: int
 
   // Une cause par (règle ou ticket, motif, chemin) : la première réf où elle est lue.
   const vues = new Set();
-  const uniques = causes.filter((c) => {
+  const gardees = documentationSimple ? causes.filter((c) => c.motif === DESCENTE || c.motif === EN_TETE_ILLISIBLE) : causes;
+  const uniques = gardees.filter((c) => {
     const k = `${c.sujet}\t${c.motif}\t${c.chemin}`;
     return !vues.has(k) && vues.add(k);
   });
@@ -1014,11 +1027,20 @@ export function texte({ reponse, causes, illisibles, remarques }) {
     .join('');
 }
 
-const USAGE = 'usage : git -c core.quotePath=false diff --no-renames --name-only <départ> <sommet> | node double-relecture.mjs --base <branche> --tete <sha> [--titre <titre>] [--branche <branche de tête>]';
+const USAGE = 'usage : git -c core.quotePath=false diff --no-renames --name-only <départ> <sommet> | node double-relecture.mjs --base <branche> --tete <sha> [--titre <titre>] [--branche <branche de tête>] [--documentation-simple]';
 
-/** `--base` et `--tete`, exigées et non vides ; `--titre` et `--branche`, facultatives, vides admises. Autre chose : `null`. */
+/**
+ * `--base` et `--tete`, exigées et non vides ; `--titre` et `--branche`, facultatives, vides admises ;
+ * `--documentation-simple`, un drapeau sans valeur, une fois au plus. Autre chose : `null`.
+ */
 export function lireArguments(argv) {
   const options = {};
+  const drapeau = argv.filter((a) => a === '--documentation-simple').length;
+  if (drapeau > 1) return null;
+  if (drapeau === 1) {
+    options.documentationSimple = true;
+    argv = argv.filter((a) => a !== '--documentation-simple');
+  }
   for (let i = 0; i < argv.length; i += 2) {
     const cle = argv[i];
     const valeur = argv[i + 1];
@@ -1028,9 +1050,13 @@ export function lireArguments(argv) {
   return options.base && options.tete ? options : null;
 }
 
-/** Les tickets d'une PR : celui que `ticketDeLaPr` rend (le titre d'abord), et celui de la branche s'il est autre. */
+/**
+ * Les tickets d'une PR : chaque ticket que son titre cite, dans l'ordre (une PR qui regroupe plusieurs tickets les
+ * cite tous : `feat(api): total et remise (SPEC_ALL_FAC-1.03, SPEC_ALL_FAC-1.04)`), puis celui de sa branche s'il est
+ * autre ; le premier est celui que `ticketDeLaPr` rend.
+ */
 export function ticketsDeLaPr(titre = '', branche = '') {
-  return G ? [...new Set([G.ticketDeLaPr(titre, branche), G.identifiantDeBranche(branche)].filter(Boolean))] : [];
+  return G ? [...new Set([...G.ticketsCites(titre ?? ''), G.ticketDeLaPr(titre, branche), G.identifiantDeBranche(branche)].filter(Boolean))] : [];
 }
 
 /** Vrai quand ce fichier est lancé en ligne de commande : lien symbolique, chemin à espace ou à accent, `--preserve-symlinks-main` compris. */
@@ -1049,7 +1075,7 @@ if (estPointEntree()) {
   else
     try {
       const fichiers = readFileSync(0, 'utf8').split('\n');
-      resultat = doubleRelecture({ fichiers, base: options.base, tete: options.tete, tickets: ticketsDeLaPr(options.titre, options.branche) });
+      resultat = doubleRelecture({ fichiers, base: options.base, tete: options.tete, tickets: ticketsDeLaPr(options.titre, options.branche), documentationSimple: options.documentationSimple === true });
     } catch (e) {
       resultat = { reponse: ILLISIBLE, causes: [], illisibles: ['le calcul a échoué sans conclure'], remarques: [] };
     }
