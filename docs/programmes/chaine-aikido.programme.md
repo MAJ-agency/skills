@@ -50,6 +50,7 @@ Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 | 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                                                                                                               |
 | 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 fusionné (#234, 9.9.0) ; ticket 3 fusionné (#235, 9.10.0) ; **chantier livré** |
 | 4   | Lot C : coût de la relecture   | `skills` | `docs/issues/cout-relecture/` | l'architecte | ticket 1 fusionné (#240, 9.11.0), ticket 4 de `passe-de-forme` fusionné (#243, 9.11.1), ticket 2 fusionné (#245, 9.12.0) ; **chantier livré** |
+| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | spec et trois tickets en série écrits (justification des bloquants, plafond d'office, delta des tours suivants), en relecture par un agent neuf |
 
 ## Decisions-so-far
 
@@ -85,6 +86,7 @@ Décisions de l'architecte :
 - A-3 — La carte, la spec et les tickets du programme entrent dans `main` par une PR de documentation, fusionnée par le capitaine. Les sessions de ticket ne partent qu'ensuite. Raison : une session lancée lit `main`.
 - A-4 — (2026-12-05) Ticket 131 : un ticket qui déclare son sujet (lui ou sa spec) lit sa ligne `Dépendances:` sur la copie de ce sujet ; un ticket sans sujet déclaré garde l'intersection de toutes ses copies ; la garde de `Sensibles:` reste stricte. Raison : sans sujet, la ligne s'écrit sur `develop` et les sujets en héritent ; l'union laisserait une copie périmée ou sans rapport accorder un paquet retiré. Seul le cas remonté par le troisième projet change.
 - A-5 — (2026-12-05) Ticket 131 : `Sujet: sujet/demo_x` se lit `sujet/demo`, sans borne de fin, comme `sujet.sh`. Raison : les deux lectures restent alignées, et un nom de sujet avec un tiret bas est invalide de toute façon.
+- A-6 — (2026-12-05) Relecture bornée : les choix techniques de la spec `relecture-bornee` sont tranchés par l'architecte et écrits dans la spec. Un seul écart à la proposition : une PR relue par deux sessions (règle de criticité haute) est toujours relue en entier, jamais en delta. Raison : l'objectif du programme est de réduire le coût sans baisser ce qu'un vert prouve.
 
 ## Fog
 
