@@ -77,6 +77,7 @@ Un verdict `incomplet` nomme sa cause sur la ligne de l'axe ou du contrôle, et 
 | 7 | `tri` écrit « gardé » avec une cause (une commande en échec, un fichier hors du diff relu) | rien ne prouve que le constat vient de `develop` | le constat se garde |
 | 7 | `depuis` ne sort pas en 0, rejoué une fois, encore en échec | la borne des tours suivants ne joue pas pour ce tour : chaque constat garde sa gravité | la ligne « Relevés tardifs » le dit, avec la cause |
 | 7 | Un constat tardif de l'axe Règles métier, ou `U4` de l'axe Documentation simple, porte sur une règle de criticité haute (`high` dans son fichier, dans le dossier de la session ou dans l'arbre à part, le plus haut l'emportant ; une règle sans niveau lisible compte haute ; ou dans le doute) | la borne ne joue pas pour lui | il bloque, dans le tableau |
+| 8 | `controle` sort en 1 : un bloquant sans justification | écrire sa justification, ou le ramener à un doute ou à la passe de forme (étape 7, « Sans justification »), puis rejouer `controle` | jamais publié sans elle |
 | 8 | La commande de contrôle sort en 1 | corriger le brouillon, rejouer | rien ne se publie avant la sortie 0 |
 | 8 | La distribution nomme la session pour ce sommet, à un autre tour | corriger `Tour:` dans le brouillon, rejouer la commande de contrôle | le verdict porte le tour de la distribution |
 | 8 | La publication échoue | réessayer une fois | encore : aucun verdict, la ligne au Relecteur (« Sans verdict ») |

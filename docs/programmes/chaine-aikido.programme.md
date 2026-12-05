@@ -10,7 +10,7 @@ Architecte: architecte chaine-aikido du 2026-12-05 (session de suite ouverte par
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
 Dépôts: `MAJ-agency/skills` (le plugin). Les projets ne reçoivent les changements que par une repose du plugin, faite par leur propre architecte ou leur propre ticket.
 Source: l'analyse « chaîne et Aikido » du 2026-12-04 et les mesures CircleCI du même jour, tenues hors du dépôt (elles nomment des projets clients). Leur plan d'action est résumé dans `## Source`. C'est une entrée brute, ni une spec ni une décision.
-Capitaines: `skills` : capitaine skills du 2026-12-05 (3) (lancé à 18 h 45 UTC ; procédure d'un dépôt sans la chaîne, donnée en entier dans son prompt ; réveil à 10 min quand une PR attend ses contrôles, à 30 min sinon) ; précédents, archivés : capitaine skills du 2026-12-04, capitaine skills du 2026-12-05 (2)
+Capitaines: `skills` : capitaine skills du 2026-12-05 (4) (lancé après 23 h UTC ; procédure d'un dépôt sans la chaîne, donnée en entier dans son prompt ; réveil à 10 min quand une PR attend ses contrôles, à 30 min sinon) ; précédents, archivés : capitaine skills du 2026-12-04, capitaine skills du 2026-12-05 (2), capitaine skills du 2026-12-05 (3)
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -50,6 +50,7 @@ Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 | 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                                                                                                               |
 | 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 fusionné (#234, 9.9.0) ; ticket 3 fusionné (#235, 9.10.0) ; **chantier livré** |
 | 4   | Lot C : coût de la relecture   | `skills` | `docs/issues/cout-relecture/` | l'architecte | ticket 1 fusionné (#240, 9.11.0), ticket 4 de `passe-de-forme` fusionné (#243, 9.11.1), ticket 2 fusionné (#245, 9.12.0) ; **chantier livré** |
+| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | spec et trois tickets en série écrits (justification des bloquants, plafond d'office, delta des tours suivants), en relecture par un agent neuf |
 
 ## Decisions-so-far
 
@@ -75,6 +76,7 @@ Décisions du produit :
 - P-11 — (2026-12-05) Aikido Deep Review non activé sur les PR : le produit le lance à la main, de temps en temps.
 - P-12 — (2026-12-05) Aikido branché sur les dépôts de l'organisation, `skills` compris : échec de gate à « High and above », analyses de dépendances, SAST, IaC et secrets. Le check `Aikido Security: check code` devient exigé (`develop` et `main`) après environ une semaine d'observation ; aucun check existant n'est retiré avant. Ensuite seulement, `secret-detection` du deuxième projet sort au nettoyage (P-5), et `relecture.securityReview` passe à `livraison` dans les projets.
 - P-13 — (2026-12-05) Réponse A : le troisième projet, en régime 8, reçoit la nouvelle version dès la fusion de T3, en mise à jour simple. `anchorpost` et le quatrième projet, en régime 7, passent au régime 8 plus tard, une fois la relecture allégée vue sur quelques PR du troisième projet. Raison : mesurer le gain avant de payer deux bascules.
+- P-14 — (2026-12-05) Lancer le lot B (arrêt de la relecture au troisième refus, chaque bloquant justifié par ce qu'un agent coderait autrement) et T2 (à partir du deuxième tour, ne relire que le delta). Raison : la mesure du 2026-12-05 dans le troisième projet, 732 $ de relecture pour 22 PR entre 18 h 40 et 22 h UTC, dont la moitié sur quatre PR refusées surtout pour la forme (une PR à 167 $ sur six tours). T5 attend le résultat de ces deux-là.
 - P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
 
 Décisions de l'architecte :
@@ -84,11 +86,12 @@ Décisions de l'architecte :
 - A-3 — La carte, la spec et les tickets du programme entrent dans `main` par une PR de documentation, fusionnée par le capitaine. Les sessions de ticket ne partent qu'ensuite. Raison : une session lancée lit `main`.
 - A-4 — (2026-12-05) Ticket 131 : un ticket qui déclare son sujet (lui ou sa spec) lit sa ligne `Dépendances:` sur la copie de ce sujet ; un ticket sans sujet déclaré garde l'intersection de toutes ses copies ; la garde de `Sensibles:` reste stricte. Raison : sans sujet, la ligne s'écrit sur `develop` et les sujets en héritent ; l'union laisserait une copie périmée ou sans rapport accorder un paquet retiré. Seul le cas remonté par le troisième projet change.
 - A-5 — (2026-12-05) Ticket 131 : `Sujet: sujet/demo_x` se lit `sujet/demo`, sans borne de fin, comme `sujet.sh`. Raison : les deux lectures restent alignées, et un nom de sujet avec un tiret bas est invalide de toute façon.
+- A-6 — (2026-12-05) Relecture bornée : les choix techniques de la spec `relecture-bornee` sont tranchés par l'architecte et écrits dans la spec. Un seul écart à la proposition : une PR relue par deux sessions (règle de criticité haute) est toujours relue en entier, jamais en delta. Raison : l'objectif du programme est de réduire le coût sans baisser ce qu'un vert prouve. Après la relecture de la spec par un agent neuf : après le plafond d'office, seule une redemande de l'auteur remet la PR dans la file ; un rejeu du Relecteur la garde à `à-reprendre`.
 
 ## Fog
 
 - _(tranché, P-7)_ T1 et T3.
-- Lot B, T2 et T5 : en attente. Recommandation au produit : mesurer avant T2 et le lot B (action 15).
+- _(tranché, P-14)_ Lot B et T2 lancés ; T5 attend leur résultat.
 - Tickets automatiques pour les survivants de mutation (P-3). Plus tard, sans date. Ils vivent dans `socle-tests`.
 - Le hook d'agent des dépendances (scripts d'agent du socle `socle-chaine-de-production`) prend l'intersection des lignes `Dépendances:` des copies d'un ticket sur tous les sujets : une copie sans cette ligne sur un second sujet fait refuser une dépendance accordée sur le sujet déclaré. Remonté par le troisième projet le 2026-12-05, contourné chez lui. Ticket 131 de `gouverner-nos-boucles`, hors programme mais lancé par l'architecte : lire le sujet déclaré, sinon l'union des copies.
 - Le troisième projet pose `relecture.securityReview: livraison` dans sa repose (sa PR #62, ses A-75 et P-79). P-12 ne le prévoit qu'après qu'Aikido est exigé, et P-5 lie à ce moment le retrait de `secret-detection`. Écart porté au produit le 2026-12-05 par l'architecte précédent, sans réponse : il reste au produit et à l'architecte de ce projet.
@@ -101,7 +104,7 @@ Décisions de l'architecte :
 | architecte chaine-aikido du 2026-12-04         | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons)    |
 | capitaine skills du 2026-12-04                 | capitaine  | 80,97 $, session archivée (contexte trop gros)            |
 | capitaine skills du 2026-12-05 (2)             | capitaine  | 0,33 $, session archivée (contexte 106 k jetons)          |
-| capitaine skills du 2026-12-05 (3)             | capitaine  | à relever                                                 |
+| capitaine skills du 2026-12-05 (3)             | capitaine  | 0,81 $                                                    |
 | ticket cout-relecture 1 du 2026-12-05          | ticket     | 1,14 $, session archivée (contexte 139 k jetons)          |
 | ticket passe-de-forme 4 du 2026-12-05          | ticket     | 0,94 $, session archivée (contexte 126 k jetons)          |
 | ticket cout-relecture 2 du 2026-12-05          | ticket     | 6,08 $, session archivée (contexte 267 k jetons)          |
@@ -126,10 +129,11 @@ Gestes du produit en attente :
 2. Rendre `zizmor` exigé sur `develop` du quatrième projet.
 3. Rendre `Aikido Security: check code` exigé sur `develop` et `main`, après l'observation (P-12).
 
-À la relève, la session de suite lit cette carte, relève le capitaine par `list_sessions` (tag `role:capitaine`, titre « Skills — Capitaine de fusion (3) ») et reprend la liste ci-dessus. Elle ne pose au produit que les questions de `## Fog`.
+À la relève, la session de suite lit cette carte, relève le capitaine par `list_sessions` (tag `role:capitaine`, titre « Skills — Capitaine de fusion (4) ») et reprend la liste ci-dessus. Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 22 h 45 UTC — Spec `relecture-bornee` et ses trois tickets relus par un agent neuf : quatre bloquants (bancs existants que les tickets 2 et 3 changeaient sans les nommer, rejeu du Relecteur après le plafond d'office) et cinq mineurs, tous corrigés. Capitaine (3) archivé, 0,81 $. Capitaine (4) lancé pour la PR de cette spec.
 - 2026-12-05 20 h 45 UTC — #248 fusionnée à 20 h 10 (carte et ticket 131). Session du ticket 131 lancée (Sonnet) ; #249 fusionnée à 20 h 41 (0bb34ca, 9.12.3), arbre identique au sommet livré ; session archivée, 1,92 $. A-5 notée.
 - 2026-12-05 19 h 40 UTC — #244 fusionnée par le capitaine (3) à 19 h 16 (b9dad5e, 9.12.2), arbre identique au sommet relu conforme. #248 (cette carte et le ticket 131) renvoyée pour retard sur `main`, `main` fusionnée dans la branche, ordre reposé.
 - 2026-12-05 19 h UTC — Architecte de suite ouvert par le produit. Capitaine skills (3) lancé (Sonnet). #244 : la fusion de `main` faite par le produit (3748e54) avait mêlé l'entrée 9.12.1 de `main` et celle du ticket ; contenu du ticket vérifié identique au sommet relu conforme (b694abd), hors fichiers de version ; passée en 9.12.2 (cc0c2df), contre-relecture lancée. Ticket 131 (hook des dépendances) confié à un sous-agent.

@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.12.4 — 2026-12-05
+## 9.13.1 — 2026-12-05
 
 ### Ce qui change
 
@@ -15,6 +15,22 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.13.0 — 2026-12-05
+
+Mineure : chaque bloquant d'un verdict de relecture porte sa justification ; un constat de forme ne refuse plus une PR (spec `relecture-bornee`, ticket 1).
+
+### Ce qui change
+
+- **Chaque bloquant porte sa justification**, dans la dernière cellule du tableau du verdict, « Si le constat restait ; test qui l'aurait attrapé » : `si le constat restait : <une phrase> ; test : <le test, ou « aucun test : » et pourquoi>`. La phrase dit ce qu'un agent coderait autrement, ce que le code ferait de faux, ou la preuve qui manquerait. Le tableau garde six colonnes, et `verdict.mjs` ne change pas.
+- **Un constat sans justification n'est pas bloquant** : au tri (étape 7 de `relecture`, « Sans justification »), il va sous « Pour la passe de forme » quand sa correction s'écrit à l'une des deux formes, sinon il reste au tableau, en doute. Un constat de sécurité, un constat de l'axe Règles métier sur une règle haute et un constat `U4` restent bloquants ; la session écrit alors leur justification.
+- **La commande de contrôle de la session refuse un bloquant sans justification** (`gestes.sh controle`, sur `verdict` comme sur `publie`). Ce contrôle est dans le script du skill, il ne dépend pas du `verdict.mjs` de la base.
+- **Les six axes rendent la justification** : leur ligne de format gagne une colonne, et leur puce « bloquant » dit ce qui rend un écart bloquant.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : la relecture le prend à la mise à jour du plugin (la ligne « Version : » du prompt de session).
+- Facultatif : reposer les lignes 42 et 135 de `docs/agents/chaine-de-production.md`.
 
 ## 9.12.3 — 2026-12-05
 
