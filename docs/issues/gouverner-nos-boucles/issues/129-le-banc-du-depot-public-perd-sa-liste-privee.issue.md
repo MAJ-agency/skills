@@ -1,6 +1,6 @@
 # Le banc du dépôt public perd sa liste privée : la couche 2 et le secret `DEPOT_PUBLIC_MOTS` sont retirés, la couche 1 reste
 
-Status: Fait — plugin 9.11.1
+Status: Fait — plugin 9.12.2
 Type: task
 Modèle: sonnet — un retrait borné : trois fichiers supprimés, des blocs de bancs et de lecteurs retirés, deux phrases de documentation récrites. Aucune règle neuve. Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: —
@@ -77,3 +77,4 @@ L'en-tête du workflow supprimé mettait sous la contre-relecture de l'architect
 
 - 2026-12-05 — Relu par un agent neuf (`maj-skills:axe-de-relecture`) : trois bloquants corrigés (le commentaire de `depot-public.test.mjs`, un « couche 2 » sans rapport sous `skills/` retiré du motif de la vérification 1, `sousCle` et ses épreuves gardés), remarques intégrées.
 - 2026-12-05 — Fait en 9.11.1 (main était en 9.11.0 à la lecture). Aucun export de la couche 2 n'était importé hors des deux fichiers supprimés ; `git grep` ne rend que la note de la 9.3.3 dans `NOTES-DE-VERSION.md` en dehors des tickets et programmes.
+- 2026-12-05 — Livré en 9.12.2 : main a reçu 9.11.1 à 9.12.1 pendant la relecture ; la fusion de main a mêlé les notes de version, rétablies (entrée 9.12.1 de main intacte, entrée du ticket en 9.12.2).
