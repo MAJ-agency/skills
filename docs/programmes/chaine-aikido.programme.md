@@ -69,6 +69,7 @@ Décisions du produit :
 - P-8 — (2026-12-05) Passe de forme, Q-1 et Q-4.
   - Q-1 : réponse B. Le conducteur lance la passe due avant de proposer au produit une livraison à la main ; le produit peut lui dire de la sauter, et la carte du chantier le note. Une consigne du conducteur, pas un verrou de `sujet.sh livrer`, pour que la parole du produit suffise.
   - Q-4 : réponse A, la vague suivante attend la fusion de la passe (déjà livré).
+- P-9 — (2026-12-05) Pas de liste privée de mots pour le dépôt public : « on va pas maintenir une liste comme ça. la règle est simplement qu'on ne parle pas de projet clients ni de personne dans ce repo ». La couche 2 du banc (workflow « Dépôt public », secret `DEPOT_PUBLIC_MOTS`, ticket 125 de `gouverner-nos-boucles`) est retirée ; la couche 1 (`pnpm test`) et la règle d'écriture restent. Ticket 129 de `gouverner-nos-boucles`.
 - P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
 
 Décisions de l'architecte :
@@ -112,6 +113,7 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 11 h 10 UTC — Le produit écarte la liste privée du dépôt public (P-9) : le secret n'a jamais été créé, le workflow « Dépôt public » était rouge à chaque push sur `main` depuis le 2026-12-02. Ticket 129 de `gouverner-nos-boucles` écrit, en relecture par un agent neuf. #240 (T1) corrigée par sa session, ordre reposé à `bb75d70`.
 - 2026-12-05 9 h 52 UTC — #238 fusionnée. Sessions des tickets cout-relecture 1 et passe-de-forme 4 lancées en parallèle (Sonnet, base `main`). Le ticket cout-relecture 2 suit sa cinquième relecture par un agent neuf, sur une branche locale, avant sa PR de documentation.
 - 2026-12-05 10 h UTC — Lot C : spec `cout-relecture` et tickets relus trois fois par un agent neuf. Ticket 1 (T1) et ticket 4 de `passe-de-forme` (Q-1) prêts ; ticket 2 (T3) en reprise (`needs-info`). La PR de documentation entre les quatre fichiers, les sessions des tickets 1 et 4 partent après sa fusion.
 - 2026-12-05 9 h UTC — Le produit valide T1 et T3 (P-7) et répond à Q-1 (B) et Q-4 (A) (P-8). Tickets à écrire, relire par un agent neuf, puis lancer. Le troisième projet : #54 refusée au tour 1 (deux bloquants de ticket, l'en-tête de `ci.yml` et la preuve de l'ADR) ; reprise poussée, `SPEC_ALL_SOC-1.31` ouvert pour l'en-tête.

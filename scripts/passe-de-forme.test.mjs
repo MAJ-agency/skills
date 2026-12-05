@@ -69,7 +69,16 @@ test("le conducteur : compter, seuil, sonnet et low, role:forme, attente de la f
     "la vague suivante, ou la livraison, attend la fusion de sa PR",
     "6 bis. Avant une recette",
     "rôle `forme`",
+    "**Avant de proposer `livrer` à la main**",
+    "ou après la marque `Forme — passe sans PR` que la session de la passe pose sur les PR sources",
+    "**Le produit peut dire de sauter la passe**",
+    "`- AAAA-MM-JJ — livraison à la main sans passe de forme, sur la parole du produit : <n> corrections en attente`",
+    "poussée par `sujet.sh carte <nom>` ; puis `sujet.sh livrer`",
+    "`sujet.sh livrer` n'est pas gardé",
   ]);
+  exiger("skills/chaine/chantier/references/CONTENU.md", ["la passe due part d'abord ; le produit peut la faire sauter"]);
+  exiger("skills/chaine/sujet/SKILL.md", ["le conducteur lance la passe due avant de le proposer, sauf si le produit dit de la sauter"]);
+  assert.ok(!chantier.includes("il dit combien de corrections de forme restent en attente"));
   assert.ok(!chantier.includes("Hors chantier"), "chantier ne dit rien du hors chantier");
   assert.ok(chantier.indexOf("\n6 bis. ") > chantier.indexOf("\n6. Vague entièrement") && chantier.indexOf("\n6 bis. ") < chantier.indexOf("\n7. Le produit"));
 });
