@@ -2,17 +2,31 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.8.1 — 2026-12-05
+## 9.9.1 — 2026-12-05
 
 Patch : le geste `axes` du skill `relecture` ne sort plus en 12 à la lecture de `relecture.securityReview`.
 
 ### Ce qui change
 
-- **`gestes.sh axes`** importait `scripts/chaine/revue-exigee.mjs` de la base en lui donnant son propre chemin pour `process.argv[1]`. Le script se croyait lancé en ligne de commande, jouait son point d'entrée et sortait en échec : toute relecture de la 9.6.0 à la 9.8.0 rendait le verdict `incomplet` (« revue-exigee.mjs en échec à la lecture de relecture.securityReview »), que le script de la base soit d'avant la 9.6.0 ou non. Le premier argument est maintenant un mot, le chemin du module le deuxième. Le banc du skill porte le cas : un `revue-exigee.mjs` qui sort en 1 quand il est le point d'entrée.
+- **`gestes.sh axes`** importait `scripts/chaine/revue-exigee.mjs` de la base en lui donnant son propre chemin pour `process.argv[1]`. Le script se croyait lancé en ligne de commande, jouait son point d'entrée et sortait en échec : toute relecture de la 9.6.0 à la 9.9.0 rendait le verdict `incomplet` (« revue-exigee.mjs en échec à la lecture de relecture.securityReview »), que le script de la base soit d'avant la 9.6.0 ou non. Le premier argument est maintenant un mot, le chemin du module le deuxième. Le banc du skill porte le cas : un `revue-exigee.mjs` qui sort en 1 quand il est le point d'entrée.
 
 ### Ce qu'un projet fait pour en profiter
 
-Rien à reposer : le geste vit dans le plugin. Une session de relecture démarrée après la mise à jour du plugin en profite ; les verdicts `incomplet` rendus de la 9.6.0 à la 9.8.0 pour cette cause se rejouent par une relance du Relecteur.
+Rien à reposer : le geste vit dans le plugin. Une session de relecture démarrée après la mise à jour du plugin en profite ; les verdicts `incomplet` rendus de la 9.6.0 à la 9.9.0 pour cette cause se rejouent par une relance du Relecteur.
+
+## 9.9.0 — 2026-12-05
+
+Mineure : le skill `passe-de-forme`, et les trois moments où le conducteur la lance.
+
+### Ce qui change
+
+- **Le skill `passe-de-forme`** (`skills/chaine/passe-de-forme/`) : une session Sonnet à effort faible liste les corrections de forme en attente (`corrections-de-forme.mjs`), écarte celles dont le sens change, fait appliquer les autres, ouvre une PR de documentation hors brouillon, marque les PR sources et demande la relecture comme une fille ; renvoyée, elle retire les corrections que la relecture conteste. Aucune définition d'agent : le prompt (`references/prompt.md`) lui fait lire son fichier dans le marketplace.
+- **Le conducteur** (`chantier`) : `compter sujet/<nom>` en fin de vague (`--seuil 1` après la dernière), la passe due part et la vague suivante ou la livraison attend la fusion de sa PR ; un point « 6 bis. » pour la demande avant une recette ; la livraison attend la passe due ; la session de la passe a sa ligne dans `## Coût` (rôle `forme`) et est nommée « à archiver ». Hors chantier, rien d'automatique : le skill dit comment la lancer à la main.
+- **Le rôle `forme`** : le tableau des rôles de `chaine-de-production.md` (§ 1) et le gabarit de la carte.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer `docs/agents/chaine-de-production.md` (le rôle neuf) et `scripts/verify/references-agent-integrees.json` (le gate `references-agent` du projet refuserait sinon un texte qui cite `maj-skills:passe-de-forme`), comme la note qui fait reposer `chaine-de-production.md` ; le skill lui-même se lit dans le marketplace.
 
 ## 9.8.0 — 2026-12-05
 
