@@ -48,7 +48,7 @@ Un constat de forme ne refuse plus une PR. Chaque bloquant dit, en une phrase, c
 10. **Bancs** (`scripts/relecture.test.mjs`), rouges avant le changement, verts après :
     - l. 155-165 : le paragraphe des gravités reste identique dans les six prompts, et porte « un écart à un critère de la liste qui ferait coder un agent autrement, rendrait le code faux ou laisserait une preuve manquer ; tu dis lequel. Il se corrige, ou se conteste » (l'assertion l. 164 suit le texte neuf) ;
     - l. 316 : la fin de la ligne de format exigée devient celle du point 3 ;
-    - l. 1308 et l. 1318-1320 : la ligne de format entière de `prompt-documentation-simple.md` suit le point 3, et la phrase de `U7` exigée (dans la liste l. 1308 comme à `lp[iFormat + 1]`) est celle du point 3 ;
+    - l. 1315 et l. 1318-1320 : la ligne de format entière de `prompt-documentation-simple.md` suit le point 3, et la phrase de `U7` exigée (dans la liste l. 1315 comme à `lp[iFormat + 1]`) est celle du point 3 ;
     - l. 418 : l'en-tête du tableau exigé est celui du point 2 ;
     - le test de la commande de contrôle (l. 2027) : les lignes `| bloquant | … |` qu'il écrit (« un bloquant sans fichier lisible », `lisible`) portent une dernière cellule `si le constat restait : un agent écrirait le terme sans sa définition ; test : aucun test : un glossaire` ; quatre cas neufs, joués comme la session les joue (`p.joue("controle '<brouillons>' verdict", m)` sur le gabarit rempli dont la ligne du tableau est remplacée) : une dernière cellule `aucun test` (sortie 1), `si le constat restait : — ; test : aucun test` (sortie 1), `si le constat restait : un agent coderait X ; test :` sans rien après (sortie 1), chacun avec la cause du point 4 dans la sortie ; une ligne `| doute | … | — |` passe (sortie 0) ; l'exemple de `verdict.md` passe (sortie 0, l'assertion existante) ;
     - un test neuf de textes, `exigerDans` : la puce « Sans justification » du point 1, entière, dans `relecture/SKILL.md` ; la phrase du point 5 dans `gestes.md` ; la ligne du point 6 dans `cas-limites.md` ; la phrase du point 7 dans `CONTEXT.md` ; celle du point 8 dans l'ADR ; les deux du point 9 dans `chaine-de-production.md`.
@@ -62,7 +62,7 @@ Un constat de forme ne refuse plus une PR. Chaque bloquant dit, en une phrase, c
 
 | Critère | Preuve |
 | --- | --- |
-| Les six prompts portent la même puce « bloquant » et la colonne de justification dans leur ligne de format | `scripts/relecture.test.mjs` (l. 155-165, l. 316, l. 1308, l. 1318-1320) |
+| Les six prompts portent la même puce « bloquant » et la colonne de justification dans leur ligne de format | `scripts/relecture.test.mjs` (l. 155-165, l. 316, l. 1315, l. 1318-1320) |
 | Le gabarit et l'exemple de `verdict.md` portent la dernière cellule neuve ; l'exemple passe la commande de contrôle | `scripts/relecture.test.mjs` (l. 418 ; test de la commande de contrôle) |
 | La commande de contrôle refuse un bloquant sans justification, ou à justification vide ou `—`, et accepte un doute à `—` | `scripts/relecture.test.mjs`, les quatre cas neufs, joués par `gestes.sh` |
 | Le tri porte « Sans justification » et son exception ; les textes du socle, l'ADR et `CONTEXT.md` le disent | `scripts/relecture.test.mjs`, le test neuf de textes |
