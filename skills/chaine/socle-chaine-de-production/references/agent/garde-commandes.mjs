@@ -39,7 +39,7 @@ const charger = async (fichier, attendus) => {
   return m;
 };
 const { brancheParDefaut, lireToolInput, RACINE } = await charger('entree.mjs', { brancheParDefaut: 'function', lireToolInput: 'function', RACINE: 'string' });
-const { decisionCommande, lireDependances } = await charger('regles.mjs', { decisionCommande: 'function', lireDependances: 'function' });
+const { decisionCommande, dependancesDuTicket } = await charger('regles.mjs', { decisionCommande: 'function', dependancesDuTicket: 'function' });
 
 // Grammaire des identifiants du skill `socle-monorepo` : le ticket d'une branche (`feat/spec-all-soc-1-04-hook`
 // → `SPEC_ALL_SOC-1.04`) et celui d'un fichier ne se lisent que par elle, aucune expression n'en est
@@ -61,8 +61,9 @@ function brancheCourante() {
 /**
  * Paquets que prévoit le ticket de la branche courante : sa ligne `Dépendances:` telle qu'elle est
  * sur `origin/sujet/*`, jamais dans l'arbre de travail ni sur la branche de la session. Une copie
- * locale du sujet que `origin` ne porte pas (ref déplacée à la main) ne compte pas. Ticket présent
- * sur plusieurs sujets : seuls les paquets que toutes ses copies prévoient. Toute erreur, ou
+ * locale du sujet que `origin` ne porte pas (ref déplacée à la main) ne compte pas. La copie qui fait
+ * foi est celle du sujet que déclare la ligne `Sujet:` du ticket (sinon de sa spec) ; sans sujet
+ * déclaré, seuls comptent les paquets que toutes ses copies prévoient (`dependancesDuTicket`). Toute erreur, ou
  * `scripts/docs/identifiants.mjs` absent → `null`, donc un refus.
  */
 function dependancesPrevues() {
@@ -74,7 +75,7 @@ function dependancesPrevues() {
     // (que `git diff` ne voit pas), et on refuse.
     const source = ['--', '.npmrc', 'pnpm-workspace.yaml'];
     if (git('diff', '--name-only', 'origin/develop', ...source) !== '' || git('ls-files', '--others', ...source) !== '') return null;
-    const { estArchive, identifiantDuTicket } = identifiants;
+    const { estArchive, identifiantDeLaSpec, identifiantDuTicket } = identifiants;
     const distants = new Map(
       git('ls-remote', '--heads', 'origin', 'refs/heads/sujet/*')
         .split('\n')
@@ -82,14 +83,19 @@ function dependancesPrevues() {
         .map((ligne) => ligne.split(/\s+/).reverse()),
     );
     const copies = [];
+    const specs = [];
     for (const ligne of git('for-each-ref', '--format=%(objectname) %(refname)', 'refs/remotes/origin/sujet/').split('\n').filter(Boolean)) {
       const [sha, ref] = ligne.split(' ');
       if (distants.get(ref.replace('refs/remotes/origin/', 'refs/heads/')) !== sha) continue;
-      for (const chemin of git('ls-tree', '-r', '-z', '--name-only', sha, 'docs').split('\0').filter(Boolean))
-        if (!estArchive(chemin) && identifiantDuTicket(chemin.split('/').pop() ?? '') === id) copies.push(lireDependances(git('show', `${sha}:${chemin}`)));
+      const sujet = ref.replace('refs/remotes/origin/', '');
+      for (const chemin of git('ls-tree', '-r', '-z', '--name-only', sha, 'docs').split('\0').filter(Boolean)) {
+        if (estArchive(chemin)) continue;
+        const nom = chemin.split('/').pop() ?? '';
+        if (identifiantDuTicket(nom) === id) copies.push({ sujet, texte: git('show', `${sha}:${chemin}`) });
+        else if (identifiantDeLaSpec(nom) === id.slice(0, -3)) specs.push({ sujet, texte: git('show', `${sha}:${chemin}`) });
+      }
     }
-    if (copies.length === 0) return null;
-    return copies.reduce((communs, prevus) => communs.filter((p) => prevus.includes(p)));
+    return dependancesDuTicket(copies, specs);
   } catch {
     return null;
   }

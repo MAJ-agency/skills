@@ -14,7 +14,7 @@ after(() => rmSync(ISOLE, { recursive: true, force: true }));
 mkdirSync(join(ISOLE, 'scripts/agent'), { recursive: true });
 copyFileSync(new URL('./regles.mjs', import.meta.url), join(ISOLE, 'scripts/agent/regles.mjs'));
 const REGLES = pathToFileURL(join(ISOLE, 'scripts/agent/regles.mjs')).href;
-const { ajouteUneDependance, decisionCommande, decisionOutilGithub, lireDependances, paquetsAjoutes, pousseSurUnSujet, refusEdition, sansTexte, segmentsDeCommande, lintable } = await import(REGLES);
+const { ajouteUneDependance, decisionCommande, decisionOutilGithub, lireDependances, lireSujet, dependancesDuTicket, paquetsAjoutes, pousseSurUnSujet, refusEdition, sansTexte, segmentsDeCommande, lintable } = await import(REGLES);
 const { lireCommande, RAISON_ILLISIBLE, LECTURE_7_9, RAISON_TROP_LONGUE, appelsGit, sauteLesHooks, ecritUneRefDeSuivi, amendeUnCommit } = await import(REGLES);
 
 // Les durées se bornent en étalons (ticket 91), jamais en millisecondes : un banc posé tourne aussi sur une machine
@@ -974,6 +974,44 @@ test('lireDependances : la ligne d’en-tête, accents graves ou nus, — ou abs
   assert.deepEqual(lireDependances(ticket('Dépendances: `zod` — ou retirer la ligne')), ['zod']);
   assert.deepEqual(lireDependances(ticket('Modèle: sonnet')), []);
   assert.deepEqual(lireDependances('# X\n\nStatus: x\n\n## Comments\n\nDépendances: `zod`\n'), [], 'hors de l’en-tête, la ligne ne compte pas');
+});
+
+test('lireSujet : les valeurs des lignes Sujet: de l’en-tête, sous la forme sujet/<nom>', () => {
+  const ticket = (ligne) => `# X\n\nStatus: ready-for-agent\n${ligne}\n\n## Le besoin\n\nx\n`;
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/demo')), ['sujet/demo']);
+  assert.deepEqual(lireSujet(ticket('- **Sujet :** sujet/demo')), ['sujet/demo']);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/a, sujet/b')), ['sujet/a', 'sujet/b']);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/demo').replace(/\n/g, '\r\n')), ['sujet/demo'], 'CRLF');
+  assert.deepEqual(lireSujet(ticket('Sujet: —')), []);
+  assert.deepEqual(lireSujet(ticket('Sujet: demo')), []);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/demo # commentaire')), ['sujet/demo']);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/demo\nSujet: sujet/demo')), ['sujet/demo']);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/a\nSujet: sujet/b')), ['sujet/a', 'sujet/b']);
+  assert.deepEqual(lireSujet('# X\n\nStatus: x\n\n## Comments\n\nSujet: sujet/demo\n'), [], 'hors de l’en-tête, la ligne ne compte pas');
+  assert.deepEqual(lireSujet('# X\n\nStatus: x\n'), []);
+});
+
+test('dependancesDuTicket : le sujet déclaré fait seul foi, sinon l’intersection de toutes les copies', () => {
+  const t = (...lignes) => `# X\n\nStatus: x\n${lignes.join('\n')}\n\n## Le besoin\n\nx\n`;
+  const c = (sujet, ...lignes) => ({ sujet, texte: t(...lignes) });
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: `leaflet`'), c('sujet/autre', 'Modèle: sonnet')], []), ['leaflet']);
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: `leaflet`'), c('sujet/autre', 'Dépendances: `zod`')], []), ['leaflet']);
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/absent', 'Dépendances: `leaflet`')], []), null);
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo'), c('sujet/autre', 'Sujet: sujet/autre')], []), null, 'copies en désaccord');
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo, sujet/autre', 'Dépendances: `leaflet`')], []), null);
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Sujet: sujet/autre', 'Dépendances: `leaflet`')], []), null);
+  assert.deepEqual(
+    dependancesDuTicket([c('sujet/demo', 'Dépendances: `leaflet`'), c('sujet/autre', 'Dépendances: `zod`')], [c('sujet/demo', 'Sujet: sujet/demo')]),
+    ['leaflet'],
+    'la spec déclare',
+  );
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Dépendances: `leaflet`, `zod`'), c('sujet/autre', 'Dépendances: `leaflet`')], []), ['leaflet'], 'sans sujet déclaré : l’intersection');
+  assert.deepEqual(
+    dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: `leaflet`, `zod`'), c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: `leaflet`')], []),
+    ['leaflet'],
+    'deux copies sur le même sujet',
+  );
+  assert.equal(dependancesDuTicket([], []), null);
 });
 
 test('le texte libre d’une commande (message de commit, heredoc) n’est pas lu', () => {
