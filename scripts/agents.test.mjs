@@ -4,7 +4,7 @@
 // sous-agent. Ce banc tient chaque définition (ses clés, exactement, dans l'ordre), la liste `agents` de
 // `.claude-plugin/plugin.json` (chaque fichier listé, et inversement), chaque nom `maj-skills:<nom>` cité sous
 // `skills/` (une définition ou un skill déclaré), les skills qui lancent une définition (son nom et la phrase du
-// repli), les cinq prompts de `relecture` (la lecture des règles d'abord, A-11) et le terme du glossaire (A-12).
+// repli), les six prompts de `relecture` (la lecture des règles d'abord, A-11) et le terme du glossaire (A-12).
 // Les textes sont lus à plat (blancs et sauts de ligne réduits à une espace) là où une phrase peut changer de ligne.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -18,7 +18,7 @@ const plat = (t) => t.replace(/\s+/g, " ");
 const PLUGIN = JSON.parse(lire(".claude-plugin/plugin.json"));
 const RELECTURE = "skills/chaine/relecture";
 const CRITICITE = "skills/chaine/criticite";
-const PROMPTS = ["prompt-regles.md", "prompt-ticket.md", "prompt-documentation.md", "prompt-tickets.md", "prompt-regles-metier.md"];
+const PROMPTS = ["prompt-regles.md", "prompt-ticket.md", "prompt-documentation.md", "prompt-tickets.md", "prompt-regles-metier.md", "prompt-documentation-simple.md"];
 
 // Ce que chaque définition fixe (A-1, A-2, A-3) : ses outils, mot pour mot, et ce que sa description nomme.
 const ATTENDUES = {
@@ -29,7 +29,7 @@ const CLES = ["name", "description", "tools", "model", "omitClaudeMd"];
 const CORPS = "Ta mission, ta liste fermée et ton format de sortie sont dans ton message ; tu ne rends que ce qu'il demande.";
 // Le noyau de la phrase du repli (A-6), le même dans chaque skill qui lance une définition.
 const REPLI = "relance le même message, entier, par l'agent générique";
-// La phrase de A-11, la même dans les cinq prompts de `relecture`.
+// La phrase de A-11, la même dans les six prompts de `relecture`.
 const REGLES_DABORD =
   "Ces règles ne sont pas dans ton contexte : avant de juger, tu lis d'abord, dans {{BASE}}, le CLAUDE.md de la racine, celui de chaque dossier que le diff touche et de ses dossiers parents, et les fiches .claude/rules/*.md.";
 
@@ -139,7 +139,7 @@ test("chaque maj-skills:<nom> cité sous skills/ désigne une définition de age
   assert.deepEqual(inconnus, [], "noms qui ne sont ni une définition ni un skill déclaré");
 });
 
-test("relecture lance chaque axe par maj-skills:axe-de-relecture, avec le repli et sa ligne du verdict ; les cinq prompts font lire les règles d'abord (A-6, A-11)", () => {
+test("relecture lance chaque axe par maj-skills:axe-de-relecture, avec le repli et sa ligne du verdict ; les six prompts font lire les règles d'abord (A-6, A-11)", () => {
   const etape6 = lire(`${RELECTURE}/SKILL.md`).split(/^## /m).find((s) => s.startsWith("Étape 6 "));
   assert.ok(etape6, "relecture/SKILL.md : la section « Étape 6 »");
   for (const phrase of [
