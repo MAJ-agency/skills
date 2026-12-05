@@ -98,6 +98,9 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 0 h 43 UTC — Contrôle de vie.
+  - Ticket 1 de la passe de forme : PR #233 poussée, bancs en cours, 11,40 $.
+  - Dans le troisième projet, toute relecture est arrêtée tant que `skills#229` n'est pas fusionnée. Son Relecteur s'est arrêté (519 k de contexte), et sept PR attendent, dont celle qui retire CircleCI (#54, CI verte). La fusion de `#229` attend l'accord du produit : le mode « Auto » a refusé que je pose l'ordre.
 - 2026-12-05 0 h 10 UTC — #232 fusionnée par le capitaine. Session du ticket passe-de-forme 1 lancée (Opus, base `main`).
 - 2026-12-05 vers 0 h 30 UTC — Lot A : cinq tours de relecture par un agent neuf, tous les bloquants repris ; décisions A-11, A-12, A-15 révisées dans la spec. Tickets prêts.
 - 2026-12-04 23 h 52 UTC — Contrôle de vie.
