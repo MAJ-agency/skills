@@ -1,6 +1,6 @@
 # `livrer-prets` attend la passe de forme
 
-Status: Fait — branche claude/livraison-apres-la-passe
+Status: Fait — PR #235
 Type: task
 Modèle: opus — une garde dans la boucle du capitaine, en shell, sur un chemin sensible des projets, avec ses cas au banc du dépôt jouet et du faux `gh`.
 Blocked by: 2
