@@ -2,17 +2,29 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.9.1 — 2026-12-05
+## 9.10.1 — 2026-12-05
 
 Patch : le geste `axes` du skill `relecture` ne sort plus en 12 à la lecture de `relecture.securityReview`.
 
 ### Ce qui change
 
-- **`gestes.sh axes`** importait `scripts/chaine/revue-exigee.mjs` de la base en lui donnant son propre chemin pour `process.argv[1]`. Le script se croyait lancé en ligne de commande, jouait son point d'entrée et sortait en échec : toute relecture de la 9.6.0 à la 9.9.0 rendait le verdict `incomplet` (« revue-exigee.mjs en échec à la lecture de relecture.securityReview »), que le script de la base soit d'avant la 9.6.0 ou non. Le premier argument est maintenant un mot, le chemin du module le deuxième. Le banc du skill porte le cas : un `revue-exigee.mjs` qui sort en 1 quand il est le point d'entrée.
+- **`gestes.sh axes`** importait `scripts/chaine/revue-exigee.mjs` de la base en lui donnant son propre chemin pour `process.argv[1]`. Le script se croyait lancé en ligne de commande, jouait son point d'entrée et sortait en échec : toute relecture de la 9.6.0 à la 9.10.0 rendait le verdict `incomplet` (« revue-exigee.mjs en échec à la lecture de relecture.securityReview »), que le script de la base soit d'avant la 9.6.0 ou non. Le premier argument est maintenant un mot, le chemin du module le deuxième. Le banc du skill porte le cas : un `revue-exigee.mjs` qui sort en 1 quand il est le point d'entrée.
 
 ### Ce qu'un projet fait pour en profiter
 
-Rien à reposer : le geste vit dans le plugin. Une session de relecture démarrée après la mise à jour du plugin en profite ; les verdicts `incomplet` rendus de la 9.6.0 à la 9.9.0 pour cette cause se rejouent par une relance du Relecteur.
+Rien à reposer : le geste vit dans le plugin. Une session de relecture démarrée après la mise à jour du plugin en profite ; les verdicts `incomplet` rendus de la 9.6.0 à la 9.10.0 pour cette cause se rejouent par une relance du Relecteur.
+
+## 9.10.0 — 2026-12-05
+
+Mineure : la livraison automatique d'un sujet de chantier attend la passe de forme (ticket 3 de la spec `passe-de-forme`).
+
+### Ce qui change
+
+- **`sujet.sh livrer-prets`** (le capitaine) ne livre plus un sujet « prêt à livrer » qu'une carte de chantier nomme tant qu'une correction de forme y est en attente : il joue `corrections-de-forme.mjs compter sujet/<nom> --seuil 1`, et dit `sujet/<nom> prêt, mais passe de forme due : livraison après sa fusion`. Le conducteur lance la passe ; sa PR fusionnée et les PR sources marquées, le sujet se livre au tour suivant. Un compte en échec, ou le script introuvable, retient aussi la livraison (`corrections de forme illisibles (…) : livraison reprise au tour suivant`), jamais lu « 0 ». `--dry-run` annonce le même refus. Un sujet sans carte de chantier (spec ou tickets seuls, `sujet-auto`) n'est pas gardé, ni `livrer` à la main ; `etat` ne change pas.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer `sujet` (`scripts/chaine/sujet.sh`) et l'étape 0 de `fusionner`, qui pose `scripts/chaine/corrections-de-forme.mjs` à côté : sans lui, `livrer-prets` retient tout sujet de chantier et dit de reposer l'étape 0.
 
 ## 9.9.0 — 2026-12-05
 
