@@ -20,12 +20,12 @@ Le besoin : **le hook lit la ligne `Dépendances:` sur le sujet que le ticket d�
   - l. 78-83 : les sommets des sujets d'`origin` (`git ls-remote --heads origin 'refs/heads/sujet/*'`) ;
   - l. 84-90 : pour chaque `refs/remotes/origin/sujet/*` confirmé par `ls-remote`, chaque fichier non archivé sous `docs/` dont le nom porte le ticket donne une copie, lue par `lireDependances` ;
   - l. 91 : aucune copie → `null`, donc un refus ;
-  - **l. 92 : `return copies.reduce((communs, prevus) => communs.filter((p) => prevus.includes(p)));`**. C'est l'intersection de toutes les copies, sur tous les sujets. Le JSDoc le dit (l. 65) : « Ticket présent sur plusieurs sujets : seuls les paquets que toutes ses copies prévoient. »
+  - **l. 92 : `return copies.reduce((communs, prevus) => communs.filter((p) => prevus.includes(p)));`**. C'est l'intersection de toutes les copies, sur tous les sujets. Le JSDoc le dit (l. 64-65) : « Ticket présent sur plusieurs sujets : seuls les paquets que toutes ses copies prévoient. »
 - La ligne `Sujet:` du ticket n'est lue nulle part dans les gardes d'agent. Seul `skills/chaine/sujet/scripts/sujet.sh` la lit : `LIGNE_SUJET` (l. 192), et `sujet_du_ticket` (l. 235-240) prend celle du ticket, sinon celle de sa spec.
 - **Une copie héritée compte.** `dependancesPrevues` ne distingue pas une copie que le sujet a écrite d'une copie héritée de `develop`. Or un sujet ouvert ou rafraîchi depuis `develop` porte tous les tickets de `develop`. Dès qu'un ticket est sur `develop`, chaque autre sujet en a donc une copie, le plus souvent sans la ligne accordée : l'intersection est vide, et toute dépendance est refusée. C'est le cas le plus probable du défaut remonté. `garde-fichiers.mjs`, `accordes()` (l. 88-160), écarte ces copies héritées pour la ligne `Sensibles:` (`herite`, l. 121-137) ; `dependancesPrevues` ne le fait pas.
 - `regles.mjs` :
   - `lireDependances` (l. 231-239) lit la ligne dans l'en-tête seul, avant la première section `## ` ;
-  - `decisionCommande` (l. 2808-2810) appelle `dependancesPrevues()` et laisse passer si chaque paquet ajouté y figure. La lecture figée de 7.9.x (l. 3374) reçoit la même fonction : elle ne change pas.
+  - `decisionCommande` (l. 2740-2754) passe `dependancesPrevues` à `decisionDuLecteur`, qui l'appelle l. 2808 et laisse passer si chaque paquet ajouté y figure (l. 2810). La lecture figée de 7.9.x (l. 3374) reçoit la même fonction : elle ne change pas.
 - `garde-commandes.test.mjs` :
   - le dépôt jouet `depot()` (l. 21-41) met le ticket sur `develop` sans ligne (`Modèle: sonnet`), puis pousse `sujet/demo` avec la ligne donnée ;
   - le test « ticket sur deux sujets : seuls les paquets que toutes ses copies prévoient passent » (l. 114-124) fige l'intersection entre deux sujets : `sujet/demo` prévoit `leaflet` et `zod`, `sujet/autre` prévoit `leaflet`, et `zod` est refusé ;
@@ -44,7 +44,7 @@ Le besoin : **le hook lit la ligne `Dépendances:` sur le sujet que le ticket d�
 2. **Deux exports neufs dans `regles.mjs`**, juste après `lireDependances`, purs (sans git) :
    - `lireSujet(texte)` → `string[]` : les sujets que nomment les lignes `Sujet:` de l'en-tête (avant la première section `## `).
      - L'en-tête se découpe en lignes par `/\r?\n/` : les fins de ligne CRLF sont lues, et une valeur ne déborde jamais sur la ligne suivante.
-     - Chaque ligne se lit par l'expression de `LIGNE_SUJET` de `sujet.sh` (l. 192), `^(- )?\**Sujet ?:\** *sujet/[a-z0-9][a-z0-9-]*`, prolongée par `([\s,]+sujet/[a-z0-9][a-z0-9-]*)*` pour les valeurs suivantes. Seul ce qui correspond compte : ce qui suit (un commentaire) est ignoré.
+     - Chaque ligne se lit par l'expression de `LIGNE_SUJET` de `sujet.sh` (l. 192), `^(- )?\**Sujet ?:\** *sujet/[a-z0-9][a-z0-9-]*`, prolongée par `([\s,]+sujet/[a-z0-9][a-z0-9-]*)*` pour les valeurs suivantes. Seul ce qui correspond compte : ce qui suit (un commentaire) est ignoré. Les valeurs se tirent de la partie qui correspond par `match(/sujet\/[a-z0-9][a-z0-9-]*/g)`. L'expression n'a pas de drapeau `i`, comme dans `sujet.sh`.
      - Chaque valeur est rendue sous la forme `sujet/<nom>`. Deux lignes `Sujet:` dans l'en-tête rendent l'union de leurs valeurs, sans doublon ; si elles diffèrent, `dependancesDuTicket` refuse (plus d'un sujet).
      - Sans ligne lisible → `[]`. Une ligne hors de l'en-tête ne compte pas, comme pour `lireDependances`.
    - `dependancesDuTicket(copies, specs)` → `string[] | null`.
@@ -56,12 +56,12 @@ Le besoin : **le hook lit la ligne `Dépendances:` sur le sujet que le ticket d�
      - **Aucun sujet déclaré** → l'intersection des `lireDependances` de toutes les copies, comme aujourd'hui. Sans copie → `null`.
 3. **`garde-commandes.mjs` récolte, `regles.mjs` décide.**
    - `dependancesPrevues` garde son début : l. 69-83, garde de `.npmrc` et de `pnpm-workspace.yaml` comprise. Elle garde aussi sa source, les seuls `origin/sujet/*` confirmés par `ls-remote`. Elle ne lit toujours pas `develop` : un ticket hors sujet reste refusé.
-   - Dans la boucle des l. 85-90, elle pousse `{ sujet, texte }` pour chaque copie du ticket. `sujet` est la ref sans `refs/remotes/origin/`, et `texte` le contenu par `git show`. Pour chaque copie de la spec, elle pousse dans `specs` : ce sont les fichiers non archivés dont `identifiants.identifiantDeLaSpec(nom)` vaut `id.slice(0, -3)`.
+   - Dans la boucle des l. 85-90, elle pousse `{ sujet, texte }` pour chaque copie du ticket. `sujet` est la ref sans `refs/remotes/origin/`, et `texte` le contenu par `git show`. Pour chaque copie de la spec, elle pousse dans `specs` : ce sont les fichiers non archivés dont `identifiants.identifiantDeLaSpec(chemin.split('/').pop() ?? '')` vaut `id.slice(0, -3)`, lu comme `identifiantDuTicket` à la l. 89. La déstructuration de la l. 77 gagne `identifiantDeLaSpec`.
    - Elle rend ensuite `dependancesDuTicket(copies, specs)`. Les l. 91-92 partent.
    - Le JSDoc (l. 61-67) est récrit. Il dit la règle de la décision 2 et renvoie à `dependancesDuTicket`.
    - La l. 42 devient `const { decisionCommande, dependancesDuTicket } = await charger('regles.mjs', { decisionCommande: 'function', dependancesDuTicket: 'function' });`. Le hook n'appelle plus `lireDependances`, qui reste exportée de `regles.mjs`.
-   - Les copies héritées de `develop` ne sont pas écartées. Sur le sujet déclaré, elles ne comptent plus. Sans sujet déclaré, elles comptent comme aujourd'hui.
-4. **`RAISON_DEPENDANCE` (`regles.mjs` l. 168) ne change pas.** Elle dit déjà « lue sur le sujet » et « ticket hors sujet ». Un sujet déclaré sans copie du ticket, ou un `Sujet:` à plusieurs valeurs, y entrent comme « cette ligne ne se lit pas ».
+   - Les copies héritées de `develop` ne sont pas écartées. Avec un sujet déclaré, seules comptent les copies de ce sujet, héritées ou non ; celles des autres sujets ne comptent plus. Sans sujet déclaré, toutes comptent, comme aujourd'hui.
+4. **`RAISON_DEPENDANCE` (`regles.mjs` l. 168) ne change pas.** Elle dit déjà « lue sur le sujet » et « ticket hors sujet ». Un sujet déclaré sans copie du ticket, un `Sujet:` à plusieurs valeurs, ou des copies en désaccord, y entrent comme « cette ligne ne se lit pas ».
 5. **La méthode suit.** Dans `chaine-de-production.md` l. 76, la phrase « un ticket présent sur plusieurs sujets ne laisse passer que les paquets que toutes ses copies prévoient » devient : « la copie qui fait foi est celle du sujet que déclare la ligne `Sujet:` du ticket (sinon de sa spec) ; un ticket qui n'en déclare aucun ne laisse passer que les paquets que toutes ses copies prévoient ; une ligne `Sujet:` qui nomme plusieurs sujets, ou des copies en désaccord, font refuser. » Le reste de la ligne ne change pas.
 6. **Les bancs.**
    - **`regles.test.mjs`**, deux tests neufs après celui des l. 969-977. L'import de la l. 17 gagne `lireSujet` et `dependancesDuTicket`.
@@ -78,28 +78,29 @@ Le besoin : **le hook lit la ligne `Dépendances:` sur le sujet que le ticket d�
        - pas de ligne → `[]`.
      - `dependancesDuTicket` :
        - sujet déclaré `sujet/demo` qui prévoit `leaflet`, copie sans ligne sur `sujet/autre` → `['leaflet']` ;
-       - sujet déclaré `sujet/demo` qui prévoit `leaflet`, `sujet/autre` qui prévoit `leaflet` et `zod` → `['leaflet']` ;
+       - sujet déclaré `sujet/demo` qui prévoit `leaflet`, `sujet/autre` qui prévoit `zod` → `['leaflet']` ;
        - sujet déclaré `sujet/absent`, copies sur `sujet/demo` seulement → `null` ;
        - copies en désaccord (`Sujet: sujet/demo` sur l'une, `Sujet: sujet/autre` sur l'autre) → `null` ;
        - `Sujet: sujet/demo, sujet/autre` → `null` ;
        - deux lignes `Sujet:` qui diffèrent dans l'en-tête d'une copie → `null` ;
-       - ticket sans `Sujet:`, spec qui déclare `sujet/demo` → la copie de `sujet/demo` seule ;
+       - ticket sans `Sujet:` ; copie de `sujet/demo` qui prévoit `leaflet`, copie de `sujet/autre` qui prévoit `zod` ; spec sur `sujet/demo` avec `Sujet: sujet/demo` → `['leaflet']` ;
        - ticket sans `Sujet:` ni spec qui en déclare : `sujet/demo` prévoit `leaflet` et `zod`, `sujet/autre` prévoit `leaflet` → `['leaflet']` (l'intersection, comme aujourd'hui) ;
-       - deux copies sur un même sujet → leur intersection ;
-       - aucune copie → `null`.
+       - `Sujet: sujet/demo` ; deux copies sur `sujet/demo`, l'une qui prévoit `leaflet` et `zod`, l'autre `leaflet` → `['leaflet']` ;
+       - `dependancesDuTicket([], [])` → `null`.
    - **`garde-commandes.test.mjs`**, sur le dépôt jouet. La ligne passée à `depot()` peut porter deux lignes d'en-tête : `'Sujet: sujet/demo\nDépendances: `leaflet`'`. Un second sujet qui ne porte que la copie de `develop` se pousse par `d.git('push', '-q', 'origin', 'refs/remotes/origin/develop:refs/heads/sujet/autre')`, puis `d.git('fetch', '-q', 'origin')`.
      - **Le cas du défaut**. `sujet/demo` déclare `sujet/demo` et prévoit `leaflet`. `sujet/autre` porte la copie de `develop`, sans ligne. → `pnpm add leaflet` passe. Ce cas est rouge sur `main` : il prouve le défaut.
-     - **Le sujet déclaré fait seul foi**. `sujet/demo` déclare `sujet/demo` et prévoit `leaflet`. `sujet/autre`, parti de `develop`, porte une copie qui déclare `sujet/demo` et prévoit `leaflet` et `zod`. → `pnpm add leaflet` passe, `pnpm add zod` est refusé.
+     - **Le sujet déclaré fait seul foi**. `depot('Sujet: sujet/demo\nDépendances: `leaflet`')`. Puis `sujet/autre` se construit comme dans le test des l. 114-124 : `d.git('checkout', '-q', 'origin/develop')` ; `writeFileSync(join(d.travail, TICKET), ticket('Sujet: sujet/demo\nDépendances: `leaflet`, `zod`'))` ; `d.git('commit', '-qam', 'autre sujet')` ; `d.git('push', '-q', 'origin', 'HEAD:refs/heads/sujet/autre')` ; `d.git('fetch', '-q', 'origin')` ; `d.git('checkout', '-q', 'feat/spec-all-demo-1-01-carte')`. → `pnpm add leaflet` passe, `pnpm add zod` est refusé.
      - **Sans `Sujet:`, l'intersection**. Le test des l. 114-124 reste tel quel, nom et attendus compris. Il gagne une assertion : `pnpm add dayjs`, absent des deux copies, est refusé.
      - **Sujet déclaré absent**. La copie de `sujet/demo` déclare `sujet/absent` et prévoit `leaflet`. → `pnpm add leaflet` est refusé.
-     - **Spec qui déclare**. Le ticket, sans `Sujet:`, prévoit `leaflet` sur `sujet/demo`. Sa spec est posée sur le même sujet par `depot('Dépendances: `leaflet`', { copies: { 'docs/features/demo/all/SPEC_ALL_DEMO-1-demo.spec.md': 'Sujet: sujet/demo' } })`. `sujet/autre`, parti de `develop`, porte une copie du ticket qui prévoit `zod`. → `pnpm add leaflet` passe, `pnpm add zod` est refusé.
+     - **Spec qui déclare**. Le ticket, sans `Sujet:`, prévoit `leaflet` sur `sujet/demo`. Sa spec est posée sur le même sujet par `depot('Dépendances: `leaflet`', { copies: { 'docs/features/demo/all/SPEC_ALL_DEMO-1-demo.spec.md': 'Sujet: sujet/demo' } })`. `sujet/autre` se construit par les mêmes gestes que le cas précédent, avec `ticket('Dépendances: `zod`')`. → `pnpm add leaflet` passe, `pnpm add zod` est refusé.
    - Aucun test existant ne change d'attendu, et aucun n'est assoupli. Les tests des l. 81-87 et des l. 114-124 restent tels quels ; le second gagne l'assertion sur `dayjs`.
 7. **La version** : le correctif suivant de `main` au moment de la PR, au troisième chiffre. La session lit `main` juste avant de pousser, car d'autres PR livrent en même temps. La version va dans `.claude-plugin/plugin.json` et dans `NOTES-DE-VERSION.md`. La note dit :
+   - en tête : « Patch : la ligne `Dépendances:` d'un ticket qui déclare son sujet se lit sur ce sujet seul (ticket 131). » ;
    - sous « Ce qui change » : la ligne `Dépendances:` se lit sur le sujet que déclare la ligne `Sujet:` du ticket, sinon de sa spec. Une copie du ticket sur un autre sujet ne fait plus refuser une dépendance accordée. Sans sujet déclaré, toutes les copies doivent prévoir le paquet, comme avant. Une ligne `Sujet:` à plusieurs valeurs, ou des copies en désaccord, font refuser ;
    - sous « Ce qu'un projet fait pour en profiter » :
-     - reposer les scripts d'agent, `references/agent/*` → `scripts/agent/` (`socle-chaine-de-production`, étape 4), puis jouer le banc, `node --test scripts/agent/*.test.mjs` ;
+     - reposer `garde-commandes.mjs` et `regles.mjs` ensemble (tout `references/agent/*` → `scripts/agent/`, `socle-chaine-de-production`, étape 4), puis jouer le banc, `node --test scripts/agent/*.test.mjs` ;
      - un ticket dont la ligne `Dépendances:` s'écrit sur son sujet déclare ce sujet par `Sujet:`, ou sa spec le déclare. Sinon, le comportement d'avant s'applique ;
-     - après un changement de sujet, des copies en désaccord font refuser jusqu'au rafraîchissement des sujets ;
+     - après un changement de sujet, des copies en désaccord font refuser jusqu'à ce que toutes les copies du ticket nomment le même sujet (`develop` corrigé, puis les sujets rafraîchis) ;
      - un projet qui avait contourné le refus chez lui retire son contournement ;
      - facultatif : reposer la l. 76 de `docs/agents/chaine-de-production.md`.
 8. **Les commits et le corps de la PR ne portent pas la ligne `Claude-Session:`** (`CLAUDE.md`, `P-69`). `node scripts/attribution.mjs` passe avant chaque push. Ni la PR, ni les commits, ni la note ne nomment le projet qui a remonté le défaut, ni personne : « un projet ».
@@ -121,4 +122,4 @@ Le besoin : **le hook lit la ligne `Dépendances:` sur le sujet que le ticket d�
 ## Comments
 
 - 2026-12-05 — Écrit sur le défaut remonté par le troisième projet, vérifié sur `origin/main` à `260545f` (plugin 9.12.1). Le code fait ce qui est remonté : l'intersection de toutes les copies, l. 92 de `garde-commandes.mjs`. Deux précisions du relevé. Les copies héritées de `develop` comptent, ce qui rend le défaut courant. La lecture de `Dépendances:` est dans `garde-commandes.mjs` seul : `garde-fichiers.mjs` lit `Sensibles:`. Le graphe graphify n'existe pas dans ce worktree (`graphify-out/` absent) : le relevé s'est fait par `grep`.
-- 2026-12-05 — Relu par un agent neuf (`maj-skills:axe-de-relecture`) : trois bloquants repris (la lecture sans sujet déclaré, la phrase de la méthode, l'expression et les cas de `lireSujet`), remarques intégrées. La lecture sans sujet déclaré reste stricte, l'intersection de toutes les copies, par décision de l'architecte.
+- 2026-12-05 — Relu par un agent neuf (`maj-skills:axe-de-relecture`) : trois bloquants repris (la lecture sans sujet déclaré, la phrase de la méthode, l'expression et les cas de `lireSujet`), remarques intégrées. La lecture sans sujet déclaré reste stricte, l'intersection de toutes les copies, par décision de l'architecte. Seconde relecture : quatre retouches reprises.
