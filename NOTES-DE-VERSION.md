@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.10.1 — 2026-12-05
+## 9.10.2 — 2026-12-05
 
 ### Ce qui change
 
@@ -15,6 +15,18 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.10.1 — 2026-12-05
+
+Patch : le geste `axes` du skill `relecture` ne sort plus en 12 à la lecture de `relecture.securityReview`.
+
+### Ce qui change
+
+- **`gestes.sh axes`** importait `scripts/chaine/revue-exigee.mjs` de la base en lui donnant son propre chemin pour `process.argv[1]`. Le script se croyait lancé en ligne de commande, jouait son point d'entrée et sortait en échec : toute relecture de la 9.6.0 à la 9.10.0 rendait le verdict `incomplet` (« revue-exigee.mjs en échec à la lecture de relecture.securityReview »), que le script de la base soit d'avant la 9.6.0 ou non. Le premier argument est maintenant un mot, le chemin du module le deuxième. Le banc du skill porte le cas : un `revue-exigee.mjs` qui sort en 1 quand il est le point d'entrée.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien à reposer : le geste vit dans le plugin. Une session de relecture démarrée après la mise à jour du plugin en profite ; les verdicts `incomplet` rendus de la 9.6.0 à la 9.10.0 pour cette cause se rejouent par une relance du Relecteur.
 
 ## 9.10.0 — 2026-12-05
 
