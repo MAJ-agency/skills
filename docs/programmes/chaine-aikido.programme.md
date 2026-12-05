@@ -86,12 +86,14 @@ Décisions de l'architecte :
 
 ## Coût
 
-| Session                                | Rôle       | Coût relevé                                            |
-| -------------------------------------- | ---------- | ------------------------------------------------------ |
-| architecte chaine-aikido du 2026-12-04 | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons) |
-| capitaine skills du 2026-12-04         | capitaine  | à relever                                              |
-| ticket cout-relecture 1 du 2026-12-05  | ticket     | à relever                                              |
-| ticket passe-de-forme 4 du 2026-12-05  | ticket     | à relever                                              |
+| Session                                        | Rôle       | Coût relevé                                            |
+| ---------------------------------------------- | ---------- | ------------------------------------------------------ |
+| architecte chaine-aikido du 2026-12-04         | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons) |
+| capitaine skills du 2026-12-04                 | capitaine  | à relever                                              |
+| ticket cout-relecture 1 du 2026-12-05          | ticket     | 1,14 $, session archivée (contexte 139 k jetons)       |
+| ticket passe-de-forme 4 du 2026-12-05          | ticket     | à relever                                              |
+| ticket cout-relecture 2 du 2026-12-05          | ticket     | à relever                                              |
+| ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | à relever                                              |
 
 ## Passation
 
@@ -112,6 +114,8 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 11 h 27 UTC — #241 (ticket 129, documentation) fusionnée ; session du ticket 129 lancée (Sonnet, base `main`), son diff relu par l'architecte avant fusion. La session du ticket passe-de-forme 4, endormie depuis 10 h 11 sans PR (une suite de tests lancée sans réveil), relancée par message.
+- 2026-12-05 11 h 19 UTC — #240 (ticket cout-relecture 1, 9.11.0) fusionnée ; session archivée, 1,14 $. Session du ticket cout-relecture 2 lancée (Opus, base `main`). #241 : branche mise à jour par le produit, ordre reposé au nouveau sommet.
 - 2026-12-05 9 h 52 UTC — #238 fusionnée. Sessions des tickets cout-relecture 1 et passe-de-forme 4 lancées en parallèle (Sonnet, base `main`). Le ticket cout-relecture 2 suit sa cinquième relecture par un agent neuf, sur une branche locale, avant sa PR de documentation.
 - 2026-12-05 10 h UTC — Lot C : spec `cout-relecture` et tickets relus trois fois par un agent neuf. Ticket 1 (T1) et ticket 4 de `passe-de-forme` (Q-1) prêts ; ticket 2 (T3) en reprise (`needs-info`). La PR de documentation entre les quatre fichiers, les sessions des tickets 1 et 4 partent après sa fusion.
 - 2026-12-05 9 h UTC — Le produit valide T1 et T3 (P-7) et répond à Q-1 (B) et Q-4 (A) (P-8). Tickets à écrire, relire par un agent neuf, puis lancer. Le troisième projet : #54 refusée au tour 1 (deux bloquants de ticket, l'en-tête de `ci.yml` et la preuve de l'ADR) ; reprise poussée, `SPEC_ALL_SOC-1.31` ouvert pour l'en-tête.
