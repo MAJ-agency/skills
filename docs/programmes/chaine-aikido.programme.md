@@ -44,11 +44,11 @@ Le plan d'action de l'analyse, réduit à ce qui touche le plugin :
 
 Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 
-| n°  | Chantier                       | Dépôt    | Spec                          | Conducteur   | État                                                                                                                                                 |
-| --- | ------------------------------ | -------- | ----------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Lot D : CI choisie à la pose   | `skills` | —                             | l'architecte | fusionné (#230, 9.7.0)                                                                                                                               |
-| 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                               |
-| 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 lancé le 2026-12-05 à 0 h 10 UTC |
+| n°  | Chantier                       | Dépôt    | Spec                          | Conducteur   | État                                                                                                                                                                                   |
+| --- | ------------------------------ | -------- | ----------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Lot D : CI choisie à la pose   | `skills` | —                             | l'architecte | fusionné (#230, 9.7.0)                                                                                                                                                                 |
+| 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                                                                 |
+| 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 lancé le 2026-12-05 à 1 h 13 UTC |
 
 ## Decisions-so-far
 
@@ -98,6 +98,7 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 1 h 13 UTC — #233 (ticket 1, 9.8.0) fusionnée par le capitaine ; session du ticket 1 archivée ; ticket 2 lancé (Sonnet, base `main`).
 - 2026-12-05 0 h 43 UTC — Contrôle de vie.
   - Ticket 1 de la passe de forme : PR #233 poussée, bancs en cours, 11,40 $.
   - Dans le troisième projet, toute relecture est arrêtée tant que `skills#229` n'est pas fusionnée. Son Relecteur s'est arrêté (519 k de contexte), et sept PR attendent, dont celle qui retire CircleCI (#54, CI verte). La fusion de `#229` attend l'accord du produit : le mode « Auto » a refusé que je pose l'ordre.
