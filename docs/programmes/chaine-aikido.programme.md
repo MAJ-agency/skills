@@ -4,7 +4,7 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 (#244) en 9.12.2, à fusionner ; ticket 131 écrit ; lot B, T2 et T5 en attente de mesures (A-2) ; le troisième projet reçoit la nouvelle version en premier (P-13)
+Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 fusionné (#244, 9.12.2) ; ticket 131 écrit ; lot B, T2 et T5 en attente de mesures (A-2) ; le troisième projet reçoit la nouvelle version en premier (P-13)
 Responsable: le responsable du produit
 Architecte: architecte chaine-aikido du 2026-12-05 (session de suite ouverte par le produit depuis l'application, mode « Auto », dépôts `skills` et `anchorpost`) ; précédente : architecte chaine-aikido du 2026-12-04
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
@@ -112,7 +112,7 @@ Décisions de l'architecte :
 
 État au 2026-12-05, 19 h UTC :
 
-1. #244 (ticket 129) : passée en 9.12.2 par l'architecte (notes de version rétablies après la fusion de `main`), contre-relecture au nouveau sommet, puis ordre et label. Elle porte déjà trois renvois du capitaine, dont un « ordre mal formé » écrit avec un tiret au lieu de « : » : selon la forme exacte, le capitaine peut la compter au plafond. Dans ce cas, c'est le produit qui la fusionne à la main.
+1. #244 (ticket 129) : fusionnée par le capitaine (3) le 2026-12-05 à 19 h 16 UTC, plugin 9.12.2 ; le capitaine ne l'a pas comptée au plafond.
 2. Ticket 131 : écrit, à relire par un agent neuf, puis session lancée (Sonnet).
 3. Le troisième projet (son architecte, ouvert par le produit, à ne pas archiver) : sa PR #62 repose 9.10.1 ; sa mise à niveau en 9.12.x passe par lui. Aucun script posé ne change de comportement entre 9.10.1 et 9.12.x.
 4. Lot B, T2 et T5 : mesures à relever dans le troisième projet, le coût total de sa PR 58 (tour 8, double relecture), puis le coût de relecture des PR suivantes.
@@ -128,6 +128,7 @@ Gestes du produit en attente :
 
 ## Journal
 
+- 2026-12-05 19 h 40 UTC — #244 fusionnée par le capitaine (3) à 19 h 16 (b9dad5e, 9.12.2), arbre identique au sommet relu conforme. #248 (cette carte et le ticket 131) renvoyée pour retard sur `main`, `main` fusionnée dans la branche, ordre reposé.
 - 2026-12-05 19 h UTC — Architecte de suite ouvert par le produit. Capitaine skills (3) lancé (Sonnet). #244 : la fusion de `main` faite par le produit (3748e54) avait mêlé l'entrée 9.12.1 de `main` et celle du ticket ; contenu du ticket vérifié identique au sommet relu conforme (b694abd), hors fichiers de version ; passée en 9.12.2 (cc0c2df), contre-relecture lancée. Ticket 131 (hook des dépendances) confié à un sous-agent.
 - 2026-12-05 entre 14 h et 18 h 40 UTC — Capitaine skills du 2026-12-04 archivé à 80,97 $ (contexte trop gros) ; capitaine (2) lancé, puis archivé à la passation (0,33 $). #247 (ticket 130, 9.12.1) fusionnée, session archivée (0,62 $). #244 renvoyée pour conflit après #247, `main` fusionnée dans la branche par le produit ; session du ticket 129 archivée (1,36 $).
 - 2026-12-05 14 h UTC — #245 (ticket cout-relecture 2, T3, 9.12.0) fusionnée à 12 h 44 : **lot C livré**, session archivée, 6,08 $. #243 (passe-de-forme 4, 9.11.1) fusionnée à 11 h 58, session archivée, 0,94 $. #244 (ticket 129) reprise en 9.12.1 après un ordre mal formé (un saut de ligne final), relue conforme. Le troisième projet : sa repose (#62 de son dépôt, plugin 9.10.1, `documentationSimple: true`) est en relecture ; aucun script posé ne change de 9.10.1 à 9.12.0 ; il pose `securityReview: livraison` sur sa propre décision, écart à la recommandation de l'architecte porté au produit. Sa relecture a levé quatre constats sur le plugin : ticket 130 écrit, en relecture par un agent neuf. Sa PR 58 en est au tour 8 en double relecture : coût à relever pour la mesure du lot B.
