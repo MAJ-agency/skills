@@ -28,17 +28,17 @@ Un projet posé avec ce gabarit relit ses PR de pure documentation en une sessio
    - à `securityReview` : après « `pr` (le défaut) ou `livraison` », la phrase de A-4 ;
    - aucune autre phrase ne change.
 2. **`socle-chaine-de-production/references/CONTENU.md` l. 5.**
-   - « Opus en effort moyen et Opus en effort extra » devient « Opus en effort moyen et Opus en effort élevé (`high`) (sans ces sous-clés, le Relecteur prend Opus en effort moyen et Opus en effort extra) » ;
+   - « Opus en effort moyen et Opus en effort extra » devient « Opus en effort moyen et Opus en effort élevé (`high` ; sans ces sous-clés, le Relecteur prend Opus en effort moyen et Opus en effort extra) » ;
    - « `documentationSimple`, `false` dans le gabarit : à `true`, » devient « `documentationSimple`, `true` dans le gabarit (`false` sans la sous-clé) : à `true`, » ;
    - à `securityReview`, après « `pr` dans le gabarit », la phrase de A-4.
 3. **`socle-chaine-de-production/SKILL.md` l. 23.** « relu en régime sensible (effort extra, `/security-review`) » devient « relu en régime sensible (le couple `relecture.sensible`, effort élevé dans le gabarit, et `/security-review`) ».
 4. **`chaine-de-production.md`.**
    - l. 23 (§ 1, tableau des rôles, ligne « Session de relecture ») : « Opus, effort moyen ; effort extra pour une PR sensible » devient « Opus, effort moyen ; effort élevé pour une PR sensible (valeurs du gabarit) ». Garder l'alignement du tableau (prettier).
-   - l. 42 (§ 2, point 4 bis), après « Une règle de criticité haute veut deux verdicts validés de deux sessions, et le produit en est informé. » : « Avec `relecture.documentationSimple` à `true` (le gabarit le pose), une PR de pure documentation a une session, même sur une règle haute ; seule la descente d'une règle haute en garde deux. `/security-review` se lance sur chaque PR sensible (`relecture.securityReview` à `pr`) ; » puis la phrase de A-4.
+   - l. 42 (§ 2, point 4 bis), après « Une règle de criticité haute veut deux verdicts validés de deux sessions, et le produit en est informé. » : « Avec `relecture.documentationSimple` à `true` (le gabarit le pose), une PR de pure documentation a une session, même sur une règle haute ; seule la descente d'une règle haute ou un en-tête illisible en garde deux. `/security-review` se lance sur chaque PR sensible (`relecture.securityReview` à `pr`) ; » puis la phrase de A-4.
 5. **L'ADR `relecture-independante`.**
    - Point 9 (l. 22) : « sur option (`relecture.documentationSimple` à `true`) » devient « posée par le gabarit du contrat (`relecture.documentationSimple` à `true` ; un contrat sans la sous-clé ne l'a pas) ». Les mots « sur option » disparaissent du point 9.
    - Point 12 (l. 25) : après « (`relecture.securityReview`, `pr` par défaut) », la phrase de A-4.
-6. **`relecteur/references/CONTENU.md` l. 13.** « (`opus`/`medium` et `opus`/`xhigh` par défaut, `A-128`). Le lot 6c la pose dans le gabarit du socle avec ces valeurs. » devient « (`opus`/`medium` et `opus`/`xhigh` sans la sous-clé, `A-128`). Le gabarit du socle pose `opus`/`medium` et `opus`/`high` (P-7 de la carte `chaine-aikido`) ; les défauts du script ne changent pas, pour qu'un contrat posé avant garde son comportement. »
+6. **`relecteur/references/CONTENU.md` l. 13.** « (`opus`/`medium` et `opus`/`xhigh` par défaut, `A-128`). Le lot 6c la pose dans le gabarit du socle avec ces valeurs. » devient « (`opus`/`medium` et `opus`/`xhigh` sans la sous-clé, `A-128`). Le gabarit du socle pose `opus`/`medium` et `opus`/`high` (spec `cout-relecture`, A-2) ; les défauts du script ne changent pas, pour qu'un contrat posé avant garde son comportement. »
 7. **`relecteur.mjs`.** Le commentaire de A-2, au-dessus de la ligne `DEFAUTS`, sans toucher à cette ligne.
 8. **Bancs.** `scripts/bascule.test.mjs` :
    - l. 305 : le gabarit attendu porte `sensible: { modele: "opus", effort: "high" }` et `documentationSimple: true` ;
