@@ -1,6 +1,6 @@
 # Un seul axe, « Documentation simple », pour une PR de pure documentation en relecture simple
 
-Status: ready-for-agent
+Status: needs-info
 Type: task
 Modèle: opus — un geste shell à étendre sans casser ses sorties, un prompt et une liste fermée à écrire sur le modèle des trois autres, une exception de tri redite à dix endroits, des bancs à suivre.
 Blocked by: 1
