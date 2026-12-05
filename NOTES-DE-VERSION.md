@@ -15,6 +15,17 @@ Mineure : une PR de pure documentation en relecture simple n'a qu'un axe, Docume
 ### Ce qu'un projet fait pour en profiter
 
 Rien à reposer pour l'axe : le geste, le prompt et les critères vivent dans le plugin, et `axes` joue `revue-exigee.mjs` et `double-relecture.mjs` déjà posés. Un projet dont le contrat n'a pas `documentationSimple: true` ne change pas (note de la 9.11.0). Reposer l'ADR « relecture indépendante », `docs/agents/chaine-de-production.md` et `CONTEXT.md` ne s'impose pas.
+## 9.11.1 — 2026-12-05
+
+Patch : avant de proposer une livraison à la main, le conducteur lance la passe de forme due (ticket 4 de la spec `passe-de-forme`).
+
+### Ce qui change
+
+- **Le conducteur** (`chantier`, § 7 point 1) joue `corrections-de-forme.mjs compter sujet/<nom> --seuil 1` avant de proposer `sujet.sh livrer` à la main : passe due, il la lance et propose la livraison après la fusion de sa PR ou la marque `Forme — passe sans PR` ; sous-PR de vague ouverte ou compte illisible, il le dit et le produit choisit. Le produit peut la faire sauter : la carte le note au `## Journal` avant la livraison. `sujet.sh` ne change pas.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien à reposer : le skill `chantier` se lit dans le plugin.
 
 ## 9.11.0 — 2026-12-05
 
