@@ -51,7 +51,7 @@ La relecture d'une PR de pure documentation quand le contrat le règle : une ses
 _Avoid_: relecture légère
 
 **Constat**:
-Ce qu'un axe relève. Deux gravités : bloquant (un écart à un critère écrit : il se corrige, ou se conteste) et doute (une question, sans obligation). Un écart de pure rédaction, qui ne changerait ni le code écrit à partir du texte ni la preuve attendue, est un doute, renvoyé à la passe de forme.
+Ce qu'un axe relève. Deux gravités : bloquant (un écart à un critère écrit : il se corrige, ou se conteste) ; un bloquant dit ce qui serait différent s'il restait (ce qu'un agent coderait autrement, ce que le code ferait de faux, la preuve qui manquerait) : sans cette justification, il n'est pas bloquant, sauf un constat de sécurité ou sur une règle haute ; et doute (une question, sans obligation). Un écart de pure rédaction, qui ne changerait ni le code écrit à partir du texte ni la preuve attendue, est un doute, renvoyé à la passe de forme.
 _Avoid_: défaut, « à corriger », mineur
 
 **Verdict**:

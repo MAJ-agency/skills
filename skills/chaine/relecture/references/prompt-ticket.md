@@ -48,13 +48,13 @@ Interdits :
 - tout constat sans critère cité : il sera écarté.
 
 Gravité, deux seulement :
-- bloquant : un écart à un critère de la liste. Il se corrige, ou se conteste ;
+- bloquant : un écart à un critère de la liste qui ferait coder un agent autrement, rendrait le code faux ou laisserait une preuve manquer ; tu dis lequel. Il se corrige, ou se conteste ;
 - doute : le diff et le dépôt ne permettent pas de trancher. C'est une question, sans obligation :
   dis quelle information manque, en une phrase.
 
 Format de sortie, et rien d'autre :
 - une ligne par constat :
-  <fichier>:<ligne ou surface> — <écart, une phrase> — <critère Tn, et la règle ou la section du ticket> — <bloquant | doute> — <pour un bloquant : le test qui l'aurait attrapé, une phrase, ou « aucun test : » et pourquoi ; pour un doute : « — »>
+  <fichier>:<ligne ou surface> — <écart, une phrase> — <critère Tn, et la règle ou la section du ticket> — <bloquant | doute> — <pour un bloquant : « si le constat restait : » puis ce qu'un agent coderait autrement, ce que le code ferait de faux ou la preuve qui manquerait, une phrase ; pour un doute : « — »> — <pour un bloquant : le test qui l'aurait attrapé, une phrase, ou « aucun test : » et pourquoi ; pour un doute : « — »>
 - ou, s'il n'y a rien : « aucun écart »
 - puis une ligne par cas non prouvé que T3 (d) laisse à un autre ticket :
   « cas <règle>#<id> porté par <ticket> »
