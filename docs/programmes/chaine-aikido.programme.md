@@ -4,7 +4,7 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lots D et A livrés (#230, #231 ; #233 à #235, 9.10.0) ; lot C : T1, T3 et la passe avant une livraison à la main validés (P-7, P-8), tickets en écriture ; lot B, T2 et T5 en attente (A-2)
+Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0) ; lot B, T2 et T5 en attente de mesures (A-2) ; le troisième projet reçoit la nouvelle version en premier (P-13)
 Responsable: le responsable du produit
 Architecte: architecte chaine-aikido du 2026-12-04 (session ouverte par le produit depuis l'application, mode « Auto », dépôts `skills`, `anchorpost`, le deuxième et le troisième projet)
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
@@ -73,6 +73,7 @@ Décisions du produit :
 - P-10 — (2026-12-05) Aikido Code Quality à l'essai sur les PR : commentaires « High and above », aucun échec de check. Non bloquant, on regarde ce qu'il trouve (l'analyse recommandait de garder nos axes et nos gates).
 - P-11 — (2026-12-05) Aikido Deep Review non activé sur les PR : le produit le lance à la main, de temps en temps.
 - P-12 — (2026-12-05) Aikido branché sur les dépôts de l'organisation, `skills` compris : échec de gate à « High and above », analyses de dépendances, SAST, IaC et secrets. Le check `Aikido Security: check code` devient exigé (`develop` et `main`) après environ une semaine d'observation ; aucun check existant n'est retiré avant. Ensuite seulement, `secret-detection` du deuxième projet sort au nettoyage (P-5), et `relecture.securityReview` passe à `livraison` dans les projets.
+- P-13 — (2026-12-05) Réponse A : le troisième projet, en régime 8, reçoit la nouvelle version dès la fusion de T3, en mise à jour simple. `anchorpost` et le quatrième projet, en régime 7, passent au régime 8 plus tard, une fois la relecture allégée vue sur quelques PR du troisième projet. Raison : mesurer le gain avant de payer deux bascules.
 - P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
 
 Décisions de l'architecte :
@@ -90,14 +91,14 @@ Décisions de l'architecte :
 
 ## Coût
 
-| Session                                        | Rôle       | Coût relevé                                            |
-| ---------------------------------------------- | ---------- | ------------------------------------------------------ |
-| architecte chaine-aikido du 2026-12-04         | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons) |
-| capitaine skills du 2026-12-04                 | capitaine  | à relever                                              |
-| ticket cout-relecture 1 du 2026-12-05          | ticket     | 1,14 $, session archivée (contexte 139 k jetons)       |
-| ticket passe-de-forme 4 du 2026-12-05          | ticket     | à relever                                              |
-| ticket cout-relecture 2 du 2026-12-05          | ticket     | à relever                                              |
-| ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | à relever                                              |
+| Session                                        | Rôle       | Coût relevé                                               |
+| ---------------------------------------------- | ---------- | --------------------------------------------------------- |
+| architecte chaine-aikido du 2026-12-04         | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons)    |
+| capitaine skills du 2026-12-04                 | capitaine  | 62,66 $ au 2026-12-05 11 h 25 UTC (contexte 650 k jetons) |
+| ticket cout-relecture 1 du 2026-12-05          | ticket     | 1,14 $, session archivée (contexte 139 k jetons)          |
+| ticket passe-de-forme 4 du 2026-12-05          | ticket     | 0,94 $, session archivée (contexte 126 k jetons)          |
+| ticket cout-relecture 2 du 2026-12-05          | ticket     | 6,08 $, session archivée (contexte 267 k jetons)          |
+| ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | à relever                                                 |
 
 ## Passation
 
@@ -119,6 +120,7 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 14 h UTC — #245 (ticket cout-relecture 2, T3, 9.12.0) fusionnée à 12 h 44 : **lot C livré**, session archivée, 6,08 $. #243 (passe-de-forme 4, 9.11.1) fusionnée à 11 h 58, session archivée, 0,94 $. #244 (ticket 129) reprise en 9.12.1 après un ordre mal formé (un saut de ligne final), relue conforme. Le troisième projet : sa repose (#62 de son dépôt, plugin 9.10.1, `documentationSimple: true`) est en relecture ; aucun script posé ne change de 9.10.1 à 9.12.0 ; il pose `securityReview: livraison` sur sa propre décision, écart à la recommandation de l'architecte porté au produit. Sa relecture a levé quatre constats sur le plugin : ticket 130 écrit, en relecture par un agent neuf. Sa PR 58 en est au tour 8 en double relecture : coût à relever pour la mesure du lot B.
 - 2026-12-05 11 h 55 UTC — Troisième projet : #54 fusionnée par le produit (squash, b306ea7), la configuration CircleCI a quitté le dépôt ; reste au produit le contexte CircleCI de lecture GitHub et son jeton. Aikido branché sur les dépôts de l'organisation (P-10 à P-12), check `Aikido Security: check code` non exigé pendant l'observation, aucun check retiré d'ici là. Un quatrième projet entre dans le programme : chaîne en régime 7, CI GitHub Actions, `zizmor` non exigé sur `develop` ; sa repose du socle part avec celle du troisième projet. #243 (passe-de-forme 4) et #244 (ticket 129, relue conforme par l'architecte) livrées, toutes deux en 9.11.1 : la seconde fusionnée prendra 9.11.2. Le capitaine de `skills` coûte environ 2,80 $ par réveil (contexte de 650 k jetons, 62,66 $ au total) : à relancer neuf.
 - 2026-12-05 11 h 27 UTC — #241 (ticket 129, documentation) fusionnée ; session du ticket 129 lancée (Sonnet, base `main`), son diff relu par l'architecte avant fusion. La session du ticket passe-de-forme 4, endormie depuis 10 h 11 sans PR (une suite de tests lancée sans réveil), relancée par message.
 - 2026-12-05 11 h 19 UTC — #240 (ticket cout-relecture 1, 9.11.0) fusionnée ; session archivée, 1,14 $. Session du ticket cout-relecture 2 lancée (Opus, base `main`). #241 : branche mise à jour par le produit, ordre reposé au nouveau sommet.
