@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { PIED, ecrireSegment, ecrireVerdict } from './verdict.mjs';
 
 const { depotJouet, dossierTemporaire } = await import(existsSync(new URL('./depot-jouet.mjs', import.meta.url)) ? './depot-jouet.mjs' : '../../sujet/scripts/depot-jouet.mjs');
+const { appliquerA, retirerDe } = await import('./corrections-de-forme.mjs');
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'corrections-de-forme.mjs');
 
 const DEPUIS = '2026-11-01T00:00:00Z';
@@ -288,7 +289,8 @@ test('appliquer refuse sans rien écrire : un `id` non `applicable` ou inconnu, 
 
 test('retirer : remet le texte d\'avant (remplacement et ajout) ; refuse un `id` hors de la marque de <p> et un texte neuf introuvable ; un compte ultérieur ne compte plus la correction retirée', () => {
   const corrections = [remplacer('docs/a.md', 'les règle', 'les règles'), ajouter('docs/a.md', '## Termes', '- **Avoir**'), remplacer('docs/a.md', 'fin', 'la fin')];
-  const pulls = [fusionnee(2, [verdict(corrections)]), fusionnee(3, [verdict([remplacer('docs/b.md', 'deux fois', 'trois fois')])])];
+  const outil = remplacer('scripts/outil.md', 'un outil', 'un outils');
+  const pulls = [fusionnee(2, [verdict(corrections)]), fusionnee(3, [verdict([remplacer('docs/b.md', 'deux fois', 'trois fois')])]), fusionnee(4, [verdict([outil])])];
   const j = jouet({ pulls });
   // La passe : les deux premières appliquées et commitées sur sa branche, la PR #30 ouverte, la marque posée sur #2.
   const corps = join(dossierTemporaire('corps-'), 'corps.md');
@@ -300,6 +302,7 @@ test('retirer : remet le texte d\'avant (remplacement et ajout) ; refuse un `id`
     pulls: [
       fusionnee(2, [verdict(corrections), 'Forme — passe #30']),
       pulls[1],
+      fusionnee(4, [verdict([outil]), 'Forme — passe #30']),
       { number: 30, title: 'docs: passe de forme develop', base: 'develop', head: 'forme/develop-20261120-000000', state: 'open', commentaires: [] },
     ],
   });
@@ -320,6 +323,13 @@ test('retirer : remet le texte d\'avant (remplacement et ajout) ; refuse un `id`
   assert.equal(doublon.status, 4, doublon.sortie);
   assert.match(doublon.stdout, /présent plus d'une fois/);
   j.git('reset', '-q', '--hard', 'HEAD~1');
+  // Un fichier qui exige la revue n'est jamais réécrit, même marqué, même son texte neuf présent une fois.
+  j.ecrire('scripts/outil.md', 'un outils\n');
+  j.commit('chore: outil');
+  const horsDoc = j.jouer('retirer', id(4), '--pr', '30');
+  assert.deepEqual([horsDoc.status, j.lire('scripts/outil.md')], [4, 'un outils\n'], horsDoc.sortie);
+  assert.match(horsDoc.stdout, /exige la revue/);
+  j.git('reset', '-q', '--hard', 'HEAD~1');
   j.ecrire('docs/brouillon.md', 'x\n');
   const sale = j.jouer('retirer', id(2, 0, 1), '--pr', '30');
   assert.deepEqual([sale.status, j.lire('docs/a.md')], [4, applique], `arbre pas propre : ${sale.sortie}`);
@@ -327,9 +337,30 @@ test('retirer : remet le texte d\'avant (remplacement et ajout) ; refuse un `id`
   // Le retrait : les deux formes, le texte d'avant remis.
   const r = j.jouer('retirer', id(2, 0, 1), id(2, 0, 2), '--pr', '30');
   assert.equal(r.status, 0, r.sortie);
+  assert.match(r.stdout, /fichiers modifiés : docs\/a\.md ;/, 'la sortie nomme chaque fichier modifié');
   assert.equal(j.lire('docs/a.md'), FICHIERS['docs/a.md'], 'le remplacement et l\'ajout défaits');
   j.commit('docs: corrections retirées');
   // La marque de #2 la ferme : seule la correction de #3 (dont le texte est introuvable) reste en attente.
   assert.equal(j.jouer('compter', 'develop').stdout, ligne(1, 1, 10, false));
   assert.deepEqual(j.lister().map((c) => c.id), [id(3)]);
+});
+
+test('appliquerA et retirerDe sur les entrées piégées : CRLF, dernière ligne sans fin de ligne, la variante la plus proche', () => {
+  const ajout = { forme: 'ajouter', ancien: '## Termes', nouveau: '- **Avoir**' };
+  const remplacement = { forme: 'remplacer', ancien: 'les règle', nouveau: 'les règles' };
+  for (const texte of ['titre\r\n## Termes\r\nfin\r\n', 'titre\n## Termes', 'titre\r\n## Termes', 'les règle\r\n', 'les règle']) {
+    for (const c of [ajout, remplacement]) {
+      const applique = appliquerA(texte, c);
+      if (applique === null) continue;
+      assert.equal(retirerDe(applique, c), texte, `${JSON.stringify(texte)}, ${c.forme} : l'aller et le retour rendent le texte d'avant`);
+    }
+  }
+  assert.equal(appliquerA('titre\r\n## Termes\r\nfin\r\n', ajout), 'titre\r\n## Termes\r\n- **Avoir**\r\nfin\r\n', 'CRLF gardé');
+  assert.equal(appliquerA('titre\n## Termes', ajout), 'titre\n## Termes\n- **Avoir**', 'dernière ligne sans fin de ligne');
+  // La variante la plus proche : la ligne qui suit l'ancre diffère d'une espace, ou n'existe pas ; un texte neuf deux fois.
+  assert.equal(retirerDe('titre\n## Termes\n- **Avoir** \nfin\n', ajout), null);
+  assert.equal(retirerDe('titre\r\n## Termes\r\n- **Avoir** \r\n', ajout), null);
+  assert.equal(retirerDe('titre\n## Termes', ajout), null);
+  assert.equal(retirerDe('les règles, les règles\n', remplacement), null);
+  assert.equal(appliquerA('les règle, les règle\n', remplacement), null);
 });

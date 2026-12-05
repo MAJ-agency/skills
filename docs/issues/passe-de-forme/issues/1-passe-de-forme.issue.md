@@ -74,3 +74,13 @@ La session de relecture écrit chaque correction de forme sous « Pour la passe 
 ## Comments
 
 - 2026-12-04 — Ticket ouvert au découpage de la spec `passe-de-forme`.
+- 2026-12-05 — Choix tranchés par défaut, prudemment, à la réalisation :
+  - `lister` juge l'`etat` dans cet ordre : `hors-documentation`, `fichier-absent`, `relecture-lourde`, `texte-introuvable`. `fichier-absent` passe avant `relecture-lourde` parce que `double-relecture.mjs` rend « illisible » (21) un chemin qu'aucun arbre ne porte : un fichier absent arrêterait toute la liste.
+  - Un fichier d'un chemin sensible est `hors-documentation` (`exigeRevue` couvre `cheminsSensibles`) : `relecture-lourde` vient en pratique de `double-relecture.mjs` (une règle haute) ; `cheminSensible` reste appelé, comme A-9 le dit.
+  - Un chemin hors du dépôt (`../x.md`) est `hors-documentation` (`exigeRevue` le refuse, segment à point) ; un chemin qui n'est pas un fichier ordinaire suivi (dossier, lien symbolique, absent) est `fichier-absent`. Le script n'écrit jamais hors d'un fichier ordinaire suivi.
+  - `<rang>` de l'`id` : le rang de la correction parmi les puces lisibles de la rubrique (1 pour la première), le même pour `lister` et `retirer`.
+  - Refus ajoutés (sortie 4, rien d'écrit) : `appliquer` avec un `--corps` qui désigne un dossier ; `retirer` d'un fichier qui exige la revue (contrat lu sur `HEAD`, chemins sensibles compris) ou qui n'est pas un fichier suivi. La sortie de `retirer` nomme chaque fichier modifié.
+  - Une marque `Forme — passe #<p>` dont la PR `<p>` est introuvable (404) ne ferme rien, comme une PR fermée sans fusion.
+  - Les lectures GitHub sont les routes REST que la chaîne lit déjà, par le même `lire_github` (page par page) : `pulls?state=closed&base=<base>` (`sujet.sh`, état d'un sujet), `issues/<n>/comments` (`github.sh`, verdicts), `pulls/<n>` (`pr_json`) ; aucun appel neuf au fournisseur, donc aucune page neuve à citer (docs.github.com, « List pull requests », « List issue comments », « Get a pull request »).
+  - Essai sur un dépôt réel : non fait. Aucun projet de cette session ne porte la clé `relecture` ni des verdicts à la rubrique neuve (elle naît avec cette version) ; l'essai est le banc, sur un dépôt jouet, son origin nu et le faux `gh`. Le premier essai réel est la première passe du ticket 2.
+  - Revue de ticket jouée sur la branche (trois axes) ; constats et suites dans la section `## Revue de ticket` de la PR.

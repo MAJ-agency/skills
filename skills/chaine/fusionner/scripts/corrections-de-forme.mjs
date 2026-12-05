@@ -60,7 +60,9 @@
 //   que des `id` dont la PR source porte la marque `Forme — passe #<p>`. Remet le texte remplacé à la place du texte neuf
 //   (pour un ajout : retire la ligne neuve qui suit la ligne de l'ancre). Refuse, sortie 4 et rien d'écrit : un arbre pas
 //   propre, un `id` que la marque ne couvre pas ou qui ne nomme aucune correction, un texte neuf introuvable (absent, ou
-//   présent plus d'une fois). N'écrit que l'arbre : le commit et le push sont à la session, jamais un push forcé.
+//   présent plus d'une fois), un fichier qui exige la revue (`exigeRevue`, chemins sensibles compris, contrat lu sur
+//   `HEAD`). Sa sortie nomme chaque fichier modifié. N'écrit que l'arbre : le commit et le push sont à la session,
+//   jamais un push forcé.
 //
 // Ce script charge ses voisins dans son propre dossier, jamais depuis le dossier courant : `github.sh` (`lire_github`),
 // `verdict.mjs`, `revue-exigee.mjs` et `double-relecture.mjs`. Posé, c'est `scripts/chaine/` ; dans le plugin,
@@ -475,8 +477,13 @@ export function retirer(ids, p) {
       aRetirer.push({ id, ...c });
     }
   }
+  // Le contrat de la branche de la passe (partie de la base) : un fichier qui exige la revue, un chemin sensible compris,
+  // n'est jamais réécrit ici, comme `appliquer` ne l'écrit jamais (`hors-documentation`).
+  const contexte = lireBase('HEAD');
+  if (contexte.illisible !== null) arreter(SORTIES.contrat, contexte.illisible);
   const textes = new Map();
   for (const c of aRetirer) {
+    if (exigeRevue([c.fichier], contexte)) arreter(SORTIES.refus, `${c.id} : ${c.fichier} exige la revue (hors-documentation) : la passe ne le touche pas, rien n'est écrit`);
     if (!cheminSur(c.fichier) || blobDe('HEAD', c.fichier) === null) arreter(SORTIES.refus, `${c.id} : ${c.fichier} n'est pas un fichier suivi de l'arbre, rien n'est écrit`);
     const avant = textes.get(c.fichier) ?? readFileSync(join(racine, c.fichier), 'utf8');
     const apres = retirerDe(avant, c);
@@ -484,7 +491,7 @@ export function retirer(ids, p) {
     textes.set(c.fichier, apres);
   }
   for (const [fichier, texte] of textes) writeFileSync(join(racine, fichier), texte);
-  return `retirées : ${aRetirer.map((c) => c.id).join(' ')} ; à committer et pousser sur la branche de la passe #${p}`;
+  return `retirées : ${aRetirer.map((c) => c.id).join(' ')} ; fichiers modifiés : ${[...textes.keys()].join(' ')} ; à committer et pousser sur la branche de la passe #${p}`;
 }
 
 // ── La ligne de commande ───────────────────────────────────────────────────────────────────────────────────────────
