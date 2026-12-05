@@ -1,6 +1,6 @@
 # `livrer-prets` attend la passe de forme
 
-Status: ready-for-agent
+Status: Fait — PR #235
 Type: task
 Modèle: opus — une garde dans la boucle du capitaine, en shell, sur un chemin sensible des projets, avec ses cas au banc du dépôt jouet et du faux `gh`.
 Blocked by: 2
@@ -56,3 +56,7 @@ La dernière vague fusionnée, le capitaine livre le sujet à son tour suivant (
 ## Comments
 
 - 2026-12-04 — Ticket ouvert au découpage de la spec `passe-de-forme`.
+- 2026-12-05 — Réalisé en 9.10.0. Choix par défaut, prudemment :
+  - La garde se place après le test « ni tickets déclarés ni sujet-auto » (donc après `sujet-manuel`, comme le ticket le dit) et avant le calcul du titre : un sujet que ces tests retiennent déjà ne lit pas ses corrections sur GitHub.
+  - La sortie du compte est lue stdout et stderr ensemble (`2>&1`), dernière ligne gardée. Sortie 0 mais ligne qui ne finit ni par ` : passe due` ni par ` : passe non due` : lue illisible (même ligne que la sortie non nulle), jamais « 0 ».
+  - Les cas existants `livrer-prets` (l. 349 et suivantes, 810, 823, 1069) passent avant et après le changement, assertions inchangées : 63 verts sur `origin/main`, 63 verts avec la garde, puis 70 avec les 7 cas neufs.

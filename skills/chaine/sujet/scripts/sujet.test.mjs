@@ -4,11 +4,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { depotJouet, script } from "./depot-jouet.mjs";
+import { pathToFileURL } from "node:url";
+import { GRAMMAIRE, depotJouet, script } from "./depot-jouet.mjs";
 
 const SCRIPT = script("sujet", "sujet.sh");
+const { ecrireSegment, ecrireVerdict } = await import(
+  pathToFileURL(script("fusionner", "verdict.mjs")).href
+);
 const SPEC = "docs/features/demo/all/SPEC_ALL_DEM-1-demo.spec.md";
 const ticket = (nn) =>
   `docs/features/demo/all/issues/SPEC_ALL_DEM-1-demo.${nn}.issue.md`;
@@ -406,6 +411,161 @@ test("livrer-prets ne rouvre pas un sujet dont la livraison intermédiaire est d
   assert.doesNotMatch(r.stdout, /ouverte \(/, "aucune nouvelle livraison");
   assert.deepEqual(d.journal(), []);
   assert.match(d.lancer(SCRIPT, "etat").stdout, /^pret\t.*\tlivré #70$/m);
+});
+
+// Passe de forme avant la livraison (ticket 3 de passe-de-forme, A-15) : le sujet `pret` de `sujetsALivrer()`
+// reçoit un contrat avec la clé `relecture` (`depuis` avant la sous-PR #60) et, si `carte`, une carte de chantier
+// qui le nomme ; le faux `gh` porte sur #60 un verdict dont la rubrique « Pour la passe de forme » a une correction.
+const CARTE_PRET = "docs/features/demo/all/SPEC_ALL_DEM-5-demo.map.md";
+const verdictAvecForme = () =>
+  `${ecrireVerdict({ sommet: "a".repeat(40), tour: 1, verdict: "validé", bloquants: 0, session: "session_r1" })}\n\n` +
+  `Pour la passe de forme : 1.\n- \`${CARTE_PRET}:1\` : \`D2\`, un défaut de forme — remplacer ${ecrireSegment("# carte")} par ${ecrireSegment("# Carte")}`;
+function sujetDeChantier({ carte = true, marque = null } = {}) {
+  const d = sujetsALivrer();
+  d.branche(
+    "sujet/pret",
+    "origin/sujet/pret",
+    {
+      ".claude/chaine.json": JSON.stringify({ relecture: { depuis: "2026-11-01T00:00:00Z" } }),
+      ...(carte ? { [CARTE_PRET]: "# carte\n\nSujet: sujet/pret\n\nPhase: 5-livraison\n" } : {}),
+    },
+    "docs(demo): carte et contrat",
+  );
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const etat = d.etat();
+  const pr60 = etat.pulls.find((p) => p.number === 60);
+  pr60.commentaires = [verdictAvecForme(), ...(marque ? [marque] : [])];
+  d.github(etat);
+  return d;
+}
+// Le compte de la base, joué directement : prouve qu'une correction y est bien en attente.
+const compterForme = (d, base) =>
+  spawnSync(
+    process.execPath,
+    [script("fusionner", "corrections-de-forme.mjs"), "compter", base, "--seuil", "1"],
+    { cwd: d.travail, env: d.env, encoding: "utf8" },
+  );
+const POSES = ["POST pulls sujet/pret", "POST issues/%n/labels à-fusionner"];
+const posesDe = (d) =>
+  d.journal().map((e) => `${e.methode} ${e.route} ${e.champs.head ?? e.champs["labels[]"]}`);
+
+test("livrer-prets ne livre pas un sujet de chantier dont une correction de forme est en attente", () => {
+  const d = sujetDeChantier();
+  const r = d.lancer(SCRIPT, "livrer-prets");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(
+    r.stdout,
+    /^sujet\/pret prêt, mais passe de forme due : livraison après sa fusion$/m,
+  );
+  assert.doesNotMatch(r.stdout, /ouverte \(/);
+  assert.deepEqual(d.journal(), []);
+  assert.match(d.lancer(SCRIPT, "etat").stdout, /^pret\t.*\tprêt à livrer/m, "etat ne change pas");
+});
+
+test("livrer-prets --dry-run annonce le refus de la passe de forme due, sans rien ouvrir", () => {
+  const d = sujetDeChantier();
+  const r = d.lancer(SCRIPT, "livrer-prets", "--dry-run");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(
+    r.stdout,
+    /^sujet\/pret prêt, mais passe de forme due : livraison après sa fusion$/m,
+  );
+  assert.doesNotMatch(r.stdout, /livrerait/);
+  assert.deepEqual(d.journal(), []);
+});
+
+test("livrer-prets livre le sujet de chantier une fois la passe de forme fusionnée", () => {
+  const d = sujetDeChantier({ marque: "Forme — passe #65" });
+  const etat = d.etat();
+  etat.pulls.push({
+    number: 65,
+    title: "docs: passe de forme pret",
+    head: "forme/pret-20261117-100000",
+    base: "sujet/pret",
+    labels: [],
+    state: "closed",
+    merged_at: "2026-11-17T10:30:00Z",
+  });
+  d.github(etat);
+  const r = d.lancer(SCRIPT, "livrer-prets");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const m = r.stdout.match(/^PR #(\d+) ouverte \(sujet\/pret → develop\), étiquetée à-fusionner$/m);
+  assert.ok(m, r.stdout);
+  assert.deepEqual(posesDe(d), POSES.map((p) => p.replace("%n", m[1])));
+});
+
+test("livrer-prets : un compte de forme illisible (GitHub en échec) retient la livraison, la ligne exacte de la garde", () => {
+  const d = sujetDeChantier();
+  d.github({ pannes: [{ route: "^issues/60/comments", fois: 100 }] });
+  // La dernière ligne que le compte rend dans cette panne, lue par le même script et le même faux.
+  const compte = compterForme(d, "sujet/pret");
+  assert.notEqual(compte.status, 0, compte.stdout + compte.stderr);
+  const derniere = `${compte.stdout}${compte.stderr}`.trim().split("\n").at(-1);
+  d.github({ pannes: [{ route: "^issues/60/comments", fois: 100 }] });
+  const r = d.lancer(SCRIPT, "livrer-prets");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(
+    r.stdout.split("\n").includes(
+      `sujet/pret prêt, mais corrections de forme illisibles (${derniere}) : livraison reprise au tour suivant`,
+    ),
+    r.stdout,
+  );
+  assert.doesNotMatch(r.stdout, /ouverte \(|passe de forme due/);
+  assert.deepEqual(d.journal(), []);
+});
+
+test("livrer-prets : corrections-de-forme.mjs introuvable retient la livraison d'un sujet de chantier", () => {
+  const d = sujetDeChantier();
+  // Une copie isolée de sujet.sh, sans corrections-de-forme.mjs ni à côté ni dans ../../fusionner/scripts/.
+  const tmp = join(d.racine, "isole");
+  mkdirSync(join(tmp, "chaine"), { recursive: true });
+  mkdirSync(join(tmp, "docs"), { recursive: true });
+  copyFileSync(SCRIPT, join(tmp, "chaine", "sujet.sh"));
+  copyFileSync(script("fusionner", "github.sh"), join(tmp, "chaine", "github.sh"));
+  copyFileSync(script("fusionner", "identifiant.mjs"), join(tmp, "chaine", "identifiant.mjs"));
+  copyFileSync(GRAMMAIRE, join(tmp, "docs", "identifiants.mjs"));
+  const r = d.lancer(join(tmp, "chaine", "sujet.sh"), "livrer-prets");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(
+    r.stdout.split("\n").includes(
+      "sujet/pret prêt, mais corrections de forme illisibles (corrections-de-forme.mjs introuvable : reposer l'étape 0 de fusionner) : livraison reprise au tour suivant",
+    ),
+    r.stdout,
+  );
+  assert.deepEqual(d.journal(), []);
+});
+
+test("livrer-prets livre un sujet sans carte de chantier malgré une correction de forme en attente", () => {
+  const d = sujetDeChantier({ carte: false });
+  assert.match(compterForme(d, "sujet/pret").stdout, /: 1 \(1 PR\), seuil 1 : passe due$/m, "une correction en attente");
+  const r = d.lancer(SCRIPT, "livrer-prets");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /forme/);
+  const m = r.stdout.match(/^PR #(\d+) ouverte \(sujet\/pret → develop\), étiquetée à-fusionner$/m);
+  assert.ok(m, r.stdout);
+  assert.deepEqual(posesDe(d), POSES.map((p) => p.replace("%n", m[1])));
+});
+
+test("livrer-prets livre un sujet sujet-auto malgré une correction de forme en attente", () => {
+  const d = sujetsALivrer();
+  d.branche(
+    "sujet/libre",
+    "origin/sujet/libre",
+    { ".claude/chaine.json": JSON.stringify({ relecture: { depuis: "2026-11-01T00:00:00Z" } }) },
+    "docs(demo): contrat",
+  );
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const etat = d.etat();
+  const pr63 = etat.pulls.find((p) => p.number === 63);
+  pr63.labels = ["sujet-auto"];
+  pr63.commentaires = [verdictAvecForme()];
+  d.github(etat);
+  assert.match(compterForme(d, "sujet/libre").stdout, /: 1 \(1 PR\), seuil 1 : passe due$/m, "une correction en attente");
+  const r = d.lancer(SCRIPT, "livrer-prets");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /forme/);
+  assert.match(r.stdout, /^PR #\d+ ouverte \(sujet\/libre → develop\), étiquetée à-fusionner$/m);
+  assert.ok(posesDe(d).includes("POST pulls sujet/libre"), JSON.stringify(posesDe(d)));
 });
 
 // Un autre contexte que ALL se lit pareil ; l'ancienne forme (SOC-1.01) n'est plus un identifiant.

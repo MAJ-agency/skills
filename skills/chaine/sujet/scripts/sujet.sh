@@ -54,7 +54,10 @@
 #                         (capitaine) livre et étiquette `à-fusionner` chaque sujet « prêt à livrer », sauf label `sujet-manuel` :
 #                         plus de sous-PR ouverte, ET tickets déclarés (`Sujet:`) tous faits ou label
 #                         `sujet-auto` (né d'un regroupement) : un ticket pas commencé n'a pas de PR
-#                         (#575, 15/10) ; `--dry-run` affiche sans rien écrire
+#                         (#575, 15/10) ; un sujet qu'une carte de chantier nomme n'est pas livré tant qu'une correction
+#                         de forme y est en attente (`corrections-de-forme.mjs compter sujet/<nom> --seuil 1` : passe due,
+#                         ou compte illisible, ou script absent : livraison reprise au tour suivant) ; `--dry-run` affiche
+#                         sans rien écrire
 #   relancer <pr>         sous-PR sans CI ou en conflit (reciblée depuis une pile, ou que GitHub ne sait pas fusionner) :
 #                         lit d'abord la règle d'ascendance (`ascendance` de github.sh) sur le sommet lu avec la PR ;
 #                         en retard, ou en conflit sur des index générés seuls : son sujet fusionné dans sa branche
@@ -1708,10 +1711,16 @@ etat() {
 
 # Livraison automatique (capitaine) : chaque sujet « prêt à livrer » est livré s'il déclare ses
 # tickets (tous faits) ou s'il est né d'un regroupement (label `sujet-auto` sur ses sous-PR),
-# sauf si une de ses sous-PR, ouverte ou fusionnée, porte le label `sujet-manuel`. Titre : le type le plus fort
-# des sous-PR (feat > fix > autre) et leur scope le plus fréquent.
+# sauf si une de ses sous-PR, ouverte ou fusionnée, porte le label `sujet-manuel`, et, pour un sujet qu'une carte de
+# chantier nomme (`carte_fichier` sur origin/sujet/<nom>), tant qu'une correction de forme y est en attente : le
+# conducteur lance la passe de forme, la livraison suit sa fusion (A-15 de la spec `passe-de-forme`). Un sujet sans
+# carte (spec ou tickets seuls, `sujet-auto`) n'est pas gardé : aucun conducteur ne lancerait la passe (A-20). Titre :
+# le type le plus fort des sous-PR (feat > fix > autre) et leur scope le plus fréquent.
 livrer_prets() {
-  local essai=${1:-} nom verdict sujets titre type scope n labels carte_sujets
+  local essai=${1:-} nom verdict sujets titre type scope n labels carte_sujets forme compte rc_compte
+  # corrections-de-forme.mjs : à côté (scripts/chaine/ du projet, posé par l'étape 0 de fusionner), sinon dans le skill fusionner.
+  forme="$ici/corrections-de-forme.mjs"
+  [ -f "$forme" ] || forme="$ici/../../fusionner/scripts/corrections-de-forme.mjs"
   sujets=$(etat | tail -n +2 | awk -F '\t' '$6 ~ /^prêt à livrer/ { print $1 }') || sortir 5 "état des sujets illisible (GitHub, cause ci-dessus) : livraison reprise au tour suivant"
   carte_sujets=$(carte)
   for nom in $sujets; do
@@ -1728,6 +1737,30 @@ livrer_prets() {
     if [ -z "$(awk -F '\t' -v s="$nom" '$2 == s' <<<"$carte_sujets")" ] && ! grep -qx sujet-auto <<<"$labels"; then
       echo "sujet/$nom sans sous-PR ouverte, mais ni tickets déclarés ni sujet-auto : livraison laissée à la main"
       continue
+    fi
+    # Passe de forme avant la livraison (A-15) : sujet de chantier seulement. Le compte ne fait ni fetch ni
+    # `git switch` (git show, git ls-tree). Sortie non nulle, sortie inattendue ou script absent : jamais lu « 0 ».
+    if [ -n "$(carte_fichier "origin/sujet/$nom" "$nom")" ]; then
+      if [ ! -f "$forme" ]; then
+        echo "sujet/$nom prêt, mais corrections de forme illisibles (corrections-de-forme.mjs introuvable : reposer l'étape 0 de fusionner) : livraison reprise au tour suivant"
+        continue
+      fi
+      rc_compte=0
+      compte=$(node "$forme" compter "sujet/$nom" --seuil 1 2>&1) || rc_compte=$?
+      compte=$(printf '%s\n' "$compte" | tail -n 1)
+      if [ "$rc_compte" -ne 0 ]; then
+        echo "sujet/$nom prêt, mais corrections de forme illisibles ($compte) : livraison reprise au tour suivant"
+        continue
+      fi
+      case "$compte" in
+        *' : passe non due') ;;
+        *' : passe due')
+          echo "sujet/$nom prêt, mais passe de forme due : livraison après sa fusion"
+          continue ;;
+        *)
+          echo "sujet/$nom prêt, mais corrections de forme illisibles ($compte) : livraison reprise au tour suivant"
+          continue ;;
+      esac
     fi
     n=$(git rev-list --count --first-parent --no-merges "origin/develop..origin/sujet/$nom")
     read -r type scope <<<"$(git log --first-parent --no-merges --format=%s "origin/develop..origin/sujet/$nom" |

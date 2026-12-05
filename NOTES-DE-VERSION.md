@@ -2,6 +2,18 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.10.0 — 2026-12-05
+
+Mineure : la livraison automatique d'un sujet de chantier attend la passe de forme (ticket 3 de la spec `passe-de-forme`).
+
+### Ce qui change
+
+- **`sujet.sh livrer-prets`** (le capitaine) ne livre plus un sujet « prêt à livrer » qu'une carte de chantier nomme tant qu'une correction de forme y est en attente : il joue `corrections-de-forme.mjs compter sujet/<nom> --seuil 1`, et dit `sujet/<nom> prêt, mais passe de forme due : livraison après sa fusion`. Le conducteur lance la passe ; sa PR fusionnée et les PR sources marquées, le sujet se livre au tour suivant. Un compte en échec, ou le script introuvable, retient aussi la livraison (`corrections de forme illisibles (…) : livraison reprise au tour suivant`), jamais lu « 0 ». `--dry-run` annonce le même refus. Un sujet sans carte de chantier (spec ou tickets seuls, `sujet-auto`) n'est pas gardé, ni `livrer` à la main ; `etat` ne change pas.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer `sujet` (`scripts/chaine/sujet.sh`) et l'étape 0 de `fusionner`, qui pose `scripts/chaine/corrections-de-forme.mjs` à côté : sans lui, `livrer-prets` retient tout sujet de chantier et dit de reposer l'étape 0.
+
 ## 9.9.0 — 2026-12-05
 
 Mineure : le skill `passe-de-forme`, et les trois moments où le conducteur la lance.
