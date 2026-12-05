@@ -2,6 +2,18 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.11.1 — 2026-12-05
+
+Patch : avant de proposer une livraison à la main, le conducteur lance la passe de forme due (ticket 4 de la spec `passe-de-forme`).
+
+### Ce qui change
+
+- **Le conducteur** (`chantier`, § 7 point 1) joue `corrections-de-forme.mjs compter sujet/<nom> --seuil 1` avant de proposer `sujet.sh livrer` à la main : passe due, il la lance et propose la livraison après la fusion de sa PR ou la marque `Forme — passe sans PR` ; sous-PR de vague ouverte ou compte illisible, il le dit et le produit choisit. Le produit peut la faire sauter : la carte le note au `## Journal` avant la livraison. `sujet.sh` ne change pas.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien à reposer : le skill `chantier` se lit dans le plugin.
+
 ## 9.11.0 — 2026-12-05
 
 Mineure : le gabarit de la chaîne relit en une session ordinaire une PR de pure documentation, et en effort élevé une PR sensible.
