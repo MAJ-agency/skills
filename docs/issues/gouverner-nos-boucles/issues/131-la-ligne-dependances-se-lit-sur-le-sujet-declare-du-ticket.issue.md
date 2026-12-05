@@ -1,6 +1,6 @@
 # La ligne `Dépendances:` d'un ticket qui déclare son sujet se lit sur ce sujet seul
 
-Status: prêt pour agent
+Status: Fait — plugin 9.12.3
 Type: défaut
 Modèle: sonnet — deux fonctions pures de plus dans `regles.mjs`, un lecteur de copies réécrit dans `garde-commandes.mjs`, des cas de banc écrits ici, une phrase de méthode. Les règles de lecture sont toutes tranchées ci-dessous. Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: —
@@ -123,3 +123,4 @@ Le besoin : **le hook lit la ligne `Dépendances:` sur le sujet que le ticket d�
 
 - 2026-12-05 — Écrit sur le défaut remonté par le troisième projet, vérifié sur `origin/main` à `260545f` (plugin 9.12.1). Le code fait ce qui est remonté : l'intersection de toutes les copies, l. 92 de `garde-commandes.mjs`. Deux précisions du relevé. Les copies héritées de `develop` comptent, ce qui rend le défaut courant. La lecture de `Dépendances:` est dans `garde-commandes.mjs` seul : `garde-fichiers.mjs` lit `Sensibles:`. Le graphe graphify n'existe pas dans ce worktree (`graphify-out/` absent) : le relevé s'est fait par `grep`.
 - 2026-12-05 — Relu par un agent neuf (`maj-skills:axe-de-relecture`) : trois bloquants repris (la lecture sans sujet déclaré, la phrase de la méthode, l'expression et les cas de `lireSujet`), remarques intégrées. La lecture sans sujet déclaré reste stricte, l'intersection de toutes les copies, par décision de l'architecte. Seconde relecture : quatre retouches reprises.
+- 2026-12-05 — Fait en 9.12.3 (main était en 9.12.2 à la lecture). Le cas du défaut était rouge sur main avant le correctif ; remplacer la lecture du sujet déclaré par l'intersection de toutes les copies fait rougir quatre tests. Revue de ticket jouée par trois agents neufs : un constat sur le statut du ticket (corrigé), un constat sur les entrées piégées de `lireSujet` (deux cas ajoutés : dernière ligne sans fin de ligne, `Sujet: sujet/Demo`). Choix laissé tel que le ticket le décide : l'expression de `lireSujet` n'a pas de borne de fin, comme `LIGNE_SUJET` de `sujet.sh` ; `Sujet: sujet/demo_x` se lit donc `sujet/demo`, comme dans `sujet.sh`. Je ne l'ai pas figé par un test ; à trancher par l'architecte si la lecture doit refuser.
