@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { decider, ecrireDistribution } from "../skills/chaine/fusionner/scripts/decision-relecteur.mjs";
-import { PIED, corpsLu, ecrireVerdict, fichiersNommes, lireVerdict, lireVerdicts } from "../skills/chaine/fusionner/scripts/verdict.mjs";
+import { PIED, corpsLu, ecrireVerdict, fichiersNommes, lireCorrections, lireVerdict, lireVerdicts } from "../skills/chaine/fusionner/scripts/verdict.mjs";
 import { dossierTemporaire, environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
@@ -424,6 +424,11 @@ test("le gabarit de verdict : la ligne /security-review se retire entière ; non
   // Le périmètre figé (ticket 2) : les chemins d'un constat entre accents graves, l'exemple à la forme neuve des puces.
   exigerDans(`${REFERENCES}/verdict.md`, ["Tout fichier cité dans un constat s'écrit entre accents graves.", "- `<fichier>:<ligne>` : <motif : sans critère, faux, arbitrage, develop ou doublon> — <le critère cité, s'il y en a un>, <pourquoi il est écarté, en une phrase>"]);
   assert.equal(fichiersNommes(corpsLu(exemple)).illisibles, 0, "l'exemple du verdict se lit par fichiersNommes");
+  // La passe de forme (ticket 1) : l'exemple porte les deux formes de puce, que lireCorrections lit ; le gabarit non rempli se lit « rubrique absente ».
+  const corrections = lireCorrections(corpsLu(exemple));
+  assert.deepEqual([corrections.annonce, corrections.corrections.map((c) => c.forme), corrections.illisibles], [2, ["remplacer", "ajouter"], 0], "l'exemple du verdict se lit par lireCorrections");
+  assert.deepEqual(lireCorrections(g), { annonce: null, corrections: [], illisibles: 0 }, "le gabarit non rempli : aucune rubrique lue");
+  exigerDans(`${REFERENCES}/verdict.md`, ["La commande de contrôle refuse une puce hors de ces deux formes, et un `<n>` qui n'est pas le nombre des puces.", "la passe de forme (skill `passe-de-forme`) les applique, en une PR."]);
   // Le périmètre figé (ticket 3) : le motif `suite`, et les relevés tardifs, après une ligne vide, hors du tableau.
   assert.match(g, /\nÉcartés au tri : <n>\.\n- [^\n]*\n\nRelevés tardifs : /, "le gabarit : « Relevés tardifs » juste après la puce des écartés, une ligne vide entre les deux");
   assert.match(g, /\nRelevés tardifs : <n \| sans objet>\.\n- `<fichier>:<ligne>` : <le critère cité>, <le constat, une phrase>\n\nHors du diff relu : /, "le gabarit : la puce d'un relevé tardif, puis « Hors du diff relu »");
@@ -619,7 +624,8 @@ test("les règles de suite, par leur texte : une liste vide après un échec n'e
     "une commande en échec, ou toute autre sortie : le constat se garde.",
     "Un écart à un critère est bloquant, même gênant, sauf s'il est de pure rédaction ; un doute reste un doute, et n'empêche pas `validé`.",
     "« un agent qui code à partir de ce texte écrirait-il un code différent, ou la preuve attendue manquerait-elle ? »",
-    "n'est bloquant à aucun tour : ramené à un doute, hors du tableau, il s'écrit sous « Pour la passe qualité », avec le correctif proposé mot pour mot",
+    "n'est bloquant à aucun tour : ramené à un doute, hors du tableau, il s'écrit sous « Pour la passe de forme », avec le texte remplacé et le texte neuf, mot pour mot",
+    "la qualité approfondie revient à la passe de forme (skill `passe-de-forme`).",
     // L'étape 8, le tour suivant, les interdits.
     "De même quand un fichier binaire est sous un chemin sensible, ou qu'un binaire est illisible (`illisibles.txt`). Le verdict `incomplet` nomme chaque cause, et qui la lève.",
     "vaut `lancée` si la vérification de `C4` est sortie en 0 et que la commande a tourné, `non requise` sans chemin sensible",
@@ -1776,6 +1782,8 @@ test("la commande de contrôle du verdict, jouée par le script comme la session
     writeFileSync(join(B, `${nom === "verdict" ? "verdict" : "publie"}.md`), texte);
     return p.joue(`controle '<brouillons>' ${nom}`, m);
   };
+  // Le gabarit rempli, sa rubrique « Pour la passe de forme » à `<n>` et ces puces.
+  const passeDeForme = (n, puces) => remplir(gabarit(), { verdict: "refusé", bloquants: 2 }).replace(/\nPour la passe de forme : <n \| aucun>\.\n[\s\S]*$/, `\nPour la passe de forme : ${n}.\n${puces.join("\n")}\n`);
   const bon = jouer(remplir(gabarit(), { verdict: "refusé", bloquants: 2 }));
   assert.equal(bon.status, 0, bon.sortie);
   assert.equal(bon.stdout, `refusé 2 2 ${SOMMET} ${SESSION} lancée\ncontrole : sortie 0\n`, "elle redit ce que la machine lira : verdict, bloquants, tour, sommet, session, /security-review");
@@ -1787,11 +1795,22 @@ test("la commande de contrôle du verdict, jouée par le script comme la session
     // Le périmètre figé (ticket 2) : la machine lit les fichiers des bloquants et des écartés « faux ».
     ["une puce « Écartés au tri » sans motif", remplir(gabarit(), { verdict: "refusé", bloquants: 2 }).replace("\nÉcartés au tri : <n>.\n- `<fichier>:<ligne>` : <motif : sans critère, faux, arbitrage, develop ou doublon> — <le critère cité, s'il y en a un>, <pourquoi il est écarté, en une phrase>\n", "\nÉcartés au tri : 1.\n- `docs/a.md:3` : la définition est juste\n"), /1 ligne\(s\) du corps hors de leur forme/],
     ["un bloquant sans fichier lisible", remplir(gabarit(), { verdict: "refusé", bloquants: 2 }).replace(/\n\| <bloquant ou doute> [^\n]*\n/, "\n| bloquant | Ticket | `T3` | docs/a.md:12 | Le terme manque. | aucun test |\n"), /1 ligne\(s\) du corps hors de leur forme/],
+    // La passe de forme (ticket 1) : la machine lit les corrections de « Pour la passe de forme ».
+    ["une puce « Pour la passe de forme » à l'ancienne forme", passeDeForme("1", ["- `docs/a.md:3` : `D2`, un accord manque — correctif : les règles"]), /^une puce « Pour la passe de forme » hors de sa forme/m],
+    ["une puce « Pour la passe de forme » sans le texte remplacé", passeDeForme("1", ["- `docs/a.md:3` : `D2`, un accord manque — remplacer `` par `les règles`"]), /une puce « Pour la passe de forme » hors de sa forme/],
+    ["un compte « Pour la passe de forme » faux", passeDeForme("2", ["- `docs/a.md:3` : `D2`, un accord manque — remplacer `les règle` par `les règles`"]), /« Pour la passe de forme » : 2 annoncé, 1 puces/],
+    ["« aucun » avec une puce", passeDeForme("aucun", ["- `docs/a.md:3` : `D2`, un accord manque — remplacer `les règle` par `les règles`"]), /« Pour la passe de forme » : 0 annoncé, 1 puces/],
   ]) {
     const r = jouer(texte);
     assert.equal(r.status, 1, `${nom} : ${r.sortie}`);
     assert.match(r.stdout, motif, nom);
   }
+  // Les deux formes de puce, au bon compte, et l'exemple de verdict.md : acceptés.
+  const deuxFormes = jouer(passeDeForme("2", ["- `docs/a.md:3` : `D2`, un accord manque — remplacer `les règle` par `les règles`", "- `docs/a.md:9` : `D4`, le terme manque — ajouter après `## Termes` la ligne ``- **Sujet** : une branche de lot, `sujet/<nom>`.``"]));
+  assert.equal(deuxFormes.status, 0, deuxFormes.sortie);
+  const exemple = blocs(lire(`${REFERENCES}/verdict.md`), "text").find((b) => b.startsWith("<!-- relecture:verdict -->"));
+  const lu = jouer(exemple);
+  assert.equal(lu.status, 0, `l'exemple de verdict.md : ${lu.sortie}`);
   const publie = jouer(`${remplir(gabarit(), { verdict: "refusé", bloquants: 2 }).replace(/\n/g, "\r\n")}\r\n\r\n---\r\n${PIED}`, "publie");
   assert.deepEqual([publie.status, publie.stdout.replace("controle", "x")], [0, bon.stdout.replace("controle", "x")], "le commentaire publié, tel que GitHub le rend : la même ligne");
   assert.equal(jouer(remplir(gabarit(), { verdict: "refusé", bloquants: 2 }).split("\n").slice(0, 4).join("\n"), "publie").status, 1, "un commentaire tronqué ne rend pas cette ligne");

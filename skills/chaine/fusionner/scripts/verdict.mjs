@@ -22,6 +22,14 @@
 //     le motif étant `sans critère`, `faux`, `arbitrage`, `develop`, `doublon` ou `suite` ; la liste finit à la
 //     première ligne vide ou à la première ligne qui n'est pas une puce.
 //   Une cellule « Fichier et ligne » ou une puce hors de sa forme compte dans `illisibles`.
+//   Et, pour la passe de forme (`lireCorrections`, lu par `corrections-de-forme.mjs` et par la commande de contrôle de
+//   la session de relecture), sous la ligne `Pour la passe de forme : <n | aucun>.`, chaque puce
+//   `` - `<fichier>:<ligne>` : <critère>, <constat> — remplacer `<ancien>` par `<nouveau>` `` ou
+//   `` - `<fichier>:<ligne>` : <critère>, <constat> — ajouter après `<ancre>` la ligne `<nouvelle>` `` ; les textes sont
+//   des segments de code Markdown (un texte qui porte un accent grave s'écrit entre deux accents graves), `<ancien>` et
+//   `<ancre>` non vides ; la liste finit à la première ligne vide ou à la première ligne qui n'est pas une puce. Une
+//   ligne de rubrique sans nombre ni `aucun` (le gabarit non rempli) se lit « rubrique absente ». La rubrique d'avant
+//   son renommage (9.8.0), dont la puce ne disait pas le texte remplacé, n'est pas lue.
 //
 // Quel commentaire compte : celui d'un compte `OWNER`, `MEMBER` ou `COLLABORATOR`, jamais modifié après sa
 // création. Un champ qui manque à la lecture est une lecture en échec (`LectureIllisible`), jamais un état.
@@ -234,6 +242,115 @@ export function fichiersNommes(corps) {
       else if (m[2] === 'faux' && m[1] !== undefined) faux.add(m[1]);
     }
   return { bloquants: [...bloquants], faux: [...faux], illisibles };
+}
+
+/**
+ * Un segment de code Markdown (CommonMark) qui commence à `debut` de `texte` : une suite de n accents graves, le
+ * contenu, puis la première suite d'exactement n accents graves. Une espace de bord de chaque côté se retire quand le
+ * contenu n'est pas fait que d'espaces. `null` quand le segment ne se ferme pas.
+ * @param {string} texte
+ * @param {number} debut
+ * @returns {{ texte: string, fin: number }|null}  `fin` : l'indice qui suit le délimiteur fermant
+ */
+export function segmentDeCode(texte, debut) {
+  const ouvrant = /^`+/.exec(texte.slice(debut));
+  if (ouvrant === null) return null;
+  const n = ouvrant[0].length;
+  const depuis = debut + n;
+  const suites = /`+/g;
+  suites.lastIndex = depuis;
+  for (let m; (m = suites.exec(texte)) !== null; ) {
+    if (m[0].length !== n) continue;
+    let contenu = texte.slice(depuis, m.index);
+    if (contenu.length >= 2 && contenu.startsWith(' ') && contenu.endsWith(' ') && contenu.trim() !== '') contenu = contenu.slice(1, -1);
+    return { texte: contenu, fin: m.index + n };
+  }
+  return null;
+}
+
+/**
+ * L'écriture d'un texte en segment de code que `segmentDeCode` relit tel quel : un délimiteur plus long que la plus
+ * longue suite d'accents graves du texte, et une espace de bord de chaque côté quand le texte commence ou finit par
+ * un accent grave, ou par une espace (sauf un texte fait que d'espaces).
+ * @param {string} texte  non vide
+ * @returns {string}
+ */
+export function ecrireSegment(texte) {
+  const t = String(texte);
+  const plusLongue = Math.max(0, ...(t.match(/`+/g) ?? []).map((s) => s.length));
+  const delimiteur = '`'.repeat(plusLongue + 1);
+  const bords = /^[` ]|[` ]$/.test(t) && t.trim() !== '' ? ' ' : '';
+  return `${delimiteur}${bords}${t}${bords}${delimiteur}`;
+}
+
+const RUBRIQUE_FORME = /^Pour la passe de forme : (aucun|0|[1-9][0-9]*)\.$/;
+const LIEU_FORME = /^- `([^`]+):([1-9][0-9]*)` : (.*)$/;
+const FORMES = [
+  { forme: 'remplacer', avant: ' — remplacer ', entre: ' par ' },
+  { forme: 'ajouter', avant: ' — ajouter après ', entre: ' la ligne ' },
+];
+
+// La fin d'une puce à partir de `i` (juste après « — remplacer » ou « — ajouter après ») : deux segments séparés par
+// `entre`, puis la fin de la ligne. `null` hors de cette forme.
+function finDePuce(reste, i, entre) {
+  const premier = segmentDeCode(reste, i);
+  if (premier === null || !reste.startsWith(entre, premier.fin)) return null;
+  const second = segmentDeCode(reste, premier.fin + entre.length);
+  if (second === null || second.fin !== reste.length) return null;
+  return { ancien: premier.texte, nouveau: second.texte };
+}
+
+/**
+ * @typedef {object} Correction
+ * @property {string} fichier
+ * @property {number} ligne
+ * @property {string} critere
+ * @property {string} constat
+ * @property {'remplacer'|'ajouter'} forme
+ * @property {string} ancien   le texte remplacé, ou l'ancre d'un ajout
+ * @property {string} nouveau  le texte neuf, ou la ligne ajoutée
+ */
+/**
+ * Les corrections de la rubrique « Pour la passe de forme » d'un verdict (voir l'en-tête du module).
+ * @param {string} corps  déjà passé par `corpsLu`
+ * @returns {{ annonce: number|null, corrections: Correction[], illisibles: number }}  `annonce` : le `<n>` de la ligne
+ *   de rubrique (`aucun` vaut 0), `null` quand la rubrique est absente ; `illisibles` : les puces hors de leur forme
+ */
+export function lireCorrections(corps) {
+  const lignes = String(corps).split('\n');
+  const debut = lignes.findIndex((l) => RUBRIQUE_FORME.test(l));
+  if (debut === -1) return { annonce: null, corrections: [], illisibles: 0 };
+  const n = RUBRIQUE_FORME.exec(lignes[debut])[1];
+  const corrections = [];
+  let illisibles = 0;
+  for (const ligne of lignes.slice(debut + 1)) {
+    if (ligne === '' || !ligne.startsWith('- ')) break;
+    const lue = lirePuce(ligne);
+    if (lue === null) illisibles++;
+    else corrections.push(lue);
+  }
+  return { annonce: n === 'aucun' ? 0 : Number(n), corrections, illisibles };
+}
+
+function lirePuce(ligne) {
+  const lieu = LIEU_FORME.exec(ligne);
+  if (lieu === null) return null;
+  const [, fichier, numero, reste] = lieu;
+  // La première fin qui se lit entière, de gauche à droite, des deux formes : le constat peut porter un tiret cadratin.
+  const candidats = FORMES.flatMap((f) => {
+    const positions = [];
+    for (let i = reste.indexOf(f.avant); i !== -1; i = reste.indexOf(f.avant, i + 1)) positions.push({ ...f, i });
+    return positions;
+  }).sort((a, b) => a.i - b.i);
+  for (const { forme, avant, entre, i } of candidats) {
+    const fin = finDePuce(reste, i + avant.length, entre);
+    if (fin === null || fin.ancien === '') continue;
+    const tete = reste.slice(0, i);
+    const virgule = tete.indexOf(', ');
+    if (virgule <= 0 || virgule + 2 >= tete.length) continue;
+    return { fichier, ligne: Number(numero), critere: tete.slice(0, virgule), constat: tete.slice(virgule + 2), forme, ...fin };
+  }
+  return null;
 }
 
 /**
