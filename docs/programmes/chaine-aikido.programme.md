@@ -110,6 +110,7 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 10 h UTC — Lot C : spec `cout-relecture` et tickets relus trois fois par un agent neuf. Ticket 1 (T1) et ticket 4 de `passe-de-forme` (Q-1) prêts ; ticket 2 (T3) en reprise (`needs-info`). La PR de documentation entre les quatre fichiers, les sessions des tickets 1 et 4 partent après sa fusion.
 - 2026-12-05 9 h UTC — Le produit valide T1 et T3 (P-7) et répond à Q-1 (B) et Q-4 (A) (P-8). Tickets à écrire, relire par un agent neuf, puis lancer. Le troisième projet : #54 refusée au tour 1 (deux bloquants de ticket, l'en-tête de `ci.yml` et la preuve de l'ADR) ; reprise poussée, `SPEC_ALL_SOC-1.31` ouvert pour l'en-tête.
 - 2026-12-05 8 h 31 UTC — `skills#229` (9.10.1) fusionnée par le produit : la relecture ne sort plus en 12. L'architecte du troisième projet en est prévenu ; la relance de son Relecteur et la PR #54 sont de son ressort.
 - 2026-12-05 2 h 48 UTC — #235 (ticket 3, 9.10.0) fusionnée ; lot A livré en entier, environ 19 $ de sessions de ticket ; session archivée. Plus rien dans `skills` ne se lance sans décision du produit.
