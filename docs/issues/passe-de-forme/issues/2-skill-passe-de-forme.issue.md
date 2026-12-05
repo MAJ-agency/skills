@@ -1,6 +1,6 @@
 # Le skill `passe-de-forme` et ses moments dans `chantier`
 
-Status: ready-for-agent
+Status: Fait — branche claude/passe-de-forme-skill
 Type: task
 Modèle: sonnet — un skill court qui enchaîne les sous-commandes du ticket 1, un prompt de lancement sur le modèle de celui du Relecteur, trois points du conducteur ; tout est tranché par la spec.
 Blocked by: 1
@@ -79,3 +79,4 @@ Le conducteur compte les corrections de forme en attente en fin de vague, après
 ## Comments
 
 - 2026-12-04 — Ticket ouvert au découpage de la spec `passe-de-forme`.
+- 2026-12-05 — Réalisé en 9.9.0. Choix par défaut : le chemin du script dans le skill est `node scripts/chaine/corrections-de-forme.mjs` (celui d'un projet), la déclaration de périmètre est écrite comme le ticket la dit ; la grammaire de la marque est recopiée dans le skill (pas seulement paraphrasée). Le banc `scripts/passe-de-forme.test.mjs` prouve les critères ; `pnpm test` en session : 4 échecs qui échouent aussi sur `origin/main` (dépendances ESLint absentes de l'environnement : `socle-pose-passe-son-gate`, `references-posees` régime 8 et 7).
