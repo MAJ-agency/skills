@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { ASSOCIATIONS, LectureIllisible, MARQUE_VERDICT, MOTIFS_ECARTES, PIED, corpsLu, ecrireVerdict, fichiersNommes, lireVerdict, lireVerdicts, retenir } from './verdict.mjs';
+import { ASSOCIATIONS, LectureIllisible, MARQUE_VERDICT, MOTIFS_ECARTES, PIED, corpsLu, ecrireSegment, ecrireVerdict, fichiersNommes, lireCorrections, lireVerdict, lireVerdicts, retenir, segmentDeCode } from './verdict.mjs';
 
 const V = 'a'.repeat(40);
 const CLOUD = `\n\n---\n${PIED}`;
@@ -189,4 +189,63 @@ test('fichiersNommes : les entrées piégées — fins de ligne CRLF (lues par c
   // La dernière ligne lue, sans fin de ligne : un bloquant, puis une puce.
   assert.deepEqual(fichiersNommes('| bloquant | R | `D1` | `docs/a.md:12` | x | t |'), { bloquants: ['docs/a.md'], faux: [], illisibles: 0 });
   assert.deepEqual(fichiersNommes('Écartés au tri : 1.\n- `docs/f.md:4` : faux — x'), { bloquants: [], faux: ['docs/f.md'], illisibles: 0 });
+});
+
+// La rubrique « Pour la passe de forme » (passe de forme, ticket 1, A-1 à A-3).
+const FORME = (puces, n = puces.length) => `${entete()}\n\nCas laissés à un autre ticket (\`T3\`, (d)) : aucun\n\nPour la passe de forme : ${n}.\n${puces.join('\n')}`;
+const REMPLACER = '- `docs/a.md:12` : `D2`, un mot mal accordé — remplacer `les règle` par `les règles`';
+const AJOUTER = '- `docs/b.md:3` : `D4`, le terme manque au glossaire — ajouter après `## Termes` la ligne `- **Sujet** : une branche de lot.`';
+
+test('lireCorrections : rubrique absente, gabarit non rempli, `aucun`, les deux formes', () => {
+  assert.deepEqual(lireCorrections(entete()), { annonce: null, corrections: [], illisibles: 0 }, 'rubrique absente');
+  const gabarit = `${entete()}\n\nPour la passe de forme : <n | aucun>.\n- \`<fichier>:<ligne>\` : <le critère cité>, <le constat, une phrase> — remplacer \`<ancien>\` par \`<nouveau>\``;
+  assert.deepEqual(lireCorrections(gabarit), { annonce: null, corrections: [], illisibles: 0 }, 'la ligne du gabarit non rempli se lit « rubrique absente »');
+  assert.deepEqual(lireCorrections(`${entete()}\n\nPour la passe de forme : aucun.`), { annonce: 0, corrections: [], illisibles: 0 });
+  assert.deepEqual(lireCorrections(FORME([REMPLACER, AJOUTER])), {
+    annonce: 2,
+    corrections: [
+      { fichier: 'docs/a.md', ligne: 12, critere: '`D2`', constat: 'un mot mal accordé', forme: 'remplacer', ancien: 'les règle', nouveau: 'les règles' },
+      { fichier: 'docs/b.md', ligne: 3, critere: '`D4`', constat: 'le terme manque au glossaire', forme: 'ajouter', ancien: '## Termes', nouveau: '- **Sujet** : une branche de lot.' },
+    ],
+    illisibles: 0,
+  });
+});
+
+test('lireCorrections : un accent grave dans un texte (délimiteurs doubles), un tiret cadratin dans le constat', () => {
+  const k = lireCorrections(FORME(['- `docs/a.md:1` : `D2`, la commande — mal citée — remplacer ``lancer `pnpm` ici`` par ``lancer `pnpm test` ici``', '- `docs/a.md:2` : `D2`, x — remplacer `` `a` `` par `b`']));
+  assert.equal(k.illisibles, 0);
+  assert.deepEqual(k.corrections.map((c) => [c.constat, c.ancien, c.nouveau]), [
+    ['la commande — mal citée', 'lancer `pnpm` ici', 'lancer `pnpm test` ici'],
+    ['x', '`a`', 'b'],
+  ]);
+  // L'écriture d'un segment se relit telle quelle.
+  for (const t of ['a', 'lancer `pnpm` ici', '`a`', 'a``b', ' a', 'a ', '  ', '`', '``x'])
+    assert.deepEqual(segmentDeCode(ecrireSegment(t), 0), { texte: t, fin: ecrireSegment(t).length }, JSON.stringify(t));
+});
+
+test('lireCorrections : une puce hors de sa forme est illisible — texte vide, ancienne forme `— correctif :`, accent grave non fermé, sans critère', () => {
+  for (const puce of [
+    '- `docs/a.md:12` : `D2`, x — remplacer `` par `y`',
+    '- `docs/a.md:12` : `D2`, x — remplacer `x` par ``',
+    '- `docs/a.md:12` : `D2`, x — ajouter après `` la ligne `y`',
+    '- `docs/a.md:12` : `D2`, un mot mal accordé — correctif : les règles',
+    '- `docs/a.md:12` : `D2`, x — remplacer `a par `b`',
+    '- `docs/a.md:12` : x — remplacer `a` par `b`',
+    '- `docs/a.md:12` : `D2`, x — remplacer `a` par `b` et la suite',
+    '- docs/a.md:12 : `D2`, x — remplacer `a` par `b`',
+    '- `docs/a.md:0` : `D2`, x — remplacer `a` par `b`',
+  ])
+    assert.deepEqual(lireCorrections(FORME([puce])), { annonce: 1, corrections: [], illisibles: 1 }, puce);
+});
+
+test('lireCorrections : un `<n>` faux se lit tel quel, la liste finit à la première ligne vide, « Pour la passe qualité » n\'est pas lue', () => {
+  const faux = lireCorrections(FORME([REMPLACER, AJOUTER], 3));
+  assert.deepEqual([faux.annonce, faux.corrections.length, faux.illisibles], [3, 2, 0], 'le compte se compare au nombre de puces par qui lit');
+  const fin = lireCorrections(`${FORME([REMPLACER])}\n\n${AJOUTER}`);
+  assert.deepEqual([fin.annonce, fin.corrections.length], [1, 1], 'une puce après la ligne vide n\'est pas lue');
+  const texte = lireCorrections(`${FORME([REMPLACER])}\nUne ligne de texte\n${AJOUTER}`);
+  assert.equal(texte.corrections.length, 1, 'ni après une ligne qui n\'est pas une puce');
+  const qualite = `${entete()}\n\nPour la passe qualité : 1.\n- \`docs/a.md:12\` : \`D2\`, x — correctif : y`;
+  assert.deepEqual(lireCorrections(qualite), { annonce: null, corrections: [], illisibles: 0 }, 'la rubrique d\'avant n\'est pas lue');
+  assert.deepEqual(lireCorrections(corpsLu(`${FORME([REMPLACER]).replace(/\n/g, '\r\n')}${CLOUD}`)).corrections.length, 1, 'CRLF et pied des sessions cloud, lus par corpsLu');
 });
