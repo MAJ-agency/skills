@@ -91,14 +91,14 @@ Décisions de l'architecte :
 
 ## Coût
 
-| Session                                        | Rôle       | Coût relevé                                            |
-| ---------------------------------------------- | ---------- | ------------------------------------------------------ |
-| architecte chaine-aikido du 2026-12-04         | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons) |
-| capitaine skills du 2026-12-04                 | capitaine  | à relever                                              |
-| ticket cout-relecture 1 du 2026-12-05          | ticket     | 1,14 $, session archivée (contexte 139 k jetons)       |
-| ticket passe-de-forme 4 du 2026-12-05          | ticket     | à relever                                              |
-| ticket cout-relecture 2 du 2026-12-05          | ticket     | à relever                                              |
-| ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | à relever                                              |
+| Session                                        | Rôle       | Coût relevé                                               |
+| ---------------------------------------------- | ---------- | --------------------------------------------------------- |
+| architecte chaine-aikido du 2026-12-04         | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons)    |
+| capitaine skills du 2026-12-04                 | capitaine  | 62,66 $ au 2026-12-05 11 h 25 UTC (contexte 650 k jetons) |
+| ticket cout-relecture 1 du 2026-12-05          | ticket     | 1,14 $, session archivée (contexte 139 k jetons)          |
+| ticket passe-de-forme 4 du 2026-12-05          | ticket     | 0,94 $, session archivée (contexte 126 k jetons)          |
+| ticket cout-relecture 2 du 2026-12-05          | ticket     | 6,08 $, session archivée (contexte 267 k jetons)          |
+| ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | à relever                                                 |
 
 ## Passation
 
