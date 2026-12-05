@@ -70,6 +70,9 @@ Décisions du produit :
   - Q-1 : réponse B. Le conducteur lance la passe due avant de proposer au produit une livraison à la main ; le produit peut lui dire de la sauter, et la carte du chantier le note. Une consigne du conducteur, pas un verrou de `sujet.sh livrer`, pour que la parole du produit suffise.
   - Q-4 : réponse A, la vague suivante attend la fusion de la passe (déjà livré).
 - P-9 — (2026-12-05) Pas de liste privée de mots pour le dépôt public : « on va pas maintenir une liste comme ça. la règle est simplement qu'on ne parle pas de projet clients ni de personne dans ce repo ». La couche 2 du banc (workflow « Dépôt public », secret `DEPOT_PUBLIC_MOTS`, ticket 125 de `gouverner-nos-boucles`) est retirée ; la couche 1 (`pnpm test`) et la règle d'écriture restent. Ticket 129 de `gouverner-nos-boucles`.
+- P-10 — (2026-12-05) Aikido Code Quality à l'essai sur les PR : commentaires « High and above », aucun échec de check. Non bloquant, on regarde ce qu'il trouve (l'analyse recommandait de garder nos axes et nos gates).
+- P-11 — (2026-12-05) Aikido Deep Review non activé sur les PR : le produit le lance à la main, de temps en temps.
+- P-12 — (2026-12-05) Aikido branché sur les dépôts de l'organisation, `skills` compris : échec de gate à « High and above », analyses de dépendances, SAST, IaC et secrets. Le check `Aikido Security: check code` devient exigé (`develop` et `main`) après environ une semaine d'observation ; aucun check existant n'est retiré avant. Ensuite seulement, `secret-detection` du deuxième projet sort au nettoyage (P-5), et `relecture.securityReview` passe à `livraison` dans les projets.
 - P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
 
 Décisions de l'architecte :
@@ -87,12 +90,14 @@ Décisions de l'architecte :
 
 ## Coût
 
-| Session                                | Rôle       | Coût relevé                                            |
-| -------------------------------------- | ---------- | ------------------------------------------------------ |
-| architecte chaine-aikido du 2026-12-04 | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons) |
-| capitaine skills du 2026-12-04         | capitaine  | à relever                                              |
-| ticket cout-relecture 1 du 2026-12-05  | ticket     | à relever                                              |
-| ticket passe-de-forme 4 du 2026-12-05  | ticket     | à relever                                              |
+| Session                                        | Rôle       | Coût relevé                                            |
+| ---------------------------------------------- | ---------- | ------------------------------------------------------ |
+| architecte chaine-aikido du 2026-12-04         | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons) |
+| capitaine skills du 2026-12-04                 | capitaine  | à relever                                              |
+| ticket cout-relecture 1 du 2026-12-05          | ticket     | 1,14 $, session archivée (contexte 139 k jetons)       |
+| ticket passe-de-forme 4 du 2026-12-05          | ticket     | à relever                                              |
+| ticket cout-relecture 2 du 2026-12-05          | ticket     | à relever                                              |
+| ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | à relever                                              |
 
 ## Passation
 
@@ -101,7 +106,8 @@ Au réveil du produit, les décisions à lui demander :
 1. _(fait, 2026-12-05 8 h 31 UTC)_ `skills#229` fusionnée par le produit (9.10.1).
 2. _(tranché, P-7)_ T1 et T3 validés ; lot B, T2 et T5 restent en attente.
 3. _(tranché, P-8)_ Q-1 : B ; Q-4 : A.
-4. Dans le troisième projet, après la fusion de #54 : supprimer le contexte CircleCI de lecture GitHub et révoquer son jeton.
+4. Dans le troisième projet, #54 fusionnée : supprimer le contexte CircleCI de lecture GitHub et révoquer son jeton.
+5. Aikido : rendre `Aikido Security: check code` exigé sur `develop` et `main` après l'observation (P-12) ; `zizmor` à exiger sur `develop` du quatrième projet.
 
 À la relève, la session de suite :
 
@@ -113,6 +119,9 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 11 h 55 UTC — Troisième projet : #54 fusionnée par le produit (squash, b306ea7), la configuration CircleCI a quitté le dépôt ; reste au produit le contexte CircleCI de lecture GitHub et son jeton. Aikido branché sur les dépôts de l'organisation (P-10 à P-12), check `Aikido Security: check code` non exigé pendant l'observation, aucun check retiré d'ici là. Un quatrième projet entre dans le programme : chaîne en régime 7, CI GitHub Actions, `zizmor` non exigé sur `develop` ; sa repose du socle part avec celle du troisième projet. #243 (passe-de-forme 4) et #244 (ticket 129, relue conforme par l'architecte) livrées, toutes deux en 9.11.1 : la seconde fusionnée prendra 9.11.2. Le capitaine de `skills` coûte environ 2,80 $ par réveil (contexte de 650 k jetons, 62,66 $ au total) : à relancer neuf.
+- 2026-12-05 11 h 27 UTC — #241 (ticket 129, documentation) fusionnée ; session du ticket 129 lancée (Sonnet, base `main`), son diff relu par l'architecte avant fusion. La session du ticket passe-de-forme 4, endormie depuis 10 h 11 sans PR (une suite de tests lancée sans réveil), relancée par message.
+- 2026-12-05 11 h 19 UTC — #240 (ticket cout-relecture 1, 9.11.0) fusionnée ; session archivée, 1,14 $. Session du ticket cout-relecture 2 lancée (Opus, base `main`). #241 : branche mise à jour par le produit, ordre reposé au nouveau sommet.
 - 2026-12-05 11 h 10 UTC — Le produit écarte la liste privée du dépôt public (P-9) : le secret n'a jamais été créé, le workflow « Dépôt public » était rouge à chaque push sur `main` depuis le 2026-12-02. Ticket 129 de `gouverner-nos-boucles` écrit, en relecture par un agent neuf. #240 (T1) corrigée par sa session, ordre reposé à `bb75d70`.
 - 2026-12-05 9 h 52 UTC — #238 fusionnée. Sessions des tickets cout-relecture 1 et passe-de-forme 4 lancées en parallèle (Sonnet, base `main`). Le ticket cout-relecture 2 suit sa cinquième relecture par un agent neuf, sur une branche locale, avant sa PR de documentation.
 - 2026-12-05 10 h UTC — Lot C : spec `cout-relecture` et tickets relus trois fois par un agent neuf. Ticket 1 (T1) et ticket 4 de `passe-de-forme` (Q-1) prêts ; ticket 2 (T3) en reprise (`needs-info`). La PR de documentation entre les quatre fichiers, les sessions des tickets 1 et 4 partent après sa fusion.

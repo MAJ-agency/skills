@@ -12,7 +12,7 @@
 #   etape2 '<brouillons>' '<base>' '<tête>' '<sommet>'  la base dans le dossier de la session, le sommet dans l'arbre à part
 #   liste '<brouillons>'          la liste des fichiers (diff à trois points, ou `sujet.sh a-juger` vers un sujet)
 #   diff '<brouillons>'           le diff relu, vérifié contre la liste ; ses lots, et ceux de la résolution, au-delà de 2 000 lignes
-#   axes '<brouillons>'           ce qui choisit les axes : revue exigée, chemins sensibles, ticket, binaires
+#   axes '<brouillons>'           ce qui choisit les axes : revue exigée, chemins sensibles, ticket, binaires, relecture simple
 #   c1 '<brouillons>'             l'empreinte, les index générés (C1), l'arbre remis, l'empreinte reprise
 #   garde '<brouillons>'          l'empreinte reprise juste avant le premier axe
 #   contexte '<brouillons>'       le contexte du ticket (axe Ticket), lu dans l'arbre à part
@@ -420,7 +420,7 @@ axes() {
   rm -f -- "$B/axes.fait" "$B/sensibles.txt" "$B/ticket.txt" "$B/binaires-sensibles.txt" "$B/sans-ligne.txt"
   if [ ! -s "$B/fichiers.txt" ] && [ ! -s "$B/resolution.txt" ]; then touch "$B/axes.fait"; quitter 0 "aucun fichier à relire : ni axe, ni C3, ni C4"; fi
   [ -s "$B/titre.txt" ] || quitter 12 "titre.txt absent : l'écrire par l'outil d'écriture de fichier"
-  local s=0 ticket securite
+  local s=0 ticket securite doc=non simple='' sd=0
   node "$S/scripts/chaine/revue-exigee.mjs" '' '' "origin/$base" < "$B/fichiers.txt" > /dev/null 2> "$B/revue-exigee.err" || s=$?
   case $s in
     0)
@@ -432,6 +432,7 @@ axes() {
         cat "$B/sans-ligne.txt"
       else
         dire "revue exigée : non"
+        doc=oui
       fi
       ;;
     1) dire "revue exigée : oui" ;;
@@ -452,6 +453,39 @@ const mode = c !== null && typeof c === "object" ? c.securityReview ?? "pr" : "p
 const parPr = typeof m.securityReviewExigee !== "function" || m.securityReviewExigee({ sensible: true, securityReview: mode, base: process.argv[3] });
 process.stdout.write(parPr ? "par PR" : "à la livraison du sujet");
 ' securite "$S/scripts/chaine/revue-exigee.mjs" "$base") || quitter 12 "revue-exigee.mjs en échec à la lecture de relecture.securityReview : jamais « à la livraison »"
+  # La relecture simple (skill relecture, étape 4) : seulement après « revue exigée : non ». « oui » exige trois calculs,
+  # avec les scripts de la base : le contrat lu par `lireCleRelecture` porte `documentationSimple` à `true` ;
+  # `relectureSimple` rend vrai ; `double-relecture.mjs --documentation-simple` sort en 0. Chaque échec rend « non,
+  # <cause> », jamais « oui », jamais une sortie en erreur. Le premier argument est un mot, jamais le chemin du module.
+  if [ "$doc" = oui ]; then
+    simple=$(node --input-type=module -e '
+const m = await import(process.argv[2]);
+const { readFileSync } = await import("node:fs");
+const { spawnSync } = await import("node:child_process");
+const g = spawnSync("git", ["show", `origin/${process.argv[3]}:.claude/chaine.json`], { encoding: "utf8" });
+const t = g.status === 0 ? g.stdout : null;
+const c = m.lireCleRelecture(t);
+const dire = (x) => process.stdout.write(x);
+if (c === null || c === "illisible" || typeof c !== "object") dire("contrat sans clé relecture ou illisible");
+else if (c.documentationSimple !== true) dire("documentationSimple absent ou false");
+else if (typeof m.relectureSimple !== "function") dire("revue-exigee.mjs sans relectureSimple");
+else {
+  const fichiers = readFileSync(process.argv[4], "utf8").split("\n").filter((f) => f !== "");
+  dire(m.relectureSimple({ documentationSimple: true, fichiers, base: m.lireBase(`origin/${process.argv[3]}`) }) ? "oui" : "relectureSimple rend faux");
+}
+' simple "$S/scripts/chaine/revue-exigee.mjs" "$base" "$B/fichiers.txt" 2> /dev/null) || sd=$?
+    if [ "$sd" != 0 ]; then
+      simple="calcul de relectureSimple en échec (sortie $sd)"
+    elif [ "$simple" = oui ]; then
+      sd=0
+      node "$S/scripts/chaine/double-relecture.mjs" --base "$base" --tete "$sommet" --titre "$(cat "$B/titre.txt")" --branche "$tete" --documentation-simple < "$B/fichiers.txt" > /dev/null 2>&1 || sd=$?
+      case $sd in
+        0) ;;
+        20) simple="deux verdicts exigés" ;;
+        *) simple="double-relecture.mjs en échec (sortie $sd)" ;;
+      esac
+    fi
+  fi
   # Les tickets de la PR, un par ligne (une PR qui regroupe plusieurs tickets les cite tous dans son titre) ; un
   # identifiant.mjs posé d'avant, sans `tickets-de-pr` : le ticket seul de `ticket-de-pr`.
   ticket=$(node "$S/scripts/chaine/identifiant.mjs" tickets-de-pr "$(cat "$B/titre.txt")" "$tete" 2> /dev/null) ||
@@ -471,6 +505,9 @@ process.stdout.write(parPr ? "par PR" : "à la livraison du sujet");
   dire "ticket : $(paste -sd, "$B/ticket.txt" | sed 's/,/, /g' | grep . || echo aucun)" "binaires sous un chemin sensible : $(lignes "$B/binaires-sensibles.txt")"
   [ ! -s "$B/binaires-sensibles.txt" ] || cut -f1 "$B/binaires-sensibles.txt"
   dire "binaires illisibles : $(lignes "$B/illisibles.txt")"
+  if [ "$doc" = oui ]; then
+    if [ "$simple" = oui ]; then dire "relecture simple : oui"; else dire "relecture simple : non, $simple"; fi
+  fi
   touch "$B/axes.fait"
 }
 
@@ -605,7 +642,7 @@ accord() {
 lus() {
   brouillons
   local i=${3:-} lot=${4:-} d axe
-  [[ $i =~ ^[1-5]$ ]] || quitter 12 "usage : lus '<brouillons>' <rang de l'axe, 1 à 5> [<lot>]"
+  [[ $i =~ ^[1-6]$ ]] || quitter 12 "usage : lus '<brouillons>' <rang de l'axe, 1 à 6> [<lot>]"
   d=$B axe=$B/axe-$i.txt
   if [ "$lot" = resolution ]; then
     [ "$i" = 1 ] || quitter 12 "la résolution de la fusion se lit par l'axe Règles (1)"
