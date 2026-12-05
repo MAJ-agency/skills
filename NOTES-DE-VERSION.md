@@ -2,6 +2,18 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.12.2 — 2026-12-05
+
+Patch : le banc du dépôt public perd sa liste privée de mots (`P-9`) ; seule la couche 1 reste (ticket 129).
+
+### Ce qui change
+
+- **Le workflow « Dépôt public » et sa liste privée sont retirés** : `.github/workflows/depot-public.yml`, `scripts/depot-public-mots.mjs` et son banc partent, avec le secret `DEPOT_PUBLIC_MOTS` qu'ils supposaient et qui n'a jamais été créé (le workflow rougissait à chaque push sur `main`). La couche 1, `scripts/depot-public.test.mjs`, reste dans `pnpm test`, et la règle d'écriture ne change pas : ni projet client ni personne dans ce dépôt.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien : cela ne concerne que ce dépôt.
+
 ## 9.12.1 — 2026-12-05
 
 Patch : quatre constats d'une repose, sur des bancs, un gabarit de méthode et un gabarit d'ADR (ticket 130).
