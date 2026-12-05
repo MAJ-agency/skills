@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.12.2 — 2026-12-05
+## 9.12.3 — 2026-12-05
 
 ### Ce qui change
 
@@ -15,6 +15,18 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.12.2 — 2026-12-05
+
+Patch : le banc du dépôt public perd sa liste privée de mots (`P-9`) ; seule la couche 1 reste (ticket 129).
+
+### Ce qui change
+
+- **Le workflow « Dépôt public » et sa liste privée sont retirés** : `.github/workflows/depot-public.yml`, `scripts/depot-public-mots.mjs` et son banc partent, avec le secret `DEPOT_PUBLIC_MOTS` qu'ils supposaient et qui n'a jamais été créé (le workflow rougissait à chaque push sur `main`). La couche 1, `scripts/depot-public.test.mjs`, reste dans `pnpm test`, et la règle d'écriture ne change pas : ni projet client ni personne dans ce dépôt.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien : cela ne concerne que ce dépôt.
 
 ## 9.12.1 — 2026-12-05
 

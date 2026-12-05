@@ -159,11 +159,7 @@ test("le workflow de contrôle se lance sur toute PR vers main et joue tous les 
   assert.ok(aLigne(w, /^\s+needs: \[perimetre, rapides, poses, references\]$/), `${CI} : bancs rassemble perimetre et les trois groupes`);
 });
 
-// Le workflow de la couche 2 du banc du dépôt public (ticket 125, décision 6) : il lit le secret DEPOT_PUBLIC_MOTS,
-// donc il ne tourne jamais sur une PR (ni `pull_request`, ni `pull_request_target`, qui donnerait les secrets au code
-// d'une fourche), en lecture seule, et le secret n'est nommé que dans l'`env:` de l'étape qui lance le script.
-const DEPOT_PUBLIC = ".github/workflows/depot-public.yml";
-const SCRIPT_COUCHE_2 = "node scripts/depot-public-mots.mjs";
+// `sousCle` : lecteur des clés directement sous une clé de premier niveau d'un workflow (`on:`, `permissions:`).
 const indentation = (l) => l.match(/^\s*/)[0].length;
 // Les clés directement sous une clé de premier niveau (`on:`, `permissions:`), avec leur valeur.
 const sousCle = (w, cle) => {
@@ -180,32 +176,6 @@ const sousCle = (w, cle) => {
   }
   return enfants;
 };
-// Les étapes d'un job : chaque élément `- ` de `steps:`, avec ses lignes.
-const etapes = (w) => {
-  const l = lignes(w);
-  const debut = l.findIndex((x) => /^\s*steps:\s*$/.test(x));
-  if (debut < 0) return [];
-  const toutes = [];
-  let ind = -1;
-  for (let i = debut + 1; i < l.length; i++) {
-    if (l[i].trim() === "") continue;
-    if (ind < 0) ind = indentation(l[i]);
-    if (indentation(l[i]) < ind) break;
-    if (indentation(l[i]) === ind && /^\s*- /.test(l[i])) toutes.push([]);
-    toutes.at(-1)?.push(l[i]);
-  }
-  return toutes;
-};
-const LIGNE_DU_SECRET = /^\s*DEPOT_PUBLIC_MOTS:\s*\$\{\{\s*secrets\.DEPOT_PUBLIC_MOTS\s*\}\}\s*$/;
-// Les étapes qui nomment le secret, et si chacune le pose sous son `env:` et lance le script.
-const etapesDuSecret = (w) =>
-  etapes(w)
-    .filter((e) => e.some((x) => x.includes("DEPOT_PUBLIC_MOTS")))
-    .map((e) => ({
-      dansEnv: e.some((x, i) => LIGNE_DU_SECRET.test(x) && e.slice(0, i).some((y) => /^\s*env:\s*$/.test(y) && indentation(y) < indentation(x))),
-      lanceLeScript: e.some((x) => x.trim() === `run: ${SCRIPT_COUCHE_2}` || x.trim() === `- run: ${SCRIPT_COUCHE_2}`),
-    }));
-
 const WORKFLOW_JOUET = [
   "name: Jouet",
   "on:",
@@ -219,13 +189,9 @@ const WORKFLOW_JOUET = [
   "    steps:",
   "      - uses: a/b@x # v1",
   "        with: { persist-credentials: false }",
-  "      - name: n",
-  "        env:",
-  "          DEPOT_PUBLIC_MOTS: ${{ secrets.DEPOT_PUBLIC_MOTS }}",
-  `        run: ${SCRIPT_COUCHE_2}`,
 ].join("\n");
 
-test("lecteurs du workflow du dépôt public : entrées piégées", () => {
+test("lecteur sousCle : entrées piégées", () => {
   assert.deepEqual(sousCle(WORKFLOW_JOUET, "on"), ["push:", "workflow_dispatch:"]);
   assert.deepEqual(sousCle(WORKFLOW_JOUET.replace(/\n/g, "\r\n"), "on"), ["push:", "workflow_dispatch:"], "CRLF");
   assert.deepEqual(sousCle(WORKFLOW_JOUET + "\n  pull_request_target:", "on"), ["push:", "workflow_dispatch:"], "une clé après jobs: n'est pas sous on:");
@@ -234,36 +200,6 @@ test("lecteurs du workflow du dépôt public : entrées piégées", () => {
   assert.deepEqual(sousCle("concurrency:\r\n  group: g\r\n  cancel-in-progress: false", "concurrency"), ["group: g", "cancel-in-progress: false"], "CRLF, dernière ligne sans fin");
   assert.deepEqual(sousCle("concurrency:\n  group: g\n    x: y\njobs:\n  group: h", "concurrency"), ["group: g"], "plus indenté ou après la clé suivante : pas pris");
   assert.equal(sousCle("on: push", "on"), null, "variante voisine : on: sur une ligne");
-  assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET), [{ dansEnv: true, lanceLeScript: true }], "dernière ligne sans fin");
-  assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET.replace(/\n/g, "\r\n") + "\r\n"), [{ dansEnv: true, lanceLeScript: true }], "CRLF");
-  const ailleurs = WORKFLOW_JOUET.replace("      - name: n", "      - run: echo\n        env:\n          DEPOT_PUBLIC_MOTS: ${{ secrets.DEPOT_PUBLIC_MOTS }}\n      - name: n");
-  assert.deepEqual(etapesDuSecret(ailleurs), [{ dansEnv: true, lanceLeScript: false }, { dansEnv: true, lanceLeScript: true }], "une étape de plus nomme le secret");
-  assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET.replace("        env:\n", "        with:\n")), [{ dansEnv: false, lanceLeScript: true }], "variante voisine : sous with:");
-  assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET.replace(SCRIPT_COUCHE_2, SCRIPT_COUCHE_2 + " --x")), [{ dansEnv: true, lanceLeScript: false }]);
-});
-
-test("le workflow du dépôt public : au push sur main et à la main seulement, en lecture seule, le secret dans un seul env:", () => {
-  const w = readFileSync(join(RACINE, DEPOT_PUBLIC), "utf8");
-  assert.deepEqual(sousCle(w, "on"), ["push:", "workflow_dispatch:"], `${DEPOT_PUBLIC} : deux déclencheurs, push et workflow_dispatch`);
-  assert.ok(/^\s+push:\s*\r?\n\s+branches:\s*\[\s*'main'\s*\]\s*$/m.test(w), `${DEPOT_PUBLIC} : push sur main seulement`);
-  assert.ok(!/pull_request/.test(w), `${DEPOT_PUBLIC} : ni pull_request, ni pull_request_target`);
-  assert.ok(!aLigne(w, /^\s+schedule:/), `${DEPOT_PUBLIC} : pas de schedule`);
-  assert.deepEqual(sousCle(w, "permissions"), ["contents: read"], `${DEPOT_PUBLIC} : permissions: contents: read`);
-  assert.equal(lignes(w).filter((l) => /^\s*permissions:/.test(l)).length, 1, `${DEPOT_PUBLIC} : un seul bloc permissions:`);
-  assert.ok(aLigne(w, /^\s+cancel-in-progress:\s*false\s*$/), `${DEPOT_PUBLIC} : cancel-in-progress: false`);
-  assert.deepEqual(sousCle(w, "concurrency"), ["group: ${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress: false"], `${DEPOT_PUBLIC} : concurrency sur le nom du workflow et la branche`);
-  assert.deepEqual(sousCle(w, "jobs"), ["liste-privee:"], `${DEPOT_PUBLIC} : un seul job`);
-  assert.ok(aLigne(w, /^ {4}if: github\.ref == 'refs\/heads\/main'\s*$/), `${DEPOT_PUBLIC} : le job ne tourne que sur main, workflow_dispatch compris`);
-  assert.ok(aLigne(w, /^\s+timeout-minutes:\s*\d+\s*$/), `${DEPOT_PUBLIC} : timeout-minutes`);
-  assert.ok(!/\bcache\s*:/.test(w), `${DEPOT_PUBLIC} : aucun cache:`);
-  assert.ok(!aLigne(w, /^\s*(?:-\s+)?(?:run:\s*pnpm\b|uses:\s*pnpm\/)/), `${DEPOT_PUBLIC} : ni pnpm, ni installation`);
-  assert.ok(/persist-credentials:\s*false\b/.test(w), `${DEPOT_PUBLIC} : persist-credentials: false`);
-  assert.equal((w.match(/secrets\./g) ?? []).length, 1, `${DEPOT_PUBLIC} : un seul secret nommé, une seule fois`);
-  assert.deepEqual(etapesDuSecret(w), [{ dansEnv: true, lanceLeScript: true }], `${DEPOT_PUBLIC} : le secret dans l'env: de la seule étape qui lance le script`);
-  // Les actions : les mêmes empreintes et versions que ci.yml.
-  const usesDe = (x) => [...x.matchAll(/^\s*-\s+uses:\s*(\S+ # \S+)\s*$/gm)].map((m) => m[1]);
-  const ci = usesDe(workflow());
-  for (const u of usesDe(w)) assert.ok(ci.includes(u), `${DEPOT_PUBLIC} : ${u} n'est pas l'action épinglée de ${CI}`);
 });
 
 // La carte d'un programme : son gabarit porte les sections de la carte de chantier qu'elle partage,

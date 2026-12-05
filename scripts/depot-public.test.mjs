@@ -1,8 +1,8 @@
-// La couche 1 du banc du dépôt public (ticket 125 de gouverner-nos-boucles, A-273 (2)) : une PR qui ramène une
+// Le banc du dépôt public (ticket 125 de gouverner-nos-boucles, A-273 (2)) : une PR qui ramène une
 // forme que les PR 1 et 2 ont retirée de l'arbre rougit, fourches comprises, sans secret. Les règles sont des
 // motifs génériques (`depot-public.mjs`), qui ne nomment rien de privé ; ce banc dit ce qu'il admet et pourquoi
 // (`EXCEPTIONS`, par chemin **et** par valeur), et garde les noms de projets par les empreintes de la PR 1, sans en
-// ajouter. La liste privée est la couche 2 (`depot-public-mots.mjs`), hors de `pnpm test`.
+// ajouter.
 //
 // Ce banc lit l'arbre extrait — chaque fichier que `git ls-files` liste, dans l'arbre de travail —, jamais
 // `origin/main` (décision 4) : sur une PR, `actions/checkout` extrait `refs/pull/<n>/merge`, la PR déjà fusionnée

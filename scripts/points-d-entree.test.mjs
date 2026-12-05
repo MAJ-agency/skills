@@ -30,9 +30,6 @@ const SCRIPTS = [
   { nom: "corrections-de-forme", fichier: "skills/chaine/fusionner/scripts/corrections-de-forme.mjs", args: [], statut: 2, sortie: /^usage : node corrections-de-forme\.mjs compter [^\n]*\n[^\n]* lister [^\n]*\n[^\n]* appliquer [^\n]*\n[^\n]* retirer / },
   { nom: "demande", fichier: "skills/chaine/fusionner/scripts/demande.mjs", args: [], statut: 2, sortie: /usage : node demande\.mjs/ },
   { nom: "relecteur", fichier: "skills/chaine/relecteur/scripts/relecteur.mjs", args: [], statut: 2, sortie: /relecteur : usage : relecteur\.mjs passe/ },
-  // La couche 2 du banc du dépôt public (ticket 125) : `env` vide son secret, que `SANS_GIT` recopierait de
-  // l'environnement du banc ; sans secret, elle sort en 2 avec son message.
-  { nom: "depot-public-mots", fichier: "scripts/depot-public-mots.mjs", args: [], env: { DEPOT_PUBLIC_MOTS: "" }, statut: 2, sortie: /^le secret DEPOT_PUBLIC_MOTS manque ou est vide/m },
   { nom: "chemins-sensibles", fichier: "skills/chaine/revue-adversariale/scripts/chemins-sensibles.mjs", args: ["--garde"], statut: 2, sortie: /^usage : chemins-sensibles\.mjs --garde --base/ },
 ];
 
@@ -40,7 +37,7 @@ const tmp = mkdtempSync(join(tmpdir(), "entree-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 // Un dépôt git, dont l'index ne liste qu'un fichier jouet : c'est le dossier de travail de chaque essai. Le
-// fichier porte le mot fictif `ZZQX` : si la couche 2 lisait un secret qui le liste, elle sortirait en 1, pas en 2.
+// fichier porte le mot fictif `ZZQX`, un simple contenu.
 const depot = join(tmp, "depot");
 mkdirSync(depot);
 spawnSync("git", ["init", "-q", depot], { env: SANS_GIT });
