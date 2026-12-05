@@ -367,6 +367,16 @@ test("un ticket qui cite une règle haute en `Prouve:` exige deux relectures com
   const mal = avec('Prouve: FAC-16\n');
   assert.equal(mal.reponse, ILLISIBLE);
   assert.match(mal.illisibles[0], /ligne `Prouve:`, « FAC-16 » n'est pas un identifiant de règle$/);
+  // CRLF partout, et dernière ligne sans fin de ligne : lues.
+  const cause = [`RULE_ALL_FAC-16 · Prouve: · ${TICKET} · origin/develop`];
+  const crlf = juger([CODE], { ...regles, [TICKET]: ticket('Prouve: RULE_ALL_FAC-16\n').replace(/\n/g, '\r\n') }, undefined, 'SPEC_ALL_FAC-1.03');
+  assert.equal(crlf.reponse, EXIGEE, 'ticket en CRLF');
+  assert.deepEqual(causes(crlf), cause);
+  const sansFin = juger([CODE], { ...regles, [TICKET]: "# Total d'une facture\n\nStatus: ready-for-agent\nType: task\nBlocked by: —\nProuve: RULE_ALL_FAC-16" }, undefined, 'SPEC_ALL_FAC-1.03');
+  assert.equal(sansFin.reponse, EXIGEE, 'dernière ligne sans fin de ligne');
+  assert.deepEqual(causes(sansFin), cause);
+  // Variantes voisines : non lues.
+  for (const ligne of ['Prouves: RULE_ALL_FAC-16\n', 'Prouvé: RULE_ALL_FAC-16\n']) assert.equal(avec(ligne).reponse, NON_EXIGEE, `${ligne} : le gate ne la lit pas non plus`);
   // Dans le corps du ticket, ou sur la spec seule : non lue.
   assert.equal(juger([CODE], { ...regles, [TICKET]: ticket('', 'Prouve: RULE_ALL_FAC-16\n') }, undefined, 'SPEC_ALL_FAC-1.03').reponse, NON_EXIGEE, 'dans le corps');
   assert.equal(juger([CODE], { ...regles, [TICKET]: ticket(), [SPEC]: spec('Prouve: RULE_ALL_FAC-16\n') }, undefined, 'SPEC_ALL_FAC-1.03').reponse, NON_EXIGEE, 'sur la spec seule');
