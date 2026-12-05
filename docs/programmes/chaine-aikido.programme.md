@@ -4,7 +4,7 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lot D livré (#230, 9.7.0) ; CI du dépôt `skills` accélérée (#231, 9.7.1) ; lot A (passe de forme) : spec et ticket en écriture
+Phase: suivi — lots D et A livrés (#230, #231 ; #233 à #235, 9.10.0) ; lots B et C en attente du produit (A-2)
 Responsable: le responsable du produit
 Architecte: architecte chaine-aikido du 2026-12-04 (session ouverte par le produit depuis l'application, mode « Auto », dépôts `skills`, `anchorpost`, le deuxième et le troisième projet)
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
@@ -44,11 +44,11 @@ Le plan d'action de l'analyse, réduit à ce qui touche le plugin :
 
 Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 
-| n°  | Chantier                       | Dépôt    | Spec                          | Conducteur   | État                                                                                                                           |
-| --- | ------------------------------ | -------- | ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Lot D : CI choisie à la pose   | `skills` | —                             | l'architecte | fusionné (#230, 9.7.0)                                                                                                         |
-| 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                         |
-| 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf ; PR de documentation vers `main`, puis ticket 1 |
+| n°  | Chantier                       | Dépôt    | Spec                          | Conducteur   | État                                                                                                                                                                                                                                 |
+| --- | ------------------------------ | -------- | ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Lot D : CI choisie à la pose   | `skills` | —                             | l'architecte | fusionné (#230, 9.7.0)                                                                                                                                                                                                               |
+| 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                                                                                                               |
+| 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 fusionné (#234, 9.9.0) ; ticket 3 fusionné (#235, 9.10.0) ; **chantier livré** |
 
 ## Decisions-so-far
 
@@ -88,6 +88,13 @@ Décisions de l'architecte :
 
 ## Passation
 
+Au réveil du produit, les décisions à lui demander :
+
+1. Fusionner `skills#229`. C'est le correctif de la relecture, relu et juste, avec la CI verte. Toute relecture du troisième projet est arrêtée sans lui, dont sa PR #54 (retrait de CircleCI). Le mode « Auto » a refusé que l'architecte pose l'ordre : le produit pose le label `à-fusionner` et le commentaire `à-fusionner au sommet f84599529fac1e78000b37ae901179096cbc6998`.
+2. Lots B et C. Recommandation : valider T1 et T3, et mesurer (action 15) avant T2 et le lot B.
+3. Passe de forme, Q-1 et Q-4 (spec `passe-de-forme`). La réponse par défaut est livrée : la livraison à la main n'est pas gardée, et la vague suivante attend la passe.
+4. Dans le troisième projet, après la fusion de #54 : supprimer le contexte CircleCI de lecture GitHub et révoquer son jeton.
+
 À la relève, la session de suite :
 
 1. lit cette carte ;
@@ -98,6 +105,13 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 2 h 48 UTC — #235 (ticket 3, 9.10.0) fusionnée ; lot A livré en entier, environ 19 $ de sessions de ticket ; session archivée. Plus rien dans `skills` ne se lance sans décision du produit.
+- 2026-12-05 2 h 06 UTC — #234 (ticket 2, 9.9.0) fusionnée, CI verte ; session archivée ; ticket 3 lancé (Opus, base `main`).
+- 2026-12-05 1 h 13 UTC — #233 (ticket 1, 9.8.0) fusionnée par le capitaine ; session du ticket 1 archivée ; ticket 2 lancé (Sonnet, base `main`).
+- 2026-12-05 0 h 43 UTC — Contrôle de vie.
+  - Ticket 1 de la passe de forme : PR #233 poussée, bancs en cours, 11,40 $.
+  - Dans le troisième projet, toute relecture est arrêtée tant que `skills#229` n'est pas fusionnée. Son Relecteur s'est arrêté (519 k de contexte), et sept PR attendent, dont celle qui retire CircleCI (#54, CI verte). La fusion de `#229` attend l'accord du produit : le mode « Auto » a refusé que je pose l'ordre.
+- 2026-12-05 0 h 10 UTC — #232 fusionnée par le capitaine. Session du ticket passe-de-forme 1 lancée (Opus, base `main`).
 - 2026-12-05 vers 0 h 30 UTC — Lot A : cinq tours de relecture par un agent neuf, tous les bloquants repris ; décisions A-11, A-12, A-15 révisées dans la spec. Tickets prêts.
 - 2026-12-04 23 h 52 UTC — Contrôle de vie.
   - Le capitaine `skills` tourne. Aucune PR n'a l'ordre de fusion.
