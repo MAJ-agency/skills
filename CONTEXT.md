@@ -47,7 +47,7 @@ Une définition de sous-agent livrée par le plugin, lancée par un skill sous s
 _Avoid_: « agent personnalisé », « type d'agent » pour une définition
 
 **Constat**:
-Ce qu'un axe relève. Deux gravités : bloquant (un écart à un critère écrit : il se corrige, ou se conteste) et doute (une question, sans obligation). Un écart de pure rédaction, qui ne changerait ni le code écrit à partir du texte ni la preuve attendue, est un doute, renvoyé à la passe qualité.
+Ce qu'un axe relève. Deux gravités : bloquant (un écart à un critère écrit : il se corrige, ou se conteste) et doute (une question, sans obligation). Un écart de pure rédaction, qui ne changerait ni le code écrit à partir du texte ni la preuve attendue, est un doute, renvoyé à la passe de forme.
 _Avoid_: défaut, « à corriger », mineur
 
 **Verdict**:
@@ -76,8 +76,8 @@ _Avoid_: arbitrage
 La décision de plafond qui clôt le fond d'une PR pour toute sa suite : seul un constat de sécurité ou de l'axe Règles métier sur une règle haute bloque encore, tout autre constat devient un doute et part en suite sur le ticket. Marque : `Décision de plafond finale — tour <k> — sommet <sha> — <auteur>`.
 _Avoid_: arbitrage, décision définitive
 
-**Passe qualité**:
-Une passe, hors de la relecture, qui reprend les constats de pure rédaction qu'un verdict range sous « Pour la passe qualité », chacun avec son correctif mot pour mot. La relecture livre un minimum de qualité ; la qualité approfondie revient à cette passe.
+**Passe de forme**:
+Une passe, hors de la relecture, qui applique en une seule PR les corrections de forme que les relecteurs ont notées dans leurs verdicts, sous « Pour la passe de forme », chacune avec le texte remplacé et le texte neuf. Elle ne cherche rien. Trois gardes : elle n'applique que les corrections proposées dans les verdicts ; elle ne touche que de la documentation ; une correction qui changerait le sens d'un texte n'est pas appliquée, elle est signalée. La relecture livre un minimum de qualité ; la qualité approfondie revient à cette passe.
 _Avoid_: revue de style
 
 **Étiquette**:
