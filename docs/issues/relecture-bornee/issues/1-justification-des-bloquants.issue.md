@@ -1,6 +1,6 @@
 # Chaque bloquant porte sa justification ; sans elle, il n'est pas bloquant
 
-Status: Fait — plugin 9.13.0
+Status: Fait — PR #253 (plugin 9.13.0)
 Type: task
 Modèle: opus — le skill `relecture` (six prompts tenus mot pour mot par un banc, le tri, le gabarit, la commande de contrôle) et les textes du socle (`chaine-de-production.md`, l'ADR) changent ensemble ; un écart entre eux laisse bloquer la forme.
 Blocked by: —
