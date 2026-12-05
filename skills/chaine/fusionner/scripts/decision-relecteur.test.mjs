@@ -3,7 +3,7 @@
 // jouet, aucun processus, aucune horloge : l'instant est une entrée.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireNote, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
+import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireNote, ecrireRestreint, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
 import { LectureIllisible, PIED, ecrireVerdict } from './verdict.mjs';
 
 const [V1, V2, V3, V4, T, V5, T2] = ['a', 'b', 'c', 'd', 'e', 'f', '9'].map((c) => c.repeat(40));
@@ -53,6 +53,22 @@ const comptes = (champs) => {
   const e = pr(champs);
   return tours(lireMarques(e.commentaires), e).filter((t) => t.compte).length;
 };
+
+// Le plafond d'office (spec relecture-bornee, A-8, A-9) : le commentaire et les trois lignes du premier plafond.
+const RESTREINT = (tour = 3, sommet = V3) => `Plafond — régime restreint — tour ${tour} — sommet ${sommet}`;
+const OFFICE = "PR 12 : plafond au troisième tour refusé, régime restreint posé d'office";
+const PLAFOND_OFFICE = (refus = 'verdict écrit sur la PR 12 : refusé', commentaire = RESTREINT(), retirer = ['à-relire']) => ({
+  regle: 1,
+  geste: 'plafonner',
+  commentaire,
+  poser: 'à-reprendre',
+  retirer,
+  lignes: [
+    { a: 'auteur', session: 'session_auteur', texte: `${refus} ; plafond au troisième tour refusé : régime restreint, seuls la sécurité et les règles hautes bloquent encore` },
+    { a: 'conducteur', session: 'session_conducteur', texte: OFFICE },
+    { a: 'architecte', session: null, texte: OFFICE },
+  ],
+});
 
 test('H1 — nominal, validé : distribution (r6), attente (r5), `à-fusionner` et une ligne (r2), puis rien à chaque veille', () => {
   assert.deepEqual(joue({ commentaires: fil(DEMANDE()) }), { regle: 6, geste: 'distribuer', tour: 1, sommet: V1, nombre: 1, preferees: [], archiver: [], mention: null });
@@ -199,7 +215,20 @@ test("H11 — trois refus : le plafond tombe au troisième refus (r1), puis `à-
     DEMANDE(V3), D(3, V3, ['r1']), verdict(3, 'r1', 'refusé', { sommet: V3 }),
   ];
   assert.equal(joue({ commentaires: fil(...troisRefus.slice(0, 6)), tete: V2 }).geste, 'etiqueter', 'deux refus : sous le plafond');
-  assert.deepEqual(joue({ commentaires: fil(...troisRefus), tete: V3 }), {
+  // Le premier plafond, sans plafond ni décision avant : le plafond d'office (A-8, A-9).
+  assert.deepEqual(joue({ commentaires: fil(...troisRefus), tete: V3 }), PLAFOND_OFFICE());
+  // Il vaut décision finale : la redemande au même sommet relance un tour non compté (règle 4) ; à un sommet neuf, un tour neuf (règle 6).
+  const office = [...troisRefus, RESTREINT()];
+  assert.deepEqual(joue({ commentaires: fil(...office, DEMANDE(V3)), tete: V3 }), { regle: 4, geste: 'distribuer', tour: 4, sommet: V3, nombre: 1, preferees: ['r1'], archiver: [], mention: MENTION_FINALE });
+  assert.deepEqual(joue({ commentaires: fil(...office, DEMANDE(V4)), tete: V4 }), { regle: 6, geste: 'distribuer', tour: 4, sommet: V4, nombre: 1, preferees: [], archiver: ['r1'], mention: null });
+  // Le compte repart de zéro : deux refus de plus restent sous le plafond.
+  const refusApres = (k, v) => [DEMANDE(v), D(k, v, ['r1']), verdict(k, 'r1', 'refusé', { sommet: v })];
+  const deuxApres = [...office, ...refusApres(4, V4), ...refusApres(5, V5)];
+  assert.equal(comptes({ commentaires: fil(...deuxApres), tete: V5 }), 2);
+  assert.deepEqual(joue({ commentaires: fil(...deuxApres), tete: V5 }), { regle: 4, geste: 'etiqueter', poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES('verdict écrit sur la PR 12 : refusé') });
+  // Trois tours comptés refusés de plus : le second plafond, `Plafond — décision attendue` et les lignes d'avant.
+  const troisApres = [...deuxApres, ...refusApres(6, T2)];
+  assert.deepEqual(joue({ commentaires: fil(...troisApres), tete: T2 }), {
     regle: 1,
     geste: 'plafonner',
     commentaire: TEXTE_PLAFOND,
@@ -211,6 +240,7 @@ test("H11 — trois refus : le plafond tombe au troisième refus (r1), puis `à-
       { a: 'architecte', session: null, texte: 'PR 12 : plafond atteint au troisième tour refusé, décision attendue' },
     ],
   });
+  // Un fil écrit avant le plafond d'office (`Plafond — décision attendue` sans décision) : la décision reste attendue.
   const plafond = [...troisRefus, TEXTE_PLAFOND];
   assert.deepEqual(joue({ commentaires: fil(...plafond), tete: V3, etiquettes: ['à-reprendre'] }), HORS_FILE);
   // L'auteur corrige une quatrième fois et redemande : rien n'est distribué avant la décision.
@@ -277,6 +307,75 @@ test("décision de plafond finale — plus ancienne qu'un refus, sans plafond av
   }
   // Modifiée, ou d'un compte sans droit : écartée ; la décision reste attendue (règle 1).
   for (const hors of [{ edite: true }, { de: 'NONE' }]) assert.equal(joue({ commentaires: fil(...plafond, { corps: FINALE(), ...hors }, DEMANDE(V3)), tete: V3 }).regle, 1, JSON.stringify(hors));
+});
+
+test("plafond d'office — sans redemande plus récente, `à-reprendre` ; une redemande au même sommet, la règle 4 ; à un sommet neuf, la règle 6", () => {
+  const office = [
+    DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé'),
+    DEMANDE(V2), D(2, V2, ['r1']), verdict(2, 'r1', 'refusé', { sommet: V2 }),
+    DEMANDE(V3), D(3, V3, ['r1']), verdict(3, 'r1', 'refusé', { sommet: V3 }),
+    RESTREINT(),
+  ];
+  const ATTENDUE = { regle: 1, geste: 'etiqueter', poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES("PR 12 : régime restreint posé d'office, redemande de relecture attendue") };
+  // Le rejeu (un retrait d'étiquette refusé, `à-relire` encore en place) : la PR ne rentre pas dans la file.
+  assert.deepEqual(joue({ commentaires: fil(...office), tete: V3 }), ATTENDUE);
+  assert.deepEqual(joue({ commentaires: fil(...office), tete: V3, etiquettes: ['à-reprendre', 'à-relire'] }), ATTENDUE, 'les deux étiquettes un instant : le geste se finit');
+  assert.deepEqual(joue({ commentaires: fil(...office), tete: V3, etiquettes: ['à-reprendre'] }), HORS_FILE);
+  // Même après une poussée, sans demande neuve : rien n'est distribué.
+  assert.deepEqual(joue({ commentaires: fil(...office), tete: V4 }), ATTENDUE);
+  // Une demande plus ancienne que le plafond d'office ne compte pas : la PR attend toujours la redemande.
+  assert.deepEqual(joue({ commentaires: fil(...office.slice(0, 9), DEMANDE(V3), RESTREINT()), tete: V3 }), ATTENDUE);
+  // Une demande plus récente : la suite ordinaire.
+  assert.deepEqual(joue({ commentaires: fil(...office, DEMANDE(V3)), tete: V3 }), { regle: 4, geste: 'distribuer', tour: 4, sommet: V3, nombre: 1, preferees: ['r1'], archiver: [], mention: MENTION_FINALE });
+  assert.deepEqual(joue({ commentaires: fil(...office, DEMANDE(V4)), tete: V4 }), { regle: 6, geste: 'distribuer', tour: 4, sommet: V4, nombre: 1, preferees: [], archiver: ['r1'], mention: null });
+  // Le tour de reprise, validé : `à-fusionner` ; le capitaine lit la marque sans l'arrêter.
+  const repris = fil(...office, DEMANDE(V3), D(4, V3, ['r1'], MENTION_FINALE), verdict(4, 'r1', 'validé', { sommet: V3 }));
+  assert.equal(joue({ commentaires: repris, tete: V3 }).poser, 'à-fusionner');
+  assert.equal(tourValide(pr({ commentaires: repris, tete: V3 })).numero, 4);
+});
+
+test("plafond d'office — la marque se lit (plafond, décision, décision finale), presque à la forme elle est illisible, modifiée ou d'un compte sans droit elle ne compte pas", () => {
+  const trois = [
+    DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé'),
+    DEMANDE(V2), D(2, V2, ['r1']), verdict(2, 'r1', 'refusé', { sommet: V2 }),
+    DEMANDE(V3), D(3, V3, ['r1']), verdict(3, 'r1', 'refusé', { sommet: V3 }),
+  ];
+  const m = lireMarques(fil(...trois, RESTREINT()));
+  assert.deepEqual([m.plafonds.length, m.decisions.length, m.finales.length], [1, 1, 1]);
+  assert.deepEqual([m.plafonds[0].rang, m.decisions[0].rang, m.finales[0].rang, m.dernier], [9, 9, 9, 9], 'les trois au même rang, la marque la plus récente');
+  const f = m.finales[0];
+  assert.deepEqual({ tour: f.tour, sommet: f.sommet, auteur: f.auteur, office: f.office }, { tour: 3, sommet: V3, auteur: null, office: true });
+  // Aucun plafond plus ancien que lui : il ne lève pas CAUSE_FINALE_SANS_PLAFOND, pour le Relecteur comme pour le capitaine.
+  assert.notEqual(joue({ commentaires: fil(...trois, RESTREINT()), tete: V3 }).geste, 'illisible');
+  assert.equal(tourValide(pr({ commentaires: fil(...trois, RESTREINT()), tete: V3 })), null);
+  // Presque à la forme : illisible, jamais un plafond ni une décision. Le corps est lu sans ses blancs de bord (`corpsLu`,
+  // comme toute marque) : l'espace en trop se teste dans la ligne, avant un tiret ou un point.
+  for (const corps of [
+    `Plafond — régime restreint — tour 3 — sommet ${V3.slice(0, 7)}`,
+    `Plafond — régime restreint — tour 0 — sommet ${V3}`,
+    `Plafond — régime restreint — tour 3  — sommet ${V3}`,
+    `Plafond — régime restreint — tour 3 — sommet ${V3} .`,
+    `${RESTREINT()}\nLe fond est clos.`,
+    `Plafond — régime restreint — tour 3 — sommet ${V3.toUpperCase()}`,
+    'Plafond — régime restreint',
+  ]) {
+    const r = joue({ commentaires: fil(...trois, corps, DEMANDE(V3)), tete: V3 });
+    assert.deepEqual([r.geste, r.commentaire], ['illisible', `${TEXTE_ILLISIBLE}commentaire 109 : préfixe « Plafond — » sans la forme de sa marque`], corps);
+    assert.throws(() => lireMarques(fil(...trois, corps)), LectureIllisible, corps);
+  }
+  // Modifié, ou d'un compte sans droit : écarté ; la PR est toujours à son premier plafond.
+  for (const hors of [{ edite: true }, { de: 'NONE' }]) {
+    const r = joue({ commentaires: fil(...trois, { corps: RESTREINT(), ...hors }, DEMANDE(V3)), tete: V3 });
+    assert.deepEqual([r.geste, r.commentaire], ['plafonner', RESTREINT()], JSON.stringify(hors));
+    assert.deepEqual(lireMarques(fil(...trois, { corps: RESTREINT(), ...hors })).finales, [], JSON.stringify(hors));
+  }
+  // L'écriture : la forme, relue par la lecture ; un tour ou un sommet hors de la sienne lève.
+  assert.equal(ecrireRestreint({ tour: 3, sommet: V3 }), RESTREINT());
+  assert.ok(RESTREINT().startsWith(PREFIXE_RESTREINT));
+  assert.equal(lireMarques(fil(ecrireRestreint({ tour: 12, sommet: V4 }))).finales[0].tour, 12);
+  for (const p of [{ tour: 0, sommet: V3 }, { tour: -1, sommet: V3 }, { tour: 1.5, sommet: V3 }, { tour: '3', sommet: V3 }, { tour: 3, sommet: V3.slice(0, 7) }, { tour: 3, sommet: V3.toUpperCase() }, { tour: 3 }, null]) {
+    assert.throws(() => ecrireRestreint(p), TypeError, JSON.stringify(p));
+  }
 });
 
 test("H12 — Relecteur relancé à neuf, session orpheline : la file se reprend sur les seuls commentaires, le verdict de l'orpheline est ignoré", () => {
@@ -383,18 +482,7 @@ test("A-110 — la règle 3 se décide par cause : contenu changé (a), refus ta
     DEMANDE(V2), D(2, V2, ['r1']), verdict(2, 'r1', 'refusé', { sommet: V2 }),
     DEMANDE(V3), D(3, V3, ['r1']), verdict(3, 'r1', 'validé', { sommet: V3 }), verdict(3, 'r1', 'refusé', { sommet: V3 }),
   ];
-  assert.deepEqual(joue({ commentaires: fil(...troisieme), etiquettes: AF, tete: V3 }), {
-    regle: 1,
-    geste: 'plafonner',
-    commentaire: TEXTE_PLAFOND,
-    poser: 'à-reprendre',
-    retirer: AF,
-    lignes: [
-      { a: 'auteur', session: 'session_auteur', texte: 'verdict écrit sur la PR 12 : refusé' },
-      { a: 'conducteur', session: 'session_conducteur', texte: 'PR 12 : plafond atteint au troisième tour refusé, décision attendue' },
-      { a: 'architecte', session: null, texte: 'PR 12 : plafond atteint au troisième tour refusé, décision attendue' },
-    ],
-  });
+  assert.deepEqual(joue({ commentaires: fil(...troisieme), etiquettes: AF, tete: V3 }), PLAFOND_OFFICE(undefined, RESTREINT(), AF));
   const pousse = joue({ commentaires: fil(...troisieme, TEXTE_PLAFOND, DEMANDE(V4)), tete: V4 });
   assert.deepEqual([pousse.regle, pousse.geste, pousse.poser], [1, 'etiqueter', 'à-reprendre'], 'après le plafond, une poussée ne fait pas partir un quatrième tour');
   // (b) Un arbitrage écarté sur une PR encore `à-fusionner` : `à-reprendre` d'abord ; la reprise non comptée attend la demande de l'auteur.
@@ -474,25 +562,14 @@ test("A-85, A-108 — seuls les commentaires à marque comptent : le commentaire
 test("A-115 — le plafond tient dès trois tours comptés, que la tête ait changé ou non : aucun quatrième tour sans décision", () => {
   const refus = (k, v) => [DEMANDE(v), D(k, v, ['r1']), verdict(k, 'r1', 'refusé', { sommet: v })];
   const trois = [...refus(1, V1), ...refus(2, V2), ...refus(3, V3)];
-  const PLAFONNE = {
-    regle: 1,
-    geste: 'plafonner',
-    commentaire: TEXTE_PLAFOND,
-    poser: 'à-reprendre',
-    retirer: ['à-relire'],
-    lignes: [
-      { a: 'auteur', session: 'session_auteur', texte: 'verdict écrit sur la PR 12 : refusé' },
-      { a: 'conducteur', session: 'session_conducteur', texte: 'PR 12 : plafond atteint au troisième tour refusé, décision attendue' },
-      { a: 'architecte', session: null, texte: 'PR 12 : plafond atteint au troisième tour refusé, décision attendue' },
-    ],
-  };
+  const PLAFONNE = PLAFOND_OFFICE();
   // L'auteur pousse V4 et redemande avant le réveil du Relecteur : le plafond, pas un tour 4.
   assert.deepEqual(joue({ commentaires: fil(...trois, DEMANDE(V4)), tete: V4 }), PLAFONNE);
   assert.deepEqual(joue({ commentaires: fil(...trois), tete: V3 }), PLAFONNE, 'tête inchangée : le même geste');
   // Quatre tours comptés (un fil d'avant cette règle) : toujours le plafond. « Trois ou plus », pas « trois ».
   const quatre = [...trois, ...refus(4, V4)];
   assert.equal(comptes({ commentaires: fil(...quatre, DEMANDE(V5)), tete: V5 }), 4);
-  assert.deepEqual(joue({ commentaires: fil(...quatre, DEMANDE(V5)), tete: V5 }), PLAFONNE);
+  assert.deepEqual(joue({ commentaires: fil(...quatre, DEMANDE(V5)), tete: V5 }), PLAFOND_OFFICE(undefined, RESTREINT(4, V4)));
   assert.equal(joue({ commentaires: fil(...quatre), tete: V4 }).geste, 'plafonner');
   // Deux tours comptés : la tête changée se redistribue.
   assert.equal(joue({ commentaires: fil(...trois.slice(0, 6), DEMANDE(V3)), tete: V3 }).regle, 6);
@@ -1344,18 +1421,7 @@ test("A-265 (1), A-269, A-270 — un tour à deux sessions n'annonce son refus q
   ];
   const troisieme = { ...double, tete: V3, maintenant: DEBUT + 102 * 60_000 };
   assert.deepEqual(joue({ ...troisieme, commentaires: fil(...deuxTours) }), { regle: 1, geste: 'rien', raison: 'attente', attendues: ['r2'], echeance: DEBUT + 100 * 60_000 + 2 * H });
-  const PLAFONNER = (texte) => ({
-    regle: 1,
-    geste: 'plafonner',
-    commentaire: TEXTE_PLAFOND,
-    poser: 'à-reprendre',
-    retirer: ['à-relire'],
-    lignes: [
-      { a: 'auteur', session: 'session_auteur', texte },
-      { a: 'conducteur', session: 'session_conducteur', texte: 'PR 12 : plafond atteint au troisième tour refusé, décision attendue' },
-      { a: 'architecte', session: null, texte: 'PR 12 : plafond atteint au troisième tour refusé, décision attendue' },
-    ],
-  });
+  const PLAFONNER = (texte) => PLAFOND_OFFICE(texte);
   assert.deepEqual(joue({ ...troisieme, commentaires: fil(...deuxTours, verdict(3, 'r2', 'validé', { sommet: V3 })) }), PLAFONNER('verdict écrit sur la PR 12 : refusé, double'));
   assert.deepEqual(joue({ ...troisieme, commentaires: fil(...deuxTours), maintenant: DEBUT + 100 * 60_000 + 2 * H + 1 }), PLAFONNER(SANS('r2')));
 

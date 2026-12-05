@@ -438,9 +438,10 @@ async function jouerGeste(argv) {
   if (g.geste === 'etiqueter' || g.geste === 'plafonner' || g.geste === 'perimetre') {
     // La nouvelle avant l'ancienne (A-84) : jamais une PR sans étiquette. Déjà posée après la marque la plus récente :
     // un passage rejoué, aucune ligne ne repart ; posée avant, une étiquette restée : ses lignes partent.
-    // Un plafond ne rend pas de `marque` : son commentaire est neuf par construction, ses lignes partent toujours, même
-    // sur une étiquette `à-reprendre` restée (le plafond ne se décide que sans commentaire de plafond depuis la
-    // dernière décision).
+    // Un plafond ne rend pas de `marque` : son commentaire, celui que porte le geste (`Plafond — régime restreint — …`
+    // au premier plafond d'une PR, `Plafond — décision attendue` ensuite), est neuf par construction, ses lignes partent
+    // toujours, même sur une étiquette `à-reprendre` restée (le plafond ne se décide que sans commentaire de plafond
+    // depuis la dernière décision).
     if (!avant.includes(g.poser)) ecrire('poser_label', String(n), g.poser);
     else if (poseeApres(n, g.poser, g.marque ?? null)) lignes = [];
     joue = true;
