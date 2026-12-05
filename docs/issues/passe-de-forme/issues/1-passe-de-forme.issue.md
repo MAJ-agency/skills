@@ -1,6 +1,6 @@
 # La rubrique « Pour la passe de forme », sa forme contrôlée, le script de comptage et le seuil du contrat
 
-Status: ready-for-agent
+Status: Fait — PR #233 (plugin 9.8.0)
 Type: task
 Modèle: opus — un module pur à écrire et à tester, un script qui lit GitHub et rejoue deux calculs existants, une commande de contrôle à étendre, un renommage sur huit fichiers sans en oublier.
 Blocked by: —
