@@ -44,11 +44,11 @@ Le plan d'action de l'analyse, réduit à ce qui touche le plugin :
 
 Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 
-| n°  | Chantier                       | Dépôt    | Spec                                        | Conducteur   | État                                                         |
-| --- | ------------------------------ | -------- | ------------------------------------------- | ------------ | ------------------------------------------------------------ |
-| 1   | Lot D : CI choisie à la pose   | `skills` | —                                           | l'architecte | fusionné (#230, 9.7.0)                                       |
-| 2   | CI du dépôt en jobs parallèles | `skills` | —                                           | l'architecte | fusionné (#231, 9.7.1)                                       |
-| 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` (en écriture) | l'architecte | spec et ticket en écriture, puis relecture par un agent neuf |
+| n°  | Chantier                       | Dépôt    | Spec                          | Conducteur   | État                                                                                                                           |
+| --- | ------------------------------ | -------- | ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Lot D : CI choisie à la pose   | `skills` | —                             | l'architecte | fusionné (#230, 9.7.0)                                                                                                         |
+| 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                         |
+| 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf ; PR de documentation vers `main`, puis ticket 1 |
 
 ## Decisions-so-far
 
@@ -98,6 +98,7 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 vers 0 h 30 UTC — Lot A : cinq tours de relecture par un agent neuf, tous les bloquants repris ; décisions A-11, A-12, A-15 révisées dans la spec. Tickets prêts.
 - 2026-12-04 23 h 52 UTC — Contrôle de vie.
   - Le capitaine `skills` tourne. Aucune PR n'a l'ordre de fusion.
   - Lot A : la spec et trois tickets sont écrits, puis repris après trois relectures par un agent neuf. Un quatrième tour est en cours.
