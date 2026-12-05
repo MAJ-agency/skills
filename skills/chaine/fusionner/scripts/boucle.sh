@@ -52,7 +52,8 @@
 # renvoyée avec le motif de `sujet.sh` (refus.sh) ; des checks encore en cours sortent en 5 (REPRISE, aucun
 # renvoi) : la PR reste dans la file tant que sa CI ne finit pas.
 # Un sujet « prêt à livrer » (plus de sous-PR, tickets faits) est livré par `sujet.sh
-# livrer-prets` (LIVRÉ), sauf label `sujet-manuel` sur une de ses sous-PR. La PR finale passe
+# livrer-prets` (LIVRÉ), sauf label `sujet-manuel` sur une de ses sous-PR, ou, sujet de chantier,
+# correction de forme en attente (passe de forme due, ou compte illisible). La PR finale passe
 # par un commit de merge (passer.sh) : develop garde un commit par sous-PR.
 # Regroupement d'office (`regrouper-series`) : une série de PR vers develop qui citent la même
 # spec rejoint le sujet qui en contient déjà une, ou ouvre `sujet/<spec>` à partir de 3 PR ; une
