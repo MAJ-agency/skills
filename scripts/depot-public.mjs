@@ -1,33 +1,26 @@
-// Les lecteurs purs du banc du dépôt public (ticket 125 de gouverner-nos-boucles, A-273 (2)), partagés par ses
-// deux couches :
-//   - la couche 1, `depot-public.test.mjs`, un banc ordinaire de `pnpm test`, qui refuse des formes génériques
-//     (identifiants de plateforme, ligne `Responsable:` nominative, branche à initiales, contexte réel, adresse
-//     réelle) sur toute PR, fourches comprises, sans secret ;
-//   - la couche 2, `depot-public-mots.mjs`, jouée par `.github/workflows/depot-public.yml` au push sur `main`, qui
-//     cherche la liste privée du secret `DEPOT_PUBLIC_MOTS`.
-// Ce module ne porte que les règles : aucun mot privé, aucune exception (elles vivent dans le banc de la couche 1),
-// aucune lecture de l'environnement. Aucune RegExp n'est construite à partir de données : les expressions sont des
-// littéraux, et la recherche des formes de la liste est une égalité de tableaux de mots.
-// Limites de la couche 1 : un contexte en chemin en majuscules (`docs/demandes/<CTX>/`) et un contexte admis suivi
-// d'un tiret et d'un sigle (`docs/demandes/nord-<sigle>/`) ne sont pas pris ; seule la couche 2 les garde.
+// Les lecteurs purs du banc du dépôt public (ticket 125 de gouverner-nos-boucles, A-273 (2)), portés pour
+// `depot-public.test.mjs`, un banc ordinaire de `pnpm test` qui refuse des formes génériques (identifiants de
+// plateforme, ligne `Responsable:` nominative, branche à initiales, contexte réel, adresse réelle) sur toute PR,
+// fourches comprises, sans secret.
+// Ce module ne porte que les règles : aucun mot privé, aucune exception (elles vivent dans le banc), aucune lecture
+// de l'environnement. Aucune RegExp n'est construite à partir de données : les expressions sont des littéraux.
+// Limites : un contexte en chemin en majuscules (`docs/demandes/<CTX>/`) et un contexte admis suivi d'un tiret et
+// d'un sigle (`docs/demandes/nord-<sigle>/`) ne sont pas pris ; la règle d'écriture les interdit quand même.
 import { execFileSync } from "node:child_process";
 import { closeSync, lstatSync, openSync, readFileSync, readlinkSync, readSync } from "node:fs";
 import { join } from "node:path";
 
 // --- L'arbre lu -------------------------------------------------------------------------------------------------
 
-/** `env` sans `DEPOT_PUBLIC_MOTS` : ce que reçoit tout processus lancé par les deux couches. */
-export const sansLaListe = (env) => Object.fromEntries(Object.entries(env).filter(([cle]) => cle !== "DEPOT_PUBLIC_MOTS"));
-
 /**
  * Les chemins que `git ls-files` liste depuis `racine`, dans son ordre (le rang d'un chemin est son index + 1).
- * `env` est l'environnement de l'appelant (un banc passe `environnementDeBanc()`) ; `git` le reçoit sans
- * `DEPOT_PUBLIC_MOTS`, et son erreur standard n'est pas recopiée.
+ * `env` est l'environnement de l'appelant (un banc passe `environnementDeBanc()`) ; l'erreur standard de
+ * `git` n'est pas recopiée.
  */
 export function fichiersSuivis(racine, env) {
   const sortie = execFileSync("git", ["ls-files", "-z"], {
     cwd: racine,
-    env: sansLaListe(env),
+    env,
     stdio: ["ignore", "pipe", "ignore"],
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
@@ -179,67 +172,4 @@ export function titulairesFautifs({ plugin, marketplace, licence }, organisation
   const titulaire = copyright.length === 1 ? /^Copyright \(c\) \d{4} (\S+)\s*$/.exec(copyright[0])?.[1] : undefined;
   if (titulaire !== organisation) fautes.push("LICENSE : Copyright");
   return fautes;
-}
-
-// --- Couche 2 : la liste privée ---------------------------------------------------------------------------------
-
-export const CATEGORIES = Object.freeze(["personne", "depot", "sigle", "secteur"]);
-
-/** Texte et formes passent par la même normalisation : décomposition, retrait des marques, minuscules. */
-export const normaliser = (texte) => String(texte).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-/** Les mots d'un texte normalisé : le soulignement, le tiret et toute autre ponctuation coupent. */
-export const motsDe = (texte) => normaliser(texte).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-
-/**
- * La liste du secret : une entrée par ligne, `<catégorie> <forme>` séparés par la première espace ; lignes vides et
- * commentaires (`#`) ignorés. Chaque mot de la forme (séparé par une espace) a au moins trois lettres ou chiffres.
- * Rend `{ entrees: [{ rang, categorie, mots }] }`, ou `{ erreur, ligne }` (le numéro de la ligne du secret, jamais
- * son contenu) ; une liste sans entrée rend `{ erreur: "vide" }`.
- */
-export function lireListe(texte) {
-  const entrees = [];
-  const brutes = lignesDe(texte ?? "");
-  for (let i = 0; i < brutes.length; i += 1) {
-    const brute = brutes[i].trim();
-    if (brute === "" || brute.startsWith("#")) continue;
-    const espace = brute.indexOf(" ");
-    if (espace < 0) return { erreur: "mal formée", ligne: i + 1 };
-    const categorie = brute.slice(0, espace);
-    if (!CATEGORIES.includes(categorie)) return { erreur: "catégorie inconnue", ligne: i + 1 };
-    const forme = brute.slice(espace + 1).trim();
-    const morceaux = forme.split(/\s+/).filter(Boolean);
-    if (morceaux.length === 0 || morceaux.some((m) => motsDe(m).join("").length < 3))
-      return { erreur: "mal formée", ligne: i + 1 };
-    entrees.push({ rang: entrees.length + 1, categorie, mots: motsDe(forme) });
-  }
-  if (entrees.length === 0) return { erreur: "vide" };
-  return { entrees };
-}
-
-/**
- * Vrai quand un chemin contient une forme, même collée à d'autres lettres (`<depot>Config`, `regles<sigle>.md`) :
- * la forme jointe ou un de ses mots, cherchés dans le chemin normalisé sans séparateurs, par `includes`. Ce n'est
- * pas une trouvaille, c'est le critère du masquage : masquer trop ne coûte rien.
- */
-export function cheminPorteForme(chemin, entrees) {
-  const compact = motsDe(chemin).join("");
-  return entrees.some((e) => compact.includes(e.mots.join("")) || e.mots.some((m) => compact.includes(m)));
-}
-
-/** Vrai quand `forme` est une suite de mots consécutifs de `mots`, comparés par égalité de chaînes. */
-export function contientForme(mots, forme) {
-  for (let i = 0; i + forme.length <= mots.length; i += 1) {
-    let j = 0;
-    while (j < forme.length && mots[i + j] === forme[j]) j += 1;
-    if (j === forme.length) return true;
-  }
-  return false;
-}
-
-/** Les entrées de la liste qu'un texte d'une ligne porte, en mots entiers, casse et accents ignorés. */
-export function entreesTrouvees(ligne, entrees) {
-  const mots = motsDe(ligne);
-  if (mots.length === 0) return [];
-  const presents = new Set(mots);
-  return entrees.filter((e) => presents.has(e.mots[0]) && contientForme(mots, e.mots));
 }
