@@ -121,6 +121,45 @@ test('ticket sur deux sujets : seuls les paquets que toutes ses copies prévoien
   d.git('checkout', '-q', 'feat/spec-all-demo-1-01-carte');
   passe(lancer(d, 'pnpm add leaflet'));
   refuse(lancer(d, 'pnpm add zod'));
+  refuse(lancer(d, 'pnpm add dayjs'));
+});
+
+/** Pousse sur `sujet/autre` le ticket tel que `develop` le porte, avec `ligne` si elle est donnée. */
+function sujetAutre(d, ligne) {
+  d.git('checkout', '-q', 'origin/develop');
+  if (ligne) {
+    writeFileSync(join(d.travail, TICKET), ticket(ligne));
+    d.git('commit', '-qam', 'autre sujet');
+  }
+  d.git('push', '-q', 'origin', 'HEAD:refs/heads/sujet/autre');
+  d.git('fetch', '-q', 'origin');
+  d.git('checkout', '-q', 'feat/spec-all-demo-1-01-carte');
+}
+
+test('sujet déclaré par le ticket, copie héritée de develop sur un autre sujet : la dépendance accordée passe', () => {
+  const d = depot('Sujet: sujet/demo\nDépendances: `leaflet`');
+  d.git('push', '-q', 'origin', 'refs/remotes/origin/develop:refs/heads/sujet/autre');
+  d.git('fetch', '-q', 'origin');
+  passe(lancer(d, 'pnpm add leaflet'));
+});
+
+test('sujet déclaré : seule sa copie fait foi, celle d’un autre sujet ne retire ni n’ajoute un paquet', () => {
+  const d = depot('Sujet: sujet/demo\nDépendances: `leaflet`');
+  sujetAutre(d, 'Sujet: sujet/demo\nDépendances: `leaflet`, `zod`');
+  passe(lancer(d, 'pnpm add leaflet'));
+  refuse(lancer(d, 'pnpm add zod'));
+});
+
+test('sujet déclaré sans copie du ticket sur ce sujet → refusé', () => {
+  const d = depot('Sujet: sujet/absent\nDépendances: `leaflet`');
+  refuse(lancer(d, 'pnpm add leaflet'));
+});
+
+test('ticket sans Sujet: dont la spec déclare le sujet : la copie de ce sujet fait foi', () => {
+  const d = depot('Dépendances: `leaflet`', { copies: { 'docs/features/demo/all/SPEC_ALL_DEMO-1-demo.spec.md': 'Sujet: sujet/demo' } });
+  sujetAutre(d, 'Dépendances: `zod`');
+  passe(lancer(d, 'pnpm add leaflet'));
+  refuse(lancer(d, 'pnpm add zod'));
 });
 
 test('écrire la ligne puis pousser soi-même sur le sujet est refusé à l’étape push', () => {

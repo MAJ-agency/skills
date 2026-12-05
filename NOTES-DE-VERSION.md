@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.12.3 — 2026-12-05
+## 9.12.4 — 2026-12-05
 
 ### Ce qui change
 
@@ -15,6 +15,22 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.12.3 — 2026-12-05
+
+Patch : la ligne `Dépendances:` d'un ticket qui déclare son sujet se lit sur ce sujet seul (ticket 131).
+
+### Ce qui change
+
+- La ligne `Dépendances:` se lit sur le sujet que déclare la ligne `Sujet:` du ticket, sinon de sa spec. Une copie du ticket sur un autre sujet ne fait plus refuser une dépendance accordée. Sans sujet déclaré, toutes les copies doivent prévoir le paquet, comme avant. Une ligne `Sujet:` à plusieurs valeurs, ou des copies en désaccord, font refuser.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `garde-commandes.mjs` et `regles.mjs` ensemble (tout `references/agent/*` → `scripts/agent/`, `socle-chaine-de-production`, étape 4), puis jouer le banc, `node --test scripts/agent/*.test.mjs`.
+- Un ticket dont la ligne `Dépendances:` s'écrit sur son sujet déclare ce sujet par `Sujet:`, ou sa spec le déclare. Sinon, le comportement d'avant s'applique.
+- Après un changement de sujet, des copies en désaccord font refuser jusqu'à ce que toutes les copies du ticket nomment le même sujet (`develop` corrigé, puis les sujets rafraîchis).
+- Un projet qui avait contourné le refus chez lui retire son contournement.
+- Facultatif : reposer la ligne 76 de `docs/agents/chaine-de-production.md`.
 
 ## 9.12.2 — 2026-12-05
 

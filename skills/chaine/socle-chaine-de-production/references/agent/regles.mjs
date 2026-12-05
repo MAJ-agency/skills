@@ -238,6 +238,38 @@ export function lireDependances(texteDuTicket) {
     .map(nomDuPaquet);
 }
 
+/**
+ * Sujets que nomment les lignes `Sujet:` de l'en-tête d'un ticket ou d'une spec (avant la première
+ * section `## `), sous la forme `sujet/<nom>`. Même lecture que `LIGNE_SUJET` de `sujet.sh`, prolongée
+ * aux valeurs suivantes ; un commentaire après la dernière valeur est ignoré. Sans ligne lisible → `[]`.
+ */
+export function lireSujet(texte) {
+  const enTete = (texte ?? '').split(/^## /m)[0];
+  const sujets = new Set();
+  for (const ligne of enTete.split(/\r?\n/)) {
+    const lue = /^(- )?\**Sujet ?:\** *sujet\/[a-z0-9][a-z0-9-]*([\s,]+sujet\/[a-z0-9][a-z0-9-]*)*/.exec(ligne);
+    for (const sujet of lue?.[0].match(/sujet\/[a-z0-9][a-z0-9-]*/g) ?? []) sujets.add(sujet);
+  }
+  return [...sujets];
+}
+
+/**
+ * Paquets que prévoit un ticket, d'après ses copies sur les sujets (`{ sujet, texte }`, `sujet` en
+ * `sujet/<nom>`) et celles de sa spec. Le sujet que déclare la ligne `Sujet:` du ticket (sinon de sa
+ * spec) fait seul foi : l'intersection des lignes `Dépendances:` de ses copies sur ce sujet. Aucun sujet
+ * déclaré : l'intersection de toutes les copies. Plusieurs sujets déclarés, sujet déclaré sans copie,
+ * ou aucune copie → `null`, donc un refus.
+ */
+export function dependancesDuTicket(copies, specs) {
+  const declares = (liste) => [...new Set(liste.flatMap(({ texte }) => lireSujet(texte)))];
+  let sujets = declares(copies);
+  if (sujets.length === 0) sujets = declares(specs);
+  if (sujets.length > 1) return null;
+  const lues = (sujets.length === 1 ? copies.filter(({ sujet }) => sujet === sujets[0]) : copies).map(({ texte }) => lireDependances(texte));
+  if (lues.length === 0) return null;
+  return lues.reduce((communs, prevus) => communs.filter((p) => prevus.includes(p)));
+}
+
 const RAISON_PUSH_SUJET =
   "un sujet ne se pousse jamais à la main, quelle que soit la branche : seul sujet.sh y écrit (demarrer, rafraichir, fusionner, livrer, carte, clore). Sans ce refus, une session écrirait elle-même la ligne `Dépendances:` qui l'autorise. Pour la carte : `bash scripts/chaine/sujet.sh carte <nom>` ; pour supprimer un sujet livré : `bash scripts/chaine/sujet.sh clore <nom>`.";
 const RAISON_NOM_ILLISIBLE =
