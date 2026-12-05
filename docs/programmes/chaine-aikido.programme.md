@@ -4,7 +4,7 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 fusionné (#244, 9.12.2) ; ticket 131 écrit ; lot B, T2 et T5 en attente de mesures (A-2) ; le troisième projet reçoit la nouvelle version en premier (P-13)
+Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 fusionné (#244, 9.12.2) ; ticket 131 fusionné (#249, 9.12.3) ; lot B, T2 et T5 en attente de mesures (A-2) ; le troisième projet reçoit la nouvelle version en premier (P-13)
 Responsable: le responsable du produit
 Architecte: architecte chaine-aikido du 2026-12-05 (session de suite ouverte par le produit depuis l'application, mode « Auto », dépôts `skills` et `anchorpost`) ; précédente : architecte chaine-aikido du 2026-12-04
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
@@ -83,6 +83,7 @@ Décisions de l'architecte :
 - A-2 — Les lots B et C ne sont pas écrits avant une décision du produit. Raison : ils changent le coût et la sévérité de la relecture, donc ce que le produit paie et ce qu'il reçoit. Ce n'est pas un choix technique.
 - A-3 — La carte, la spec et les tickets du programme entrent dans `main` par une PR de documentation, fusionnée par le capitaine. Les sessions de ticket ne partent qu'ensuite. Raison : une session lancée lit `main`.
 - A-4 — (2026-12-05) Ticket 131 : un ticket qui déclare son sujet (lui ou sa spec) lit sa ligne `Dépendances:` sur la copie de ce sujet ; un ticket sans sujet déclaré garde l'intersection de toutes ses copies ; la garde de `Sensibles:` reste stricte. Raison : sans sujet, la ligne s'écrit sur `develop` et les sujets en héritent ; l'union laisserait une copie périmée ou sans rapport accorder un paquet retiré. Seul le cas remonté par le troisième projet change.
+- A-5 — (2026-12-05) Ticket 131 : `Sujet: sujet/demo_x` se lit `sujet/demo`, sans borne de fin, comme `sujet.sh`. Raison : les deux lectures restent alignées, et un nom de sujet avec un tiret bas est invalide de toute façon.
 
 ## Fog
 
@@ -106,6 +107,7 @@ Décisions de l'architecte :
 | ticket cout-relecture 2 du 2026-12-05          | ticket     | 6,08 $, session archivée (contexte 267 k jetons)          |
 | ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | 1,36 $, session archivée (contexte 135 k jetons)          |
 | ticket 130 gouverner-nos-boucles du 2026-12-05 | ticket     | 0,62 $, session archivée (contexte 125 k jetons)          |
+| ticket 131 gouverner-nos-boucles du 2026-12-05 | ticket     | 1,92 $, session archivée (contexte 158 k jetons)          |
 | architecte chaine-aikido du 2026-12-05         | architecte | à relever                                                 |
 
 ## Passation
@@ -113,7 +115,7 @@ Décisions de l'architecte :
 État au 2026-12-05, 19 h UTC :
 
 1. #244 (ticket 129) : fusionnée par le capitaine (3) le 2026-12-05 à 19 h 16 UTC, plugin 9.12.2 ; le capitaine ne l'a pas comptée au plafond.
-2. Ticket 131 : écrit, à relire par un agent neuf, puis session lancée (Sonnet).
+2. Ticket 131 : fusionné par le capitaine (3) le 2026-12-05 à 20 h 41 UTC (#249, 9.12.3). Le troisième projet peut retirer son contournement à sa prochaine repose des scripts d'agent.
 3. Le troisième projet (son architecte, ouvert par le produit, à ne pas archiver) : sa PR #62 repose 9.10.1 ; sa mise à niveau en 9.12.x passe par lui. Aucun script posé ne change de comportement entre 9.10.1 et 9.12.x.
 4. Lot B, T2 et T5 : mesures à relever dans le troisième projet, le coût total de sa PR 58 (tour 8, double relecture), puis le coût de relecture des PR suivantes.
 5. Plus tard, dans cet ordre : repose au régime 8 d'`anchorpost` et du quatrième projet après quelques PR mesurées du troisième (§ 8 du skill `architecte`) ; Aikido exigé par le produit après l'observation ; puis `securityReview: livraison` dans les projets et le retrait de `secret-detection` (P-5) ; tickets automatiques des survivants de mutation.
@@ -128,6 +130,7 @@ Gestes du produit en attente :
 
 ## Journal
 
+- 2026-12-05 20 h 45 UTC — #248 fusionnée à 20 h 10 (carte et ticket 131). Session du ticket 131 lancée (Sonnet) ; #249 fusionnée à 20 h 41 (0bb34ca, 9.12.3), arbre identique au sommet livré ; session archivée, 1,92 $. A-5 notée.
 - 2026-12-05 19 h 40 UTC — #244 fusionnée par le capitaine (3) à 19 h 16 (b9dad5e, 9.12.2), arbre identique au sommet relu conforme. #248 (cette carte et le ticket 131) renvoyée pour retard sur `main`, `main` fusionnée dans la branche, ordre reposé.
 - 2026-12-05 19 h UTC — Architecte de suite ouvert par le produit. Capitaine skills (3) lancé (Sonnet). #244 : la fusion de `main` faite par le produit (3748e54) avait mêlé l'entrée 9.12.1 de `main` et celle du ticket ; contenu du ticket vérifié identique au sommet relu conforme (b694abd), hors fichiers de version ; passée en 9.12.2 (cc0c2df), contre-relecture lancée. Ticket 131 (hook des dépendances) confié à un sous-agent.
 - 2026-12-05 entre 14 h et 18 h 40 UTC — Capitaine skills du 2026-12-04 archivé à 80,97 $ (contexte trop gros) ; capitaine (2) lancé, puis archivé à la passation (0,33 $). #247 (ticket 130, 9.12.1) fusionnée, session archivée (0,62 $). #244 renvoyée pour conflit après #247, `main` fusionnée dans la branche par le produit ; session du ticket 129 archivée (1,36 $).
