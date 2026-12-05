@@ -302,14 +302,22 @@ test("les textes nomment la commande de la demande, la forme une fois à l'étap
 
 test("le gabarit du contrat porte la clé relecture, lue par le capitaine telle quelle ; la phrase des clés du socle les compte (A-100, A-108, A-128)", async () => {
   const gabarit = JSON.parse(lire(`${C}/socle-chaine-de-production/references/chaine.json`));
-  assert.deepEqual(gabarit.relecture, { depuis: "{{DEPUIS}}", delai: 120, ordinaire: { modele: "opus", effort: "medium" }, sensible: { modele: "opus", effort: "xhigh" }, documentationSimple: false, securityReview: "pr", passeDeForme: 10 });
+  assert.deepEqual(gabarit.relecture, { depuis: "{{DEPUIS}}", delai: 120, ordinaire: { modele: "opus", effort: "medium" }, sensible: { modele: "opus", effort: "high" }, documentationSimple: true, securityReview: "pr", passeDeForme: 10 });
   assert.match(gabarit.$comment, /`relecture` : la relecture indépendante/);
   const { lireCleRelecture } = await import(pathToFileURL(join(RACINE, `${C}/fusionner/scripts/revue-exigee.mjs`)).href);
   const pose = JSON.stringify({ ...gabarit, relecture: { ...gabarit.relecture, depuis: "2026-11-22T08:00:00Z" } });
-  assert.deepEqual(lireCleRelecture(pose), { depuis: Date.parse("2026-11-22T08:00:00Z"), documentationSimple: false, securityReview: "pr" }, "le gabarit, `depuis` substitué, se lit");
+  assert.deepEqual(lireCleRelecture(pose), { depuis: Date.parse("2026-11-22T08:00:00Z"), documentationSimple: true, securityReview: "pr" }, "le gabarit, `depuis` substitué, se lit");
   assert.equal(lireCleRelecture(JSON.stringify(gabarit)), "illisible", "un `{{DEPUIS}}` oublié se lit illisible : aucune PR n'entre, du côté sûr");
-  // Les valeurs par défaut du Relecteur sont celles du gabarit (P-64).
+  // Les valeurs par défaut du Relecteur sont celles du gabarit d'avant `documentationSimple: true` et l'effort élevé (P-64) : un contrat sans la sous-clé garde son comportement (spec `cout-relecture`, A-2).
   assert.ok(lire(`${C}/relecteur/scripts/relecteur.mjs`).includes("const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false, securityReview: 'pr' };"));
+  const A4 = "à passer à `livraison` une fois un outil d'analyse externe (Aikido, par exemple) branché sur le dépôt et lancé sur chaque PR ; d'ici là, `pr`";
+  const S4 = `${C}/socle-chaine-de-production`;
+  for (const f of [`${S4}/references/chaine.json`, `${S4}/references/CONTENU.md`, `${S4}/references/docs-agents/chaine-de-production.md`, `${S4}/references/adr/ADR_ALL_ARC-N-relecture-independante.md`]) assert.ok(lire(f).includes(A4), `${f} : la phrase de A-4`);
+  const adr = lire(`${S4}/references/adr/ADR_ALL_ARC-N-relecture-independante.md`);
+  const point9 = adr.slice(adr.indexOf("9. **La relecture simple"), adr.indexOf("10. "));
+  assert.ok(point9.includes("posée par le gabarit du contrat") && !point9.includes("sur option"), "ADR, point 9 : posée par le gabarit, plus « sur option »");
+  const skillSocle = lire(`${S4}/SKILL.md`);
+  assert.ok(skillSocle.includes("effort élevé dans le gabarit") && !skillSocle.includes("effort extra"), "SKILL.md : l'effort élevé du gabarit");
   const NOMBRES = ["Une", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix"];
   const ORDINAUX = ["", "", "", "", "", "", "", "huitième", "neuvième", "dixième"];
   const cles = Object.keys(gabarit).filter((k) => k !== "$comment");

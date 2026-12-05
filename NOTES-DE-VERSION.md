@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.11.0 — 2026-12-05
+
+Mineure : le gabarit de la chaîne relit en une session ordinaire une PR de pure documentation, et en effort élevé une PR sensible.
+
+### Ce qui change
+
+- **Le gabarit du contrat** (`socle-chaine-de-production`) pose `relecture.documentationSimple` à `true` et `relecture.sensible` en `opus`/`high`. `securityReview` reste `pr` ; la documentation (le contrat, `CONTENU.md`, `chaine-de-production.md`, l'ADR « relecture indépendante ») dit quand le passer à `livraison` : une fois un outil d'analyse externe branché sur le dépôt et lancé sur chaque PR.
+- **Les défauts du Relecteur ne changent pas** : un contrat sans la sous-clé garde son comportement (`opus`/`xhigh`, `documentationSimple` à `false`).
+
+### Ce qu'un projet fait pour en profiter
+
+Rien n'est d'office : un contrat posé ne se réécrit pas. Pour adopter les valeurs, une PR vers `develop` qui change `.claude/chaine.json` : `relecture.documentationSimple` à `true`, `relecture.sensible.effort` à `"high"`. `.claude/**` est un chemin sensible : un ticket dont la ligne `Sensibles:` couvre `.claude/chaine.json`, l'accord du produit, `/security-review`. La clé se lit sur la base de la PR à chaque décision du Relecteur : chaque tour distribué après la fusion de ce changement prend les nouvelles valeurs ; un sujet ouvert les prend quand le capitaine lui reporte `develop`. `depuis` ne change pas. Reposer `docs/agents/chaine-de-production.md` et l'ADR « relecture indépendante » du projet pour leurs phrases neuves (facultatif).
+
 ## 9.10.1 — 2026-12-05
 
 Patch : le geste `axes` du skill `relecture` ne sort plus en 12 à la lecture de `relecture.securityReview`.
