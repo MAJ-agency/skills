@@ -118,6 +118,7 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const MODELES = ['opus', 'sonnet'];
 const ETATS = ['vivante', 'morte', 'plafond', 'couple'];
+// Les valeurs du gabarit d'avant `documentationSimple: true` et l'effort élevé : un contrat sans la sous-clé garde son comportement (spec `cout-relecture`, A-2).
 const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false, securityReview: 'pr' };
 
 class Arret extends Error {
