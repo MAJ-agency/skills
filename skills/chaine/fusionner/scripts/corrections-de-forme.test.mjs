@@ -348,11 +348,25 @@ test('retirer : remet le texte d\'avant (remplacement et ajout) ; refuse un `id`
 test('appliquerA et retirerDe sur les entrées piégées : CRLF, dernière ligne sans fin de ligne, la variante la plus proche', () => {
   const ajout = { forme: 'ajouter', ancien: '## Termes', nouveau: '- **Avoir**' };
   const remplacement = { forme: 'remplacer', ancien: 'les règle', nouveau: 'les règles' };
-  for (const texte of ['titre\r\n## Termes\r\nfin\r\n', 'titre\n## Termes', 'titre\r\n## Termes', 'les règle\r\n', 'les règle']) {
-    for (const c of [ajout, remplacement]) {
-      const applique = appliquerA(texte, c);
-      if (applique === null) continue;
-      assert.equal(retirerDe(applique, c), texte, `${JSON.stringify(texte)}, ${c.forme} : l'aller et le retour rendent le texte d'avant`);
+  const A = '- **Avoir**';
+  const table = [
+    ['titre\r\n## Termes\r\nfin\r\n', ajout, 'titre\r\n## Termes\r\n' + A + '\r\nfin\r\n'],
+    ['titre\r\n## Termes\r\nfin\r\n', remplacement, null],
+    ['titre\n## Termes', ajout, 'titre\n## Termes\n' + A],
+    ['titre\n## Termes', remplacement, null],
+    ['titre\r\n## Termes', ajout, 'titre\r\n## Termes\n' + A],
+    ['titre\r\n## Termes', remplacement, null],
+    ['les règle\r\n', ajout, null],
+    ['les règle\r\n', remplacement, 'les règles\r\n'],
+    ['les règle', ajout, null],
+    ['les règle', remplacement, 'les règles'],
+  ];
+  for (const [texte, c, attendu] of table) {
+    if (attendu === null) {
+      assert.equal(appliquerA(texte, c), null, `${JSON.stringify(texte)}, ${c.forme} : ancre absente`);
+    } else {
+      assert.equal(appliquerA(texte, c), attendu, `${JSON.stringify(texte)}, ${c.forme} : appliqué`);
+      assert.equal(retirerDe(attendu, c), texte, `${JSON.stringify(texte)}, ${c.forme} : l'aller et le retour rendent le texte d'avant`);
     }
   }
   assert.equal(appliquerA('titre\r\n## Termes\r\nfin\r\n', ajout), 'titre\r\n## Termes\r\n- **Avoir**\r\nfin\r\n', 'CRLF gardé');

@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.12.1 — 2026-12-05
+## 9.12.2 — 2026-12-05
 
 ### Ce qui change
 
@@ -15,6 +15,23 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.12.1 — 2026-12-05
+
+Patch : quatre constats d'une repose, sur des bancs, un gabarit de méthode et un gabarit d'ADR (ticket 130).
+
+### Ce qui change
+
+- Les bancs de `corrections-de-forme` et de `double-relecture` prouvent chacune de leurs entrées piégées : une table de dix couples texte × correction pour `appliquerA` et `retirerDe`, sans `continue` ; la ligne `Prouve:` jouée en CRLF, en dernière ligne sans fin de ligne, et en variantes voisines (`Prouves:`, `Prouvé:`).
+- L'étape 5 de la méthode dit ce qui vaut sous GitHub Actions : une PR en brouillon y est vérifiée, et sa sortie du brouillon relance un run sur le même sommet.
+- L'ADR gabarit « chaîne de production » dit le regroupement de tickets dans une fille, entré dans la méthode en 9.6.0 (titre, point 1, section « Amendements des tickets groupés »).
+- Aucun script ne change.
+
+### Ce qu'un projet fait pour en profiter
+
+- Facultatif : reposer `docs/agents/chaine-de-production.md` et amender son ADR « chaîne de production » de la section neuve.
+- Un projet qui repose `chaine-de-production.md` repose aussi le § « Réserver un ticket » de `docs/agents/issue-tracker.md` depuis le gabarit du skill `tickets` : le § 4 de la méthode renvoie à son point 5, présent depuis 9.6.0.
+- Les bancs suivent les scripts de `fusionner` à sa prochaine repose (étape 0) ; rien n'y est dû.
 
 ## 9.12.0 — 2026-12-05
 
