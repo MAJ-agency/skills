@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.11.1 — 2026-12-05
+## 9.12.1 — 2026-12-05
 
 Patch : le banc du dépôt public perd sa liste privée de mots (`P-9`) ; seule la couche 1 reste.
 
@@ -13,6 +13,31 @@ Patch : le banc du dépôt public perd sa liste privée de mots (`P-9`) ; seule 
 ### Ce qu'un projet fait pour en profiter
 
 Rien : cela ne concerne que ce dépôt.
+## 9.12.0 — 2026-12-05
+
+Mineure : une PR de pure documentation en relecture simple n'a qu'un axe, Documentation simple (ticket 2 de la spec `cout-relecture`).
+
+### Ce qui change
+
+- **Un seul axe, Documentation simple** (skill `relecture`). Avec `relecture.documentationSimple` à `true` sur le contrat de la base, une PR de pure documentation a un seul axe, Documentation simple, aux critères `U1` à `U7` (`criteres-documentation-simple.md`), à la place des axes Documentation, Tickets et Règles métier. Il ne bloque que ce qui ferait coder un agent de travers (une contradiction, une décision manquante, une preuve qui n'exerce pas sa surface, un écart à une règle haute), une validation écrite par un agent et un écart au périmètre déclaré ; la forme (`U7`) part sous « Pour la passe de forme ». Une PR à deux verdicts exigés (descente d'une règle haute, en-tête illisible) garde tous ses axes.
+- **`gestes.sh axes`** écrit, après « revue exigée : non », une ligne de plus : « relecture simple : oui » ou « relecture simple : non, <cause> », calculée avec `revue-exigee.mjs` et `double-relecture.mjs --documentation-simple` de la base ; jamais « oui » sur un échec, jamais une sortie en erreur pour elle. `lus` accepte le rang 6.
+- **Le tri** : un constat `U4` bloque à tout tour, et après une décision de plafond finale, comme un constat de l'axe Règles métier sur une règle haute ; un bloquant de `U6` ne se renvoie pas en suite. Le verdict gagne la ligne `- Documentation simple : …`.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien à reposer pour l'axe : le geste, le prompt et les critères vivent dans le plugin, et `axes` joue `revue-exigee.mjs` et `double-relecture.mjs` déjà posés. Un projet dont le contrat n'a pas `documentationSimple: true` ne change pas (note de la 9.11.0). Reposer l'ADR « relecture indépendante », `docs/agents/chaine-de-production.md` et `CONTEXT.md` ne s'impose pas.
+
+## 9.11.1 — 2026-12-05
+
+Patch : avant de proposer une livraison à la main, le conducteur lance la passe de forme due (ticket 4 de la spec `passe-de-forme`).
+
+### Ce qui change
+
+- **Le conducteur** (`chantier`, § 7 point 1) joue `corrections-de-forme.mjs compter sujet/<nom> --seuil 1` avant de proposer `sujet.sh livrer` à la main : passe due, il la lance et propose la livraison après la fusion de sa PR ou la marque `Forme — passe sans PR` ; sous-PR de vague ouverte ou compte illisible, il le dit et le produit choisit. Le produit peut la faire sauter : la carte le note au `## Journal` avant la livraison. `sujet.sh` ne change pas.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien à reposer : le skill `chantier` se lit dans le plugin.
 
 ## 9.11.0 — 2026-12-05
 

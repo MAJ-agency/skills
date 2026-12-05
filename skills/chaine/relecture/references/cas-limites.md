@@ -61,7 +61,8 @@ Un verdict `incomplet` nomme sa cause sur la ligne de l'axe ou du contrôle, et 
 | 3 | Le diff relu, ou la résolution d'une PR de mise à jour, dépasse 2 000 lignes | `diff` écrit les lots (`lots/lot-<i>/`, `lots/resolution-<j>/`), vérifiés : voir plus bas | — |
 | 4 | `axes` sort autrement qu'en 0 (`revue-exigee.mjs`, `chemins-sensibles.mjs` ou `identifiant.mjs` en échec) | la relecture s'arrête | `incomplet` : jamais « rien de sensible », jamais « pas de ticket » |
 | 4 | « binaires sous un chemin sensible » porte un fichier | les axes et les contrôles se jouent | `incomplet` sans bloquant (`refusé` s'il en reste un) ; le fichier se nomme sous « Hors du diff relu », « binaire sous un chemin sensible » |
-| 4 | La section du ticket dans `diff.patch` ne permet pas de dire que seules `Status:` et `## Comments` changent | on ne le sait pas | l'axe Tickets se joue |
+| 4 | `axes` écrit « relecture simple : non, <cause> » | tous les axes de la table se jouent | le verdict ne change pas |
+| 4 | La section du ticket dans `diff.patch` ne permet pas de dire que seules `Status:` et `## Comments` changent | on ne le sait pas | l'axe Tickets se joue (l'axe Documentation simple en relecture simple) |
 | 5 | `C1` sort en 12 ou en 13 | l'installation a échoué, ou la liste des index ne se lit pas | `C1` « non exécuté » : jamais « aucun index périmé » |
 | 5 | `c1` sort en 15 | une commande d'index ou un contrôle a échoué : `c1/regeneration.log` | une vérification rouge sur ce que la PR écrit : un bloquant ; une commande qui ne peut pas tourner : `C1` « non exécuté » |
 | 5 | `c1.txt` porte un fichier | un index périmé | un bloquant par fichier, hors de `dispenses.txt` ; un index de `dispenses.txt` se nomme « Index à régénérer par le capitaine », sans bloquant, sur toute PR |
@@ -75,7 +76,7 @@ Un verdict `incomplet` nomme sa cause sur la ligne de l'axe ou du contrôle, et 
 | 6 | Un sous-agent rend une sortie hors format, ou `lus` sort en 1 (un fichier non lu, pas de liste), ou l'outil échoue | un second sous-agent neuf, une fois | encore : l'axe est « non exécuté », jamais « sans objet » |
 | 7 | `tri` écrit « gardé » avec une cause (une commande en échec, un fichier hors du diff relu) | rien ne prouve que le constat vient de `develop` | le constat se garde |
 | 7 | `depuis` ne sort pas en 0, rejoué une fois, encore en échec | la borne des tours suivants ne joue pas pour ce tour : chaque constat garde sa gravité | la ligne « Relevés tardifs » le dit, avec la cause |
-| 7 | Un constat tardif de l'axe Règles métier porte sur une règle de criticité haute (`high` dans son fichier, dans l'arbre à part ; ou dans le doute) | la borne ne joue pas pour lui | il bloque, dans le tableau |
+| 7 | Un constat tardif de l'axe Règles métier, ou `U4` de l'axe Documentation simple, porte sur une règle de criticité haute (`high` dans son fichier, dans le dossier de la session ou dans l'arbre à part, le plus haut l'emportant ; une règle sans niveau lisible compte haute ; ou dans le doute) | la borne ne joue pas pour lui | il bloque, dans le tableau |
 | 8 | La commande de contrôle sort en 1 | corriger le brouillon, rejouer | rien ne se publie avant la sortie 0 |
 | 8 | La distribution nomme la session pour ce sommet, à un autre tour | corriger `Tour:` dans le brouillon, rejouer la commande de contrôle | le verdict porte le tour de la distribution |
 | 8 | La publication échoue | réessayer une fois | encore : aucun verdict, la ligne au Relecteur (« Sans verdict ») |

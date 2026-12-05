@@ -21,8 +21,8 @@
 //   - la décision de plafond finale : première ligne `Décision de plafond finale — tour <k> — sommet <sha> — <auteur>`,
 //     `<auteur>` l'identifiant de la session qui l'écrit ; elle vaut décision de plafond (le compte des tours repart de
 //     zéro) et clôt le fond pour toute la suite de la PR (sommets suivants compris) : la session de relecture ne bloque
-//     plus que sur un constat de sécurité ou de l'axe Règles métier sur une règle haute (skill relecture, étape 7). Elle
-//     n'est lisible qu'après un plafond (`Plafond — décision attendue` plus ancien qu'elle) : sinon, lecture illisible ;
+//     plus que sur un constat de sécurité, de l'axe Règles métier sur une règle haute ou du critère U4 de l'axe
+//     Documentation simple (skill relecture, étape 7). Elle n'est lisible qu'après un plafond (`Plafond — décision attendue` plus ancien qu'elle) : sinon, lecture illisible ;
 //   - l'arbitrage : chaque ligne non vide est `Arbitrage — <lieu> — maintenu[ — <raison>]` ou
 //     `Arbitrage — <lieu> — écarté — <raison>` ;
 //   - la trace d'illisible : première ligne `Lecture illisible — <cause>` ;
