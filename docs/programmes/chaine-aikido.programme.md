@@ -4,13 +4,13 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0) ; lot B, T2 et T5 en attente de mesures (A-2) ; le troisième projet reçoit la nouvelle version en premier (P-13)
+Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 fusionné (#244, 9.12.2) ; ticket 131 écrit ; lot B, T2 et T5 en attente de mesures (A-2) ; le troisième projet reçoit la nouvelle version en premier (P-13)
 Responsable: le responsable du produit
-Architecte: architecte chaine-aikido du 2026-12-04 (session ouverte par le produit depuis l'application, mode « Auto », dépôts `skills`, `anchorpost`, le deuxième et le troisième projet)
+Architecte: architecte chaine-aikido du 2026-12-05 (session de suite ouverte par le produit depuis l'application, mode « Auto », dépôts `skills` et `anchorpost`) ; précédente : architecte chaine-aikido du 2026-12-04
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
 Dépôts: `MAJ-agency/skills` (le plugin). Les projets ne reçoivent les changements que par une repose du plugin, faite par leur propre architecte ou leur propre ticket.
 Source: l'analyse « chaîne et Aikido » du 2026-12-04 et les mesures CircleCI du même jour, tenues hors du dépôt (elles nomment des projets clients). Leur plan d'action est résumé dans `## Source`. C'est une entrée brute, ni une spec ni une décision.
-Capitaines: `skills` : capitaine skills du 2026-12-04 (lancé à 23 h 05 UTC ; procédure d'un dépôt sans la chaîne, donnée en entier dans son prompt)
+Capitaines: `skills` : capitaine skills du 2026-12-05 (3) (lancé à 18 h 45 UTC ; procédure d'un dépôt sans la chaîne, donnée en entier dans son prompt ; réveil à 10 min quand une PR attend ses contrôles, à 30 min sinon) ; précédents, archivés : capitaine skills du 2026-12-04, capitaine skills du 2026-12-05 (2)
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -49,6 +49,7 @@ Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 | 1   | Lot D : CI choisie à la pose   | `skills` | —                             | l'architecte | fusionné (#230, 9.7.0)                                                                                                                                                                                                               |
 | 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                                                                                                               |
 | 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 fusionné (#234, 9.9.0) ; ticket 3 fusionné (#235, 9.10.0) ; **chantier livré** |
+| 4   | Lot C : coût de la relecture   | `skills` | `docs/issues/cout-relecture/` | l'architecte | ticket 1 fusionné (#240, 9.11.0), ticket 4 de `passe-de-forme` fusionné (#243, 9.11.1), ticket 2 fusionné (#245, 9.12.0) ; **chantier livré** |
 
 ## Decisions-so-far
 
@@ -81,12 +82,15 @@ Décisions de l'architecte :
 - A-1 — Pas de conducteur ni de sujet. Des tickets hors chantier, lancés par l'architecte et relus par un agent neuf. Raison : `skills` n'a pas la chaîne (ni `develop`, ni `.claude/chaine.json`). C'est l'usage des programmes précédents de ce dépôt.
 - A-2 — Les lots B et C ne sont pas écrits avant une décision du produit. Raison : ils changent le coût et la sévérité de la relecture, donc ce que le produit paie et ce qu'il reçoit. Ce n'est pas un choix technique.
 - A-3 — La carte, la spec et les tickets du programme entrent dans `main` par une PR de documentation, fusionnée par le capitaine. Les sessions de ticket ne partent qu'ensuite. Raison : une session lancée lit `main`.
+- A-4 — (2026-12-05) Ticket 131 : un ticket qui déclare son sujet (lui ou sa spec) lit sa ligne `Dépendances:` sur la copie de ce sujet ; un ticket sans sujet déclaré garde l'intersection de toutes ses copies ; la garde de `Sensibles:` reste stricte. Raison : sans sujet, la ligne s'écrit sur `develop` et les sujets en héritent ; l'union laisserait une copie périmée ou sans rapport accorder un paquet retiré. Seul le cas remonté par le troisième projet change.
 
 ## Fog
 
 - _(tranché, P-7)_ T1 et T3.
 - Lot B, T2 et T5 : en attente. Recommandation au produit : mesurer avant T2 et le lot B (action 15).
 - Tickets automatiques pour les survivants de mutation (P-3). Plus tard, sans date. Ils vivent dans `socle-tests`.
+- Le hook d'agent des dépendances (scripts d'agent du socle `socle-chaine-de-production`) prend l'intersection des lignes `Dépendances:` des copies d'un ticket sur tous les sujets : une copie sans cette ligne sur un second sujet fait refuser une dépendance accordée sur le sujet déclaré. Remonté par le troisième projet le 2026-12-05, contourné chez lui. Ticket 131 de `gouverner-nos-boucles`, hors programme mais lancé par l'architecte : lire le sujet déclaré, sinon l'union des copies.
+- Le troisième projet pose `relecture.securityReview: livraison` dans sa repose (sa PR #62, ses A-75 et P-79). P-12 ne le prévoit qu'après qu'Aikido est exigé, et P-5 lie à ce moment le retrait de `secret-detection`. Écart porté au produit le 2026-12-05 par l'architecte précédent, sans réponse : il reste au produit et à l'architecte de ce projet.
 - Chemins sensibles `scripts/ci/**` dans les deux projets clients (action 4). C'est à proposer à l'architecte de chaque projet. Ce n'est pas un travail du plugin.
 
 ## Coût
@@ -94,32 +98,39 @@ Décisions de l'architecte :
 | Session                                        | Rôle       | Coût relevé                                               |
 | ---------------------------------------------- | ---------- | --------------------------------------------------------- |
 | architecte chaine-aikido du 2026-12-04         | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons)    |
-| capitaine skills du 2026-12-04                 | capitaine  | 62,66 $ au 2026-12-05 11 h 25 UTC (contexte 650 k jetons) |
+| capitaine skills du 2026-12-04                 | capitaine  | 80,97 $, session archivée (contexte trop gros)            |
+| capitaine skills du 2026-12-05 (2)             | capitaine  | 0,33 $, session archivée (contexte 106 k jetons)          |
+| capitaine skills du 2026-12-05 (3)             | capitaine  | à relever                                                 |
 | ticket cout-relecture 1 du 2026-12-05          | ticket     | 1,14 $, session archivée (contexte 139 k jetons)          |
 | ticket passe-de-forme 4 du 2026-12-05          | ticket     | 0,94 $, session archivée (contexte 126 k jetons)          |
 | ticket cout-relecture 2 du 2026-12-05          | ticket     | 6,08 $, session archivée (contexte 267 k jetons)          |
-| ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | à relever                                                 |
+| ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | 1,36 $, session archivée (contexte 135 k jetons)          |
+| ticket 130 gouverner-nos-boucles du 2026-12-05 | ticket     | 0,62 $, session archivée (contexte 125 k jetons)          |
+| architecte chaine-aikido du 2026-12-05         | architecte | à relever                                                 |
 
 ## Passation
 
-Au réveil du produit, les décisions à lui demander :
+État au 2026-12-05, 19 h UTC :
 
-1. _(fait, 2026-12-05 8 h 31 UTC)_ `skills#229` fusionnée par le produit (9.10.1).
-2. _(tranché, P-7)_ T1 et T3 validés ; lot B, T2 et T5 restent en attente.
-3. _(tranché, P-8)_ Q-1 : B ; Q-4 : A.
-4. Dans le troisième projet, #54 fusionnée : supprimer le contexte CircleCI de lecture GitHub et révoquer son jeton.
-5. Aikido : rendre `Aikido Security: check code` exigé sur `develop` et `main` après l'observation (P-12) ; `zizmor` à exiger sur `develop` du quatrième projet.
+1. #244 (ticket 129) : fusionnée par le capitaine (3) le 2026-12-05 à 19 h 16 UTC, plugin 9.12.2 ; le capitaine ne l'a pas comptée au plafond.
+2. Ticket 131 : écrit, à relire par un agent neuf, puis session lancée (Sonnet).
+3. Le troisième projet (son architecte, ouvert par le produit, à ne pas archiver) : sa PR #62 repose 9.10.1 ; sa mise à niveau en 9.12.x passe par lui. Aucun script posé ne change de comportement entre 9.10.1 et 9.12.x.
+4. Lot B, T2 et T5 : mesures à relever dans le troisième projet, le coût total de sa PR 58 (tour 8, double relecture), puis le coût de relecture des PR suivantes.
+5. Plus tard, dans cet ordre : repose au régime 8 d'`anchorpost` et du quatrième projet après quelques PR mesurées du troisième (§ 8 du skill `architecte`) ; Aikido exigé par le produit après l'observation ; puis `securityReview: livraison` dans les projets et le retrait de `secret-detection` (P-5) ; tickets automatiques des survivants de mutation.
 
-À la relève, la session de suite :
+Gestes du produit en attente :
 
-1. lit cette carte ;
-2. relève le capitaine par `list_sessions` (tag `role:capitaine`, titre « Skills — Capitaine de fusion ») ;
-3. reprend le chantier 3 à son état.
+1. Dans le troisième projet, #54 fusionnée : supprimer le contexte CircleCI de lecture GitHub et révoquer son jeton.
+2. Rendre `zizmor` exigé sur `develop` du quatrième projet.
+3. Rendre `Aikido Security: check code` exigé sur `develop` et `main`, après l'observation (P-12).
 
-Elle ne pose au produit que les questions de `## Fog`.
+À la relève, la session de suite lit cette carte, relève le capitaine par `list_sessions` (tag `role:capitaine`, titre « Skills — Capitaine de fusion (3) ») et reprend la liste ci-dessus. Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 19 h 40 UTC — #244 fusionnée par le capitaine (3) à 19 h 16 (b9dad5e, 9.12.2), arbre identique au sommet relu conforme. #248 (cette carte et le ticket 131) renvoyée pour retard sur `main`, `main` fusionnée dans la branche, ordre reposé.
+- 2026-12-05 19 h UTC — Architecte de suite ouvert par le produit. Capitaine skills (3) lancé (Sonnet). #244 : la fusion de `main` faite par le produit (3748e54) avait mêlé l'entrée 9.12.1 de `main` et celle du ticket ; contenu du ticket vérifié identique au sommet relu conforme (b694abd), hors fichiers de version ; passée en 9.12.2 (cc0c2df), contre-relecture lancée. Ticket 131 (hook des dépendances) confié à un sous-agent.
+- 2026-12-05 entre 14 h et 18 h 40 UTC — Capitaine skills du 2026-12-04 archivé à 80,97 $ (contexte trop gros) ; capitaine (2) lancé, puis archivé à la passation (0,33 $). #247 (ticket 130, 9.12.1) fusionnée, session archivée (0,62 $). #244 renvoyée pour conflit après #247, `main` fusionnée dans la branche par le produit ; session du ticket 129 archivée (1,36 $).
 - 2026-12-05 14 h UTC — #245 (ticket cout-relecture 2, T3, 9.12.0) fusionnée à 12 h 44 : **lot C livré**, session archivée, 6,08 $. #243 (passe-de-forme 4, 9.11.1) fusionnée à 11 h 58, session archivée, 0,94 $. #244 (ticket 129) reprise en 9.12.1 après un ordre mal formé (un saut de ligne final), relue conforme. Le troisième projet : sa repose (#62 de son dépôt, plugin 9.10.1, `documentationSimple: true`) est en relecture ; aucun script posé ne change de 9.10.1 à 9.12.0 ; il pose `securityReview: livraison` sur sa propre décision, écart à la recommandation de l'architecte porté au produit. Sa relecture a levé quatre constats sur le plugin : ticket 130 écrit, en relecture par un agent neuf. Sa PR 58 en est au tour 8 en double relecture : coût à relever pour la mesure du lot B.
 - 2026-12-05 11 h 55 UTC — Troisième projet : #54 fusionnée par le produit (squash, b306ea7), la configuration CircleCI a quitté le dépôt ; reste au produit le contexte CircleCI de lecture GitHub et son jeton. Aikido branché sur les dépôts de l'organisation (P-10 à P-12), check `Aikido Security: check code` non exigé pendant l'observation, aucun check retiré d'ici là. Un quatrième projet entre dans le programme : chaîne en régime 7, CI GitHub Actions, `zizmor` non exigé sur `develop` ; sa repose du socle part avec celle du troisième projet. #243 (passe-de-forme 4) et #244 (ticket 129, relue conforme par l'architecte) livrées, toutes deux en 9.11.1 : la seconde fusionnée prendra 9.11.2. Le capitaine de `skills` coûte environ 2,80 $ par réveil (contexte de 650 k jetons, 62,66 $ au total) : à relancer neuf.
 - 2026-12-05 11 h 27 UTC — #241 (ticket 129, documentation) fusionnée ; session du ticket 129 lancée (Sonnet, base `main`), son diff relu par l'architecte avant fusion. La session du ticket passe-de-forme 4, endormie depuis 10 h 11 sans PR (une suite de tests lancée sans réveil), relancée par message.
