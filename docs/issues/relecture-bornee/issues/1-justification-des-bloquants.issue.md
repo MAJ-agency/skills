@@ -1,6 +1,6 @@
 # Chaque bloquant porte sa justification ; sans elle, il n'est pas bloquant
 
-Status: prêt pour agent
+Status: Fait — PR #253 (plugin 9.13.0)
 Type: task
 Modèle: opus — le skill `relecture` (six prompts tenus mot pour mot par un banc, le tri, le gabarit, la commande de contrôle) et les textes du socle (`chaine-de-production.md`, l'ADR) changent ensemble ; un écart entre eux laisse bloquer la forme.
 Blocked by: —
@@ -84,3 +84,4 @@ Un constat de forme ne refuse plus une PR. Chaque bloquant dit, en une phrase, c
 
 - 2026-12-05 — Ticket ouvert au découpage de la spec `relecture-bornee`.
 - 2026-12-05 — Décisions tranchées par l'architecte, gardées telles que proposées : A-1 (la justification dans la dernière cellule), A-3 (la règle P-2 tient), A-4 (sécurité, règle haute et `U4` bloquent sans justification de l'axe). Le ticket passe « prêt pour agent ».
+- 2026-12-05 — Livré en 9.13.0. Deux placements de texte tranchés au plus près du ticket : dans `relecture/SKILL.md`, la phrase ajoutée après « Dans le doute, la gravité reste » s'y rattache sans point (« Dans le doute, la gravité reste si la session peut écrire… ; sinon, « Sans justification ». »), pour garder une phrase ; dans `CONTEXT.md`, la phrase du point 7 suit la parenthèse du bloquant et se ferme par « ; » avant « et doute ». La commande de contrôle compte un bloquant sans justification qu'il ait ou non une marque lisible.
