@@ -4,7 +4,7 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lots D et A livrés (#230, #231 ; #233 à #235, 9.10.0) ; lots B et C en attente du produit (A-2)
+Phase: suivi — lots D et A livrés (#230, #231 ; #233 à #235, 9.10.0) ; lot C : T1, T3 et la passe avant une livraison à la main validés (P-7, P-8), tickets en écriture ; lot B, T2 et T5 en attente (A-2)
 Responsable: le responsable du produit
 Architecte: architecte chaine-aikido du 2026-12-04 (session ouverte par le produit depuis l'application, mode « Auto », dépôts `skills`, `anchorpost`, le deuxième et le troisième projet)
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
@@ -63,6 +63,12 @@ Décisions du produit :
 - P-3 — (2026-12-04) La mutation reste hebdomadaire. Ses survivants donneront plus tard des tickets automatiques (`## Fog`).
 - P-4 — (2026-12-04) Retour du troisième projet et d'`anchorpost` sur GitHub Actions. Les réglages d'administrateur sont faits par le produit. La config CircleCI est retirée du troisième projet.
 - P-5 — (2026-12-04) Le nettoyage des workflows du deuxième projet attend (« on verra plus tard »).
+- P-7 — (2026-12-05) T1 et T3 validés.
+  - T1 : le gabarit `chaine.json` pose `documentationSimple: true` et le couple `sensible` à Opus en effort élevé. `securityReview: "livraison"` ne s'y pose pas d'office : il suppose Aikido branché, et la documentation dit quand basculer.
+  - T3 : avec `documentationSimple`, une PR de pure documentation a un seul axe, qui ne bloque que ce qui ferait coder un agent de travers (contradiction, décision manquante, preuve qui ne teste pas sa surface, écart à une règle haute). La forme va à la passe de forme.
+- P-8 — (2026-12-05) Passe de forme, Q-1 et Q-4.
+  - Q-1 : réponse B. Le conducteur lance la passe due avant de proposer au produit une livraison à la main ; le produit peut lui dire de la sauter, et la carte du chantier le note. Une consigne du conducteur, pas un verrou de `sujet.sh livrer`, pour que la parole du produit suffise.
+  - Q-4 : réponse A, la vague suivante attend la fusion de la passe (déjà livré).
 - P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
 
 Décisions de l'architecte :
@@ -73,9 +79,8 @@ Décisions de l'architecte :
 
 ## Fog
 
-- Lots B et C : à faire décider par le produit. Question à poser au réveil du produit, avec la recommandation :
-  - valider T1 et T3, qui sont sans risque sur ce qu'un vert prouve ;
-  - mesurer avant T2 (action 15).
+- _(tranché, P-7)_ T1 et T3.
+- Lot B, T2 et T5 : en attente. Recommandation au produit : mesurer avant T2 et le lot B (action 15).
 - Tickets automatiques pour les survivants de mutation (P-3). Plus tard, sans date. Ils vivent dans `socle-tests`.
 - Chemins sensibles `scripts/ci/**` dans les deux projets clients (action 4). C'est à proposer à l'architecte de chaque projet. Ce n'est pas un travail du plugin.
 
@@ -85,14 +90,16 @@ Décisions de l'architecte :
 | -------------------------------------- | ---------- | ------------------------------------------------------ |
 | architecte chaine-aikido du 2026-12-04 | architecte | 68,93 $ au 2026-12-04 23 h UTC (contexte 314 k jetons) |
 | capitaine skills du 2026-12-04         | capitaine  | à relever                                              |
+| ticket cout-relecture 1 du 2026-12-05  | ticket     | à relever                                              |
+| ticket passe-de-forme 4 du 2026-12-05  | ticket     | à relever                                              |
 
 ## Passation
 
 Au réveil du produit, les décisions à lui demander :
 
 1. _(fait, 2026-12-05 8 h 31 UTC)_ `skills#229` fusionnée par le produit (9.10.1).
-2. Lots B et C. Recommandation : valider T1 et T3, et mesurer (action 15) avant T2 et le lot B.
-3. Passe de forme, Q-1 et Q-4 (spec `passe-de-forme`). La réponse par défaut est livrée : la livraison à la main n'est pas gardée, et la vague suivante attend la passe.
+2. _(tranché, P-7)_ T1 et T3 validés ; lot B, T2 et T5 restent en attente.
+3. _(tranché, P-8)_ Q-1 : B ; Q-4 : A.
 4. Dans le troisième projet, après la fusion de #54 : supprimer le contexte CircleCI de lecture GitHub et révoquer son jeton.
 
 À la relève, la session de suite :
@@ -105,6 +112,9 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 9 h 52 UTC — #238 fusionnée. Sessions des tickets cout-relecture 1 et passe-de-forme 4 lancées en parallèle (Sonnet, base `main`). Le ticket cout-relecture 2 suit sa cinquième relecture par un agent neuf, sur une branche locale, avant sa PR de documentation.
+- 2026-12-05 10 h UTC — Lot C : spec `cout-relecture` et tickets relus trois fois par un agent neuf. Ticket 1 (T1) et ticket 4 de `passe-de-forme` (Q-1) prêts ; ticket 2 (T3) en reprise (`needs-info`). La PR de documentation entre les quatre fichiers, les sessions des tickets 1 et 4 partent après sa fusion.
+- 2026-12-05 9 h UTC — Le produit valide T1 et T3 (P-7) et répond à Q-1 (B) et Q-4 (A) (P-8). Tickets à écrire, relire par un agent neuf, puis lancer. Le troisième projet : #54 refusée au tour 1 (deux bloquants de ticket, l'en-tête de `ci.yml` et la preuve de l'ADR) ; reprise poussée, `SPEC_ALL_SOC-1.31` ouvert pour l'en-tête.
 - 2026-12-05 8 h 31 UTC — `skills#229` (9.10.1) fusionnée par le produit : la relecture ne sort plus en 12. L'architecte du troisième projet en est prévenu ; la relance de son Relecteur et la PR #54 sont de son ressort.
 - 2026-12-05 2 h 48 UTC — #235 (ticket 3, 9.10.0) fusionnée ; lot A livré en entier, environ 19 $ de sessions de ticket ; session archivée. Plus rien dans `skills` ne se lance sans décision du produit.
 - 2026-12-05 2 h 06 UTC — #234 (ticket 2, 9.9.0) fusionnée, CI verte ; session archivée ; ticket 3 lancé (Opus, base `main`).
