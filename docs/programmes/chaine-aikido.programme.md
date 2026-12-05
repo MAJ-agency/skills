@@ -90,7 +90,7 @@ Décisions de l'architecte :
 
 Au réveil du produit, les décisions à lui demander :
 
-1. Fusionner `skills#229`. C'est le correctif de la relecture, relu et juste, avec la CI verte. Toute relecture du troisième projet est arrêtée sans lui, dont sa PR #54 (retrait de CircleCI). Le mode « Auto » a refusé que l'architecte pose l'ordre : le produit pose le label `à-fusionner` et le commentaire `à-fusionner au sommet f84599529fac1e78000b37ae901179096cbc6998`.
+1. _(fait, 2026-12-05 8 h 31 UTC)_ `skills#229` fusionnée par le produit (9.10.1).
 2. Lots B et C. Recommandation : valider T1 et T3, et mesurer (action 15) avant T2 et le lot B.
 3. Passe de forme, Q-1 et Q-4 (spec `passe-de-forme`). La réponse par défaut est livrée : la livraison à la main n'est pas gardée, et la vague suivante attend la passe.
 4. Dans le troisième projet, après la fusion de #54 : supprimer le contexte CircleCI de lecture GitHub et révoquer son jeton.
@@ -105,6 +105,7 @@ Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
 
+- 2026-12-05 8 h 31 UTC — `skills#229` (9.10.1) fusionnée par le produit : la relecture ne sort plus en 12. L'architecte du troisième projet en est prévenu ; la relance de son Relecteur et la PR #54 sont de son ressort.
 - 2026-12-05 2 h 48 UTC — #235 (ticket 3, 9.10.0) fusionnée ; lot A livré en entier, environ 19 $ de sessions de ticket ; session archivée. Plus rien dans `skills` ne se lance sans décision du produit.
 - 2026-12-05 2 h 06 UTC — #234 (ticket 2, 9.9.0) fusionnée, CI verte ; session archivée ; ticket 3 lancé (Opus, base `main`).
 - 2026-12-05 1 h 13 UTC — #233 (ticket 1, 9.8.0) fusionnée par le capitaine ; session du ticket 1 archivée ; ticket 2 lancé (Sonnet, base `main`).
