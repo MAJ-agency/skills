@@ -1,6 +1,6 @@
 # Au premier plafond, le Relecteur pose lui-même le régime restreint
 
-Status: needs-triage
+Status: prêt pour agent
 Type: task
 Modèle: opus — la décision du Relecteur et du capitaine (`fusionner`), le Relecteur (`relecteur`), la session de relecture (`relecture`), l'architecte, le conducteur et le socle changent ensemble ; une marque lue autrement par l'un d'eux arrête une PR en lecture illisible.
 Blocked by: 1
@@ -84,4 +84,5 @@ Au troisième tour refusé d'une PR, la relecture n'attend plus personne pour av
 
 ## Comments
 
-- 2026-12-05 — Ticket ouvert au découpage de la spec `relecture-bornee`. `needs-triage` : les décisions par défaut de la spec (Q-3, Q-4) attendent l'architecte ; tranchées, le ticket passe `ready-for-agent`.
+- 2026-12-05 — Ticket ouvert au découpage de la spec `relecture-bornee`.
+- 2026-12-05 — Décisions tranchées par l'architecte, gardées telles que proposées : A-8 (un commentaire vaut plafond, décision et décision finale), A-11 (aucun geste pour rouvrir le régime plein ; le second plafond reste à l'architecte), A-12 (la lecture du commentaire neuf), A-13 (toute PR, code compris), A-14 (aucune clé de contrat). Le ticket passe « prêt pour agent ».

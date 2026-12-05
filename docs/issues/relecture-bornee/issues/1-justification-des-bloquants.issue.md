@@ -1,6 +1,6 @@
 # Chaque bloquant porte sa justification ; sans elle, il n'est pas bloquant
 
-Status: needs-triage
+Status: prêt pour agent
 Type: task
 Modèle: opus — le skill `relecture` (six prompts tenus mot pour mot par un banc, le tri, le gabarit, la commande de contrôle) et les textes du socle (`chaine-de-production.md`, l'ADR) changent ensemble ; un écart entre eux laisse bloquer la forme.
 Blocked by: —
@@ -82,4 +82,5 @@ Un constat de forme ne refuse plus une PR. Chaque bloquant dit, en une phrase, c
 
 ## Comments
 
-- 2026-12-05 — Ticket ouvert au découpage de la spec `relecture-bornee`. `needs-triage` : les décisions par défaut de la spec (Q-1, Q-2) attendent l'architecte ; tranchées, le ticket passe `ready-for-agent`.
+- 2026-12-05 — Ticket ouvert au découpage de la spec `relecture-bornee`.
+- 2026-12-05 — Décisions tranchées par l'architecte, gardées telles que proposées : A-1 (la justification dans la dernière cellule), A-3 (la règle P-2 tient), A-4 (sécurité, règle haute et `U4` bloquent sans justification de l'axe). Le ticket passe « prêt pour agent ».

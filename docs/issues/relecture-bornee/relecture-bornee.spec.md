@@ -1,6 +1,6 @@
 # Relecture bornée : la forme ne relance plus de tours, et un tour suivant ne relit que le delta
 
-État : décision du produit du 2026-12-05 (P-14 de la carte `chaine-aikido`) ; décisions de conception écrites par défaut, à trancher par l'architecte (`## Questions ouvertes`). Part de `main` (9.12.3).
+État : décision du produit du 2026-12-05 (P-14 de la carte `chaine-aikido`) ; décisions de conception tranchées par l'architecte le 2026-12-05 (`## Décisions de l'architecte`), aucune question ouverte. Part de `main` (9.12.3).
 
 ## Le problème
 
@@ -55,9 +55,12 @@ Relevé du 2026-12-05 sur `main` (9.12.3). Les chemins sont relatifs à `skills/
 - Chaque bloquant dit, en une phrase, ce qui serait codé de travers s'il restait.
 - Au troisième refus, le Relecteur pose lui-même le régime restreint : seuls la sécurité et les règles hautes bloquent encore. Personne n'a plus à décider pour que la PR avance. L'architecte garde le second plafond, les arbitrages et le découpage.
 - Un tour suivant coûte le prix de ce qui a changé, plus la vérification des bloquants d'avant. Une reprise au même sommet ne relit plus rien d'autre que ces bloquants.
+- Une PR relue par deux sessions, parce qu'elle touche une règle haute, se relit en entier à chaque tour, comme aujourd'hui : un vert y prouve autant qu'avant.
 - Un projet profite du lot B (justification) et de T2 dès la mise à jour du plugin ; du plafond d'office, en reposant un script.
 
 ## Décisions de conception
+
+Toutes adoptées par l'architecte le 2026-12-05 ; celles qu'il a arbitrées une à une, et leur raison, sont dans `## Décisions de l'architecte`. A-17 et A-22 y ont changé : une PR relue par deux sessions ne passe jamais en mode delta.
 
 ### La justification d'un bloquant (ticket 1)
 
@@ -117,15 +120,16 @@ Relevé du 2026-12-05 sur `main` (9.12.3). Les chemins sont relatifs à `skills/
   9. `repli : axes changés depuis le tour précédent` : un axe que la session jouera valait `sans objet` dans chaque verdict du tour précédent ;
   10. `repli : base changée depuis le tour précédent` : la ligne `PR #<n> vers `<base>`` d'un verdict du tour précédent nomme une autre base ;
   11. `repli : périmètre déclaré depuis le tour précédent` : la déclaration retenue est plus récente que la première distribution du tour précédent ;
-  12. `repli : delta en échec (sortie <n>)` : `delta` sort autrement qu'en 0 deux fois.
+  12. `repli : delta en échec (sortie <n>)` : `delta` sort autrement qu'en 0 deux fois ;
+  13. **la règle haute** : la PR est relue par deux sessions (une règle de criticité haute touchée, deux verdicts exigés). Ce cas ne passe jamais en mode delta, à aucun tour, et la session le regarde avant les douze autres. Le verdict ne l'écrit pas comme un repli : `Diff relu : entier — règle haute`. **La session le voit, pas le geste** : `gestes.sh` ne lit ni la PR, ni ses commentaires, ni le prompt. La session le lit à l'étape 1, à l'une de deux sources, chacune suffisant : la ligne « Seconde relecture : une autre session relit la même PR. » de son prompt de lancement (le Relecteur l'écrit quand le geste demande deux sessions, `relecteur/references/prompt-session.md`) ; la distribution de son tour qui la nomme, quand elle nomme deux sessions (`Relecture — tour <k> — sommet <sha> — sessions <s1>, <s2>`). Une PR devenue double en cours de tour (`completer`) : à l'étape 8, la session relit les commentaires avant de publier ; si la distribution de son tour nomme alors deux sessions et qu'elle a relu un delta, elle ne publie pas, rejoue les axes sur le diff entier (étape 6) et le tri, puis publie avec `Diff relu : entier — règle haute`.
 
-  Raison : chacun de ces cas laisse une partie de la PR que le tour précédent n'a pas relue, ou relue contre autre chose ; dans le doute, le diff entier.
+  Raison : chacun des cas 1 à 12 laisse une partie de la PR que le tour précédent n'a pas relue, ou relue contre autre chose ; dans le doute, le diff entier. Le cas 13 est une décision de l'architecte (2026-12-05, ex-Q-7) : le programme réduit le coût « sans baisser ce qu'un vert prouve » ; une règle haute sur une ligne inchangée depuis le tour précédent reste relue à chaque tour, par les deux sessions.
 - **A-18 — Les bloquants du tour précédent sont vérifiés par la session, pas par un axe.** À chaque tour qui a un tour précédent, delta ou repli, la session relit chaque ligne « bloquant » des verdicts `refusé` de ce tour (déjà permis, étape 1), à sa place dans l'arbre à part : levé (le texte ou le code ne porte plus l'écart), non levé (il le porte encore), écarté par un arbitrage plus récent. Un bloquant non levé entre au tableau comme un constat repris, avec sa justification, et passe le tri (régime restreint compris). Un axe ne reçoit jamais un verdict d'avant. Raison : la règle « aucun axe ne reçoit un verdict d'avant » (`relecture/SKILL.md` l. 184) garde l'indépendance ; la session relit déjà chaque constat dans le code au tri, sans sous-agent de plus.
 - **A-19 — Les axes ne changent pas.** Le mode delta joue les mêmes axes que le diff entier, choisis par `axes` sur toute la PR ; chacun reçoit `delta/diff.patch` pour `{{DIFF}}`. Les prompts ne changent pas : un axe juge le diff qu'on lui donne. Un delta vide ne lance aucun axe. Raison : changement minimal, sans calcul de plus dans `axes` ; un axe sur un delta qui ne le concerne pas rend vite « aucun écart ».
 - **A-20 — Les contrôles de la session ne changent pas.** `C1` régénère les index sur le sommet entier ; `C3` lit l'accord sur toute la PR ; `C4` lance `/security-review` sur le diff de toute la PR, comme aujourd'hui. Raison : la sécurité reste bloquante dans tous les cas (décision 1) ; `relecture.securityReview: livraison` reste le levier de coût de `C4`.
 - **A-21 — La borne joue comme avant.** `depuis` reste joué sur les constats bloquants des axes ; un constat sur une ligne de contexte inchangée devient un relevé tardif. Un bloquant repris du verdict précédent n'a pas besoin de `depuis`. La phrase « Les axes relisent toujours tout le diff » (`relecture/SKILL.md` l. 155) et « le diff entier » (l. 170) sont récrites. Raison : le delta réduit ce que lisent les axes, la borne reste la règle du tri.
 - **A-22 — Le verdict.** L'en-tête ne change pas. Le corps gagne deux lignes, après « PR #<n> vers … » :
-  - `Diff relu : entier` | `Diff relu : delta depuis le sommet <sha> du tour <j>` | `Diff relu : delta vide depuis le sommet <sha> du tour <j>` | `Diff relu : entier, repli : <cause>` ;
+  - `Diff relu : entier` | `Diff relu : entier — règle haute` | `Diff relu : delta depuis le sommet <sha> du tour <j>` | `Diff relu : delta vide depuis le sommet <sha> du tour <j>` | `Diff relu : entier, repli : <cause>` ;
   - `Bloquants du tour précédent : <n>, levés <l>, repris <m>` suivie d'une puce par bloquant levé, `` - `<fichier>:<ligne>` : <critère>, levé ``, ou `Bloquants du tour précédent : sans objet` sans tour précédent.
 
   En mode delta, la première ligne du corps compte les fichiers et les lignes du delta ; « Hors du diff relu » ajoute `<n> fichiers inchangés depuis le sommet précédent, relus aux tours d'avant`. Raison : l'auteur et l'architecte voient ce qui a été relu ; `verdict.mjs` ne lit pas le corps (fait 1).
@@ -139,17 +143,30 @@ Relevé du 2026-12-05 sur `main` (9.12.3). Les chemins sont relatifs à `skills/
   - Ticket 2 : reposer `scripts/chaine/decision-relecteur.mjs` et son banc (étape 0 de `fusionner`), par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:`. Le Relecteur et le capitaine lisent ce fichier sur `develop` : le plafond d'office vaut dès sa fusion, pour chaque PR qui atteint son premier plafond ensuite. Facultatif : reposer les lignes de `docs/agents/chaine-de-production.md` que le ticket change.
   - Ticket 3 : rien à reposer. `delta` joue `git` seul, et `diff-revue.sh` n'y sert pas.
 
-## Questions ouvertes
+## Décisions de l'architecte (2026-12-05)
 
-Les décisions de conception ci-dessus sont écrites par défaut. Avant le lancement des tickets, l'architecte tranche au moins celles-ci, qui changent ce que le produit paie ou ce qu'il reçoit :
+L'architecte a tranché le 2026-12-05 les décisions de conception que la spec proposait par défaut. Il n'en reste aucune ouverte.
 
-- **Q-1 (A-1)** : la justification dans la dernière cellule, plutôt qu'une septième colonne, qui demanderait de reposer `verdict.mjs`.
-- **Q-2 (A-3)** : la règle P-2 tenue par « dans le doute, la gravité reste si la justification s'écrit ».
-- **Q-3 (A-13)** : le plafond d'office sur toute PR, code compris, plutôt que sur les seules PR de documentation.
-- **Q-4 (A-11)** : aucun geste pour rouvrir le régime plein ; le produit n'est pas prévenu à chaque plafond d'office.
-- **Q-5 (A-19)** : en mode delta, les mêmes axes que pour le diff entier, plutôt que les seuls axes que le delta appelle.
-- **Q-6 (A-20)** : `C4` sur toute la PR à chaque tour.
-- **Q-7 (A-17)** : pas de repli pour une PR à deux sessions (règle haute) : le delta s'y applique aussi. C'est là que se fait l'essentiel du gain mesuré (deux sessions Opus par tour).
+Gardées telles que proposées :
+
+- **A-1 (ex-Q-1)** : la justification dans la dernière cellule, pas une septième colonne. Raison : `verdict.mjs` reste tel qu'il est posé dans chaque projet ; rien à reposer, et un verdict d'avant se lit encore.
+- **A-3 (ex-Q-2)** : la règle P-2 tient, la gravité reste quand la justification s'écrit. Raison : un doute sur la gravité ne doit pas laisser passer un écart dont la session sait dire ce qu'il ferait coder de faux ; c'est ce qu'un vert prouve.
+- **A-4** : sécurité, règle haute et `U4` bloquent sans justification de l'axe ; la session l'écrit. Raison : décision 1 du produit, « dans tous les cas ».
+- **A-8** : au premier plafond, un seul commentaire vaut plafond, décision et décision finale. Raison : il réemploie toute la machinerie de la décision finale, sans état à moitié écrit.
+- **A-11 (ex-Q-4)** : aucun geste pour rouvrir le régime plein ; le second plafond reste à l'architecte ; le produit n'est pas prévenu à chaque plafond d'office, l'architecte le compte dans son relevé. Raison : le produit a rendu automatique ce qui coûtait des tours ; un geste de réouverture rendrait ces tours.
+- **A-12** : `PREFIXE_RESTREINT`, la lecture du commentaire neuf par `decision-relecteur.mjs` et par la session. Raison : le préfixe `Plafond — ` est déjà réservé ; seul le script qui écrit le commentaire doit savoir le lire.
+- **A-13 (ex-Q-3)** : le plafond d'office sur toute PR, code compris. Raison : P-14 ne distingue pas, et la sécurité et les règles hautes bloquent encore sur le code.
+- **A-14** : aucune clé de contrat. Raison : le produit a décidé pour tous les projets ; reposer `decision-relecteur.mjs` est l'adoption.
+- **A-17**, cas 1 à 12 : les replis vers le diff entier. Raison : tout ce qui ne se compare pas au sommet du tour précédent se relit en entier.
+- **A-18** : la session vérifie les bloquants d'avant, jamais un axe. Raison : aucun axe ne reçoit un verdict d'avant ; l'indépendance des axes tient.
+- **A-19 (ex-Q-5)** : en mode delta, les mêmes axes qu'au diff entier. Raison : changement minimal ; un axe sur un delta qui ne le concerne pas coûte peu.
+- **A-20 (ex-Q-6)** : `C4` sur toute la PR à chaque tour. Raison : la sécurité reste bloquante dans tous les cas ; `relecture.securityReview: livraison` reste le levier de coût.
+- **A-23** : une mineure par ticket, lue sur `main` juste avant de monter. Raison : trois PR en série, chacune lisible seule dans les notes de version.
+- **A-24** : trois tickets en série, justification, plafond d'office, delta. Raison : ils écrivent les mêmes fichiers, et les deux suivants supposent la justification.
+
+Changée :
+
+- **Q-7 → A-17, cas 13** : une PR relue par deux sessions (règle haute, deux verdicts exigés) ne passe jamais en mode delta ; elle se relit en entier à chaque tour, et le verdict écrit `Diff relu : entier — règle haute` (A-22). La session le voit, à l'étape 1, par la ligne « Seconde relecture » de son prompt ou par la distribution de son tour qui nomme deux sessions ; le geste ne le voit pas. Raison : le programme réduit le coût « sans baisser ce qu'un vert prouve » ; une règle haute sur une ligne inchangée doit rester relue à chaque tour. Le gain du delta se fait sur les PR à une session.
 
 ## Hors périmètre
 
@@ -158,6 +175,7 @@ Les décisions de conception ci-dessus sont écrites par défaut. Avant le lance
 - Le modèle des axes et des sessions ; les valeurs du gabarit (lot C).
 - Changer `verdict.mjs`, `double-relecture.mjs`, `revue-exigee.mjs` ou le capitaine.
 - Reprendre les verdicts déjà écrits.
+- Le mode delta d'une PR de pure documentation qui touche une règle haute et n'a qu'une session (`relecture.documentationSimple` à `true`, hors descente d'une règle haute) : le cas 13 suit le nombre de sessions, cette PR passe en mode delta comme toute PR à une session. L'étendre est une décision à part.
 
 ## Tickets
 
