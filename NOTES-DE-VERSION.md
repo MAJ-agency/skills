@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.7.2 — 2026-12-04
+## 9.8.1 — 2026-12-05
 
 ### Ce qui change
 
@@ -15,6 +15,21 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.8.0 — 2026-12-05
+
+Mineure : la rubrique « Pour la passe qualité » du verdict devient « Pour la passe de forme », à une forme que la machine contrôle, et un script compte, liste et applique les corrections de forme en attente sur une base (ticket 1 de la spec `passe-de-forme`).
+
+### Ce qui change
+
+- **La rubrique renommée, et sa forme.** Le verdict d'une session de relecture range ses constats de pure rédaction sous « Pour la passe de forme » (`relecture/references/verdict.md`). Chaque puce dit le texte remplacé et le texte neuf, mot pour mot, à l'une de deux formes : `` - `<fichier>:<ligne>` : <critère>, <constat> — remplacer `<ancien>` par `<nouveau>` `` ou `` - `<fichier>:<ligne>` : <critère>, <constat> — ajouter après `<ancre>` la ligne `<nouvelle>` ``. `verdict.mjs` la lit (`lireCorrections`), et la commande de contrôle de la session (`gestes.sh controle`) refuse une puce hors de ces formes, ou un nombre annoncé qui n'est pas celui des puces. Une rubrique « Pour la passe qualité » écrite avant n'est pas lue.
+- **`scripts/chaine/corrections-de-forme.mjs`**, posé par l'étape 0 de `fusionner` : `compter <base> [--seuil <s>]` dit si la passe de forme est due ; `lister <base>` rend chaque correction en attente avec son état (`applicable`, `hors-documentation`, `relecture-lourde`, `texte-introuvable`, `fichier-absent`) ; `appliquer <base> <id>… --corps <fichier>` écrit les corrections nommées dans l'arbre et le brouillon du corps de la PR hors du dépôt ; `retirer <id>… --pr <p>` défait celles qu'une relecture de la passe conteste. Il ne lit que les PR fusionnées dans la base après `relecture.depuis`, hors des branches `forme/`, et une PR source marquée `Forme — passe #<p>` ou `Forme — passe sans PR` ne compte plus. Sans contrat ou sans clé `relecture`, il dit 0 sans rien lire sur GitHub. Le skill `passe-de-forme` qui le joue arrive au ticket suivant.
+- **La clé `relecture.passeDeForme`** du contrat (gabarit : 10) : le seuil de corrections en attente à partir duquel la passe est due. Lue par `corrections-de-forme.mjs` seul ; une valeur autre qu'un entier ≥ 1 rend le compte illisible (sortie 21) sans toucher à la relecture.
+- **`CONTEXT.md`** : l'entrée « Passe de forme » remplace l'ancienne ; l'ADR « relecture indépendante », point 10, donne la puce.
+
+### Ce qu'un projet fait pour en profiter
+
+Reposer l'étape 0 de `fusionner` : `verdict.mjs` et `corrections-de-forme.mjs` dans `scripts/chaine/`, avec son banc ; la session de relecture lit le `verdict.mjs` de son dossier, et la commande de contrôle juge la rubrique dès qu'il exporte `lireCorrections`. Facultatif : ajouter `"passeDeForme": 10` (ou un autre seuil) à la clé `relecture` de `.claude/chaine.json` ; sans lui, le seuil est 10.
 
 ## 9.7.1 — 2026-12-04
 
