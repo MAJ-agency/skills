@@ -989,6 +989,8 @@ test('lireSujet : les valeurs des lignes Sujet: de l’en-tête, sous la forme s
   assert.deepEqual(lireSujet(ticket('Sujet: sujet/a\nSujet: sujet/b')), ['sujet/a', 'sujet/b']);
   assert.deepEqual(lireSujet('# X\n\nStatus: x\n\n## Comments\n\nSujet: sujet/demo\n'), [], 'hors de l’en-tête, la ligne ne compte pas');
   assert.deepEqual(lireSujet('# X\n\nStatus: x\n'), []);
+  assert.deepEqual(lireSujet('# X\n\nStatus: x\nSujet: sujet/demo'), ['sujet/demo'], 'dernière ligne sans fin de ligne');
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/Demo')), [], 'majuscule : ne correspond pas');
 });
 
 test('dependancesDuTicket : le sujet déclaré fait seul foi, sinon l’intersection de toutes les copies', () => {
