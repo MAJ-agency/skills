@@ -48,8 +48,8 @@ Le besoin : **deux bancs qui prouvent chacune de leurs entrées piégées, une �
 ## Décisions
 
 1. **Le banc de `appliquerA` et `retirerDe` asserte chaque couple.** Dans `corrections-de-forme.test.mjs`, test des l. 348-367, la double boucle des l. 351-357 est remplacée par une table de dix lignes `[texte, correction, attendu]` jouée sans `continue` :
-   - `attendu` vaut `null` pour les cinq couples à ancre absente : `assert.equal(appliquerA(texte, c), null, …)`, avec un message qui nomme le texte, la forme et « ancre absente ».
-   - Pour les cinq autres, `attendu` vaut le texte appliqué : `assert.equal(appliquerA(texte, c), attendu, …)`, puis `assert.equal(retirerDe(attendu, c), texte, …)` (l'aller-retour).
+   - `attendu` vaut `null` pour les cinq couples à ancre absente : `assert.equal(appliquerA(texte, c), null, …)`, message `` `${JSON.stringify(texte)}, ${c.forme} : ancre absente` ``.
+   - Pour les cinq autres, `attendu` vaut le texte appliqué : `assert.equal(appliquerA(texte, c), attendu, `${JSON.stringify(texte)}, ${c.forme} : appliqué`)`, puis `assert.equal(retirerDe(attendu, c), texte, `${JSON.stringify(texte)}, ${c.forme} : l'aller et le retour rendent le texte d'avant`)`.
    - Les valeurs attendues sont celles du tableau du relevé. Pour `'titre\r\n## Termes'` × `ajout`, la valeur est `'titre\r\n## Termes\n- **Avoir**'` : un LF ajouté après une dernière ligne sans fin de ligne, même dans un texte en CRLF. Le banc fige le comportement d'aujourd'hui ; ce ticket ne le change pas (voir `## Comments`).
    - Les assertions des l. 358-366 restent telles quelles. Aucune n'est retirée ni assouplie.
 2. **Le banc de `Prouve:` gagne trois cas**, dans le test des l. 357-373 de `double-relecture.test.mjs`, avec le `regles` de ce test. Les deux premiers ne passent pas par `avec`, qui enveloppe sa ligne dans `ticket()` : ils jouent `juger([CODE], { ...regles, [TICKET]: <texte> }, undefined, 'SPEC_ALL_FAC-1.03')`.
@@ -57,7 +57,7 @@ Le besoin : **deux bancs qui prouvent chacune de leurs entrées piégées, une �
    - **Dernière ligne sans fin de ligne** : un ticket sans section `## `, écrit à la main, `'# Total d\'une facture\n\nStatus: ready-for-agent\nType: task\nBlocked by: —\nProuve: RULE_ALL_FAC-16'` (sans `\n` final), rend `EXIGEE` et la même cause.
    - **Variante voisine**, par `avec` : `Prouves: RULE_ALL_FAC-16\n` rend `NON_EXIGEE`, avec le message `` `${ligne} : le gate ne la lit pas non plus` `` comme à la l. 488. Même chose pour `Prouvé: RULE_ALL_FAC-16\n`.
    - Si l'un de ces cas est rouge sur `main`, la session ne touche pas `double-relecture.mjs` : elle s'arrête et l'écrit à son lanceur. Au relevé, les trois rendent ce qui est écrit ici.
-3. **L'étape 5 du gabarit dit aussi GitHub Actions.** Dans `chaine-de-production.md` l. 133, juste après « un sommet sorti du brouillon sans push garderait ce rouge. », ajouter la phrase : « Sous GitHub Actions, une PR en brouillon est vérifiée, et sa sortie du brouillon (`ready_for_review`) relance un run sur le même sommet : la règle est sans effet, et la même méthode vaut pour les deux CI (même ADR, point 5). » Le reste de l'étape ne change pas, la référence à l'ADR « CI sur CircleCI ou GitHub Actions » comprise : cette ADR est posée sous les deux CI (`SKILL.md`, étape 8).
+3. **L'étape 5 du gabarit dit aussi GitHub Actions.** Dans `chaine-de-production.md` l. 133, juste après « un sommet sorti du brouillon sans push garderait ce rouge. », ajouter la phrase : « Sous GitHub Actions, une PR en brouillon est vérifiée, et sa sortie du brouillon (`ready_for_review`) relance un run sur le même sommet : la règle est sans effet, et la même méthode vaut pour les deux CI (même ADR, point 5). » Le reste de l'étape ne change pas, la référence à l'ADR « CI sur CircleCI ou GitHub Actions » comprise : cette ADR est posée sous les deux CI (`socle-chaine-de-production/SKILL.md`, étape 2, point 8).
 4. **Le renvoi « point 5 » de la l. 99 ne change pas** : il est juste contre le gabarit du skill `tickets`. La note de version dit au projet de reposer les deux ensemble (décision 6).
 5. **L'ADR gabarit « chaîne de production » dit le regroupement.** Dans `ADR_ALL_ARC-N-chaine-de-production.md` :
    - Titre, l. 1 : remplacer « un ticket prêt par fille » par « des tickets prêts avant chaque fille ». Le reste du titre ne change pas.
@@ -88,7 +88,9 @@ Le besoin : **deux bancs qui prouvent chacune de leurs entrées piégées, une �
 ## Vérification
 
 1. `grep -n "continue" skills/chaine/fusionner/scripts/corrections-de-forme.test.mjs` ne rend aucune ligne dans le test « appliquerA et retirerDe sur les entrées piégées… ».
-2. Le banc est rouge s'il le faut : dans une copie jetable, faire rendre `null` à `appliquerA` pour tout `remplacer`. `node --test skills/chaine/fusionner/scripts/corrections-de-forme.test.mjs` est alors rouge sur ce test, et le message nomme le texte `les règle` et la forme `remplacer`. Remettre le fichier, sans rien commiter.
+2. Les bancs sont rouges s'il le faut, par deux mutations jouées en place puis défaites, sans rien commiter :
+   - dans `corrections-de-forme.mjs`, faire rendre `null` à `appliquerA` pour tout `remplacer` : `node --test skills/chaine/fusionner/scripts/corrections-de-forme.test.mjs` est rouge sur ce test, et le message nomme le texte `les règle` et la forme `remplacer` (d'autres tests du fichier, qui jouent le script, rougissent aussi : c'est attendu) ; puis `git checkout -- skills/chaine/fusionner/scripts/corrections-de-forme.mjs` ;
+   - dans `double-relecture.mjs`, `valeursDEnTete` (vers la l. 783), remplacer la découpe `/\r?\n/` par `'\n'` : le cas CRLF de la décision 2 rougit (et celui de la l. 483) ; puis `git checkout -- skills/chaine/fusionner/scripts/double-relecture.mjs`.
 3. `node --test skills/chaine/fusionner/scripts/corrections-de-forme.test.mjs skills/chaine/fusionner/scripts/double-relecture.test.mjs` est vert.
 4. `git grep -n "un ticket prêt par fille" -- skills` ne rend rien ; `git grep -n "Amendements des tickets groupés" -- skills` rend la ligne de l'ADR gabarit.
 5. `git grep -n "Sous GitHub Actions, une PR en brouillon est vérifiée" -- skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md` rend la l. 133.
@@ -96,5 +98,8 @@ Le besoin : **deux bancs qui prouvent chacune de leurs entrées piégées, une �
 7. La PR est verte, et « Attribution » passe.
 
 ## Comments
+
+- 2026-12-05 — Relu par un agent neuf (`maj-skills:axe-de-relecture`) : un bloquant corrigé (les messages des assertions de la décision 1, que la vérification 2 exige), la vérification 2 jouée en place et étendue à une mutation de `double-relecture.mjs`, renvoi `SKILL.md` précisé. Hors périmètre, relevé par la relecture : l'étape 7 de la méthode (« une session fille ne prend pas de second ticket ») n'est pas fausse, les tickets groupés étant confiés d'emblée ; laissée telle quelle.
+- 2026-12-05 — Décision de l'architecte : le LF ajouté après une dernière ligne sans fin de ligne d'un texte en CRLF reste tel quel, figé au banc. L'aller-retour est exact, Prettier normalise les fins de ligne des fichiers du projet, et changer `appliquerA` sortirait du périmètre de ce ticket.
 
 - 2026-12-05 — Écrit sur les constats d'une relecture de repose dans un projet (plugin 9.10.1), vérifiés sur `origin/main` à `3cdde5a`. Hors constat, relevé en jouant le banc : `appliquerA('titre\r\n## Termes', ajout)` ajoute la ligne neuve après un LF, pas un CRLF. Le fichier est en CRLF, et l'ancre est sur sa dernière ligne, sans fin de ligne. L'aller-retour reste exact. Le banc le fige (décision 1) ; changer ce comportement est une décision de l'architecte, pas de ce ticket.
