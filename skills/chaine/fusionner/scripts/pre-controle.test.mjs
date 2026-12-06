@@ -247,6 +247,7 @@ test("PR de mise à jour dans le bon sens : verte ; une fusion qui écrit hors d
   const h = pre(hors, "81");
   assert.equal(h.status, 4, h.stdout + h.stderr);
   assert.match(dernier(h), /#81, PR de mise à jour : elle écrit hors des fichiers en conflit \(docs\/h\.md \)/);
+  assert.match(dernier(h), /corriger d.abord ce fichier côté sujet par une sous-PR ordinaire vers sujet\/lot, puis, une fois entrée, refaire la réception par une fusion pure/);
 
   const retouche = miseAJour({ retouche: { "apps/a.ts": "export const a = 2;\n" } });
   const t = pre(retouche, "81");
