@@ -735,7 +735,7 @@ est_mise_a_jour() {
 # develop, jamais l'inverse ; une branche neuve, la PR fautive fermée (le hook refuse tout push forcé).
 recette_reception() {
   local base=$1
-  printf '%s' "Refaire la réception depuis le sujet à jour, en une seule fusion de develop DANS le sujet (jamais le sujet dans develop) : git fetch origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/$base:refs/remotes/origin/$base' ; git switch -c maj/${base#sujet/}-2 origin/$base ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop' (conflits résolus dans cette fusion) ; retouches en commits après elle ; nouvelle PR vers $base, puis fermer celle-ci (skill sujet, « Recevoir develop dans un sujet »)"
+  printf '%s' "Refaire la réception depuis le sujet à jour (develop fusionné DANS le sujet, jamais le sujet dans develop), en une seule fusion : git fetch origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/$base:refs/remotes/origin/$base' ; git switch -c maj/${base#sujet/}-2 origin/$base ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop' (conflits résolus dans cette fusion) ; retouches en commits après elle ; nouvelle PR vers $base, puis fermer celle-ci (skill sujet, « Recevoir develop dans un sujet »)"
 }
 
 verifier_mise_a_jour() {
