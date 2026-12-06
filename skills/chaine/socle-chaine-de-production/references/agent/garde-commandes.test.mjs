@@ -4,7 +4,7 @@
 // désigne le clone de travail.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -273,4 +273,59 @@ test('ticket 17 : le hook refuse git -C . commit --no-verify et dit hooks git', 
     assert.doesNotMatch(r.stdout, /permissionDecision/, command);
   }
   passe(g.brut('garde-commandes', { tool_name: 'Bash', tool_input: { command: 'git commit -m "fix -n option"' } }));
+});
+
+// relecture-bornee, ticket 4 : en régime 8, le hook lit les étiquettes des PR ouvertes de `origin` par un faux `gh`.
+/** Le dépôt jouet en régime 8 (sauf `regime8: false`), l'URL de `origin` récrite, et un faux `gh` qui rend `lignes` (`null` : il sort en 1 ; `absent` : pas de `gh`). */
+function depotARelire({ lignes = [], regime8 = true, absent = false } = {}) {
+  const d = depot('Dépendances: aucune', { branche: 'feat/spec-all-demo-1-01-travail' });
+  mkdirSync(join(d.racine, 'outils/.claude'), { recursive: true });
+  writeFileSync(join(d.racine, 'outils/.claude/chaine.json'), JSON.stringify(regime8 ? { relecture: {} } : {}));
+  d.git('remote', 'set-head', 'origin', 'develop');
+  d.git('remote', 'set-url', 'origin', 'https://github.com/o/r');
+  const journal = join(d.racine, 'gh.log');
+  if (!absent) {
+    const corps = lignes === null ? 'exit 1' : lignes.map((l) => `printf '%s\\n' '${JSON.stringify(l)}'`).join('\n');
+    writeFileSync(join(d.bin, 'gh'), `#!/bin/sh\necho "$*" >> '${journal}'\n${corps}\n`);
+    chmodSync(join(d.bin, 'gh'), 0o755);
+  }
+  return { ...d, journal };
+}
+const PR_A_RELIRE = { numero: 12, tete: 'feat/spec-all-demo-1-01-travail', depotTete: 7, depotBase: 7, etiquettes: ['à-relire'] };
+
+test('relecture-bornee 4 : en régime 8, le hook refuse un git push vers la tête d’une PR qui porte à-relire, lue en un appel gh api', () => {
+  const d = depotARelire({ lignes: [PR_A_RELIRE] });
+  const r = lancer(d, 'git push');
+  refuse(r);
+  assert.match(r.stderr, /PR #12, qui porte `à-relire`/);
+  assert.equal(readFileSync(d.journal, 'utf8'), `api --paginate repos/o/r/pulls?state=open&per_page=100 --jq ${'.[] | {numero: .number, tete: .head.ref, depotTete: .head.repo.id, depotBase: .base.repo.id, etiquettes: [.labels[].name]} | @json'}\n`);
+  // Le dépôt s'écrit `O/R` chez GitHub, l'URL de `origin` en minuscules : la garde ne compare que `depotTete` à `depotBase`.
+  refuse(lancer(d, 'git push origin HEAD'));
+});
+
+test('relecture-bornee 4 : une PR d’une fork, sans dépôt de tête, ou sans à-relire ne bloque pas le push', () => {
+  for (const pr of [
+    { ...PR_A_RELIRE, depotTete: 8 },
+    { ...PR_A_RELIRE, depotTete: null },
+    { ...PR_A_RELIRE, etiquettes: ['à-reprendre'] },
+  ])
+    passe(lancer(depotARelire({ lignes: [pr] }), 'git push'), JSON.stringify(pr));
+});
+
+test('relecture-bornee 4 : une lecture des étiquettes en échec laisse passer le push, avec l’avertissement sur la sortie d’erreur et dans additionalContext', async () => {
+  const { AVERTISSEMENT_A_RELIRE_ILLISIBLE } = await import(new URL('regles.mjs', import.meta.url).href);
+  for (const options of [{ lignes: null }, { absent: true }]) {
+    const r = lancer(depotARelire(options), 'git push');
+    assert.equal(r.status, 0, JSON.stringify(options));
+    assert.equal(r.stderr, `${AVERTISSEMENT_A_RELIRE_ILLISIBLE}\n`);
+    // Sans `permissionDecision` (A-8 corrigée) : l'avertissement n'accorde aucune permission.
+    assert.deepEqual(JSON.parse(r.stdout), { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: AVERTISSEMENT_A_RELIRE_ILLISIBLE } });
+    assert.doesNotMatch(r.stdout, /permissionDecision/);
+  }
+});
+
+test('relecture-bornee 4 : sans clé relecture, le hook n’appelle jamais gh', () => {
+  const d = depotARelire({ lignes: [PR_A_RELIRE], regime8: false });
+  passe(lancer(d, 'git push'));
+  assert.equal(existsSync(d.journal), false);
 });
