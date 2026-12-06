@@ -1,6 +1,6 @@
 # Une session par tour ; la seconde au même sommet, quand la première valide
 
-Status: prêt pour agent
+Status: Fait — PR #268
 Type: task
 Modèle: opus — la décision du Relecteur change en quatre règles à la fois (`tours`, règles 3, 4 et 5), la forme des distributions gagne une mention que lisent le Relecteur et le capitaine, le remplacement se compte par avis, et une vingtaine de textes changent mot pour mot ; un faux pas valide une PR double sur un seul avis, ou la met en panne.
 Blocked by: 1
@@ -164,3 +164,8 @@ Les renvois de ligne sont revérifiés sur `main` 9.17.0. Un seul a bougé depui
 
 - 2026-12-06 — Ticket ouvert au découpage de la spec `second-avis`. Renvois de ligne revérifiés sur `main` 9.17.0 : `fusionner/references/CONTENU.md` l. 69 et l. 83 de la spec sont l. 73 et l. 87 (PR #261) ; les autres n'ont pas bougé. Le ticket passe « prêt pour agent ».
 - 2026-12-06 — Relu par un agent neuf (`maj-skills:axe-de-relecture`) : un bloquant, levé par l'architecte. Les phrases que A-18 et A-19 imposent mot pour mot et qu'aucun banc ne lisait ont maintenant un banc de texte neuf, `scripts/second-avis.test.mjs`. Deux précisions : à la règle 3, la condition « aucun avis double dans le tour » se teste avant « pas autant d'avis doubles validés qu'exigé » ; `chaine-de-production.md` l. 133 peut avoir été réécrite par le ticket 1 de `controle-des-renvois` : chercher la phrase par son texte, et garder les deux ajouts.
+- 2026-12-06 — Réalisé (PR #268, version 9.21.0). Les phrases du ticket ont été retrouvées par leur texte sur `main` 9.20.0 ; aucune décision ne change. Choix faits sans décision écrite, pris prudemment :
+  - le champ `double: true` n'est pas porté par le geste `panne`, qui n'écrit pas de distribution (l'étape 4 nomme `distribuer`, `completer`, `remplacer` et `reecrire`) ;
+  - un `validé` ou un `incomplet` d'un avis qui n'est pas double, quand cet avis a déjà eu son remplacement, donne `Relecture en panne` (« une fois par avis, sinon `Relecture en panne` », A-14) ;
+  - une session ajoutée par une distribution qui n'est ni la première du tour, ni `(complète)`, ni `(remplace <id>)` prend le premier avis ; la chaîne n'écrit pas de telle distribution ;
+  - le tour expose `avant`, `avis` et `doubles` (le type `Tour` de `decision-relecteur.mjs`) ; le glossaire gagne l'entrée « Avis », demandée par la revue de ticket (critère D1).
