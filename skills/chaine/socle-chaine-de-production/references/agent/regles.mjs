@@ -281,6 +281,20 @@ const RAISON_PUSH_FORCE =
 const RAISON_PUSH_ILLISIBLE =
   "git push dont la destination ne se lit pas (variable, substitution, motif, --all, --mirror) : elle pourrait viser un sujet. Écris le refspec en clair ; pour la carte : `bash scripts/chaine/sujet.sh carte <nom>`.";
 
+// ── Un push vers une PR qui porte `à-relire`, en régime 8 (relecture-bornee, ticket 4) ───────────────────────────
+// Un push pendant un tour de relecture rend son verdict caduc : il porte sur l'ancien sommet, le tour est perdu. La garde
+// lit les étiquettes des PR ouvertes de `origin` en un appel `gh api` (`branchesARelire`, garde-commandes.mjs). Une
+// lecture en échec laisse passer le push avec un avertissement (A-7) : cette garde protège le coût d'un tour, pas ce
+// qu'un vert prouve. Écart assumé à l'échec fermé des gardes de correction.
+/** L'étiquette d'une PR dont un tour de relecture est demandé ou en cours (`labels.sh`, `decision-relecteur.mjs`). */
+export const ETIQUETTE_A_RELIRE = 'à-relire';
+/** La raison du refus d'un push vers `branche`, la tête de la PR `numero`, qui porte `à-relire`. */
+export const RAISON_PUSH_A_RELIRE = (branche, numero) =>
+  `git push vers \`${branche}\`, la tête de la PR #${numero}, qui porte \`à-relire\` : un tour de relecture est demandé ou en cours sur son sommet, et un push le rend caduc (le verdict porterait sur l'ancien sommet, le tour serait perdu). (1) Attendre le verdict en gardant ses commits en local ; refusé (\`à-reprendre\`), corriger, pousser le tout en une fois, puis redemander la relecture (\`chaine-de-production.md\` § 5, étape 6). (2) Validé (\`à-fusionner\`), ne pas pousser : un push fait tomber la validation et demande un tour de plus. (3) Un push qui ne peut pas attendre : retirer d'abord \`à-relire\` (\`issue_write\`, la liste entière des étiquettes), pousser, puis redemander la relecture au nouveau sommet (étape 5).`;
+/** L'avertissement d'un push laissé passer sans que les étiquettes des PR se lisent. */
+export const AVERTISSEMENT_A_RELIRE_ILLISIBLE =
+  "avertissement : git push en régime 8 laissé passer sans que la garde lise les étiquettes des PR de `origin` (`gh` absent ou refusé, délai de 10 s, réponse illisible, URL de `origin` sans `<owner>/<repo>`, branche courante illisible). Si la PR porte `à-relire`, ce push rend le tour en cours caduc : il faudra redemander la relecture au nouveau sommet (`chaine-de-production.md` § 5, étape 5).";
+
 // ——— Le lecteur de commandes ———————————————————————————————————————————————————————————————————————————
 
 /** Mot qui remplace une expansion dans la commande englobante : il porte `$`, donc se lit illisible. */
@@ -2135,6 +2149,19 @@ export function pushSansRefspec(commande) {
   return pushs(commande).some(({ refspecs }) => refspecs.length === 0);
 }
 
+/**
+ * Les branches distantes qu'écrivent les `git push` de la commande : la destination de chaque refspec, suppression
+ * comprise (`:feat/x`, `--delete feat/x`), ou la branche courante sans refspec ; chaque nom passé par `nomDeBranche`.
+ * Une destination vide (branche courante illisible) ou que `nomDeBranche` ne lit pas donne `null`. Le remote nommé
+ * n'est pas lu : la garde interroge toujours `origin`.
+ */
+export function branchesPoussees(commande, brancheCourante = () => null) {
+  const nom = (cible) => (cible ? nomDeBranche(cible) : null) || null;
+  return pushs(commande).flatMap(({ refspecs }) =>
+    refspecs.length === 0 ? [nom(brancheCourante())] : refspecs.map((refspec) => nom(destination(refspec, brancheCourante))),
+  );
+}
+
 // ——— Les appels de git : hooks sautés, arguments illisibles, refs de suivi (ticket 17) ————————————————————
 
 export const RAISON_HOOKS_GIT =
@@ -2756,9 +2783,14 @@ export const ecritUneRefDeSuivi = (commande) => lireGit(lireCommande(commande), 
 export const amendeUnCommit = (commande) => lireGit(lireCommande(commande), commande).amend;
 
 /**
- * Décision sur une commande shell : `{ decision: 'refuser', raison }`, ou `null`. Le hook ne demande
- * jamais rien à un humain : ce qu'il ne laisse pas passer, il le refuse et dit quoi faire.
- * @param {{ dependancesPrevues?: () => string[] | null, brancheCourante?: () => string | null }} [contexte]
+ * Décision sur une commande shell : `{ decision: 'refuser', raison }`, `{ decision: 'avertir', raison }` (la
+ * commande passe, la raison est un avertissement), ou `null`. Le hook ne demande jamais rien à un humain : ce
+ * qu'il ne laisse pas passer, il le refuse et dit quoi faire.
+ * @param {{ dependancesPrevues?: () => string[] | null, brancheCourante?: () => string | null, brancheParDefaut?: () => string | null, branchesARelire?: () => { numero: number, tete: string }[] | null, regime8?: boolean }} [contexte]
+ *   En régime 8 (`regime8`, par défaut la clé `relecture` de `.claude/chaine.json`), un `git push` vers la tête
+ *   d'une PR que rend `branchesARelire` (les PR ouvertes de `origin` qui portent `à-relire`, appelée une fois au
+ *   plus, et seulement pour un push que les autres refus laissent passer) est refusé ; `null` (lecture en échec),
+ *   ou une branche poussée illisible, rend l'avertissement, sauf si un autre refus suit.
  *   Tout `git push` vers un `sujet/…` est refusé, quelle que soit la branche courante : un sujet ne
  *   s'écrit que par `sujet.sh`, sans quoi la session écrirait elle-même la ligne qui l'autorise. Un
  *   `git push` sans refspec, ou vers `HEAD`, depuis une branche `sujet/…` (`brancheCourante`, lue
@@ -2775,14 +2807,16 @@ export function decisionCommande(commande, contexte = {}) {
   if (commande.length > TAILLE_MAX_LECTURE_7_9) return { decision: 'refuser', raison: RAISON_TROP_LONGUE };
   // Le contexte (lectures du dépôt : `git ls-remote`, ticket) est lu une fois au plus, pour les deux lectures.
   const memoire = {};
-  for (const cle of ['dependancesPrevues', 'brancheCourante', 'brancheParDefaut'])
+  for (const cle of ['dependancesPrevues', 'brancheCourante', 'brancheParDefaut', 'branchesARelire'])
     if (typeof contexte[cle] === 'function') memoire[cle] = uneFois(contexte[cle]);
+  memoire.regime8 = contexte.regime8 ?? Object.hasOwn(CHAINE, 'relecture');
   const lu = lireCommande(commande);
   const decision = decisionDuLecteur(lu, commande, memoire);
-  if (decision || lu.illisible) return decision;
+  if (decision?.decision === 'refuser' || lu.illisible) return decision;
   // L'union (A-51 ter) : ce que la lecture de 7.9.x refuse sur la commande d'origine est refusé. Elle la lit
-  // entière, sans rien en retirer : tout refus de 7.9.x reste un refus de la garde, par construction.
-  return LECTURE_7_9.decisionCommande(commande, memoire);
+  // entière, sans rien en retirer : tout refus de 7.9.x reste un refus de la garde, par construction. Un
+  // avertissement du lecteur (`à-relire` illisible) ne l'arrête pas : un refus de 7.9.x passe avant lui.
+  return LECTURE_7_9.decisionCommande(commande, memoire) ?? decision;
 }
 
 /** `f` appelée une fois au plus : les appels suivants rendent la même valeur. */
@@ -2799,7 +2833,11 @@ function uneFois(f) {
 }
 
 /** La décision du lecteur par jetons seul (ticket 33), sur une lecture de `lireCommande`. */
-function decisionDuLecteur(lu, commande, { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null } = {}) {
+function decisionDuLecteur(
+  lu,
+  commande,
+  { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null, branchesARelire = () => null, regime8 = false } = {},
+) {
   // Ce que le lecteur ne sait pas lire est refusé avant tout autre refus : il ne devine pas.
   if (lu.illisible) return { decision: 'refuser', raison: RAISON_ILLISIBLE };
   // Chaque commande simple en lecture L3 : un mot cité seul (`"git"`, `$'git'`, `"--no-verify"`) se lit sans ses
@@ -2820,10 +2858,13 @@ function decisionDuLecteur(lu, commande, { dependancesPrevues = () => null, bran
   if (git.argument) return { decision: 'refuser', raison: RAISON_ARGUMENT_ILLISIBLE };
   if (git.ref) return { decision: 'refuser', raison: RAISON_REF_DE_SUIVI };
   if (git.rebase) return { decision: 'refuser', raison: RAISON_REBASE_PARTAGE };
+  // Un avertissement (`{ decision: 'avertir' }`) laisse passer la commande : il est gardé, et rendu si rien n'est refusé.
+  let avertissement = null;
   for (const texte of git.relectures) {
     const relue = lire(texte);
-    const decision = decisionDuLecteur(relue, texte, { dependancesPrevues, brancheCourante, brancheParDefaut });
-    if (decision) return decision;
+    const decision = decisionDuLecteur(relue, texte, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire, regime8 });
+    if (decision?.decision === 'refuser') return decision;
+    if (decision) avertissement = decision;
   }
   let branche;
   const courante = () => (branche === undefined ? (branche = brancheCourante()) : branche);
@@ -2834,12 +2875,24 @@ function decisionDuLecteur(lu, commande, { dependancesPrevues = () => null, bran
   if (pousseEnForce(commande)) return { decision: 'refuser', raison: RAISON_PUSH_FORCE };
   if (ecritParGh(commande)) return { decision: 'refuser', raison: RAISON_GH_ECRIT };
   if (pushIllisible(commande)) return { decision: 'refuser', raison: RAISON_PUSH_ILLISIBLE };
+  // En régime 8 seulement, et pour un push que tout ce qui précède laisse passer : GitHub n'est lu qu'ici.
+  const poussees = regime8 ? branchesPoussees(commande, courante) : [];
+  if (poussees.length > 0) {
+    const prs = branchesARelire();
+    if (Array.isArray(prs)) {
+      for (const b of poussees) {
+        const pr = b && prs.find(({ tete }) => nomDeBranche(tete) === b);
+        if (pr) return { decision: 'refuser', raison: RAISON_PUSH_A_RELIRE(b, pr.numero) };
+      }
+    }
+    if (!Array.isArray(prs) || poussees.includes(null)) avertissement = { decision: 'avertir', raison: AVERTISSEMENT_A_RELIRE_ILLISIBLE };
+  }
   const liste = [...lu.textes, ...lu.cites].flatMap(ajouts);
-  if (liste.length === 0) return null;
+  if (liste.length === 0) return avertissement;
   const sansRisque = liste.every(({ options }) => options.every((o) => OPTIONS_SANS_RISQUE.has(o)));
   const prevues = sansRisque ? dependancesPrevues() : null;
   const paquets = liste.flatMap((a) => a.paquets);
-  if (Array.isArray(prevues) && paquets.every((p) => prevues.includes(p))) return null;
+  if (Array.isArray(prevues) && paquets.every((p) => prevues.includes(p))) return avertissement;
   return { decision: 'refuser', raison: RAISON_DEPENDANCE };
 }
 
