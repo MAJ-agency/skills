@@ -558,3 +558,41 @@ test('un renvoi se compte par chemin, avec ou sans lignes, deux l. sur une ligne
   // Ligne 1 : 2 + 1 ; ligne 2 : 2 + 1 ; ligne 3 : 1 + 1 + 1 + 1 ; ligne 4 : 1 ; ligne 5 : 3 ; et le chemin du premier texte.
   assert.equal(r.compte, compte(2, 3 + 3 + 4 + 1 + 3 + 1, 6, 0));
 });
+
+test('un texte en fin de ligne CRLF, dont la dernière ligne n\'a pas de saut de ligne, se lit comme un autre : Status:, bloc de code et ## Comments exclus, la dernière ligne lue', () => {
+  const lignes = [
+    '# Objet du ticket',
+    '',
+    'Status: en cours — RULE_ALL_ABS-1',
+    'Blocked by: SPEC_ALL_ZZZ-2.01',
+    '',
+    '## Où',
+    '',
+    '- `src/a.mjs` l. 2 et `src/absent.mjs`',
+    '- `src/annonce.mjs`',
+    '',
+    '```text',
+    'RULE_ALL_ABS-2',
+    '```',
+    '',
+    '## Comments',
+    '',
+    '- RULE_ALL_ABS-3',
+    '',
+    '## Décisions',
+    '',
+    '- `src/a.mjs` l. 9',
+  ];
+  const texte = lignes.join('\r\n');
+  const r = jouer(
+    { 'src/a.mjs': 'un\r\ndeux\r\ntrois', 'docs/autre/issues/SPEC_ALL_ZZZ-2-autre.01.issue.md': '# ZZZ .01\r\n\r\n- `src/annonce.mjs` (à créer)' },
+    { [TICKET]: texte },
+  );
+  assert.equal(r.status, 1, r.stderr);
+  assert.deepEqual(r.faux, [
+    `${TICKET}:8 — src/absent.mjs — fichier absent du sommet`,
+    `${TICKET}:21 — src/a.mjs l. 9 — ligne 9 au-delà de la fin (3 lignes)`,
+  ]);
+  // Blocked by:, ligne 4, cite SPEC_ALL_ZZZ-2.01, trouvé ; puis deux renvois ligne 8, un ligne 9, un ligne 21.
+  assert.equal(r.compte, compte(1, 5, 2, 0));
+});
