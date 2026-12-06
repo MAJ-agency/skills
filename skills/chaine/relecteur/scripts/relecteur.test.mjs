@@ -675,24 +675,24 @@ test('`relecture.documentationSimple` : une PR de pure documentation qui touche 
     return m.json(m.lancer('passe')).map((g) => [g.geste, g.nombre, g.faits.exiges, g.faits.effort]);
   };
   const SIMPLE = { ...CONTRAT, relecture: { ...CONTRAT.relecture, documentationSimple: true } };
-  // Sans le réglage : une règle haute neuve demande deux sessions, au couple sensible.
+  // Sans le réglage : une règle haute neuve exige deux relectures, au couple sensible ; une session par distribution.
   const sans = monter();
   pr(sans, { fichiers: { [REGLE]: regle('high') } });
-  assert.deepEqual(faits(sans), [['distribuer', 2, 2, 'xhigh']]);
+  assert.deepEqual(faits(sans), [['distribuer', 1, 2, 'xhigh']]);
   // Avec : une session, au couple ordinaire.
   const avec = monter({ contrat: SIMPLE });
   pr(avec, { fichiers: { [REGLE]: regle('high') } });
   assert.deepEqual(faits(avec), [['distribuer', 1, 1, 'medium']]);
-  // La descente d'une règle haute de develop : deux sessions, au couple sensible.
+  // La descente d'une règle haute de develop : deux relectures, au couple sensible.
   const descente = monter({ contrat: SIMPLE });
   descente.branche('develop', 'origin/develop', { [REGLE]: regle('high') });
   descente.git('switch', '-q', '--detach', 'origin/develop');
   pr(descente, { fichiers: { [REGLE]: regle('medium') } });
-  assert.deepEqual(faits(descente), [['distribuer', 2, 2, 'xhigh']]);
+  assert.deepEqual(faits(descente), [['distribuer', 1, 2, 'xhigh']]);
   // Du code avec la règle : le calcul entier.
   const code = monter({ contrat: SIMPLE });
   pr(code, { fichiers: { [REGLE]: regle('high'), 'src/a.mjs': 'export const a = 1;\n' } });
-  assert.deepEqual(faits(code), [['distribuer', 2, 2, 'xhigh']]);
+  assert.deepEqual(faits(code), [['distribuer', 1, 2, 'xhigh']]);
 });
 
 test('X5 — un fichier `--sessions` mal formé sort en 2, sa cause dite', () => {
@@ -839,7 +839,7 @@ test('X17 — aucun hook ne joue : un post-checkout qui récrit un fichier suivi
   }
 });
 
-test('N1 à N4, N7 — les calculs en panne : chemins sensibles en échec, PR sensible ; « double relecture » ou « même contenu » illisible, tracés ; « exigée », deux sessions au couple sensible', () => {
+test('N1 à N4, N7 — les calculs en panne : chemins sensibles en échec, PR sensible ; « double relecture » ou « même contenu » illisible, tracés ; « exigée », une session au couple sensible', () => {
   const s = monter();
   s.talon('chemins-sensibles.mjs', 'process.exit(2);\n');
   pr(s);
@@ -864,10 +864,57 @@ test('N1 à N4, N7 — les calculs en panne : chemins sensibles en échec, PR se
   const x = monter();
   x.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
   pr(x);
-  assert.deepEqual(x.json(x.lancer('passe')).map((y) => [y.geste, y.nombre, y.faits.exiges, y.faits.effort]), [['distribuer', 2, 2, 'xhigh']], 'une PR double : deux sessions au couple sensible');
+  assert.deepEqual(x.json(x.lancer('passe')).map((y) => [y.geste, y.nombre, y.faits.exiges, y.faits.effort]), [['distribuer', 1, 2, 'xhigh']], 'une PR double : une session au couple sensible');
   const sommet = x.git('rev-parse', 'origin/feat/a');
   assert.equal(distribuer(x, sommet, 'opus/xhigh', 'session_rel1', 'session_rel1').status, 2, 'deux fois la même session ne font pas deux relectures');
-  assert.equal(distribuer(x, sommet, 'opus/xhigh', 'session_rel1', 'session_rel2').status, 0);
+  assert.equal(distribuer(x, sommet, 'opus/xhigh', 'session_rel1', 'session_rel2').status, 2, 'une seule session attendue');
+  const r = distribuer(x, sommet, 'opus/xhigh', 'session_rel1');
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('second avis — `distribuer` d\'une PR double écrit ` (double)`, en règle 6 comme en règle 4 (spec second-avis, A-14)', () => {
+  const x = monter();
+  x.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
+  const sha = pr(x);
+  const r = distribuer(x, sha, 'opus/xhigh', 'session_rel1');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(x.json(r)[0].distribution, distribution(1, sha, ['session_rel1'], ' (double)'));
+  // La reprise après un refus arbitré (règle 4), à la façon de N10 : la session qui a refusé, la mention en dernier.
+  const d = monter();
+  d.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
+  const s2 = pr(d);
+  ajouter(d, [distribution(1, s2, ['session_rel1'], ' (double)'), 2], [verdict(s2, 1, 'session_rel1', 'refusé'), 3], ['Arbitrage — R3, src/a.mjs:1 — écarté — le cas est couvert ailleurs', 4]);
+  const g = d.json(d.lancer('jouer', '12'))[0];
+  assert.deepEqual([g.regle, g.geste, g.tour, g.nombre, g.preferees, g.archiver, g.double], [4, 'distribuer', 2, 1, ['session_rel1'], [], true]);
+  const q = distribuer(d, s2, 'opus/xhigh', 'session_rel1');
+  assert.equal(q.status, 0, q.stderr);
+  assert.equal(d.json(q)[0].distribution, distribution(2, s2, ['session_rel1'], ' (après arbitrage, non compté) (double)'));
+});
+
+test('second avis — `remplacer`, cause `double`, écrit `(remplace …) (double)` ; une décision d\'avant, sans le champ `double`, n\'écrit pas la mention', () => {
+  const d = monter();
+  d.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
+  const sha = pr(d);
+  ajouter(d, [distribution(1, sha, ['session_rel1']), 2], [verdict(sha, 1, 'session_rel1', 'validé'), 3]);
+  const g = d.json(d.lancer('jouer', '12'))[0];
+  assert.deepEqual([g.geste, g.session, g.cause, g.double], ['remplacer', 'session_rel1', 'double', true]);
+  const r = distribuer(d, sha, 'opus/xhigh', 'session_rel2');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel2'], ' (remplace session_rel1) (double)'));
+  // Une décision qui ne rend pas le champ `double` : la distribution s'écrit sans la mention.
+  const a = monter();
+  a.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
+  a.talon('decision-neuve.mjs', readFileSync(script('fusionner', 'decision-relecteur.mjs'), 'utf8'));
+  a.talon('decision-relecteur.mjs', "export * from './decision-neuve.mjs';\nimport { decider as neuf } from './decision-neuve.mjs';\nexport function decider(e) {\n  const { double, ...g } = neuf(e);\n  return g;\n}\n");
+  const s2 = pr(a);
+  ajouter(a, [distribution(1, s2, ['session_rel1'], ' (double)'), 2]);
+  const etats = join(a.racine, 'sessions.json');
+  writeFileSync(etats, JSON.stringify({ session_rel1: 'morte' }));
+  const h = a.json(a.lancer('jouer', '12', '--sessions', etats))[0];
+  assert.deepEqual([h.geste, h.cause, 'double' in h], ['remplacer', 'morte', false]);
+  const q = distribuer(a, s2, 'opus/xhigh', 'session_rel2', '--sessions', etats);
+  assert.equal(q.status, 0, q.stderr);
+  assert.equal(a.json(q)[0].distribution, distribution(1, s2, ['session_rel2'], ' (remplace session_rel1)'));
 });
 
 // Suite du lot 5 (A-192, point 1 ; ticket 75) : un calcul sorti en 69 dit qu'un outil manque au poste, pour toute PR.
@@ -975,11 +1022,11 @@ test('un poste sans `gh` : `preparer` sort en 6 avec sa cause, la passe, `jouer`
   assert.deepEqual(ecritures(q), []);
 });
 
-test('N9 — `completer` : une seconde session ajoutée au tour, `(complète)`', () => {
+test('N9 — `completer` : une seconde session ajoutée au tour quand la première a validé, `(complète) (double)`', () => {
   const d = monter();
   d.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
   const sha = pr(d);
-  ajouter(d, [distribution(1, sha, ['session_rel1']), 2]);
+  ajouter(d, [distribution(1, sha, ['session_rel1'], ' (double)'), 2], [verdict(sha, 1, 'session_rel1', 'validé'), 3]);
   const g = d.json(d.lancer('jouer', '12'))[0];
   assert.deepEqual([g.geste, g.manque], ['completer', 1]);
   assert.equal(distribuer(d, sha, 'opus/xhigh', 'session_rel1').status, 2, 'une session déjà du tour');
@@ -987,7 +1034,7 @@ test('N9 — `completer` : une seconde session ajoutée au tour, `(complète)`',
   assert.equal(distribuer(d, sha, 'opus/xhigh', 'b', 'b').status, 2, 'deux fois la même');
   const r = distribuer(d, sha, 'opus/xhigh', 'session_rel2');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel1', 'session_rel2'], ' (complète)'));
+  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel1', 'session_rel2'], ' (complète) (double)'));
 });
 
 test('N10 — la reprise après arbitrage (règle 4) : un tour neuf aux mêmes sessions, `(après arbitrage, non compté)`', () => {
