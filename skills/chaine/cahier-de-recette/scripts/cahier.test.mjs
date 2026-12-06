@@ -4,7 +4,7 @@
 // (`../references/exemple/cahier.json`) est anonymisé : aucun nom, adresse ni compte réel.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -143,6 +143,18 @@ test("fichiers fictifs : un chemin introuvable ou qui remonte est refusé", () =
   assert.deepEqual(erreursDe(c), ["fichier absent.pdf : fichiers/absent.pdf introuvable", "fichier sortie.png : chemin relatif au cahier attendu, sans .."]);
 });
 
+test("fichiers fictifs : un lien symbolique, fichier ou dossier, est refusé à la validation et à la page", () => {
+  const ici = dossier({ "secret.txt": "clé", "c/fichiers/vrai.png": "png" });
+  symlinkSync(join(ici, "secret.txt"), join(ici, "c/fichiers/lien.png"));
+  symlinkSync(join(ici, "c/fichiers"), join(ici, "c/detour"));
+  const c = { ...copie(EXEMPLE), fichiers: { introduction: "x", liste: [{ nom: "vrai.png", chemin: "fichiers/vrai.png" }, { nom: "lien.png", chemin: "fichiers/lien.png" }, { nom: "detour.png", chemin: "detour/vrai.png" }] } };
+  assert.deepEqual(valider(c, { dossier: join(ici, "c"), registre: null }).erreurs, [
+    "fichier lien.png : fichiers/lien.png passe par un lien symbolique : refusé",
+    "fichier detour.png : detour/vrai.png passe par un lien symbolique : refusé",
+  ]);
+  assert.throws(() => pagePour(c, GABARIT, join(ici, "c")), /lien\.png : fichiers\/lien\.png passe par un lien symbolique/);
+});
+
 test("slug : sous campagnes/, il nomme le dossier de la campagne", () => {
   const ici = dossier();
   mkdirSync(join(ici, "docs/recette/campagnes/autre"), { recursive: true });
@@ -223,6 +235,9 @@ test("lireExport : un dossier (documents nus ou enveloppés) ou un fichier (obje
   const lu = lireExport(d);
   assert.deepEqual(Object.fromEntries(lu.resultats), { "R1.1": { statut: "ok" }, "R1.2": { statut: "ko" } });
   assert.deepEqual(Object.fromEntries(lu.prealables), { M1: { fait: true } });
+  // Un lien symbolique glissé dans l'export n'est pas lu.
+  symlinkSync(join(d, "resultats/R1.1.json"), join(d, "resultats/R9.9.json"));
+  assert.deepEqual([...lireExport(d).resultats.keys()], ["R1.1", "R1.2"]);
   const f = join(dossier(), "export.json");
   writeFileSync(f, JSON.stringify({ resultats: [{ id: "R1.1", data: { statut: "na" } }], prealables: { M2: { fait: false } } }));
   assert.deepEqual(Object.fromEntries(lireExport(f).resultats), { "R1.1": { statut: "na" } });

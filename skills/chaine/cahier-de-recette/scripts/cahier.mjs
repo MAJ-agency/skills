@@ -26,8 +26,8 @@
  * Racine du projet : le dossier courant (ou `--racine`), sans variable d'environnement.
  * Sorties : 0 · 1 cahier, résultats ou branchement refusés · 2 usage ou fichier illisible.
  */
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const FORMAT = 1;
@@ -86,6 +86,24 @@ export function developper(texte, raccourcis, ou, erreurs, profondeur = 0) {
     });
     return developper(rempli, raccourcis, ou, erreurs, profondeur + 1);
   });
+}
+
+/**
+ * Le chemin d'un fichier fictif, ou la raison de le refuser : un fichier ordinaire sous le dossier du cahier, ni lien
+ * symbolique ni chemin qui en sort. Un fichier fictif part dans une page publiée : un lien vers une clé, une
+ * configuration ou un document réel le publierait.
+ */
+export function fichierFictif(dossier, chemin) {
+  if (typeof chemin !== "string" || !chemin.trim() || isAbsolute(chemin) || chemin.split(/[\\/]/).includes("..")) return { refus: "chemin relatif au cahier attendu, sans .." };
+  const complet = join(dossier, chemin);
+  let morceau = resolve(dossier);
+  for (const segment of relative(resolve(dossier), resolve(complet)).split(/[\\/]/)) {
+    morceau = join(morceau, segment);
+    if (!existsSync(morceau)) return { refus: `${chemin} introuvable` };
+    if (lstatSync(morceau).isSymbolicLink()) return { refus: `${chemin} passe par un lien symbolique : refusé` };
+  }
+  if (!lstatSync(complet).isFile()) return { refus: `${chemin} n'est pas un fichier` };
+  return { complet };
 }
 
 /** Le cahier aux raccourcis développés (parcours seulement : titres, buts, prérequis, étapes, attendus). */
@@ -198,7 +216,10 @@ export function valider(brut, { dossier = null, registre = null, precedent = nul
     if (noms.has(f.nom)) err(`fichier ${f.nom} : nom déjà pris`);
     noms.add(f.nom);
     if (!estTexte(f.chemin) || isAbsolute(f.chemin) || f.chemin.split(/[\\/]/).includes("..")) err(`fichier ${f.nom} : chemin relatif au cahier attendu, sans ..`);
-    else if (dossier && !existsSync(join(dossier, f.chemin))) err(`fichier ${f.nom} : ${f.chemin} introuvable`);
+    else if (dossier) {
+      const { refus } = fichierFictif(dossier, f.chemin);
+      if (refus) err(`fichier ${f.nom} : ${refus}`);
+    }
   }
 
   // Parcours et cas.
@@ -320,7 +341,11 @@ const echappeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 export function pagePour(cahier, gabarit, dossier) {
   const marque = '<script type="application/json" id="cahier">null</script>';
   if (!gabarit.includes(marque) || !/<title>[^<]*<\/title>/.test(gabarit)) throw new Error("gabarit sans titre ou sans la marque du cahier");
-  const liste = (cahier.fichiers?.liste ?? []).map((f) => ({ nom: f.nom, donnees: readFileSync(join(dossier, f.chemin)).toString("base64") }));
+  const liste = (cahier.fichiers?.liste ?? []).map((f) => {
+    const { complet, refus } = fichierFictif(dossier, f.chemin);
+    if (refus) throw new Error(`fichier ${f.nom} : ${refus}`);
+    return { nom: f.nom, donnees: readFileSync(complet).toString("base64") };
+  });
   const donnees = { ...cahier, raccourcis: undefined, fichiers: cahier.fichiers ? { introduction: cahier.fichiers.introduction, liste } : undefined };
   return gabarit
     .replace(/<title>[^<]*<\/title>/, () => `<title>${echappeHtml(cahier.titre)}</title>`)
@@ -341,7 +366,8 @@ export function lireExport(chemin) {
     for (const collection of ["resultats", "prealables"]) {
       const dossier = join(chemin, collection);
       if (!existsSync(dossier)) continue;
-      for (const f of readdirSync(dossier).filter((x) => x.endsWith(".json")).sort())
+      // Les documents seuls : un lien symbolique ou un dossier glissé dans l'export n'est pas lu.
+      for (const f of readdirSync(dossier, { withFileTypes: true }).filter((x) => x.isFile() && x.name.endsWith(".json")).map((x) => x.name).sort())
         sortie[collection].set(f.slice(0, -5), contenu(JSON.parse(readFileSync(join(dossier, f), "utf8"))));
     }
     return sortie;
