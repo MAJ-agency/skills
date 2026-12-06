@@ -136,8 +136,7 @@ while IFS="$(printf '\t')" read -r prio n sommet base brouillon bloquee hors_suj
   sujet_ticket=''
   # Une PR de fourche ne lit pas le sujet de son ticket : il n'est jamais le sien (A-201).
   if [ -n "$ticket" ] && [ "$fourche" = false ]; then
-    sujet_ticket=$(awk -F '\t' -v t="$ticket" -v s="${ticket%.*}" '$1 == t { print $2; f = 1; exit }
-      $1 == s { sp = $2 } END { if (!f && sp != "") print sp }' <<<"$carte")
+    sujet_ticket=$(sujet_declare_du_ticket "$ticket" <<<"$carte")
   fi
   # Sujet déclaré déjà livré dans develop : la PR est directe, jamais reciblée ;
   # 4e colonne pour que boucle.sh pose `hors-sujet` (file.sh ne fait que lire).
