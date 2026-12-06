@@ -62,6 +62,10 @@ _Avoid_: « à corriger »
 Une distribution d'une PR à une ou deux sessions de relecture, numérotée, et les verdicts qui y répondent ; il finit validé, refusé ou abandonné.
 _Avoid_: aller-retour
 
+**Delta d'un tour**:
+Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR relue par deux sessions, le diff entier.
+_Avoid_: diff incrémental, relecture partielle
+
 **Même contenu propre**:
 Deux sommets d'une PR, celui du verdict et celui qu'on juge, que ne séparent que des fusions de la cible et des commits d'index générés. En code : `meme-contenu.sh`.
 _Avoid_: « aux index près » sans définition

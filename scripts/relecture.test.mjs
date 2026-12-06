@@ -2969,3 +2969,55 @@ test("relecture-bornee, ticket 3 : delta, joué comme la session le joue, écrit
   assert.deepEqual([r6.status, r6.stdout], [0, "repli : PR de mise à jour\ndelta : sortie 0\n"], r6.sortie);
   rien(B6, "PR de mise à jour");
 });
+
+test("relecture-bornee, ticket 3 : la règle haute, une PR relue par deux sessions ne passe jamais en mode delta ; le verdict écrit « Diff relu : entier — règle haute », et la ligne du Relecteur que la session lit est celle de son prompt", () => {
+  const ligne = "Seconde relecture : une autre session relit la même PR.";
+  assert.ok(lire(`${CHAINE}/relecteur/references/prompt-session.md`).split("\n").some((l) => l.startsWith(ligne)), "le prompt du Relecteur porte la ligne que la session lit");
+  exigerDans(`${SKILL}/SKILL.md`, [
+    `- **La règle haute, d'abord.** La PR est relue par deux sessions quand son prompt de lancement porte la ligne « ${ligne} », ou quand la distribution de son tour qui la nomme nomme deux sessions (\`Relecture — tour <k> — sommet <sha> — sessions <s1>, <s2>\`) ; l'une des deux suffit. Elle ne joue alors jamais \`delta\`, à aucun tour : les axes relisent le diff entier, et le verdict écrit \`Diff relu : entier — règle haute\`. Le geste ne le voit pas : il ne lit ni la PR ni le prompt.`,
+    "Raison écrite : « Une règle haute se relit en entier à chaque tour, par les deux sessions : le delta ne baisse pas ce qu'un vert prouve. »",
+    "Elle nomme désormais deux sessions (une PR devenue double en cours de tour, `completer`) alors que la session a relu un delta : ne pas publier ; rejouer les axes sur le diff entier (étape 6) et le tri, puis publier avec `Diff relu : entier — règle haute`.",
+  ]);
+  exigerDans(`${REFERENCES}/verdict.md`, ["Diff relu : <entier | entier — règle haute | delta depuis le sommet <sha> du tour <j> | delta vide depuis le sommet <sha> du tour <j> | entier, repli : <cause>>", "`entier — règle haute` à tout tour d'une PR relue par deux sessions"]);
+  exigerDans(`${REFERENCES}/cas-limites.md`, [
+    "| 4 bis | Deux sessions relisent la PR (ligne « Seconde relecture » du prompt, ou distribution du tour qui nomme deux sessions) | jamais `delta` : le diff entier, à chaque tour | « Diff relu : entier — règle haute » |",
+    "| 8 | La distribution du tour nomme deux sessions après une relecture du delta | ne pas publier ; rejouer les axes sur le diff entier et le tri | « Diff relu : entier — règle haute » |",
+  ]);
+});
+
+test("relecture-bornee, ticket 3 : la session, les gestes, le gabarit, les cas limites, l'ADR et le glossaire disent le delta, ses replis et la vérification des bloquants d'avant", () => {
+  const replisSession = ["`repli : verdict précédent illisible`", "`repli : un axe non exécuté au tour précédent`", "`repli : axes changés depuis le tour précédent`", "`repli : base changée depuis le tour précédent`", "`repli : périmètre déclaré depuis le tour précédent`", "`repli : delta en échec (sortie <n>)`"];
+  const replisGeste = ["`repli : PR de mise à jour`", "`repli : sommet précédent introuvable dans le clone`", "`repli : sommet précédent hors de l'histoire du sommet (push forcé ou rebase)`", "`repli : base commune illisible`", "`repli : la base fusionnée depuis le sommet précédent touche des fichiers de la PR :`"];
+  exigerDans(`${SKILL}/SKILL.md`, [
+    "## Étape 4 bis — Le delta, à partir du deuxième tour",
+    "Quand la session a un tour précédent (étape 7, « Le tour précédent »), elle joue `bash '<dossier du skill>/scripts/gestes.sh' delta '<brouillons>' '<sommet précédent>'`, le sommet de la première distribution de ce tour",
+    ...replisSession,
+    ...replisGeste,
+    "Raison écrite : un tour suivant relit ce qui a changé ; tout ce qui ne se compare pas au sommet du tour précédent se relit en entier.",
+    "pour savoir si un constat en reprend un, et aussi leur ligne ``PR #<n> vers `<base>` `` et leurs lignes « Axes et contrôles », pour les replis de l'étape 4 bis, jamais leurs doutes ni leurs « Écartés au tri »",
+    "**Les bloquants du tour précédent.** À tout tour qui a un tour précédent, delta ou repli, la session relit chaque ligne « bloquant » des verdicts `refusé` de ce tour, à sa place dans l'arbre à part (`montrer` pour un fichier que l'arbre ne porte pas sur le disque) : levé, le texte ou le code ne porte plus l'écart ; écarté par un arbitrage plus récent que ce refus (étape 1) ; sinon non levé. Un bloquant non levé entre au tableau, comme un constat qui reprend un bloquant non levé, avec sa justification ; il passe le tri comme les autres, le régime d'une décision finale compris. Dans le doute, non levé. Aucun axe ne reçoit ces bloquants.",
+    "Les axes relisent le diff que la session leur donne, entier ou delta (étape 4 bis), toujours entier quand deux sessions relisent la PR : la borne joue au tri, jamais dans les prompts.",
+    "En mode delta (étape 4 bis), `{{DIFF}}` est `delta/diff.patch`, ou celui de chaque lot `lots/delta-<j>/` (lot nommé `delta-<j>`, `lus <i> delta-<j>`)",
+    "Une reprise au même sommet (après arbitrage, après décision finale ou plafond d'office) a un delta vide : elle ne relit que ces bloquants.",
+    "- Jouer les axes sur le delta quand deux sessions relisent la PR ou qu'un repli de l'étape 4 bis s'applique, ou donner à un axe les bloquants du tour précédent.",
+  ]);
+  exigerDans(GESTES, ["## `delta '<brouillons>' '<sommet précédent>'`", ...replisGeste, "Le diff entier n'est jamais touché : `axes`, `depuis`, `tri` et « Hors du diff relu » le lisent toujours.", "`delta.fait` et tout `delta/`", "`delta/relus.txt`", "`delta-<j>`"]);
+  exigerDans(`${REFERENCES}/verdict.md`, [
+    "Bloquants du tour précédent : <<n>, levés <l>, repris <m> | sans objet>\n- `<fichier>:<ligne>` : <critère>, levé",
+    "En mode delta, la ligne `PR #<n> vers …` compte les fichiers et les lignes du delta.",
+    "Un bloquant écarté par un arbitrage se compte sous « Écartés au tri », motif `arbitrage`.",
+    "En mode delta, la ligne ajoute « `<n>` fichiers inchangés depuis le sommet précédent, relus aux tours d'avant ».",
+    "Diff relu : entier\n\nBloquants du tour précédent : sans objet\n\nAxes et contrôles :",
+  ]);
+  exigerDans(`${REFERENCES}/cas-limites.md`, [
+    "| 4 bis | `delta` écrit « repli : <cause> » | le diff entier, comme au premier tour | « Diff relu : entier, repli : <cause> » |",
+    "| 4 bis | `delta` sort en 12 | le rejouer une fois ; encore, le diff entier | « Diff relu : entier, repli : delta en échec (sortie 12) » |",
+    "| 4 bis | `delta` écrit « delta vide : aucun axe » | aucun axe ; les contrôles et la vérification des bloquants d'avant se jouent | « Diff relu : delta vide depuis le sommet <sha> du tour <j> » |",
+    "| 7 | Un bloquant du tour précédent porte sur un fichier que le sommet ne porte plus | levé si l'écart est parti avec lui ; non levé s'il est passé ailleurs, et il se reprend à sa nouvelle place | sa puce, ou sa ligne au tableau |",
+  ]);
+  exigerDans(`${REFERENCES}/CONTENU.md`, ["à partir du deuxième tour, le delta depuis le sommet du tour précédent, ses replis"]);
+  exigerDans("skills/chaine/socle-chaine-de-production/references/adr/ADR_ALL_ARC-N-relecture-independante.md", ["À partir du deuxième tour, les axes de la session neuve ne relisent que le diff depuis le sommet du tour précédent, et la session vérifie elle-même les bloquants du verdict précédent ; tout ce qui ne se compare pas à ce sommet (push forcé, base fusionnée sur un fichier de la PR, PR de mise à jour, axe non joué, axes ou base changés, périmètre déclaré depuis) se relit en entier, et une PR relue par deux sessions (règle haute) se relit en entier à chaque tour (décisions du produit et de l'architecte du 2026-12-05)."]);
+  exigerDans("CONTEXT.md", ["**Delta d'un tour**: Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR relue par deux sessions, le diff entier. _Avoid_: diff incrémental, relecture partielle"]);
+  // La cause « base commune illisible » ne se construit pas sans réécrire l'histoire : elle se tient par son texte, dans le script.
+  assert.ok(lire(SCRIPT).includes('quitter 0 "repli : base commune illisible"'), "gestes.sh écrit la cause « base commune illisible »");
+});

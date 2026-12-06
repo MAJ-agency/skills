@@ -1,6 +1,6 @@
 # À partir du deuxième tour, les axes relisent le delta, la session vérifie les bloquants d'avant
 
-Status: prêt pour agent
+Status: Fait (plugin 9.15.0)
 Type: task
 Modèle: opus — un geste neuf dans `gestes.sh` qui décide de ce que les axes lisent (un fichier oublié serait un fichier jamais relu), ses replis, l'étape 7 de `relecture`, le gabarit du verdict, et l'ADR du socle ; plusieurs skills et un script délicat à la fois.
 Blocked by: 2
@@ -121,3 +121,4 @@ Un tour k ≥ 2 ne paie plus la relecture de toute la PR. Les axes relisent le d
 
 - 2026-12-05 — Ticket ouvert au découpage de la spec `relecture-bornee`.
 - 2026-12-05 — Décisions tranchées par l'architecte : A-19 et A-20 gardées ; A-17 changée, une PR relue par deux sessions ne passe jamais en mode delta (cas 13, vu par la session). Le ticket passe « prêt pour agent ».
+- 2026-12-06 — Livré en 9.15.0. Choix tranchés au plus près du ticket. (1) `liste` retire aussi `lots/delta-*` en partant, en plus de `delta.fait` et `delta/` : un lot du delta d'avant ne doit pas survivre à une liste rejouée (`diff` retire déjà tout `lots/`). (2) Le geste vérifie le nombre d'arguments après `lire_pr`, dans l'ordre du ticket ; sa forme et `diff.fait` ensuite. (3) Le message d'usage de `lus` nomme les quatre formes de lot (un rang, `delta-<j>`, `resolution`, `resolution-<j>`). (4) Le test l. 66 attend désormais `delta` dans la liste des sous-commandes : la liste s'allonge, rien ne s'assouplit. (5) Le cas « un `origin/<base>` sans base commune avec `P` » se tient par un banc de texte : la cause est écrite dans le script et dans `gestes.md`. (6) `lots` reçoit le nom `delta` : « le delta », « lot delta-<j> : … », « lots du delta : <n> ».
