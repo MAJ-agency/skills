@@ -16,13 +16,16 @@
 //   - la distribution : `Relecture — tour <k> — sommet <sha> — sessions <s1>, <s2>`, suivie ou non de
 //     ` (remplace <id>)`, ` (complète)`, ` (après arbitrage, non compté)`, ` (relance <id>)` ;
 //   - la demande de l'auteur : `À relire — sommet <sha> — Session: <id ou —> — Conducteur: <id ou —>` ;
-//   - `Plafond — décision attendue` ; `Relecture en panne` ;
+//   - `Plafond — décision attendue`, au second plafond, ou quand une décision le précède ; `Relecture en panne` ;
 //   - la décision de plafond : première ligne `Décision de plafond — <texte>` ;
 //   - la décision de plafond finale : première ligne `Décision de plafond finale — tour <k> — sommet <sha> — <auteur>`,
 //     `<auteur>` l'identifiant de la session qui l'écrit ; elle vaut décision de plafond (le compte des tours repart de
 //     zéro) et clôt le fond pour toute la suite de la PR (sommets suivants compris) : la session de relecture ne bloque
 //     plus que sur un constat de sécurité, de l'axe Règles métier sur une règle haute ou du critère U4 de l'axe
 //     Documentation simple (skill relecture, étape 7). Elle n'est lisible qu'après un plafond (`Plafond — décision attendue` plus ancien qu'elle) : sinon, lecture illisible ;
+//   - le plafond d'office : `Plafond — régime restreint — tour <k> — sommet <sha>`, le corps entier, écrit par le Relecteur
+//     au premier plafond d'une PR ; il vaut plafond, décision de plafond et décision de plafond finale ; un second plafond
+//     reste `Plafond — décision attendue` ;
 //   - l'arbitrage : chaque ligne non vide est `Arbitrage — <lieu> — maintenu[ — <raison>]` ou
 //     `Arbitrage — <lieu> — écarté — <raison>` ;
 //   - la trace d'illisible : première ligne `Lecture illisible — <cause>` ;
@@ -78,6 +81,7 @@ export const TEXTE_ILLISIBLE = 'Lecture illisible — ';
 export const MENTION_ARBITRAGE = 'après arbitrage, non compté';
 export const MENTION_FINALE = 'après décision finale, non compté';
 export const PREFIXE_FINALE = 'Décision de plafond finale — ';
+export const PREFIXE_RESTREINT = 'Plafond — régime restreint — ';
 export const CAUSE_FINALE_SANS_PLAFOND = 'décision de plafond finale sans plafond atteint avant elle';
 export const ILLISIBLE = 'illisible'; // la valeur d'un calcul qui n'a pas pu être lu
 export const PREFIXE_NOTE = 'Même contenu — ';
@@ -94,6 +98,7 @@ const FORME_DISTRIBUTION = new RegExp(`^Relecture — tour ([1-9][0-9]*) — som
 const FORME_DEMANDE = new RegExp(`^À relire — sommet (${SHA}) — Session: (${ID}|—) — Conducteur: (${ID}|—)$`);
 const FORME_DECISION = /^Décision de plafond — \S/;
 const FORME_FINALE = new RegExp(`^Décision de plafond finale — tour ([1-9][0-9]*) — sommet (${SHA}) — (${ID})$`);
+const FORME_RESTREINT = new RegExp(`^Plafond — régime restreint — tour ([1-9][0-9]*) — sommet (${SHA})$`);
 const FORME_ECART = /^Demande écartée — commentaire ([1-9][0-9]*) modifié après sa création : redemander la relecture d'un commentaire neuf, jamais modifié$/;
 export const PREFIXE_ECART = 'Demande écartée — ';
 const FORME_NOTE = new RegExp(`^Même contenu — sommet (${SHA}) — tour ([1-9][0-9]*) (validé|refusé) au sommet (${SHA}) — (\\S.*)$`);
@@ -190,6 +195,19 @@ export function ecrireNote(n) {
   return texte;
 }
 
+/**
+ * Le plafond d'office, écrit par le Relecteur au premier plafond d'une PR (geste `plafonner`, règle 1).
+ * @param {{ tour: number, sommet: string }} p  le dernier tour compté et son sommet
+ * @returns {string}  le corps du commentaire, sur une ligne
+ * @throws {TypeError}  un tour qui n'est pas un entier de 1 ou plus, un sommet hors de 40 caractères hexadécimaux en minuscules
+ */
+export function ecrireRestreint(p) {
+  if (p === null || typeof p !== 'object') throw new TypeError('plafond d\'office : un objet est attendu');
+  if (!(Number.isSafeInteger(p.tour) && p.tour >= 1)) throw new TypeError('plafond d\'office : tour, un entier, 1 ou plus');
+  if (typeof p.sommet !== 'string' || !FORME_SHA.test(p.sommet)) throw new TypeError('plafond d\'office : sommet, 40 caractères hexadécimaux, en minuscules');
+  return `${PREFIXE_RESTREINT}tour ${p.tour}${TIRET}sommet ${p.sommet}`;
+}
+
 // Une ligne d'arbitrage, lue par ses segments : `'maintenu'`, `'écarté'`, ou `null` quand elle n'en a pas la
 // forme. Le mot qui décide est le premier segment `maintenu` ou `écarté` après le lieu.
 function lireArbitrage(ligne) {
@@ -216,7 +234,16 @@ const MARQUES = [
       return m && { demandes: { sommet: m[1], auteur: m[2] === '—' ? null : m[2], conducteur: m[3] === '—' ? null : m[3] } };
     },
   },
-  { prefixe: 'Plafond — ', lire: (corps) => (corps === TEXTE_PLAFOND ? { plafonds: {} } : null) },
+  // Le plafond d'office vaut plafond, décision et décision finale, au même rang ; `auteur: null`, `office: true`.
+  {
+    prefixe: 'Plafond — ',
+    lire: (corps) => {
+      if (corps === TEXTE_PLAFOND) return { plafonds: {} };
+      const r = FORME_RESTREINT.exec(corps);
+      if (r === null || !Number.isSafeInteger(Number(r[1]))) return null;
+      return { plafonds: {}, decisions: {}, finales: { tour: Number(r[1]), sommet: r[2], auteur: null, office: true } };
+    },
+  },
   // La décision finale avant la décision ordinaire : son préfixe est plus long. Elle entre aussi dans `decisions`.
   {
     prefixe: 'Décision de plafond finale',
@@ -265,7 +292,7 @@ const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
  * @returns {{ verdicts: object[], verdictsModifies: { id, rang, date, tour: number, session: string }[], distributions: object[],
  *             demandes: { id, rang, date, sommet: string, auteur: string|null, conducteur: string|null }[],
  *             plafonds: object[], decisions: object[], arbitragesEcartes: object[], pannes: object[],
- *             finales: { id, rang, date, tour: number, sommet: string, auteur: string }[],
+ *             finales: { id, rang, date, tour: number, sommet: string, auteur: string|null, office?: true }[],
  *             illisibles: { id, rang, date, texte: string }[],
  *             notes: { id, rang, date, tete: string, tour: number, verdict: 'validé'|'refusé', sommet: string }[],
  *             demandesModifiees: { id, rang, date, auteur: string|null, conducteur: string|null, lisible: boolean }[],
@@ -279,7 +306,7 @@ const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
  *   `Session:` se lisent encore : ils ne valent aucun verdict, mais empêchent un `validé` plus ancien de la même
  *   session de valoir à leur place (A-118) ; `presque` porte aussi, avec `verdict: true`, les verdicts que rien
  *   ne rattache, plus récents que la dernière distribution du dernier tour ; `finales` : les décisions de plafond
- *   finales, à la forme (chacune aussi dans `decisions`) ; `arbitragesEcartes` : un par commentaire qui écarte au moins un bloquant ; `illisibles` : les traces,
+ *   finales, à la forme (chacune aussi dans `decisions`), et les plafonds d'office (`office: true`, `auteur: null`, aussi dans `plafonds`) ; `arbitragesEcartes` : un par commentaire qui écarte au moins un bloquant ; `illisibles` : les traces,
  *   `texte` leur première ligne ; `notes` : les notes de même contenu à la forme (A-224) ; `presque` : vide hors
  *   `tolerant` ; `demandesModifiees` : les demandes `À relire` d'un compte qui compte, modifiées après leur création,
  *   `lisible` vrai quand le corps a la forme de la demande (A-227) ; `ecarts` : les traces `Demande écartée — ` à la
@@ -476,7 +503,8 @@ function verifierContexte(e) {
 // La première cause d'illisible d'un calcul reçu, ou `null`. Une décision de plafond finale sans plafond plus ancien
 // qu'elle en est une : elle lèverait des bloquants sans qu'aucun plafond ne l'ait ouverte.
 function causeDesCalculs(marques, { tete, exiges, memeContenu = {} }) {
-  const orpheline = marques.finales.find((f) => !marques.plafonds.some((p) => p.rang < f.rang));
+  // Le plafond d'office est à la fois plafond et décision finale, au même rang.
+  const orpheline = marques.finales.find((f) => !marques.plafonds.some((p) => p.rang <= f.rang));
   if (orpheline !== undefined) return `commentaire ${orpheline.id ?? `de rang ${orpheline.rang}`} : ${CAUSE_FINALE_SANS_PLAFOND}`;
   if (exiges === ILLISIBLE) return CAUSE_DOUBLE;
   const sommet = distributionsParTour(marques).map(([, ds]) => ds[0].sommet).find((s) => s !== tete && propre(memeContenu, s) === ILLISIBLE);
@@ -603,9 +631,13 @@ export function decider(etat) {
   const relanceDans = (t, s) => t.distributions.findLast((d) => d.mention === 'relance' && d.cible === s) ?? null;
   const depuis = (t, s) => Date.parse((relanceDans(t, s) ?? t.distributions.find((d) => d.sessions.includes(s))).date);
 
-  // Règle 1 — le plafond, et là seulement : une décision attendue ; sinon trois tours comptés ou plus.
+  // Règle 1 — le plafond, et là seulement : une décision attendue, ou le plafond d'office sans redemande ; sinon trois
+  // tours comptés ou plus.
   const plafond = marques.plafonds.at(-1)?.rang ?? -1;
   if (plafond > (marques.decisions.at(-1)?.rang ?? -1)) return etiqueter(1, 'à-reprendre', `PR ${numero} : décision de plafond attendue`);
+  // Le plafond d'office sans demande plus récente : l'auteur corrige et redemande la relecture (spec relecture-bornee, A-10).
+  const office = marques.finales.at(-1);
+  if (office?.office && office.rang === plafond && !marques.demandes.some((d) => d.rang > office.rang)) return etiqueter(1, 'à-reprendre', `PR ${numero} : régime restreint posé d'office, redemande de relecture attendue`);
   const auPlafond = lesTours.filter((t) => t.compte).length >= PLAFOND;
 
   // L'attente d'un tour refusé (A-265 (1), A-269, A-270), en règle 1 s'il est le troisième compté, en règle 4 sinon :
@@ -626,6 +658,13 @@ export function decider(etat) {
   }
 
   if (auPlafond) {
+    // Le premier plafond d'une PR : le plafond d'office, au dernier tour compté (spec relecture-bornee, A-8, A-9).
+    if (marques.plafonds.length === 0 && marques.decisions.length === 0) {
+      const { numero: tour, sommet } = lesTours.filter((t) => t.compte).at(-1);
+      const t = `PR ${numero} : plafond au troisième tour refusé, régime restreint posé d'office`;
+      const lignes = [ligne('auteur', `${refus} ; plafond au troisième tour refusé : régime restreint, seuls la sécurité et les règles hautes bloquent encore`), ligne('conducteur', t), ligne('architecte', t)];
+      return { regle: 1, geste: 'plafonner', commentaire: ecrireRestreint({ tour, sommet }), poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes };
+    }
     const texte = `PR ${numero} : plafond atteint au troisième tour refusé, décision attendue`;
     return { regle: 1, geste: 'plafonner', commentaire: TEXTE_PLAFOND, poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes: [ligne('auteur', refus), ligne('conducteur', texte), ligne('architecte', texte)] };
   }

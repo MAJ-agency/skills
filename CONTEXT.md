@@ -73,12 +73,16 @@ La réponse de l'auteur à un bloquant qu'il juge faux, écrite sur la PR.
 La décision d'un arbitre, qui n'est jamais l'auteur, de maintenir ou d'écarter un bloquant contesté.
 
 **Décision de plafond**:
-Ce que décide l'architecte après le troisième tour refusé d'une PR. Ce plafond compte des tours de relecture, pas la mémoire de travail d'une session (« Plafond », plus bas). Au plafond de sa propre PR, voir le skill `architecte`, § 5.
+Ce que décide l'architecte au second plafond d'une PR (le premier est un plafond d'office). Ce plafond compte des tours de relecture, pas la mémoire de travail d'une session (« Plafond », plus bas). Au plafond de sa propre PR, voir le skill `architecte`, § 5.
 _Avoid_: arbitrage
 
 **Décision de plafond finale**:
 La décision de plafond qui clôt le fond d'une PR pour toute sa suite : seul un constat de sécurité, de l'axe Règles métier sur une règle haute ou du critère `U4` de l'axe Documentation simple bloque encore, tout autre constat devient un doute et part en suite sur le ticket. Marque : `Décision de plafond finale — tour <k> — sommet <sha> — <auteur>`.
 _Avoid_: arbitrage, décision définitive
+
+**Plafond d'office**:
+Le premier plafond d'une PR, que le Relecteur pose seul au troisième tour refusé : il vaut décision de plafond finale, et personne n'a rien à décider. Marque : `Plafond — régime restreint — tour <k> — sommet <sha>`. Le second plafond reste une décision de plafond.
+_Avoid_: plafond automatique, arrêt automatique
 
 **Passe de forme**:
 Une passe, hors de la relecture, qui applique en une seule PR les corrections de forme que les relecteurs ont notées dans leurs verdicts, sous « Pour la passe de forme », chacune avec le texte remplacé et le texte neuf. Elle ne cherche rien. Trois gardes : elle n'applique que les corrections proposées dans les verdicts ; elle ne touche que de la documentation ; une correction qui changerait le sens d'un texte n'est pas appliquée, elle est signalée. La relecture livre un minimum de qualité ; la qualité approfondie revient à cette passe. Son seuil est `relecture.passeDeForme` du contrat (10 par défaut). En code : `corrections-de-forme.mjs` (`compter`, `lister`, `appliquer`, `retirer`), `lireCorrections` (`verdict.mjs`) ; le skill `passe-de-forme`, joué par une session Sonnet à effort faible que le conducteur lance (rôle `forme`, tag `role:forme`).

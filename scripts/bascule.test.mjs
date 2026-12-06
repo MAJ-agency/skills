@@ -83,7 +83,7 @@ test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les 
     "Une PR de documentation déclare d'abord son périmètre (`docs/agents/chaine-de-production.md` § 5).",
     "- **Arbitrer** une contestation de sa fille (`Contesté — <critère, fichier et ligne> — <raison>` sur la PR, et une ligne de la fille)",
     "`Arbitrage — <critère, fichier et ligne> — maintenu`, ou `— écarté — <raison>`",
-    "- **Recevoir un plafond** (trois tours refusés : `Plafond — décision attendue` sur la PR, une ligne du Relecteur)",
+    "- **Recevoir un plafond** (trois tours refusés : une ligne du Relecteur). Au premier plafond d'une PR, `Plafond — régime restreint — …` : rien à décider",
     "- **Une règle haute** (deux verdicts validés exigés) : le message d'information au produit part de lui",
     "- **À chaque réveil**, les PR ouvertes de son sujet qui ne portent aucune des quatre étiquettes",
     "restée muette après ce message, ou archivée, `completed` ou `failed`", "`A-241` (5)", "il pose lui-même la demande, la ligne que rend `node scripts/chaine/demande.mjs --branche <tête de la PR> --session — --conducteur <la sienne>`, copiée telle quelle, puis `à-relire`",

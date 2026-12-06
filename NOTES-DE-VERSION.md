@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.14.0 — 2026-12-05
+
+Mineure : au premier plafond d'une PR, le Relecteur pose lui-même le régime restreint (spec `relecture-bornee`, ticket 2).
+
+### Ce qui change
+
+- **Au premier plafond d'une PR**, le Relecteur écrit `Plafond — régime restreint — tour <k> — sommet <sha>` (geste `plafonner`, règle 1), au lieu de `Plafond — décision attendue`. Ce commentaire vaut décision de plafond finale : seuls la sécurité, les règles hautes et le critère `U4` bloquent encore.
+- **L'auteur redemande la relecture sans attendre de décision** : au même sommet, un tour non compté, `(après décision finale, non compté)` ; à un sommet neuf, un tour neuf, restreint. Sans redemande, la PR reste `à-reprendre`.
+- **Le second plafond reste `Plafond — décision attendue`**, que l'architecte décide comme aujourd'hui (sans programme, le conducteur ou le produit). Aucun geste ne rouvre le régime plein.
+- **`decision-relecteur.mjs` lit la marque neuve** : elle vaut plafond, décision et décision finale, au même rang. Presque à sa forme, elle est une lecture illisible ; modifiée, ou d'un compte sans droit, elle ne compte pas.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/decision-relecteur.mjs` et son banc (étape 0 du skill `fusionner`), par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:`, puis jouer `node --test scripts/chaine/decision-relecteur.test.mjs`. Le Relecteur et le capitaine lisent ce fichier sur `develop` : le plafond d'office vaut pour chaque PR qui atteint son premier plafond après la fusion. Une PR déjà au plafond garde sa décision attendue.
+- Facultatif : reposer les lignes 22, 42 et 135 de `docs/agents/chaine-de-production.md`.
+
 ## 9.13.0 — 2026-12-05
 
 Mineure : chaque bloquant d'un verdict de relecture porte sa justification ; un constat de forme ne refuse plus une PR (spec `relecture-bornee`, ticket 1).

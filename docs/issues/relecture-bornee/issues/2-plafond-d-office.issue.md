@@ -1,6 +1,6 @@
 # Au premier plafond, le Relecteur pose lui-même le régime restreint
 
-Status: prêt pour agent
+Status: Fait (plugin 9.14.0)
 Type: task
 Modèle: opus — la décision du Relecteur et du capitaine (`fusionner`), le Relecteur (`relecteur`), la session de relecture (`relecture`), l'architecte, le conducteur et le socle changent ensemble ; une marque lue autrement par l'un d'eux arrête une PR en lecture illisible.
 Blocked by: 1
@@ -92,3 +92,4 @@ Au troisième tour refusé d'une PR, la relecture n'attend plus personne pour av
 
 - 2026-12-05 — Ticket ouvert au découpage de la spec `relecture-bornee`.
 - 2026-12-05 — Décisions tranchées par l'architecte, gardées telles que proposées : A-8 (un commentaire vaut plafond, décision et décision finale), A-11 (aucun geste pour rouvrir le régime plein ; le second plafond reste à l'architecte), A-12 (la lecture du commentaire neuf), A-13 (toute PR, code compris), A-14 (aucune clé de contrat). Le ticket passe « prêt pour agent ».
+- 2026-12-05 — Livré en 9.14.0. Trois choix tranchés au plus près du ticket. (1) Le test neuf de lecture ne peut pas prendre « un espace de fin » comme une lecture illisible : `corpsLu` (verdict.mjs) retire les blancs de bord de tout corps, pour toutes les marques, `Plafond — décision attendue` compris ; le test place l'espace en trop dans la ligne (`tour 3  — sommet`, et `sommet <sha> .`), illisibles l'un et l'autre, et ne change pas `corpsLu`. (2) La règle 1 du rejeu compare le rang du dernier plafond d'office à celui du dernier plafond, comme écrit ; une `Décision de plafond` ordinaire écrite après lui n'en change pas l'attente. (3) Dans `relecteur.test.mjs`, la variante du second plafond porte `Plafond — décision attendue` et une `Décision de plafond — …` avant les trois tours ; le compte des commentaires du plafond y ajoute celui qui était déjà là.

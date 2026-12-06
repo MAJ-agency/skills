@@ -2787,3 +2787,29 @@ test("relecture-bornee, ticket 1 : chaque bloquant porte sa justification ; le t
   exigerDans("skills/chaine/socle-chaine-de-production/references/adr/ADR_ALL_ARC-N-relecture-independante.md", [", chacun avec sa justification (ce qui serait différent s'il restait ; sans elle, il n'est pas bloquant, sauf un constat de sécurité ou sur une règle haute),", "Raison : un constat de forme ne relance pas un tour (décision du produit du 2026-12-05)."]);
   exigerDans("skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md", ["**bloquants** (un écart à un critère écrit, avec sa justification : ce qui serait différent s'il restait ; il se corrige, avec son test, ou se conteste)", "Un doute n'oblige à rien. Un bloquant sans justification n'existe pas : la commande de contrôle de la session de relecture le refuse ; sa justification dit ce que la correction doit changer."]);
 });
+
+test("relecture-bornee, ticket 2 : au premier plafond, le Relecteur pose le régime restreint d'office ; la relecture, l'architecte, le conducteur, le socle et le glossaire le disent", () => {
+  exigerDans(`${SKILL}/SKILL.md`, [
+    "Le plafond d'office, un commentaire dont le corps entier est `Plafond — régime restreint — tour <k> — sommet <sha>`, d'un compte `OWNER`, `MEMBER` ou `COLLABORATOR`, jamais modifié, est aussi une décision finale retenue, sans condition de plafond avant lui : le Relecteur l'écrit au premier plafond d'une PR.",
+    "**Après une décision de plafond finale ou le plafond d'office** (étape 1)",
+    "Après le plafond d'office, de même.",
+  ]);
+  exigerDans("skills/chaine/architecte/SKILL.md", [
+    "- **Le plafond d'office** (décision du produit du 2026-12-05, `P-14` de la carte `chaine-aikido`). Au premier plafond d'une PR, le Relecteur écrit lui-même `Plafond — régime restreint — tour <k> — sommet <sha>` : il vaut décision de plafond finale, et personne n'a rien à décider pour que la PR avance. L'architecte le note au `## Journal` de sa carte, sans ligne au produit. Il garde les arbitrages, et le second plafond : trois tours comptés refusés après le régime restreint rendent `Plafond — décision attendue`, qu'il décide comme une décision ordinaire (découpage, ticket récrit, arbitrages). Rien ne rouvre le régime plein : ce qui doit être corrigé avant la fusion part en ticket de suite, ou il le demande à l'auteur, qui pousse.",
+    "Passé un plafond `Plafond — décision attendue` (le second plafond d'une PR, ou le premier d'une PR qui l'a atteint avant le plafond d'office)",
+  ]);
+  exigerDans("skills/chaine/chantier/SKILL.md", ["- **Recevoir un plafond** (trois tours refusés : une ligne du Relecteur). Au premier plafond d'une PR, `Plafond — régime restreint — …` : rien à décider ; le conducteur dit à la fille de corriger ce qui bloque encore (sécurité, règle haute), de recopier le reste en suite dans `## Comments` de son ticket, puis de redemander la relecture ; il le note dans la carte du chantier. Au second, `Plafond — décision attendue` :"]);
+  exigerDans("skills/chaine/socle-chaine-de-production/references/adr/ADR_ALL_ARC-N-relecture-independante.md", [
+    "5. **Trois tours refusés au plus.** Au premier plafond, le Relecteur pose d'office le régime restreint de la décision finale (point 8), sans attendre personne (décision du produit du 2026-12-05). Au second, la décision de plafond :",
+    "Le premier plafond d'une PR la pose d'office : `Plafond — régime restreint — tour <k> — sommet <sha>`, écrit par le Relecteur.",
+  ]);
+  exigerDans("skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md", [
+    "le plafond au troisième tour refusé, le premier en régime restreint d'office (skill `relecteur`)",
+    "Trois tours refusés au plus : au premier plafond, le Relecteur pose d'office le régime restreint (seuls la sécurité et les règles hautes bloquent encore) ; au second, la décision de plafond (l'architecte ; sans programme, le conducteur pour une cause technique, le produit sinon).",
+    "Trois tours refusés : au premier plafond, le régime restreint d'office (`Plafond — régime restreint — …`) : la fille corrige ce qui bloque encore, recopie le reste en suite dans `## Comments` de son ticket, et redemande la relecture ; au second, le plafond que l'architecte décide (sans programme, le conducteur ou le produit) ; la fille attend la décision,",
+  ]);
+  exigerDans("CONTEXT.md", [
+    "**Plafond d'office**: Le premier plafond d'une PR, que le Relecteur pose seul au troisième tour refusé : il vaut décision de plafond finale, et personne n'a rien à décider. Marque : `Plafond — régime restreint — tour <k> — sommet <sha>`. Le second plafond reste une décision de plafond. _Avoid_: plafond automatique, arrêt automatique",
+    "Ce que décide l'architecte au second plafond d'une PR (le premier est un plafond d'office).",
+  ]);
+});
