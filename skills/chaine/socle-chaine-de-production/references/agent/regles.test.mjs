@@ -2170,9 +2170,12 @@ test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qu
   // Un refus de LECTURE_7_9 passe avant l'avertissement (le cas P4 d'A-51 ter, précédé d'un push lisible).
   {
     const c = "git push origin feat/x && git commit -F - <<'EOF'\nfix(chaine): le capitaine seul lance gh pr merge\nl'architecte ne le lance pas\nEOF\ngit log --format='%s' -1";
-    const d = decisionCommande(c, contexte(null).ctx);
+    const { appels, ctx } = contexte(null);
+    const d = decisionCommande(c, ctx);
     assert.equal(d?.decision, 'refuser');
     assert.deepEqual(d, LECTURE_7_9.decisionCommande(c, {}));
+    // Le lecteur a bien lu les étiquettes (l'avertissement), et l'union l'a remplacé par son refus.
+    assert.equal(appels.n, 1);
   }
   // En régime 7, GitHub n'est jamais lu.
   {
