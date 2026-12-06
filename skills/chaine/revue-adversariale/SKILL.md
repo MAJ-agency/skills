@@ -55,12 +55,13 @@ Outil **Agent**, agent `maj-skills:axe-de-relecture` (paramètre `subagent_type`
 
 La session relit chaque constat dans le code, ligne citée ouverte. **Sans règle citée** : écarté, sans discussion. **Faux** (la règle ne s'applique pas, ou le code la respecte déjà) : écarté, avec la raison en une phrase dans la section de PR. **Juste** : gardé avec sa gravité. Un constat juste ne se conteste pas parce qu'il est gênant. Un constat faux ne se corrige pas pour faire plaisir au relecteur.
 
-## Étape 5 — Corriger, répondre, étiqueter
+## Étape 5 — Corriger, répondre, pré-contrôler, étiqueter
 
 1. **Bloquants** : corrigés, chacun avec le test qui l'aurait attrapé quand c'est possible. **À corriger** : corrigés, ou laissés avec une raison écrite. **Doutes** : une ligne de réponse chacun dans la section de PR.
 2. Si les corrections débordent des lignes signalées, **relancer une revue** sur le nouveau diff, avec un sous-agent neuf lancé par `maj-skills:axe-de-relecture` (même repli : la session relance le même message, entier, par l'agent générique). Deux tours au plus : au-delà, le dire à l'humain plutôt que boucler.
 3. **Ajouter** la section de [`references/section-pr.md`](references/section-pr.md) au corps de la PR, sans effacer ce qui y est, avec sa ligne « Agent des relecteurs » (la dernière des lignes de tête, après « Résultat »). Un titre `## Revue adversariale` hors bloc de code : sans lui, le capitaine renvoie toute PR qui touche du code. Lire le corps, concaténer, réécrire le tout : par l'outil GitHub MCP, `pull_request_read` puis `update_pull_request` avec le corps complet ; avec `gh`, en REST (`gh api 'repos/{owner}/{repo}/pulls/<n>' --jq .body`, puis `gh api -X PATCH … -F 'body=@body.md'`) : `gh pr edit` passe par GraphQL, refusé depuis les sessions cloud.
-4. Poser `à-fusionner` (`CLAUDE.md` § « Fusion vers `develop` : une file, un capitaine »).
+4. **Jouer le pré-contrôle** après le dernier push : `bash scripts/chaine/pre-controle.sh <n>` (skill `fusionner`, « Pré-contrôle de la session auteur » ; absent du projet : `bash ~/.claude/plugins/marketplaces/maj/skills/chaine/fusionner/scripts/pre-controle.sh <n>`). En lecture seule, il joue ce que le capitaine jugera, par ses propres scripts : cette section selon les chemins touchés, la ligne `/security-review` sur un chemin sensible, la cible, la pile, le titre. Sortie 4 : sa dernière ligne est le motif que le capitaine écrirait, et la correction ; corriger, pousser, le rejouer. Sortie 7 : le capitaine la sauterait sans renvoi, la ligne dit quoi attendre.
+5. **Vert (sortie 0), alors seulement** poser `à-fusionner` (`CLAUDE.md` § « Fusion vers `develop` : une file, un capitaine » ; en régime 8, la demande de relecture puis `à-relire`).
 
 **Le relecteur humain** relit cette section avant que la PR ne passe. Il doit pouvoir **expliquer le diff** à partir d'elle et du code. S'il n'y arrive pas, il retire `à-fusionner` et pose sa question sur la PR. Un code que personne dans l'équipe ne sait expliquer est une dette, même vert en CI.
 
@@ -72,4 +73,5 @@ La session relit chaque constat dans le code, ligne citée ouverte. **Sans règl
 - Ajouter au prompt « et toute autre remarque utile » : la liste est fermée.
 - Corriger une « amélioration » proposée hors critères.
 - Poser `à-fusionner` avec un bloquant ouvert.
+- Poser `à-fusionner` avant un pré-contrôle vert sur le dernier sommet poussé.
 - Lancer la revue en CI ou par une Action GitHub.
