@@ -50,7 +50,7 @@ Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 | 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                                                                                                               |
 | 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 fusionné (#234, 9.9.0) ; ticket 3 fusionné (#235, 9.10.0) ; **chantier livré** |
 | 4   | Lot C : coût de la relecture   | `skills` | `docs/issues/cout-relecture/` | l'architecte | ticket 1 fusionné (#240, 9.11.0), ticket 4 de `passe-de-forme` fusionné (#243, 9.11.1), ticket 2 fusionné (#245, 9.12.0) ; **chantier livré** |
-| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | livré : spec (#251), ticket 1 (#253, 9.13.0), ticket 2 (#254, 9.14.0), ticket 3 (#255, 9.15.0) |
+| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | livré : spec (#251), ticket 1 (#253, 9.13.0), ticket 2 (#254, 9.14.0), ticket 3 (#255, 9.15.0), ticket 4 (#260, 9.16.0) |
 
 ## Decisions-so-far
 
@@ -78,6 +78,8 @@ Décisions du produit :
 - P-13 — (2026-12-05) Réponse A : le troisième projet, en régime 8, reçoit la nouvelle version dès la fusion de T3, en mise à jour simple. `anchorpost` et le quatrième projet, en régime 7, passent au régime 8 plus tard, une fois la relecture allégée vue sur quelques PR du troisième projet. Raison : mesurer le gain avant de payer deux bascules.
 - P-14 — (2026-12-05) Lancer le lot B (arrêt de la relecture au troisième refus, chaque bloquant justifié par ce qu'un agent coderait autrement) et T2 (à partir du deuxième tour, ne relire que le delta). Raison : la mesure du 2026-12-05 dans le troisième projet, 732 $ de relecture pour 22 PR entre 18 h 40 et 22 h UTC, dont la moitié sur quatre PR refusées surtout pour la forme (une PR à 167 $ sur six tours). T5 attend le résultat de ces deux-là.
 - P-15 — (2026-12-06) Le troisième projet garde `relecture.securityReview: livraison` avant qu'Aikido soit exigé. Raison : la sécurité reste bloquante à la livraison, et `/security-review` ne tourne plus à chaque tour de relecture, ce qui baisse le coût mesuré le 2026-12-05. L'écart noté le 2026-12-05 est levé.
+- P-16 — (2026-12-06) Second avis à la validation : une PR qui exige deux relectures n'en reçoit plus qu'une par tour ; la seconde session n'est lancée qu'au même sommet, quand la première valide. Un refus de la première renvoie la PR à l'auteur sans attendre de second verdict. Raison : mesure du troisième projet du 2026-12-06, 79 tours à deux verdicts, dont 11 seulement où une session valide et l'autre refuse ; dans les autres refus, le second verdict n'apporte rien. Spec : `docs/issues/second-avis/second-avis.spec.md`.
+- P-17 — (2026-12-06) Contrôle des renvois : un script vérifie que les fichiers, les lignes et les identifiants cités dans un ticket ou une spec existent sur la branche, avant la relecture. Raison : les renvois faux (critère K4) sont une cause fréquente de refus mesurée chez le troisième projet, et une machine les trouve en quelques secondes. Spec : `docs/issues/controle-des-renvois/controle-des-renvois.spec.md`.
 - P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
 
 Décisions de l'architecte :
@@ -116,6 +118,7 @@ Décisions de l'architecte :
 | ticket relecture-bornee 1 du 2026-12-05        | ticket     | 2,25 $, session archivée (contexte 162 k jetons)          |
 | ticket relecture-bornee 2 du 2026-12-05        | ticket     | 5,04 $, session archivée (contexte 235 k jetons)          |
 | ticket relecture-bornee 3 du 2026-12-06        | ticket     | 6,19 $, session archivée (contexte 288 k jetons)          |
+| ticket relecture-bornee 4 du 2026-12-06        | ticket     | 5,35 $, session archivée (contexte 198 k jetons)          |
 | capitaine skills du 2026-12-05 (4)             | capitaine  | 1,01 $, session archivée (contexte 133 k jetons)          |
 
 ## Passation
@@ -138,6 +141,7 @@ Gestes du produit en attente :
 
 ## Journal
 
+- 2026-12-06 10 h UTC — #260 fusionnée (60bafa7, 9.16.0) : un push vers une PR `à-relire` est refusé en régime 8. A-8 corrigée avant la fusion : l'avertissement n'accorde plus de permission (`permissionDecision` retiré). P-16 et P-17 : specs `second-avis` et `controle-des-renvois` écrites par deux agents, tranchées par l'architecte, relues trois fois chacune par un agent neuf ; bloquants corrigés après chaque relecture, les derniers vérifiés par l'architecte.
 - 2026-12-06 2 h UTC — #256 fusionnée (ca586f0), capitaine (4) archivé. P-15 : le produit valide `securityReview: livraison` pour le troisième projet ; son architecte prévenu, avec la liste des versions 9.13.0 à 9.15.0 et la mesure attendue.
 - 2026-12-06 1 h 30 UTC — **Lot B et T2 livrés.** #251 (spec) fusionnée à 22 h 57 ; #253 (ticket 1, 9.13.0) à 23 h 40 ; #254 (ticket 2, 9.14.0) à 0 h 22 ; #255 (ticket 3, 9.15.0) à 1 h 24. Chaque arbre fusionné est identique au sommet ordonné. Sessions archivées : 2,25 $, 5,04 $ et 6,19 $. Un premier lancement du capitaine (4) renvoyait à un fichier illisible pour lui : archivé avant tout geste, relancé avec la procédure entière.
 - 2026-12-05 22 h 45 UTC — Spec `relecture-bornee` et ses trois tickets relus par un agent neuf : quatre bloquants (bancs existants que les tickets 2 et 3 changeaient sans les nommer, rejeu du Relecteur après le plafond d'office) et cinq mineurs, tous corrigés. Capitaine (3) archivé, 0,81 $. Capitaine (4) lancé pour la PR de cette spec.
