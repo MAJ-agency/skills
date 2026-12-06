@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.19.0 — 2026-12-06
+## 9.20.0 — 2026-12-06
 
 Mineure : un skill neuf, `cahier-de-recette`, la recette d'une livraison par une recetteuse humaine dans une page Claude Artifact.
 
@@ -18,6 +18,23 @@ Mineure : un skill neuf, `cahier-de-recette`, la recette d'une livraison par une
 
 - Brancher le projet une fois : la section `recette` de `.claude/chaine.json` et les scripts `mettreEnPlace` et `verifierPrealables` du projet (`references/branchement.md` du skill), puis `node <dossier du skill>/scripts/cahier.mjs branchement`. Le rejeu agent demande en plus `photo` et `remiseEnEtat`.
 - Rien à reposer pour le skill : le script se lance depuis le plugin. Un projet dont la documentation cite `maj-skills:cahier-de-recette` repose `scripts/verify/references-agent-integrees.json` (gabarit de `socle-monorepo`), qui l'admet désormais.
+
+## 9.19.0 — 2026-12-06
+
+Mineure : un script du skill `tickets` vérifie les renvois des tickets, des specs et des cartes d'une branche, et la session auteur le joue avant le dernier push.
+
+### Ce qui change
+
+- **`scripts/docs/renvois.mjs --base <ref> [--sommet <ref>]`** (skill `tickets`, neuf) vérifie que les fichiers, les lignes, les noms cités avec leurs lignes et les identifiants que citent les tickets, les specs et les cartes du diff existent dans l'arbre du sommet. Il ne lit que les lignes que le diff ajoute ou modifie. Il écrit une ligne par renvoi faux, avec la ligne du texte qui cite, `<texte>:<ligne> — <renvoi> — <cause>`, puis une ligne de compte. Sortie 0 sans renvoi faux, 1 avec, 2 sur un usage faux, une grammaire absente ou une commande git en échec. Aucune étape de CI.
+- **La session auteur le joue avant le dernier push**, celui de `Status: Fait — PR #<n>`, et corrige ses renvois avant la demande de relecture (`chaine-de-production.md` § 5, point 5). `demande.mjs` ne change pas.
+- **Le gabarit du ticket** gagne, sous `## Où`, la ligne `` - `{{fichier à créer}}` (à créer) — {{ce qu'on y fait}} `` : un fichier absent annoncé ainsi n'est pas faux.
+- **Ses cinq faux positifs connus et leur remède dans le texte** (la marque, le chemin entier, un bloc de code) sont dans le skill `tickets`, étape « au quotidien » ; ses faux négatifs connus, dans l'en-tête du script.
+- **Sa recherche d'identifiants**, `chercherIdentifiant`, est tenue égale à celle de `contexte-ticket.mjs` par un banc du plugin, `scripts/renvois-et-contexte.test.mjs`, que les projets ne posent pas.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rejouer `tickets poser` : `scripts/docs/renvois.mjs` et son banc `renvois.test.mjs`, et le gabarit `docs/agents/gabarits/ticket.issue.md`.
+- Reposer `docs/agents/chaine-de-production.md` § 5 (point 5). Puis la session auteur joue le script avant le dernier push de chaque PR.
 
 ## 9.18.0 — 2026-12-06
 
