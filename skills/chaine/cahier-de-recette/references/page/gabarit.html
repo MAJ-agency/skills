@@ -1,0 +1,822 @@
+<title>Cahier de recette</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Mise en page : un poste de pointage — le guide de la recette, puis un parcours par carte, chaque cas une ligne à cocher avec ses étapes. */
+:root {
+  --fond: #f4f6f9;
+  --surface: #ffffff;
+  --trait: #d9dfe8;
+  --texte: #17202c;
+  --muet: #5b6778;
+  --marque: #16386f;
+  --marque-pale: #e7edf7;
+  --ok: #17794a;
+  --ok-pale: #e3f3ea;
+  --ko: #c2272d;
+  --ko-pale: #fbe7e7;
+  --bloque: #a35c00;
+  --bloque-pale: #fdf0dc;
+  --na: #6b7280;
+  --na-pale: #eceef1;
+  --f-titre: "Barlow Semi Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-texte: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fond: #0f141b; --surface: #171e28; --trait: #2c3746; --texte: #e6ebf2; --muet: #9aa6b6;
+    --marque: #8db4f5; --marque-pale: #1d2a40;
+    --ok: #5cc98f; --ok-pale: #15301f; --ko: #f07a7e; --ko-pale: #3a1a1c;
+    --bloque: #f0b35c; --bloque-pale: #392914; --na: #a0a8b4; --na-pale: #232b36;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fond: #0f141b; --surface: #171e28; --trait: #2c3746; --texte: #e6ebf2; --muet: #9aa6b6;
+  --marque: #8db4f5; --marque-pale: #1d2a40;
+  --ok: #5cc98f; --ok-pale: #15301f; --ko: #f07a7e; --ko-pale: #3a1a1c;
+  --bloque: #f0b35c; --bloque-pale: #392914; --na: #a0a8b4; --na-pale: #232b36;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--fond); color: var(--texte); font-family: var(--f-texte); font-size: 15px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--fond); }
+.page { max-width: 1080px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 24px; }
+h1, h2, h3 { font-family: var(--f-titre); text-wrap: balance; margin: 0; }
+h1 { font-size: 2rem; font-weight: 700; color: var(--marque); line-height: 1.1; }
+h2 { font-size: 1.45rem; font-weight: 700; }
+h3 { font-size: 1rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--muet); }
+p { margin: 0; }
+a { color: var(--marque); }
+b, strong { font-weight: 700; }
+button, select, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--marque); outline-offset: 2px; }
+.code { font-family: var(--f-code); font-size: .84em; }
+.mdp { font-family: var(--f-code); font-size: .84em; background: var(--marque-pale); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+
+/* Bandeau de campagne */
+.campagne { background: var(--surface); border: 1px solid var(--trait); border-radius: 12px; padding: 20px; display: grid; gap: 16px; }
+.campagne .chapeau { display: grid; gap: 8px; max-width: 72ch; }
+.campagne .chapeau p { color: var(--muet); }
+.compteurs { display: flex; flex-wrap: wrap; gap: 8px 20px; font-variant-numeric: tabular-nums; }
+.compteur { display: flex; align-items: baseline; gap: 6px; }
+.compteur b { font-family: var(--f-titre); font-size: 1.6rem; }
+.compteur span { color: var(--muet); font-size: .9rem; }
+.barre { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: var(--na-pale); }
+.barre i { display: block; height: 100%; }
+.barre .ok { background: var(--ok); } .barre .ko { background: var(--ko); } .barre .bloque { background: var(--bloque); } .barre .na { background: var(--na); }
+.etat-donnees { font-size: .9rem; color: var(--muet); }
+.etat-donnees.alerte { color: var(--bloque); }
+.actions-campagne { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { border: 1px solid var(--trait); background: var(--surface); border-radius: 8px; padding: 8px 14px; min-height: 40px; cursor: pointer; font-weight: 600; }
+.btn:hover { border-color: var(--marque); }
+.btn.principal { background: var(--marque); border-color: var(--marque); color: var(--surface); }
+.retour-action { font-size: .9rem; color: var(--muet); align-self: center; }
+
+/* Guide */
+.bloc { background: var(--surface); border: 1px solid var(--trait); border-radius: 12px; padding: 20px; display: grid; gap: 14px; }
+details.guide { background: var(--surface); border: 1px solid var(--trait); border-radius: 12px; }
+details.guide > summary { cursor: pointer; padding: 16px 20px; font-family: var(--f-titre); font-size: 1.3rem; font-weight: 700; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+details.guide > summary::-webkit-details-marker { display: none; }
+details.guide > summary::after { content: "Afficher"; font-family: var(--f-texte); font-size: .85rem; font-weight: 600; color: var(--marque); }
+details.guide[open] > summary::after { content: "Masquer"; }
+details.guide > .contenu { padding: 0 20px 20px; display: grid; gap: 14px; max-width: 78ch; }
+.contenu ol, .contenu ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.encart { background: var(--marque-pale); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
+.statut-exemple { display: inline-block; border-radius: 6px; padding: 0 8px; font-weight: 700; font-size: .85rem; color: var(--surface); }
+.statut-exemple.ok { background: var(--ok); } .statut-exemple.ko { background: var(--ko); } .statut-exemple.bloque { background: var(--bloque); } .statut-exemple.na { background: var(--na); }
+.tableau { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+th { font-weight: 600; color: var(--muet); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; font-weight: 500; }
+.liste-pre { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.liste-pre label { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; cursor: pointer; }
+.liste-pre input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ok); }
+.liste-pre .qui { display: block; font-size: .82rem; color: var(--muet); }
+.fichiers { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Navigation et filtres */
+.outils { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--fond); padding-block: 10px; display: grid; gap: 10px; border-bottom: 1px solid var(--trait); }
+.filtres { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.puce { border: 1px solid var(--trait); background: var(--surface); border-radius: 99px; padding: 5px 12px; cursor: pointer; font-size: .9rem; min-height: 34px; }
+.puce[aria-pressed="true"] { background: var(--marque); border-color: var(--marque); color: var(--surface); }
+.recherche { flex: 1 1 200px; min-width: 0; border: 1px solid var(--trait); border-radius: 8px; padding: 6px 10px; background: var(--surface); min-height: 36px; }
+.saut { display: flex; flex-wrap: wrap; gap: 6px; }
+.saut a { text-decoration: none; font-family: var(--f-code); font-size: .82rem; border: 1px solid var(--trait); border-radius: 6px; padding: 3px 8px; background: var(--surface); color: var(--texte); display: inline-flex; gap: 6px; align-items: center; }
+.saut a .mini { width: 28px; height: 6px; border-radius: 99px; background: var(--na-pale); overflow: hidden; display: inline-flex; }
+.saut a .mini i { height: 100%; }
+
+/* Parcours */
+.parcours { background: var(--surface); border: 1px solid var(--trait); border-radius: 12px; overflow: hidden; scroll-margin-top: 140px; }
+.parcours > header { padding: 18px 20px; display: grid; gap: 12px; border-bottom: 1px solid var(--trait); }
+.titre-parcours { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.plaque { font-family: var(--f-titre); font-weight: 700; font-size: 1.1rem; background: var(--marque); color: var(--surface); border-radius: 6px; padding: 2px 10px; letter-spacing: .04em; }
+.but { max-width: 75ch; }
+.meta-parcours { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .86rem; color: var(--muet); }
+.meta-parcours b { color: var(--texte); font-weight: 600; }
+.prerequis { background: var(--marque-pale); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
+.prerequis h3 { color: var(--marque); font-size: .85rem; }
+.prerequis ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.avancement-parcours { font-size: .88rem; color: var(--muet); font-variant-numeric: tabular-nums; }
+
+.cas { list-style: none; margin: 0; padding: 0; }
+.cas > li { border-top: 1px solid var(--trait); padding: 16px 20px; display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; }
+.cas > li:first-child { border-top: 0; }
+.cas > li[data-statut="ok"] { background: linear-gradient(90deg, var(--ok-pale), transparent 40%); }
+.cas > li[data-statut="ko"] { background: linear-gradient(90deg, var(--ko-pale), transparent 55%); }
+.cas > li[data-statut="bloque"] { background: linear-gradient(90deg, var(--bloque-pale), transparent 45%); }
+.cas > li[data-statut="na"] { background: linear-gradient(90deg, var(--na-pale), transparent 35%); }
+.ident { display: grid; gap: 6px; justify-items: start; }
+.ident .num { font-family: var(--f-code); font-size: .85rem; font-weight: 500; }
+.type { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-radius: 4px; padding: 1px 6px; border: 1px solid currentColor; }
+.type.nominal { color: var(--marque); } .type.erreur { color: var(--ko); } .type.variante { color: var(--muet); }
+.type.contre { color: var(--ok); } .type.mobile { color: var(--muet); } .type.confirmer { color: var(--bloque); }
+.corps { display: grid; gap: 8px; min-width: 0; }
+.titre-cas { font-weight: 700; font-size: 1.02rem; }
+.compte { font-size: .88rem; background: var(--marque-pale); border-radius: 6px; padding: 4px 8px; justify-self: start; }
+.compte b { font-family: var(--f-code); font-weight: 500; font-size: .82rem; }
+.etapes { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.attendu { border-left: 3px solid var(--ok); padding-left: 10px; }
+.attendu::before { content: "Ce que vous devez voir — "; color: var(--ok); font-weight: 700; }
+.statuts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.statut { border: 1px solid var(--trait); background: var(--surface); border-radius: 6px; padding: 4px 9px; min-height: 36px; cursor: pointer; font-size: .85rem; font-weight: 600; }
+.statut:disabled { cursor: not-allowed; opacity: .55; }
+.statut[data-v="ok"][aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.statut[data-v="ko"][aria-pressed="true"] { background: var(--ko); border-color: var(--ko); color: var(--surface); }
+.statut[data-v="bloque"][aria-pressed="true"] { background: var(--bloque); border-color: var(--bloque); color: var(--surface); }
+.statut[data-v="na"][aria-pressed="true"] { background: var(--na); border-color: var(--na); color: var(--surface); }
+.saisie { grid-column: 2 / -1; display: grid; gap: 6px; }
+.saisie .ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.saisie select { border: 1px solid var(--trait); border-radius: 6px; padding: 4px 8px; background: var(--surface); min-height: 34px; }
+.saisie textarea { width: 100%; min-height: 150px; max-height: 70vh; resize: vertical; border: 1px solid var(--trait); border-radius: 8px; padding: 10px 12px; background: var(--surface); font-size: 1rem; line-height: 1.5; }
+.saisie.depot { outline: 2px dashed var(--marque); outline-offset: 4px; border-radius: 8px; }
+.captures { display: grid; gap: 8px; }
+.captures .ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vignettes { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.vignettes:empty { display: none; }
+.vignettes li { display: grid; gap: 4px; justify-items: start; width: 168px; }
+.vignettes a { display: block; width: 168px; height: 112px; border: 1px solid var(--trait); border-radius: 6px; overflow: hidden; background: var(--marque-pale); }
+.vignettes img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vignettes .indispo { display: grid; place-items: center; height: 100%; padding: 6px; font-size: .8rem; color: var(--muet); text-align: center; }
+.vignettes .nom { font-size: .78rem; color: var(--muet); max-width: 168px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vignettes button { border: 1px solid var(--trait); background: var(--surface); border-radius: 6px; padding: 2px 8px; min-height: 30px; font-size: .8rem; cursor: pointer; }
+.vignettes button.confirmer { border-color: var(--ko); color: var(--ko); font-weight: 600; }
+.signe { font-size: .8rem; color: var(--muet); }
+.vide { padding: 20px; color: var(--muet); }
+.cache { display: none !important; }
+
+@media (max-width: 640px) {
+  .cas > li { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
+  .ident { grid-auto-flow: column; justify-content: start; align-items: center; }
+  .statuts { justify-content: flex-start; }
+  .saisie { grid-column: 1; }
+  .parcours > header { padding: 16px; }
+  h1 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: no-preference) { .statut, .puce, .btn { transition: background-color .12s, border-color .12s; } }
+.revise { font-size: .8rem; font-weight: 600; color: var(--bloque); }
+</style>
+
+<div class="page">
+  <section class="campagne" aria-labelledby="titre-campagne">
+    <div class="chapeau">
+      <h1 id="titre-campagne"></h1>
+      <p id="chapeau"></p>
+    </div>
+    <div class="compteurs" id="compteurs" aria-live="polite"></div>
+    <div class="barre" id="barre-globale" aria-hidden="true"></div>
+    <p class="etat-donnees" id="etat-donnees">Connexion aux résultats partagés…</p>
+    <div class="actions-campagne">
+      <button class="btn principal" id="btn-export" type="button">Exporter les résultats (CSV)</button>
+      <button class="btn" id="btn-copier" type="button">Copier les anomalies</button>
+      <span class="retour-action" id="retour-action" role="status"></span>
+    </div>
+    <textarea id="zone-copie" class="cache" readonly aria-label="Anomalies à copier"></textarea>
+  </section>
+
+  <details class="guide" open>
+    <summary>Comment se passe la recette</summary>
+    <div class="contenu">
+      <p id="guide-introduction"></p>
+      <ol>
+        <li><b id="guide-ordre">Jouez les parcours dans l'ordre.</b> Certains partent de ce que le précédent a laissé : le parcours le dit dans ses prérequis. Tout ce qui devait exister avant de commencer est déjà en place (liste plus bas).</li>
+        <li><b>Un cas = un compte, des étapes, un attendu.</b> Connectez-vous avec le compte indiqué, faites les étapes une par une, puis lisez l'écran.</li>
+        <li><b>Cochez un statut pour chaque cas</b>, à droite :
+          <ul>
+            <li><span class="statut-exemple ok">Conforme</span> : l'écran correspond à l'attendu.</li>
+            <li><span class="statut-exemple ko">Anomalie</span> : quelque chose diffère. Choisissez la gravité et écrivez dans la note le texte exact affiché, entre guillemets, avec l'appareil, la taille d'écran et l'heure (une remarque par ligne s'il y en a plusieurs : la note s'agrandit). Ajoutez une capture d'écran : bouton « Ajouter une capture d'écran », ou collez-la directement dans la note (Cmd+V ou Ctrl+V), ou glissez le fichier sur le cas.</li>
+            <li><span class="statut-exemple bloque">Bloqué</span> : vous ne pouvez pas jouer le cas (un cas précédent a échoué, une donnée manque). Dites pourquoi dans la note.</li>
+            <li><span class="statut-exemple na">Non joué</span> : cas sauté volontairement (par exemple « facultatif »).</li>
+          </ul>
+          Recliquer sur le statut choisi l'annule.
+        </li>
+        <li><b>Gravité d'une anomalie</b> : <i>Bloquante</i> (impossible d'aller au bout, erreur, donnée perdue), <i>Majeure</i> (comportement faux mais contournable), <i>Mineure</i> (libellé, mise en page, faute).</li>
+        <li><b>Les « cas d'erreur »</b> sont des fautes faites exprès (un champ vide, un montant interdit) : l'attendu est le message qui doit s'afficher.</li>
+        <li><b>Les « à confirmer »</b> ne sont ni conformes ni en anomalie d'office : notez ce que vous voyez, l'équipe tranchera.</li>
+        <li><b>Téléphone et tablette</b> : chaque parcours a un cas sur petit écran. Prenez votre téléphone, ou dans Chrome : clic droit › « Inspecter » › l'icône de téléphone en haut du panneau, puis choisissez une largeur de 375 px (téléphone) ou 768 px (tablette).</li>
+      </ol>
+      <div class="encart cache" id="guide-encarts"></div>
+    </div>
+  </details>
+
+  <details class="guide">
+    <summary>Se connecter, changer de compte</summary>
+    <div class="contenu">
+      <ol id="connexion-etapes"></ol>
+      <div class="tableau">
+        <table>
+          <thead><tr><th>Repère</th><th>Adresse</th><th>Mot de passe</th><th>Qui c'est</th><th>Sur la page de connexion</th></tr></thead>
+          <tbody id="corps-comptes"></tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+
+  <details class="guide cache" id="guide-courriels">
+    <summary id="courriels-titre">Lire les courriels</summary>
+    <div class="contenu">
+      <p id="courriels-introduction"></p>
+      <ol id="courriels-etapes"></ol>
+      <p id="courriels-note"></p>
+    </div>
+  </details>
+
+  <section class="bloc" aria-labelledby="titre-pre">
+    <h2 id="titre-pre">Déjà en place avant de commencer</h2>
+    <p id="preparation"></p>
+    <ul class="liste-pre" id="liste-prealables"></ul>
+    <div id="bloc-fichiers" class="cache">
+      <h3>Fichiers fictifs à déposer pendant la recette</h3>
+      <p style="margin-block:6px 10px" id="fichiers-introduction"></p>
+      <div class="fichiers" id="fichiers"></div>
+    </div>
+  </section>
+
+  <div class="outils" role="search" aria-label="Filtrer les cas">
+    <div class="filtres" id="filtres">
+      <button class="puce" type="button" data-f="tous" aria-pressed="true">Tous</button>
+      <button class="puce" type="button" data-f="a_jouer" aria-pressed="false">À jouer</button>
+      <button class="puce" type="button" data-f="ko" aria-pressed="false">Anomalies</button>
+      <button class="puce" type="button" data-f="bloque" aria-pressed="false">Bloqués</button>
+      <button class="puce" type="button" data-f="erreur" aria-pressed="false">Cas d'erreur</button>
+      <input class="recherche" id="recherche" type="search" placeholder="Chercher un libellé, un compte, un cas…" aria-label="Chercher">
+    </div>
+    <nav class="saut" id="saut" aria-label="Aller au parcours"></nav>
+  </div>
+
+  <div id="parcours" style="display:grid;gap:20px"></div>
+</div>
+
+<!-- Le cahier de la campagne : écrit par `cahier.mjs page`, jamais à la main. -->
+<script type="application/json" id="cahier">null</script>
+<script>
+(() => {
+  "use strict";
+
+  /* ---------- Contenu de la campagne : lu dans le cahier ---------- */
+
+  const CAHIER = JSON.parse(document.getElementById("cahier").textContent || "null");
+  if (!CAHIER) { document.querySelector(".page").textContent = "Cette page est un gabarit : elle se remplit par « cahier.mjs page »."; return; }
+  const TYPES = { nominal: "Nominal", erreur: "Cas d'erreur", variante: "Variante", contre: "Contre-essai", mobile: "Téléphone / tablette", confirmer: "À confirmer" };
+  const MDP = CAHIER.connexion.motDePasse || "";
+  const COMPTE = Object.fromEntries(CAHIER.comptes.map((c) => [c.id, c]));
+  const mdpDe = (c) => (c && c.motDePasse) || MDP;
+  const PARCOURS = CAHIER.parcours.filter((p) => !p.retire).map((p) => ({ ...p, cas: p.cas.filter((c) => !c.retire) }));
+  const PREALABLES = CAHIER.prealables;
+  const FICHIERS = Object.fromEntries(((CAHIER.fichiers && CAHIER.fichiers.liste) || []).map((f) => [f.nom, f.donnees]));
+  const ORIGINE = (CAHIER.libelles && CAHIER.libelles.origine) || "Origine";
+
+  // Chaque cas porte son identifiant explicite (R1.4) : c'est la clé de son résultat, jamais sa position.
+  const TOUS_LES_CAS = [];
+  for (const p of PARCOURS) for (const c of p.cas) TOUS_LES_CAS.push({ id: c.id, parcours: p.code, type: c.type, compte: c.compte || null, titre: c.titre, etapes: c.etapes, alors: c.attendu, revise: c.revise || 0 });
+
+  /* ---------- État ---------- */
+
+  const STATUTS = [["ok", "Conforme"], ["ko", "Anomalie"], ["bloque", "Bloqué"], ["na", "Non joué"]];
+  const LIBELLE_STATUT = { a_jouer: "À jouer", ok: "Conforme", ko: "Anomalie", bloque: "Bloqué", na: "Non joué" };
+  const GRAVITES = [["", "Gravité…"], ["bloquante", "Bloquante"], ["majeure", "Majeure"], ["mineure", "Mineure"]];
+
+  const resultats = new Map();
+  const prealables = new Map();
+  const noms = new Map();
+  let db = null, user = null, assets = null, monId = null, ecritureOk = true, modeLocal = false;
+  const filtre = { statut: "tous", texte: "" };
+  const enEcriture = new Map();
+
+  /* ---------- Rendu ---------- */
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const el = (tag, attrs = {}, ...enfants) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (v !== undefined && v !== null) n.setAttribute(k, v);
+    }
+    for (const e of enfants) if (e) n.append(e);
+    return n;
+  };
+  // Le texte du cahier, avec trois marques : **gras**, `code`, [[mdp]] (le mot de passe commun). Jamais de HTML.
+  const enLigne = (texte) => {
+    const f = document.createDocumentFragment();
+    for (const morceau of String(texte).split(/(\*\*[^*]+\*\*|`[^`]+`|\[\[mdp\]\])/)) {
+      if (!morceau) continue;
+      if (morceau === "[[mdp]]") f.append(el("span", { class: "mdp", text: MDP }));
+      else if (/^\*\*[^*]+\*\*$/.test(morceau)) f.append(el("b", {}, enLigne(morceau.slice(2, -2))));
+      else if (/^`[^`]+`$/.test(morceau)) f.append(el("span", { class: "code", text: morceau.slice(1, -1) }));
+      else f.append(document.createTextNode(morceau));
+    }
+    return f;
+  };
+  const remplir = (sel, texte) => { const n = $(sel); n.textContent = ""; n.append(enLigne(texte)); };
+  const dateCourte = (iso) => {
+    try { return new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+    catch { return ""; }
+  };
+
+  function rendreCampagne() {
+    $("#titre-campagne").textContent = CAHIER.titre;
+    remplir("#chapeau", CAHIER.chapeau);
+    remplir("#guide-introduction", CAHIER.guide.introduction);
+    if (PARCOURS.length) $("#guide-ordre").textContent = PARCOURS.length > 1 ? `Jouez les parcours dans l'ordre, de ${PARCOURS[0].code} à ${PARCOURS[PARCOURS.length - 1].code}.` : `Jouez le parcours ${PARCOURS[0].code}.`;
+    const encarts = CAHIER.guide.encarts || [];
+    if (encarts.length) { const z = $("#guide-encarts"); for (const t of encarts) z.append(el("p", {}, enLigne(t))); z.classList.remove("cache"); }
+    for (const t of CAHIER.connexion.etapes) $("#connexion-etapes").append(el("li", {}, enLigne(t)));
+    const co = CAHIER.courriels;
+    if (co) {
+      if (co.titre) $("#courriels-titre").textContent = co.titre;
+      if (co.introduction) remplir("#courriels-introduction", co.introduction); else $("#courriels-introduction").remove();
+      for (const t of co.etapes || []) $("#courriels-etapes").append(el("li", {}, enLigne(t)));
+      if (!(co.etapes || []).length) $("#courriels-etapes").remove();
+      if (co.note) remplir("#courriels-note", co.note); else $("#courriels-note").remove();
+      $("#guide-courriels").classList.remove("cache");
+    }
+    remplir("#preparation", CAHIER.preparation);
+  }
+
+  function rendreComptes() {
+    const corps = $("#corps-comptes");
+    for (const c of CAHIER.comptes) {
+      corps.append(el("tr", {},
+        el("td", { class: "rep", text: c.id }),
+        el("td", { class: "code", text: c.adresse }),
+        el("td", {}, el("span", { class: "mdp", text: mdpDe(c) })),
+        el("td", { text: c.role }),
+        el("td", { text: c.acces })));
+    }
+  }
+
+  function rendreFichiers() {
+    const noms = Object.keys(FICHIERS);
+    if (!noms.length) return;
+    $("#bloc-fichiers").classList.remove("cache");
+    remplir("#fichiers-introduction", CAHIER.fichiers.introduction || "");
+    const z = $("#fichiers");
+    for (const nom of noms) {
+      const b = el("button", { type: "button", class: "btn", text: `Télécharger ${nom}` });
+      b.addEventListener("click", () => telecharger(nom));
+      z.append(b);
+    }
+  }
+
+  function rendrePrealables() {
+    const ul = $("#liste-prealables");
+    ul.textContent = "";
+    for (const { id, texte } of PREALABLES) {
+      const etat = prealables.get(id);
+      const box = el("input", { type: "checkbox", id: `pre-${id}` });
+      box.checked = !!etat?.fait;
+      box.disabled = !ecritureOk;
+      box.addEventListener("change", () => ecrirePrealable(id, box.checked));
+      const qui = etat?.fait ? el("span", { class: "qui", text: `Vérifié${etat.par ? " par " + (noms.get(etat.par) || "l'équipe") : " par l'équipe"}${etat.le ? ", " + dateCourte(etat.le) : ""}` }) : null;
+      const span = el("span", {}, el("b", { class: "code", text: id + " " }), enLigne(texte), qui);
+      ul.append(el("li", {}, el("label", { for: `pre-${id}` }, box, span)));
+    }
+  }
+
+  function rendreParcours() {
+    const conteneur = $("#parcours");
+    const saut = $("#saut");
+    for (const p of PARCOURS) {
+      saut.append(el("a", { href: `#${p.code.toLowerCase()}`, "data-p": p.code }, document.createTextNode(p.code), el("span", { class: "mini", "aria-hidden": "true" })));
+      const section = el("section", { class: "parcours", id: p.code.toLowerCase(), "aria-labelledby": `t-${p.code}` });
+      const entete = el("header");
+      const meta = el("div", { class: "meta-parcours" });
+      if (p.origine) meta.append(el("span", {}, el("b", { text: `${ORIGINE} : ` }), document.createTextNode(p.origine)));
+      if ((p.regles || []).length) meta.append(el("span", {}, el("b", { text: "Règles : " }), document.createTextNode(p.regles.join(", "))));
+      entete.append(
+        el("div", { class: "titre-parcours" }, el("span", { class: "plaque", text: p.code }), el("h2", { id: `t-${p.code}`, text: p.titre })),
+        el("p", { class: "but" }, enLigne(p.but)),
+        meta.childNodes.length ? meta : null,
+      );
+      if ((p.prerequis || []).length) {
+        const pre = el("div", { class: "prerequis" }, el("h3", { text: "Prérequis" }));
+        const ul = el("ul");
+        for (const t of p.prerequis) ul.append(el("li", {}, enLigne(t)));
+        pre.append(ul);
+        entete.append(pre);
+      }
+      entete.append(el("p", { class: "avancement-parcours", id: `av-${p.code}` }));
+      section.append(entete);
+      const liste = el("ol", { class: "cas" });
+      for (const c of TOUS_LES_CAS.filter((x) => x.parcours === p.code)) liste.append(rendreCas(c));
+      section.append(liste, el("p", { class: "vide cache", id: `vide-${p.code}`, text: "Aucun cas de ce parcours ne correspond au filtre." }));
+      conteneur.append(section);
+    }
+  }
+
+  function rendreCas(c) {
+    const li = el("li", { id: `cas-${c.id}`, "data-id": c.id, "data-statut": "a_jouer" });
+    const compte = COMPTE[c.compte];
+    const ligneCompte = c.compte ? el("p", { class: "compte" },
+      document.createTextNode("Se connecter en tant que "),
+      el("b", { text: c.compte }),
+      compte ? document.createTextNode(` — ${compte.adresse} · mot de passe ${mdpDe(compte)}`) : null) : null;
+    const etapes = el("ol", { class: "etapes" });
+    for (const e of c.etapes) etapes.append(el("li", {}, enLigne(e)));
+    li.append(
+      el("div", { class: "ident" }, el("span", { class: "num", text: c.id }), el("span", { class: `type ${c.type}`, text: TYPES[c.type] })),
+      el("div", { class: "corps" },
+        el("p", { class: "titre-cas", text: c.titre }),
+        ligneCompte,
+        etapes,
+        el("p", { class: "attendu" }, enLigne(c.alors))),
+    );
+    const groupe = el("div", { class: "statuts", role: "group", "aria-label": `Statut du cas ${c.id}` });
+    for (const [v, l] of STATUTS) {
+      const b = el("button", { type: "button", class: "statut", "data-v": v, "aria-pressed": "false", text: l });
+      b.addEventListener("click", () => {
+        const actuel = resultats.get(c.id)?.statut || "a_jouer";
+        majCas(c.id, { statut: actuel === v ? "a_jouer" : v });
+      });
+      groupe.append(b);
+    }
+    li.append(groupe);
+    const saisie = el("div", { class: "saisie" });
+    const ligne = el("div", { class: "ligne" });
+    const grav = el("select", { id: `grav-${c.id}`, "aria-label": `Gravité de l'anomalie ${c.id}`, class: "cache" });
+    for (const [v, l] of GRAVITES) grav.append(el("option", { value: v, text: l }));
+    grav.addEventListener("change", () => majCas(c.id, { gravite: grav.value }));
+    ligne.append(grav, el("span", { class: "signe" }), el("span", { class: "revise" }));
+    const note = el("textarea", { id: `note-${c.id}`, rows: "6", "aria-label": `Note sur le cas ${c.id}`, placeholder: "Texte exact affiché, entre guillemets ; appareil et taille d'écran ; heure ; ce qui diffère de l'attendu. Plusieurs remarques : une par ligne. Une capture d'écran se colle ici (Cmd+V ou Ctrl+V)." });
+    let minuteur = null;
+    const enregistrerNote = () => {
+      clearTimeout(minuteur);
+      const avant = resultats.get(c.id)?.note || "";
+      if (note.value !== avant) majCas(c.id, { note: note.value });
+    };
+    note.addEventListener("input", () => { ajuster(note); clearTimeout(minuteur); minuteur = setTimeout(enregistrerNote, 1200); });
+    note.addEventListener("focus", () => ajuster(note));
+    note.addEventListener("blur", enregistrerNote);
+    note.addEventListener("paste", (e) => {
+      const images = [...(e.clipboardData?.files || [])].filter(estImage);
+      if (!images.length) return;
+      e.preventDefault();
+      ajouterCaptures(c.id, images);
+    });
+
+    const choix = el("input", { type: "file", accept: TYPES_IMAGE.join(","), multiple: "", class: "cache", id: `fic-${c.id}`, tabindex: "-1", "aria-hidden": "true" });
+    choix.addEventListener("change", () => { const f = [...choix.files]; choix.value = ""; ajouterCaptures(c.id, f); });
+    const bAjout = el("button", { type: "button", class: "btn btn-capture", text: "Ajouter une capture d'écran" });
+    bAjout.addEventListener("click", () => choix.click());
+    const captures = el("div", { class: "captures" },
+      el("div", { class: "ligne" }, bAjout, choix, el("span", { class: "signe aide-capture" }), el("span", { class: "signe etat-capture", role: "status" })),
+      el("ul", { class: "vignettes", "aria-label": `Captures d'écran du cas ${c.id}` }));
+
+    saisie.addEventListener("dragover", (e) => { if (![...(e.dataTransfer?.types || [])].includes("Files") || !assets || !ecritureOk) return; e.preventDefault(); saisie.classList.add("depot"); });
+    saisie.addEventListener("dragleave", (e) => { if (!saisie.contains(e.relatedTarget)) saisie.classList.remove("depot"); });
+    saisie.addEventListener("drop", (e) => {
+      saisie.classList.remove("depot");
+      const f = [...(e.dataTransfer?.files || [])];
+      if (!f.length) return;
+      e.preventDefault();
+      ajouterCaptures(c.id, f);
+    });
+    saisie.append(ligne, note, captures);
+    li.append(saisie);
+    return li;
+  }
+
+  /* ---------- Captures d'écran ---------- */
+
+  const TYPES_IMAGE = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+  const MAX_CAPTURES = 10;
+  const ID_ASSET = /^[0-9a-f]{32}$/;
+  const estImage = (f) => TYPES_IMAGE.includes(f.type);
+  function ajuster(t) {
+    if (t.offsetParent === null) return;
+    t.style.height = "auto";
+    t.style.height = `${Math.max(150, t.scrollHeight + 4)}px`;
+  }
+  function messageAsset(e) {
+    const code = e && e.code;
+    if (code === "too_large") return "Image trop lourde (20 Mo au plus) : réduisez-la ou recadrez-la.";
+    if (code === "unsupported_type") return "Format refusé : PNG, JPEG, GIF ou WebP seulement.";
+    if (code === "quota_or_state") return "Le stockage des captures est plein : prévenez l'équipe.";
+    if (code === "rate_limited") return "Trop d'envois d'un coup : patientez quelques secondes et recommencez.";
+    if (code === "not_granted" || code === "capability_disabled" || code === "capability_removed") return "Votre accès ne permet pas d'ajouter de capture ici.";
+    if (code === "upstream_auth") return "Session expirée : rechargez la page.";
+    return "La capture n'a pas pu être envoyée : vérifiez la connexion et recommencez.";
+  }
+  async function ajouterCaptures(id, fichiers) {
+    const li = document.getElementById(`cas-${id}`);
+    const st = li.querySelector(".etat-capture");
+    if (!assets || !ecritureOk) { st.textContent = "Votre accès ne permet pas d'ajouter de capture ici."; return; }
+    const images = fichiers.filter(estImage);
+    if (!images.length) { st.textContent = "Seules les images sont acceptées : PNG, JPEG, GIF ou WebP."; return; }
+    for (const f of images) {
+      if ((resultats.get(id)?.captures || []).length >= MAX_CAPTURES) { st.textContent = `${MAX_CAPTURES} captures au plus par cas : retirez-en une pour en ajouter.`; return; }
+      st.textContent = `Envoi de « ${f.name || "capture"} »…`;
+      try {
+        const r = await assets.upload(f);
+        const actuelles = resultats.get(id)?.captures || [];
+        majCas(id, { captures: [...actuelles, { id: r.id, nom: String(f.name || "capture").slice(0, 120), le: new Date().toISOString() }] });
+        st.textContent = "Capture ajoutée.";
+      } catch (e) { st.textContent = messageAsset(e); return; }
+    }
+  }
+  function retirerCapture(id, assetId) {
+    if (!ecritureOk) return;
+    majCas(id, { captures: (resultats.get(id)?.captures || []).filter((x) => x.id !== assetId) });
+    if (assets) assets.delete(assetId).catch(() => { /* fichier d'un autre : le lien est retiré, le fichier reste */ });
+    const li = document.getElementById(`cas-${id}`);
+    if (li) li.querySelector(".etat-capture").textContent = "Capture retirée.";
+  }
+  function rendreVignettes(li, id, caps) {
+    const ul = li.querySelector(".vignettes");
+    const cle = `${caps.map((x) => x.id).join(",")}|${ecritureOk}`;
+    if (ul.dataset.cle === cle) return;
+    ul.dataset.cle = cle;
+    ul.textContent = "";
+    caps.forEach((cap, i) => {
+      const src = `/_blob/${cap.id}`;
+      const img = el("img", { src, alt: `Capture ${i + 1} du cas ${id}${cap.nom ? " : " + cap.nom : ""}`, loading: "lazy" });
+      const lien = el("a", { href: src, target: "_blank", rel: "noopener", title: "Ouvrir en grand" }, img);
+      img.addEventListener("error", () => { lien.textContent = ""; lien.append(el("span", { class: "indispo", text: "Capture non affichable ici" })); }, { once: true });
+      const item = el("li", {}, lien, el("span", { class: "nom", text: cap.nom || `Capture ${i + 1}` }));
+      if (ecritureOk) {
+        const b = el("button", { type: "button", text: "Retirer", "aria-label": `Retirer la capture ${i + 1} du cas ${id}` });
+        b.addEventListener("click", () => {
+          if (!b.classList.contains("confirmer")) { b.classList.add("confirmer"); b.textContent = "Confirmer le retrait"; return; }
+          retirerCapture(id, cap.id);
+        });
+        b.addEventListener("blur", () => { b.classList.remove("confirmer"); b.textContent = "Retirer"; });
+        item.append(b);
+      }
+      ul.append(item);
+    });
+  }
+
+  function appliquerCas(id) {
+    const li = document.getElementById(`cas-${id}`);
+    if (!li) return;
+    const c = TOUS_LES_CAS.find((x) => x.id === id);
+    const r = resultats.get(id) || {};
+    const statut = r.statut || "a_jouer";
+    li.dataset.statut = statut;
+    li.querySelectorAll(".statut").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.v === statut)); b.disabled = !ecritureOk; });
+    const grav = li.querySelector("select");
+    grav.classList.toggle("cache", statut !== "ko");
+    grav.value = r.gravite || "";
+    grav.disabled = !ecritureOk;
+    const note = li.querySelector("textarea");
+    if (document.activeElement !== note) { note.value = r.note || ""; ajuster(note); }
+    note.readOnly = !ecritureOk;
+    const peutAjouter = !!assets && ecritureOk;
+    li.querySelector(".btn-capture").disabled = !peutAjouter;
+    li.querySelector(".aide-capture").textContent = peutAjouter
+      ? "ou collez-la (Cmd+V, Ctrl+V) dans la note, ou glissez-la ici. Cliquez une capture pour l'ouvrir en grand."
+      : (modeLocal || !db ? "Les captures demandent d'ouvrir la page depuis claude.ai, connecté." : "Votre accès ne permet pas d'ajouter de capture : décrivez l'écran dans la note.");
+    rendreVignettes(li, id, r.captures || []);
+    li.querySelector(".signe").textContent = r.par || r.le
+      ? `${LIBELLE_STATUT[statut]}${r.par ? " — " + (noms.get(r.par) || "un membre de l'équipe") : ""}${r.le ? ", " + dateCourte(r.le) : ""}`
+      : "";
+    // Un cas dont le texte a changé depuis la saisie : la saisie reste, le cas est à rejouer.
+    li.querySelector(".revise").textContent = statut !== "a_jouer" && c && c.revise && Number.isInteger(r.v) && r.v < c.revise ? `Cas révisé depuis cette saisie : à rejouer` : "";
+  }
+
+  function visible(c) {
+    const r = resultats.get(c.id) || {};
+    const s = r.statut || "a_jouer";
+    if (filtre.statut === "a_jouer" && s !== "a_jouer") return false;
+    if (filtre.statut === "ko" && s !== "ko") return false;
+    if (filtre.statut === "bloque" && s !== "bloque") return false;
+    if (filtre.statut === "erreur" && c.type !== "erreur") return false;
+    if (filtre.texte) {
+      const hay = `${c.id} ${c.compte || ""} ${c.titre} ${c.etapes.join(" ")} ${c.alors} ${TYPES[c.type]} ${r.note || ""}`.toLowerCase();
+      if (!hay.includes(filtre.texte.toLowerCase())) return false;
+    }
+    return true;
+  }
+
+  function appliquerFiltre() {
+    for (const p of PARCOURS) {
+      let n = 0;
+      for (const c of TOUS_LES_CAS.filter((x) => x.parcours === p.code)) {
+        const v = visible(c);
+        document.getElementById(`cas-${c.id}`).classList.toggle("cache", !v);
+        if (v) n++;
+      }
+      document.getElementById(p.code.toLowerCase()).classList.toggle("cache", n === 0 && (filtre.statut !== "tous" || filtre.texte));
+      $(`#vide-${p.code}`).classList.toggle("cache", n > 0);
+    }
+  }
+
+  function compter(liste) {
+    const n = { ok: 0, ko: 0, bloque: 0, na: 0, a_jouer: 0 };
+    for (const c of liste) n[resultats.get(c.id)?.statut || "a_jouer"]++;
+    return n;
+  }
+  function remplirBarre(barre, n, total) {
+    barre.textContent = "";
+    for (const k of ["ok", "ko", "bloque", "na"]) {
+      if (!n[k]) continue;
+      const i = el("i", { class: k });
+      i.style.width = `${(n[k] / total) * 100}%`;
+      barre.append(i);
+    }
+  }
+  function rendreSynthese() {
+    const total = TOUS_LES_CAS.length;
+    const n = compter(TOUS_LES_CAS);
+    const comp = $("#compteurs");
+    comp.textContent = "";
+    const bloc = (val, lib) => el("div", { class: "compteur" }, el("b", { text: String(val) }), el("span", { text: lib }));
+    comp.append(bloc(`${total - n.a_jouer}/${total}`, "cas joués"), bloc(n.ok, "conformes"), bloc(n.ko, n.ko > 1 ? "anomalies" : "anomalie"), bloc(n.bloque, n.bloque > 1 ? "bloqués" : "bloqué"), bloc(n.na, "non joués"));
+    remplirBarre($("#barre-globale"), n, total);
+    for (const p of PARCOURS) {
+      const cas = TOUS_LES_CAS.filter((x) => x.parcours === p.code);
+      const np = compter(cas);
+      $(`#av-${p.code}`).textContent = `${cas.length - np.a_jouer} sur ${cas.length} cas joués · ${np.ok} conformes · ${np.ko} anomalie${np.ko > 1 ? "s" : ""} · ${np.bloque} bloqué${np.bloque > 1 ? "s" : ""}`;
+      remplirBarre($(`#saut a[data-p="${p.code}"] .mini`), np, cas.length);
+    }
+  }
+  function toutRafraichir() {
+    for (const c of TOUS_LES_CAS) appliquerCas(c.id);
+    rendrePrealables();
+    rendreSynthese();
+    appliquerFiltre();
+  }
+
+  /* ---------- Écritures ---------- */
+
+  const LOCAL = `cahier-recette:${CAHIER.slug}`;
+  function sauverLocal() { try { localStorage.setItem(LOCAL, JSON.stringify({ r: [...resultats], p: [...prealables] })); } catch { /* indisponible */ } }
+  function lireLocal() {
+    try { const j = JSON.parse(localStorage.getItem(LOCAL) || "null"); if (j) { for (const [k, v] of j.r || []) resultats.set(k, v); for (const [k, v] of j.p || []) prealables.set(k, v); } } catch { /* rien */ }
+  }
+  async function ecrire(chemin, valeur) {
+    const avant = enEcriture.get(chemin) || Promise.resolve();
+    const suite = avant.catch(() => {}).then(() => db.doc(chemin).set(valeur));
+    enEcriture.set(chemin, suite);
+    try { await suite; }
+    catch (e) {
+      if (e && e.code === "invalid_argument") {
+        ecritureOk = false;
+        etat("Lecture seule : votre accès ne permet pas d'enregistrer des résultats. Demandez l'accès « Contributeur » au propriétaire de la page.", true);
+        toutRafraichir();
+      } else if (e && e.code === "quota_exceeded") {
+        etat("Le stockage des résultats est plein : exportez le CSV et prévenez l'équipe.", true);
+      } else {
+        etat("Un résultat n'a pas pu être enregistré. Vérifiez la connexion, puis recochez le cas.", true);
+      }
+    }
+  }
+  function majCas(id, patch) {
+    if (!ecritureOk) return;
+    const actuel = resultats.get(id) || {};
+    // `v` : la version du cahier sur laquelle la saisie est faite, pour repérer un cas révisé depuis.
+    const suivant = { statut: actuel.statut || "a_jouer", gravite: actuel.gravite || "", note: actuel.note || "", captures: actuel.captures || [], ...patch, par: monId || null, le: new Date().toISOString(), v: CAHIER.version };
+    if (suivant.statut !== "ko") suivant.gravite = "";
+    resultats.set(id, suivant);
+    appliquerCas(id); rendreSynthese(); appliquerFiltre();
+    if (modeLocal || !db) { sauverLocal(); return; }
+    ecrire(`resultats/${id}`, suivant);
+  }
+  function ecrirePrealable(id, fait) {
+    if (!ecritureOk) return;
+    const v = { fait, par: monId || null, le: new Date().toISOString() };
+    prealables.set(id, v);
+    rendrePrealables();
+    if (modeLocal || !db) { sauverLocal(); return; }
+    ecrire(`prealables/${id}`, v);
+  }
+
+  /* ---------- Export et fichiers ---------- */
+
+  function versCsv() {
+    const champ = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lignes = [["Cas", "Parcours", "Type", "Compte", "Titre", "Étapes", "Attendu", "Statut", "Gravité", "Note", "Captures", "Par", "Le", "Version du cahier"].map(champ).join(";")];
+    for (const c of TOUS_LES_CAS) {
+      const r = resultats.get(c.id) || {};
+      const p = PARCOURS.find((x) => x.code === c.parcours);
+      lignes.push([c.id, `${p.code} ${p.titre}`, TYPES[c.type], c.compte || "", c.titre, c.etapes.join(" / "), c.alors, LIBELLE_STATUT[r.statut || "a_jouer"], r.gravite || "", r.note || "", (r.captures || []).length || "", r.par ? (noms.get(r.par) || "") : "", r.le ? dateCourte(r.le) : "", r.v || ""].map(champ).join(";"));
+    }
+    return "﻿" + lignes.join("\r\n");
+  }
+  function texteAnomalies() {
+    const ko = TOUS_LES_CAS.filter((c) => resultats.get(c.id)?.statut === "ko");
+    if (!ko.length) return "";
+    return ko.map((c) => {
+      const r = resultats.get(c.id);
+      return `${c.id} ${c.titre} (${r.gravite || "gravité à préciser"}) — compte ${c.compte || "aucun"}\nAttendu : ${c.alors}\nConstaté : ${r.note || "(pas de note)"}${(r.captures || []).length ? `\nCaptures : ${r.captures.length}, dans la page de recette (cas ${c.id})` : ""}`;
+    }).join("\n\n");
+  }
+  function annoncer(t) { $("#retour-action").textContent = t; }
+  async function telechargements() {
+    return window.claude && window.claude.use ? await window.claude.use("downloads").catch(() => null) : null;
+  }
+  async function exporter() {
+    const dl = await telechargements();
+    if (!dl) { annoncer("L'export de fichier n'est pas disponible ici : utilisez « Copier les anomalies »."); return; }
+    try { await dl.save({ filename: `recette-${CAHIER.slug}-v${CAHIER.version}.csv`, data: versCsv() }); annoncer("Fichier CSV proposé au téléchargement."); }
+    catch (e) { annoncer(e && e.code === "declined" ? "Téléchargement annulé." : "Le fichier n'a pas pu être proposé : utilisez « Copier les anomalies »."); }
+  }
+  async function telecharger(nom) {
+    const dl = await telechargements();
+    if (!dl) { annoncer("Le téléchargement n'est pas disponible ici : ouvrez la page depuis claude.ai."); return; }
+    try {
+      const binaire = Uint8Array.from(atob(FICHIERS[nom]), (ch) => ch.charCodeAt(0));
+      await dl.save({ filename: nom, data: new Blob([binaire]) });
+      annoncer(`${nom} proposé au téléchargement.`);
+    } catch (e) { annoncer(e && e.code === "declined" ? "Téléchargement annulé." : `${nom} n'a pas pu être proposé.`); }
+  }
+  function copier() {
+    const t = texteAnomalies();
+    if (!t) { annoncer("Aucune anomalie notée pour l'instant."); return; }
+    const zone = $("#zone-copie");
+    const repli = () => { zone.value = t; zone.classList.remove("cache"); zone.style.minHeight = "160px"; zone.focus(); zone.select(); annoncer("Le texte est sélectionné : copiez-le (Cmd+C ou Ctrl+C)."); };
+    try { navigator.clipboard.writeText(t).then(() => annoncer("Anomalies copiées dans le presse-papiers."), repli); } catch { repli(); }
+  }
+
+  /* ---------- Données partagées ---------- */
+
+  function etat(t, alerte = false) { const p = $("#etat-donnees"); p.textContent = t; p.classList.toggle("alerte", alerte); }
+  async function resoudreNoms() {
+    if (!user) return;
+    const ids = new Set();
+    for (const r of resultats.values()) if (r.par) ids.add(r.par);
+    for (const r of prealables.values()) if (r.par) ids.add(r.par);
+    const manquants = [...ids].filter((i) => !noms.has(i));
+    if (!manquants.length) return;
+    try { const profils = await user.profiles(manquants); for (const i of manquants) noms.set(i, (profils && profils[i] && profils[i].name) || ""); toutRafraichir(); } catch { /* noms indisponibles */ }
+  }
+  async function brancher() {
+    const api = window.claude;
+    if (!api || !api.use) { modeLocal = true; lireLocal(); toutRafraichir(); etat("Résultats gardés dans ce navigateur seulement : ouvrez la page depuis claude.ai, connectée, pour les partager avec l'équipe.", true); return; }
+    [db, user, assets] = await Promise.all([api.use("db"), api.use("user"), api.use("assets").catch(() => null)]);
+    if (user) {
+      try { monId = await user.id(); } catch { monId = null; }
+      try { const ok = await user.can("data.write"); if (ok === false) ecritureOk = false; } catch { /* inconnu */ }
+    }
+    if (!db) { modeLocal = true; lireLocal(); toutRafraichir(); etat("Résultats gardés dans ce navigateur seulement : connectez-vous sur claude.ai pour les partager avec l'équipe.", true); return; }
+    if (!ecritureOk) etat("Lecture seule : votre accès permet de lire les résultats, pas d'en enregistrer.", true);
+    const premier = { r: false, p: false };
+    const minuteur = setTimeout(() => etat("Les résultats partagés ne répondent pas encore : ce qui s'affiche peut être en retard.", true), 10000);
+    const pret = () => { if (premier.r && premier.p) { clearTimeout(minuteur); if (ecritureOk) etat("Résultats partagés avec l'équipe, enregistrés à chaque clic."); } };
+    db.collection("resultats").onSnapshot((snap) => {
+      resultats.clear();
+      for (const d of snap.docs) {
+        const v = d.data() || {};
+        const captures = Array.isArray(v.captures)
+          ? v.captures.filter((x) => x && typeof x.id === "string" && ID_ASSET.test(x.id)).slice(0, MAX_CAPTURES)
+            .map((x) => ({ id: x.id, nom: typeof x.nom === "string" ? x.nom.slice(0, 120) : "", le: typeof x.le === "string" ? x.le : null }))
+          : [];
+        resultats.set(d.id, { statut: typeof v.statut === "string" && v.statut in LIBELLE_STATUT ? v.statut : "a_jouer", gravite: typeof v.gravite === "string" ? v.gravite : "", note: typeof v.note === "string" ? v.note : "", captures, par: typeof v.par === "string" ? v.par : null, le: typeof v.le === "string" ? v.le : null, v: Number.isInteger(v.v) ? v.v : null });
+      }
+      toutRafraichir(); resoudreNoms();
+      if (!snap.metadata.fromCache) { premier.r = true; pret(); }
+    }, () => { clearTimeout(minuteur); etat("Les résultats partagés sont injoignables : rechargez la page plus tard.", true); });
+    db.collection("prealables").onSnapshot((snap) => {
+      prealables.clear();
+      for (const d of snap.docs) { const v = d.data() || {}; prealables.set(d.id, { fait: v.fait === true, par: typeof v.par === "string" ? v.par : null, le: typeof v.le === "string" ? v.le : null }); }
+      rendrePrealables(); resoudreNoms();
+      if (!snap.metadata.fromCache) { premier.p = true; pret(); }
+    }, () => {});
+  }
+
+  /* ---------- Démarrage ---------- */
+
+  rendreCampagne();
+  rendreComptes();
+  rendreFichiers();
+  rendreParcours();
+  toutRafraichir();
+  $("#filtres").addEventListener("click", (e) => {
+    const b = e.target.closest(".puce");
+    if (!b) return;
+    filtre.statut = b.dataset.f;
+    $("#filtres").querySelectorAll(".puce").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    appliquerFiltre();
+  });
+  let mr = null;
+  $("#recherche").addEventListener("input", (e) => { clearTimeout(mr); mr = setTimeout(() => { filtre.texte = e.target.value.trim(); appliquerFiltre(); }, 150); });
+  $("#btn-export").addEventListener("click", exporter);
+  $("#btn-copier").addEventListener("click", copier);
+  brancher().catch(() => { modeLocal = true; lireLocal(); toutRafraichir(); etat("Résultats gardés dans ce navigateur seulement.", true); });
+})();
+</script>

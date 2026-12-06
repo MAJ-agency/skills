@@ -1,6 +1,6 @@
 {
   "name": "maj-skills",
-  "version": "9.15.0",
+  "version": "9.16.0",
   "description": "Skills d'ingénierie maison : amorçage de monorepo et de socles (API NestJS hexagonale, web Next.js, mobile Expo), chaîne de production pour des sessions d'agent en parallèle (tickets, sujets, capitaine de fusion, revue adversariale, chantier, recette). Aucune règle métier.",
   "author": {
     "name": "MAJ-agency"
@@ -45,7 +45,8 @@
     "./skills/chaine/fusionner",
     "./skills/chaine/architecte",
     "./skills/chaine/chantier",
-    "./skills/chaine/recette-humaine"
+    "./skills/chaine/recette-humaine",
+    "./skills/chaine/cahier-de-recette"
   ],
   "agents": [
     "./agents/axe-de-relecture.md",
