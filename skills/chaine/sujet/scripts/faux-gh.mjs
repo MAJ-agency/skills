@@ -68,7 +68,8 @@
 // encore calculé) prime sur ce calcul.
 // Fusion (`PUT pulls/<n>/merge`), comme GitHub : refusée si la tête n'est plus `sha` (409) ; l'arbre du commit de
 // squash ou de merge est celui de `git merge-tree --write-tree <base> <sha>` (l'arbre du sommet quand la base en est
-// ancêtre) ; en conflit, 405 « Pull Request is not mergeable ». La réponse est `{ merged: true, sha }`.
+// ancêtre) ; en conflit, 405 « Pull Request is not mergeable ». La réponse est `{ merged: true, sha }`. Toute autre PR
+// ouverte vers la même base dont la tête y entre par cette fusion (un lot du capitaine) est marquée fusionnée, comme GitHub.
 // =============================================================================
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -518,8 +519,17 @@ function fusionner(
     "-m",
     `${titre}\n\n${corps}`,
   );
+  // Comme GitHub : toute autre PR ouverte vers la même base, dont la tête n'était pas dans la base et y entre par cette
+  // fusion (un commit de merge qui la porte, celui d'un lot du capitaine), est marquée fusionnée.
+  const ancetreDe = (a, b) => spawnSync("git", ["--git-dir", ORIGINE, "merge-base", "--is-ancestor", a, b]).status === 0;
+  const portees = etat.pulls.filter((autre) => {
+    if (autre === p || (autre.state ?? "open") !== "open" || autre.base !== p.base) return false;
+    const tete = versRest(autre).head.sha;
+    return !/^0+$/.test(tete) && !ancetreDe(tete, base) && ancetreDe(tete, commit);
+  });
   git("update-ref", `refs/heads/${p.base}`, commit, base);
   Object.assign(p, { state: "closed", merged_at: "2026-10-20T00:00:00Z", merge_commit_sha: commit });
+  for (const autre of portees) Object.assign(autre, { state: "closed", merged_at: "2026-10-20T00:00:00Z", merge_commit_sha: commit });
   return { merged: true, sha: commit };
 }
 
