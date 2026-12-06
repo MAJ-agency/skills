@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.16.0 — 2026-12-06
+## 9.17.0 — 2026-12-06
 
 Mineure : le capitaine peut faire passer plusieurs PR vers develop sur une seule CI, en lots (skill `fusionner`, « Lots »). Désactivé par défaut.
 
@@ -20,6 +20,24 @@ Mineure : le capitaine peut faire passer plusieurs PR vers develop sur une seule
 - Reposer `scripts/chaine/lot.sh`, `boucle.sh` et le banc `lots.test.mjs`, avec `depot-jouet.mjs` et `faux-gh.mjs` du skill `sujet` (étape 0 du skill `fusionner`), par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:`, puis jouer `node --test scripts/chaine/lots.test.mjs`.
 - Vérifier que la CI construit une branche `lot/…` et que les checks exigés de develop y tournent : sous CircleCI, le déclencheur « All pushes » du socle suffit (le job `perimetre` lit la PR du lot, ouverte juste après le push) ; sous GitHub Actions, le `pull_request` vers develop du socle. Vérifier qu'aucun ruleset n'interdit au compte du capitaine de créer `lot/*`, et que la méthode « merge » reste permise sur develop (elle l'est pour les livraisons de sujet).
 - Puis, par une PR vers `develop`, ajouter `"lots": { "taille": 4 }` à `.claude/chaine.json`. La boucle la lit au tour suivant.
+
+## 9.16.0 — 2026-12-06
+
+Mineure : en régime 8, la garde des commandes refuse un `git push` vers la branche d'une PR qui porte `à-relire` (spec `relecture-bornee`, ticket 4).
+
+### Ce qui change
+
+- **En régime 8, un push vers une PR qui porte `à-relire` est refusé** par `garde-commandes`. Le refus dit les trois cas : attendre le verdict en gardant ses commits en local, puis, refusé, corriger et pousser le tout en une fois avant de redemander la relecture ; validé, ne pas pousser ; un push qui ne peut pas attendre, retirer d'abord `à-relire`, pousser, puis redemander la relecture.
+- **La lecture des étiquettes** : un appel `gh api` REST par commande, vers le dépôt de `origin`, plafonné à 10 s. Seules comptent les PR ouvertes dont la tête est dans le même dépôt que la base.
+- **Une lecture en échec laisse passer le push avec un avertissement** (A-7) : `gh` absent ou refusé, délai dépassé, réponse illisible, URL de `origin` sans `<owner>/<repo>`, branche courante illisible. L'avertissement est écrit sur la sortie d'erreur et transmis à l'agent par le JSON `additionalContext` de la sortie standard (A-8).
+- **La consigne de l'auteur** (`chaine-de-production.md` § 5, étape 5) le dit : plus de push tant que la PR porte `à-relire`.
+- En régime 7, rien ne change : la garde n'appelle jamais GitHub.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `garde-commandes.mjs` et `regles.mjs` ensemble, avec leurs bancs (tout `references/agent/*` → `scripts/agent/`, `socle-chaine-de-production`, étape 4), par une PR vers `develop` dont le ticket couvre `scripts/agent/**` par sa ligne `Sensibles:`. Puis jouer `node --test scripts/agent/*.test.mjs`, et vérifier depuis une session que `gh api 'repos/<owner>/<repo>/pulls?state=open&per_page=1'` répond.
+- Facultatif : reposer l'étape 5 de `docs/agents/chaine-de-production.md`.
+- Un projet qui ne repose pas garde la garde d'avant.
 
 ## 9.15.0 — 2026-12-06
 
