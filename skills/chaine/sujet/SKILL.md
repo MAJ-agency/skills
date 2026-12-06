@@ -50,9 +50,11 @@ bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop'
                                   # `git merge origin/develop` avec la mention de `fusionsSansEffet` quand elle
                                   # s'applique (skill fusionner, « Fusion sans effet ») : sans elle, le hook du projet
                                   # qui a refusé `rafraichir` refuse aussi cette fusion ;
-                                  # conflit résolu, puis `git add <fichiers résolus>` ; un index généré en
-                                  # conflit ne s'édite pas : `git checkout --theirs -- <index>`, puis
-                                  # `git add <index>`, le capitaine le régénère
+                                  # conflit résolu, puis `git add <fichiers résolus>` ; un index généré n'est
+                                  # jamais en conflit : le pilote `index-genere` du socle prend develop, puis le
+                                  # régénère (post-merge, ou pre-commit au commit qui conclut) ; il ne s'édite pas.
+                                  # Projet qui n'a pas posé le pilote (socle-chaine-de-production, étape 2.3 bis) :
+                                  # le poser d'abord
 pnpm install --frozen-lockfile --prefer-offline   # les outils avant le commit : le pre-commit formate avec le Prettier installé
 git commit --no-edit              # (conflit seulement) message de git, sans ligne `Sujet:`
 # retouches : commits ordinaires après la fusion (`pnpm exec prettier --write <fichiers>`, en-têtes exigés par un

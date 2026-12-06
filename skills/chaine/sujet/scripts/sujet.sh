@@ -684,9 +684,9 @@ refuser_tete_gardee() {
 #                                            `git merge origin/develop`, avec la mention de `fusionsSansEffet` quand
 #                                            elle s'applique (le hook qui a refusé `rafraichir` refuserait la fusion nue) ;
 #                                            sans conflit, git committe la fusion ; sinon conflit résolu, puis
-#                                            `git add <fichiers résolus>` ; un index généré en conflit ne
-#                                            s'édite pas (le hook le refuse) : `git checkout --theirs -- <index>`,
-#                                            puis `git add <index>`, le capitaine le régénère
+#                                            `git add <fichiers résolus>` ; un index généré n'est jamais en
+#                                            conflit : le pilote de fusion `index-genere` du socle prend develop
+#                                            et le régénère (scripts/docs/index-fusion.mjs) ; il ne s'édite pas
 #   pnpm install --frozen-lockfile --prefer-offline
 #                                            les outils de la fusion avant son commit : le pre-commit formate
 #                                            les fichiers qu'il indexe, avec le Prettier installé
