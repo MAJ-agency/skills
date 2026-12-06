@@ -52,7 +52,76 @@ Relevé du 2026-12-06 sur `main` (9.15.0). Les chemins sont relatifs à `skills/
 
 ## Décisions de conception
 
-Proposées par la spec ; à trancher par l'architecte. Les choix qui ne sont pas évidents ont leur alternative dans `## Décisions de l'architecte
+Adoptées par l'architecte le 2026-12-06 ; ses choix sur les points qui n'étaient pas évidents, et leur raison, sont sous `## Décisions de l'architecte`.
+
+### La ligne « Seconde relecture » (ticket 1)
+
+- **A-1 — Elle suit `faits.exiges`, plus `nombre`.** `prompt-session.md` l. 5 : la ligne s'écrit quand `faits.exiges` vaut 2 ou plus, pour toute session créée pour la PR (`distribuer`, `completer`, `remplacer`). Raison : après le ticket 2, la première session d'une PR double est seule dans sa distribution ; sans la ligne, elle ne saurait pas qu'elle doit relire le diff entier (fait 10), et un tour suivant passerait en delta, contre la décision 5 du produit. Avec un `decision-relecteur.mjs` d'avant, `faits.exiges` 2 et `nombre` 2 vont ensemble : rien ne change.
+- **A-2 — Son texte reste mot pour mot.** `Seconde relecture : une autre session relit la même PR. Tu ne lis pas son verdict et tu ne lui écris pas.` Raison : `relecture/SKILL.md` l. 101 et `scripts/relecture.test.mjs` l. 2974 lisent cette phrase ; elle reste vraie (une autre session relit, ou relira, la même PR au même sommet) ; la seconde session la lit aussi, et ne lit pas le verdict de la première (décision 4).
+
+### Le second avis (ticket 2)
+
+- **A-3 — Une session par distribution de tour.** `distribuer` (l. 618-622) rend `nombre: 1`, quel que soit `exiges`, en règle 6 comme en règle 4. Raison : décision 1 du produit.
+- **A-4 — Le moment du second avis.** Règle 5, en tête : quand `sessions.length < exiges`, `completer` n'est rendu que si chaque session de la dernière distribution du tour a un dernier verdict `validé` au sommet du tour (`verdicts[s]?.verdict === 'validé'`, donc lu au sommet du tour, fait 3). Sinon la règle 5 joue pour la première session comme pour toute session : attente, `reecrire`, `remplacer`, panne. Les conditions de la règle 5 tiennent déjà le reste : le tour porte sur le contenu de la tête (tête inchangée, ou « même contenu propre »), et aucun refus ne compte contre lui. Raison : décision 2 du produit ; le geste existe (fait 2), seul son moment change.
+- **A-5 — La seconde session est neuve et indépendante.** Le Relecteur la crée par `completer`, au couple de `faits` (`relecture.sensible`, fait 8), sans `preferees`, avec le prompt de `prompt-session.md` et la ligne « Seconde relecture ». `distribuer` écrit `Relecture — tour <k> — sommet <sha> — sessions <s1>, <s2> (complète)`. Elle ne lit pas le verdict de la première (`relecture/SKILL.md` l. 55). Raison : décision 4 du produit ; la distribution `(complète)` existe déjà et nomme les deux sessions, ce que lisent la règle 2 et le capitaine (fait 11).
+- **A-6 — Un refus de la première.** Le tour est refusé, compté, annoncé aussitôt : la dernière distribution ne nomme qu'une session, aucune n'est attendue (fait 4). `à-reprendre`, ligne `verdict écrit sur la PR <n> : refusé, double`. Aucune seconde session. Rien à coder au-delà de A-3. Raison : décision 3 du produit.
+- **A-7 — Un refus de la seconde.** Le tour est refusé, compté une fois, annoncé : `à-reprendre`, même ligne. Le verdict validé de la première ne sauve pas le tour. Raison : la double relecture veut deux verdicts validés au même tour ; un tour refusé par la seconde est un des 11 tours de la mesure, ceux où le second avis apporte.
+- **A-8 — Un push entre les deux.** La tête change, le tour n'a pas deux validés : il est `abandonne` (fait 3), non compté. La règle 6 distribue un tour neuf, une session, et nomme les sessions du tour clos dans `archiver`. Le tour repart avec une seule session. Une mise à jour du capitaine (« même contenu propre ») garde le tour : `completer` au sommet d'avant. Raison : le second avis se donne au même sommet (décision 2) ; la garde du push (fait 15), une fois livrée, refuse ce push tant que la PR porte `à-relire`.
+- **A-9 — La première session morte, au plafond de contexte, au mauvais couple ou muette.** Comme aujourd'hui : `remplacer`, cause `morte`, `plafond`, `couple` ou `muette`, puis la remplaçante relit et rend le premier avis. Le remplacement « une fois par tour » (l. 725) devient **une fois par avis** : ne comptent que les distributions `remplace` écrites après la dernière distribution `(complète)` du tour, ou toutes s'il n'y en a pas. L'échéance de la seconde part de la distribution `(complète)` (`depuis`, fait 7). Raison : sans ce changement, une première session remplacée laisse la seconde sans remplacement, et une seconde muette met la PR en panne d'emblée.
+- **A-10 — Les lignes.** Aucune ligne quand la première valide : l'étiquette ne change pas, et `completer` est un geste de session, sans `lignes` (fait 8, l. 80). Le verdict validé et la distribution `(complète)` sont sur la PR. À la fin du tour, les lignes restent celles d'aujourd'hui : `validé, double` à l'auteur et au conducteur, `refusé, double` (fait 5). Rien de neuf à l'architecte. Raison : une ligne ne part qu'au changement d'étiquette (A-85, A-118) ; l'auteur n'a rien à faire pendant le second avis.
+- **A-11 — L'étiquette pendant le second avis.** `à-relire` reste. Raison : la PR n'est ni validée ni refusée ; le capitaine ne la prend pas (il ne lit que `à-fusionner`) ; la garde du push la protège.
+- **A-12 — Le plafond d'office et le régime restreint.** Le second avis s'applique encore. Le compte des tours ne change pas : un tour refusé par la première ou par la seconde compte une fois. Raison : `exiges` ne dépend pas du régime (fait 6) ; en régime restreint, une règle haute est justement ce qui bloque encore.
+- **A-13 — La reprise de la règle 4** (après arbitrage, décision finale ou plafond d'office). `nombre: 1`, `preferees` les sessions dont le refus compte contre le dernier tour (`dernier.refus`, dans leur ordre), `archiver: []`. Validée, elle est complétée par une session neuve (A-5). Raison : la session qui a refusé relit au même sommet ce que l'arbitrage ou la décision a écarté ; c'est elle que la reprise vise (ADR point 11).
+- **A-14 — Une PR devenue double en cours de tour.** La première n'a pas rendu : elle est attendue (A-4). Si elle tourne au couple `ordinaire`, `get_session` la dit `couple` : elle est remplacée par une session neuve au couple `sensible`, avec la ligne « Seconde relecture » (`P-64` prime sur `P-52`, fait 8). La première a déjà validé : `completer`, comme aujourd'hui (H14). Une limite tolérée : quand les couples `ordinaire` et `sensible` sont les mêmes, la première n'est pas remplacée ; elle a pu relire un delta, et rien ne le lui signale à l'étape 8, puisque la distribution ne nomme encore qu'elle (fait 10). La seconde relit le diff entier. Raison : cas rare (une règle passée à haute sans push) ; voir Q-5.
+- **A-15 — Une PR redevenue simple en cours de tour.** `exiges` passe à 1 : le premier verdict validé suffit (`valides >= exiges`). Rien ne change. Raison : comportement d'aujourd'hui.
+- **A-16 — Les tours d'avant.** Un tour distribué à deux sessions par un script d'avant se lit comme aujourd'hui : attente des verdicts (fait 4), relance, remplacement, refus annoncé avec tous ses verdicts. `tours` ne change pas. Raison : un projet repose le script pendant que des tours sont en cours.
+- **A-17 — Le capitaine ne change pas.** `tourValide`, `revue-exigee.mjs`, `verdict.mjs` et `double-relecture.mjs` restent tels quels. Raison : la distribution `(complète)` nomme les deux sessions, et deux verdicts validés au sommet du tour valident déjà ce tour (fait 11).
+- **A-18 — Les textes de la relecture.** `relecture/SKILL.md` l. 101 : « La PR est relue par deux sessions quand » devient « La PR exige deux relectures quand » ; la raison écrite devient « Une règle haute se relit en entier à chaque tour, par chacune des deux sessions : le delta ne baisse pas ce qu'un vert prouve. » ; « quand deux sessions relisent la PR » devient « quand la PR exige deux relectures » l. 55, l. 167, l. 182 et l. 197. La l. 175 reste : elle sert aux tours d'avant et à une PR devenue double. `cas-limites.md` l. 69 (cas 4 bis) et `verdict.md` l. 71 suivent les mêmes mots. Raison : après le ticket 2, deux sessions ne relisent plus en même temps ; la condition est l'exigence, lue par la ligne « Seconde relecture » ou par une distribution qui nomme deux sessions.
+- **A-19 — Les textes de la chaîne.** L'ADR `relecture-independante`, point 2 : « deux pour une règle de criticité haute » devient « une par tour ; pour une règle de criticité haute, une seconde au même sommet, quand la première valide (décision du produit du 2026-12-06) » ; point 11 : « une ou des sessions neuves » devient « une session neuve ». `chaine-de-production.md` l. 22 et l. 42, dans les mêmes mots. `CONTEXT.md` l. 62 (« Tour ») : « Une distribution d'une PR à une session de relecture, complétée au même sommet d'une seconde quand la PR exige deux relectures et que la première valide, numérotée, et les verdicts qui y répondent ; il finit validé, refusé ou abandonné. » ; l. 66 : « pour une PR qui exige deux relectures, le diff entier ». `relecteur/SKILL.md` l. 44 (`completer` : « quand la première session a validé ») et l. 71 (« Deux sessions quand `nombre` vaut 2 » devient « Une PR qui exige deux relectures : la seconde session vient par `completer`, quand la première a validé ; chacune a pour consigne de ne pas lire le verdict de l'autre »). `fusionner/references/CONTENU.md` l. 69. L'en-tête de `decision-relecteur.mjs` (l. 8-11) et le commentaire de la règle 5. Raison : chaque texte qui dit « deux sessions » d'un tour dit le comportement d'avant.
+
+### Commun
+
+- **A-20 — Aucune clé de contrat.** Le comportement suit le `decision-relecteur.mjs` posé sur `develop` du projet : le reposer est l'adoption. Un projet qui ne le repose pas garde deux sessions en parallèle ; le plugin à jour lui écrit la ligne « Seconde relecture » comme avant (A-1). Raison : même choix que `relecture-bornee` A-14 ; le produit a décidé pour tous les projets.
+- **A-21 — Version : une mineure par ticket**, la suivante de `main` à l'ouverture de chaque PR, lue sur `origin/main` juste avant de monter (`.claude-plugin/plugin.json`, une note en tête de `NOTES-DE-VERSION.md`). Raison : `README.md` l. 203 ; aucun lecteur ne casse (la forme des distributions et des verdicts ne change pas, A-5, A-17) ; précédent du plafond d'office (9.14.0). Voir Q-6.
+- **A-22 — Deux tickets en série.** 1 : la ligne « Seconde relecture » sur `faits.exiges`. 2 : le second avis. Raison : le ticket 1 ne change rien seul (A-1) ; livré d'abord, il garantit que le plugin écrit la ligne avant qu'un projet ne repose le script du ticket 2.
+- **A-23 — Ce qu'un projet fait.**
+  - Ticket 1 : rien à reposer. La ligne est écrite par le Relecteur, dans le plugin.
+  - Ticket 2 : reposer `scripts/chaine/decision-relecteur.mjs` et son banc (étape 0 de `fusionner`), par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:`. Le Relecteur et le capitaine lisent ce fichier sur `develop` : le second avis vaut dès sa fusion, pour chaque tour distribué ensuite. Facultatif : reposer les lignes de `docs/agents/chaine-de-production.md` que le ticket change.
+
+### Les bancs
+
+- **Ticket 1.** `scripts/relecteur.test.mjs`, à côté du test de la l. 166 : `prompt-session.md` dit que la ligne s'écrit quand `faits.exiges` vaut 2 ou plus, et ne dit plus « `nombre` 2, ou `completer` » ; la ligne l. 12 reste mot pour mot.
+- **Ticket 2.** `fusionner/scripts/decision-relecteur.test.mjs`, un test neuf « second avis », rouge avant le changement, vert après, avec `exiges: 2` :
+  1. aucun tour : `distribuer`, règle 6, `nombre: 1` ;
+  2. une session distribuée, sans verdict : `rien`, raison `attente`, règle 5 (aujourd'hui : `completer`) ;
+  3. son verdict `validé` : `completer`, `manque: 1` ;
+  4. son verdict `refusé` : `etiqueter` `à-reprendre`, règle 4, ligne `refusé, double`, sans « (sans le verdict de …) », le tour compté ;
+  5. `(complète)` puis le verdict `refusé` de la seconde : `à-reprendre`, le tour compté une fois ;
+  6. `(complète)` puis le verdict `validé` de la seconde : `à-fusionner`, ligne `validé, double`, et `tourValide` rend le tour ;
+  7. le premier validé, la tête changée : `distribuer`, règle 6, `nombre: 1`, `archiver` la première ; « même contenu propre » vrai : `completer` au sommet d'avant ;
+  8. la première remplacée une fois, puis validée, puis la seconde muette au-delà du délai compté depuis `(complète)` : `remplacer`, pas `panne` ; la seconde déjà remplacée une fois : `panne` ;
+  9. trois tours refusés par la seconde : `plafonner`, le plafond d'office ; puis, après la redemande au même sommet, la reprise `nombre: 1` ;
+  10. la reprise de la règle 4 après un refus de la seconde, arbitré : `nombre: 1`, `preferees` la seconde.
+
+  Les assertions qui changent : l. 586, l. 1336, l. 1430, l. 1449 (`nombre: 1`, et `preferees` selon A-13) ; l. 895-896 (un `incomplet` de la première rend `reecrire`, plus `completer`) ; l. 1087-1088 (la première au mauvais couple est remplacée avant tout `completer`). H7 et A-265 (1), sur des distributions à deux sessions, restent tels quels : ils tiennent A-16.
+  `relecteur/scripts/relecteur.test.mjs` : N1 à N4, N7, l. 867, `[['distribuer', 1, 2, 'xhigh']]` (une session, au couple sensible) ; N9 (l. 978-991) : un verdict `validé` de `session_rel1` avant `jouer`, sinon le geste est l'attente. `fusionner/scripts/verdict-du-capitaine.test.mjs` l. 339-379 ne change pas, et doit rester vert. `scripts/relecture.test.mjs` l. 2973-3002 et `scripts/relecteur.test.mjs` suivent les phrases de A-18 et A-19, mot pour mot.
+
+## Hors périmètre
+
+- Les causes de « double relecture exigée » (`double-relecture.mjs`) et la relecture simple d'une PR de pure documentation.
+- Le capitaine, `revue-exigee.mjs`, `verdict.mjs`, la forme des distributions et des verdicts.
+- Garder le verdict validé de la première session d'un tour pour un tour suivant au même sommet.
+- La garde du push vers une PR `à-relire` : ticket 4 de `relecture-bornee`.
+- Reprendre les verdicts et les distributions déjà écrits.
+
+## Tickets
+
+| Ticket | Objet | Modèle | Bloqué par |
+| --- | --- | --- | --- |
+| 1 (`issues/1-ligne-seconde-relecture.issue.md`, à écrire) | La ligne « Seconde relecture » s'écrit pour toute session d'une PR qui exige deux relectures | sonnet | — |
+| 2 (`issues/2-second-avis.issue.md`, à écrire) | Une session par tour ; la seconde au même sommet, quand la première valide | opus | 1 |
+
+## Décisions de l'architecte
 
 Le 2026-12-06, l'architecte adopte toutes les décisions A-1 à A-23 telles qu'écrites, et tranche les sept questions de la rédaction ainsi.
 
@@ -63,3 +132,4 @@ Le 2026-12-06, l'architecte adopte toutes les décisions A-1 à A-23 telles qu'�
 - **Q-5 — La limite de A-14 est tolérée.** Raison : la seconde session reçoit toujours la ligne « Seconde relecture » et relit le diff entier ; A-6 de `relecture-bornee` reste donc tenue par au moins une session au sommet validé.
 - **Q-6 — Une version mineure par ticket** (A-21). Raison : aucune forme lue ne change, et un projet qui ne repose pas le script garde deux sessions en parallèle ; le plafond d'office est entré de la même façon.
 - **Q-7 — La ligne « Seconde relecture » reste mot pour mot** (A-2). Raison : `relecture/SKILL.md` et deux bancs la lisent ; la changer n'apporte rien à la relecture.
+- **Ordre avec la spec `controle-des-renvois`.** Le ticket 1 de cette spec part en même temps que le ticket 1 de `controle-des-renvois`. Le ticket 2 de `controle-des-renvois` attend la fusion du ticket 1 de cette spec : les deux touchent `relecture/SKILL.md`.
