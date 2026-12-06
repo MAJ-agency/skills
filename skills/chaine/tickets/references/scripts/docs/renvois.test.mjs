@@ -596,3 +596,29 @@ test('un texte en fin de ligne CRLF, dont la dernière ligne n\'a pas de saut de
   // Blocked by:, ligne 4, cite SPEC_ALL_ZZZ-2.01, trouvé ; puis deux renvois ligne 8, un ligne 9, un ligne 21.
   assert.equal(r.compte, compte(1, 5, 2, 0));
 });
+
+test('un fichier absent cité avec une seule ligne rend son renvoi avec la ligne : chemin l. N, chemin:N écrit chemin l. N, un nom chemin l. N : nom ; avec plusieurs, le chemin seul', () => {
+  const texte = ticket('- `src/x.mjs` l. 3\n- `src/y.mjs:4-5`\n- `src/z.mjs` : `run` l. 2\n- `src/w.mjs` l. 1 et l. 2');
+  const r = jouer({}, { [TICKET]: texte });
+  assert.deepEqual(r.faux, [
+    `${TICKET}:${ligneDe(texte, 'src/x.mjs')} — src/x.mjs l. 3 — fichier absent du sommet`,
+    `${TICKET}:${ligneDe(texte, 'src/y.mjs')} — src/y.mjs l. 4-5 — fichier absent du sommet`,
+    `${TICKET}:${ligneDe(texte, 'src/z.mjs')} — src/z.mjs — fichier absent du sommet`,
+    `${TICKET}:${ligneDe(texte, 'src/w.mjs')} — src/w.mjs — fichier absent du sommet`,
+  ]);
+  const seulNom = ticket('- `src/z.mjs` puis `run` l. 2');
+  assert.deepEqual(jouer({}, { [TICKET]: seulNom }).faux.length, 1);
+});
+
+test('les tickets de la spec qui annoncent sont départagés comme en A-9 : la copie archivée d\'un ticket qui a un fichier hors archive n\'annonce rien ; un ticket seul archivé annonce', () => {
+  const texte = ticket('- `src/vieux.mjs` et `src/archive.mjs`');
+  const r = jouer(
+    {
+      'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.04.issue.md': '# .04\n',
+      'docs/features/socle/all/issues/archive/SPEC_ALL_SOC-1-socle.04.issue.md': '# .04 ancien\n\n- `src/vieux.mjs` (à créer)\n',
+      'docs/features/socle/all/issues/archive/SPEC_ALL_SOC-1-socle.05.issue.md': '# .05\n\n- `src/archive.mjs` (à créer)\n',
+    },
+    { [TICKET]: texte },
+  );
+  assert.deepEqual(r.faux, [`${TICKET}:${ligneDe(texte, 'src/vieux.mjs')} — src/vieux.mjs — fichier absent du sommet`]);
+});

@@ -349,8 +349,10 @@ function textesAnnonceurs(p, contenu, arbre) {
   const lus = new Set([p]);
   if (spec) {
     for (const f of fichiersPour(spec, arbre)) lus.add(f);
+    // Chaque ticket de la spec, départagé comme en A-9 : la copie archivée d'un ticket vivant n'est pas lue.
     const motif = G.fichiersDeLaSpec(spec);
-    for (const f of arbre.liste) if (motif.test(`/${f}`)) lus.add(f);
+    const tickets = new Set(arbre.liste.filter((f) => motif.test(`/${f}`)).map((f) => G.identifiantDuTicket(nomDe(f))));
+    for (const t of tickets) if (t) for (const f of fichiersPour(t, arbre)) lus.add(f);
   }
   for (const t of bloquants(contenu, soi)) for (const f of fichiersPour(t, arbre)) lus.add(f);
   return [...lus].filter((f) => arbre.fichiers.has(f));
@@ -495,6 +497,12 @@ function verifierTexte(p, base, sommet, arbre, annonces) {
       continue;
     }
     const absentsSignales = new Set();
+    // Ce qu'un fichier absent rend : son seul renvoi tel quel (avec sa ligne), ou le chemin seul s'il en a plusieurs.
+    const formesParChemin = new Map();
+    for (const r of renvois) {
+      if (r.sorte === 'chemin') for (const ref of r.refs.length ? r.refs : [null]) formesParChemin.set(r.chemin, [...(formesParChemin.get(r.chemin) ?? []), ref ? `${r.chemin} ${ecrireLignes(ref)}` : r.chemin]);
+      if (r.sorte === 'nom') formesParChemin.set(r.chemin, [...(formesParChemin.get(r.chemin) ?? []), `${r.chemin} ${ecrireLignes(r.lignes)} : ${r.nom}`]);
+    }
     for (const r of renvois) {
       lus += compte(r);
       const dire = (renvoi, cause) => faux.push({ texte: p, ligne: i + 1, col: r.col, sortie: `${p}:${i + 1} — ${renvoi} — ${cause}` });
@@ -503,7 +511,8 @@ function verifierTexte(p, base, sommet, arbre, annonces) {
         if (cibles.length === 0) {
           if (annonce(r.chemin) || absentsSignales.has(r.chemin)) continue;
           absentsSignales.add(r.chemin);
-          dire(r.chemin, 'fichier absent du sommet');
+          const formes = formesParChemin.get(r.chemin) ?? [r.chemin];
+          dire(formes.length === 1 ? formes[0] : r.chemin, 'fichier absent du sommet');
           continue;
         }
         if (r.chemin.endsWith('/')) continue;

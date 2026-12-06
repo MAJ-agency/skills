@@ -155,7 +155,7 @@ test("tickets/SKILL.md nomme les cinq faux positifs connus de A-19 et leur remè
   const puce = lire(skill).split("\n").find((l) => l.startsWith("- **Renvois**"));
   assert.ok(puce, "la puce « Renvois »");
   exigerDans(skill, puce, [
-    "un fichier d'un autre dépôt cité sans `(hors du dépôt`",
+    "un fichier d'un autre dépôt cité sans `(hors du dépôt`, ou un fichier annoncé par un ticket de `Blocked by:` que le script n'a pas lu",
     "un fichier à créer qu'aucun texte n'annonce",
     "un `l. N` qui vise le premier de deux chemins d'une même ligne",
     "un identifiant donné en exemple hors d'un bloc de code",
