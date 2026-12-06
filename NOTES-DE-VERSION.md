@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.20.0 — 2026-12-06
+## 9.21.0 — 2026-12-06
 
 Mineure : un skill neuf, `cahier-de-recette`, la recette d'une livraison par une recetteuse humaine dans une page Claude Artifact.
 
@@ -18,6 +18,18 @@ Mineure : un skill neuf, `cahier-de-recette`, la recette d'une livraison par une
 
 - Brancher le projet une fois : la section `recette` de `.claude/chaine.json` et les scripts `mettreEnPlace` et `verifierPrealables` du projet (`references/branchement.md` du skill), puis `node <dossier du skill>/scripts/cahier.mjs branchement`. Le rejeu agent demande en plus `photo` et `remiseEnEtat`.
 - Rien à reposer pour le skill : le script se lance depuis le plugin. Un projet dont la documentation cite `maj-skills:cahier-de-recette` repose `scripts/verify/references-agent-integrees.json` (gabarit de `socle-monorepo`), qui l'admet désormais.
+
+## 9.20.0 — 2026-12-06
+
+Mineure : le Relecteur écrit la ligne « Seconde relecture » dans le prompt de toute session d'une PR qui exige deux relectures.
+
+### Ce qui change
+
+- Le Relecteur écrit la ligne « Seconde relecture » dans le prompt de toute session d'une PR dont `faits.exiges` vaut 2 ou plus : `distribuer`, `completer` et `remplacer`. Aujourd'hui, seule la remplaçante d'une PR double la reçoit en plus. Le texte de la ligne ne change pas. Ce ticket prépare le second avis (spec `second-avis`, ticket 2).
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer. La ligne est écrite par le Relecteur, dans le plugin. Le Relecteur la prend à la mise à jour du plugin.
 
 ## 9.19.0 — 2026-12-06
 
