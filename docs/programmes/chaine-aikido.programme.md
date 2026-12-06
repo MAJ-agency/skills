@@ -4,7 +4,7 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 fusionné (#244, 9.12.2) ; ticket 131 fusionné (#249, 9.12.3) ; lot B, T2 et T5 en attente de mesures (A-2) ; le troisième projet reçoit la nouvelle version en premier (P-13)
+Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 fusionné (#244, 9.12.2) ; ticket 131 fusionné (#249, 9.12.3) ; lot B et T2 livrés (#253, #254, #255 : plugin 9.15.0) ; T5 attend la mesure du lot B et de T2 dans le troisième projet ; le troisième projet reçoit la nouvelle version en premier (P-13)
 Responsable: le responsable du produit
 Architecte: architecte chaine-aikido du 2026-12-05 (session de suite ouverte par le produit depuis l'application, mode « Auto », dépôts `skills` et `anchorpost`) ; précédente : architecte chaine-aikido du 2026-12-04
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
@@ -50,7 +50,7 @@ Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 | 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                                                                                                               |
 | 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 fusionné (#234, 9.9.0) ; ticket 3 fusionné (#235, 9.10.0) ; **chantier livré** |
 | 4   | Lot C : coût de la relecture   | `skills` | `docs/issues/cout-relecture/` | l'architecte | ticket 1 fusionné (#240, 9.11.0), ticket 4 de `passe-de-forme` fusionné (#243, 9.11.1), ticket 2 fusionné (#245, 9.12.0) ; **chantier livré** |
-| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | spec et trois tickets en série écrits (justification des bloquants, plafond d'office, delta des tours suivants), en relecture par un agent neuf |
+| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | livré : spec (#251), ticket 1 (#253, 9.13.0), ticket 2 (#254, 9.14.0), ticket 3 (#255, 9.15.0) |
 
 ## Decisions-so-far
 
@@ -111,16 +111,20 @@ Décisions de l'architecte :
 | ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | 1,36 $, session archivée (contexte 135 k jetons)          |
 | ticket 130 gouverner-nos-boucles du 2026-12-05 | ticket     | 0,62 $, session archivée (contexte 125 k jetons)          |
 | ticket 131 gouverner-nos-boucles du 2026-12-05 | ticket     | 1,92 $, session archivée (contexte 158 k jetons)          |
-| architecte chaine-aikido du 2026-12-05         | architecte | à relever                                                 |
+| architecte chaine-aikido du 2026-12-05         | architecte | 33,45 $ au 2026-12-06 à 1 h 25 UTC, session ouverte       |
+| ticket relecture-bornee 1 du 2026-12-05        | ticket     | 2,25 $, session archivée (contexte 162 k jetons)          |
+| ticket relecture-bornee 2 du 2026-12-05        | ticket     | 5,04 $, session archivée (contexte 235 k jetons)          |
+| ticket relecture-bornee 3 du 2026-12-06        | ticket     | 6,19 $, session archivée (contexte 288 k jetons)          |
+| capitaine skills du 2026-12-05 (4)             | capitaine  | 0,75 $ au 2026-12-06 à 1 h 25 UTC                         |
 
 ## Passation
 
-État au 2026-12-05, 19 h UTC :
+État au 2026-12-06, 1 h 30 UTC :
 
 1. #244 (ticket 129) : fusionnée par le capitaine (3) le 2026-12-05 à 19 h 16 UTC, plugin 9.12.2 ; le capitaine ne l'a pas comptée au plafond.
 2. Ticket 131 : fusionné par le capitaine (3) le 2026-12-05 à 20 h 41 UTC (#249, 9.12.3). Le troisième projet peut retirer son contournement à sa prochaine repose des scripts d'agent.
 3. Le troisième projet (son architecte, ouvert par le produit, à ne pas archiver) : sa PR #62 repose 9.10.1 ; sa mise à niveau en 9.12.x passe par lui. Aucun script posé ne change de comportement entre 9.10.1 et 9.12.x.
-4. Lot B, T2 et T5 : mesures à relever dans le troisième projet, le coût total de sa PR 58 (tour 8, double relecture), puis le coût de relecture des PR suivantes.
+4. Lot B et T2 livrés en 9.15.0. Le troisième projet en profite en reposant `scripts/chaine/decision-relecteur.mjs` et son banc (plafond d'office, 9.14.0) ; la justification des bloquants et le delta viennent avec la mise à jour du plugin. Mesure à relever ensuite : le coût de relecture par PR et le nombre de tours, à comparer aux 732 $ pour 22 PR du 2026-12-05. T5 se décide sur cette mesure.
 5. Plus tard, dans cet ordre : repose au régime 8 d'`anchorpost` et du quatrième projet après quelques PR mesurées du troisième (§ 8 du skill `architecte`) ; Aikido exigé par le produit après l'observation ; puis `securityReview: livraison` dans les projets et le retrait de `secret-detection` (P-5) ; tickets automatiques des survivants de mutation.
 
 Gestes du produit en attente :
@@ -133,6 +137,7 @@ Gestes du produit en attente :
 
 ## Journal
 
+- 2026-12-06 1 h 30 UTC — **Lot B et T2 livrés.** #251 (spec) fusionnée à 22 h 57 ; #253 (ticket 1, 9.13.0) à 23 h 40 ; #254 (ticket 2, 9.14.0) à 0 h 22 ; #255 (ticket 3, 9.15.0) à 1 h 24. Chaque arbre fusionné est identique au sommet ordonné. Sessions archivées : 2,25 $, 5,04 $ et 6,19 $. Un premier lancement du capitaine (4) renvoyait à un fichier illisible pour lui : archivé avant tout geste, relancé avec la procédure entière.
 - 2026-12-05 22 h 45 UTC — Spec `relecture-bornee` et ses trois tickets relus par un agent neuf : quatre bloquants (bancs existants que les tickets 2 et 3 changeaient sans les nommer, rejeu du Relecteur après le plafond d'office) et cinq mineurs, tous corrigés. Capitaine (3) archivé, 0,81 $. Capitaine (4) lancé pour la PR de cette spec.
 - 2026-12-05 20 h 45 UTC — #248 fusionnée à 20 h 10 (carte et ticket 131). Session du ticket 131 lancée (Sonnet) ; #249 fusionnée à 20 h 41 (0bb34ca, 9.12.3), arbre identique au sommet livré ; session archivée, 1,92 $. A-5 notée.
 - 2026-12-05 19 h 40 UTC — #244 fusionnée par le capitaine (3) à 19 h 16 (b9dad5e, 9.12.2), arbre identique au sommet relu conforme. #248 (cette carte et le ticket 131) renvoyée pour retard sur `main`, `main` fusionnée dans la branche, ordre reposé.
