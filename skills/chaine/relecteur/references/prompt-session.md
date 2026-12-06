@@ -2,7 +2,7 @@
 
 Le Relecteur crée une session de relecture par `create_session` (`SKILL.md`, « Créer ou relancer les sessions ») avec ce prompt, rempli. Sa **première ligne est une phrase en mots**, qui dit le rôle et les arguments du skill, jamais une commande : `create_session` refuse tout prompt qui commence par « / » (cas vécu le 2026-11-23), et `relecture` porte `disable-model-invocation: true`, donc la session **lit** son fichier au lieu de l'invoquer. Tout le reste vient après. Les lignes « Outils : », « Version : » et « Skills : » sont celles de tout prompt de lancement (`architecte/references/lancement.md`), pour ce skill ; les trois lignes des consignes du produit se recopient telles quelles.
 
-Les champs entre chevrons : `<n>`, `<tour>` et `<sommet>` du geste (`tour`, `sommet`), `<dépôt>` le dépôt, `<id du Relecteur>` l'identifiant de la session du Relecteur (`get_session` sans argument). La ligne « Seconde relecture » ne s'écrit que quand le geste demande deux sessions (`nombre` 2, ou `completer`).
+Les champs entre chevrons : `<n>`, `<tour>` et `<sommet>` du geste (`tour`, `sommet`), `<dépôt>` le dépôt, `<id du Relecteur>` l'identifiant de la session du Relecteur (`get_session` sans argument). La ligne « Seconde relecture » s'écrit quand `faits.exiges` vaut 2 ou plus, pour toute session créée pour la PR : `distribuer`, `completer` et `remplacer`.
 
 ```text
 Tu es la session de relecture de la PR <n> du dépôt <dépôt>, tour <tour>, sommet <sommet>. Relecteur : <id du Relecteur>. Ton rôle est le skill relecture de maj-skills, avec pour arguments le numéro de la PR, le tour et le sommet : <n> <tour> <sommet> ; la suite de ce message sont tes consignes.
