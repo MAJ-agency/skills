@@ -66,7 +66,7 @@ Un verdict `incomplet` nomme sa cause sur la ligne de l'axe ou du contrôle, et 
 | 4 bis | `delta` écrit « repli : <cause> » | le diff entier, comme au premier tour | « Diff relu : entier, repli : <cause> » |
 | 4 bis | `delta` sort en 12 | le rejouer une fois ; encore, le diff entier | « Diff relu : entier, repli : delta en échec (sortie 12) » |
 | 4 bis | `delta` écrit « delta vide : aucun axe » | aucun axe ; les contrôles et la vérification des bloquants d'avant se jouent | « Diff relu : delta vide depuis le sommet <sha> du tour <j> » |
-| 4 bis | Deux sessions relisent la PR (ligne « Seconde relecture » du prompt, ou distribution du tour qui nomme deux sessions) | jamais `delta` : le diff entier, à chaque tour | « Diff relu : entier — règle haute » |
+| 4 bis | La PR exige deux relectures (ligne « Seconde relecture » du prompt, ou distribution du tour qui nomme deux sessions ou porte ` (double)`) | jamais `delta` : le diff entier, à chaque tour | « Diff relu : entier — règle haute » |
 | 5 | `C1` sort en 12 ou en 13 | l'installation a échoué, ou la liste des index ne se lit pas | `C1` « non exécuté » : jamais « aucun index périmé » |
 | 5 | `c1` sort en 15 | une commande d'index ou un contrôle a échoué : `c1/regeneration.log` | une vérification rouge sur ce que la PR écrit : un bloquant ; une commande qui ne peut pas tourner : `C1` « non exécuté » |
 | 5 | `c1.txt` porte un fichier | un index périmé | un bloquant par fichier, hors de `dispenses.txt` ; un index de `dispenses.txt` se nomme « Index à régénérer par le capitaine », sans bloquant, sur toute PR |
