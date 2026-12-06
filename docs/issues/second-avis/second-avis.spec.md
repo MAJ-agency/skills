@@ -156,8 +156,8 @@ Adoptées par l'architecte le 2026-12-06 ; ses choix sur les points qui n'étaie
 
 | Ticket | Objet | Modèle | Bloqué par |
 | --- | --- | --- | --- |
-| 1 (`issues/1-ligne-seconde-relecture.issue.md`, à écrire) | La ligne « Seconde relecture » s'écrit pour toute session d'une PR qui exige deux relectures | sonnet | — |
-| 2 (`issues/2-second-avis.issue.md`, à écrire) | Une session par tour ; la seconde au même sommet, quand la première valide ; la mention ` (double)`, et un avis sans elle remplacé ; le remplacement une fois par avis | opus | 1 |
+| [1](issues/1-ligne-seconde-relecture.issue.md) | La ligne « Seconde relecture » s'écrit pour toute session d'une PR qui exige deux relectures | sonnet | — |
+| [2](issues/2-second-avis.issue.md) | Une session par tour ; la seconde au même sommet, quand la première valide ; la mention ` (double)`, et un avis sans elle remplacé ; le remplacement une fois par avis | opus | 1 |
 
 ## Décisions de l'architecte
 
