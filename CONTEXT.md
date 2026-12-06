@@ -19,7 +19,7 @@ La session qui fait tourner un chantier à partir d'une spec validée : elle dé
 _Avoid_: architecte (ancien sens, cartes d'avant le 2026-11-13), chef de chantier
 
 **Session fille**:
-La session qui réalise un ticket, et un seul, puis s'arrête.
+La session qui réalise un ticket, ou un groupe de tickets que le conducteur confie à une même PR (même module, mêmes fichiers chauds, ou l'un qui débloque l'autre dans la vague), puis s'arrête.
 _Avoid_: worker, sous-agent (un sous-agent vit dans la session qui le lance)
 
 **Capitaine de fusion**:
@@ -35,7 +35,7 @@ La session qui aiguille les relectures d'un dépôt : elle lance une session de 
 _Avoid_: « relecteur » pour autre chose (la session qui relit est une session de relecture, son sous-agent un axe)
 
 **Session de relecture**:
-La session que le Relecteur lance pour relire une PR, et qui écrit le verdict ; ce n'est jamais l'auteur de la PR.
+La session que le Relecteur lance pour relire un tour d'une PR, et qui écrit le verdict ; ce n'est jamais l'auteur de la PR. Un tour neuf, sur un sommet neuf, en reçoit une neuve.
 _Avoid_: relecteur
 
 **Axe**:
@@ -46,8 +46,12 @@ _Avoid_: relecteur, revue
 Une définition de sous-agent livrée par le plugin, lancée par un skill sous son nom `maj-skills:<nom>`, qui fixe ses outils, son modèle et son contexte.
 _Avoid_: « agent personnalisé », « type d'agent » pour une définition
 
+**Relecture simple**:
+La relecture d'une PR de pure documentation quand le contrat le règle : une session au couple `ordinaire` et un seul axe, Documentation simple, sauf deux verdicts exigés.
+_Avoid_: relecture légère
+
 **Constat**:
-Ce qu'un axe relève. Deux gravités : bloquant (un écart à un critère écrit : il se corrige, ou se conteste) et doute (une question, sans obligation).
+Ce qu'un axe relève. Deux gravités : bloquant (un écart à un critère écrit : il se corrige, ou se conteste) ; un bloquant dit ce qui serait différent s'il restait (ce qu'un agent coderait autrement, ce que le code ferait de faux, la preuve qui manquerait) : sans cette justification, il n'est pas bloquant, sauf un constat de sécurité ou sur une règle haute ; et doute (une question, sans obligation). Un écart de pure rédaction, qui ne changerait ni le code écrit à partir du texte ni la preuve attendue, est un doute, renvoyé à la passe de forme.
 _Avoid_: défaut, « à corriger », mineur
 
 **Verdict**:
@@ -55,8 +59,16 @@ Le commentaire de la session de relecture sur la PR, de forme fixe ; il vaut val
 _Avoid_: « à corriger »
 
 **Tour**:
-Une distribution d'une PR à une ou deux sessions de relecture, numérotée, et les verdicts qui y répondent ; il finit validé, refusé ou abandonné.
+Une distribution d'une PR à une session de relecture, complétée au même sommet d'une seconde quand la PR exige deux relectures et que la première valide, numérotée, et les verdicts qui y répondent ; il finit validé, refusé ou abandonné.
 _Avoid_: aller-retour
+
+**Avis**:
+Ce qu'une session rend pour un tour d'une PR qui exige deux relectures : le premier avis est celui de la session que nomme la première distribution du tour, le second celui de la session qu'ajoute la distribution `(complète)` ; une remplaçante prend l'avis de la session qu'elle remplace. Un avis est double quand la première distribution du tour qui nomme sa session porte ` (double)`. Dans un tour distribué avant le second avis, dont une distribution sans ` (double)` porte ` (complète)` ou nomme deux sessions, tous les avis sont doubles. Sur une PR qui exige deux relectures, seul le `validé` d'un avis double compte. Chaque avis a au plus un remplacement par tour. Dans le code : `avis` et `doubles` d'un tour, `double` d'un geste (`decision-relecteur.mjs`).
+_Avoid_: second verdict, double relecture (le nom de l'exigence)
+
+**Delta d'un tour**:
+Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR qui exige deux relectures, le diff entier.
+_Avoid_: diff incrémental, relecture partielle
 
 **Même contenu propre**:
 Deux sommets d'une PR, celui du verdict et celui qu'on juge, que ne séparent que des fusions de la cible et des commits d'index générés. En code : `meme-contenu.sh`.
@@ -69,8 +81,24 @@ La réponse de l'auteur à un bloquant qu'il juge faux, écrite sur la PR.
 La décision d'un arbitre, qui n'est jamais l'auteur, de maintenir ou d'écarter un bloquant contesté.
 
 **Décision de plafond**:
-Ce que décide l'architecte après le troisième tour refusé d'une PR. Ce plafond compte des tours de relecture, pas la mémoire de travail d'une session (« Plafond », plus bas). Au plafond de sa propre PR, voir le skill `architecte`, § 5.
+Ce que décide l'architecte au second plafond d'une PR (le premier est un plafond d'office). Ce plafond compte des tours de relecture, pas la mémoire de travail d'une session (« Plafond », plus bas). Au plafond de sa propre PR, voir le skill `architecte`, § 5.
 _Avoid_: arbitrage
+
+**Décision de plafond finale**:
+La décision de plafond qui clôt le fond d'une PR pour toute sa suite : seul un constat de sécurité, de l'axe Règles métier sur une règle haute ou du critère `U4` de l'axe Documentation simple bloque encore, tout autre constat devient un doute et part en suite sur le ticket. Marque : `Décision de plafond finale — tour <k> — sommet <sha> — <auteur>`.
+_Avoid_: arbitrage, décision définitive
+
+**Plafond d'office**:
+Le premier plafond d'une PR, que le Relecteur pose seul au troisième tour refusé : il vaut décision de plafond finale, et personne n'a rien à décider. Marque : `Plafond — régime restreint — tour <k> — sommet <sha>`. Le second plafond reste une décision de plafond.
+_Avoid_: plafond automatique, arrêt automatique
+
+**Passe de forme**:
+Une passe, hors de la relecture, qui applique en une seule PR les corrections de forme que les relecteurs ont notées dans leurs verdicts, sous « Pour la passe de forme », chacune avec le texte remplacé et le texte neuf. Elle ne cherche rien. Trois gardes : elle n'applique que les corrections proposées dans les verdicts ; elle ne touche que de la documentation ; une correction qui changerait le sens d'un texte n'est pas appliquée, elle est signalée. La relecture livre un minimum de qualité ; la qualité approfondie revient à cette passe. Son seuil est `relecture.passeDeForme` du contrat (10 par défaut). En code : `corrections-de-forme.mjs` (`compter`, `lister`, `appliquer`, `retirer`), `lireCorrections` (`verdict.mjs`) ; le skill `passe-de-forme`, joué par une session Sonnet à effort faible que le conducteur lance (rôle `forme`, tag `role:forme`).
+_Avoid_: revue de style, passe de style
+
+**Marque de passe de forme**:
+Le commentaire qui ferme le compte des corrections de forme d'une PR source : sa première ligne est exactement `Forme — passe #<p>` (la PR de la passe, ouverte ou fusionnée ; fermée sans fusion, elle ne ferme rien) ou `Forme — passe sans PR`, d'un compte `OWNER`, `MEMBER` ou `COLLABORATOR`, jamais modifié, après le dernier verdict de la PR. En code : `lireMarque` (`corrections-de-forme.mjs`).
+_Avoid_: étiquette de passe
 
 **Étiquette**:
 Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, `fusion-bloquée`.
@@ -89,7 +117,7 @@ Ce qu'une PR de documentation déclare contenir avant sa première demande de re
 _Avoid_: scope, portée
 
 **Périmètre de CI**:
-Ce qu'un pipeline CircleCI vérifie, calculé par le job `perimetre` (`scripts/ci/perimetre.mjs`) et lu par les autres jobs : PR prête ou non, code ou documentation seule ; rouge quand rien ne serait vérifié. Sans lien avec le **Périmètre** déclaré par une PR de documentation.
+Ce que la CI d'un projet vérifie, calculé par `scripts/ci/perimetre.mjs` : sous CircleCI, par le job `perimetre`, lu par les autres jobs ; sous GitHub Actions, en première étape de chaque job, sans job `perimetre` : PR prête ou non, code ou documentation seule ; rouge quand rien ne serait vérifié. Sans lien avec le **Périmètre** déclaré par une PR de documentation.
 _Avoid_: périmètre (seul, pour la CI)
 
 **Documentation seule**:
@@ -99,6 +127,13 @@ _Avoid_: doc seule, diff de doc
 **Suite**:
 Un commentaire `Suite — <objet> — <ticket ou PR>` où l'auteur d'une PR de documentation cite le ticket ou la PR qui reçoit ce qu'il retire ou ce qu'un constat révèle hors de son périmètre ; au tri, la session de relecture classe « renvoyé en suite » un bloquant dont la levée demande une décision, un fait ou un fichier hors du périmètre déclaré, quand une suite nomme un ticket ou une PR qui existe.
 _Avoid_: report, reliquat
+
+**Renvoi d'un texte**:
+Ce qu'un ticket, une spec ou une carte cite et qui doit exister dans l'arbre du sommet : un fichier, une ligne d'un fichier, un nom cité avec ses lignes (`` `nom` l. N-M ``), un identifiant de la grammaire ou un ticket `.NN`. La session auteur vérifie les siens avant le dernier push ; l'axe Tickets de la relecture les juge sous `K4`. En code : `renvoisDeLaLigne`, `chercherIdentifiant` (`renvois.mjs`, skill `tickets`).
+_Avoid_: lien, référence (seuls) ; le renvoi d'une PR par le capitaine (`fusion-bloquée`) est autre chose
+
+**Annonce d'un fichier**:
+Un chemin cité suivi de ` (à créer`, ` (nouveau`, ` (neuf`, ` (retiré` ou ` (hors du dépôt` : le texte dit que le fichier n'est pas encore, ou plus, dans l'arbre, et son absence n'est pas un renvoi faux. Elle vaut dans le texte, sa spec, les tickets de sa spec et ceux de sa ligne `Blocked by:`. En code : `annoncesDe`, `seRapporte` (`renvois.mjs`).
 
 ### Travail
 
@@ -137,6 +172,28 @@ _Avoid_: « à jour » au sens du réglage de GitHub
 Le réglage d'un projet (`ascendanceDocumentaire` du contrat, lu sur develop, désactivé par défaut) sous lequel une sous-PR verte, dont le sujet n'apporte depuis sa base que la documentation déclarée, entre sans mise à jour ni nouvelle CI ; l'arbre du squash est l'arbre testé plus ce seul delta, vérifié fichier par fichier.
 _Avoid_: dispense de CI, exception documentaire
 
+**Lot**:
+Le réglage d'un projet (`lots` du contrat, lu sur develop, désactivé par défaut) sous lequel le capitaine fusionne plusieurs PR prêtes vers develop dans une branche `lot/…`, attend une seule CI sur son sommet et le fait entrer par un commit de merge dont l'arbre est l'arbre testé ; rouge, ses PR deviennent suspectes et repassent par dichotomie.
+_Avoid_: train, merge queue, batch
+
 **Verrou du passage**:
 Le commentaire marqué `<!-- capitaine:passage <id> <epoch> -->` qu'un capitaine pose sur une PR au début de son passage et termine à sa sortie, TERM et INT compris, même pendant sa pose ou sa relecture : un autre capitaine saute la PR tant qu'il vit (90 minutes depuis sa date, le plus tard de l'epoch de la marque, réécrit à chaque rafraîchissement, et de sa création : au moins 90 minutes depuis sa pose ; un epoch en avance de plus de 5 minutes sur le lecteur est ignoré tant qu'il le reste, puis compte, donc une marque posée par une horloge en avance peut revivre jusqu'à son epoch + 90 minutes ; jamais de gel). Il évite le travail en double, la règle d'ascendance garde la sûreté. En code : `prendre_passage`, `rafraichir_passage`, `finir_passage` (`github.sh`), signés par `CAPITAINE_ID`.
 _Avoid_: verrou de la boucle (le `flock`, local à un clone)
+
+### Recette
+
+**Campagne de recette**:
+La recette d'une livraison par une recetteuse humaine, sur l'environnement d'essai, à partir d'un cahier de recette ; un dossier `docs/recette/campagnes/<slug>/` du projet et une page Claude Artifact.
+_Avoid_: recette humaine (l'inventaire d'un module, côté code), session de test
+
+**Cahier de recette**:
+Le fichier `cahier.json` d'une campagne, versionné : parcours, cas aux identifiants explicites et stables (`R1.4`), comptes, préalables. Un cas ne se supprime ni ne se renumérote : il se marque retiré.
+_Avoid_: plan de test, scénario (pour le fichier)
+
+**Préalable**:
+Un état de l'environnement d'essai dont part la campagne (`M<n>`), posé par les gestes de l'application, vérifié avant la publication et coché dans la page.
+_Avoid_: jeu de données, fixture
+
+**Rejeu agent**:
+Le rejeu des cas d'une campagne par un agent dans le navigateur, sur demande seulement, entre une photo de la base et une remise en état vérifiée ; ses résultats ne vont jamais dans la page.
+_Avoid_: recette automatique

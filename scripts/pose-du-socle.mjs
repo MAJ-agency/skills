@@ -52,19 +52,39 @@ const VOISINS = [
   ['skills/monorepo/socle-tests/references/gabarits/stryker.regles.config.mjs', 'apps/api/stryker.regles.config.mjs'],
   ['skills/monorepo/socle-monorepo/references/racine/commitlint.config.mjs', 'commitlint.config.mjs'],
   ['skills/monorepo/socle-monorepo/references/husky/pre-push', '.husky/pre-push'],
-  // La config CircleCI du socle de la chaîne (étape 6) : `circleci-durcie.test.mjs` et `pr-titre.test.mjs` la lisent posée,
-  // avec ce que `socle-tests` y insère (`insererSocleTests`), comme dans un projet réel.
-  ['skills/chaine/socle-chaine-de-production/references/circleci/config.yml', '.circleci/config.yml'],
 ];
 export const CONFIG_CIRCLECI = '.circleci/config.yml';
+export const CONFIG_ACTIONS = '.github/workflows/ci.yml';
 const FRAGMENTS_SOCLE_TESTS = 'skills/monorepo/socle-tests/references/circleci';
+const FRAGMENTS_SOCLE_TESTS_ACTIONS = 'skills/monorepo/socle-tests/references/actions';
+
+/**
+ * La CI choisie à la pose (socle de la chaîne, étape 6) : ses fichiers, ceux du socle de la chaîne et le workflow de
+ * mutation de `socle-tests` sous Actions, et les gates (avec leurs bancs) qui ne valent que pour elle. Un projet n'en
+ * porte qu'une : `circleci-durcie.test.mjs`, `actions-durcie.test.mjs` et `pr-titre.test.mjs` lisent la config posée.
+ */
+export const CI = Object.freeze({
+  circleci: {
+    fichiers: [['skills/chaine/socle-chaine-de-production/references/circleci/config.yml', CONFIG_CIRCLECI]],
+    gates: ['circleci-durcie', 'circleci-valider'],
+  },
+  actions: {
+    fichiers: [
+      ['skills/chaine/socle-chaine-de-production/references/ci/ci.yml', CONFIG_ACTIONS],
+      ['skills/chaine/socle-chaine-de-production/references/ci/pr-titre.yml', '.github/workflows/pr-titre.yml'],
+    ],
+    gates: ['actions-durcie'],
+  },
+});
+
+/** Un fichier de `scripts/verify/` (gate ou banc) propre à une autre CI que `ci` : il n'est pas posé. */
+export const horsDeLaCi = (nom, ci) => Object.entries(CI).some(([autre, { gates }]) => autre !== ci && gates.some((g) => nom.startsWith(`${g}.`)));
 
 /**
  * La config CircleCI du socle de la chaîne, avec ce que `socle-tests` y insère à la pose (son étape 2, point 4 ; A-34 de
  * la spec « CI CircleCI ») : chaque fragment de `references/circleci/` juste avant son marqueur `# socle-tests:<lieu>`,
  * qui reste en place ; le `- checkout` de `test-db` devient `checkout: method: full` (la couverture du diff lit
- * l'historique). Sans `apps/api/` (`api: false`), ni le paramètre `cible`, ni le job `mutation`, ni sa place au
- * workflow `push`. Un marqueur absent (la ligne exacte, sans rien d'autre que son retrait), ou un `test-db` sans
+ * l'historique). Sans `apps/api/` (`api: false`), ni le job `mutation`, ni son workflow (marqueur `workflows`). Un marqueur absent (la ligne exacte, sans rien d'autre que son retrait), ou un `test-db` sans
  * `- checkout`, lève : la pose s'arrête. Une config en CRLF est rendue en CRLF ; un fragment en CRLF ou sans fin de
  * ligne entre en LF, une fin de ligne et une seule. `lireFragment` (par défaut, le fichier du skill) sert aux bancs.
  */
@@ -85,10 +105,29 @@ export function insererSocleTests(config, { api = true, lireFragment = (f) => re
   t = avant(t, 'test-db-apres', lire('test-db-apres.yml'));
   t = avant(t, 'qualite-apres', lire('qualite-apres.yml'));
   if (api) {
-    t = avant(t, 'parametres', lire('parametres.yml'));
     t = avant(t, 'jobs', `${lire('mutation.yml')}\n`);
-    t = avant(t, 'workflow-push', lire('workflow-push.yml'));
+    t = avant(t, 'workflows', lire('workflows.yml'));
   }
+  return crlf ? t.replace(/\n/g, '\r\n') : t;
+}
+
+/**
+ * Le workflow `ci.yml` du socle de la chaîne, avec ce que `socle-tests` y insère sous GitHub Actions (son étape 2, point
+ * 4) : la couverture du diff au marqueur `test-db-apres`, le rapport de preuves à `qualite-apres`, chacun juste avant son
+ * marqueur, qui reste en place. Le workflow de mutation est un fichier à part (`.github/workflows/mutation.yml`). Mêmes
+ * règles de lecture que `insererSocleTests` : un marqueur absent lève, CRLF rendu en CRLF.
+ */
+export function insererSocleTestsActions(workflow, { lireFragment = (f) => readFileSync(join(RACINE, FRAGMENTS_SOCLE_TESTS_ACTIONS, f), 'utf8') } = {}) {
+  const lire = (f) => lireFragment(f).replace(/\r\n?/g, '\n').replace(/\n*$/, '\n');
+  const crlf = workflow.includes('\r\n');
+  const avant = (texte, lieu, fragment) => {
+    const m = new RegExp(`^ *# socle-tests:${lieu}$`, 'm').exec(texte);
+    if (!m) throw new Error(`${CONFIG_ACTIONS} : marqueur « # socle-tests:${lieu} » absent`);
+    return texte.slice(0, m.index) + fragment + texte.slice(m.index);
+  };
+  let t = workflow.replace(/\r\n?/g, '\n');
+  t = avant(t, 'test-db-apres', lire('test-db-apres.yml'));
+  t = avant(t, 'qualite-apres', lire('qualite-apres.yml'));
   return crlf ? t.replace(/\n/g, '\r\n') : t;
 }
 
@@ -96,7 +135,8 @@ export function insererSocleTests(config, { api = true, lireFragment = (f) => re
  * Pose le projet jouet sous `projet` (un dossier vide) au régime `regime` (8 ou 7). Rend `{ bancs, fautes }` : les bancs
  * posés (chemins du projet) et les fautes de la pose (banc sans place connue, fichier posé deux fois).
  */
-export function poserLeSocle(projet, { regime }) {
+export function poserLeSocle(projet, { regime, ci = 'circleci' }) {
+  if (!CI[ci]) throw new Error(`CI ${ci} : circleci ou actions`);
   const fautes = [];
   const poses = new Map();
   const poser = (source, destination) => {
@@ -108,7 +148,7 @@ export function poserLeSocle(projet, { regime }) {
   };
   const poserLeDossier = (dossier, vers) => {
     for (const nom of readdirSync(join(RACINE, dossier)).sort())
-      if (statSync(join(RACINE, dossier, nom)).isFile()) poser(`${dossier}/${nom}`, `${vers}/${nom}`);
+      if (statSync(join(RACINE, dossier, nom)).isFile() && !horsDeLaCi(nom, ci)) poser(`${dossier}/${nom}`, `${vers}/${nom}`);
   };
   const bancs = [];
   const dossiers = new Map();
@@ -119,13 +159,18 @@ export function poserLeSocle(projet, { regime }) {
       continue;
     }
     dossiers.set(dossier, vers);
-    bancs.push(`${vers}/${banc.split('/').pop()}`);
+    if (!horsDeLaCi(banc.split('/').pop(), ci)) bancs.push(`${vers}/${banc.split('/').pop()}`);
   }
   for (const [dossier, vers] of dossiers) poserLeDossier(dossier, vers);
   for (const [dossier, vers] of VOISINS_PAR_DOSSIER) poserLeDossier(dossier, vers);
   for (const [source, destination] of VOISINS) poser(source, destination);
-  // `socle-tests` insère ses étapes dans la config posée ; le jouet a `apps/api/` (les gabarits Stryker, ci-dessus).
-  writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), 'utf8')));
+  // La seule CI choisie, et `socle-tests` qui y insère ses étapes ; le jouet a `apps/api/` (les gabarits Stryker, ci-dessus).
+  for (const [source, destination] of CI[ci].fichiers) poser(source, destination);
+  if (ci === 'circleci') writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), 'utf8')));
+  else {
+    writeFileSync(join(projet, CONFIG_ACTIONS), insererSocleTestsActions(readFileSync(join(projet, CONFIG_ACTIONS), 'utf8')));
+    poser(`${FRAGMENTS_SOCLE_TESTS_ACTIONS}/mutation.yml`, '.github/workflows/mutation.yml');
+  }
 
   const contrat = JSON.parse(readFileSync(join(RACINE, CONTRAT), 'utf8'));
   if (regime === 8) contrat.relecture.depuis = '2026-11-22T00:00:00Z';
@@ -230,7 +275,8 @@ export function inserer(projet, fichier, marqueur, dossier, fragment, substituer
 // Option `anchorpost` : y ajoute ce que disent les étapes 3 à 5 de `skills/chaine/anchorpost/SKILL.md` (le manifeste, un
 // bouchon de l'index, le gate relais, la fiche d'écriture, le routage, la recette de l'administrateur) ; la CLI n'est pas
 // installée, l'index est un bouchon.
-export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
+export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci' } = {}) {
+  if (!CI[ci]) throw new Error(`CI ${ci} : circleci ou actions`);
   const M = join(RACINE, 'skills/monorepo/socle-monorepo/references');
   const C = join(RACINE, 'skills/chaine/socle-chaine-de-production/references');
   const T = join(RACINE, 'skills/chaine/tickets/references');
@@ -339,11 +385,13 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
     for (const [k, v] of Object.entries(fragment)) settings.hooks[k] = [...(settings.hooks[k] ?? []), ...v];
     writeFileSync(join(projet, '.claude/settings.json'), `${JSON.stringify(settings, null, 2)}\n`);
   }
-  poserDossier(join(C, 'scripts/verify'), 'scripts/verify');
+  poserDossier(join(C, 'scripts/verify'), 'scripts/verify', (nom) => !horsDeLaCi(nom, ci));
   for (const f of ['pr-titre.mjs', 'pr-titre.test.mjs', 'develop.sh']) poser(join(C, 'scripts/github', f), `scripts/github/${f}`);
   poser(join(C, 'labels.sh'), 'scripts/github/labels.sh');
   poserDossier(join(C, 'scripts/ci'), 'scripts/ci');
-  poser(join(C, 'circleci/config.yml'), '.circleci/config.yml');
+  // Étape 6 : la seule CI choisie, et la fiche du périmètre.
+  for (const [source, destination] of CI[ci].fichiers) poser(join(RACINE, source), destination);
+  poser(join(C, 'rules/perimetre-ci.md'), '.claude/rules/perimetre-ci.md');
   poser(join(C, 'docs-agents/chaine-de-production.md'), 'docs/agents/chaine-de-production.md');
   poser(join(C, 'docs-agents/pieges.md'), 'docs/agents/pieges.md');
   for (const [cle, slug] of [['CHAINE', 'chaine-de-production'], ['SUJET', 'branches-de-sujet'], ['RECETTE', 'recette-humaine'], ['RELECTURE', 'relecture-independante'], ['CI', 'ci-sur-circleci']])
@@ -358,22 +406,27 @@ export function poserLaChaineSeule(projet, { anchorpost = false } = {}) {
   }
   poser(join(C, 'admin.md'), 'docs/agents/chaine-admin.md');
   // package.json : check:tickets (tickets, avec scripts/ci/ de l'étape 6), check:migrations-ordre (fusionner),
-  // check:settings (étape 2.4 bis), check:circleci (étape 6) ;
-  // scripts/check.mjs : check:tickets après lint, check:settings après check:contexte, check:circleci après check:settings.
+  // check:settings (étape 2.4 bis), check:circleci ou check:actions selon la CI choisie, et check:perimetre (étape 6) ;
+  // scripts/check.mjs : check:tickets après lint, check:settings après check:contexte, puis le gate de la CI et
+  // check:perimetre.
   {
     const p = join(projet, 'package.json');
     const pkg = JSON.parse(readFileSync(p, 'utf8'));
     pkg.scripts['check:tickets'] = 'node scripts/verify/tickets.mjs && node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs scripts/ci/*.test.mjs';
     pkg.scripts['check:migrations-ordre'] = 'node scripts/chaine/migrations-ordre.mjs origin/develop HEAD';
     pkg.scripts['check:settings'] = 'node scripts/verify/settings-json.mjs';
-    pkg.scripts['check:circleci'] = 'node scripts/verify/circleci-valider.mjs';
+    if (ci === 'circleci') pkg.scripts['check:circleci'] = 'node scripts/verify/circleci-valider.mjs';
+    else pkg.scripts['check:actions'] = 'node scripts/verify/actions-durcie.mjs';
+    pkg.scripts['check:perimetre'] = 'node scripts/ci/perimetre.mjs --verifier';
     writeFileSync(p, `${JSON.stringify(pkg, null, 2)}\n`);
     const k = join(projet, 'scripts/check.mjs');
     let t = readFileSync(k, 'utf8');
     const etape = (nom, cmd, msg) => `  [\n    "${nom}",\n    "${cmd}",\n    "${msg}",\n  ],\n`;
     t = t.replace(/(  \[\n    "check:contexte",)/, `${etape('check:tickets', 'pnpm check:tickets', 'un ticket, une carte ou un banc de la chaîne est rouge : le message nomme le fichier.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:settings', 'pnpm check:settings', '.claude/settings.json ne tient pas le contrat des hooks : le message dit la ligne.')}$1`);
-    t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:circleci', 'pnpm check:circleci', '.circleci/config.yml n’est pas durcie ou CircleCI la refuse : le message nomme la ligne.')}$1`);
+    if (ci === 'circleci') t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:circleci', 'pnpm check:circleci', '.circleci/config.yml n’est pas durcie ou CircleCI la refuse : le message nomme la ligne.')}$1`);
+    else t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:actions', 'pnpm check:actions', 'un workflow de .github/workflows/ n’est pas durci : le message nomme la ligne.')}$1`);
+    t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:perimetre', 'pnpm check:perimetre', 'un dossier de apps/ ou packages/ n’est classé nulle part dans scripts/ci/jobs.json : le message dit lequel.')}$1`);
     writeFileSync(k, t);
   }
   if (anchorpost) {

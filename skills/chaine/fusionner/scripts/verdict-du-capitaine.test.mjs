@@ -183,6 +183,27 @@ test("régime 8, passer.sh : sur un chemin sensible, un `validé` sans `/securit
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
 });
 
+test("régime 8 : `relecture.securityReview` à `livraison` : une sous-PR de sujet sensible entre sans `/security-review: lancée` ; une PR vers develop la garde exigée", () => {
+  const LIVRAISON = { ...CONTRAT, relecture: { ...CONTRAT.relecture, securityReview: "livraison" } };
+  const d = avecTicket(monter(LIVRAISON));
+  versDevelop(d, SENSIBLE);
+  const r = passer(d);
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(dernier(r), /chemin sensible : `\/security-review: lancée` exigée dans le verdict/);
+  const s = avecTicket(monter(LIVRAISON));
+  s.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+  const sha = s.branche(SENSIBLE.tete, "origin/sujet/lot", SENSIBLE.fichiers);
+  s.git("switch", "-q", "--detach", "origin/develop");
+  s.github({
+    exiges: ["qualite"],
+    checks: { "*": { qualite: "SUCCESS" } },
+    pulls: [{ number: 80, title: SENSIBLE.titre, head: SENSIBLE.tete, base: "sujet/lot", labels: ["à-fusionner"], commentaires: valide(sha, "non requise") }],
+  });
+  const r2 = fusionner(s);
+  assert.equal(r2.status, 0, r2.stdout + r2.stderr);
+  assert.match(r2.stdout, /#80 fusionnée dans sujet\/lot/);
+});
+
 test("régime 8, passer.sh : une PR empilée sur une parente fusionnée est renvoyée : le Relecteur ne la relirait pas", () => {
   const d = monter();
   const parente = d.branche("feat/parente", "origin/develop", { "docs/p.md": "p\n" });
@@ -334,6 +355,56 @@ test("régime 8, passer.sh : deux verdicts exigés (le ticket porte `Relecture: 
   versDevelop(deux, { tete: "feat/spec-all-demo-1-01-x", fil: (sha) => [D(1, sha, ["session_rel1", "session_rel2"]), V(sha, 1, "session_rel1", "validé"), V(sha, 1, "session_rel2", "validé")] });
   const r2 = passer(deux);
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
+});
+
+test("régime 8, passer.sh, second avis : une session distribuée seule ` (double)`, validée, puis `(complète) (double)` et la seconde validée : la PR entre ; la première sans ` (double)` : renvoyée", () => {
+  const monterDouble = () => {
+    const d = monter();
+    d.git("switch", "-q", "develop");
+    d.ecrire(TICKET, "# SPEC_ALL_DEMO-1.01 — x\n\nStatus: ready-for-agent\nRelecture: double\n\n## Le besoin\n\nx\n");
+    d.commit("docs: ticket double");
+    d.git("push", "-q", "origin", "HEAD:develop");
+    d.git("fetch", "-q", "origin");
+    return d;
+  };
+  // Les distributions écrites par `ecrireDistribution`, avec `mention` et `double` (spec second-avis, A-14, A-17).
+  const fil = (premiere) => (sha) => [
+    ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], double: premiere }),
+    V(sha, 1, "session_rel1", "validé"),
+    ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1", "session_rel2"], mention: "complète", double: true }),
+    V(sha, 1, "session_rel2", "validé"),
+  ];
+  const deux = monterDouble();
+  versDevelop(deux, { tete: "feat/spec-all-demo-1-01-x", fil: fil(true) });
+  const r = passer(deux);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const sans = monterDouble();
+  versDevelop(sans, { tete: "feat/spec-all-demo-1-01-x", fil: fil(false) });
+  const r2 = passer(sans);
+  assert.equal(r2.status, 4, r2.stdout + r2.stderr);
+  assert.match(dernier(r2), /\(deux verdicts validés de deux sessions exigés\)/);
+});
+
+test("régime 8, passer.sh : `relecture.documentationSimple` : une PR de pure documentation entre sur un seul verdict, même quand deux seraient exigés ; une PR de code en garde deux", () => {
+  const monterSimple = () => {
+    const d = monter({ ...CONTRAT, relecture: { ...CONTRAT.relecture, documentationSimple: true } });
+    d.git("switch", "-q", "develop");
+    d.ecrire(TICKET, "# SPEC_ALL_DEMO-1.01 — x\n\nStatus: ready-for-agent\nRelecture: double\n\n## Le besoin\n\nx\n");
+    d.commit("docs: ticket double");
+    d.git("push", "-q", "origin", "HEAD:develop");
+    d.git("fetch", "-q", "origin");
+    return d;
+  };
+  const doc = monterSimple();
+  versDevelop(doc, { tete: "feat/spec-all-demo-1-01-x" });
+  const r = passer(doc);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /FUSIONNÉE/);
+  const code = monterSimple();
+  versDevelop(code, { tete: "feat/spec-all-demo-1-01-x", fichiers: { "docs/a.md": "a\n", "scripts/x.sh": "echo x\n" }, titre: "feat(x): x" });
+  const r2 = passer(code);
+  assert.equal(r2.status, 4, r2.stdout + r2.stderr);
+  assert.match(dernier(r2), /\(deux verdicts validés de deux sessions exigés\)/);
 });
 
 test("régime 8, passer.sh : GitHub illisible sur les commentaires de la PR : pause (5), jamais un verdict lu vide", () => {
@@ -507,7 +578,9 @@ test("régime 8, passer.sh : `cheminsSensibles` illisible sur la base rend tout 
 
 test("régime 8, passer.sh : les commentaires se lisent sur toutes leurs pages (A-108) : un second tour `refusé`, en page 2, est vu ; renvoyée, jamais fusionnée", () => {
   const d = monter();
-  versDevelop(d, { fil: (sha) => [...valide(sha), D(2, sha, ["session_rel2"]), V(sha, 2, "session_rel2", "refusé")], autres: { pageCommentaires: 2 } });
+  // Cent commentaires sans forme entre les deux tours : le second tour est sur la seconde page (`per_page=100`, comme GitHub).
+  const bruit = Array.from({ length: 100 }, (_, i) => `Note de passage ${i + 1}`);
+  versDevelop(d, { fil: (sha) => [...valide(sha), ...bruit, D(2, sha, ["session_rel2"]), V(sha, 2, "session_rel2", "refusé")] });
   const r = passer(d);
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(dernier(r), /aucun tour de relecture validé pour le contenu de ce sommet/);

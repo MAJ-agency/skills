@@ -1,4 +1,4 @@
-# ADR_ALL_ARC-{{N}} — Chaîne de production : un rôle par session, un ticket prêt par fille, une revue adversariale avant la file, les capitaines seuls fusionnent
+# ADR_ALL_ARC-{{N}} — Chaîne de production : un rôle par session, des tickets prêts avant chaque fille, une revue adversariale avant la file, les capitaines seuls fusionnent
 
 - Statut : **accepté**
 - Date : {{DATE}}
@@ -14,7 +14,7 @@ Le code de ce dépôt est écrit, pour l'essentiel, par des sessions de l'assist
 
 ## Décision
 
-1. **Un rôle par session** : produit (une personne), architecte (un par programme : il mène l'amont et parle seul au produit), conducteur de chantier (un par chantier), session fille (un ticket), capitaine de fusion (un ou plusieurs par dépôt), relecteur adversaire (sous-agent). Un livrable d'un autre rôle part dans une autre session.
+1. **Un rôle par session** : produit (une personne), architecte (un par programme : il mène l'amont et parle seul au produit), conducteur de chantier (un par chantier), session fille (un ticket, ou plusieurs que le conducteur regroupe dans une même PR), capitaine de fusion (un ou plusieurs par dépôt), relecteur adversaire (sous-agent). Un livrable d'un autre rôle part dans une autre session.
 2. **Le chantier se cadre une fois.** Le conducteur ne lance une fille que sur un ticket **prêt pour agent** : `Sujet:`, `Blocked by:`, `Modèle:`, `Fichiers chauds:` en tête ; `## Où`, `## Décisions`, `## Surfaces`, `## Vérification` dans le corps. Le gate `tickets` le vérifie. Le prompt de fille tient en trois lignes et renvoie aux consignes communes de `docs/agents/chaine-de-production.md`.
 3. **Ordre de fusion avant parallélisme.** La PR de specs est fusionnée dans le sujet avant la première fille. Un ticket ne commence que quand ses `Blocked by:` sont fusionnés. Deux tickets d'une même vague ne touchent pas le même fichier chaud.
 4. **Toute PR qui touche du code, ou ce que la chaîne exécute ou lit (liste de `revue-exigee.mjs`), passe une revue avant `à-fusionner`**, dans la session, jamais en CI : la **revue adversariale** — un sous-agent en contexte vierge, le diff seul, une liste fermée de critères, un format imposé où chaque constat cite une règle écrite. Une PR qui réalise un ticket passe la **revue de ticket**, qui garde cette revue comme axe Règles et y ajoute deux sous-agents vierges aux listes fermées : le ticket (surfaces prouvées, décisions tenues, règles citées avec leurs cas de bord, périmètre) et la documentation (glossaire, registre, ADR, index générés, fiches). Une seule section de PR, « Revue de ticket » ou « Revue adversariale », que le capitaine exige. Le relecteur humain la relit et doit pouvoir expliquer le diff.
@@ -44,7 +44,12 @@ Mode d'emploi : `docs/agents/chaine-de-production.md`. Skills : `chantier`, `tic
 
 ## Amendements de la relecture indépendante ({{ADR_RELECTURE}})
 
-- Point 1 : le « relecteur adversaire (sous-agent) » de la session qui code devient le **Relecteur** (un par dépôt, il aiguille les relectures) et la **session de relecture** (une par PR, deux pour une règle de criticité haute), qu'aucun auteur ne lance ni ne contrôle.
+- Point 1 : le « relecteur adversaire (sous-agent) » de la session qui code devient le **Relecteur** (un par dépôt, il aiguille les relectures) et la **session de relecture** (une par PR et par tour ; pour une règle de criticité haute, une seconde au même sommet, quand la première valide), qu'aucun auteur ne lance ni ne contrôle.
 - Point 4 : la revue par l'auteur et la contre-revue du conducteur sont remplacées par la relecture indépendante : toute PR, documentation comprise, est relue par une session de relecture, qui écrit son verdict sur la PR ; la session qui code ne se relit plus et ne pose jamais `à-fusionner`, que le Relecteur pose sur un verdict validé.
 - Point 5 : le capitaine ne lit plus de section de revue dans le corps de la PR ; il fusionne une PR dont un tour de relecture est validé pour le sommet qu'il fusionne, contrôlé à l'éligibilité puis juste avant l'appel de fusion.
 - Une PR ouverte avant la clé `relecture` de `.claude/chaine.json` finit sous la version d'avant de ces trois points.
+
+## Amendements des tickets groupés (plugin 9.6.0)
+
+- Point 1 : une session fille porte un ticket, ou plusieurs tickets d'une même vague que le conducteur regroupe dans une même PR : même module, mêmes fichiers chauds, ou l'un qui débloque l'autre ; une PR lisible, de l'ordre de 800 lignes de diff hors fichiers générés et lockfiles. Raison : moins de PR, c'est moins de CI et moins d'attentes de fusion. Mode d'emploi : `docs/agents/chaine-de-production.md` § 4, et `docs/agents/issue-tracker.md` § « Réserver un ticket », point 5.
+- Point 3 : deux tickets regroupés dans une même PR peuvent partager un fichier chaud ; deux PR d'une même vague, non.

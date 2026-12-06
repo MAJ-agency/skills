@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // =============================================================================
-// `pnpm check:circleci` (skill socle-chaine-de-production, ADR « CI sur CircleCI ») : la config CircleCI.
+// `pnpm check:circleci` (skill socle-chaine-de-production, ADR « CI sur CircleCI ou GitHub Actions ») : la config CircleCI.
 //   1. le gate circleci-durcie (images épinglées, aucun orbe, aucune valeur de la PR interpolée, fichiers
 //      téléchargés vérifiés) ;
 //   2. `circleci config validate`, par la CLI CircleCI du PATH. Sous CircleCI (`CIRCLECI=true`), où le job

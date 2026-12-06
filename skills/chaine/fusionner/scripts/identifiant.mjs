@@ -8,6 +8,10 @@
  *   slug <id>                 `SPEC_ALL_SOC-1.03` → `spec-all-soc-1-03` (nom de branche, de sujet)
  *   ticket-de-pr <titre> <branche>
  *                             le ticket que le titre cite, sinon celui que la branche porte ; vide sinon
+ *   tickets-de-pr <titre> <branche>
+ *                             les tickets d'une PR, un par ligne : chacun de ceux que le titre cite, dans l'ordre
+ *                             (une PR qui regroupe plusieurs tickets les cite tous), puis celui de la branche s'il
+ *                             est autre ; rien sinon. Le premier est celui de `ticket-de-pr`
  *   tickets                   (entrée standard : un texte) les tickets cités, un par ligne
  *   fichiers                  (entrée standard : « chemin<TAB>reste ») « identifiant<TAB>reste » pour
  *                             chaque fichier de ticket ou de spec ; les autres lignes sont ignorées
@@ -31,7 +35,7 @@ if (!grammaire) {
   console.error(`identifiant.mjs : scripts/docs/identifiants.mjs introuvable depuis ${ICI} (posé par le skill socle-monorepo)`);
   process.exit(6);
 }
-const { identifiantDeLaSpec, identifiantDuTicket, lireIdentifiant, slug, ticketDeLaPr, ticketsCites } = await import(pathToFileURL(grammaire).href);
+const { identifiantDeBranche, identifiantDeLaSpec, identifiantDuTicket, lireIdentifiant, slug, ticketDeLaPr, ticketsCites } = await import(pathToFileURL(grammaire).href);
 
 const [commande, ...args] = process.argv.slice(2);
 const entree = () => readFileSync(0, 'utf8');
@@ -52,6 +56,12 @@ switch (commande) {
   case 'ticket-de-pr':
     sortir(`${ticketDeLaPr(args[0] ?? '', args[1] ?? '') ?? ''}\n`);
     break;
+  case 'tickets-de-pr': {
+    const titre = args[0] ?? '';
+    const tous = [...new Set([...ticketsCites(titre), ticketDeLaPr(titre, args[1] ?? ''), identifiantDeBranche(args[1] ?? '')].filter(Boolean))];
+    sortir(tous.map((t) => `${t}\n`).join(''));
+    break;
+  }
   case 'tickets':
     sortir(ticketsCites(entree()).map((t) => `${t}\n`).join(''));
     break;
@@ -76,6 +86,6 @@ switch (commande) {
     break;
   }
   default:
-    console.error('usage : identifiant.mjs lire <id> | slug <id> | ticket-de-pr <titre> <branche> | tickets | fichiers | colonne-ticket <t> <b>');
+    console.error('usage : identifiant.mjs lire <id> | slug <id> | ticket-de-pr <titre> <branche> | tickets-de-pr <titre> <branche> | tickets | fichiers | colonne-ticket <t> <b>');
     process.exit(2);
 }

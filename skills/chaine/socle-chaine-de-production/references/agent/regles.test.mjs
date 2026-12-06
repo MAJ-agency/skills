@@ -14,7 +14,7 @@ after(() => rmSync(ISOLE, { recursive: true, force: true }));
 mkdirSync(join(ISOLE, 'scripts/agent'), { recursive: true });
 copyFileSync(new URL('./regles.mjs', import.meta.url), join(ISOLE, 'scripts/agent/regles.mjs'));
 const REGLES = pathToFileURL(join(ISOLE, 'scripts/agent/regles.mjs')).href;
-const { ajouteUneDependance, decisionCommande, decisionOutilGithub, lireDependances, paquetsAjoutes, pousseSurUnSujet, refusEdition, sansTexte, segmentsDeCommande, lintable } = await import(REGLES);
+const { ajouteUneDependance, decisionCommande, decisionOutilGithub, lireDependances, lireSujet, dependancesDuTicket, paquetsAjoutes, pousseSurUnSujet, refusEdition, sansTexte, segmentsDeCommande, lintable } = await import(REGLES);
 const { lireCommande, RAISON_ILLISIBLE, LECTURE_7_9, RAISON_TROP_LONGUE, appelsGit, sauteLesHooks, ecritUneRefDeSuivi, amendeUnCommit } = await import(REGLES);
 
 // Les durées se bornent en étalons (ticket 91), jamais en millisecondes : un banc posé tourne aussi sur une machine
@@ -974,6 +974,46 @@ test('lireDependances : la ligne d’en-tête, accents graves ou nus, — ou abs
   assert.deepEqual(lireDependances(ticket('Dépendances: `zod` — ou retirer la ligne')), ['zod']);
   assert.deepEqual(lireDependances(ticket('Modèle: sonnet')), []);
   assert.deepEqual(lireDependances('# X\n\nStatus: x\n\n## Comments\n\nDépendances: `zod`\n'), [], 'hors de l’en-tête, la ligne ne compte pas');
+});
+
+test('lireSujet : les valeurs des lignes Sujet: de l’en-tête, sous la forme sujet/<nom>', () => {
+  const ticket = (ligne) => `# X\n\nStatus: ready-for-agent\n${ligne}\n\n## Le besoin\n\nx\n`;
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/demo')), ['sujet/demo']);
+  assert.deepEqual(lireSujet(ticket('- **Sujet :** sujet/demo')), ['sujet/demo']);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/a, sujet/b')), ['sujet/a', 'sujet/b']);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/demo').replace(/\n/g, '\r\n')), ['sujet/demo'], 'CRLF');
+  assert.deepEqual(lireSujet(ticket('Sujet: —')), []);
+  assert.deepEqual(lireSujet(ticket('Sujet: demo')), []);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/demo # commentaire')), ['sujet/demo']);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/demo\nSujet: sujet/demo')), ['sujet/demo']);
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/a\nSujet: sujet/b')), ['sujet/a', 'sujet/b']);
+  assert.deepEqual(lireSujet('# X\n\nStatus: x\n\n## Comments\n\nSujet: sujet/demo\n'), [], 'hors de l’en-tête, la ligne ne compte pas');
+  assert.deepEqual(lireSujet('# X\n\nStatus: x\n'), []);
+  assert.deepEqual(lireSujet('# X\n\nStatus: x\nSujet: sujet/demo'), ['sujet/demo'], 'dernière ligne sans fin de ligne');
+  assert.deepEqual(lireSujet(ticket('Sujet: sujet/Demo')), [], 'majuscule : ne correspond pas');
+});
+
+test('dependancesDuTicket : le sujet déclaré fait seul foi, sinon l’intersection de toutes les copies', () => {
+  const t = (...lignes) => `# X\n\nStatus: x\n${lignes.join('\n')}\n\n## Le besoin\n\nx\n`;
+  const c = (sujet, ...lignes) => ({ sujet, texte: t(...lignes) });
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: `leaflet`'), c('sujet/autre', 'Modèle: sonnet')], []), ['leaflet']);
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: `leaflet`'), c('sujet/autre', 'Dépendances: `zod`')], []), ['leaflet']);
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/absent', 'Dépendances: `leaflet`')], []), null);
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo'), c('sujet/autre', 'Sujet: sujet/autre')], []), null, 'copies en désaccord');
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo, sujet/autre', 'Dépendances: `leaflet`')], []), null);
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Sujet: sujet/autre', 'Dépendances: `leaflet`')], []), null);
+  assert.deepEqual(
+    dependancesDuTicket([c('sujet/demo', 'Dépendances: `leaflet`'), c('sujet/autre', 'Dépendances: `zod`')], [c('sujet/demo', 'Sujet: sujet/demo')]),
+    ['leaflet'],
+    'la spec déclare',
+  );
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Dépendances: `leaflet`, `zod`'), c('sujet/autre', 'Dépendances: `leaflet`')], []), ['leaflet'], 'sans sujet déclaré : l’intersection');
+  assert.deepEqual(
+    dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: `leaflet`, `zod`'), c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: `leaflet`')], []),
+    ['leaflet'],
+    'deux copies sur le même sujet',
+  );
+  assert.equal(dependancesDuTicket([], []), null);
 });
 
 test('le texte libre d’une commande (message de commit, heredoc) n’est pas lu', () => {
@@ -2078,4 +2118,95 @@ const CONTOURNEMENTS_35 = [
 test('ticket 127 : les huit contournements de la relecture du ticket 35 restent refusés — substitution, continuation, extglob, $[ ]', () => {
   for (const [nom, commande] of CONTOURNEMENTS_35)
     assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' })?.decision, 'refuser', `${nom} : ${commande}`);
+});
+
+// relecture-bornee, ticket 4 : en régime 8, un push vers la tête d'une PR qui porte `à-relire` est refusé ; une lecture
+// des étiquettes en échec laisse passer le push avec un avertissement (A-7).
+test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qui porte à-relire est refusé, et la raison dit les trois cas', async () => {
+  const { RAISON_PUSH_A_RELIRE, AVERTISSEMENT_A_RELIRE_ILLISIBLE, ETIQUETTE_A_RELIRE, branchesPoussees } = await import(REGLES);
+  assert.equal(ETIQUETTE_A_RELIRE, 'à-relire');
+  const B = 'feat/spec-all-demo-1-01-travail';
+  const PR = [{ numero: 12, tete: B }];
+  /** Un contexte en régime 8 dont `branchesARelire` rend `prs` et compte ses appels. */
+  const contexte = (prs, autres = {}) => {
+    const appels = { n: 0 };
+    return { appels, ctx: { regime8: true, brancheCourante: () => B, branchesARelire: () => (appels.n++, prs), ...autres } };
+  };
+  const refusees = [
+    'git push',
+    'git push origin HEAD',
+    `git push -u origin ${B}`,
+    `git push origin HEAD:refs/heads/${B}`,
+    `git push origin :${B}`,
+    `git push origin --delete ${B}`,
+    `git push origin -d ${B}`,
+    `git push origin feat/autre ${B}`,
+    `git push upstream ${B}`,
+  ];
+  for (const c of refusees) {
+    const { appels, ctx } = contexte(PR);
+    const d = decisionCommande(c, ctx);
+    assert.deepEqual(d, { decision: 'refuser', raison: RAISON_PUSH_A_RELIRE(B, 12) }, c);
+    assert.equal(appels.n, 1, c);
+  }
+  const raison = RAISON_PUSH_A_RELIRE(B, 12);
+  assert.match(raison, new RegExp(`${B}.*#12`));
+  for (const cas of ['(1) Attendre le verdict', '(2) Validé', '(3) Un push qui ne peut pas attendre']) assert.ok(raison.includes(cas), cas);
+  // Passent : une autre branche, ou aucune PR à relire.
+  assert.equal(decisionCommande('git push origin feat/autre', contexte(PR).ctx), null);
+  assert.equal(decisionCommande('git push', contexte([]).ctx), null);
+  // Lecture en échec, ou branche courante illisible : l'avertissement.
+  const avertir = { decision: 'avertir', raison: AVERTISSEMENT_A_RELIRE_ILLISIBLE };
+  assert.deepEqual(decisionCommande('git push', contexte(null).ctx), avertir);
+  assert.deepEqual(decisionCommande('git push', contexte(PR, { brancheCourante: () => null }).ctx), avertir);
+  assert.deepEqual(branchesPoussees('git push origin a :b', () => B), ['a', 'b']);
+  // Un refus de dépendance passe avant l'avertissement.
+  {
+    const { appels, ctx } = contexte(null, { dependancesPrevues: () => null });
+    assert.match(decisionCommande('git push origin feat/x && pnpm add zod', ctx)?.raison ?? '', /Dépendances:/);
+    assert.equal(decisionCommande('git push origin feat/x && pnpm add zod', ctx)?.decision, 'refuser');
+    assert.equal(appels.n, 2); // une fois par décision
+  }
+  // Un refus de LECTURE_7_9 passe avant l'avertissement (le cas P4 d'A-51 ter, précédé d'un push lisible).
+  {
+    const c = "git push origin feat/x && git commit -F - <<'EOF'\nfix(chaine): le capitaine seul lance gh pr merge\nl'architecte ne le lance pas\nEOF\ngit log --format='%s' -1";
+    const { appels, ctx } = contexte(null);
+    const d = decisionCommande(c, ctx);
+    assert.equal(d?.decision, 'refuser');
+    assert.deepEqual(d, LECTURE_7_9.decisionCommande(c, {}));
+    // Le lecteur a bien lu les étiquettes (l'avertissement), et l'union l'a remplacé par son refus.
+    assert.equal(appels.n, 1);
+  }
+  // En régime 7, GitHub n'est jamais lu.
+  {
+    const { appels, ctx } = contexte(PR, { regime8: false });
+    assert.equal(decisionCommande('git push', ctx), null);
+    assert.equal(appels.n, 0);
+  }
+  // Ni pour une commande sans push, ni pour un push refusé avant (force, sujet), qui garde sa raison.
+  for (const [c, motif] of [
+    ['git status', null],
+    ['git commit -m x', null],
+    ['git push -f origin feat/x', /cherry-pick/],
+    ['git push origin HEAD:sujet/demo', /un sujet ne se pousse jamais/],
+  ]) {
+    const { appels, ctx } = contexte(PR);
+    const d = decisionCommande(c, ctx);
+    if (motif) assert.match(d?.raison ?? '', motif, c);
+    else assert.equal(d, null, c);
+    assert.equal(appels.n, 0, c);
+  }
+  // Deux push dans la commande : un seul appel.
+  {
+    const { appels, ctx } = contexte([]);
+    assert.equal(decisionCommande('git push origin a && git push origin b', ctx), null);
+    assert.equal(appels.n, 1);
+  }
+  // Sans `regime8` dans le contexte, la copie posée seule (sans contrat) est en régime 7.
+  {
+    const { appels, ctx } = contexte(PR);
+    delete ctx.regime8;
+    assert.equal(decisionCommande('git push', ctx), null);
+    assert.equal(appels.n, 0);
+  }
 });

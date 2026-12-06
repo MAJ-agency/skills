@@ -35,6 +35,12 @@
 #                         précède le verrou (revue, gardes des fichiers sensibles, liens sur un index), puis sortie 0,
 #                         sans verrou ni écriture ; mêmes codes que `fusionner` à ces étapes (4, 7, 5, 11, 69).
 #                         `CAPITAINE_ID` n'est pas exigé : rien ne se signe
+#   fusionner --pre-controle <pr>
+#                         (session auteur, par `pre-controle.sh` du skill fusionner, jamais seul) tout ce qui précède le
+#                         verrou, dans les deux régimes : titre, revue exigée (en régime 8 sans le verdict, pas encore
+#                         rendu), forme d'une PR de mise à jour, gardes des fichiers sensibles (régime 8), liens sur un
+#                         index, et, en régime 7, les retouches d'une PR de mise à jour ; puis sortie 0, sans verrou ni
+#                         écriture ; mêmes codes et mêmes motifs que `fusionner`. `CAPITAINE_ID` n'est pas exigé
 #   rafraichir <nom> [--abandon-si-conflit]
 #                         fusionne develop dans sujet/<nom> (jamais de rebase), index régénérés ;
 #                         `--abandon-si-conflit` (capitaine) annule la fusion au lieu de la laisser en cours
@@ -54,7 +60,10 @@
 #                         (capitaine) livre et étiquette `à-fusionner` chaque sujet « prêt à livrer », sauf label `sujet-manuel` :
 #                         plus de sous-PR ouverte, ET tickets déclarés (`Sujet:`) tous faits ou label
 #                         `sujet-auto` (né d'un regroupement) : un ticket pas commencé n'a pas de PR
-#                         (#575, 15/10) ; `--dry-run` affiche sans rien écrire
+#                         (#575, 15/10) ; un sujet qu'une carte de chantier nomme n'est pas livré tant qu'une correction
+#                         de forme y est en attente (`corrections-de-forme.mjs compter sujet/<nom> --seuil 1` : passe due,
+#                         ou compte illisible, ou script absent : livraison reprise au tour suivant) ; `--dry-run` affiche
+#                         sans rien écrire
 #   relancer <pr>         sous-PR sans CI ou en conflit (reciblée depuis une pile, ou que GitHub ne sait pas fusionner) :
 #                         lit d'abord la règle d'ascendance (`ascendance` de github.sh) sur le sommet lu avec la PR ;
 #                         en retard, ou en conflit sur des index générés seuls : son sujet fusionné dans sa branche
@@ -692,7 +701,8 @@ refuser_tete_gardee() {
 #                                            Il juge l'arbre de travail, pas ce qui part : `git push <sha>:maj/<nom>`
 #                                            depuis un autre arbre passe le hook ; seule la CI exigée sur le sommet,
 #                                            que `fusionner` lit, fait foi
-#   puis PR vers sujet/<nom>, titre `chore(sujet): met <nom> à jour avec develop`, étiquetée `à-fusionner`, une
+#   puis PR vers sujet/<nom>, titre `chore(sujet): met <nom> à jour avec develop`, le pré-contrôle vert
+#   (`pre-controle.sh <pr>` du skill fusionner, qui joue `fusionner --pre-controle`), puis étiquetée `à-fusionner`, une
 #   section « Retouches » (fichier, raison) pour le relecteur, que le capitaine ne lit jamais, et une section de
 #   revue (« Revue de ticket ») dès qu'une retouche touche du code ou ce que la chaîne exécute, formatage compris
 # Le capitaine la reconnaît : hors du sujet et de develop, une fusion dont les deux parents sont hors de cette plage
@@ -721,6 +731,13 @@ est_mise_a_jour() {
 # revue après les checks. Aucune retouche n'est dispensée : chacune se juge comme une sous-PR, et le capitaine n'installe
 # rien et ne joue aucun formateur pour une PR de mise à jour (décision A-47 ter). Un outil du capitaine en échec (git
 # sans `merge-tree --write-tree`) : sortie 11, rien à corriger côté PR.
+# La recette d'une réception refaite (les motifs de forme d'une PR de mise à jour) : partir du sujet à jour, y fusionner
+# develop, jamais l'inverse ; une branche neuve, la PR fautive fermée (le hook refuse tout push forcé).
+recette_reception() {
+  local base=$1
+  printf '%s' "Refaire la réception depuis le sujet à jour (develop fusionné DANS le sujet, jamais le sujet dans develop), en une seule fusion : git fetch origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/$base:refs/remotes/origin/$base' ; git switch -c maj/${base#sujet/}-2 origin/$base ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop' (conflits résolus dans cette fusion) ; retouches en commits après elle ; nouvelle PR vers $base, puis fermer celle-ci (skill sujet, « Recevoir develop dans un sujet »)"
+}
+
 verifier_mise_a_jour() {
   local n=$1 sommet=$2 base=$3 s c f p1 p2 reste fusion rc ecart regeneres fichiers hors
   local -a chaine
@@ -728,7 +745,7 @@ verifier_mise_a_jour() {
   mapfile -t chaine < <(git rev-list --first-parent "$sommet" "^origin/$base" ^origin/develop)
   [ "$(git rev-list --merges --count "$sommet" "^origin/$base" ^origin/develop)" = 1 ] &&
     [ "${#chaine[@]}" = "$(git rev-list --count "$sommet" "^origin/$base" ^origin/develop)" ] ||
-    sortir 4 "#$n, PR de mise à jour : une seule fusion de develop dans $base, son premier commit, puis des retouches l'une après l'autre ; jamais une seconde fusion. Refaire la réception depuis le sujet à jour, en une seule fusion : git fetch origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/$base:refs/remotes/origin/$base' ; git switch -c maj/${base#sujet/}-2 origin/$base ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop' (conflits résolus dans cette fusion) ; retouches en commits après elle ; nouvelle PR vers $base, puis fermer celle-ci (skill sujet, « Recevoir develop dans un sujet »)"
+    sortir 4 "#$n, PR de mise à jour : une seule fusion de develop dans $base, son premier commit, puis des retouches l'une après l'autre ; jamais une seconde fusion. $(recette_reception "$base")"
   MAJ_M=${chaine[-1]}
   ! grep -qE '^(- )?\**Sujet ?:|^Merge pull request' <<<"$(git log -1 --format=%B "$MAJ_M")" ||
     sortir 4 "#$n, PR de mise à jour : le message de la fusion porte une ligne « Sujet: » ou « Merge pull request » : refaire la fusion avec le message de git"
@@ -736,7 +753,7 @@ verifier_mise_a_jour() {
   [ -n "$p2" ] && [ -z "$reste" ] ||
     sortir 4 "#$n, PR de mise à jour : une fusion à deux parents, le sommet de $base puis develop"
   [ "$p1" = "$s" ] ||
-    sortir 4 "#$n, PR de mise à jour : le premier parent n'est pas le sommet de $base (le sujet a avancé, ou develop est le premier parent) : la refaire depuis origin/$base (skill sujet, « Recevoir develop dans un sujet »)"
+    sortir 4 "#$n, PR de mise à jour : le premier parent n'est pas le sommet de $base (le sujet a avancé, ou develop est le premier parent) : la refaire depuis origin/$base (skill sujet, « Recevoir develop dans un sujet »), dans une branche neuve, jamais par un push forcé. $(recette_reception "$base")"
   if ! git merge-base --is-ancestor "$p2" origin/develop || git merge-base --is-ancestor "$p2" "$s"; then
     sortir 4 "#$n, PR de mise à jour : le second parent n'est pas un commit de develop absent de $base"
   fi
@@ -766,7 +783,7 @@ verifier_mise_a_jour() {
   # Un chemin cité par git (`"apps/a\"b.ts"`) l'est de même dans les deux listes : la comparaison tient.
   hors=$(comm -23 <(printf '%s\n' "$ecart" | grep -Ev "$regeneres" | sed '/^$/d' | sort -u) <(printf '%s\n' "$MAJ_CONFLITS" | sort -u))
   [ -z "$hors" ] ||
-    sortir 4 "#$n, PR de mise à jour : elle écrit hors des fichiers en conflit ($(tr '\n' ' ' <<<"$hors")) : la fusion n'apporte que la résolution, le reste vient en retouche, dans un commit après elle"
+    sortir 4 "#$n, PR de mise à jour : elle écrit hors des fichiers en conflit ($(tr '\n' ' ' <<<"$hors")) : la fusion n'apporte que la résolution, le reste vient en retouche, dans un commit après elle. Si le pre-commit refuse la fusion pure parce qu'un fichier fusionné sans conflit dépasse une règle (deux côtés qui s'additionnent, une limite de lignes par exemple ; jamais en sautant le hook) : corriger d'abord ce fichier côté sujet par une sous-PR ordinaire vers $base, puis, une fois entrée, refaire la réception par une fusion pure depuis origin/$base à jour (skill sujet, « Recevoir develop dans un sujet »)"
   # La revue porte sur l'écart et sur les fichiers en conflit : un conflit modifier/supprimer ou binaire dont la
   # résolution garde la version du sujet ne fait aucun écart avec l'arbre recalculé, qui la porte déjà.
   A_JUGER=$(printf '%s\n%s\n' "$ecart" "$MAJ_CONFLITS" | sed '/^$/d' | sort -u)
@@ -974,8 +991,12 @@ gate_tickets_de_la_combinaison() {
 }
 
 fusionner() {
-  local eligibilite=0
-  [ "${1:-}" != --eligibilite ] || { eligibilite=1; shift; }
+  local eligibilite=0 pre_controle=0
+  case "${1:-}" in
+    --eligibilite) eligibilite=1; shift ;;
+    # Le pré-contrôle de la session auteur : l'éligibilité, sans le raccourci du régime 7 ni, en régime 8, le verdict.
+    --pre-controle) eligibilite=1; pre_controle=1; export REVUE_SANS_VERDICT=1; shift ;;
+  esac
   local n=${1:?numéro de la sous-PR}
   local pr base titre sommet longueur
   [ "$eligibilite" = 1 ] || capitaine_id_valide "${CAPITAINE_ID-}" ||
@@ -983,7 +1004,7 @@ fusionner() {
   pr=$(pr_json "$n") || sortir 5 "#$n : GitHub illisible à la lecture de la PR (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
   # Éligibilité avant la CI (A-243, A-256) : le régime d'abord, sur la base rapatriée, avant tout autre contrôle. Régime 7
   # ou `illisible` : rien à juger avant la CI, le passage jugera.
-  if [ "$eligibilite" = 1 ]; then
+  if [ "$eligibilite" = 1 ] && [ "$pre_controle" = 0 ]; then
     local regime_eligibilite
     base=$(jq -r .base.ref <<<"$pr")
     git_masque fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" ||
@@ -1067,6 +1088,12 @@ fusionner() {
   # Lien symbolique sur un index généré ou son dossier, que la PR ajoute ou change : la régénération du capitaine
   # (mise à jour, avance, rafraichir) écrirait à travers lui.
   motif=$(liens_sur_index "$sommet" "origin/$base") || sortir 4 "#$n $motif"
+  # Le pré-contrôle : en régime 7, les retouches d'une PR de mise à jour se jugent ici (le passage les juge après les
+  # checks, `juger_retouches`) ; en régime 8, elles sont déjà dans `lus`.
+  if [ "$pre_controle" = 1 ]; then
+    [ -z "$maj" ] || [ "$REGIME" = 8 ] || juger_retouches "$n"
+    sortir 0 "#$n : pré-contrôle : régime ${REGIME:-7}, éligible au sommet $sommet$([ "${REGIME:-7}" != 8 ] || echo ', verdict non lu')"
+  fi
   # Éligibilité avant la CI : tout ce qui précède le verrou est joué ; rien n'est écrit.
   [ "$eligibilite" = 0 ] || sortir 0 "#$n : éligibilité avant la CI : régime 8, éligible au sommet $sommet"
   # Avant le premier contrôle d'ascendance et avant le chemin de la PR de mise à jour : un seul passage à la fois.
@@ -1500,7 +1527,7 @@ relancer() {
 # deux premiers mots de la branche (`chore/tableau-bord-stats` → `chore/tableau-bord-*`). Une clé qui réunit au moins 2 PR est une
 # série. Sortie : « clé<TAB>#n #m …<TAB>prio:haute ? », une par série.
 series() {
-  gh api --paginate "$DEPOT/pulls?state=open&per_page=100" --jq '.[] | select(.draft | not)
+  lire_github "$DEPOT/pulls?state=open&per_page=100" --paginate | jq -r '.[] | select(.draft | not)
     | select(any(.labels[].name; . == "hors-sujet") | not)
     | select((.head.repo.full_name // "") == (.base.repo.full_name // ""))
     | [.number, .base.ref, .head.ref, (any(.labels[].name; . == "prio:haute")), .title] | @tsv' |
@@ -1590,7 +1617,7 @@ regrouper() {
 series_a_regrouper() {
   local existants=$1 essai=${2:-} vers_develop cle prs haute nom spec p mobile
   # Une série dont aucune PR ne vise develop n'a rien à recibler (piles seules) : ignorée.
-  vers_develop=" $(gh api --paginate "$DEPOT/pulls?state=open&per_page=100&base=develop" --jq '.[].number' | tr '\n' ' ')"
+  vers_develop=" $(lire_github "$DEPOT/pulls?state=open&per_page=100&base=develop" --paginate | jq -r '.[].number' | tr '\n' ' ')"
   while IFS="$(printf '\t')" read -r cle prs haute; do
     [ -n "$cle" ] && [ -z "$haute" ] || continue
     set -- $prs
@@ -1708,10 +1735,16 @@ etat() {
 
 # Livraison automatique (capitaine) : chaque sujet « prêt à livrer » est livré s'il déclare ses
 # tickets (tous faits) ou s'il est né d'un regroupement (label `sujet-auto` sur ses sous-PR),
-# sauf si une de ses sous-PR, ouverte ou fusionnée, porte le label `sujet-manuel`. Titre : le type le plus fort
-# des sous-PR (feat > fix > autre) et leur scope le plus fréquent.
+# sauf si une de ses sous-PR, ouverte ou fusionnée, porte le label `sujet-manuel`, et, pour un sujet qu'une carte de
+# chantier nomme (`carte_fichier` sur origin/sujet/<nom>), tant qu'une correction de forme y est en attente : le
+# conducteur lance la passe de forme, la livraison suit sa fusion (A-15 de la spec `passe-de-forme`). Un sujet sans
+# carte (spec ou tickets seuls, `sujet-auto`) n'est pas gardé : aucun conducteur ne lancerait la passe (A-20). Titre :
+# le type le plus fort des sous-PR (feat > fix > autre) et leur scope le plus fréquent.
 livrer_prets() {
-  local essai=${1:-} nom verdict sujets titre type scope n labels carte_sujets
+  local essai=${1:-} nom verdict sujets titre type scope n labels carte_sujets forme compte rc_compte
+  # corrections-de-forme.mjs : à côté (scripts/chaine/ du projet, posé par l'étape 0 de fusionner), sinon dans le skill fusionner.
+  forme="$ici/corrections-de-forme.mjs"
+  [ -f "$forme" ] || forme="$ici/../../fusionner/scripts/corrections-de-forme.mjs"
   sujets=$(etat | tail -n +2 | awk -F '\t' '$6 ~ /^prêt à livrer/ { print $1 }') || sortir 5 "état des sujets illisible (GitHub, cause ci-dessus) : livraison reprise au tour suivant"
   carte_sujets=$(carte)
   for nom in $sujets; do
@@ -1728,6 +1761,30 @@ livrer_prets() {
     if [ -z "$(awk -F '\t' -v s="$nom" '$2 == s' <<<"$carte_sujets")" ] && ! grep -qx sujet-auto <<<"$labels"; then
       echo "sujet/$nom sans sous-PR ouverte, mais ni tickets déclarés ni sujet-auto : livraison laissée à la main"
       continue
+    fi
+    # Passe de forme avant la livraison (A-15) : sujet de chantier seulement. Le compte ne fait ni fetch ni
+    # `git switch` (git show, git ls-tree). Sortie non nulle, sortie inattendue ou script absent : jamais lu « 0 ».
+    if [ -n "$(carte_fichier "origin/sujet/$nom" "$nom")" ]; then
+      if [ ! -f "$forme" ]; then
+        echo "sujet/$nom prêt, mais corrections de forme illisibles (corrections-de-forme.mjs introuvable : reposer l'étape 0 de fusionner) : livraison reprise au tour suivant"
+        continue
+      fi
+      rc_compte=0
+      compte=$(node "$forme" compter "sujet/$nom" --seuil 1 2>&1) || rc_compte=$?
+      compte=$(printf '%s\n' "$compte" | tail -n 1)
+      if [ "$rc_compte" -ne 0 ]; then
+        echo "sujet/$nom prêt, mais corrections de forme illisibles ($compte) : livraison reprise au tour suivant"
+        continue
+      fi
+      case "$compte" in
+        *' : passe non due') ;;
+        *' : passe due')
+          echo "sujet/$nom prêt, mais passe de forme due : livraison après sa fusion"
+          continue ;;
+        *)
+          echo "sujet/$nom prêt, mais corrections de forme illisibles ($compte) : livraison reprise au tour suivant"
+          continue ;;
+      esac
     fi
     n=$(git rev-list --count --first-parent --no-merges "origin/develop..origin/sujet/$nom")
     read -r type scope <<<"$(git log --first-parent --no-merges --format=%s "origin/develop..origin/sujet/$nom" |
@@ -1834,9 +1891,9 @@ clore() {
   # celui d'origin, posé explicitement : gh résoudrait sinon `{owner}/{repo}` sur GH_REPO, un remote `upstream`
   # ou le dépôt par défaut de `gh repo set-default`.
   ouvertes=$(
-    GH_REPO=$depot gh api --paginate "$DEPOT/pulls?state=open&per_page=100&base=$(uri "$branche")" --jq '.[].number' &&
-      GH_REPO=$depot gh api --paginate "$DEPOT/pulls?state=open&per_page=100&head={owner}:$(uri "$branche")" --jq '.[].number'
-  ) || sortir 11 "PR ouvertes de $branche illisibles (GitHub) : rien n'est supprimé"
+    GH_REPO=$depot lire_github "$DEPOT/pulls?state=open&per_page=100&base=$(uri "$branche")" --paginate &&
+      GH_REPO=$depot lire_github "$DEPOT/pulls?state=open&per_page=100&head={owner}:$(uri "$branche")" --paginate
+  ) && ouvertes=$(jq -r '.[].number' <<<"$ouvertes") || sortir 11 "PR ouvertes de $branche illisibles (GitHub) : rien n'est supprimé"
   [ -z "$ouvertes" ] || sortir 4 "des PR ouvertes ont $branche pour base ou pour tête (#$(sort -un <<<"$ouvertes" | paste -sd' ' - | sed 's/ / #/g')) : les fusionner ou les fermer avant de clore"
   # Le sommet relu juste avant la suppression doit être celui qu'on a vérifié.
   relu=$(sommet_distant "$branche") || sortir 11 "origin injoignable : rien n'est supprimé"
@@ -1961,5 +2018,5 @@ case "$commande" in
   a-juger) a_juger "$@" ;;
   est-livraison) est_livraison "$@" ;;
   regrouper-series) regrouper_series "$@" ;;
-  *) sed -n '3,/^# =====/p' "$0" | sed '$d; s/^# \{0,1\}//'; sortir 4 "usage : sujet.sh demarrer <ticket|nom> | ouvrir <nom> [--specs <pr>] | fusionner [--eligibilite] <pr> | rafraichir <nom> | livrer <nom> <titre> | livrer-prets [--dry-run] | relancer <pr> | series | regrouper-series [--dry-run] | regrouper <nom> <pr>… | carte | carte <nom> | etat | geler <nom> \"<raison>\" | degeler <nom> | gel <nom> | clore <nom> | de <ticket> | a-juger <sommet> <base> [<pr>] | est-livraison <tête> <sommet>" ;;
+  *) sed -n '3,/^# =====/p' "$0" | sed '$d; s/^# \{0,1\}//'; sortir 4 "usage : sujet.sh demarrer <ticket|nom> | ouvrir <nom> [--specs <pr>] | fusionner [--eligibilite | --pre-controle] <pr> | rafraichir <nom> | livrer <nom> <titre> | livrer-prets [--dry-run] | relancer <pr> | series | regrouper-series [--dry-run] | regrouper <nom> <pr>… | carte | carte <nom> | etat | geler <nom> \"<raison>\" | degeler <nom> | gel <nom> | clore <nom> | de <ticket> | a-juger <sommet> <base> [<pr>] | est-livraison <tête> <sommet>" ;;
 esac

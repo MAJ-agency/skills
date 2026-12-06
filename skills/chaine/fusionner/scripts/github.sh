@@ -35,8 +35,9 @@ renvois_de() {
     plafond_renvois
     return
   fi
-  if lus=$(gh api --paginate "$DEPOT/issues/$1/comments?per_page=100" --jq ".[] | select(.user.login == \"$login\" and (.body | contains(\"<!-- renvoi-capitaine -->\"))) | 1"); then
-    printf '%s\n' "$lus" | grep -c . || true
+  if lus=$(lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate) &&
+    lus=$(jq -s --arg login "$login" '[.[][] | select(.user.login == $login and (.body | contains("<!-- renvoi-capitaine -->")))] | length' <<<"$lus"); then
+    printf '%s\n' "$lus"
   else
     echo "renvois de #$1 : commentaires illisibles, compte 0" >&2
     echo 0
@@ -540,28 +541,72 @@ ajouter_index() {
 # Chaîne encodée pour un segment d'URL (nom de label, nom de branche).
 uri() { jq -rn --arg s "$1" '$s | @uri'; }
 
-# Lecture GitHub qui décide d'un état ou d'une fusion (A-21) : la seule. `gh api [--paginate] <route>`, sa sortie
-# standard, sa sortie d'erreur et son code gardés. Refus, sortie 5, motif `GitHub illisible (<route>) : <cause>` sur la
-# sortie d'erreur, rien sur la sortie standard : un code non nul, une sortie vide, une sortie qui n'est pas du JSON (un
-# `--paginate` concatène des pages : chacune doit se lire), ou une page qui est un objet portant `message` au premier
-# niveau (le corps d'erreur de GitHub ; un tableau d'objets n'est jamais refusé pour un champ imbriqué). Un 502 lu comme
-# une file vide, « aucun check exigé » ou « CI non déclenchée » : c'est ce que ce refus empêche.
-# `--absent <défaut>` : un refus dont la sortie d'erreur porte `HTTP 404` rend `<défaut>`, code 0 (protection absente).
+# Lecture GitHub qui décide d'un état ou d'une fusion (A-21) : la seule. `gh api <route>`, sa sortie standard, sa
+# sortie d'erreur et son code gardés. Refus, sortie 5, motif `GitHub illisible (<route>) : <cause>` sur la sortie
+# d'erreur, rien sur la sortie standard : un code non nul, une sortie vide, une sortie qui n'est pas du JSON, ou un
+# objet portant `message` au premier niveau (le corps d'erreur de GitHub ; un tableau d'objets n'est jamais refusé pour
+# un champ imbriqué). Un 502 lu comme une file vide, « aucun check exigé » ou « CI non déclenchée » : c'est ce que ce
+# refus empêche.
+# `--paginate` : la lecture page par page, jamais `gh api --paginate`, qui suit des liens que le proxy des sessions
+# cloud refuse (comme `avancement.mjs`). La route est lue avec `page=1, 2, …` et son `per_page` (100 quand elle n'en
+# porte pas), jusqu'à une page plus courte que `per_page` ; la longueur d'une page est celle du tableau, ou de
+# `.check_runs` quand la page est un objet (les check-runs d'un commit). Chaque page passe les refus ci-dessus, et une
+# page sans tableau ni `.check_runs` est refusée : une seule page illisible fait échouer toute la lecture. Les pages
+# sont écrites l'une après l'autre, toutes à la fin de la lecture (rien sur la sortie standard en cas de refus) ; une page vide finale (après une page pleine) ne s'écrit pas, sauf la page 1. Au
+# plus 50 pages : une 50e page pleine est un refus (`plus de 50 pages`), jamais une lecture tronquée.
+# `--absent <défaut>` : un refus dont la sortie d'erreur porte `HTTP 404` rend `<défaut>`, code 0 (protection absente) ;
+# avec `--paginate`, sur la page 1 seulement.
 # Rend la réponse brute ; le filtre jq reste chez l'appelant. Chaque appelant teste le code et sort en 5 lui-même :
 # jamais `set -e`, perdu sous `||`, dans un `if` ou une substitution.
 lire_github() {
-  local route=${1:?route} paginer=() absent='' avec_absent=0 sortie erreur rc=0 cause=''
+  local route=${1:?route} paginer=0 absent='' avec_absent=0 page=1 par_page longueur lue lues=''
   shift
   while [ $# -gt 0 ]; do
     case $1 in
-      --paginate) paginer=(--paginate) ;;
+      --paginate) paginer=1 ;;
       --absent) avec_absent=1; absent=${2-}; shift ;;
       *) echo "lire_github : option inconnue $1" >&2; return 64 ;;
     esac
     shift
   done
+  if [ "$paginer" = 0 ]; then
+    _lire_github_page "$route" "$route" "$avec_absent" "$absent"
+    return
+  fi
+  par_page=$(sed -nE 's/^[^?]*\?(.*&)?per_page=([0-9]+)(&.*)?$/\2/p' <<<"$route")
+  if [ -z "$par_page" ]; then
+    case $route in *\?*) route="$route&per_page=100" ;; *) route="$route?per_page=100" ;; esac
+    par_page=100
+  fi
+  while :; do
+    if [ "$page" -gt 50 ]; then
+      printf 'GitHub illisible (%s) : plus de 50 pages\n' "$route" >&2
+      return 5
+    fi
+    lue=$(_lire_github_page "$route&page=$page" "$route" "$([ "$page" = 1 ] && echo "$avec_absent" || echo 0)" "$absent") || return
+    longueur=$(jq 'if type == "array" then length elif type == "object" and (.check_runs | type) == "array" then .check_runs | length else "sans" end' <<<"$lue" 2>/dev/null)
+    if ! [[ "$longueur" =~ ^[0-9]+$ ]]; then
+      # Le défaut de `--absent`, rendu sur un 404 de la page 1, n'est pas une page à mesurer.
+      if [ "$page" = 1 ] && [ "$avec_absent" = 1 ] && [ "$lue" = "$absent" ]; then
+        printf '%s\n' "$lue"
+        return 0
+      fi
+      printf 'GitHub illisible (%s) : page %s sans tableau ni check_runs\n' "$route" "$page" >&2
+      return 5
+    fi
+    [ "$longueur" = 0 ] && [ "$page" != 1 ] || lues+="$lue"$'\n'
+    if [ "$longueur" -lt "$par_page" ]; then
+      printf '%s' "$lues"
+      return 0
+    fi
+    page=$((page + 1))
+  done
+}
+# Une lecture d'une page (ou d'une route sans pagination) pour `lire_github` : `<url> <route du motif> <avec_absent> <défaut>`.
+_lire_github_page() {
+  local url=$1 motif=$2 avec_absent=$3 absent=$4 sortie erreur rc=0 cause=''
   erreur=$(mktemp)
-  sortie=$(gh api ${paginer[@]+"${paginer[@]}"} "$route" 2>"$erreur" </dev/null) || rc=$?
+  sortie=$(gh api "$url" 2>"$erreur" </dev/null) || rc=$?
   if [ "$rc" != 0 ]; then
     # `gh: <message> (HTTP 404)`, ou `gh: HTTP 404` quand le corps n'a pas de message (cli/cli, pkg/cmd/api/api.go).
     if [ "$avec_absent" = 1 ] && grep -qE 'HTTP 404([^0-9]|$)' "$erreur"; then
@@ -572,14 +617,14 @@ lire_github() {
     cause="gh en échec (code $rc) : $(grep . "$erreur" | tail -n 1 | masquer_url)"
   elif [ -z "${sortie//[[:space:]]/}" ]; then
     cause='réponse vide'
-  elif ! jq -s . >/dev/null 2>&1 <<<"$sortie"; then
+  elif [ "$(jq -s 'length' 2>/dev/null <<<"$sortie")" != 1 ]; then
     cause='réponse qui n'"'"'est pas du JSON'
-  elif [ "$(jq -s 'any(.[]; type == "object" and has("message"))' <<<"$sortie")" != false ]; then
-    cause="corps d'erreur de GitHub : $(jq -rs 'map(select(type == "object" and has("message")) | .message | tostring) | first' <<<"$sortie" | masquer_url)"
+  elif [ "$(jq 'type == "object" and has("message")' <<<"$sortie")" != false ]; then
+    cause="corps d'erreur de GitHub : $(jq -r '.message | tostring' <<<"$sortie" | masquer_url)"
   fi
   rm -f "$erreur"
   if [ -n "$cause" ]; then
-    printf 'GitHub illisible (%s) : %s\n' "$route" "$cause" >&2
+    printf 'GitHub illisible (%s) : %s\n' "$motif" "$cause" >&2
     return 5
   fi
   printf '%s\n' "$sortie"
@@ -607,6 +652,15 @@ regime_de_la_pr() {
     "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/revue-exigee.mjs" "$1" "$2"
 }
 
+# Le sujet que déclare un ticket : `sujet_declare_du_ticket <ticket>`, la carte de `sujet.sh carte` (« ticket<TAB>nom ») sur
+# l'entrée standard ; écrit le nom du sujet (sans `sujet/`), celui du ticket, sinon celui de sa spec, ou rien. Une PR vers
+# develop dont le ticket déclare un sujet est reciblée sur lui par la boucle (`file.sh`, « vers sujet/<nom> ») ; le
+# pré-contrôle de la session auteur le lit de même (`pre-controle.sh`).
+sujet_declare_du_ticket() {
+  awk -F '\t' -v t="$1" -v s="${1%.*}" '$1 == t { print $2; f = 1; exit }
+    $1 == s { sp = $2 } END { if (!f && sp != "") print sp }'
+}
+
 # PR en JSON REST (`state` open/closed, `draft`, `labels[].name`, `base.ref`, `head.ref`,
 # `head.sha`, `title`, `created_at`). Illisible : sortie 5.
 pr_json() { lire_github "$DEPOT/pulls/$1"; }
@@ -619,7 +673,7 @@ pr_json() { lire_github "$DEPOT/pulls/$1"; }
 demande_de_la_pr() {
   local brut
   brut=$(lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate) || return 5
-  # Un `--paginate` concatène des tableaux : un seul tableau, ou rien.
+  # Des pages concaténées (lire_github --paginate) : un seul tableau, ou rien.
   brut=$(jq -s 'if all(.[]; type == "array") then add else error("pages") end' <<<"$brut" 2>/dev/null) || {
     echo "GitHub illisible ($DEPOT/issues/<n>/comments) : pages qui ne sont pas des tableaux" >&2
     return 5
@@ -674,22 +728,26 @@ revue_du_capitaine() {
   fichiers=$(cat)
   # Sans la clé `relecture` sur la base, la PR est en régime 7 quelle que soit sa date : rien à relire ni à lire de plus
   # qu'aujourd'hui (aucun fetch, aucune lecture des commentaires), la CLI juge la section de revue.
+  # Le pré-contrôle de la session auteur (`pre-controle.sh`, `REVUE_SANS_VERDICT=1`) : le verdict n'est pas encore rendu,
+  # les commentaires ne se lisent pas et la CLI reçoit `--sans-verdict`.
+  local sans_verdict=()
+  [ "${REVUE_SANS_VERDICT:-0}" != 1 ] || sans_verdict=(--sans-verdict)
   if cle_relecture_sur "origin/$base"; then
     # `--prune`, comme `carte` de sujet.sh : un sujet supprimé du distant ne garde pas sa copie ancienne d'un ticket pour
     # la garde des fichiers sensibles, qui lit toutes les refs `origin/sujet/*`.
     git_masque fetch -q --prune origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/sujet/*:refs/remotes/origin/sujet/*' ||
       { echo "origin illisible à la relecture de develop et des sujets (revue du capitaine)" >&2; return 5; }
-    brut=$(lire_github "$DEPOT/issues/$(jq -r .number <<<"$pr")/comments?per_page=100" --paginate) || return 5
+    [ ${#sans_verdict[@]} = 1 ] || brut=$(lire_github "$DEPOT/issues/$(jq -r .number <<<"$pr")/comments?per_page=100" --paginate) || return 5
   fi
   commentaires=$(mktemp)
-  # Un `--paginate` concatène des tableaux : un seul tableau, ou rien.
+  # Des pages concaténées (lire_github --paginate) : un seul tableau, ou rien.
   if ! jq -s 'if all(.[]; type == "array") then add else error("pages") end' <<<"$brut" >"$commentaires" 2>/dev/null; then
     rm -f "$commentaires"
     echo "GitHub illisible ($DEPOT/issues/<n>/comments) : pages qui ne sont pas des tableaux" >&2
     return 5
   fi
   printf '%s\n' "$fichiers" | node "$REVUE_EXIGEE" "$(jq -r '.body // ""' <<<"$pr")" "$(jq -r .title <<<"$pr")" "origin/$base" \
-    --ouverte "$(jq -r '.created_at // ""' <<<"$pr")" --tete "$sommet" --branche "$(jq -r .head.ref <<<"$pr")" --commentaires "$commentaires" && rc=0 || rc=$?
+    --ouverte "$(jq -r '.created_at // ""' <<<"$pr")" --tete "$sommet" --branche "$(jq -r .head.ref <<<"$pr")" --commentaires "$commentaires" ${sans_verdict[@]+"${sans_verdict[@]}"} && rc=0 || rc=$?
   rm -f "$commentaires"
   return "$rc"
 }
@@ -739,7 +797,7 @@ checks_commit() {
 # rulesets et l'ancienne protection : devant une règle vide d'un ruleset, l'ancienne protection se lit encore, et ses
 # checks font la liste ; le réglage n'est dit que si elle n'en exige aucun non plus (contre-relecture de la PR 159).
 reglage_checks_vides() { # <où la règle est lue>
-  echo "RÉGLAGE DU DÉPÔT : $1 porte une règle « Require status checks to pass » (required_status_checks) qui n'exige aucun check ; toute PR vers develop s'y lirait « prête (sans CI) » et n'entrerait jamais. À un admin : y ajouter les checks exigés de la CI CircleCI (ci/circleci: perimetre, ci/circleci: qualite, ci/circleci: commits, ci/circleci: test-db ; jamais ci/circleci: pr-titre : docs/agents/chaine-admin.md, case « CI CircleCI », point 5) ; puis relancer le capitaine." >&2
+  echo "RÉGLAGE DU DÉPÔT : $1 porte une règle « Require status checks to pass » (required_status_checks) qui n'exige aucun check ; toute PR vers develop s'y lirait « prête (sans CI) » et n'entrerait jamais. À un admin : y ajouter les checks exigés de la CI active, sous CircleCI ci/circleci: perimetre, ci/circleci: qualite, ci/circleci: test-db, sous GitHub Actions qualite, test-db ; jamais pr-titre (docs/agents/chaine-admin.md, case « CI », les checks exigés de sa variante) ; puis relancer le capitaine." >&2
   return 6
 }
 checks_exiges() {

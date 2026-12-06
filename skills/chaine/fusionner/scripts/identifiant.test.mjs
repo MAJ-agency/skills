@@ -31,6 +31,14 @@ test("slug : l'identifiant tel qu'une branche ou un sujet le porte", () => {
   assert.equal(lancer(["slug", "SOC-1"]).status, 1);
 });
 
+test("tickets-de-pr : chaque ticket que le titre cite, dans l'ordre, puis celui de la branche ; rien sinon", () => {
+  assert.equal(lancer(["tickets-de-pr", "feat(api): total et remise (SPEC_ALL_FAC-1.04, SPEC_ALL_FAC-1.05)", "feat/spec-all-fac-1-03-total"]).stdout, "SPEC_ALL_FAC-1.04\nSPEC_ALL_FAC-1.05\nSPEC_ALL_FAC-1.03\n");
+  assert.equal(lancer(["tickets-de-pr", "feat(api): total (SPEC_ALL_FAC-1.04, SPEC_ALL_FAC-1.05)", "feat/spec-all-fac-1-04-total"]).stdout, "SPEC_ALL_FAC-1.04\nSPEC_ALL_FAC-1.05\n");
+  assert.equal(lancer(["tickets-de-pr", "feat(api): total", "feat/spec-all-fac-1-04-total"]).stdout, "SPEC_ALL_FAC-1.04\n");
+  assert.equal(lancer(["tickets-de-pr", "docs: une note", "docs/une-note"]).stdout, "");
+  assert.equal(lancer(["tickets-de-pr"]).stdout, "");
+});
+
 test("ticket-de-pr : le titre d'abord, sinon la branche, sinon rien", () => {
   assert.equal(lancer(["ticket-de-pr", "feat(api): couche (SPEC_ALL_SOC-1.03)", "feat/x"]).stdout, "SPEC_ALL_SOC-1.03\n");
   assert.equal(lancer(["ticket-de-pr", "feat(api): couche", "feat/spec-all-soc-1-04-couche"]).stdout, "SPEC_ALL_SOC-1.04\n");

@@ -39,7 +39,11 @@ const charger = async (fichier, attendus) => {
   return m;
 };
 const { brancheParDefaut, lireToolInput, RACINE } = await charger('entree.mjs', { brancheParDefaut: 'function', lireToolInput: 'function', RACINE: 'string' });
-const { decisionCommande, lireDependances } = await charger('regles.mjs', { decisionCommande: 'function', lireDependances: 'function' });
+const { decisionCommande, dependancesDuTicket, ETIQUETTE_A_RELIRE } = await charger('regles.mjs', {
+  decisionCommande: 'function',
+  dependancesDuTicket: 'function',
+  ETIQUETTE_A_RELIRE: 'string',
+});
 
 // Grammaire des identifiants du skill `socle-monorepo` : le ticket d'une branche (`feat/spec-all-soc-1-04-hook`
 // → `SPEC_ALL_SOC-1.04`) et celui d'un fichier ne se lisent que par elle, aucune expression n'en est
@@ -58,11 +62,53 @@ function brancheCourante() {
   }
 }
 
+/** Un nom de dépôt ou de propriétaire : chaîne de `[\w.-]`, qui ne commence pas par un point (`nomGithub` de garde-github.mjs). */
+const nomGithub = (v) => typeof v === 'string' && /^(?!\.)[\w.-]+$/.test(v);
+
+/**
+ * Les PR ouvertes de `origin` qui portent `à-relire`, `[{ numero, tete }]`, en un appel `gh api` REST plafonné à 10 s
+ * (relecture-bornee, ticket 4) ; `null` si la lecture échoue : URL de `origin` sans `<owner>/<repo>`, `gh` absent ou
+ * refusé, délai dépassé, ligne qui ne se lit pas. Le dépôt est passé en clair, jamais par `{owner}/{repo}`, que `gh`
+ * résoudrait sur `GH_REPO` ou sur un autre remote. Une PR dont la tête est sur une fork, ou sur un dépôt supprimé, ne
+ * compte pas : la tête et la base se comparent par l'identifiant numérique de leur dépôt, jamais à l'URL de `origin`.
+ */
+function branchesARelire() {
+  try {
+    // Découpée comme dans sujet.sh : barre et `.git` finaux retirés, l'hôte n'est pas un owner.
+    const url = git('remote', 'get-url', 'origin').replace(/\/$/, '').replace(/\.git$/, '');
+    const chemin = url.includes('://') ? url.replace(/^.*?:\/\/[^/]*\//, '') : /^[^/]*@[^/:]*:/.test(url) ? url.replace(/^[^:]*:/, '') : url;
+    const [, owner, repo] = /^(?:.*\/)?([^/]+)\/([^/]+)$/.exec(chemin) ?? [];
+    if (!nomGithub(owner) || !nomGithub(repo)) return null;
+    const sortie = execFileSync(
+      'gh',
+      [
+        'api',
+        '--paginate',
+        `repos/${owner}/${repo}/pulls?state=open&per_page=100`,
+        '--jq',
+        '.[] | {numero: .number, tete: .head.ref, depotTete: .head.repo.id, depotBase: .base.repo.id, etiquettes: [.labels[].name]} | @json',
+      ],
+      { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 },
+    );
+    const prs = [];
+    for (const ligne of sortie.split('\n').filter(Boolean)) {
+      const pr = JSON.parse(ligne);
+      if (!Number.isSafeInteger(pr?.numero) || typeof pr.tete !== 'string' || !Array.isArray(pr.etiquettes)) return null;
+      const memeDepot = pr.depotTete !== null && pr.depotTete !== undefined && pr.depotTete === pr.depotBase;
+      if (memeDepot && pr.etiquettes.some((e) => String(e).normalize('NFC') === ETIQUETTE_A_RELIRE)) prs.push({ numero: pr.numero, tete: pr.tete });
+    }
+    return prs;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Paquets que prévoit le ticket de la branche courante : sa ligne `Dépendances:` telle qu'elle est
  * sur `origin/sujet/*`, jamais dans l'arbre de travail ni sur la branche de la session. Une copie
- * locale du sujet que `origin` ne porte pas (ref déplacée à la main) ne compte pas. Ticket présent
- * sur plusieurs sujets : seuls les paquets que toutes ses copies prévoient. Toute erreur, ou
+ * locale du sujet que `origin` ne porte pas (ref déplacée à la main) ne compte pas. La copie qui fait
+ * foi est celle du sujet que déclare la ligne `Sujet:` du ticket (sinon de sa spec) ; sans sujet
+ * déclaré, seuls comptent les paquets que toutes ses copies prévoient (`dependancesDuTicket`). Toute erreur, ou
  * `scripts/docs/identifiants.mjs` absent → `null`, donc un refus.
  */
 function dependancesPrevues() {
@@ -74,7 +120,7 @@ function dependancesPrevues() {
     // (que `git diff` ne voit pas), et on refuse.
     const source = ['--', '.npmrc', 'pnpm-workspace.yaml'];
     if (git('diff', '--name-only', 'origin/develop', ...source) !== '' || git('ls-files', '--others', ...source) !== '') return null;
-    const { estArchive, identifiantDuTicket } = identifiants;
+    const { estArchive, identifiantDeLaSpec, identifiantDuTicket } = identifiants;
     const distants = new Map(
       git('ls-remote', '--heads', 'origin', 'refs/heads/sujet/*')
         .split('\n')
@@ -82,14 +128,19 @@ function dependancesPrevues() {
         .map((ligne) => ligne.split(/\s+/).reverse()),
     );
     const copies = [];
+    const specs = [];
     for (const ligne of git('for-each-ref', '--format=%(objectname) %(refname)', 'refs/remotes/origin/sujet/').split('\n').filter(Boolean)) {
       const [sha, ref] = ligne.split(' ');
       if (distants.get(ref.replace('refs/remotes/origin/', 'refs/heads/')) !== sha) continue;
-      for (const chemin of git('ls-tree', '-r', '-z', '--name-only', sha, 'docs').split('\0').filter(Boolean))
-        if (!estArchive(chemin) && identifiantDuTicket(chemin.split('/').pop() ?? '') === id) copies.push(lireDependances(git('show', `${sha}:${chemin}`)));
+      const sujet = ref.replace('refs/remotes/origin/', '');
+      for (const chemin of git('ls-tree', '-r', '-z', '--name-only', sha, 'docs').split('\0').filter(Boolean)) {
+        if (estArchive(chemin)) continue;
+        const nom = chemin.split('/').pop() ?? '';
+        if (identifiantDuTicket(nom) === id) copies.push({ sujet, texte: git('show', `${sha}:${chemin}`) });
+        else if (identifiantDeLaSpec(nom) === id.slice(0, -3)) specs.push({ sujet, texte: git('show', `${sha}:${chemin}`) });
+      }
     }
-    if (copies.length === 0) return null;
-    return copies.reduce((communs, prevus) => communs.filter((p) => prevus.includes(p)));
+    return dependancesDuTicket(copies, specs);
   } catch {
     return null;
   }
@@ -101,7 +152,16 @@ if (typeof commande !== 'string') {
   process.stderr.write('entrée de hook illisible (tool_input.command, une chaîne, attendue) : refusé\n');
   process.exit(2);
 }
-const d = decisionCommande(commande, { dependancesPrevues, brancheCourante, brancheParDefaut });
+const d = decisionCommande(commande, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire });
+if (d?.decision === 'avertir') {
+  // La commande passe (sortie 0) ; l'avertissement va sur la sortie d'erreur, et à l'agent par `additionalContext` (A-8).
+  // Sans `permissionDecision` : le push suit le circuit de permission habituel, comme un push lu sans souci.
+  process.stderr.write(`${d.raison}\n`);
+  process.stdout.write(
+    `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: d.raison } })}\n`,
+  );
+  process.exit(0);
+}
 if (d) {
   process.stderr.write(`${d.raison}\n`);
   process.exit(2);

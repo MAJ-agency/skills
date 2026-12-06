@@ -9,12 +9,16 @@ import {
   baseVerifiee,
   brancheDuCapitaine,
   decider,
+  defautsJobs,
   DEPOT_VALIDE,
   depot,
   documentationSeule,
   github,
   executer,
+  executerActions,
+  jobsLourds,
   lirePr,
+  nonClasses,
   mode,
   verdict,
 } from './perimetre.mjs';
@@ -246,4 +250,134 @@ test('executer : la base que l’API donne n’entre dans git que si origin la c
   const ok = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: connue.git, chercher: async () => pr(false, 'sujet/a'), attendre: immediat, chemins });
   assert.equal(ok.code, 0);
   assert.ok(connue.appels.includes('fetch --quiet --force origin +refs/heads/sujet/a:refs/remotes/origin/sujet/a'));
+});
+
+// Sous GitHub Actions (A-41, A-42, A-48, A-49) : la PR vient de l'événement, la base des branches de origin du clone ;
+// ni API, ni jeton, ni fetch. Un brouillon est vérifié ; un événement hors des déclencheurs de ci.yml est rouge.
+const TETE = 'a'.repeat(40);
+function fauxGitActions(fichiers = ['apps/api/src/a.ts'], { tete = TETE } = {}) {
+  const appels = [];
+  const git = (...args) => {
+    appels.push(args.join(' '));
+    if (args[0] === 'rev-parse') return args[1] === 'HEAD' ? tete : 'p'.repeat(40);
+    if (args[0] === 'for-each-ref') return ['HEAD', 'develop', 'main', 'sujet/a'].join('\n');
+    if (args[0] === 'merge-base') return 'm'.repeat(40);
+    if (args[0] === 'diff') return fichiers.join('\n');
+    return '';
+  };
+  return { git, appels };
+}
+const evenementPr = (draft, base = 'develop', sha = TETE) => () => ({ pull_request: { number: 9, draft, base: { ref: base, sha: 'b'.repeat(40) }, head: { ref: 'feat/x', sha } } });
+const actions = (e) => ({ GITHUB_ACTIONS: 'true', ...e });
+
+test('Actions : PR prête vers develop : vérifiée contre sa base lue dans les branches de origin, sans fetch ni API', () => {
+  const g = fauxGitActions(['docs/adr/x.md']);
+  const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g.git, evenement: evenementPr(false), chemins });
+  assert.equal(r.code, 0);
+  assert.deepEqual([r.resultat.pret, r.resultat.code, r.resultat.doc, r.resultat.titre, r.resultat.pr, r.resultat.base], [true, false, true, true, 9, 'develop']);
+  assert.deepEqual([r.resultat.de, r.resultat.a, r.resultat.hors], ['m'.repeat(40), TETE, 'origin/develop']);
+  assert.ok(g.appels.includes(`merge-base origin/develop ${TETE}`), g.appels.join(' ; '));
+  assert.ok(!g.appels.some((a) => a.startsWith('fetch') || a.startsWith('ls-remote')), g.appels.join(' ; '));
+  const main = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(false, 'main'), chemins });
+  assert.deepEqual([main.code, main.resultat.pret, main.resultat.code, main.resultat.titre], [0, true, true, false]);
+});
+
+test('Actions : PR en brouillon : vérifiée comme une PR prête (A-41), jamais rouge ni arrêtée', () => {
+  const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(true, 'sujet/a'), chemins });
+  assert.equal(r.code, 0);
+  assert.deepEqual([r.resultat.pret, r.resultat.code, r.resultat.titre, r.resultat.base], [true, true, true, 'sujet/a']);
+  assert.match(r.resultat.notes[0], /brouillon/);
+});
+
+test('Actions : push sur develop ou main : tout, sans lire d’événement ; push ailleurs ou autre événement : rouge', () => {
+  let lu = false;
+  const evenement = () => ((lu = true), {});
+  for (const branche of ['develop', 'main']) {
+    const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: branche, GITHUB_SHA: TETE }), git: fauxGitActions().git, evenement, chemins });
+    assert.deepEqual([r.code, r.resultat.evenement, r.resultat.pret, r.resultat.code, r.resultat.de, r.resultat.base], [0, 'push', true, true, 'p'.repeat(40), branche]);
+  }
+  assert.equal(lu, false);
+  const ailleurs = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'feat/x', GITHUB_SHA: TETE }), git: fauxGitActions().git, evenement, chemins });
+  assert.deepEqual([ailleurs.code, ailleurs.resultat.pret], [1, false]);
+  const decale = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'c'.repeat(40) }), git: fauxGitActions().git, evenement, chemins });
+  assert.deepEqual([decale.code, decale.resultat.pret], [1, false]);
+  for (const nom of ['workflow_dispatch', 'pull_request_target', '', undefined]) {
+    const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: nom }), git: fauxGitActions().git, evenement, chemins });
+    assert.deepEqual([r.code, r.resultat.pret], [1, false], `GITHUB_EVENT_NAME=${nom}`);
+  }
+});
+
+test('Actions : PR vers une autre base : arrêt vert ; base inconnue du clone, sommet différent ou événement illisible : rouge, aucun diff', () => {
+  const autre = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(false, 'feat/y'), chemins });
+  assert.deepEqual([autre.code, autre.resultat.pret], [0, false]);
+  const cas = [
+    [evenementPr(false, 'sujet/x; rm -rf /'), /absente des branches de origin/],
+    [evenementPr(false, 'develop', 'c'.repeat(40)), /pas à la tête de la PR/],
+    [() => ({ pull_request: { number: '9', base: { ref: 'develop' }, head: { sha: TETE } } }), /illisible/],
+    [() => ({ pull_request: { number: 9, base: { ref: 'develop' }, head: { sha: '$(id)' } } }), /illisible/],
+    [() => ({}), /illisible/],
+  ];
+  for (const [evenement, note] of cas) {
+    const g = fauxGitActions();
+    const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g.git, evenement, chemins });
+    assert.deepEqual([r.code, r.resultat.pret], [1, false]);
+    assert.match(r.resultat.notes[0], note);
+    assert.ok(!g.appels.some((a) => a.startsWith('merge-base') || a.startsWith('diff') || a.startsWith('fetch')), g.appels.join(' ; '));
+  }
+});
+
+// Jobs lourds (scripts/ci/jobs.json) : `test-db` ne tourne sur une sous-PR de sujet que si elle touche l'API ou un paquet.
+const jobs = { drapeaux: { api: ['apps/api/', 'packages/'] }, sansJobLourd: ['apps/web/', 'apps/mobile/'] };
+const code = { code: true, doc: false };
+
+test('jobsLourds : vrai si le diff touche un chemin du drapeau, faux sous sansJobLourd ou en documentation seule', () => {
+  assert.deepEqual(jobsLourds(['apps/api/src/a.ts'], code, { jobs, chemins }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds(['packages/contracts/x.ts', 'apps/web/p.tsx'], code, { jobs, chemins }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds(['apps/web/p.tsx', 'docs/adr/x.md'], code, { jobs, chemins }).drapeaux, { api: false });
+  assert.deepEqual(jobsLourds(['docs/adr/x.md'], { code: false, doc: true }, { jobs, chemins }).drapeaux, { api: false });
+});
+
+test('jobsLourds : dans le doute tout tourne — fichier hors des chemins classés, base develop ou main, diff vide, fichier de jobs absent ou défectueux', () => {
+  const r = jobsLourds(['apps/web/p.tsx', 'pnpm-lock.yaml'], code, { jobs, chemins });
+  assert.deepEqual(r.drapeaux, { api: true });
+  assert.match(r.note, /hors des chemins classés, dont pnpm-lock\.yaml/);
+  assert.deepEqual(jobsLourds(['apps/nouvelle/a.ts'], code, { jobs, chemins }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds(['apps/web/p.tsx'], code, { jobs, chemins, tout: true }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds([], code, { jobs, chemins }).drapeaux, { api: true });
+  assert.deepEqual(jobsLourds(['apps/web/p.tsx'], code, { chemins }).drapeaux, { api: true }, 'sans fichier : `api` suit `code`');
+  assert.deepEqual(jobsLourds(['apps/web/p.tsx'], code, { jobs: { drapeaux: { pret: ['x/'] } }, chemins }).drapeaux, { api: true });
+});
+
+test('defautsJobs : noms de drapeau réservés ou mal formés, listes vides, objet absent', () => {
+  assert.deepEqual(defautsJobs(jobs), []);
+  assert.equal(defautsJobs(undefined).length, 1);
+  assert.equal(defautsJobs({ drapeaux: {} }).length, 1);
+  assert.equal(defautsJobs({ drapeaux: { code: ['apps/api/'] } }).length, 1);
+  assert.equal(defautsJobs({ drapeaux: { 'test-db': ['apps/api/'] } }).length, 1);
+  assert.equal(defautsJobs({ drapeaux: { api: [] } }).length, 1);
+  assert.equal(defautsJobs({ drapeaux: { api: ['apps/api/'] }, sansJobLourd: 'apps/web/' }).length, 1);
+});
+
+test('nonClasses : un dossier de apps/ ou packages/ sous aucun chemin est nommé (gate check:perimetre)', () => {
+  assert.deepEqual(nonClasses(['apps/api', 'apps/web', 'packages/contracts', 'apps/admin'], jobs), ['apps/admin']);
+  assert.deepEqual(nonClasses(['packages/ui'], { drapeaux: { api: ['packages/ui/src/'] } }), [], 'un chemin plus fin classe le dossier');
+});
+
+test('executer : sous-PR de sujet hors API : test-db arrêté ; PR vers develop : test-db joué ; push : joué ; brouillon : arrêté', async () => {
+  const web = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit(['apps/web/p.tsx']).git, chercher: async () => pr(false, 'sujet/a'), attendre: immediat, chemins, jobs });
+  assert.equal(web.resultat.api, false);
+  const develop = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit(['apps/web/p.tsx']).git, chercher: async () => pr(false), attendre: immediat, chemins, jobs });
+  assert.equal(develop.resultat.api, true);
+  const push = await executer({ env: env({ CIRCLE_BRANCH: 'develop', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => null, attendre: immediat, chemins, jobs });
+  assert.equal(push.resultat.api, true);
+  const brouillon = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => pr(true), attendre: immediat, chemins, jobs });
+  assert.equal(brouillon.resultat.api, false);
+});
+
+test('Actions : sous-PR de sujet hors API : api faux ; la même vers develop : api vrai', () => {
+  const g = () => fauxGitActions(['apps/web/p.tsx']).git;
+  const sujet = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false, 'sujet/a'), chemins, jobs });
+  assert.equal(sujet.resultat.api, false);
+  const develop = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false), chemins, jobs });
+  assert.equal(develop.resultat.api, true);
 });

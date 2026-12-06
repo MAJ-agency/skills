@@ -12,12 +12,13 @@
 #   etape2 '<brouillons>' '<base>' '<tête>' '<sommet>'  la base dans le dossier de la session, le sommet dans l'arbre à part
 #   liste '<brouillons>'          la liste des fichiers (diff à trois points, ou `sujet.sh a-juger` vers un sujet)
 #   diff '<brouillons>'           le diff relu, vérifié contre la liste ; ses lots, et ceux de la résolution, au-delà de 2 000 lignes
-#   axes '<brouillons>'           ce qui choisit les axes : revue exigée, chemins sensibles, ticket, binaires
+#   axes '<brouillons>'           ce qui choisit les axes : revue exigée, chemins sensibles, ticket, binaires, relecture simple
+#   delta '<brouillons>' '<sommet précédent>'  à partir du deuxième tour : le diff relu depuis le sommet du tour précédent, ou la cause d'un repli
 #   c1 '<brouillons>'             l'empreinte, les index générés (C1), l'arbre remis, l'empreinte reprise
 #   garde '<brouillons>'          l'empreinte reprise juste avant le premier axe
 #   contexte '<brouillons>'       le contexte du ticket (axe Ticket), lu dans l'arbre à part
 #   accord '<brouillons>'         la ligne `Sensibles:` du ticket, lue sur le sujet (C3)
-#   lus '<brouillons>' <i> [<lot>]  ce que l'axe <i> a lu, comparé au diff relu (<lot> : un rang, `resolution` ou `resolution-<j>`)
+#   lus '<brouillons>' <i> [<lot>]  ce que l'axe <i> a lu, comparé au diff relu, ou au delta (<lot> : un rang, `delta-<j>`, `resolution` ou `resolution-<j>`)
 #   tri '<brouillons>'            les constats de `tri.txt`, venus de develop ou non (PR de mise à jour)
 #   depuis '<brouillons>' '<sommet précédent>'  les constats de `depuis.txt` : leur ligne, modifiée ou non depuis ce sommet
 #   montrer '<brouillons>'        le fichier de `montrer.txt`, tel que le sommet l'écrit
@@ -146,6 +147,10 @@ empreinte() {
     binaires-sensibles.txt dispenses.txt hors.txt sans-ecart.txt ticket.txt titre.txt resolution.patch resolution.txt; do
     if [ -f "$B/$f" ]; then h=$(git hash-object -- "$B/$f") || return 1; printf '%s %s\n' "$h" "$f"; else dire "absent $f"; fi
   done
+  if [ -f "$B/delta.fait" ]; then h=$(git hash-object -- "$B/delta.fait") || return 1; printf '%s %s\n' "$h" delta.fait; fi
+  if [ -d "$B/delta" ]; then
+    find "$B/delta" -type f -print0 | sort -z | while IFS= read -r -d '' f; do h=$(git hash-object -- "$f") || exit 1; printf '%s %s\n' "$h" "${f#"$B"/}"; done || return 1
+  fi
   if [ -d "$B/lots" ]; then
     find "$B/lots" -type f -print0 | sort -z | while IFS= read -r -d '' f; do h=$(git hash-object -- "$f") || exit 1; printf '%s %s\n' "$h" "${f#"$B"/}"; done || return 1
   fi
@@ -202,7 +207,8 @@ liste() {
   lire_pr
   cd "$S"
   # Chaque geste retire sa marque en partant ; la liste défait aussi ce qui se calcule sur elle.
-  rm -rf -- "$B/liste.faite" "$B/fichiers.txt" "$B/a-juger.txt" "$B/maj" "$B/diff.fait" "$B/axes.fait" "$B/sensibles.txt" "$B/ticket.txt" "$B/binaires-sensibles.txt" "$B/c1"
+  rm -rf -- "$B/liste.faite" "$B/fichiers.txt" "$B/a-juger.txt" "$B/maj" "$B/diff.fait" "$B/axes.fait" "$B/sensibles.txt" "$B/ticket.txt" "$B/binaires-sensibles.txt" "$B/c1" \
+    "$B/delta.fait" "$B/delta" "$B"/lots/delta-*
   if [[ $base == sujet/* ]]; then
     if [ ! -d node_modules ]; then
       pnpm install --frozen-lockfile --prefer-offline > "$B/installation.log" 2>&1 || dire "installation en échec"
@@ -243,7 +249,7 @@ diff_relu() {
   lire_pr
   cd "$S"
   [ -f "$B/liste.faite" ] || quitter 12 "liste des fichiers absente"
-  rm -rf -- "$B/lots" "$B/diff.fait"
+  rm -rf -- "$B/lots" "$B/diff.fait" "$B/delta.fait" "$B/delta"
   rm -f -- "$B/diff.patch" "$B/stat.txt" "$B/attendus.txt" "$B/relus.txt" "$B/manquants.txt" "$B/binaires.txt" "$B/illisibles.txt" \
     "$B/resolution.patch" "$B/resolution.txt" "$B/fusion.txt"
   # Aucun attribut git ne joue (l'arbre vide pour source), les chemins sans citation des accents, sans renommages.
@@ -357,7 +363,11 @@ lots() {
   local patch=$1 liste=$2 nom=$3 total qui pre n i d W
   total=$(lignes "$patch")
   [ "$total" -gt 2000 ] || return 0
-  if [ "$nom" = lot ]; then qui="le diff relu" pre=lots; else qui="la résolution" pre="lots de la résolution"; fi
+  case $nom in
+    lot) qui="le diff relu" pre=lots ;;
+    delta) qui="le delta" pre="lots du delta" ;;
+    *) qui="la résolution" pre="lots de la résolution" ;;
+  esac
   mkdir -p "$B/lots"
   W=$(mktemp -d "$B/lots/travail-XXXXXX")
   awk -v sortie="$W" -v plafond=2000 '
@@ -409,7 +419,7 @@ lots() {
   [ "$(cat "$B"/lots/"$nom"-*/diff.patch | wc -l | tr -d ' ')" = "$total" ] || quitter 12 "$pre : leurs lignes ne font pas $qui"
   rm -rf -- "$W"
   for i in $(seq 1 "$n"); do dire "lot $( [ "$nom" = lot ] && echo "$i" || echo "$nom-$i") : $(lignes "$B/lots/$nom-$i/relus.txt") fichiers, $(lignes "$B/lots/$nom-$i/diff.patch") lignes, {{DIFF}} : $B/lots/$nom-$i/diff.patch"; done
-  if [ "$nom" = lot ]; then dire "lots : $n"; else dire "lots de la résolution : $n"; fi
+  dire "$pre : $n"
 }
 
 axes() {
@@ -420,7 +430,7 @@ axes() {
   rm -f -- "$B/axes.fait" "$B/sensibles.txt" "$B/ticket.txt" "$B/binaires-sensibles.txt" "$B/sans-ligne.txt"
   if [ ! -s "$B/fichiers.txt" ] && [ ! -s "$B/resolution.txt" ]; then touch "$B/axes.fait"; quitter 0 "aucun fichier à relire : ni axe, ni C3, ni C4"; fi
   [ -s "$B/titre.txt" ] || quitter 12 "titre.txt absent : l'écrire par l'outil d'écriture de fichier"
-  local s=0 ticket
+  local s=0 ticket securite doc=non simple='' sd=0
   node "$S/scripts/chaine/revue-exigee.mjs" '' '' "origin/$base" < "$B/fichiers.txt" > /dev/null 2> "$B/revue-exigee.err" || s=$?
   case $s in
     0)
@@ -432,13 +442,64 @@ axes() {
         cat "$B/sans-ligne.txt"
       else
         dire "revue exigée : non"
+        doc=oui
       fi
       ;;
     1) dire "revue exigée : oui" ;;
     *) quitter 12 "revue-exigee.mjs en échec, sortie $s" ;;
   esac
   (cd "$A" && node "$S/scripts/chaine/chemins-sensibles.mjs" "origin/$base" < "$B/fichiers.txt") > "$B/sensibles.txt" || quitter 12 "chemins-sensibles.mjs en échec : jamais « rien de sensible »"
-  ticket=$(node "$S/scripts/chaine/identifiant.mjs" ticket-de-pr "$(cat "$B/titre.txt")" "$tete") || quitter 12 "identifiant.mjs en échec : jamais « pas de ticket »"
+  # Le moment de `/security-review` (`C4`), lu sur le contrat de la base : « par PR » (le défaut), ou « à la livraison
+  # du sujet » quand `relecture.securityReview` vaut `livraison` et que la PR vise un sujet (`securityReviewExigee`). Un
+  # contrat illisible, ou un revue-exigee.mjs posé d'avant, sans la fonction : « par PR ».
+  # Le premier argument est un mot, jamais le chemin du module : `process.argv[1]` égal à ce chemin ferait jouer au
+  # script son interface en ligne de commande (son point d'entrée), et la lecture sortirait en échec.
+  securite=$({ git show "origin/$base:.claude/chaine.json" 2> /dev/null || true; } | node --input-type=module -e '
+const m = await import(process.argv[2]);
+const { readFileSync } = await import("node:fs");
+const t = readFileSync(0, "utf8");
+const c = typeof m.lireCleRelecture === "function" && t !== "" ? m.lireCleRelecture(t) : null;
+const mode = c !== null && typeof c === "object" ? c.securityReview ?? "pr" : "pr";
+const parPr = typeof m.securityReviewExigee !== "function" || m.securityReviewExigee({ sensible: true, securityReview: mode, base: process.argv[3] });
+process.stdout.write(parPr ? "par PR" : "à la livraison du sujet");
+' securite "$S/scripts/chaine/revue-exigee.mjs" "$base") || quitter 12 "revue-exigee.mjs en échec à la lecture de relecture.securityReview : jamais « à la livraison »"
+  # La relecture simple (skill relecture, étape 4) : seulement après « revue exigée : non ». « oui » exige trois calculs,
+  # avec les scripts de la base : le contrat lu par `lireCleRelecture` porte `documentationSimple` à `true` ;
+  # `relectureSimple` rend vrai ; `double-relecture.mjs --documentation-simple` sort en 0. Chaque échec rend « non,
+  # <cause> », jamais « oui », jamais une sortie en erreur. Le premier argument est un mot, jamais le chemin du module.
+  if [ "$doc" = oui ]; then
+    simple=$(node --input-type=module -e '
+const m = await import(process.argv[2]);
+const { readFileSync } = await import("node:fs");
+const { spawnSync } = await import("node:child_process");
+const g = spawnSync("git", ["show", `origin/${process.argv[3]}:.claude/chaine.json`], { encoding: "utf8" });
+const t = g.status === 0 ? g.stdout : null;
+const c = m.lireCleRelecture(t);
+const dire = (x) => process.stdout.write(x);
+if (c === null || c === "illisible" || typeof c !== "object") dire("contrat sans clé relecture ou illisible");
+else if (c.documentationSimple !== true) dire("documentationSimple absent ou false");
+else if (typeof m.relectureSimple !== "function") dire("revue-exigee.mjs sans relectureSimple");
+else {
+  const fichiers = readFileSync(process.argv[4], "utf8").split("\n").filter((f) => f !== "");
+  dire(m.relectureSimple({ documentationSimple: true, fichiers, base: m.lireBase(`origin/${process.argv[3]}`) }) ? "oui" : "relectureSimple rend faux");
+}
+' simple "$S/scripts/chaine/revue-exigee.mjs" "$base" "$B/fichiers.txt" 2> /dev/null) || sd=$?
+    if [ "$sd" != 0 ]; then
+      simple="calcul de relectureSimple en échec (sortie $sd)"
+    elif [ "$simple" = oui ]; then
+      sd=0
+      node "$S/scripts/chaine/double-relecture.mjs" --base "$base" --tete "$sommet" --titre "$(cat "$B/titre.txt")" --branche "$tete" --documentation-simple < "$B/fichiers.txt" > /dev/null 2>&1 || sd=$?
+      case $sd in
+        0) ;;
+        20) simple="deux verdicts exigés" ;;
+        *) simple="double-relecture.mjs en échec (sortie $sd)" ;;
+      esac
+    fi
+  fi
+  # Les tickets de la PR, un par ligne (une PR qui regroupe plusieurs tickets les cite tous dans son titre) ; un
+  # identifiant.mjs posé d'avant, sans `tickets-de-pr` : le ticket seul de `ticket-de-pr`.
+  ticket=$(node "$S/scripts/chaine/identifiant.mjs" tickets-de-pr "$(cat "$B/titre.txt")" "$tete" 2> /dev/null) ||
+    ticket=$(node "$S/scripts/chaine/identifiant.mjs" ticket-de-pr "$(cat "$B/titre.txt")" "$tete") || quitter 12 "identifiant.mjs en échec : jamais « pas de ticket »"
   printf '%s' "${ticket:+$ticket$'\n'}" > "$B/ticket.txt"
   : > "$B/binaires-sensibles.txt"
   if [ -s "$B/binaires.txt" ]; then
@@ -450,10 +511,77 @@ axes() {
   fi
   dire "chemins sensibles : $(lignes "$B/sensibles.txt")"
   [ ! -s "$B/sensibles.txt" ] || cat "$B/sensibles.txt"
-  dire "ticket : ${ticket:-aucun}" "binaires sous un chemin sensible : $(lignes "$B/binaires-sensibles.txt")"
+  [ ! -s "$B/sensibles.txt" ] || dire "/security-review : $securite"
+  dire "ticket : $(paste -sd, "$B/ticket.txt" | sed 's/,/, /g' | grep . || echo aucun)" "binaires sous un chemin sensible : $(lignes "$B/binaires-sensibles.txt")"
   [ ! -s "$B/binaires-sensibles.txt" ] || cut -f1 "$B/binaires-sensibles.txt"
   dire "binaires illisibles : $(lignes "$B/illisibles.txt")"
+  if [ "$doc" = oui ]; then
+    if [ "$simple" = oui ]; then dire "relecture simple : oui"; else dire "relecture simple : non, $simple"; fi
+  fi
   touch "$B/axes.fait"
+}
+
+# À partir du deuxième tour : le diff des seuls fichiers de la PR (ceux d'`attendus.txt`) changés depuis le sommet du
+# tour précédent, `P`, dans `delta/`. Le diff relu entier n'est jamais touché : `axes`, `depuis`, `tri` et « Hors du
+# diff relu » le lisent toujours. Tout ce qui ne se compare pas à `P` est un repli : une ligne « repli : <cause> »,
+# sortie 0, rien d'écrit, et le diff entier reste `{{DIFF}}`. Un échec d'une commande : sortie 12, rien d'écrit.
+delta() {
+  lire_pr
+  cd "$S"
+  [ $# = 1 ] || quitter 12 "usage : delta '<brouillons>' '<sommet précédent>'"
+  local P=$1 s=0 mbp mbs f
+  [[ $P =~ ^[0-9a-f]{40}$ ]] || quitter 12 "sommet précédent hors de sa forme : 40 caractères hexadécimaux"
+  [ -f "$B/diff.fait" ] || quitter 12 "diff relu absent : jouer diff d'abord"
+  rm -rf -- "$B/delta.fait" "$B/delta" "$B"/lots/delta-*
+  rmdir -- "$B/lots" 2> /dev/null || true
+  # Aucun attribut git ne joue, les chemins sans citation des accents, sans renommages : comme le diff relu.
+  export GIT_ATTR_SOURCE=$ARBRE_VIDE
+  config_git core.quotePath false diff.renames false
+  [ ! -f "$B/maj" ] || quitter 0 "repli : PR de mise à jour"
+  git cat-file -e "$P^{commit}" 2> /dev/null || quitter 0 "repli : sommet précédent introuvable dans le clone"
+  git merge-base --is-ancestor "$P" "$sommet" || s=$?
+  case $s in
+    0) ;;
+    1) quitter 0 "repli : sommet précédent hors de l'histoire du sommet (push forcé ou rebase)" ;;
+    *) quitter 12 "merge-base en échec" ;;
+  esac
+  mbp=$(git merge-base "$P" "origin/$base") && mbs=$(git merge-base "$sommet" "origin/$base") || quitter 0 "repli : base commune illisible"
+  mkdir -p "$B/delta-travail"
+  if [ "$mbp" != "$mbs" ]; then
+    git diff --name-only --no-renames "$mbp" "$mbs" | sort -u > "$B/delta-travail/base.txt" || { rm -rf -- "$B/delta-travail"; quitter 12 "liste de la base fusionnée illisible"; }
+    git diff --name-only --no-renames "$mbp" "$P" | sort -u - "$B/attendus.txt" > "$B/delta-travail/pr.txt" || { rm -rf -- "$B/delta-travail"; quitter 12 "liste des fichiers de la PR au sommet précédent illisible"; }
+    comm -12 "$B/delta-travail/base.txt" "$B/delta-travail/pr.txt" > "$B/delta-travail/touches.txt"
+    if [ -s "$B/delta-travail/touches.txt" ]; then
+      f=$(cat "$B/delta-travail/touches.txt")
+      rm -rf -- "$B/delta-travail"
+      quitter 0 "repli : la base fusionnée depuis le sommet précédent touche des fichiers de la PR :" "$f"
+    fi
+  fi
+  git diff --name-only --no-renames "$P" "$sommet" | sort -u > "$B/delta-travail/changes.txt" || { rm -rf -- "$B/delta-travail"; quitter 12 "liste des fichiers changés depuis le sommet précédent illisible"; }
+  mkdir -p "$B/delta"
+  comm -12 "$B/delta-travail/changes.txt" "$B/attendus.txt" > "$B/delta/attendus.txt"
+  rm -rf -- "$B/delta-travail"
+  dire "$P" > "$B/delta/sommet.txt"
+  if [ ! -s "$B/delta/attendus.txt" ]; then
+    touch "$B/delta.fait"
+    quitter 0 "delta vide : aucun axe"
+  fi
+  local reels=() fichier reel
+  while IFS= read -r fichier; do
+    reel=$(chemin_reel "$fichier") || { rm -rf -- "$B/delta"; quitter 12 "chemin illisible : $fichier"; }
+    reels+=(":(literal)$reel")
+  done < "$B/delta/attendus.txt"
+  git diff --no-renames --no-ext-diff "$P" "$sommet" -- "${reels[@]}" > "$B/delta/diff.patch" || { rm -rf -- "$B/delta"; quitter 12 "delta non écrit : git diff en échec"; }
+  relus_de "$B/delta/diff.patch" > "$B/delta/relus.txt"
+  if ! cmp -s "$B/delta/attendus.txt" "$B/delta/relus.txt"; then
+    f=$(comm -23 "$B/delta/attendus.txt" "$B/delta/relus.txt")
+    rm -rf -- "$B/delta"
+    quitter 12 "delta : manquent au diff :" "$f"
+  fi
+  lots "$B/delta/diff.patch" "$B/delta/relus.txt" delta
+  touch "$B/delta.fait"
+  dire "delta : $(lignes "$B/delta/relus.txt") fichiers, $(lignes "$B/delta/diff.patch") lignes, depuis $P"
+  [ -d "$B/lots/delta-1" ] || dire "{{DIFF}} : $B/delta/diff.patch"
 }
 
 c1() {
@@ -502,16 +630,27 @@ garde() {
   dire "empreinte identique"
 }
 
-# Le contexte du ticket, par le script de la base, dans l'arbre à part ; son chemin, lu dans sa sortie.
+# Le contexte des tickets de la PR, par le script de la base, dans l'arbre à part : un bloc par ticket, dans l'ordre de
+# `ticket.txt`, séparés par une ligne vide ; le chemin de chacun, lu dans sa sortie. Un ticket introuvable : sortie 2.
 contexte_ticket() {
-  local id s=0
+  local id ids s=0 fichier
   [ -f "$B/axes.fait" ] || quitter 12 "ticket.txt absent : jouer axes d'abord"
-  id=$(cat "$B/ticket.txt" 2> /dev/null) || quitter 12 "ticket.txt absent : jouer axes d'abord"
-  [ -n "$id" ] || return 3
-  PROJET_RACINE="$A" node "$S/scripts/chaine/contexte-ticket.mjs" "$id" > "$B/contexte.txt" 2> "$B/contexte.err" || s=$?
-  [ "$s" = 0 ] || return "$s"
-  FICHIER_TICKET=$(sed -n '3s/^## Ticket — //p' "$B/contexte.txt")
-  [ -n "$FICHIER_TICKET" ] || return 12
+  ids=$(cat "$B/ticket.txt" 2> /dev/null) || quitter 12 "ticket.txt absent : jouer axes d'abord"
+  [ -n "$ids" ] || return 3
+  : > "$B/contexte.txt"
+  FICHIER_TICKET=''
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    PROJET_RACINE="$A" node "$S/scripts/chaine/contexte-ticket.mjs" "$id" > "$B/contexte-un.txt" 2> "$B/contexte.err" || s=$?
+    [ "$s" = 0 ] || return "$s"
+    fichier=$(sed -n '3s/^## Ticket — //p' "$B/contexte-un.txt")
+    [ -n "$fichier" ] || return 12
+    [ ! -s "$B/contexte.txt" ] || printf '\n' >> "$B/contexte.txt"
+    cat "$B/contexte-un.txt" >> "$B/contexte.txt"
+    FICHIER_TICKET="${FICHIER_TICKET:+$FICHIER_TICKET, }$fichier"
+  done <<< "$ids"
+  rm -f -- "$B/contexte-un.txt"
+  [ -n "$FICHIER_TICKET" ] || return 3
 }
 contexte() {
   lire_pr
@@ -576,8 +715,10 @@ accord() {
 lus() {
   brouillons
   local i=${3:-} lot=${4:-} d axe
-  [[ $i =~ ^[1-5]$ ]] || quitter 12 "usage : lus '<brouillons>' <rang de l'axe, 1 à 5> [<lot>]"
+  [[ $i =~ ^[1-6]$ ]] || quitter 12 "usage : lus '<brouillons>' <rang de l'axe, 1 à 6> [<lot> : un rang, delta-<j>, resolution ou resolution-<j>]"
   d=$B axe=$B/axe-$i.txt
+  # En mode delta, sans lot, l'axe a lu le delta.
+  if [ -z "$lot" ] && [ -f "$B/delta.fait" ] && [ -s "$B/delta/relus.txt" ]; then d=$B/delta; fi
   if [ "$lot" = resolution ]; then
     [ "$i" = 1 ] || quitter 12 "la résolution de la fusion se lit par l'axe Règles (1)"
     [ -s "$B/resolution.txt" ] || quitter 12 "aucune résolution à relire : jouer diff d'abord, sur une PR de mise à jour"
@@ -588,6 +729,9 @@ lus() {
     [ "$i" = 1 ] || quitter 12 "la résolution de la fusion se lit par l'axe Règles (1)"
     [ -d "$B/lots/$lot" ] || quitter 12 "lot inconnu : $lot"
     d=$B/lots/$lot axe=$B/axe-1-lot-$lot.txt
+  elif [[ $lot =~ ^delta-[0-9]+$ ]]; then
+    [ -d "$B/lots/$lot" ] || quitter 12 "lot inconnu : $lot"
+    d=$B/lots/$lot axe=$B/axe-$i-lot-$lot.txt
   elif [ -n "$lot" ]; then
     [[ $lot =~ ^[0-9]+$ ]] && [ -d "$B/lots/lot-$lot" ] || quitter 12 "lot inconnu : $lot"
     d=$B/lots/lot-$lot axe=$B/axe-$i-lot-$lot.txt
@@ -828,7 +972,7 @@ controle() {
     *) quitter 12 "usage : controle '<brouillons>' verdict|publie" ;;
   esac
   [ -s "$f" ] || quitter 12 "$(basename -- "$f") absent"
-  node --input-type=module -e 'import{readFileSync}from"node:fs";import{pathToFileURL}from"node:url";const m=await import(pathToFileURL(process.argv[2]).href);const{corpsLu,lireVerdict}=m;const c=corpsLu(readFileSync(process.argv[1],"utf8"));const v=lireVerdict(c);const d=!v?["marque absente en première ligne"]:v.illisible?v.defauts:v.verdict==="incomplet"&&v.bloquants>0?["incomplet avec des bloquants : un bloquant gardé donne refusé"]:[];const n=v&&typeof m.fichiersNommes==="function"?m.fichiersNommes(c).illisibles:0;if(n>0)d.push(`${n} ligne(s) du corps hors de leur forme : la cellule « Fichier et ligne » d’un bloquant, ou une puce « Écartés au tri » (verdict.md)`);if(d.length){console.log(d.join(" ; "));process.exit(1)}console.log(v.verdict,v.bloquants,v.tour,v.sommet,v.session,v.securite)' "$f" "$S/scripts/chaine/verdict.mjs"
+  node --input-type=module -e 'import{readFileSync}from"node:fs";import{pathToFileURL}from"node:url";const m=await import(pathToFileURL(process.argv[2]).href);const{corpsLu,lireVerdict}=m;const c=corpsLu(readFileSync(process.argv[1],"utf8"));const v=lireVerdict(c);const d=!v?["marque absente en première ligne"]:v.illisible?v.defauts:v.verdict==="incomplet"&&v.bloquants>0?["incomplet avec des bloquants : un bloquant gardé donne refusé"]:[];const n=v&&typeof m.fichiersNommes==="function"?m.fichiersNommes(c).illisibles:0;if(n>0)d.push(`${n} ligne(s) du corps hors de leur forme : la cellule « Fichier et ligne » d’un bloquant, ou une puce « Écartés au tri » (verdict.md)`);if(v&&typeof m.lireCorrections==="function"){const k=m.lireCorrections(c);if(k.illisibles>0)d.push(k.illisibles===1?"une puce « Pour la passe de forme » hors de sa forme (verdict.md)":`${k.illisibles} puces « Pour la passe de forme » hors de leur forme (verdict.md)`);const p=k.corrections.length+k.illisibles;if(k.annonce!==null&&k.annonce!==p)d.push(`« Pour la passe de forme » : ${k.annonce} annoncé, ${p} puces`)}const j=c.split("\n").filter((l)=>l.startsWith("| bloquant | ")).filter((l)=>{const k=l.replace(/^\|/,"").replace(/(?<!\\)\|\s*$/,"").split(/(?<!\\)\|/).map((x)=>x.trim());return k.length!==6||!/^si le constat restait : (?!—)\S.*? ; test : \S/.test(k[5])}).length;if(j>0)d.push(`${j} bloquant(s) sans « si le constat restait : <…> ; test : <…> » dans la dernière cellule (verdict.md)`);if(d.length){console.log(d.join(" ; "));process.exit(1)}console.log(v.verdict,v.bloquants,v.tour,v.sommet,v.session,v.securite)' "$f" "$S/scripts/chaine/verdict.mjs"
 }
 
 ranger() {
@@ -846,6 +990,7 @@ case $SOUS in
   liste) liste ;;
   diff) diff_relu ;;
   axes) axes ;;
+  delta) delta "${@:3}" ;;
   c1) c1 ;;
   garde) garde ;;
   contexte) contexte ;;
@@ -859,5 +1004,5 @@ case $SOUS in
   revenir) revenir ;;
   controle) controle "$@" ;;
   ranger) ranger ;;
-  *) quitter 12 "sous-commande inconnue : ${SOUS:-aucune} (etape2, liste, diff, axes, c1, garde, contexte, accord, lus, tri, depuis, montrer, c4, c4-verifier, revenir, controle, ranger)" ;;
+  *) quitter 12 "sous-commande inconnue : ${SOUS:-aucune} (etape2, liste, diff, axes, delta, c1, garde, contexte, accord, lus, tri, depuis, montrer, c4, c4-verifier, revenir, controle, ranger)" ;;
 esac

@@ -4,7 +4,7 @@
 // désigne le clone de travail.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -121,6 +121,45 @@ test('ticket sur deux sujets : seuls les paquets que toutes ses copies prévoien
   d.git('checkout', '-q', 'feat/spec-all-demo-1-01-carte');
   passe(lancer(d, 'pnpm add leaflet'));
   refuse(lancer(d, 'pnpm add zod'));
+  refuse(lancer(d, 'pnpm add dayjs'));
+});
+
+/** Pousse sur `sujet/autre` le ticket tel que `develop` le porte, avec `ligne` si elle est donnée. */
+function sujetAutre(d, ligne) {
+  d.git('checkout', '-q', 'origin/develop');
+  if (ligne) {
+    writeFileSync(join(d.travail, TICKET), ticket(ligne));
+    d.git('commit', '-qam', 'autre sujet');
+  }
+  d.git('push', '-q', 'origin', 'HEAD:refs/heads/sujet/autre');
+  d.git('fetch', '-q', 'origin');
+  d.git('checkout', '-q', 'feat/spec-all-demo-1-01-carte');
+}
+
+test('sujet déclaré par le ticket, copie héritée de develop sur un autre sujet : la dépendance accordée passe', () => {
+  const d = depot('Sujet: sujet/demo\nDépendances: `leaflet`');
+  d.git('push', '-q', 'origin', 'refs/remotes/origin/develop:refs/heads/sujet/autre');
+  d.git('fetch', '-q', 'origin');
+  passe(lancer(d, 'pnpm add leaflet'));
+});
+
+test('sujet déclaré : seule sa copie fait foi, celle d’un autre sujet ne retire ni n’ajoute un paquet', () => {
+  const d = depot('Sujet: sujet/demo\nDépendances: `leaflet`');
+  sujetAutre(d, 'Sujet: sujet/demo\nDépendances: `leaflet`, `zod`');
+  passe(lancer(d, 'pnpm add leaflet'));
+  refuse(lancer(d, 'pnpm add zod'));
+});
+
+test('sujet déclaré sans copie du ticket sur ce sujet → refusé', () => {
+  const d = depot('Sujet: sujet/absent\nDépendances: `leaflet`');
+  refuse(lancer(d, 'pnpm add leaflet'));
+});
+
+test('ticket sans Sujet: dont la spec déclare le sujet : la copie de ce sujet fait foi', () => {
+  const d = depot('Dépendances: `leaflet`', { copies: { 'docs/features/demo/all/SPEC_ALL_DEMO-1-demo.spec.md': 'Sujet: sujet/demo' } });
+  sujetAutre(d, 'Dépendances: `zod`');
+  passe(lancer(d, 'pnpm add leaflet'));
+  refuse(lancer(d, 'pnpm add zod'));
 });
 
 test('écrire la ligne puis pousser soi-même sur le sujet est refusé à l’étape push', () => {
@@ -234,4 +273,59 @@ test('ticket 17 : le hook refuse git -C . commit --no-verify et dit hooks git', 
     assert.doesNotMatch(r.stdout, /permissionDecision/, command);
   }
   passe(g.brut('garde-commandes', { tool_name: 'Bash', tool_input: { command: 'git commit -m "fix -n option"' } }));
+});
+
+// relecture-bornee, ticket 4 : en régime 8, le hook lit les étiquettes des PR ouvertes de `origin` par un faux `gh`.
+/** Le dépôt jouet en régime 8 (sauf `regime8: false`), l'URL de `origin` récrite, et un faux `gh` qui rend `lignes` (`null` : il sort en 1 ; `absent` : pas de `gh`). */
+function depotARelire({ lignes = [], regime8 = true, absent = false } = {}) {
+  const d = depot('Dépendances: aucune', { branche: 'feat/spec-all-demo-1-01-travail' });
+  mkdirSync(join(d.racine, 'outils/.claude'), { recursive: true });
+  writeFileSync(join(d.racine, 'outils/.claude/chaine.json'), JSON.stringify(regime8 ? { relecture: {} } : {}));
+  d.git('remote', 'set-head', 'origin', 'develop');
+  d.git('remote', 'set-url', 'origin', 'https://github.com/o/r');
+  const journal = join(d.racine, 'gh.log');
+  if (!absent) {
+    const corps = lignes === null ? 'exit 1' : lignes.map((l) => `printf '%s\\n' '${JSON.stringify(l)}'`).join('\n');
+    writeFileSync(join(d.bin, 'gh'), `#!/bin/sh\necho "$*" >> '${journal}'\n${corps}\n`);
+    chmodSync(join(d.bin, 'gh'), 0o755);
+  }
+  return { ...d, journal };
+}
+const PR_A_RELIRE = { numero: 12, tete: 'feat/spec-all-demo-1-01-travail', depotTete: 7, depotBase: 7, etiquettes: ['à-relire'] };
+
+test('relecture-bornee 4 : en régime 8, le hook refuse un git push vers la tête d’une PR qui porte à-relire, lue en un appel gh api', () => {
+  const d = depotARelire({ lignes: [PR_A_RELIRE] });
+  const r = lancer(d, 'git push');
+  refuse(r);
+  assert.match(r.stderr, /PR #12, qui porte `à-relire`/);
+  assert.equal(readFileSync(d.journal, 'utf8'), `api --paginate repos/o/r/pulls?state=open&per_page=100 --jq ${'.[] | {numero: .number, tete: .head.ref, depotTete: .head.repo.id, depotBase: .base.repo.id, etiquettes: [.labels[].name]} | @json'}\n`);
+  // Le dépôt s'écrit `O/R` chez GitHub, l'URL de `origin` en minuscules : la garde ne compare que `depotTete` à `depotBase`.
+  refuse(lancer(d, 'git push origin HEAD'));
+});
+
+test('relecture-bornee 4 : une PR d’une fork, sans dépôt de tête, ou sans à-relire ne bloque pas le push', () => {
+  for (const pr of [
+    { ...PR_A_RELIRE, depotTete: 8 },
+    { ...PR_A_RELIRE, depotTete: null },
+    { ...PR_A_RELIRE, etiquettes: ['à-reprendre'] },
+  ])
+    passe(lancer(depotARelire({ lignes: [pr] }), 'git push'), JSON.stringify(pr));
+});
+
+test('relecture-bornee 4 : une lecture des étiquettes en échec laisse passer le push, avec l’avertissement sur la sortie d’erreur et dans additionalContext', async () => {
+  const { AVERTISSEMENT_A_RELIRE_ILLISIBLE } = await import(new URL('regles.mjs', import.meta.url).href);
+  for (const options of [{ lignes: null }, { absent: true }]) {
+    const r = lancer(depotARelire(options), 'git push');
+    assert.equal(r.status, 0, JSON.stringify(options));
+    assert.equal(r.stderr, `${AVERTISSEMENT_A_RELIRE_ILLISIBLE}\n`);
+    // Sans `permissionDecision` (A-8 corrigée) : l'avertissement n'accorde aucune permission.
+    assert.deepEqual(JSON.parse(r.stdout), { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: AVERTISSEMENT_A_RELIRE_ILLISIBLE } });
+    assert.doesNotMatch(r.stdout, /permissionDecision/);
+  }
+});
+
+test('relecture-bornee 4 : sans clé relecture, le hook n’appelle jamais gh', () => {
+  const d = depotARelire({ lignes: [PR_A_RELIRE], regime8: false });
+  passe(lancer(d, 'git push'));
+  assert.equal(existsSync(d.journal), false);
 });

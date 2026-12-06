@@ -224,13 +224,7 @@ test("lire_github refuse une réponse vide, non JSON, porteuse de message ou à 
   d.github({ pannes: [{ route: "^pulls/1$", sortie: '[{"message":"commit"}]', code: 0, erreur: "" }] });
   assert.equal(fonction(d, 'lire_github "$1"', PR1).status, 0);
   d.github({ pannes: [{ route: "^pulls/1$", sortie: '[1,2]\n[3]\n', code: 0, erreur: "" }] });
-  const pages = fonction(d, 'lire_github "$1" --paginate', PR1);
-  assert.equal(pages.status, 0, pages.stderr);
-  assert.equal(pages.stdout, "[1,2]\n[3]\n");
-  d.github({ pannes: [{ route: "^pulls/1$", sortie: '[1]\n{"message":"Server Error"}\n', code: 0, erreur: "" }] });
-  assert.equal(fonction(d, 'lire_github "$1" --paginate', PR1).status, 5, "une page d'erreur parmi d'autres");
-  d.github({ pannes: [{ route: "^pulls/1$", sortie: "[1]\n<html>", code: 0, erreur: "" }] });
-  assert.equal(fonction(d, 'lire_github "$1" --paginate', PR1).status, 5, "une page illisible parmi d'autres");
+  assert.equal(fonction(d, 'lire_github "$1"', PR1).status, 5, "deux valeurs JSON pour une seule lecture");
   // --absent : un 404 est une réponse (protection absente), tout autre refus reste une panne.
   const absent = fonction(d, `lire_github "$1" --absent '[]'`, "repos/{owner}/{repo}/branches/develop/protection/required_status_checks");
   assert.equal(absent.status, 0, absent.stderr);
@@ -830,4 +824,54 @@ test("delta_documentaire : la commande se joue sur origin/develop, jamais sur l'
   d.ecrire("scripts/doc.mjs", "process.exit(0);\n");
   assert.equal(jouer(), "non : la commande du projet refuse le delta\n");
   assert.equal(d.git("worktree", "list").split("\n").length, 1, "le worktree de la commande est retiré");
+});
+
+// ── Pages (ticket 4 de « définitions d'agents ») : `--paginate` lit `page=1, 2, …` avec le `per_page` de la route, jamais
+// `gh api --paginate`, dont le proxy des sessions cloud refuse les liens ; le faux le refuse comme lui. ─────────────────
+test("lire_github --paginate lit page par page jusqu'à une page plus courte, check-runs compris ; une page illisible fait tout échouer ; plafond de 50 pages", () => {
+  const d = depotJouet();
+  const pulls = [1, 2, 3, 4, 5].map((n) => ({ number: n, title: `t${n}`, head: `x${n}`, base: "develop", labels: [], commentaires: n === 1 ? ["a", "b", "c", "d"] : [] }));
+  const sha = "b".repeat(40);
+  d.github({ pulls, checks: { [sha]: { un: "SUCCESS", deux: "FAILURE", trois: "SUCCESS" } } });
+  const pages = (r) => r.stdout.trim().split("\n").map((l) => JSON.parse(l));
+  const lu = fonction(d, 'lire_github "$1" --paginate', "repos/{owner}/{repo}/pulls?state=open&per_page=2");
+  assert.equal(lu.status, 0, lu.stderr);
+  assert.deepEqual(pages(lu).map((p) => p.map((x) => x.number)), [[5, 4], [3, 2], [1]], "trois pages, l'une après l'autre");
+  // Une page vide finale (après une page pleine) ne s'écrit pas.
+  const com = fonction(d, 'lire_github "$1" --paginate', "repos/{owner}/{repo}/issues/1/comments?per_page=2");
+  assert.equal(com.status, 0, com.stderr);
+  assert.deepEqual(pages(com).map((p) => p.map((c) => c.body)), [["a", "b"], ["c", "d"]]);
+  // La page 1 vide s'écrit : une liste vide reste une réponse.
+  const vide = fonction(d, 'lire_github "$1" --paginate', "repos/{owner}/{repo}/issues/2/comments?per_page=100");
+  assert.equal(vide.status, 0, vide.stderr);
+  assert.equal(vide.stdout, "[]\n");
+  // Sans per_page dans la route : 100.
+  const defaut = fonction(d, 'lire_github "$1" --paginate', "repos/{owner}/{repo}/issues/1/comments");
+  assert.equal(defaut.status, 0, defaut.stderr);
+  assert.equal(pages(defaut)[0].length, 4);
+  // Check-runs : la page est un objet, sa longueur celle de `.check_runs`.
+  const runs = fonction(d, 'lire_github "$1" --paginate', `repos/{owner}/{repo}/commits/${sha}/check-runs?per_page=2`);
+  assert.equal(runs.status, 0, runs.stderr);
+  assert.deepEqual(pages(runs).map((p) => p.check_runs.map((r) => r.name)), [["un", "deux"], ["trois"]]);
+  // Une page en panne, une page d'erreur ou une page illisible après une page lue : toute la lecture échoue.
+  for (const panne of [
+    { erreur: "gh: Bad Gateway (HTTP 502)", code: 1 },
+    { sortie: '{"message":"Server Error"}', code: 0, erreur: "" },
+    { sortie: "<html>", code: 0, erreur: "" },
+    { sortie: '{"x":1}', code: 0, erreur: "" },
+  ]) {
+    d.github({ pannes: [{ route: "^pulls\\?.*[?&]page=2$", ...panne }] });
+    const r = fonction(d, 'lire_github "$1" --paginate', "repos/{owner}/{repo}/pulls?state=open&per_page=2");
+    assert.equal(r.status, 5, `${JSON.stringify(panne)} : ${r.stdout}${r.stderr}`);
+    assert.equal(r.stdout, "", JSON.stringify(panne));
+    assert.match(r.stderr, /GitHub illisible \(repos\/\{owner\}\/\{repo\}\/pulls\?state=open&per_page=2\) : /);
+  }
+  // Plafond : une 50e page pleine est un refus, jamais une lecture tronquée.
+  const sans_fin = spawnSync("bash", ["-c", `source ${GITHUB}; gh() { echo '[1]'; }; lire_github "$1" --paginate`, "_", "repos/{owner}/{repo}/pulls?per_page=1"], { cwd: d.travail, env: d.env, encoding: "utf8" });
+  assert.equal(sans_fin.status, 5, sans_fin.stderr);
+  assert.equal(sans_fin.stdout, "");
+  assert.match(sans_fin.stderr, /plus de 50 pages/);
+  const cinquante = spawnSync("bash", ["-c", `source ${GITHUB}; gh() { case "$2" in *page=50) echo '[]' ;; *) echo '[1]' ;; esac; }; lire_github "$1" --paginate`, "_", "repos/{owner}/{repo}/pulls?per_page=1"], { cwd: d.travail, env: d.env, encoding: "utf8" });
+  assert.equal(cinquante.status, 0, cinquante.stderr);
+  assert.equal(cinquante.stdout.trim().split("\n").length, 49, "49 pages pleines, la 50e vide : lue, non écrite");
 });

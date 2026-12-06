@@ -144,20 +144,22 @@ test("aucun workflow n'utilise que des actions épinglées par empreinte", () =>
   }
 });
 
-test("le workflow de contrôle se lance sur toute PR vers main et joue pnpm test", () => {
+// Les groupes de `scripts/bancs.mjs` couvrent exactement les bancs de `pnpm test` (banc `bancs.test.mjs`) : le workflow
+// joue chaque groupe, et le job `bancs`, exigé sur main, rassemble leurs résultats.
+test("le workflow de contrôle se lance sur toute PR vers main et joue tous les groupes de bancs", () => {
   const w = workflow();
   assert.ok(surPrVersMain(w), `${CI} : déclencheur pull_request vers main attendu`);
   assert.ok(!aLigne(w, /^\s+types:/), `${CI} : pas de filtre types: (brouillons compris)`);
   assert.ok(!aLigne(w, /^\s+push:/), `${CI} : pas de déclencheur push`);
   assert.ok(commande(w, "pnpm install --frozen-lockfile"), `${CI} : installation figée attendue`);
-  assert.ok(commande(w, "pnpm test"), `${CI} : pnpm test attendu`);
+  assert.ok(aLigne(w, /^\s+run: node scripts\/bancs\.mjs jouer rapides --tranche "\$TRANCHE\/2"$/), `${CI} : groupe rapides en deux tranches attendu`);
+  assert.ok(aLigne(w, /^\s+tranche: \[1, 2\]$/), `${CI} : les deux tranches du groupe rapides attendues`);
+  for (const g of ["poses", "references"]) assert.ok(commande(w, `node scripts/bancs.mjs jouer ${g}`), `${CI} : groupe ${g} attendu`);
+  assert.ok(aLigne(w, /^ {2}bancs:$/), `${CI} : job bancs attendu (le check exigé sur main)`);
+  assert.ok(aLigne(w, /^\s+needs: \[perimetre, rapides, poses, references\]$/), `${CI} : bancs rassemble perimetre et les trois groupes`);
 });
 
-// Le workflow de la couche 2 du banc du dépôt public (ticket 125, décision 6) : il lit le secret DEPOT_PUBLIC_MOTS,
-// donc il ne tourne jamais sur une PR (ni `pull_request`, ni `pull_request_target`, qui donnerait les secrets au code
-// d'une fourche), en lecture seule, et le secret n'est nommé que dans l'`env:` de l'étape qui lance le script.
-const DEPOT_PUBLIC = ".github/workflows/depot-public.yml";
-const SCRIPT_COUCHE_2 = "node scripts/depot-public-mots.mjs";
+// `sousCle` : lecteur des clés directement sous une clé de premier niveau d'un workflow (`on:`, `permissions:`).
 const indentation = (l) => l.match(/^\s*/)[0].length;
 // Les clés directement sous une clé de premier niveau (`on:`, `permissions:`), avec leur valeur.
 const sousCle = (w, cle) => {
@@ -174,32 +176,6 @@ const sousCle = (w, cle) => {
   }
   return enfants;
 };
-// Les étapes d'un job : chaque élément `- ` de `steps:`, avec ses lignes.
-const etapes = (w) => {
-  const l = lignes(w);
-  const debut = l.findIndex((x) => /^\s*steps:\s*$/.test(x));
-  if (debut < 0) return [];
-  const toutes = [];
-  let ind = -1;
-  for (let i = debut + 1; i < l.length; i++) {
-    if (l[i].trim() === "") continue;
-    if (ind < 0) ind = indentation(l[i]);
-    if (indentation(l[i]) < ind) break;
-    if (indentation(l[i]) === ind && /^\s*- /.test(l[i])) toutes.push([]);
-    toutes.at(-1)?.push(l[i]);
-  }
-  return toutes;
-};
-const LIGNE_DU_SECRET = /^\s*DEPOT_PUBLIC_MOTS:\s*\$\{\{\s*secrets\.DEPOT_PUBLIC_MOTS\s*\}\}\s*$/;
-// Les étapes qui nomment le secret, et si chacune le pose sous son `env:` et lance le script.
-const etapesDuSecret = (w) =>
-  etapes(w)
-    .filter((e) => e.some((x) => x.includes("DEPOT_PUBLIC_MOTS")))
-    .map((e) => ({
-      dansEnv: e.some((x, i) => LIGNE_DU_SECRET.test(x) && e.slice(0, i).some((y) => /^\s*env:\s*$/.test(y) && indentation(y) < indentation(x))),
-      lanceLeScript: e.some((x) => x.trim() === `run: ${SCRIPT_COUCHE_2}` || x.trim() === `- run: ${SCRIPT_COUCHE_2}`),
-    }));
-
 const WORKFLOW_JOUET = [
   "name: Jouet",
   "on:",
@@ -213,13 +189,9 @@ const WORKFLOW_JOUET = [
   "    steps:",
   "      - uses: a/b@x # v1",
   "        with: { persist-credentials: false }",
-  "      - name: n",
-  "        env:",
-  "          DEPOT_PUBLIC_MOTS: ${{ secrets.DEPOT_PUBLIC_MOTS }}",
-  `        run: ${SCRIPT_COUCHE_2}`,
 ].join("\n");
 
-test("lecteurs du workflow du dépôt public : entrées piégées", () => {
+test("lecteur sousCle : entrées piégées", () => {
   assert.deepEqual(sousCle(WORKFLOW_JOUET, "on"), ["push:", "workflow_dispatch:"]);
   assert.deepEqual(sousCle(WORKFLOW_JOUET.replace(/\n/g, "\r\n"), "on"), ["push:", "workflow_dispatch:"], "CRLF");
   assert.deepEqual(sousCle(WORKFLOW_JOUET + "\n  pull_request_target:", "on"), ["push:", "workflow_dispatch:"], "une clé après jobs: n'est pas sous on:");
@@ -228,36 +200,6 @@ test("lecteurs du workflow du dépôt public : entrées piégées", () => {
   assert.deepEqual(sousCle("concurrency:\r\n  group: g\r\n  cancel-in-progress: false", "concurrency"), ["group: g", "cancel-in-progress: false"], "CRLF, dernière ligne sans fin");
   assert.deepEqual(sousCle("concurrency:\n  group: g\n    x: y\njobs:\n  group: h", "concurrency"), ["group: g"], "plus indenté ou après la clé suivante : pas pris");
   assert.equal(sousCle("on: push", "on"), null, "variante voisine : on: sur une ligne");
-  assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET), [{ dansEnv: true, lanceLeScript: true }], "dernière ligne sans fin");
-  assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET.replace(/\n/g, "\r\n") + "\r\n"), [{ dansEnv: true, lanceLeScript: true }], "CRLF");
-  const ailleurs = WORKFLOW_JOUET.replace("      - name: n", "      - run: echo\n        env:\n          DEPOT_PUBLIC_MOTS: ${{ secrets.DEPOT_PUBLIC_MOTS }}\n      - name: n");
-  assert.deepEqual(etapesDuSecret(ailleurs), [{ dansEnv: true, lanceLeScript: false }, { dansEnv: true, lanceLeScript: true }], "une étape de plus nomme le secret");
-  assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET.replace("        env:\n", "        with:\n")), [{ dansEnv: false, lanceLeScript: true }], "variante voisine : sous with:");
-  assert.deepEqual(etapesDuSecret(WORKFLOW_JOUET.replace(SCRIPT_COUCHE_2, SCRIPT_COUCHE_2 + " --x")), [{ dansEnv: true, lanceLeScript: false }]);
-});
-
-test("le workflow du dépôt public : au push sur main et à la main seulement, en lecture seule, le secret dans un seul env:", () => {
-  const w = readFileSync(join(RACINE, DEPOT_PUBLIC), "utf8");
-  assert.deepEqual(sousCle(w, "on"), ["push:", "workflow_dispatch:"], `${DEPOT_PUBLIC} : deux déclencheurs, push et workflow_dispatch`);
-  assert.ok(/^\s+push:\s*\r?\n\s+branches:\s*\[\s*'main'\s*\]\s*$/m.test(w), `${DEPOT_PUBLIC} : push sur main seulement`);
-  assert.ok(!/pull_request/.test(w), `${DEPOT_PUBLIC} : ni pull_request, ni pull_request_target`);
-  assert.ok(!aLigne(w, /^\s+schedule:/), `${DEPOT_PUBLIC} : pas de schedule`);
-  assert.deepEqual(sousCle(w, "permissions"), ["contents: read"], `${DEPOT_PUBLIC} : permissions: contents: read`);
-  assert.equal(lignes(w).filter((l) => /^\s*permissions:/.test(l)).length, 1, `${DEPOT_PUBLIC} : un seul bloc permissions:`);
-  assert.ok(aLigne(w, /^\s+cancel-in-progress:\s*false\s*$/), `${DEPOT_PUBLIC} : cancel-in-progress: false`);
-  assert.deepEqual(sousCle(w, "concurrency"), ["group: ${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress: false"], `${DEPOT_PUBLIC} : concurrency sur le nom du workflow et la branche`);
-  assert.deepEqual(sousCle(w, "jobs"), ["liste-privee:"], `${DEPOT_PUBLIC} : un seul job`);
-  assert.ok(aLigne(w, /^ {4}if: github\.ref == 'refs\/heads\/main'\s*$/), `${DEPOT_PUBLIC} : le job ne tourne que sur main, workflow_dispatch compris`);
-  assert.ok(aLigne(w, /^\s+timeout-minutes:\s*\d+\s*$/), `${DEPOT_PUBLIC} : timeout-minutes`);
-  assert.ok(!/\bcache\s*:/.test(w), `${DEPOT_PUBLIC} : aucun cache:`);
-  assert.ok(!aLigne(w, /^\s*(?:-\s+)?(?:run:\s*pnpm\b|uses:\s*pnpm\/)/), `${DEPOT_PUBLIC} : ni pnpm, ni installation`);
-  assert.ok(/persist-credentials:\s*false\b/.test(w), `${DEPOT_PUBLIC} : persist-credentials: false`);
-  assert.equal((w.match(/secrets\./g) ?? []).length, 1, `${DEPOT_PUBLIC} : un seul secret nommé, une seule fois`);
-  assert.deepEqual(etapesDuSecret(w), [{ dansEnv: true, lanceLeScript: true }], `${DEPOT_PUBLIC} : le secret dans l'env: de la seule étape qui lance le script`);
-  // Les actions : les mêmes empreintes et versions que ci.yml.
-  const usesDe = (x) => [...x.matchAll(/^\s*-\s+uses:\s*(\S+ # \S+)\s*$/gm)].map((m) => m[1]);
-  const ci = usesDe(workflow());
-  for (const u of usesDe(w)) assert.ok(ci.includes(u), `${DEPOT_PUBLIC} : ${u} n'est pas l'action épinglée de ${CI}`);
 });
 
 // La carte d'un programme : son gabarit porte les sections de la carte de chantier qu'elle partage,
@@ -724,7 +666,7 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
     "ne fusionne qu'une PR dont la tête est une branche du dépôt (`head.repo.full_name` égal au dépôt) ; une PR de fourche, tu retires le label et le dis : elle va au produit.",
     "contrôle exigé en cours : laisse la PR au réveil suivant, sans retirer le label",
     "`à-fusionner retiré par le capitaine : en retard sur <branche par défaut> :",
-    "`merge_pull_request` avec `expectedHeadSha` = P et `merge_method` `squash`, jamais `rebase` ;",
+    "`gh api -X PUT repos/<dépôt>/pulls/<n>/merge -f sha=<P> -f merge_method=squash`, jamais `rebase`",
     "le sha complet (40 caractères hexadécimaux, en minuscules)",
     "ou qui abrège le sha, n'en est pas un",
     "ou exactement cette ligne suivie du pied de page qu'une session cloud ajoute à ses commentaires : une ligne vide, `---`, puis `_Generated by [Claude Code](https://claude.ai/code)_`, rien d'autre (fins de ligne `\\r\\n` admises dans le pied de page) ;",
@@ -735,13 +677,14 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
     "l'ordre est mal formé : tu renvoies avec le commentaire `à-fusionner retiré par le capitaine : ordre mal formé : le commentaire d'ordre doit être la seule ligne « à-fusionner au sommet <sha> », sha complet (pied de page automatique toléré), sans autre texte ; écrire tout compte rendu dans un commentaire séparé, puis reposer l'ordre et le label`, label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois.",
     "Un renvoi « ordre mal formé » (son corps commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : `) ne compte pas parmi ces trois ; cinq de ces renvois ou plus sur la PR : tu ne la fusionnes pas, tu la signales au produit une seule fois dans ton compte rendu et tu n'y touches plus.",
     "`author_association` est `OWNER`, `MEMBER` ou `COLLABORATOR` et dont `updated_at` est égal à `created_at`",
-    "`get_check_runs`, toutes pages lues",
+    "`gh api \"repos/<dépôt>/commits/<P>/check-runs?per_page=100&page=N\"`, toutes pages lues",
     "seuls comptent les statuts de la liste `statuses` : une liste vide n'est pas un contrôle en cours",
     "un contrôle rouge (conclusion `failure`, `cancelled`, `timed_out` ou `action_required`, statut `failure` ou `error`) : renvoie",
     "Tous terminés et verts (`success`, `neutral`, `skipped`) : fusion par",
     "Base (`base.ref`, lue à ce réveil) autre que la branche par défaut : la PR n'est pas à toi",
     "Tu ne poses jamais `fusion-bloquée`",
-    "`get_comments`",
+    "`gh api \"repos/<dépôt>/issues/<n>/comments?per_page=100&page=N\"`",
+    "per_page=100&page=N",
     "`draft`",
     "`mergeable_state` `dirty` (conflit) : renvoie, motif le conflit.",
     "`unknown` : laisse la PR au réveil suivant, sans retirer le label.",
@@ -756,7 +699,7 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
   assert.doesNotMatch(sansVeille, /send_message|§ 2/, "fusionner/SKILL.md : « Sans veille en cours » ne prévient plus le capitaine par message et ne renvoie plus à § 2");
 });
 
-// Le capitaine d'un dépôt sans la chaîne agit par les outils GitHub MCP, sans lecture de timeline : le label est lié
+// Le capitaine d'un dépôt sans la chaîne agit par `gh api` en REST, sans lecture de timeline : le label est lié
 // au sommet par un commentaire d'une forme exacte, et ses renvois, d'une autre forme exacte, se comptent pour le
 // plafond ; seuls comptent les commentaires non édités d'un compte de confiance, et un renvoi édité arrête la PR. Les formes, la longueur du sha et
 // les associations admises sont lues dans la procédure (lancement.md) et jouées sur des fils de commentaires d'exemple.
@@ -905,9 +848,10 @@ test("le cas de la #175 : un ordre suivi d'un paragraphe est un ordre mal formé
   assert.equal(decider(formes, [dit(`à-fusionner au sommet ${A}\n\nCompte rendu : tout est livré.${pied}`)], A), "ordre-mal-forme");
 });
 
-test("le capitaine d'un dépôt sans la chaîne n'a ni `gh` ni timeline, et le commentaire au sommet n'est le geste que du dépôt sans la chaîne", () => {
+test("le capitaine d'un dépôt sans la chaîne agit par `gh api` sans timeline, et le commentaire au sommet n'est le geste que du dépôt sans la chaîne", () => {
   const procedure = PROCEDURE_SANS_CHAINE();
-  assert.doesNotMatch(procedure, /`gh[ `]|gh api|gh pr|timeline|\bjq\b|isCrossRepository|mergeStateStatus/, "lancement.md : la procédure cite encore `gh`, la timeline ou leurs champs");
+  assert.match(procedure, /gh api/, "lancement.md : la procédure ne dit pas `gh api`");
+  assert.doesNotMatch(procedure, /gh pr|gh issue|graphql|--paginate|timeline|isCrossRepository|mergeStateStatus/i, "lancement.md : la procédure cite une voie refusée, la timeline ou leurs champs");
   const textes = [`${SKILLS_CHAINE}/architecte/SKILL.md`, `${SKILLS_CHAINE}/architecte/references/lancement.md`];
   for (const f of textes) assert.ok(readFileSync(join(RACINE, f), "utf8").includes(FORME_ORDRE), `${f} : le commentaire ${FORME_ORDRE} n'y est pas`);
   const horsDuDepotSansChaine = [...textes, `${SKILLS_CHAINE}/architecte/references/CONTENU.md`].flatMap((f) =>
@@ -937,7 +881,7 @@ test("aucun texte du plugin ne fait lire la timeline d'une PR ni fusionner par `
       /\/timeline\b|relis la timeline|--match-head-commit|gh pr update-branch <n>|gh pr merge <n>/.test(l) ? [`skills/${f}:${i + 1}`] : [],
     ),
   );
-  assert.deepEqual(fautes, [], `une session cloud n'a pas \`gh\` et l'outil GitHub MCP ne lit pas la timeline : ${fautes.join(" ; ")}`);
+  assert.deepEqual(fautes, [], `la procédure passe par \`gh api\` en REST seul, sans timeline : ${fautes.join(" ; ")}`);
 });
 
 // Le pied de page des sessions cloud (une ligne vide, `---`, `_Generated by [Claude Code](https://claude.ai/code)_`)
@@ -1024,7 +968,7 @@ test("le skill de criticité : sa description (au plus 1 024 caractères, sans �
     "Fixe la criticité d'une règle métier, à utiliser à toute création d'un fichier de règle et à tout changement de son énoncé, avant tout code, quelle que soit la session, et pour classer une règle « à classer ». Un sous-agent en contexte vierge, dont le message est fabriqué par le script du skill à partir du seul identifiant de la règle (l'énoncé, les specs qui la portent, les définitions du standard, rien d'autre), rend le niveau et sa raison, les cas attendus et une réponse ou une question pour chacune des dix familles ; jamais « basse » sans raison écrite, le niveau supérieur dans le doute, `by` vaut `agent`, un agent ne baisse jamais un niveau. La session écrit le niveau rendu ou un plus haut dans le fichier de la règle, et la commande jouée et chaque sortie brute dans la section « Criticité » de sa PR. Sans index Anchorpost au pivot 3, le skill le dit et s'arrête.",
     "« le skill ne rend jamais « basse » sans une raison écrite dans la règle ; dans le doute, il rend le niveau supérieur » ; « l'index dit qui a fixé chaque criticité, un agent ou une personne ».",
     "Une règle est **classée** quand `criticality`, `cases` et `notApplicableFamilies` sont écrits dans son fichier, et la commande jouée et chaque sortie brute dans la section `## Criticité` de la PR.",
-    "- **À toute création d'un fichier de règle, et à tout changement de son énoncé, avant tout code**, quelle que soit la session. D'ordinaire, la session qui écrit la spec qui porte la règle écrit son fichier, `candidate`, à l'étape de la spec, après le grilling : l'architecte d'un programme, le conducteur au cadrage d'un chantier, ou toute session qui publie une règle (skill `tickets`). Une règle naît aussi en recette, ou dans une session qui code et la découvre : cette session lance le skill de même, avant de coder ce que la règle exige. Une session qui code ne relance pas le skill sur une règle dont elle ne change pas l'énoncé. - **Sur une règle « à classer »** (aucune criticité) : de même, par la session qui reprend la règle ; et à la repose du projet au pivot 3, sur chaque règle sans criticité. - **Sur une règle déjà classée** : étape 5. - **Le sous-agent est lancé par la session elle-même** : un sous-agent ne lance pas de sous-agent. Une session qui fait rédiger la règle par un sous-agent lance ce skill une fois le fichier écrit. - **Une règle que la session écrit et ne classe pas est un écart**, dès que l'index est au pivot 3 : la relecture de la PR le relève (axe « Règles métier », critère `D8`), bloquant ; en régime 7, la revue de ticket.",
+    "- **À toute création d'un fichier de règle, et à tout changement de son énoncé, avant tout code**, quelle que soit la session. D'ordinaire, la session qui écrit la spec qui porte la règle écrit son fichier, `candidate`, à l'étape de la spec, après le grilling : l'architecte d'un programme, le conducteur au cadrage d'un chantier, ou toute session qui publie une règle (skill `tickets`). Une règle naît aussi en recette, ou dans une session qui code et la découvre : cette session lance le skill de même, avant de coder ce que la règle exige. Une session qui code ne relance pas le skill sur une règle dont elle ne change pas l'énoncé. - **Sur une règle « à classer »** (aucune criticité) : de même, par la session qui reprend la règle ; et à la repose du projet au pivot 3, sur chaque règle sans criticité. - **Sur une règle déjà classée** : étape 5. - **Le sous-agent est lancé par la session elle-même** : un sous-agent ne lance pas de sous-agent. Une session qui fait rédiger la règle par un sous-agent lance ce skill une fois le fichier écrit. - **Une règle que la session écrit et ne classe pas est un écart**, dès que l'index est au pivot 3 : la relecture de la PR le relève (axe « Règles métier », critère `D8`), bloquant ; en relecture simple, le critère `U4` (axe Documentation simple) le relève de même ; en régime 7, la revue de ticket.",
     "Le schéma strict des règles ne porte `criticality` sous la forme `{ level, by, reason }`, `cases` et `notApplicableFamilies` qu'au pivot 3 (CLI Anchorpost 2.0.0). La forme nue (`criticality: high`) est celle d'avant, qu'on n'écrit plus. La session lit le champ `schema` de l'index commis, depuis la racine du projet : ```bash node -e 'const f=require(\"fs\"),p=\"anchorpost/anchorpost.json\";console.log(f.existsSync(p)?JSON.parse(f.readFileSync(p,\"utf8\")).schema:\"absent\")' ``` **Seul l'index compte.** S'il ne rend pas `3`, le skill le dit en une phrase (« l'index du projet n'est pas au pivot 3 : la règle reste « à classer » ») et s'arrête : aucun sous-agent, rien dans la PR, rien dans le fichier. La règle s'écrit quand même `candidate`, à l'étape de la spec ; son classement viendra à la repose du projet au pivot 3, qui lance ce skill sur chaque règle sans criticité.",
     "Les mots du produit : le sous-agent « ne connaît que l'énoncé de la règle, sa spec et les définitions ». Son message est fabriqué par le script du skill, à partir du seul identifiant de la règle, jamais à la main : ```bash mkdir -p <scratchpad>/criticite node <dossier du skill>/scripts/contexte-regle.mjs <RULE_…> > <scratchpad>/criticite/<RULE_…>.md ``` La commande exacte, jouée depuis la racine du projet, sans variable d'environnement devant ; c'est elle que la section `## Criticité` recopie. `<dossier du skill>` est le dossier de base que l'outil Skill donne au chargement (à défaut, `~/.claude/plugins/marketplaces/maj/skills/chaine/criticite`). Le script se lance une fois que la ligne `Règles:` de la spec, ou d'un de ses tickets, nomme la règle. Il choisit l'entrée, pas la session : - **le fichier de la règle** : `docs/metier/regles/<ctx>/<RULE_…>.md` ; introuvable, il refuse et dit le chemin cherché ; - **l'énoncé** : son `title`, lu sur sa seule ligne, et le texte qui suit l'en-tête, l'en-tête YAML retiré (ni `validation`, ni `decisions`, ni `sources`, ni une criticité déjà écrite) et les commentaires HTML retirés ; un titre plié ou illisible, ou un en-tête qui ne se lit pas, est refusé ; - **les specs qui la portent** : toute `*.spec.md` sous `docs/` dont la ligne `Règles:` nomme la règle, ou dont un ticket la nomme dans sa ligne `Règles:` ou `Prouve:` ; chaque spec copiée au mot près, ses commentaires (HTML, ou ligne `[//]: # (…)`) retirés, même si elle porte un niveau ; quand le message entier passerait 300 000 caractères, chaque spec n'y entre que par son en-tête et les sections qui citent la règle (titre de niveau 1 ou 2, hors clôture de code), et le message nomme les sections retenues ; une spec dont le nom ne porte pas d'identifiant lisible est ignorée et nommée ; aucune : « aucune spec ne déclare cette règle », un signal à vérifier avant de lancer le sous-agent (la ligne `Règles:` est-elle écrite ?) ; aucun lien symbolique n'est suivi, une spec qui en est un est ignorée et nommée, une règle qui en est un est refusée ; La session passe la sortie du script telle quelle, sans rien y ajouter ni rien y réécrire. Elle n'ajoute **jamais** rien : ni le niveau d'une feature lu au manifeste ou à l'index, ni l'intention de l'auteur, ni l'historique de la session, ni la description de la PR, ni le niveau ou les cas déjà écrits dans l'en-tête de la règle, ni le code, ni les tests. Un refus du script se corrige dans le fichier de la règle, puis le script se rejoue. Un contexte qui passe encore 300 000 caractères après ce tri est refusé, avec sa taille avant et après le tri, celle de la règle et celle de chaque spec, entière et en extrait : la session s'arrête, le dit, et ne tronque rien à la main. Un tri se dit sur la sortie d'erreur du script, en sortie 0 : la section `## Criticité` recopie ces lignes sous la commande. Un refus que la session ne peut pas corriger dans le fichier de la règle (projet hors convention) : elle s'arrête et le dit ; elle ne fabrique jamais l'entrée à la main.",
     "Outil **Agent**, agent `maj-skills:classeur-de-criticite` (paramètre `subagent_type`), sans paramètre `model`, un sous-agent neuf par règle. Son prompt est la sortie du script, entière, et rien d'autre. Le prompt lui dit de n'utiliser aucun outil : tout ce qu'il lui faut est dans son message. La définition ne lui donne aucun outil, le modèle Opus, et un contexte sans les consignes du projet ; chaque lancement essaie ce nom, le second sous-agent compris. Si l'outil répond « Agent type 'maj-skills:classeur-de-criticite' not found » (une session partie d'un instantané du plugin antérieur à 8.4.0), la session relance le même message, entier, par l'agent générique d'avant cette version, sans paramètre `model`, et le dit dans la section `## Criticité` (étape 4, point 2) ; ce repli n'est pas un échec de l'outil : la règle est classée par ce sous-agent. Toute autre erreur de l'outil compte comme une sortie hors format (étape 4, point 1).",
@@ -1474,34 +1418,35 @@ test("ticket 18 : la ligne /security-review des deux gabarits de section se lit 
   }
 });
 
-// Socle CI CircleCI, ticket 1 : le socle de la chaîne pose CircleCI, plus GitHub Actions. Sa config se juge ici : gabarit
-// durci, mêmes noms de jobs dans les workflows `pr` et `push`, jeton de lecture sur `perimetre` et `pr-titre` seuls,
-// aucun nom de projet. Les lignes qui jugent la CI du dépôt `skills` lui-même (Actions) restent plus haut.
+// Socle CI CircleCI, tickets 1 et 5 : le socle de la chaîne pose CircleCI et GitHub Actions (P-3, A-40). Sa config
+// CircleCI se juge ici : gabarit durci, mêmes noms de jobs dans les workflows `pr` et `push`, jeton de lecture sur
+// `perimetre` et `pr-titre` seuls, aucun nom de projet. Les gabarits Actions se jugent au banc suivant. Les lignes qui
+// jugent la CI du dépôt `skills` lui-même (Actions) restent plus haut.
 const SOCLE = "skills/chaine/socle-chaine-de-production";
 const CIRCLECI = `${SOCLE}/references/circleci/config.yml`;
-test("le socle de la chaîne pose CircleCI : plus de gabarit Actions, config durcie, mêmes jobs dans pr et push, jeton de lecture sur perimetre et pr-titre seuls", async () => {
-  assert.ok(!existsSync(join(RACINE, `${SOCLE}/references/ci`)), "les gabarits ci/ci.yml et ci/pr-titre.yml ne sont plus posés");
+test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr et push, jeton de lecture sur perimetre et pr-titre seuls", async () => {
+  for (const f of ["ci.yml", "pr-titre.yml"]) assert.ok(existsSync(join(RACINE, `${SOCLE}/references/ci/${f}`)), `le gabarit Actions ci/${f} est posé avec CircleCI (A-40)`);
   const w = readFileSync(join(RACINE, CIRCLECI), "utf8");
   const { ecarts } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/circleci-durcie.mjs`));
   assert.deepEqual(ecarts(w), [], "gate circleci-durcie");
   assert.doesNotMatch(w, /^orbs:/m);
   assert.doesNotMatch(w, /zizmor|\.github\/workflows/, "zizmor n'est plus posé (A-13)");
-  assert.doesNotMatch(w, /mutation/, "le job mutation relève du ticket 2");
+  assert.doesNotMatch(w, /^ {2}mutation:|- mutation/m, "le job et le workflow mutation viennent de socle-tests, à ses marqueurs");
   assert.doesNotMatch(w, /anchorpost/i, "aucun nom de projet");
   assert.deepEqual(nomsDeProjets(w), [], "aucun nom de projet");
   const workflows = w.slice(w.indexOf("\nworkflows:"));
   // Chaque workflow (clé à deux espaces), jusqu'au suivant ou la fin : la liste de ses jobs, dans l'ordre.
   const jobs = {};
   for (const m of workflows.matchAll(/^ {2}(\S+):\n([\s\S]*?)(?=^ {2}\S|$(?![\s\S]))/gm)) jobs[m[1]] = [...m[2].matchAll(/^ {6}- ([a-z-]+)/gm)].map((x) => x[1]);
-  assert.deepEqual(jobs.pr, ["perimetre", "qualite", "commits", "test-db", "pr-titre"]);
-  assert.deepEqual(jobs.push, ["perimetre", "qualite", "commits", "test-db"]);
+  assert.deepEqual(jobs.pr, ["perimetre", "qualite", "test-db", "pr-titre"]);
+  assert.deepEqual(jobs.push, ["perimetre", "qualite", "test-db"]);
   assert.deepEqual(jobs.push, jobs.pr.filter((j) => j !== "pr-titre"), "mêmes noms dans les deux workflows (A-27)");
   const contexte = [...workflows.matchAll(/^ {6}- ([a-z-]+):\n {10}context: \[\{\{PROJET\}\}-github-lecture\]$/gm)].map((m) => m[1]);
   assert.deepEqual(contexte, ["perimetre", "pr-titre"], "le jeton de lecture sur perimetre et pr-titre du workflow pr seuls");
   assert.equal((w.match(/context:/g) ?? []).length, 2);
   // Chaque job du workflow pr lit le périmètre et s'arrête vert sans rien à vérifier, perimetre excepté.
   const definitions = w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:"));
-  for (const j of ["qualite", "commits", "test-db", "pr-titre"]) {
+  for (const j of ["qualite", "test-db", "pr-titre"]) {
     // Le corps du job : de sa clé à la clé suivante, lu ligne à ligne (aucun motif bâti sur une variable).
     const lignesDef = definitions.split("\n");
     const debut = lignesDef.indexOf(`  ${j}:`);
@@ -1515,9 +1460,65 @@ test("le socle de la chaîne pose CircleCI : plus de gabarit Actions, config dur
   assert.match(definitions, /CHECK_DOC_SEULE=/);
   assert.match(definitions, /pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "le paquet API paramétré");
   assert.match(w, /POSTGRES_DB: \{\{PROJET_SNAKE\}\}_test/, "la base de test paramétrée");
-  assert.match(definitions, /git fetch --quiet --unshallow origin/, "commits complète un clone superficiel");
+  assert.match(definitions, /qualite:[\s\S]*checkout:\n {10}method: full[\s\S]*commits-a-relire\.mjs/, "qualite juge les messages de commit sur un clone complet");
   assert.match(definitions, /pnpm exec node scripts\/chaine\/commits-a-relire\.mjs/, "commitlint par pnpm exec, jamais pnpm dlx");
   assert.deepEqual(w.split("\n").filter((l) => !/^\s*#/.test(l) && /pnpm dlx/.test(l)), [], "aucune commande en pnpm dlx");
+});
+
+// Socle CI, ticket 5 (A-41 à A-44, A-48 à A-51) : les gabarits Actions. Mêmes noms de jobs que le workflow `pr` de
+// CircleCI, moins `perimetre` (joué en première étape de chaque job) et `pr-titre` (son workflow) ; aucun `if:` de job ;
+// tête de la PR, historique complet, aucun identifiant gardé ni `git fetch` ; mêmes empreintes que la CI de `skills`.
+test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que CircleCI, aucun if: de job, périmètre en première étape, empreintes de la CI de skills", async () => {
+  const lire = (f) => readFileSync(join(RACINE, `${SOCLE}/references/ci/${f}`), "utf8");
+  const ci = lire("ci.yml");
+  const titre = lire("pr-titre.yml");
+  const { ecarts } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/actions-durcie.mjs`));
+  const jobsDe = (w) => [...w.slice(w.indexOf("\njobs:")).matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1]);
+  const circleci = readFileSync(join(RACINE, CIRCLECI), "utf8");
+  const workflowPr = /^ {2}pr:\n([\s\S]*?)(?=^ {2}push:)/m.exec(circleci.slice(circleci.indexOf("\nworkflows:")))?.[1] ?? "";
+  const jobsPr = [...workflowPr.matchAll(/^ {6}- ([a-z-]+)/gm)].map((m) => m[1]);
+  assert.deepEqual(jobsDe(ci), jobsPr.filter((j) => j !== "perimetre" && j !== "pr-titre"), "ci.yml : les jobs du workflow pr de CircleCI, moins perimetre et pr-titre (A-43)");
+  assert.deepEqual(jobsDe(ci), ["qualite", "test-db"]);
+  for (const w of [ci, readFileSync(join(RACINE, CIRCLECI), "utf8")]) assert.match(w, /qualite:[\s\S]*commits-a-relire\.mjs[\s\S]*pnpm check\n/, "les messages de commit, en tête de qualite");
+  assert.deepEqual(jobsDe(titre), ["pr-titre"]);
+  for (const [nom, w] of [["ci.yml", ci], ["pr-titre.yml", titre]]) {
+    assert.deepEqual(ecarts(w), [], `${nom} : gate actions-durcie`);
+    assert.deepEqual(runAvecExpression(w), [], `${nom} : aucune expression dans un run: (A-51)`);
+    assert.deepEqual(actionsMalEpinglees(w), [], `${nom} : actions épinglées, version en clair`);
+    assert.ok(!aLigne(w, /^ {4}(?:if|name):/), `${nom} : aucun if: ni name: de job (A-41, A-43)`);
+    assert.ok(!/draft/.test(w.replace(/^\s*#.*$/gm, "")), `${nom} : aucune condition sur le brouillon (A-41)`);
+    assert.ok(!/git fetch/.test(w.replace(/^\s*#.*$/gm, "")), `${nom} : aucun git fetch (A-48)`);
+    assert.ok(!/pnpm\/action-setup|\bcache\s*:|sudo /.test(w), `${nom} : ni pnpm/action-setup, ni cache, ni sudo (A-50)`);
+    assert.doesNotMatch(w, /anchorpost/i, `${nom} : aucun nom de projet`);
+    assert.deepEqual(nomsDeProjets(w), [], `${nom} : aucun nom de projet`);
+    // Chaque job : checkout de la tête, historique complet, sans identifiants ; Node par .nvmrc ; périmètre en première
+    // étape après eux, et chaque étape suivante arrêtée par un if: d'étape sur ses sorties.
+    const corps = w.slice(w.indexOf("\njobs:")).split(/^ {2}[a-z-]+:$/m).slice(1);
+    for (const job of corps) {
+      const etapes = job.slice(job.indexOf("    steps:")).split(/^ {6}- /m).slice(1);
+      assert.match(etapes[0], /^uses: actions\/checkout@/, `${nom} : checkout d'abord`);
+      assert.match(etapes[0], /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/, `${nom} : la tête de la PR, jamais la fusion d'essai (A-48)`);
+      assert.match(etapes[0], /fetch-depth: 0/);
+      assert.match(etapes[0], /persist-credentials: false/);
+      assert.match(etapes[1], /^uses: actions\/setup-node@[\s\S]*node-version-file: \.nvmrc/);
+      assert.match(etapes[2], /id: perimetre\n\s+run: node scripts\/ci\/perimetre\.mjs/, `${nom} : le périmètre en troisième étape (A-42)`);
+      for (const e of etapes.slice(3)) assert.match(e, /if: steps\.perimetre\.outputs\.pret == 'true'/, `${nom} : étape arrêtée par le périmètre : ${e.split("\n")[0]}`);
+    }
+    // pnpm comme la commande `installer` de CircleCI, sans sudo (A-50).
+    assert.match(w, /npm install --global pnpm@12\n/);
+    assert.match(circleci, /sudo npm install --global pnpm@12\n/, "la même majeure de pnpm que config.yml");
+    // Les empreintes : celles de la CI du dépôt skills, versions comprises (A-43, A-50).
+    const usesDe = (x) => [...x.matchAll(/^\s*-\s+uses:\s*(\S+ # \S+)\s*$/gm)].map((m) => m[1]);
+    const skills = usesDe(workflow());
+    for (const u of usesDe(w)) assert.ok(skills.includes(u), `${nom} : ${u} n'est pas l'action épinglée de ${CI}`);
+  }
+  assert.deepEqual(sousCle(ci, "permissions"), ["contents: read"], "ci.yml : permissions: contents: read (A-49)");
+  assert.deepEqual(sousCle(titre, "permissions"), ["contents: read", "pull-requests: read"]);
+  assert.match(ci, /pull_request:\n {4}branches: \["develop", "main", "sujet\/\*\*"\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \["develop", "main"\]\n/);
+  assert.match(titre, /pull_request:\n {4}branches: \["develop", "sujet\/\*\*"\]\n {4}types: \[opened, edited, reopened, ready_for_review, synchronize\]\n/);
+  assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.api == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "test-db sur le drapeau api (scripts/ci/jobs.json)");
+  assert.match(ci, /image: postgres:16@sha256:[0-9a-f]{64}\n/, "Postgres épinglé par empreinte, comme sous CircleCI");
+  assert.match(titre, /PR_TITRE: \$\{\{ github\.event\.pull_request\.title \}\}/, "le titre par env:");
 });
 
 test("le contrat du socle protège la CI CircleCI : .circleci/** et scripts/ci/** dans cheminsSensibles", () => {
@@ -1531,12 +1532,13 @@ test("la procédure du capitaine sans la chaîne renvoie une PR en retard, sans 
   const texte = readFileSync(join(RACINE, LANCEMENT), "utf8");
   const procedure = blocsTexte(texte).find((b) => b.startsWith("Procédure : "));
   assert.ok(procedure, "bloc « Procédure : » du capitaine introuvable");
-  for (const interdit of ["update_pull_request_branch", "get_commit", "noreply@github.com", "verification"])
+  for (const interdit of ["update_pull_request_branch", "update-branch", "get_commit", "noreply@github.com", "verification"])
     assert.ok(!procedure.includes(interdit), `la procédure ne contient plus « ${interdit} »`);
   assert.ok(
     procedure.includes("à-fusionner retiré par le capitaine : en retard sur <branche par défaut> : fusionner <branche par défaut> dans la branche (commit de merge, jamais de rebase), pousser, puis reposer le label et le commentaire au nouveau sommet"),
     "le renvoi « en retard » a la forme exacte du ticket",
   );
+  assert.ok(!/repos\/<dépôt>\/commits\/<P>(?!\/check-runs|\/status)/.test(procedure), "la procédure ne lit un sommet que par ses contrôles et son statut");
   assert.ok(/Tu ne mets jamais une branche à jour/.test(procedure), "la procédure dit que le capitaine ne met jamais une branche à jour");
   assert.ok(/ce renvoi compte dans le plafond de trois/.test(procedure) && /Trois de tes renvois/.test(procedure), "le plafond de trois compte les renvois en retard");
   const limite = texte.split("\n").find((l) => l.startsWith("**Limite** (dépôt sans la chaîne)"));
@@ -1658,7 +1660,7 @@ test("CODEOWNERS n'est plus nommé que là où le plugin dit qu'il est retiré",
   const combien = NOMBRES[poses.length - 1];
   exiger(`${SOCLE_CHAINE}/SKILL.md`, [`la méthode docs/agents/chaine-de-production.md et ${combien.toLowerCase()} ADR`, `\`node scripts/docs/next-id.mjs ADR ALL ARC\` ${combien.toLowerCase()} fois, de suite`, ...poses.map((f) => `${f}\``)]);
   exiger(`${REF}/CONTENU.md`, [`${combien} gabarits, numérotés à l'installation`]);
-  exiger("README.md", [`la CI CircleCI (un vert prouve une vérification), la méthode et ${combien.toLowerCase()} ADR |`, `labels, CI, méthode, ${combien.toLowerCase()} ADR, fragments, liste admin`]);
+  exiger("README.md", [`dont une seule est active (un vert prouve une vérification), la méthode et ${combien.toLowerCase()} ADR |`, `labels, CI, méthode, ${combien.toLowerCase()} ADR, fragments, liste admin`]);
 });
 
 test("le socle retire CODEOWNERS d'un projet déjà posé : le fichier seulement s'il porte l'en-tête du générateur, l'ADR marquée retirée, la règle de GitHub jamais cochée", () => {

@@ -16,20 +16,28 @@ const ghReel = (args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['i
 const lignes = (texte) => texte.split('\n').filter(Boolean).map((l) => l.split('\t'));
 
 /**
+ * Les lignes TSV de toutes les pages d'une route, lues page par page (`page=1, 2, …`, `per_page=100`) jusqu'à une
+ * page de moins de cent lignes, jamais par `gh api --paginate`, qui suit des liens que le proxy des sessions cloud
+ * refuse (comme `avancement.mjs`). `filtre` rend une ligne par élément (`@tsv` échappe tabulations et fins de ligne) :
+ * le nombre de lignes d'une page est sa longueur. Au plus 50 pages : au-delà, une erreur, jamais une liste tronquée.
+ */
+function pages(gh, route, filtre) {
+  const toutes = [];
+  for (let page = 1; page <= 50; page++) {
+    const lues = lignes(gh(['api', `${route}${route.includes('?') ? '&' : '?'}per_page=100&page=${page}`, '--jq', filtre]));
+    toutes.push(...lues);
+    if (lues.length < 100) return toutes;
+  }
+  throw new Error(`plus de 50 pages : ${route}`);
+}
+
+/**
  * `{ verifiees: true, prs: [{ numero, tete, brouillon, titre, fichiers: [{ chemin, ancien, statut }] }] }`,
  * ou `{ verifiees: false }`. `fichiers: false` saute la lecture des fichiers (`fichiers` vaut alors `[]`).
  */
 export function lirePrOuvertes({ gh = ghReel, fichiers = true } = {}) {
   try {
-    const prs = lignes(
-      gh([
-        'api',
-        '--paginate',
-        'repos/{owner}/{repo}/pulls?state=open&per_page=100',
-        '--jq',
-        '.[] | [.number, .head.ref, .draft, .title] | @tsv',
-      ]),
-    ).map(([numero, tete, brouillon, ...titre]) => ({
+    const prs = pages(gh, 'repos/{owner}/{repo}/pulls?state=open', '.[] | [.number, .head.ref, .draft, .title] | @tsv').map(([numero, tete, brouillon, ...titre]) => ({
       numero: Number(numero),
       tete,
       brouillon: brouillon === 'true',
@@ -38,14 +46,10 @@ export function lirePrOuvertes({ gh = ghReel, fichiers = true } = {}) {
     }));
     if (fichiers) {
       for (const pr of prs) {
-        pr.fichiers = lignes(
-          gh([
-            'api',
-            '--paginate',
-            `repos/{owner}/{repo}/pulls/${pr.numero}/files?per_page=100`,
-            '--jq',
-            '.[] | [.status, .filename, (.previous_filename // "")] | @tsv',
-          ]),
+        pr.fichiers = pages(
+          gh,
+          `repos/{owner}/{repo}/pulls/${pr.numero}/files`,
+          '.[] | [.status, .filename, (.previous_filename // "")] | @tsv',
         ).map(([statut, chemin, ancien = '']) => ({ chemin, ancien, statut }));
       }
     }
@@ -63,14 +67,10 @@ export function lirePrOuvertes({ gh = ghReel, fichiers = true } = {}) {
  */
 export function prDeBranche(branche, { gh = ghReel, tete } = {}) {
   try {
-    const prs = lignes(
-      gh([
-        'api',
-        '--paginate',
-        `repos/{owner}/{repo}/pulls?state=all&per_page=100&head={owner}:${encodeURIComponent(branche)}`,
-        '--jq',
-        '.[] | [.state, .head.sha] | @tsv',
-      ]),
+    const prs = pages(
+      gh,
+      `repos/{owner}/{repo}/pulls?state=all&head={owner}:${encodeURIComponent(branche)}`,
+      '.[] | [.state, .head.sha] | @tsv',
     );
     if (!prs.length) return 'aucune';
     if (prs.some(([etat]) => etat === 'open')) return 'ouverte';

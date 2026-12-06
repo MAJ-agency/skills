@@ -46,8 +46,10 @@
 //               dépôt, comme GitHub). `POST issues/<n>/comments` rend { id, created_at, author_association… } ;
 //               `PATCH issues/comments/<id>` réécrit le corps et date `updated_at` (`PR.editions`, rang → date) ;
 //               `DELETE issues/comments/<id>` le retire des lectures (`PR.supprimes`, les rangs) ; les deux journalisés
-//   pageCommentaires  k : `GET issues/<n>/comments` rend ses commentaires par pages de k, comme GitHub : sans
-//               `--paginate`, la première page seule ; avec, chaque page l'une après l'autre (`--jq` joué page par page)
+// Pages, comme GitHub : `GET pulls`, `issues/<n>/comments`, `issues/<n>/events` et `commits/<sha>/check-runs` rendent
+// la page `page` (1 par défaut) de `per_page` éléments (30 par défaut, 100 au plus) ; une page au-delà de la dernière
+// est vide. Les check-runs sont paginés dans `check_runs`, `total_count` reste le nombre total. `--paginate` est
+// refusé (code 2) : les scripts lisent page par page, le proxy des sessions cloud refuse les liens que `gh` suit.
 //   concurrent  un commentaire (corps ou objet) d'un autre capitaine, inséré juste AVANT le prochain commentaire posé
 //               (un id plus petit), puis retiré : deux capitaines arrivés à la même seconde
 //   apresCommentaire  { state, labels… } assigné à la PR qui reçoit le prochain commentaire posé, puis retiré (jouée une
@@ -66,7 +68,8 @@
 // encore calculé) prime sur ce calcul.
 // Fusion (`PUT pulls/<n>/merge`), comme GitHub : refusée si la tête n'est plus `sha` (409) ; l'arbre du commit de
 // squash ou de merge est celui de `git merge-tree --write-tree <base> <sha>` (l'arbre du sommet quand la base en est
-// ancêtre) ; en conflit, 405 « Pull Request is not mergeable ». La réponse est `{ merged: true, sha }`.
+// ancêtre) ; en conflit, 405 « Pull Request is not mergeable ». La réponse est `{ merged: true, sha }`. Toute autre PR
+// ouverte vers la même base dont la tête y entre par cette fusion (un lot du capitaine) est marquée fusionnée, comme GitHub.
 // =============================================================================
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -108,7 +111,6 @@ for (let essais = 0; ; essais++) {
 process.on("exit", () => rmSync(VERROU, { recursive: true, force: true }));
 
 const etat = JSON.parse(readFileSync(FICHIER, "utf8"));
-const PAGES = Symbol("pages");
 
 const args = process.argv.slice(2);
 if (args.shift() !== "api")
@@ -117,7 +119,6 @@ if (args.shift() !== "api")
   );
 let methode = "GET";
 let jqExpr = null;
-let paginer = false;
 let entree = null;
 let chemin = null;
 const champs = {};
@@ -125,7 +126,8 @@ while (args.length) {
   const a = args.shift();
   if (a === "-X") methode = args.shift();
   else if (a === "--jq") jqExpr = args.shift();
-  else if (a === "--paginate") paginer = true;
+  else if (a === "--paginate")
+    echec("faux gh : --paginate refusé : lire page par page (`page`, `per_page`), comme le proxy des sessions cloud l'exige", 2);
   else if (a === "--input") {
     const source = args.shift();
     entree = readFileSync(source === "-" ? 0 : source, "utf8");
@@ -278,6 +280,12 @@ function repondre() {
     .replace(/^repos\/\{owner\}\/\{repo\}\//, "")
     .split("?");
   const q = new URLSearchParams(requete);
+  // La page `page` de `per_page` éléments, comme GitHub (30 par défaut, 100 au plus).
+  const page = (liste) => {
+    const taille = Math.min(100, Math.max(1, Number.parseInt(q.get("per_page") ?? "30", 10) || 30));
+    const rang = Math.max(1, Number.parseInt(q.get("page") ?? "1", 10) || 1);
+    return liste.slice((rang - 1) * taille, rang * taille);
+  };
   let m;
   if (methode !== "GET") {
     appendFileSync(
@@ -288,12 +296,13 @@ function repondre() {
   if (methode === "GET" && route === "pulls") {
     const etatVoulu = q.get("state") ?? "open";
     const tete = q.get("head")?.replace(/^\{owner\}:/, "");
-    return etat.pulls
-      .filter((p) => etatVoulu === "all" || (p.state ?? "open") === etatVoulu)
-      .filter((p) => !q.get("base") || p.base === q.get("base"))
-      .filter((p) => !tete || p.head === tete)
-      .sort((a, b) => b.number - a.number)
-      .map(versRest);
+    return page(
+      etat.pulls
+        .filter((p) => etatVoulu === "all" || (p.state ?? "open") === etatVoulu)
+        .filter((p) => !q.get("base") || p.base === q.get("base"))
+        .filter((p) => !tete || p.head === tete)
+        .sort((a, b) => b.number - a.number),
+    ).map(versRest);
   }
   if (methode === "POST" && route === "pulls") {
     if (etat.refusPost) return echec(etat.refusPost);
@@ -335,7 +344,7 @@ function repondre() {
   }
   // Les événements d'étiquette de la PR, comme GitHub les rend (le Relecteur les lit pour une étiquette déjà posée).
   if ((m = route.match(/^issues\/(\d+)\/events$/)) && methode === "GET")
-    return (pr(m[1]).evenements ?? []).map((e) => ({ event: e.event, label: { name: e.label }, created_at: e.created_at }));
+    return page(pr(m[1]).evenements ?? []).map((e) => ({ event: e.event, label: { name: e.label }, created_at: e.created_at }));
   if ((m = route.match(/^issues\/(\d+)\/comments$/)) && methode === "POST") {
     const refus = etat.commentairesRefuses;
     if (refus === true || (typeof refus === "string" && new RegExp(refus).test(champs.body ?? "")))
@@ -359,12 +368,7 @@ function repondre() {
   // Lecture des commentaires, comme GitHub les rend : un corps seul est du compte du capitaine. Les supprimés n'y sont plus.
   if ((m = route.match(/^issues\/(\d+)\/comments$/)) && methode === "GET") {
     const p = pr(m[1]);
-    const tous = (p.commentaires ?? []).map((_, i) => i).filter((i) => !(p.supprimes ?? []).includes(i)).map((i) => commentaireRest(p, i));
-    const k = etat.pageCommentaires;
-    if (!(Number.isSafeInteger(k) && k >= 1)) return tous;
-    const pages = [];
-    for (let i = 0; i < tous.length; i += k) pages.push(tous.slice(i, i + k));
-    return paginer ? { [PAGES]: pages.length ? pages : [[]] } : (pages[0] ?? []);
+    return page((p.commentaires ?? []).map((_, i) => i).filter((i) => !(p.supprimes ?? []).includes(i))).map((i) => commentaireRest(p, i));
   }
   if ((m = route.match(/^issues\/comments\/(\d+)$/)) && (methode === "PATCH" || methode === "DELETE")) {
     const { p, i } = commentaireParId(Number(m[1]));
@@ -391,7 +395,7 @@ function repondre() {
         ? { id: i + 1, name, status: "completed", conclusion: e.toLowerCase() }
         : { id: i + 1, name, status: e.toLowerCase(), conclusion: null },
     );
-    return { total_count: runs.length, check_runs: runs };
+    return { total_count: runs.length, check_runs: page(runs) };
   }
   if (route.match(/^commits\/[0-9a-f]+\/status$/)) return { statuses: [] };
   // Checks exigés : par ruleset (le cas nominal), ou par l'ancienne protection de branche quand
@@ -515,22 +519,28 @@ function fusionner(
     "-m",
     `${titre}\n\n${corps}`,
   );
+  // Comme GitHub : toute autre PR ouverte vers la même base, dont la tête n'était pas dans la base et y entre par cette
+  // fusion (un commit de merge qui la porte, celui d'un lot du capitaine), est marquée fusionnée.
+  const ancetreDe = (a, b) => spawnSync("git", ["--git-dir", ORIGINE, "merge-base", "--is-ancestor", a, b]).status === 0;
+  const portees = etat.pulls.filter((autre) => {
+    if (autre === p || (autre.state ?? "open") !== "open" || autre.base !== p.base) return false;
+    const tete = versRest(autre).head.sha;
+    return !/^0+$/.test(tete) && !ancetreDe(tete, base) && ancetreDe(tete, commit);
+  });
   git("update-ref", `refs/heads/${p.base}`, commit, base);
   Object.assign(p, { state: "closed", merged_at: "2026-10-20T00:00:00Z", merge_commit_sha: commit });
+  for (const autre of portees) Object.assign(autre, { state: "closed", merged_at: "2026-10-20T00:00:00Z", merge_commit_sha: commit });
   return { merged: true, sha: commit };
 }
 
 panne();
 const reponse = repondre();
 sauver();
-// Plusieurs pages (`pageCommentaires`, `--paginate`) : chacune écrite à son tour, comme `gh`, `--jq` joué sur chacune.
-for (const page of reponse?.[PAGES] ?? [reponse]) {
-  const json = JSON.stringify(page);
-  if (jqExpr === null) process.stdout.write(`${json}\n`);
-  else {
-    const r = spawnSync("jq", ["-r", jqExpr], { input: json, encoding: "utf8" });
-    process.stdout.write(r.stdout);
-    process.stderr.write(r.stderr);
-    if ((r.status ?? 1) !== 0) process.exit(r.status ?? 1);
-  }
+const json = JSON.stringify(reponse);
+if (jqExpr === null) process.stdout.write(`${json}\n`);
+else {
+  const r = spawnSync("jq", ["-r", jqExpr], { input: json, encoding: "utf8" });
+  process.stdout.write(r.stdout);
+  process.stderr.write(r.stderr);
+  if ((r.status ?? 1) !== 0) process.exit(r.status ?? 1);
 }

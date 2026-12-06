@@ -104,13 +104,23 @@
 # dispensée de la revue, joue les deux derniers), puis sortie, sans verrou, sans commentaire, sans label, sans push.
 # Sorties : 0 éligible, 4 refus que l'auteur corrige (motif en dernière ligne), 7 sautée, 5 illisible, 3 panne ; 6, 64 et
 # 69 comme au passage. La boucle la joue une fois par sommet sur une PR « CI en cours », et avant de relancer une CI rouge.
-# Usage : bash scripts/chaine/passer.sh [--eligibilite] <numéro>
+# Pré-contrôle de la session auteur : `passer.sh --pre-controle <numéro>`, joué par `pre-controle.sh` (jamais seul), avant
+# que la session pose `à-fusionner` (régime 7) ou `à-relire` (régime 8). L'étape 1 entière, dans les deux régimes, sans
+# `CAPITAINE_ID`, sans exiger un arbre propre ni lire les labels (la session ne les a pas encore posés ; `pre-controle.sh`
+# lit `fusion-bloquée` selon le régime), et, en régime 8, sans le verdict, que la relecture n'a pas encore rendu
+# (`REVUE_SANS_VERDICT`, `revue_du_capitaine`). Puis sortie, sans verrou, sans commentaire, sans label, sans push. Mêmes
+# sorties que `--eligibilite`, et ses motifs sont ceux du passage, mot pour mot.
+# Usage : bash scripts/chaine/passer.sh [--eligibilite | --pre-controle] <numéro>
 # =============================================================================
 set -euo pipefail
 ELIGIBILITE=0
+PRE_CONTROLE=0
 OPTION_ELIGIBILITE=()
-[ "${1:-}" != --eligibilite ] || { ELIGIBILITE=1; OPTION_ELIGIBILITE=(--eligibilite); shift; }
-N=${1:?usage : passer.sh [--eligibilite] <numéro de PR>}
+case "${1:-}" in
+  --eligibilite) ELIGIBILITE=1; OPTION_ELIGIBILITE=(--eligibilite); shift ;;
+  --pre-controle) ELIGIBILITE=1; PRE_CONTROLE=1; OPTION_ELIGIBILITE=(--pre-controle); shift ;;
+esac
+N=${1:?usage : passer.sh [--eligibilite | --pre-controle] <numéro de PR>}
 # Le script change de branche : il tourne depuis une copie, pour ne pas disparaître en route.
 if [ -z "${PASSER_OUTILS:-}" ]; then
   copie=$(mktemp "${TMPDIR:-/tmp}/passer.XXXXXX")
@@ -128,14 +138,14 @@ GENERES=$(index_generes_regex) # scripts/docs/index-generes.json
 
 log() { printf '[#%s] %s\n' "$N" "$*"; }
 sortir() { log "$2"; exit "$1"; }
-capitaine_id_valide "${CAPITAINE_ID-}" ||
+[ "$PRE_CONTROLE" = 1 ] || capitaine_id_valide "${CAPITAINE_ID-}" ||
   sortir 64 "CAPITAINE_ID absent ou mal formé (l'id de la session du capitaine, lettres, chiffres, - et _ : skill fusionner, « Mise en place ») : aucun passage"
 pr=$(pr_json "$N") || sortir 5 "GitHub illisible à la lecture de la PR (cause ci-dessus) : pause, puis reprise"
 champ() { jq -r "$1" <<<"$pr"; }
 
 # Éligibilité avant la CI : le régime d'abord, lu sur origin/develop rapatrié (une PR vers develop, ou une pile qui y sera
 # reciblée), avant tout autre contrôle. Régime 7 ou `illisible` : rien à juger avant la CI, le passage jugera.
-if [ "$ELIGIBILITE" = 1 ]; then
+if [ "$ELIGIBILITE" = 1 ] && [ "$PRE_CONTROLE" = 0 ]; then
   git_masque fetch -q origin '+refs/heads/develop:refs/remotes/origin/develop' ||
     sortir 5 "origin illisible au rapatriement de develop (éligibilité avant la CI) : reprise au tour suivant"
   regime_eligibilite=$(regime_de_la_pr develop "$(champ '.created_at // ""')" 2>/dev/null) || regime_eligibilite=illisible
@@ -143,12 +153,15 @@ if [ "$ELIGIBILITE" = 1 ]; then
 fi
 
 # ── 1. Éligibilité ───────────────────────────────────────────────────────────
-[ -z "$(git status --porcelain)" ] || sortir 6 "worktree du capitaine pas propre : committer ou nettoyer d'abord"
+# Le pré-contrôle n'écrit rien dans l'arbre de la session : il ne l'exige pas propre, et les labels sont les siens à poser.
+[ "$PRE_CONTROLE" = 1 ] || [ -z "$(git status --porcelain)" ] || sortir 6 "worktree du capitaine pas propre : committer ou nettoyer d'abord"
 [ "$(champ .state)" = open ] || sortir 7 "PR non ouverte"
 [ "$(champ .draft)" = false ] || sortir 7 "PR en brouillon"
 labels=",$(champ '[.labels[].name] | join(",")'),"
-case "$labels" in *,à-fusionner,*) ;; *) sortir 7 "sans le label à-fusionner" ;; esac
-case "$labels" in *,fusion-bloquée,*) sortir 7 "label fusion-bloquée" ;; esac
+if [ "$PRE_CONTROLE" = 0 ]; then
+  case "$labels" in *,à-fusionner,*) ;; *) sortir 7 "sans le label à-fusionner" ;; esac
+  case "$labels" in *,fusion-bloquée,*) sortir 7 "label fusion-bloquée" ;; esac
+fi
 # Une PR de fourche (sa tête vit dans un autre dépôt, ou dans un dépôt supprimé) : sautée sans renvoi, dans les deux
 # régimes, comme le Relecteur la dit illisible (A-192, point 2). Avant tout fetch : `origin/<tête>` serait la branche
 # d'origin du même nom, jugée, mise à jour et poussée à sa place ; et aucun verdict ne viendrait à une fourche.
@@ -213,6 +226,8 @@ fi
 # relecture lit ; toute PR est concernée, documentation comprise. Une lecture illisible (A-113) : sautée sans renvoi.
 # Une livraison de sujet en est dispensée, dans les deux régimes (A-92) : chaque sous-PR l'a passée (sujet.sh fusionner).
 regime=7
+# Le pré-contrôle : en régime 8, tout sauf le verdict (`revue_du_capitaine`, `--sans-verdict`).
+[ "$PRE_CONTROLE" = 0 ] || export REVUE_SANS_VERDICT=1
 if [ "$livraison_sujet" = 0 ]; then
   revue=$(git -c core.quotePath=false diff --no-renames --name-only "$depart" "$origine" | revue_du_capitaine "$pr" "$origine" develop) && statut=0 || statut=$?
   regime=$(sed -n '1s/^régime \([78]\).*$/\1/p' <<<"$revue")
@@ -256,6 +271,7 @@ motif=$(node "$PASSER_OUTILS/migrations-ordre.mjs" origin/develop "$origine") ||
 
 # Éligibilité avant la CI : tout ce qui précède le verrou est joué ; rien n'est écrit (ni verrou, ni commentaire, ni label,
 # ni push).
+[ "$PRE_CONTROLE" = 0 ] || sortir 0 "pré-contrôle : régime $regime, éligible au sommet $origine$([ "$regime" != 8 ] || echo ', verdict non lu')"
 [ "$ELIGIBILITE" = 0 ] || sortir 0 "éligibilité avant la CI : régime 8, éligible au sommet $origine"
 
 # ── Verrou du passage ───────────────────────────────────────────────────────

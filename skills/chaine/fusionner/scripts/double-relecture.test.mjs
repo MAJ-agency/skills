@@ -128,12 +128,12 @@ const lecteur = (refs, existants = []) => {
  * `tete` (la base, quand la PR ne change ni règle ni index), `depart` (la base, quand la PR est à jour). Les fichiers
  * du diff existent dans tous les arbres, sauf `existants: []`.
  */
-function calculer({ fichiers, develop = {}, sujet, tete, depart, tickets = [], versDevelop = false, refs = {}, existants = fichiers.filter((f) => !f.startsWith('"')) }) {
+function calculer({ fichiers, develop = {}, sujet, tete, depart, tickets = [], versDevelop = false, refs = {}, existants = fichiers.filter((f) => !f.startsWith('"')), documentationSimple = false }) {
   const base = sujet && !versDevelop ? 'sujet/facture' : 'develop'; // un nom de branche : le calcul lit `origin/<branche>`
   const arbres = { [DEVELOP]: develop, ...(sujet ? { [SUJET]: sujet } : {}), ...refs };
   arbres[TETE] = tete ?? arbres[`origin/${base}`];
   arbres[DEPART] = depart ?? arbres[`origin/${base}`];
-  return doubleRelecture({ fichiers, base, tete: TETE, tickets, lecteur: lecteur(arbres, existants) });
+  return doubleRelecture({ fichiers, base, tete: TETE, tickets, lecteur: lecteur(arbres, existants), documentationSimple });
 }
 /** Une PR vers develop : `tete` vaut `base` quand elle ne change ni règle ni index, `depart` vaut `base` quand elle est à jour. */
 const juger = (fichiers, base, tete = base, ticketDeLaPr = null, depart = base) =>
@@ -367,6 +367,16 @@ test("un ticket qui cite une règle haute en `Prouve:` exige deux relectures com
   const mal = avec('Prouve: FAC-16\n');
   assert.equal(mal.reponse, ILLISIBLE);
   assert.match(mal.illisibles[0], /ligne `Prouve:`, « FAC-16 » n'est pas un identifiant de règle$/);
+  // CRLF partout, et dernière ligne sans fin de ligne : lues.
+  const cause = [`RULE_ALL_FAC-16 · Prouve: · ${TICKET} · origin/develop`];
+  const crlf = juger([CODE], { ...regles, [TICKET]: ticket('Prouve: RULE_ALL_FAC-16\n').replace(/\n/g, '\r\n') }, undefined, 'SPEC_ALL_FAC-1.03');
+  assert.equal(crlf.reponse, EXIGEE, 'ticket en CRLF');
+  assert.deepEqual(causes(crlf), cause);
+  const sansFin = juger([CODE], { ...regles, [TICKET]: "# Total d'une facture\n\nStatus: ready-for-agent\nType: task\nBlocked by: —\nProuve: RULE_ALL_FAC-16" }, undefined, 'SPEC_ALL_FAC-1.03');
+  assert.equal(sansFin.reponse, EXIGEE, 'dernière ligne sans fin de ligne');
+  assert.deepEqual(causes(sansFin), cause);
+  // Variantes voisines : non lues.
+  for (const ligne of ['Prouves: RULE_ALL_FAC-16\n', 'Prouvé: RULE_ALL_FAC-16\n']) assert.equal(avec(ligne).reponse, NON_EXIGEE, `${ligne} : le gate ne la lit pas non plus`);
   // Dans le corps du ticket, ou sur la spec seule : non lue.
   assert.equal(juger([CODE], { ...regles, [TICKET]: ticket('', 'Prouve: RULE_ALL_FAC-16\n') }, undefined, 'SPEC_ALL_FAC-1.03').reponse, NON_EXIGEE, 'dans le corps');
   assert.equal(juger([CODE], { ...regles, [TICKET]: ticket(), [SPEC]: spec('Prouve: RULE_ALL_FAC-16\n') }, undefined, 'SPEC_ALL_FAC-1.03').reponse, NON_EXIGEE, 'sur la spec seule');
@@ -413,7 +423,7 @@ test("une PR qui change le niveau d'une règle vers ou depuis « haute » exige 
   const vers = juger([MANIFESTE, INDEX], moyenne, haute);
   assert.equal(vers.reponse, EXIGEE);
   assert.deepEqual(causes(vers), [`RULE_ALL_FAC-16 · niveau · ${INDEX} · tete`], 'la règle restée haute des deux côtés ne compte pas');
-  assert.deepEqual(causes(juger([MANIFESTE, INDEX], haute, moyenne)), [`RULE_ALL_FAC-16 · niveau · ${INDEX} · tete`], 'depuis « haute »');
+  assert.deepEqual(causes(juger([MANIFESTE, INDEX], haute, moyenne)), [`RULE_ALL_FAC-16 · descente · ${INDEX} · tete`], 'depuis « haute » : une descente');
   assert.equal(juger([MANIFESTE], moyenne, { ...moyenne, [MANIFESTE]: haute[MANIFESTE] }).reponse, NON_EXIGEE, "limite : tant que la PR n'a pas régénéré son index, rien ne dit le niveau nouveau");
   // Une règle qui cesse d'être en vigueur, ou qui change de niveau sous « haute », et les projets sans index.
   const rejetee = { ...haute, [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', statut: 'rejected' }), entree('RULE_ALL_FAC-17', { niveau: 'high' })]) };
@@ -439,6 +449,42 @@ test("le ticket de la PR est celui de `ticketDeLaPr` ; quand le titre et la bran
     assert.equal(r.causes[0].chemin, double);
   }
   assert.equal(calculer({ fichiers: ['README.md'], develop: { [TICKET]: ticket(), [TICKET_04]: ticket() }, tickets: ticketsDeLaPr(TITRE, BRANCHE) }).reponse, NON_EXIGEE);
+});
+
+test("une PR qui regroupe plusieurs tickets les cite tous dans son titre : chacun est lu, et l'un suffit", () => {
+  const TITRE = 'feat(api): total et remise (SPEC_ALL_FAC-1.04, SPEC_ALL_FAC-1.05)';
+  assert.deepEqual(ticketsDeLaPr(TITRE, BRANCHE), ['SPEC_ALL_FAC-1.04', 'SPEC_ALL_FAC-1.05', 'SPEC_ALL_FAC-1.03']);
+  assert.deepEqual(ticketsDeLaPr(TITRE, 'feat/spec-all-fac-1-04-total'), ['SPEC_ALL_FAC-1.04', 'SPEC_ALL_FAC-1.05'], 'la branche nomme le premier : aucun doublon');
+  assert.deepEqual(ticketsDeLaPr('feat(api): total (SPEC_ALL_FAC-1.04) et (SPEC_ALL_FAC-1.04)', ''), ['SPEC_ALL_FAC-1.04']);
+  const T04 = TICKET.replace('.03.', '.04.');
+  const T05 = TICKET.replace('.03.', '.05.');
+  const r = calculer({ fichiers: ['README.md'], develop: { [TICKET]: ticket(), [T04]: ticket(), [T05]: ticket('Relecture: double\n') }, tickets: ticketsDeLaPr(TITRE, BRANCHE) });
+  assert.deepEqual([r.reponse, r.causes[0].chemin], [EXIGEE, T05], 'le second ticket du titre est lu');
+});
+
+test("`descente` : une PR qui fait descendre une règle haute (niveau inférieur, hors vigueur, supprimée) ; `niveau` : une montée", () => {
+  const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC }) };
+  const moyenne = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: MOYENNE }) };
+  assert.ok(causes(juger([R16, INDEX], haute, moyenne)).includes(`RULE_ALL_FAC-16 · descente · ${INDEX} · tete`));
+  assert.ok(causes(juger([R16, INDEX], moyenne, haute)).includes(`RULE_ALL_FAC-16 · niveau · ${INDEX} · tete`));
+  assert.ok(!causes(juger([R16, INDEX], moyenne, haute)).some((c) => c.includes('descente')));
+});
+
+test("`documentationSimple` (PR de pure documentation, relecture simple) : une règle haute touchée, un ticket double ou qui cite une règle haute ne demandent plus qu'un verdict ; la descente d'une règle haute et un en-tête illisible, si", () => {
+  const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC }) };
+  const touchee = { ...haute, [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC }) + '\nUn énoncé retouché.\n' };
+  const simple = (champs) => calculer({ ...champs, documentationSimple: true });
+  // Sans le réglage : exigée (le fichier de la règle haute, le ticket).
+  assert.equal(calculer({ fichiers: [R16], develop: haute, tete: touchee }).reponse, EXIGEE);
+  const r = simple({ fichiers: [R16], develop: { ...haute, [TICKET]: ticket('Relecture: double\nRègles: RULE_ALL_FAC-16\n') }, tete: { ...touchee, [TICKET]: ticket('Relecture: double\nRègles: RULE_ALL_FAC-16\n') }, tickets: ['SPEC_ALL_FAC-1.03'] });
+  assert.deepEqual([r.reponse, r.causes], [NON_EXIGEE, []]);
+  // La descente : deux verdicts, toujours.
+  const moyenne = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: MOYENNE }) };
+  const descend = simple({ fichiers: [R16, INDEX], develop: haute, tete: moyenne });
+  assert.deepEqual([descend.reponse, causes(descend)], [EXIGEE, [`RULE_ALL_FAC-16 · descente · ${INDEX} · tete`]]);
+  // Un en-tête qui ne se lit pas : la descente ne se prouve pas absente.
+  const casse = { ...haute, [R16]: 'Pas d\'en-tête\n' };
+  assert.equal(simple({ fichiers: [R16], develop: haute, tete: casse }).reponse, EXIGEE);
 });
 
 test("les lignes `Règles:` et `Relecture:` se lisent aux formes que le gate `tickets` lit, et à la puce étoile : en gras, en puce, sans égard à la casse (A-117, A-122)", () => {
@@ -1160,6 +1206,8 @@ test('les lignes de `git diff --name-only`, citées ou non ; les arguments', () 
   for (const mal of ['HEAD', 'develop', 'origin/develop', TETE.slice(1), `${TETE}0`, TETE.toUpperCase(), `${TETE}^`, `${TETE}\nnon exigée`, '', undefined])
     assert.throws(() => sommet(mal), (e) => e instanceof Illisible && e.message === 'sommet refusé : attendu un sha de 40 caractères', `${mal}`);
   assert.deepEqual(lireArguments(['--titre', '', '--branche', '', '--tete', 'abc', '--base', 'b']), { titre: '', branche: '', tete: 'abc', base: 'b' }, 'un titre ou une branche vides sont admis');
+  assert.deepEqual(lireArguments(['--base', 'b', '--documentation-simple', '--tete', 'abc']), { documentationSimple: true, base: 'b', tete: 'abc' }, 'le drapeau, sans valeur, où qu\'il soit');
+  assert.equal(lireArguments(['--base', 'b', '--tete', 'abc', '--documentation-simple', '--documentation-simple']), null, 'deux fois');
   for (const mal of [[], ['--base', 'x'], ['--tete', 'x'], ['--base', 'x', '--tete'], ['--base', 'x', '--tete', 'y', '--ticket', 'z'], ['--base', 'x', '--base', 'y', '--tete', 'z'], ['--base', '', '--tete', 'y']])
     assert.equal(lireArguments(mal), null, mal.join(' '));
 });
@@ -1227,7 +1275,7 @@ function lancer(script, args, { cwd, entree: input = '', options = [], env = {} 
   return { code: r.status, sortie: r.stdout, erreur: r.stderr, verdict: r.stdout.replace(/\n$/, '').split('\n').pop() };
 }
 const CAUSE_M = `RULE_ALL_FAC-16\tcode\t${CODE}\torigin/develop\n`;
-const USAGE = '# illisible : usage : git -c core.quotePath=false diff --no-renames --name-only <départ> <sommet> | node double-relecture.mjs --base <branche> --tete <sha> [--titre <titre>] [--branche <branche de tête>]\n';
+const USAGE = '# illisible : usage : git -c core.quotePath=false diff --no-renames --name-only <départ> <sommet> | node double-relecture.mjs --base <branche> --tete <sha> [--titre <titre>] [--branche <branche de tête>] [--documentation-simple]\n';
 
 test("en ligne de commande, depuis la copie des outils de la boucle : les réfs sont lues, jamais l'arbre de travail ; sorties 0, 20, 21, 69 ; le verdict est la dernière ligne", () => {
   const { depot, tete } = depotJouet();
