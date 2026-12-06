@@ -2,6 +2,23 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.15.0 — 2026-12-06
+
+Mineure : à partir du deuxième tour, les axes d'une session de relecture ne relisent que le delta depuis le sommet du tour précédent (spec `relecture-bornee`, ticket 3).
+
+### Ce qui change
+
+- **Les axes relisent le delta à partir du deuxième tour** : le geste neuf `gestes.sh delta '<brouillons>' '<sommet précédent>'` écrit le diff des seuls fichiers de la PR changés depuis le sommet du tour précédent (`delta/diff.patch`, découpé en lots `lots/delta-<j>/` au-delà de 2 000 lignes). Un delta vide, une reprise au même sommet par exemple, ne lance aucun axe. Le diff entier reste calculé : `axes`, `depuis`, le tri et « Hors du diff relu » le lisent toujours.
+- **La session vérifie elle-même les bloquants du verdict précédent** (étape 7 de `relecture`, « Les bloquants du tour précédent ») : levé, écarté par un arbitrage, ou non levé et repris au tableau. Aucun axe ne les reçoit.
+- **Une PR relue par deux sessions (règle haute) se relit toujours en entier**, à chaque tour, et le verdict écrit `Diff relu : entier — règle haute`.
+- **Les replis vers le diff entier** : cinq vus par le geste (PR de mise à jour, sommet précédent introuvable ou hors de l'histoire du sommet, base commune illisible, base fusionnée sur un fichier de la PR) et six vus par la session (étape 4 bis). Chaque cause s'écrit au verdict, `Diff relu : entier, repli : <cause>`.
+- **Deux lignes neuves au corps du verdict** : `Diff relu : …` et `Bloquants du tour précédent : …`. L'en-tête ne change pas.
+- `C1`, `C3` et `C4` ne changent pas : ils portent sur toute la PR.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : le geste est dans le plugin et ne joue que `git`. Les sessions de relecture le prennent à la mise à jour du plugin.
+
 ## 9.14.0 — 2026-12-05
 
 Mineure : au premier plafond d'une PR, le Relecteur pose lui-même le régime restreint (spec `relecture-bornee`, ticket 2).
