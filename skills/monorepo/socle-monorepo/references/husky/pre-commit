@@ -12,6 +12,10 @@ if [ -f .husky/pre-commit.local ]; then
   sh .husky/pre-commit.local || exit 1
 fi
 
+# Index générés notés par le pilote de fusion `index-genere` (socle de la chaîne, scripts/docs/index-fusion.mjs) :
+# régénérés et indexés avant lint-staged. Sans le script (projet sans la chaîne), rien.
+[ ! -f scripts/docs/index-fusion.mjs ] || node scripts/docs/index-fusion.mjs regenerer
+
 npx --no -- lint-staged || exit 1
 # Sous un `git worktree`, git exporte GIT_DIR et GIT_INDEX_FILE : les tests qui font un `git init`
 # jouet écriraient dans le dépôt réel. lint-staged, au-dessus, lit l'index du commit : il les garde.
