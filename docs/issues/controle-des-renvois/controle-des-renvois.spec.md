@@ -231,7 +231,7 @@ Les fichiers de tickets sont à créer au découpage, sous `issues/` de ce dossi
 
 | Ticket | Objet                                                                                                     | Modèle | Bloqué par |
 | ------ | --------------------------------------------------------------------------------------------------------- | ------ | ---------- |
-| 1      | Le script `renvois.mjs`, son banc, sa pose par `tickets`, la ligne `(à créer)` du gabarit, la session auteur le joue | opus   | —          |
+| [1](issues/1-script-renvois.issue.md) | Le script `renvois.mjs`, son banc, sa pose par `tickets`, la ligne `(à créer)` du gabarit, la session auteur le joue | opus   | —          |
 | 2      | La session de relecture joue le script de la base quand elle lance l'axe Tickets, et lui donne sa sortie (`{{RENVOIS}}`) | opus   | 1 ; ticket 2 de `second-avis` |
 
 ## Décisions de l'architecte
