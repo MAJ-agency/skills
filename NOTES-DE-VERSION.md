@@ -21,6 +21,25 @@ Mineure : la session auteur joue un pré-contrôle, en lecture seule, avant de p
 - Reposer, par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:` (régime 8) : `scripts/chaine/pre-controle.sh` (neuf, exécutable) et son banc `pre-controle.test.mjs`, `passer.sh`, `sujet.sh`, `github.sh`, `file.sh`, `renvoyer.sh` et `revue-exigee.mjs` (étape 0 des skills `fusionner` et `sujet`), puis jouer `node --test scripts/chaine/pre-controle.test.mjs scripts/chaine/fusionner.test.mjs scripts/chaine/sujet-fusionner.test.mjs`. Avant la repose, une session joue le script du plugin : `bash ~/.claude/plugins/marketplaces/maj/skills/chaine/fusionner/scripts/pre-controle.sh <n>` (il trouve `passer.sh`, `sujet.sh` et `github.sh` du plugin).
 - Reposer `docs/agents/chaine-de-production.md` § 5 (étape 5 et le paragraphe « Renvoyée par le capitaine ») : les filles y lisent le pré-contrôle.
 
+## 9.17.0 — 2026-12-06
+
+Mineure : le capitaine peut faire passer plusieurs PR vers develop sur une seule CI, en lots (skill `fusionner`, « Lots »). Désactivé par défaut.
+
+### Ce qui change
+
+- **Clé facultative `lots` de `.claude/chaine.json`**, lue sur `origin/develop` seulement : `{ "taille": N }`, N de 2 à 8. Absente ou mal formée : rien ne change.
+- **Un lot** : quand la PR suivante vers develop est « prête », `boucle.sh` la donne à `lot.sh` (nouveau) avec les « prête » qui la suivent. Le capitaine fusionne jusqu'à N PR groupables dans une branche `lot/<date>-<n>` (merge, jamais squash), ouvre la PR du lot, attend une seule CI sur son sommet, relit le verdict de chaque PR, rejoue la règle d'ascendance, puis fait entrer le lot par **un commit de merge** dont l'arbre est vérifié égal à l'arbre testé (sortie 12 sinon). Chaque PR prise est marquée fusionnée par GitHub, ou fermée par le capitaine avec le numéro du lot.
+- **Ce qui n'entre pas dans un lot** : une PR hors régime 8, une livraison de sujet, une pile, une PR qui touche un chemin sensible, `.claude/`, les migrations, un fichier d'outillage, ou un fichier qu'une autre PR du lot touche. La première candidate non groupable passe seule, comme avant : l'ordre de la file ne change pas. Un conflit avec le lot laisse la PR au lot suivant.
+- **Lot rouge** : la PR du lot est fermée, aucune PR n'est renvoyée, ses PR repassent par dichotomie (lots de moitié, puis seules, où une CI rouge les renvoie comme avant).
+- **Lot impossible à juger** (CI non déclenchée sur `lot/…`, CI qui ne finit pas en 60 min, push ou PR du lot refusés) : la boucle suspend les lots jusqu'à sa fin (`LOTS SUSPENDUS`) et passe les PR seules.
+- Le faux GitHub des bancs marque fusionnée une PR dont la tête entre dans sa base par la fusion d'une autre, comme GitHub.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/lot.sh`, `boucle.sh` et le banc `lots.test.mjs`, avec `depot-jouet.mjs` et `faux-gh.mjs` du skill `sujet` (étape 0 du skill `fusionner`), par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:`, puis jouer `node --test scripts/chaine/lots.test.mjs`.
+- Vérifier que la CI construit une branche `lot/…` et que les checks exigés de develop y tournent : sous CircleCI, le déclencheur « All pushes » du socle suffit (le job `perimetre` lit la PR du lot, ouverte juste après le push) ; sous GitHub Actions, le `pull_request` vers develop du socle. Vérifier qu'aucun ruleset n'interdit au compte du capitaine de créer `lot/*`, et que la méthode « merge » reste permise sur develop (elle l'est pour les livraisons de sujet).
+- Puis, par une PR vers `develop`, ajouter `"lots": { "taille": 4 }` à `.claude/chaine.json`. La boucle la lit au tour suivant.
+
 ## 9.16.0 — 2026-12-06
 
 Mineure : en régime 8, la garde des commandes refuse un `git push` vers la branche d'une PR qui porte `à-relire` (spec `relecture-bornee`, ticket 4).
