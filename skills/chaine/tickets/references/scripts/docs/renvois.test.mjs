@@ -434,11 +434,17 @@ test('seules les lignes ajoutées depuis la base commune sont lues ; ni Status:,
   d.git('add', '-A');
   d.git('commit', '-q', '-m', 'branche');
   d.git('checkout', '-q', 'develop');
-  ecrire(d, { 'docs/z/SPEC_ALL_ZZZ-1-z.spec.md': '- RULE_ALL_ABS-8\n' });
+  // develop modifie, après le départ, une ligne du ticket que la branche garde telle quelle : contre develop pris tel
+  // quel, cette ligne serait lue ; contre la base commune, elle ne l'est pas.
+  ecrire(d, {
+    [TICKET]: avant.replace('- RULE_ALL_ABS-1 sur une ligne', '- RULE_ALL_ABS-9 changée sur develop, sur une ligne'),
+    'docs/z/SPEC_ALL_ZZZ-1-z.spec.md': '- RULE_ALL_ABS-8\n',
+  });
   d.git('add', '-A');
   d.git('commit', '-q', '-m', 'develop avance');
   d.git('push', '-q', 'origin', 'develop');
   d.git('checkout', '-q', 'travail');
+  assert.match(d.git('diff', '-U0', 'origin/develop', 'HEAD', '--', TICKET), /^\+- RULE_ALL_ABS-1 sur une ligne/m, 'contre develop tel quel, la ligne gardée paraît ajoutée');
   const r = lancer(d);
   assert.deepEqual(r.faux, [`${TICKET}:${ligneDe(apres, 'RULE_ALL_ABS-7')} — RULE_ALL_ABS-7 — identifiant introuvable : docs/metier/regles/all/RULE_ALL_ABS-7.md`]);
   assert.equal(r.compte, compte(1, 1, 1, 0));
@@ -597,7 +603,7 @@ test('un texte en fin de ligne CRLF, dont la dernière ligne n\'a pas de saut de
   assert.equal(r.compte, compte(1, 5, 2, 0));
 });
 
-test('un fichier absent cité avec une seule ligne rend son renvoi avec la ligne : chemin l. N, chemin:N écrit chemin l. N, un nom chemin l. N : nom ; avec plusieurs, le chemin seul', () => {
+test('un fichier absent cité avec une seule ligne rend son renvoi avec la ligne : chemin l. N, chemin:N écrit chemin l. N ; cité avec un nom, ou avec plusieurs lignes, il rend le chemin seul', () => {
   const texte = ticket('- `src/x.mjs` l. 3\n- `src/y.mjs:4-5`\n- `src/z.mjs` : `run` l. 2\n- `src/w.mjs` l. 1 et l. 2');
   const r = jouer({}, { [TICKET]: texte });
   assert.deepEqual(r.faux, [
@@ -607,7 +613,7 @@ test('un fichier absent cité avec une seule ligne rend son renvoi avec la ligne
     `${TICKET}:${ligneDe(texte, 'src/w.mjs')} — src/w.mjs — fichier absent du sommet`,
   ]);
   const seulNom = ticket('- `src/z.mjs` puis `run` l. 2');
-  assert.deepEqual(jouer({}, { [TICKET]: seulNom }).faux.length, 1);
+  assert.deepEqual(jouer({}, { [TICKET]: seulNom }).faux, [`${TICKET}:${ligneDe(seulNom, 'src/z.mjs')} — src/z.mjs — fichier absent du sommet`]);
 });
 
 test('les tickets de la spec qui annoncent sont départagés comme en A-9 : la copie archivée d\'un ticket qui a un fichier hors archive n\'annonce rien ; un ticket seul archivé annonce', () => {
@@ -621,4 +627,11 @@ test('les tickets de la spec qui annoncent sont départagés comme en A-9 : la c
     { [TICKET]: texte },
   );
   assert.deepEqual(r.faux, [`${TICKET}:${ligneDe(texte, 'src/vieux.mjs')} — src/vieux.mjs — fichier absent du sommet`]);
+});
+
+test('un chemin qui, joint au dossier de son texte, sort de la racine par un `..` ne se résout pas à la racine : non vérifié, jamais faux ni trouvé', () => {
+  const texte = ticket('- `../../../../../../x.mjs` l. 9\n- `../../../../../../absent.mjs`\n- `../SPEC_ALL_SOC-1-socle.spec.md`');
+  const r = jouer({ 'x.mjs': TROIS, [SPEC]: '# Spec\n' }, { [TICKET]: texte });
+  assert.equal(r.status, 0, r.stdout);
+  assert.equal(r.compte, compte(1, 3, 0, 2));
 });

@@ -176,3 +176,4 @@ Les renvois de ligne de la spec sont revérifiés sur `main` 9.17.0 : aucun de c
   - `scripts/verify/tickets-regles.mjs` absent sort aussi en 2, avec sa cause, comme la grammaire ;
   - un nom commence par une lettre, `_` ou `$` : un nombre seul entre accents graves (`` `2` l. 3 ``) n'est pas un nom de code ;
   - les cibles de lien qui portent un schéma (`http:`, `mailto:`) ne sont pas lues, l'ancre seule (`#titre`) non plus.
+- 2026-12-06 — Contre-relecture de l'architecte au sommet `c67ccf8` : un bloquant (le test de la base commune passait sans elle) et six points à corriger, tous corrigés. Un chemin qui, joint au dossier de son texte, sort de la racine par un `..` est désormais « non vérifié ». Faux négatif connu, noté ici : dans un segment entre accents graves qui porte `<`, `{`, `*` ou `…`, les identifiants ne sont pas lus (`` `SPEC_ALL_SOC-1.{01,02}` `` n'est pas vérifié).

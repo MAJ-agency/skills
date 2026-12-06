@@ -28,7 +28,8 @@
  * Un chemin absent n'est pas faux quand une annonce s'y rapporte : un segment de chemin suivi de
  * ` (à créer`, ` (nouveau`, ` (neuf`, ` (retiré` ou ` (hors du dépôt`, dans le texte entier, sa spec,
  * les tickets de sa spec, ou un ticket que sa ligne `Blocked by:` nomme. Une ligne qui porte un sha
- * (7 à 40 caractères hexadécimaux, au moins une lettre de a à f) n'est pas vérifiée.
+ * (7 à 40 caractères hexadécimaux, au moins une lettre de a à f) n'est pas vérifiée ; un chemin qui, joint
+ * au dossier de son texte, sort de la racine par un `..` non plus : l'un et l'autre comptent en non vérifiés.
  *
  * Sortie : une ligne par renvoi faux, `<texte>:<ligne> — <renvoi> — <cause>`, puis
  * `renvois : <t> textes, <r> renvois lus, <f> faux, <v> non vérifiés`.
@@ -194,20 +195,27 @@ export function cheminDuSegment(texte) {
   return { chemin, lignes };
 }
 
-/** Un chemin normalisé : segments `.` et vides retirés, chaque `..` retiré avec le segment qui le précède. */
+/**
+ * Un chemin normalisé : segments `.` et vides retirés, chaque `..` retiré avec le segment qui le précède.
+ * Un `..` sans segment avant lui sort de la racine : `null`.
+ */
 export function normaliser(chemin) {
   const pile = [];
   for (const s of chemin.split('/')) {
     if (s === '' || s === '.') continue;
-    if (s === '..') pile.pop();
-    else pile.push(s);
+    if (s === '..') {
+      if (!pile.length) return null;
+      pile.pop();
+    } else pile.push(s);
   }
   return pile.join('/');
 }
 const dossierDe = (chemin) => chemin.slice(0, chemin.lastIndexOf('/') + 1);
 const finitPar = (a, b) => a === b || (b !== '' && a.endsWith(`/${b}`));
 /** Les deux formes d'un chemin cité dans un texte : depuis la racine, et depuis le dossier du texte. */
-const formes = (chemin, texte) => [normaliser(chemin), normaliser(dossierDe(texte) + chemin)];
+const formes = (chemin, texte) => [normaliser(chemin), normaliser(dossierDe(texte) + chemin)].filter((f) => f !== null);
+/** La fin d'un chemin, cherchée sur une limite de dossier : sans ses `./` et `../` de tête. */
+const finDe = (chemin) => normaliser(chemin.replace(/^(?:\.\.?\/)+/, '')) ?? '';
 /** Une annonce se rapporte-t-elle à un chemin cité ? Formes égales, ou à défaut l'une finit par l'autre. */
 export function seRapporte(annonce, cite) {
   const a = formes(annonce.chemin, annonce.texte);
@@ -216,12 +224,16 @@ export function seRapporte(annonce, cite) {
   return a.some((x) => c.some((y) => finitPar(x, y) || finitPar(y, x)));
 }
 
-/** Les fichiers d'un arbre que vise un chemin cité dans un texte : racine, dossier du texte, puis fin. */
+/**
+ * Les fichiers d'un arbre que vise un chemin cité dans un texte : racine, dossier du texte, puis fin.
+ * `null` quand, joint au dossier du texte, il sort de la racine par un `..` : le renvoi n'est pas vérifié.
+ */
 function resoudre(chemin, texte, arbre) {
+  if (normaliser(dossierDe(texte) + chemin) === null) return null;
   const dossier = chemin.endsWith('/');
   const existe = (p) => (dossier ? arbre.dossiers.has(p) : arbre.fichiers.has(p));
   for (const p of formes(chemin, texte)) if (p && existe(p)) return [p];
-  const fin = normaliser(chemin);
+  const fin = finDe(chemin);
   if (!fin) return [];
   const pool = dossier ? arbre.dossiers : arbre.fichiers;
   return [...pool].filter((p) => finitPar(p, fin)).sort();
@@ -263,7 +275,7 @@ function git(...args) {
 }
 
 function lireArbre(sommet) {
-  const fichiers = new Set(git('ls-tree', '-r', '--name-only', '-z', sommet).split('\0').filter(Boolean));
+  const fichiers = new Set(git('ls-tree', '-r', '--full-tree', '--name-only', '-z', sommet).split('\0').filter(Boolean));
   const dossiers = new Set();
   for (const f of fichiers) {
     const s = f.split('/');
@@ -286,7 +298,7 @@ function lireArbre(sommet) {
 /** Les lignes (numéros, à partir de 1) qu'un diff `-U0` ajoute ou modifie dans un fichier. */
 function lignesAjoutees(base, sommet, chemin) {
   const ajoutees = new Set();
-  for (const m of git('diff', '-U0', '--no-renames', '--no-color', base, sommet, '--', chemin).matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+  for (const m of git('--literal-pathspecs', 'diff', '--no-ext-diff', '--no-textconv', '-U0', '--no-renames', '--no-color', base, sommet, '--', chemin).matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
     const debut = Number(m[1]);
     const n = m[2] === undefined ? 1 : Number(m[2]);
     for (let i = 0; i < n; i++) ajoutees.add(debut + i);
@@ -508,6 +520,10 @@ function verifierTexte(p, base, sommet, arbre, annonces) {
       const dire = (renvoi, cause) => faux.push({ texte: p, ligne: i + 1, col: r.col, sortie: `${p}:${i + 1} — ${renvoi} — ${cause}` });
       if (r.sorte === 'chemin' || r.sorte === 'nom') {
         const cibles = resoudre(r.chemin, p, arbre);
+        if (cibles === null) {
+          nonVerifies += compte(r);
+          continue;
+        }
         if (cibles.length === 0) {
           if (annonce(r.chemin) || absentsSignales.has(r.chemin)) continue;
           absentsSignales.add(r.chemin);
@@ -575,7 +591,7 @@ function principal() {
     const sommet = git('rev-parse', '--verify', '--quiet', `${args.sommet}^{commit}`).trim();
     const base = git('merge-base', args.base, sommet).trim();
     const arbre = lireArbre(sommet);
-    const textes = git('diff', '--name-only', '--no-renames', '--diff-filter=AM', '-z', base, sommet)
+    const textes = git('diff', '--no-ext-diff', '--no-textconv', '--name-only', '--no-renames', '--diff-filter=AM', '-z', base, sommet)
       .split('\0')
       .filter((p) => p && estTexte(p))
       .sort();

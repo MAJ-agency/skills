@@ -125,12 +125,11 @@ Un commentaire `Suite — <objet> — <ticket ou PR>` où l'auteur d'une PR de d
 _Avoid_: report, reliquat
 
 **Renvoi d'un texte**:
-Ce qu'un ticket, une spec ou une carte cite et qui doit exister dans l'arbre du sommet : un fichier, une ligne d'un fichier, un nom cité avec ses lignes (`` `nom` l. N-M ``), un identifiant de la grammaire ou un ticket `.NN`. La session auteur vérifie les siens avant le dernier push ; un renvoi faux est une « Référence morte » (`K4`). En code : `renvoisDeLaLigne`, `chercherIdentifiant` (`renvois.mjs`, skill `tickets`).
+Ce qu'un ticket, une spec ou une carte cite et qui doit exister dans l'arbre du sommet : un fichier, une ligne d'un fichier, un nom cité avec ses lignes (`` `nom` l. N-M ``), un identifiant de la grammaire ou un ticket `.NN`. La session auteur vérifie les siens avant le dernier push ; l'axe Tickets de la relecture les juge sous `K4`. En code : `renvoisDeLaLigne`, `chercherIdentifiant` (`renvois.mjs`, skill `tickets`).
 _Avoid_: lien, référence (seuls) ; le renvoi d'une PR par le capitaine (`fusion-bloquée`) est autre chose
 
 **Annonce d'un fichier**:
 Un chemin cité suivi de ` (à créer`, ` (nouveau`, ` (neuf`, ` (retiré` ou ` (hors du dépôt` : le texte dit que le fichier n'est pas encore, ou plus, dans l'arbre, et son absence n'est pas un renvoi faux. Elle vaut dans le texte, sa spec, les tickets de sa spec et ceux de sa ligne `Blocked by:`. En code : `annoncesDe`, `seRapporte` (`renvois.mjs`).
-_Avoid_: marque (réservé aux commentaires de relecture et de passe de forme)
 
 ### Travail
 
