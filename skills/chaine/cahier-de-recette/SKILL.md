@@ -23,7 +23,7 @@ node <dossier du skill>/scripts/cahier.mjs resultats docs/recette/campagnes/<slu
 node <dossier du skill>/scripts/cahier.mjs branchement
 ```
 
-Sorties : 0 ; 1 cahier, résultats ou branchement refusés (la liste des raisons sur la sortie d'erreur) ; 2 usage ou fichier illisible. Les avertissements (un compte ou un préalable que rien ne cite) ne refusent rien. `--sans-registre` se dit dans la PR : les règles citées n'ont pas été vérifiées.
+Sorties : 0 ; 1 cahier, résultats ou branchement refusés (la liste des raisons sur la sortie d'erreur) ; 2 usage ou fichier illisible. Les avertissements (un compte ou un préalable que rien ne cite) ne refusent rien. Le script ne lit et n'écrit que sous la racine du projet et sous le dossier temporaire (le scratchpad de la session) : un export ou une page s'y écrivent. `--sans-registre` se dit dans la PR : les règles citées n'ont pas été vérifiées.
 
 ## Ce qu'une campagne laisse dans le projet
 

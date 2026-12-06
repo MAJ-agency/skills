@@ -4,7 +4,7 @@
 // (`../references/exemple/cahier.json`) est anonymisé : aucun nom, adresse ni compte réel.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -15,6 +15,7 @@ import {
   jsonPourPage,
   lireExport,
   pagePour,
+  permis,
   rapport,
   regleAuRegistre,
   scriptDeLaCommande,
@@ -279,6 +280,17 @@ test("rapport : avancement, préalables non cochés, anomalies par gravité puis
 test("rapport : sans saisie, chaque section le dit", () => {
   const md = rapport(EXEMPLE, { resultats: new Map(), prealables: new Map() }, { le: "x" });
   for (const ligne of ["## Anomalies (0)\n\nAucune.", "## Bloqués (0)\n\nAucun.", "## Saisies hors cahier (0)\n\nAucune."]) assert.ok(md.includes(ligne), ligne);
+});
+
+test("permis : sous la racine du projet ou le dossier temporaire seulement, liens résolus", () => {
+  const ici = dossier({ "a.json": "{}" });
+  assert.equal(permis(join(ici, "a.json")), join(realpathSync(ici), "a.json"));
+  assert.equal(permis(join(ici, "neuf.html")), join(realpathSync(ici), "neuf.html"), "un fichier à écrire");
+  assert.equal(permis("/bin/sh", ["/bin"]), realpathSync("/bin/sh"));
+  // Lancé depuis un projet du dossier temporaire : /bin/sh n'est ni sous la racine ni sous le dossier temporaire.
+  const r = lancer(["valider", "/bin/sh"], ici);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /\/bin\/sh : hors de la racine du projet et du dossier temporaire, refusé/);
 });
 
 test("scriptDeLaCommande : le premier chemin après le lanceur", () => {

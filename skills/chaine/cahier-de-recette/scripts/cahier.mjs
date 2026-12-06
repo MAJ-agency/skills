@@ -27,7 +27,8 @@
  * Sorties : 0 · 1 cahier, résultats ou branchement refusés · 2 usage ou fichier illisible.
  */
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const FORMAT = 1;
@@ -88,6 +89,26 @@ export function developper(texte, raccourcis, ou, erreurs, profondeur = 0) {
   });
 }
 
+/** Le chemin réel, même pour un fichier encore à écrire (celui de son dossier, puis son nom). */
+function reel(chemin) {
+  const absolu = resolve(chemin);
+  if (existsSync(absolu)) return realpathSync(absolu);
+  return existsSync(dirname(absolu)) ? join(realpathSync(dirname(absolu)), basename(absolu)) : absolu;
+}
+
+/**
+ * Le chemin réel d'un fichier que le script lit ou écrit, s'il est sous la racine du projet (le dossier courant),
+ * sous l'une des `racines` données, ou sous le dossier temporaire (le scratchpad d'une session, un export) ; une
+ * erreur sinon. Le script ne lit ni n'écrit rien d'autre, même si on le lui demande.
+ */
+export function permis(chemin, racines = []) {
+  const vrai = reel(chemin);
+  const permises = [process.cwd(), ...racines, tmpdir(), "/tmp"].filter((r) => existsSync(r)).map((r) => realpathSync(r));
+  if (!permises.some((r) => vrai === r || vrai.startsWith(r.endsWith(sep) ? r : r + sep)))
+    throw new Error(`${chemin} : hors de la racine du projet et du dossier temporaire, refusé`);
+  return vrai;
+}
+
 /**
  * Le chemin d'un fichier fictif, ou la raison de le refuser : un fichier ordinaire sous le dossier du cahier, ni lien
  * symbolique ni chemin qui en sort. Un fichier fictif part dans une page publiée : un lien vers une clé, une
@@ -143,7 +164,7 @@ export function regleAuRegistre(registre, id) {
     for (const e of readdirSync(dossier, { withFileTypes: true })) {
       const chemin = join(dossier, e.name);
       if (e.isDirectory()) pile.push(chemin);
-      else if (e.isFile() && e.name.endsWith(".md") && (nom.test(e.name) || entete.test(readFileSync(chemin, "utf8")))) return true;
+      else if (e.isFile() && e.name.endsWith(".md") && (nom.test(e.name) || entete.test(readFileSync(permis(chemin, [registre]), "utf8")))) return true;
     }
   }
   return false;
@@ -344,7 +365,7 @@ export function pagePour(cahier, gabarit, dossier) {
   const liste = (cahier.fichiers?.liste ?? []).map((f) => {
     const { complet, refus } = fichierFictif(dossier, f.chemin);
     if (refus) throw new Error(`fichier ${f.nom} : ${refus}`);
-    return { nom: f.nom, donnees: readFileSync(complet).toString("base64") };
+    return { nom: f.nom, donnees: readFileSync(permis(complet, [dossier])).toString("base64") };
   });
   const donnees = { ...cahier, raccourcis: undefined, fichiers: cahier.fichiers ? { introduction: cahier.fichiers.introduction, liste } : undefined };
   return gabarit
@@ -360,7 +381,8 @@ const contenu = (doc) => (doc && typeof doc === "object" && doc.data && typeof d
  * (`<export>/resultats/<id>.json`, `<export>/prealables/<id>.json`, ce qu'écrit ArtifactData `list` avec
  * `out_dir`) ou un fichier JSON `{ resultats: { <id>: doc } | [doc avec id], prealables: … }`.
  */
-export function lireExport(chemin) {
+export function lireExport(demande) {
+  const chemin = permis(demande);
   const sortie = { resultats: new Map(), prealables: new Map() };
   if (statSync(chemin).isDirectory()) {
     for (const collection of ["resultats", "prealables"]) {
@@ -368,11 +390,11 @@ export function lireExport(chemin) {
       if (!existsSync(dossier)) continue;
       // Les documents seuls : un lien symbolique ou un dossier glissé dans l'export n'est pas lu.
       for (const f of readdirSync(dossier, { withFileTypes: true }).filter((x) => x.isFile() && x.name.endsWith(".json")).map((x) => x.name).sort())
-        sortie[collection].set(f.slice(0, -5), contenu(JSON.parse(readFileSync(join(dossier, f), "utf8"))));
+        sortie[collection].set(f.slice(0, -5), contenu(JSON.parse(readFileSync(permis(join(dossier, f), [chemin]), "utf8"))));
     }
     return sortie;
   }
-  const j = JSON.parse(readFileSync(chemin, "utf8"));
+  const j = JSON.parse(readFileSync(permis(chemin), "utf8"));
   for (const collection of ["resultats", "prealables"]) {
     const v = j[collection];
     if (Array.isArray(v)) for (const d of v) sortie[collection].set(String(d.id ?? d.doc_id), contenu(d));
@@ -473,7 +495,7 @@ export function verifierBranchement(racine) {
   if (!existsSync(chemin)) return { erreurs: [".claude/chaine.json absent : le socle de la chaîne n'est pas posé"], lignes, rejeu: false };
   let r;
   try {
-    r = JSON.parse(readFileSync(chemin, "utf8")).recette;
+    r = JSON.parse(readFileSync(permis(chemin, [racine]), "utf8")).recette;
   } catch (e) {
     return { erreurs: [`.claude/chaine.json illisible : ${e.message}`], lignes, rejeu: false };
   }
@@ -516,7 +538,7 @@ export function verifierBranchement(racine) {
 /** Le registre à lire : `--registre`, sinon `recette.registre` du contrat, sinon `docs/metier/regles`. */
 function registreDuProjet(racine) {
   try {
-    const r = JSON.parse(readFileSync(join(racine, ".claude/chaine.json"), "utf8")).recette;
+    const r = JSON.parse(readFileSync(permis(join(racine, ".claude/chaine.json"), [racine]), "utf8")).recette;
     if (r && estTexte(r.registre)) return join(racine, r.registre);
   } catch {
     /* pas de contrat : le défaut */
@@ -560,7 +582,7 @@ function principal(argv) {
   const racine = resolve(options.racine ?? process.cwd());
   const lire = (chemin) => {
     try {
-      return JSON.parse(readFileSync(chemin, "utf8"));
+      return JSON.parse(readFileSync(permis(chemin, [racine]), "utf8"));
     } catch (e) {
       return sortir(`cahier : ${chemin} illisible : ${e.message}`);
     }
@@ -583,7 +605,13 @@ function principal(argv) {
     const gabarit = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../references/page/gabarit.html"), "utf8");
     const html = pagePour(c, gabarit, dirname(resolve(positionnels[0])));
     if (Buffer.byteLength(html) > TAILLE_MAX) sortir(`cahier : page de ${Buffer.byteLength(html)} octets, au-delà de 16 Mo : alléger les fichiers fictifs`, 1);
-    writeFileSync(options.sortie, html);
+    let sortie;
+    try {
+      sortie = permis(options.sortie, [racine]);
+    } catch (e) {
+      sortir(`cahier : ${e.message}`);
+    }
+    writeFileSync(sortie, html);
     console.log(`page écrite : ${options.sortie} (${Buffer.byteLength(html)} octets)`);
   } else if (commande === "resultats" && positionnels.length === 2) {
     const c = validation(positionnels[0]);
