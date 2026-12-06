@@ -18,6 +18,20 @@ Mineure : les index générés ne sont plus jamais en conflit dans une fusion fa
 - Reposer l'étape 2.3 bis de `socle-chaine-de-production`, par une PR vers `develop` dont le ticket couvre `.husky/**` et `scripts/**` par sa ligne `Sensibles:` : `scripts/docs/index-fusion.mjs` et son banc, `node scripts/docs/index-fusion.mjs ecrire` (`.gitattributes`), `.husky/post-merge`, la ligne `regenerer` du gabarit `.husky/pre-commit` (avant lint-staged), `prepare` et `check:index-fusion` ; puis `pnpm install` (qui déclare le pilote) et `node --test scripts/docs/index-fusion.test.mjs`. Chaque clone déjà fait déclare le pilote à son prochain `pnpm install`.
 - Reposer la ligne de l'étape 4 de `docs/agents/chaine-de-production.md` § 5 et `scripts/chaine/sujet.sh` (en-tête seul).
 
+## 9.22.1 — 2026-12-06
+
+### Ce qui change
+
+- **Les livraisons vers develop passent avant la mise à jour des sujets** (skill `fusionner`, `boucle.sh`). Cas vécu sur un projet, une nuit : la boucle commençait chaque lancement par reporter develop dans tous les sujets sans sous-PR ouverte, une vingtaine, et chaque report rejouait le pre-push complet (7 à 15 minutes). Une livraison prête en tête de file à 03:29 n'a été prise qu'à 05:20, alors que chaque entrée dans develop remet les autres livraisons en retard.
+- **L'ordre d'un tour** : jobs rouges relancés, sous-PR dans leur sujet, sujets finis livrés, puis une livraison vers develop (`prio:haute`, puis numéro) ; les sujets au repos ne reçoivent develop qu'en dernier, dans un tour où aucune livraison vers develop n'est prête, et plus jamais en tête de lancement. La file est relue entre deux sujets en retard : une livraison devenue prête passe avant les sujets restants (`[sujets] #<n> prête vers develop : …`), repris quand la file vers develop est de nouveau vide. Une livraison prête attend au plus une mise à jour de sujet. Un sujet déjà à jour n'est plus appelé.
+- **L'arrêt et l'échéance** sont relus avant chaque mise à jour d'un sujet : passé l'échéance de la veille, plus aucun sujet n'est mis à jour (`ÉCHÉANCE`, sortie 0).
+- Le refus de `sujet.sh demarrer` sur une spec absente du sujet dit que le capitaine la reporte « dès que sa file vers develop est vide », et le skill `chantier` (§ 6, point 6) de même.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
+- Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
 ## 9.22.0 — 2026-12-06
 
 Mineure : une PR qui exige deux relectures reçoit une seule session de relecture par tour ; le Relecteur lance la seconde au même sommet, quand la première valide.
