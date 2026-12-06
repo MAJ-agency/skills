@@ -318,11 +318,9 @@ test('relecture-bornee 4 : une lecture des étiquettes en échec laisse passer l
     const r = lancer(depotARelire(options), 'git push');
     assert.equal(r.status, 0, JSON.stringify(options));
     assert.equal(r.stderr, `${AVERTISSEMENT_A_RELIRE_ILLISIBLE}\n`);
-    assert.deepEqual(JSON.parse(r.stdout).hookSpecificOutput, {
-      hookEventName: 'PreToolUse',
-      permissionDecision: 'allow',
-      additionalContext: AVERTISSEMENT_A_RELIRE_ILLISIBLE,
-    });
+    // Sans `permissionDecision` (A-8 corrigée) : l'avertissement n'accorde aucune permission.
+    assert.deepEqual(JSON.parse(r.stdout), { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: AVERTISSEMENT_A_RELIRE_ILLISIBLE } });
+    assert.doesNotMatch(r.stdout, /permissionDecision/);
   }
 });
 

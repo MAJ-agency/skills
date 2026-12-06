@@ -155,9 +155,10 @@ if (typeof commande !== 'string') {
 const d = decisionCommande(commande, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire });
 if (d?.decision === 'avertir') {
   // La commande passe (sortie 0) ; l'avertissement va sur la sortie d'erreur, et à l'agent par `additionalContext` (A-8).
+  // Sans `permissionDecision` : le push suit le circuit de permission habituel, comme un push lu sans souci.
   process.stderr.write(`${d.raison}\n`);
   process.stdout.write(
-    `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', additionalContext: d.raison } })}\n`,
+    `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: d.raison } })}\n`,
   );
   process.exit(0);
 }
