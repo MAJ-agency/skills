@@ -1139,6 +1139,16 @@ test("sous-PR en retard de code : mise à jour, CI attendue sur le nouveau somme
   assert.equal(misesAJour(rouge.d, 80).length, 0, "aucun PUT");
 });
 
+// Pilote de fusion `index-genere` (9.19.0) : GitHub ne l'applique pas, la mise à jour d'une sous-PR doit donc être
+// poussée dès que son index s'écarte du sujet, même sans conflit local. Déjà tenu : `retard` pousse toujours.
+test("retard sans conflit local, l'index de la sous-PR s'écarte de celui du sujet : la mise à jour est poussée, retestée, puis squash", () => {
+  const { d, ancien, sujet } = sousPrEnRetard({ [`${ADR}/ADR_ALL_ARC-3-c.md`]: "# 3\n", [`${ADR}/README.md`]: index("ADR_ALL_ARC-3-c.md") });
+  assert.notEqual(d.git("show", `${ancien}:${ADR}/README.md`), d.git("show", `${sujet}:${ADR}/README.md`), "l'index de la sous-PR s'écarte du sujet");
+  verifierMiseAJourPuisSquash(d, ancien, sujet, d.lancer(SUJET, "fusionner", "80"));
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.git("show", `origin/feat/sous:${ADR}/README.md`) + "\n", index("ADR_ALL_ARC-3-c.md"), "l'index du sommet poussé est celui du sujet");
+});
+
 test("retard de documentation seule : mis à jour et retesté", () => {
   const { d, ancien, sujet } = sousPrEnRetard({ "docs/guide.md": "guide\n" });
   verifierMiseAJourPuisSquash(d, ancien, sujet, d.lancer(SUJET, "fusionner", "80"));

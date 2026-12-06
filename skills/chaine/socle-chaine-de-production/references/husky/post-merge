@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# Après une fusion (git merge, git pull) : les index générés que le pilote de fusion `index-genere` a pris de l'autre
+# côté sont régénérés, et le commit de fusion refait avec eux (scripts/docs/index-fusion.mjs, `apres-fusion`). `$1` vaut 1
+# pour un squash : rien à refaire, le commit qui suit porte l'index. Sans le script, rien. Ne fait jamais échouer la fusion.
+[ ! -f scripts/docs/index-fusion.mjs ] || node scripts/docs/index-fusion.mjs apres-fusion "${1:-0}" || true
+exit 0

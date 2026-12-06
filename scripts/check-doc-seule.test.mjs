@@ -1,6 +1,6 @@
 // Le mode documentation seule de `scripts/check.mjs` (gabarit de `socle-monorepo`, CHECK_DOC_SEULE=1) : il ne suppose
 // rien de la chaîne. Joué dans un monorepo posé sans elle (le gabarit et sa liste seuls), puis dans le dépôt « chaîne
-// seule » (`poserLaChaineSeule`), où la pose a inséré check:tickets, check:settings, le gate de la CI choisie et check:perimetre
+// seule » (`poserLaChaineSeule`), où la pose a inséré check:tickets, check:settings, check:index-fusion, le gate de la CI choisie et check:perimetre
 // (hors de la liste de documentation seule : un diff de documentation ne touche aucun workflow). Les outils sont de faux
 // binaires qui notent leur appel : seul l'ordre des étapes est jugé.
 import assert from 'node:assert/strict';
@@ -87,5 +87,5 @@ for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm
     // `check:circleci` lit de la documentation (la liste blanche le nomme) ; `check:actions` et `check:perimetre` non.
     assert.deepEqual(doc.appels, ['pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', ...(ci === 'circleci' ? [gate] : [])]);
     const tout = jouer(projet);
-    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', gate, 'pnpm check:perimetre', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
+    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', 'pnpm check:index-fusion', gate, 'pnpm check:perimetre', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
   });

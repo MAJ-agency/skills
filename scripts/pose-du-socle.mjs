@@ -377,6 +377,16 @@ export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci'
   }
   // 2.3 à 2.11.
   poser(join(C, 'index-generes.json'), 'scripts/docs/index-generes.json');
+  // 2.3 bis : le pilote de fusion des index générés, son banc, `.gitattributes` (`ecrire`) et le hook post-merge.
+  poserDossier(join(C, 'scripts/docs'), 'scripts/docs');
+  poser(join(C, 'husky/post-merge'), '.husky/post-merge');
+  {
+    // `ecrire` sans dépôt git : les fonctions du script, jouées par un node enfant (cette pose est synchrone).
+    const f = join(projet, '.gitattributes');
+    const ecrit = execFileSync(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(new URL(`file://${join(projet, 'scripts/docs/index-fusion.mjs')}`).href)}); const fs = await import('node:fs'); const a = fs.existsSync(process.argv[1]) ? fs.readFileSync(process.argv[1], 'utf8') : ''; process.stdout.write(m.attributsEcrits(a, m.indexACommande(fs.readFileSync(process.argv[2], 'utf8'))));`, f, join(projet, 'scripts/docs/index-generes.json')], { encoding: 'utf8' });
+    writeFileSync(f, ecrit);
+    poses.push('.gitattributes');
+  }
   poserDossier(join(C, 'agent'), 'scripts/agent');
   {
     const settings = JSON.parse(readFileSync(join(projet, '.claude/settings.json'), 'utf8'));
@@ -415,6 +425,8 @@ export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci'
     pkg.scripts['check:tickets'] = 'node scripts/verify/tickets.mjs && node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs scripts/ci/*.test.mjs';
     pkg.scripts['check:migrations-ordre'] = 'node scripts/chaine/migrations-ordre.mjs origin/develop HEAD';
     pkg.scripts['check:settings'] = 'node scripts/verify/settings-json.mjs';
+    pkg.scripts['check:index-fusion'] = 'node scripts/docs/index-fusion.mjs --check';
+    pkg.scripts.prepare = '(husky || true) && node scripts/docs/index-fusion.mjs installer';
     if (ci === 'circleci') pkg.scripts['check:circleci'] = 'node scripts/verify/circleci-valider.mjs';
     else pkg.scripts['check:actions'] = 'node scripts/verify/actions-durcie.mjs';
     pkg.scripts['check:perimetre'] = 'node scripts/ci/perimetre.mjs --verifier';
@@ -424,6 +436,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci'
     const etape = (nom, cmd, msg) => `  [\n    "${nom}",\n    "${cmd}",\n    "${msg}",\n  ],\n`;
     t = t.replace(/(  \[\n    "check:contexte",)/, `${etape('check:tickets', 'pnpm check:tickets', 'un ticket, une carte ou un banc de la chaîne est rouge : le message nomme le fichier.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:settings', 'pnpm check:settings', '.claude/settings.json ne tient pas le contrat des hooks : le message dit la ligne.')}$1`);
+    t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:index-fusion', 'pnpm check:index-fusion', '.gitattributes ne déclare pas le pilote de fusion de chaque index à commande : node scripts/docs/index-fusion.mjs ecrire.')}$1`);
     if (ci === 'circleci') t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:circleci', 'pnpm check:circleci', '.circleci/config.yml n’est pas durcie ou CircleCI la refuse : le message nomme la ligne.')}$1`);
     else t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:actions', 'pnpm check:actions', 'un workflow de .github/workflows/ n’est pas durci : le message nomme la ligne.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:perimetre', 'pnpm check:perimetre', 'un dossier de apps/ ou packages/ n’est classé nulle part dans scripts/ci/jobs.json : le message dit lequel.')}$1`);

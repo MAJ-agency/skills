@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.23.0 — 2026-12-06
+
+Mineure : les index générés ne sont plus jamais en conflit dans une fusion faite par une session ; un pilote de fusion git les prend de l'autre côté, puis les régénère.
+
+### Ce qui change
+
+- **`scripts/docs/index-fusion.mjs`** (skill `socle-chaine-de-production`, étape 2.3 bis) : le pilote de fusion `index-genere`, déclaré dans `.gitattributes` pour chaque index à commande de `scripts/docs/index-generes.json` (`ecrire`, et le gate `--check` qui refuse tout écart), et dans la configuration git de chaque clone par le script `prepare` (`installer`, qui ne fait jamais échouer `pnpm install`). Hors capitaine, il prend l'autre côté sans conflit et note le chemin ; le hook neuf **`.husky/post-merge`** régénère et refait le commit de fusion avec l'index juste ; le **`.husky/pre-commit`** du socle régénère au commit qui conclut une fusion arrêtée par un autre conflit. Chez le capitaine (`CAPITAINE_ID`, `PASSER_OUTILS`, `BOUCLE_COPIE`, branche `capitaine/<n>`), la fusion à trois voies ordinaire : `passer.sh` et `sujet.sh` gardent leur comportement. Un générateur en échec : la fusion ou le commit passe, la commande à relancer est dite, le gate de fraîcheur reste rouge.
+- **La consigne `git checkout --theirs -- <index>`** sort de l'en-tête de `sujet.sh` et du skill `sujet` (« Recevoir develop dans un sujet ») : un index n'est plus en conflit.
+- **`docs/agents/chaine-de-production.md` § 5, étape 4** : « régénérer les index après un merge du sujet » devient automatique.
+- **Le capitaine et le pilote** : GitHub n'applique pas les pilotes de fusion. Déjà tenu : `mettre_a_jour_sous_pr` (`sujet.sh`) pousse toujours la mise à jour sur `retard` et `conflit-index`, conflit local ou non ; un index périmé sur une sous-PR à jour rougit le gate de fraîcheur de sa CI. Un banc le prouve (`sujet-fusionner.test.mjs`, retard sans conflit local dont l'index s'écarte du sujet).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer l'étape 2.3 bis de `socle-chaine-de-production`, par une PR vers `develop` dont le ticket couvre `.husky/**` et `scripts/**` par sa ligne `Sensibles:` : `scripts/docs/index-fusion.mjs` et son banc, `node scripts/docs/index-fusion.mjs ecrire` (`.gitattributes`), `.husky/post-merge`, la ligne `regenerer` du gabarit `.husky/pre-commit` (avant lint-staged), `prepare` et `check:index-fusion` ; puis `pnpm install` (qui déclare le pilote) et `node --test scripts/docs/index-fusion.test.mjs`. Chaque clone déjà fait déclare le pilote à son prochain `pnpm install`.
+- Reposer la ligne de l'étape 4 de `docs/agents/chaine-de-production.md` § 5 et `scripts/chaine/sujet.sh` (en-tête seul).
+
 ## 9.22.1 — 2026-12-06
 
 ### Ce qui change
