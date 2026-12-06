@@ -62,6 +62,12 @@
 # Sorties de `sujet.sh regrouper` lues par la boucle : 0 REGROUPÉE · 5 GitHub illisible, repris au tour suivant · 6 worktree à nettoyer, repris au tour
 # suivant · 7 PR de fourche, jamais reciblée · le reste, « SUJET EN CONFLIT ? » ; aucun renvoi dans les cas 5 à 7.
 #
+# Lots (clé `lots` de .claude/chaine.json, désactivée par défaut ; skill fusionner, « Lots ») : quand la PR suivante
+# vers develop est « prête », elle et les « prête » qui la suivent vont à `lot.sh`, qui en fusionne plusieurs dans une
+# branche `lot/…`, attend UNE CI sur son sommet et la fait entrer par un commit de merge (arbre vérifié, sortie 12
+# sinon). 0 : lot fusionné ; 8 : lot rouge, dichotomie au tour suivant, aucun renvoi ; 7 : la PR de `classique #<m>`
+# passe seule (passer.sh) ; 5 : pause ; 3 : lots suspendus jusqu'à la fin de la boucle ; autre : arrêt.
+#
 # Ordre de la file (file.sh) : sous-PR de sujet (quelques secondes), livraisons de sujet (une PR
 # qui en vaut N, `prio:haute` comprise), `prio:haute`, puis numéro.
 # Fin de boucle : FILE VIDE, puis SUJETS (`sujet.sh etat`) et SÉRIES restantes (préfixe de
@@ -686,6 +692,8 @@ passer() {
 sautees=${BOUCLE_SAUTEES:- }
 # Sans CI déclenchée : mises de côté jusqu'à la prochaine fusion (develop aura bougé).
 attente_fusion=${BOUCLE_ATTENTE:- }
+# Lots suspendus par un lot impossible à juger (lot.sh, sortie 3) : les PR passent seules jusqu'à la fin de la boucle.
+lots_suspendus=''
 # Les passages interrompus (A-245) : au démarrage, verrou `flock` pris, un témoin de `<git-common-dir>/capitaine-passages`
 # est celui d'un passage mort (github.sh, `prendre_passage`). La PR est relue sur GitHub et ce que le passage a fait se
 # dit au journal. Du même `CAPITAINE_ID`, le commentaire est terminé (`finir_passage` retire le témoin si le PATCH
@@ -719,9 +727,9 @@ relire_passages_interrompus() {
   done < <(ls "$dossier" 2>/dev/null | grep -E '^[0-9]+$' | sort -n)
 }
 relire_passages_interrompus
-# Ordre d'un tour : jobs rouges relancés, sous-PR (quelques secondes chacune), puis UNE livraison vers develop ; les
-# sujets ne reçoivent develop que dans un tour où aucune livraison n'est prête (`rafraichir_sujets`, interrompu dès
-# qu'une le devient), jamais en tête de lancement.
+# Ordre d'un tour : jobs rouges relancés, sous-PR (quelques secondes chacune), puis UNE livraison vers develop (ou un
+# lot, lot.sh) ; les sujets ne reçoivent develop que dans un tour où aucune livraison n'est prête (`rafraichir_sujets`,
+# interrompu dès qu'une le devient), jamais en tête de lancement.
 while :; do
   verifier_arret
   verifier_echeance
@@ -745,6 +753,34 @@ while :; do
     # (retour 1) passe d'abord, au tour suivant ; les sujets restants sont repris quand la file sera de nouveau vide.
     rafraichir_sujets && break
     continue
+  fi
+  # Lots (skill fusionner, « Lots » ; lot.sh) : la clé `lots` sur origin/develop, et la PR suivante « prête » (CI verte
+  # sur son sommet) : elle et les « prête » qui la suivent sont proposées à lot.sh, qui en fait passer plusieurs sur une
+  # seule CI. Sortie 7 : aucun lot, la PR que nomme `classique #<m>` passe seule (passer.sh, ci-dessous). Un lot
+  # impossible à juger (sortie 3) suspend les lots jusqu'à la fin de cette boucle. Un lot.sh absent de develop : rien.
+  if [ -z "$lots_suspendus" ] && [ -f "$outils/lot.sh" ] && [ "$(bash "$outils/lot.sh" --taille 2>/dev/null || echo 0)" -ge 2 ] &&
+    [ "$(printf '%s\n' "$liste" | awk -F '\t' -v n="$n" '$1 == n { print $2 }')" = prête ]; then
+    candidates=$(printf '%s\n' "$liste" | awk -F '\t' -v s="$sautees$attente_fusion" -v n="$n" '$1 == n { v = 1 }
+      v && $2 == "prête" && index(s, " " $1 " ") == 0 { printf "%s ", $1 }')
+    verifier_arret
+    verifier_echeance
+    echo "[lot] DÉBUT $(date +%H:%M) : candidates $candidates"
+    # shellcheck disable=SC2086
+    bash "$outils/lot.sh" $candidates </dev/null 2>&1 | tee "$sortie"
+    rc=${PIPESTATUS[0]}
+    derniere=$(grep -a '^\[lot\] ' "$sortie" | tail -n 1 | tr -d '\r')
+    echo "[lot] sortie=$rc $(date +%H:%M)"
+    case "$rc" in
+      0) attente_fusion=' '; continue ;;
+      8) echo "[lot] LOT ROUGE : dichotomie au tour suivant (aucun renvoi)"; continue ;;
+      5) mettre_en_pause "[lot] PAUSE" "(sortie 5) : $derniere" "$sortie"; continue ;;
+      7) m=$(sed -n 's/^.*classique #\([0-9][0-9]*\)$/\1/p' <<<"$derniere")
+         [ -z "$m" ] || n=$m ;;
+      3) lots_suspendus=1
+         echo "[lot] LOTS SUSPENDUS jusqu'à la fin de cette boucle (sortie 3 : $derniere) : les PR passent seules" ;;
+      12) echo "ARRÊT sur le lot (sortie 12) : arbre du merge ≠ arbre testé"; exit 12 ;;
+      *) echo "ARRÊT sur le lot (sortie $rc)"; exit "$rc" ;;
+    esac
   fi
   echo "[#$n] DÉBUT $(date +%H:%M)"
   passer "$n"
