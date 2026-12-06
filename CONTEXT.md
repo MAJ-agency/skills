@@ -179,3 +179,21 @@ _Avoid_: train, merge queue, batch
 **Verrou du passage**:
 Le commentaire marqué `<!-- capitaine:passage <id> <epoch> -->` qu'un capitaine pose sur une PR au début de son passage et termine à sa sortie, TERM et INT compris, même pendant sa pose ou sa relecture : un autre capitaine saute la PR tant qu'il vit (90 minutes depuis sa date, le plus tard de l'epoch de la marque, réécrit à chaque rafraîchissement, et de sa création : au moins 90 minutes depuis sa pose ; un epoch en avance de plus de 5 minutes sur le lecteur est ignoré tant qu'il le reste, puis compte, donc une marque posée par une horloge en avance peut revivre jusqu'à son epoch + 90 minutes ; jamais de gel). Il évite le travail en double, la règle d'ascendance garde la sûreté. En code : `prendre_passage`, `rafraichir_passage`, `finir_passage` (`github.sh`), signés par `CAPITAINE_ID`.
 _Avoid_: verrou de la boucle (le `flock`, local à un clone)
+
+### Recette
+
+**Campagne de recette**:
+La recette d'une livraison par une recetteuse humaine, sur l'environnement d'essai, à partir d'un cahier de recette ; un dossier `docs/recette/campagnes/<slug>/` du projet et une page Claude Artifact.
+_Avoid_: recette humaine (l'inventaire d'un module, côté code), session de test
+
+**Cahier de recette**:
+Le fichier `cahier.json` d'une campagne, versionné : parcours, cas aux identifiants explicites et stables (`R1.4`), comptes, préalables. Un cas ne se supprime ni ne se renumérote : il se marque retiré.
+_Avoid_: plan de test, scénario (pour le fichier)
+
+**Préalable**:
+Un état de l'environnement d'essai dont part la campagne (`M<n>`), posé par les gestes de l'application, vérifié avant la publication et coché dans la page.
+_Avoid_: jeu de données, fixture
+
+**Rejeu agent**:
+Le rejeu des cas d'une campagne par un agent dans le navigateur, sur demande seulement, entre une photo de la base et une remise en état vérifiée ; ses résultats ne vont jamais dans la page.
+_Avoid_: recette automatique

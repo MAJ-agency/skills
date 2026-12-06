@@ -1,0 +1,6 @@
+{
+  "db": {},
+  "user": { "scopes": ["profile"] },
+  "assets": { "upload": "interact" },
+  "downloads": true
+}
