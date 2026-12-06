@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.22.0 — 2026-12-06
+## 9.23.0 — 2026-12-06
 
 Mineure : les index générés ne sont plus jamais en conflit dans une fusion faite par une session ; un pilote de fusion git les prend de l'autre côté, puis les régénère.
 
@@ -17,6 +17,27 @@ Mineure : les index générés ne sont plus jamais en conflit dans une fusion fa
 
 - Reposer l'étape 2.3 bis de `socle-chaine-de-production`, par une PR vers `develop` dont le ticket couvre `.husky/**` et `scripts/**` par sa ligne `Sensibles:` : `scripts/docs/index-fusion.mjs` et son banc, `node scripts/docs/index-fusion.mjs ecrire` (`.gitattributes`), `.husky/post-merge`, la ligne `regenerer` du gabarit `.husky/pre-commit` (avant lint-staged), `prepare` et `check:index-fusion` ; puis `pnpm install` (qui déclare le pilote) et `node --test scripts/docs/index-fusion.test.mjs`. Chaque clone déjà fait déclare le pilote à son prochain `pnpm install`.
 - Reposer la ligne de l'étape 4 de `docs/agents/chaine-de-production.md` § 5 et `scripts/chaine/sujet.sh` (en-tête seul).
+
+## 9.22.0 — 2026-12-06
+
+Mineure : une PR qui exige deux relectures reçoit une seule session de relecture par tour ; le Relecteur lance la seconde au même sommet, quand la première valide.
+
+### Ce qui change
+
+- **Une session par tour.** Une PR qui exige deux relectures reçoit une seule session de relecture par tour. Si cette session refuse, la PR revient à l'auteur aussitôt, avec un seul verdict.
+- **La seconde session, quand la première valide.** Le Relecteur lance alors une seconde session, neuve, au même sommet, par le geste `completer`. La PR garde `à-relire` pendant ce second avis. Elle passe `à-fusionner` quand la seconde valide aussi. Le capitaine exige toujours deux verdicts validés de deux sessions. Chaque session relit le diff entier, à chaque tour.
+- **La mention ` (double)`.** La distribution d'une PR qui exige deux relectures porte la mention ` (double)`, en dernier, par exemple `Relecture — tour 1 — sommet <sha> — sessions <s1>, <s2> (complète) (double)`. Un `validé` d'une session dont la première distribution du tour qui la nomme ne porte pas la mention ne compte pas : la session est remplacée, cause `double`. Un tour distribué avant cette version (deux sessions nommées, ou `(complète)` sans la mention) se lit comme avant : ses `validé` comptent.
+- **Le remplacement, une fois par avis.** Un tour a deux avis au plus : celui de la première session et celui de la seconde. Chaque avis peut avoir un remplacement ; un second remplacement du même avis donne `Relecture en panne`.
+- **Le coût.** Un tour refusé par la première session coûte une session au lieu de deux. Un tour validé en coûte deux, l'une après l'autre.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/decision-relecteur.mjs` et son banc (étape 0 de `fusionner`), par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:`. Le Relecteur et le capitaine lisent ce fichier sur `develop` : le second avis vaut dès sa fusion, pour chaque tour distribué ensuite, et `tourValide` du capitaine le suit sans autre pose.
+- Un tour d'une PR double distribué avant la pose nomme deux sessions ou porte `(complète)` : c'est un tour d'avant. Une PR double validée avant la pose garde son tour validé, et le capitaine la fusionne.
+- Avant cette PR : le Relecteur du projet tourne sur un plugin à la version 9.21.0 ou plus (une session neuve sur un instantané à jour, ou `claude plugin marketplace update maj`). Un `relecteur.mjs` d'avant n'écrit pas la mention ` (double)` : chaque premier `validé` d'une PR double serait remplacé (cause `double`), puis la relecture serait en panne.
+- Un projet qui a reposé le script ne revient pas au script d'avant : celui-ci lirait une distribution ` (double)` comme une lecture illisible.
+- Facultatif : reposer les lignes de `docs/agents/chaine-de-production.md` que cette version change.
+- Sans la pose, rien ne change chez un projet : il garde deux sessions en parallèle.
 
 ## 9.21.0 — 2026-12-06
 
