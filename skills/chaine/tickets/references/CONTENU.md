@@ -12,6 +12,10 @@ Trois sources croisées avant de commencer : la ligne `Status:` sur `develop` et
 
 Les vagues d'un chantier d'après les tickets : bloquants faits, fichiers chauds disjoints, au plus N. Il propose, le conducteur décide : trois sous-PR d'une même vague sont revenues en conflit sur un fichier chaud commun quand les vagues se faisaient à la main.
 
+## `renvois.mjs`
+
+Les renvois faux d'un ticket ou d'une spec (un fichier absent, une fonction citée à des lignes où elle n'est plus, un ticket `.23` qui n'existe pas) sont une cause fréquente de refus en relecture, sous `K4` (« Référence morte »), et chaque tour de relecture coûte une session Opus. Le produit a décidé (P-17) qu'un script les trouve avant la relecture : la session auteur le joue avant le dernier push et corrige ses renvois. Le script retire la part mécanique de `K4` sans la remplacer : ce qu'il ne lit pas (le contenu d'une ligne citée, les commandes, les sections), l'axe Tickets le juge toujours. Il cherche les identifiants avec sa propre fonction, `chercherIdentifiant`, pour qu'aucun projet n'ait à reposer `contexte-ticket.mjs` (skill `revue-de-ticket`) ; un banc du plugin, `scripts/renvois-et-contexte.test.mjs`, tient les deux recherches égales, type par type.
+
 ## `avancement.mjs`, `avancement-regles.mjs`
 
 Le tableau d'avancement en une commande : le produit demandait « en % ? » cinq fois par jour, chaque réponse coûtant un tour du conducteur sur un gros contexte.
