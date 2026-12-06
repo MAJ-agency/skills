@@ -4,13 +4,13 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 fusionné (#244, 9.12.2) ; ticket 131 fusionné (#249, 9.12.3) ; lot B et T2 livrés (#253, #254, #255 : plugin 9.15.0) ; T5 attend la mesure du lot B et de T2 dans le troisième projet ; le troisième projet reçoit la nouvelle version en premier (P-13)
+Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 à 9.12.3 (#247, #244, #249) ; lot B et T2 livrés (#253 à #255, #260 : 9.16.0) ; P-16, second avis, livré (#266, #268 : 9.22.0) ; P-17, ticket 1 du contrôle des renvois livré (#267, 9.19.0), ticket 2 à écrire ; `main` en 9.23.0 le 2026-12-06 ; T5 attend la mesure du troisième projet sur cette version
 Responsable: le responsable du produit
-Architecte: architecte chaine-aikido du 2026-12-05 (session de suite ouverte par le produit depuis l'application, mode « Auto », dépôts `skills` et `anchorpost`) ; précédente : architecte chaine-aikido du 2026-12-04
+Architecte: architecte chaine-aikido du 2026-12-05 (session ouverte par le produit depuis l'application, mode « Auto », dépôts `skills` et `anchorpost`), arrêtée le 2026-12-06 à la demande du produit, limite hebdomadaire du compte atteinte ; précédente : architecte chaine-aikido du 2026-12-04
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
 Dépôts: `MAJ-agency/skills` (le plugin). Les projets ne reçoivent les changements que par une repose du plugin, faite par leur propre architecte ou leur propre ticket.
 Source: l'analyse « chaîne et Aikido » du 2026-12-04 et les mesures CircleCI du même jour, tenues hors du dépôt (elles nomment des projets clients). Leur plan d'action est résumé dans `## Source`. C'est une entrée brute, ni une spec ni une décision.
-Capitaines: `skills` : capitaine skills du 2026-12-05 (4) (lancé après 23 h UTC ; procédure d'un dépôt sans la chaîne, donnée en entier dans son prompt ; réveil à 10 min quand une PR attend ses contrôles, à 30 min sinon) ; précédents, archivés : capitaine skills du 2026-12-04, capitaine skills du 2026-12-05 (2), capitaine skills du 2026-12-05 (3)
+Capitaines: `skills` : aucun en vie ; le 2026-12-06 après 15 h UTC, le produit fusionne lui-même les PR ordonnées par l'architecte ; précédents, archivés : capitaine skills du 2026-12-04, capitaine skills du 2026-12-05 (2) à (4), capitaine skills du 2026-12-06 (5)
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -51,6 +51,8 @@ Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 | 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 fusionné (#234, 9.9.0) ; ticket 3 fusionné (#235, 9.10.0) ; **chantier livré** |
 | 4   | Lot C : coût de la relecture   | `skills` | `docs/issues/cout-relecture/` | l'architecte | ticket 1 fusionné (#240, 9.11.0), ticket 4 de `passe-de-forme` fusionné (#243, 9.11.1), ticket 2 fusionné (#245, 9.12.0) ; **chantier livré** |
 | 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | livré : spec (#251), ticket 1 (#253, 9.13.0), ticket 2 (#254, 9.14.0), ticket 3 (#255, 9.15.0), ticket 4 (#260, 9.16.0) |
+| 6   | P-16 : second avis             | `skills` | `docs/issues/second-avis/`    | l'architecte | livré : spec et tickets (#263, #264), ticket 1 (#266, 9.20.0), ticket 2 (#268, 9.22.0) |
+| 7   | P-17 : contrôle des renvois    | `skills` | `docs/issues/controle-des-renvois/` | l'architecte | spec et ticket 1 (#263, #264) ; ticket 1 fusionné (#267, 9.19.0) ; ticket 2 à écrire (geste `gestes.sh renvois`, sortie lue par l'axe Tickets sous K4) |
 
 ## Decisions-so-far
 
@@ -98,6 +100,10 @@ Décisions de l'architecte :
 - Tickets automatiques pour les survivants de mutation (P-3). Plus tard, sans date. Ils vivent dans `socle-tests`.
 - Le hook d'agent des dépendances (scripts d'agent du socle `socle-chaine-de-production`) prend l'intersection des lignes `Dépendances:` des copies d'un ticket sur tous les sujets : une copie sans cette ligne sur un second sujet fait refuser une dépendance accordée sur le sujet déclaré. Remonté par le troisième projet le 2026-12-05, contourné chez lui. Ticket 131 de `gouverner-nos-boucles`, hors programme mais lancé par l'architecte : lire le sujet déclaré, sinon l'union des copies.
 - _(tranché, P-15)_ Le troisième projet pose `relecture.securityReview: livraison` dans sa repose (sa PR #62, ses A-75 et P-79). P-12 ne le prévoit qu'après qu'Aikido est exigé, et P-5 lie à ce moment le retrait de `secret-detection`. Écart porté au produit le 2026-12-05 ; le produit le valide le 2026-12-06.
+- Second avis : un tour double redevenu simple, dont la règle 5 remplace la seconde session sans la mention (`r1, r3 (remplace r2)`), se lit ensuite comme un tour d'avant ; si la PR redevient double, ce `validé` compte comme avis double. Cas voisin de la limite tolérée de A-14, noté à la contre-relecture de #268, sans ticket.
+- Repose des scripts posés : rien ne fait vérifier à l'architecte d'un projet que ses scripts `scripts/chaine/` suivent la version du plugin ; il repose sur demande. Ticket possible pour le skill `architecte`, non décidé.
+- Hook pre-push d'une PR de documentation seule : la CI ne joue que les contrôles de documentation (`scripts/chemins-documentation.json`), le hook joue tout. Les tickets et les specs ne sont pas de la documentation seule. Deux pistes, non décidées : le même tri dans le hook ; un tri propre aux PR de tickets et de specs.
+- Aikido signale en « High » la lecture d'un fichier à chemin calculé dans les scripts locaux de la chaîne (deux faux positifs ignorés par le produit sur #265). Avant qu'Aikido soit exigé (P-12), exclure ces scripts de l'analyse SAST ou baisser cette règle pour eux, réglage d'Aikido fait par le produit.
 - Chemins sensibles `scripts/ci/**` dans les deux projets clients (action 4). C'est à proposer à l'architecte de chaque projet. Ce n'est pas un travail du plugin.
 
 ## Coût
@@ -120,15 +126,20 @@ Décisions de l'architecte :
 | ticket relecture-bornee 3 du 2026-12-06        | ticket     | 6,19 $, session archivée (contexte 288 k jetons)          |
 | ticket relecture-bornee 4 du 2026-12-06        | ticket     | 5,35 $, session archivée (contexte 198 k jetons)          |
 | capitaine skills du 2026-12-05 (4)             | capitaine  | 1,01 $, session archivée (contexte 133 k jetons)          |
+| capitaine skills du 2026-12-06 (5)             | capitaine  | 2,31 $, session archivée (arrêtée par la limite du compte) |
+| ticket controle-des-renvois 1 du 2026-12-06    | ticket     | 10,89 $, session archivée                                 |
+| ticket second-avis 1 du 2026-12-06             | ticket     | 1,45 $, session archivée (contexte 140 k jetons)          |
+| ticket second-avis 2 du 2026-12-06             | ticket     | 13,28 $, session archivée (contexte 343 k jetons)         |
+| architecte chaine-aikido du 2026-12-05         | architecte | à relever par le produit dans l'application (compte à sa limite) |
 
 ## Passation
 
-État au 2026-12-06, 1 h 30 UTC :
+État au 2026-12-06, 17 h 45 UTC. `main` est à 5680f19, plugin 9.23.0. Aucune session du programme n'est en vie : le produit fusionne lui-même les PR ordonnées.
 
-1. #244 (ticket 129) : fusionnée par le capitaine (3) le 2026-12-05 à 19 h 16 UTC, plugin 9.12.2 ; le capitaine ne l'a pas comptée au plafond.
-2. Ticket 131 : fusionné par le capitaine (3) le 2026-12-05 à 20 h 41 UTC (#249, 9.12.3). Le troisième projet peut retirer son contournement à sa prochaine repose des scripts d'agent.
-3. Le troisième projet (son architecte, ouvert par le produit, à ne pas archiver) : sa PR #62 repose 9.10.1 ; sa mise à niveau en 9.12.x passe par lui. Aucun script posé ne change de comportement entre 9.10.1 et 9.12.x.
-4. Lot B et T2 livrés en 9.15.0. Le troisième projet en profite en reposant `scripts/chaine/decision-relecteur.mjs` et son banc (plafond d'office, 9.14.0) ; la justification des bloquants et le delta viennent avec la mise à jour du plugin. Mesure à relever ensuite : le coût de relecture par PR et le nombre de tours, à comparer aux 732 $ pour 22 PR du 2026-12-05. T5 se décide sur cette mesure.
+1. Le troisième projet (son architecte, ouvert par le produit) repose les scripts de la chaîne en 9.23.0 quand le produit le lui demande : lot B et T2, second avis, livraisons avant les sujets (#269), index générés sans conflit (#265). L'architecte d'un projet met à jour les skills qu'il suit à son lancement, mais ne repose pas `scripts/chaine/` de lui-même.
+2. Mesure « après » dans le troisième projet, sur cette version : coût de relecture par PR et nombre de tours, à comparer aux 732 $ pour 22 PR du 2026-12-05. T5 se décide sur cette mesure.
+3. Ticket 2 de `controle-des-renvois` : à écrire, relire par un agent neuf, entrer dans `main` par une PR de documentation, puis lancer. Le produit veut d'abord voir, sur la mesure, si les renvois faux restent une cause fréquente de refus.
+4. PR anciennes, hors programme, en conflit et en retard de 60 à 80 commits sur `main` : #227, #226, #182. Mises de côté par le produit.
 5. Plus tard, dans cet ordre : repose au régime 8 d'`anchorpost` et du quatrième projet après quelques PR mesurées du troisième (§ 8 du skill `architecte`) ; Aikido exigé par le produit après l'observation ; puis `securityReview: livraison` dans les projets et le retrait de `secret-detection` (P-5) ; tickets automatiques des survivants de mutation.
 
 Gestes du produit en attente :
@@ -137,9 +148,13 @@ Gestes du produit en attente :
 2. Rendre `zizmor` exigé sur `develop` du quatrième projet.
 3. Rendre `Aikido Security: check code` exigé sur `develop` et `main`, après l'observation (P-12).
 
-À la relève, la session de suite lit cette carte, relève le capitaine par `list_sessions` (tag `role:capitaine`, titre « Skills — Capitaine de fusion (4) ») et reprend la liste ci-dessus. Elle ne pose au produit que les questions de `## Fog`.
+À la relève, la session de suite lit cette carte et reprend la liste ci-dessus. Elle ne pose au produit que les questions de `## Fog`.
 
 ## Journal
+
+- 2026-12-06 17 h 45 UTC — Le produit fusionne lui-même : #268 (15 h 53, d9b9626, 9.22.0, second avis), #252 et #221 (documentation, hors programme), #269 (17 h 10, e60005d, 9.22.1), #265 (17 h 30, 5680f19, 9.23.0). #268 : contre-relue non conforme (trois « à corriger »), puis conforme ; l'architecte y fusionne `main` (#259 avait pris 9.21.0) et rétablit une cellule de `chaine-de-production.md` que `scripts/bascule.test.mjs` lit. #269 reprend #162 en un seul commit : ses commits portaient la ligne d'attribution refusée (P-69) ; #162 fermée. #265 : deux alertes « High » d'Aikido, lecture de fichier à chemin calculé dans des scripts locaux, vérifiées comme faux positifs et ignorées par le produit. #161, #56 et #44, sans historique commun avec `main`, sont fermées par le produit.
+- 2026-12-06 13 h UTC — Le capitaine (5) s'arrête : limite hebdomadaire du compte atteinte. À la demande du produit, l'architecte archive toutes les sessions du programme et écrit le prompt de passation.
+- 2026-12-06 12 h UTC — #267 fusionnée (11 h 50, ea3ca11, 9.19.0, `renvois.mjs`) après une contre-relecture non conforme (le test de la base commune ne la prouvait pas), puis conforme ; #266 fusionnée (12 h 04, 12c2d63, 9.20.0). Session du ticket second-avis 2 lancée.
 
 - 2026-12-06 10 h UTC — #260 fusionnée (60bafa7, 9.16.0) : un push vers une PR `à-relire` est refusé en régime 8. A-8 corrigée avant la fusion : l'avertissement n'accorde plus de permission (`permissionDecision` retiré). P-16 et P-17 : specs `second-avis` et `controle-des-renvois` écrites par deux agents, tranchées par l'architecte, relues trois fois chacune par un agent neuf ; bloquants corrigés après chaque relecture, les derniers vérifiés par l'architecte.
 - 2026-12-06 2 h UTC — #256 fusionnée (ca586f0), capitaine (4) archivé. P-15 : le produit valide `securityReview: livraison` pour le troisième projet ; son architecte prévenu, avec la liste des versions 9.13.0 à 9.15.0 et la mesure attendue.
