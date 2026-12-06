@@ -203,12 +203,12 @@ test("suite du ticket 66 (ticket 69) — chaque phrase neuve à sa place : `--at
   // `--attendre`, après `VEILLE GESTE` comme après `VEILLE FINIE`.
   for (const puce of ["- **`VEILLE GESTE`**", "- **`VEILLE FINIE`**"])
     exigerA(ligne(texte, "## La veille", puce), `la puce ${puce}`, ["puis relancer la veille, avec `--attendre` si un geste de ce réveil a rendu une suite « rejouer au réveil suivant »"]);
-  // 15 (A-182, point 2) : l'état `couple`, lu pour `reecrire` comme pour une session attendue, remplacé une fois par tour.
+  // 15 (A-182, point 2) : l'état `couple`, lu pour `reecrire` comme pour une session attendue, remplacé une fois par avis.
   exigerA(section(texte, "## L'état des sessions"), "« L'état des sessions »", [
     '`{ "<session>": "vivante" | "morte" | "plafond" | "couple" }`',
     "`couple` : elle tourne à un autre couple que celui de `faits` (`session_context.model` ne contient pas `faits.modele`, ou `session_context.effort_level` n'est pas `faits.effort`)",
     "`reecrire`, qui réemploie la session, suit cette règle de « Créer ou relancer » : il lui faut les deux champs ; un champ absent, `couple`.",
-    "Une session `couple` est remplacée comme une morte, une fois par tour (`remplacer`, cause `couple`).",
+    "Une session `couple` est remplacée comme une morte, une fois par avis (`remplacer`, cause `couple`).",
   ]);
   exigerA(ligne(texte, "## À chaque réveil", "| `reecrire` |"), "la ligne de `reecrire`", ["sinon (`morte`, `plafond` ou `couple`) `jouer <n> --sessions <fichier>`, qui rend `remplacer`"]);
   exigerA(ligne(texte, "## À chaque réveil", "| `remplacer` |"), "la ligne de `remplacer`", ["cause `couple` : rien de plus, la neuve est au couple de `faits`"]);
@@ -259,7 +259,7 @@ test("suites de la PR 147 et du lot 5 (ticket 77) — la borne de la sortie 5 de
   assert.ok(!texte.includes("le réveil suivant rejoue"), "la sortie 5 : « rejouer au réveil suivant »");
   exigerA(section(texte, "## Créer ou relancer les sessions"), "« Créer ou relancer les sessions »", ["`create_session` en échec pour une autre cause : rejouer au réveil suivant ; à la seconde fois de suite, l'architecte, et `--taire` avec la clé de la PR (`<n>:<geste>:<règle>:<tête>`, recopiée de sa ligne de `passe`)."]);
   // A-189, point 3 : `reecrire` d'une session hors service peut rendre `panne`, dont les lignes partent.
-  exigerA(ligne(texte, "## À chaque réveil", "| `reecrire` |"), "la ligne de `reecrire`", ["`jouer <n> --sessions <fichier>`, qui rend `remplacer`, ou `panne` (une session déjà remplacée dans ce tour) : ses lignes (« Les lignes »)"]);
+  exigerA(ligne(texte, "## À chaque réveil", "| `reecrire` |"), "la ligne de `reecrire`", ["`jouer <n> --sessions <fichier>`, qui rend `remplacer`, ou `panne` (une session de cet avis déjà remplacée dans ce tour) : ses lignes (« Les lignes »)"]);
   exigerA(section(texte, "## L'état des sessions"), "« L'état des sessions »", ["il lui faut les deux champs ; un champ absent, `couple`."]);
   assert.ok(!texte.includes("sans les deux champs"), "« sans les deux champs » se lisait aussi « si les deux manquent »");
   // A-189, point 1 : le plafond rejoué après un retrait refusé redit « décision de plafond attendue », et c'est voulu.

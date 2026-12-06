@@ -502,7 +502,8 @@ async function distribuer(argv) {
     remplacer: () => ({ sessions: g.sessions.map((s) => (s === g.session ? ids[0] : s)), mention: 'remplace', cible: g.session }),
     reecrire: () => ({ sessions: g.sessions, mention: 'relance', cible: g.session }),
   }[g.geste]();
-  const texte = d.ecrireDistribution({ tour: g.tour, sommet: g.sommet, ...forme });
+  // La mention ` (double)` : à la demande du geste d'une PR qui exige deux relectures (spec second-avis, A-14).
+  const texte = d.ecrireDistribution({ tour: g.tour, sommet: g.sommet, ...forme, double: g.double === true });
   ecrire('commenter', String(n), texte);
   process.stdout.write(`${JSON.stringify({ pr: n, geste: g.geste, tour: g.tour, sommet: g.sommet, sessions: forme.sessions, distribution: texte, faits: g.faits })}\n`);
 }

@@ -357,6 +357,34 @@ test("régime 8, passer.sh : deux verdicts exigés (le ticket porte `Relecture: 
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
 });
 
+test("régime 8, passer.sh, second avis : une session distribuée seule ` (double)`, validée, puis `(complète) (double)` et la seconde validée : la PR entre ; la première sans ` (double)` : renvoyée", () => {
+  const monterDouble = () => {
+    const d = monter();
+    d.git("switch", "-q", "develop");
+    d.ecrire(TICKET, "# SPEC_ALL_DEMO-1.01 — x\n\nStatus: ready-for-agent\nRelecture: double\n\n## Le besoin\n\nx\n");
+    d.commit("docs: ticket double");
+    d.git("push", "-q", "origin", "HEAD:develop");
+    d.git("fetch", "-q", "origin");
+    return d;
+  };
+  // Les distributions écrites par `ecrireDistribution`, avec `mention` et `double` (spec second-avis, A-14, A-17).
+  const fil = (premiere) => (sha) => [
+    ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], double: premiere }),
+    V(sha, 1, "session_rel1", "validé"),
+    ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1", "session_rel2"], mention: "complète", double: true }),
+    V(sha, 1, "session_rel2", "validé"),
+  ];
+  const deux = monterDouble();
+  versDevelop(deux, { tete: "feat/spec-all-demo-1-01-x", fil: fil(true) });
+  const r = passer(deux);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const sans = monterDouble();
+  versDevelop(sans, { tete: "feat/spec-all-demo-1-01-x", fil: fil(false) });
+  const r2 = passer(sans);
+  assert.equal(r2.status, 4, r2.stdout + r2.stderr);
+  assert.match(dernier(r2), /\(deux verdicts validés de deux sessions exigés\)/);
+});
+
 test("régime 8, passer.sh : `relecture.documentationSimple` : une PR de pure documentation entre sur un seul verdict, même quand deux seraient exigés ; une PR de code en garde deux", () => {
   const monterSimple = () => {
     const d = monter({ ...CONTRAT, relecture: { ...CONTRAT.relecture, documentationSimple: true } });
