@@ -12,12 +12,12 @@ Un ticket dit ce qui le bloque par une ligne `Blocked by:` de son en-tête. Deux
 
 Les deux lectures diffèrent. Le contrôle `tickets` ne lit que les identifiants de tickets et ignore le reste de la ligne. Anchorpost tient chaque mot avant « — » ou `(` pour une cible, et refuse toute cible qui n'est pas un ticket existant. Le 2026-12-01, sur un projet, cinq pipelines de PR de documentation ont échoué en CI sur deux lignes écrites en phrase, que le contrôle `tickets` avait laissées passer.
 
-Le plugin porte en plus deux autres lectures de la même ligne : `bloquants` dans `avancement-regles.mjs` (avancement et vagues) et `bloquants` dans `sujet.sh` (`demarrer`).
+Le plugin porte en plus trois autres lectures de la même ligne : `bloquants` dans `avancement-regles.mjs` (avancement et vagues), `bloquants` dans `sujet.sh` (`demarrer`) et, depuis la version 9.19.0, `bloquants` dans `renvois.mjs` (contrôle des renvois).
 
 ## Décision
 
 1. **La lecture d'Anchorpost est la référence** : `headerValue` pour trouver la ligne, `parseBlockedBy` pour en tirer les cibles, et l'ensemble des tickets que `loadTickets` rend (non archivés, d'un contexte déclaré au manifeste) pour juger qu'une cible existe. Le plugin la suit et ne la redéfinit pas.
-2. **Le plugin en porte une copie unique** : `skills/chaine/tickets/references/scripts/docs/blocked-by.mjs`, posé en `scripts/docs/blocked-by.mjs` des projets. Le contrôle `tickets`, `avancement`, `vagues` et `sujet.sh demarrer` la lisent tous. Le contrôle refuse ce qu'Anchorpost refuse, et rien de plus.
+2. **Le plugin en porte une copie unique** : `skills/chaine/tickets/references/scripts/docs/blocked-by.mjs`, posé en `scripts/docs/blocked-by.mjs` des projets. Le contrôle `tickets`, `avancement`, `vagues`, `sujet.sh demarrer` et `renvois.mjs` la lisent tous. Le contrôle refuse ce qu'Anchorpost refuse, et rien de plus.
 3. **Une table de cas et un banc de parité les gardent d'accord.** La table `blocked-by.cas.json` reprend les cas des tests d'Anchorpost (`tickets.spec.ts`), l'exemple de l'incident et les écarts relevés. Un banc la joue contre le module dans chaque projet. Un second banc, propre au dépôt `skills` et jamais posé, la joue contre la CLI publiée `@maj-agency/anchorpost`, épinglée en dépendance de développement de ce dépôt.
 4. **Le format d'écriture recommandé** :
 
