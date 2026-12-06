@@ -2119,3 +2119,94 @@ test('ticket 127 : les huit contournements de la relecture du ticket 35 restent 
   for (const [nom, commande] of CONTOURNEMENTS_35)
     assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' })?.decision, 'refuser', `${nom} : ${commande}`);
 });
+
+// relecture-bornee, ticket 4 : en régime 8, un push vers la tête d'une PR qui porte `à-relire` est refusé ; une lecture
+// des étiquettes en échec laisse passer le push avec un avertissement (A-7).
+test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qui porte à-relire est refusé, et la raison dit les trois cas', async () => {
+  const { RAISON_PUSH_A_RELIRE, AVERTISSEMENT_A_RELIRE_ILLISIBLE, ETIQUETTE_A_RELIRE, branchesPoussees } = await import(REGLES);
+  assert.equal(ETIQUETTE_A_RELIRE, 'à-relire');
+  const B = 'feat/spec-all-demo-1-01-travail';
+  const PR = [{ numero: 12, tete: B }];
+  /** Un contexte en régime 8 dont `branchesARelire` rend `prs` et compte ses appels. */
+  const contexte = (prs, autres = {}) => {
+    const appels = { n: 0 };
+    return { appels, ctx: { regime8: true, brancheCourante: () => B, branchesARelire: () => (appels.n++, prs), ...autres } };
+  };
+  const refusees = [
+    'git push',
+    'git push origin HEAD',
+    `git push -u origin ${B}`,
+    `git push origin HEAD:refs/heads/${B}`,
+    `git push origin :${B}`,
+    `git push origin --delete ${B}`,
+    `git push origin -d ${B}`,
+    `git push origin feat/autre ${B}`,
+    `git push upstream ${B}`,
+  ];
+  for (const c of refusees) {
+    const { appels, ctx } = contexte(PR);
+    const d = decisionCommande(c, ctx);
+    assert.deepEqual(d, { decision: 'refuser', raison: RAISON_PUSH_A_RELIRE(B, 12) }, c);
+    assert.equal(appels.n, 1, c);
+  }
+  const raison = RAISON_PUSH_A_RELIRE(B, 12);
+  assert.match(raison, new RegExp(`${B}.*#12`));
+  for (const cas of ['(1) Attendre le verdict', '(2) Validé', '(3) Un push qui ne peut pas attendre']) assert.ok(raison.includes(cas), cas);
+  // Passent : une autre branche, ou aucune PR à relire.
+  assert.equal(decisionCommande('git push origin feat/autre', contexte(PR).ctx), null);
+  assert.equal(decisionCommande('git push', contexte([]).ctx), null);
+  // Lecture en échec, ou branche courante illisible : l'avertissement.
+  const avertir = { decision: 'avertir', raison: AVERTISSEMENT_A_RELIRE_ILLISIBLE };
+  assert.deepEqual(decisionCommande('git push', contexte(null).ctx), avertir);
+  assert.deepEqual(decisionCommande('git push', contexte(PR, { brancheCourante: () => null }).ctx), avertir);
+  assert.deepEqual(branchesPoussees('git push origin a :b', () => B), ['a', 'b']);
+  // Un refus de dépendance passe avant l'avertissement.
+  {
+    const { appels, ctx } = contexte(null, { dependancesPrevues: () => null });
+    assert.match(decisionCommande('git push origin feat/x && pnpm add zod', ctx)?.raison ?? '', /Dépendances:/);
+    assert.equal(decisionCommande('git push origin feat/x && pnpm add zod', ctx)?.decision, 'refuser');
+    assert.equal(appels.n, 2); // une fois par décision
+  }
+  // Un refus de LECTURE_7_9 passe avant l'avertissement (le cas P4 d'A-51 ter, précédé d'un push lisible).
+  {
+    const c = "git push origin feat/x && git commit -F - <<'EOF'\nfix(chaine): le capitaine seul lance gh pr merge\nl'architecte ne le lance pas\nEOF\ngit log --format='%s' -1";
+    const { appels, ctx } = contexte(null);
+    const d = decisionCommande(c, ctx);
+    assert.equal(d?.decision, 'refuser');
+    assert.deepEqual(d, LECTURE_7_9.decisionCommande(c, {}));
+    // Le lecteur a bien lu les étiquettes (l'avertissement), et l'union l'a remplacé par son refus.
+    assert.equal(appels.n, 1);
+  }
+  // En régime 7, GitHub n'est jamais lu.
+  {
+    const { appels, ctx } = contexte(PR, { regime8: false });
+    assert.equal(decisionCommande('git push', ctx), null);
+    assert.equal(appels.n, 0);
+  }
+  // Ni pour une commande sans push, ni pour un push refusé avant (force, sujet), qui garde sa raison.
+  for (const [c, motif] of [
+    ['git status', null],
+    ['git commit -m x', null],
+    ['git push -f origin feat/x', /cherry-pick/],
+    ['git push origin HEAD:sujet/demo', /un sujet ne se pousse jamais/],
+  ]) {
+    const { appels, ctx } = contexte(PR);
+    const d = decisionCommande(c, ctx);
+    if (motif) assert.match(d?.raison ?? '', motif, c);
+    else assert.equal(d, null, c);
+    assert.equal(appels.n, 0, c);
+  }
+  // Deux push dans la commande : un seul appel.
+  {
+    const { appels, ctx } = contexte([]);
+    assert.equal(decisionCommande('git push origin a && git push origin b', ctx), null);
+    assert.equal(appels.n, 1);
+  }
+  // Sans `regime8` dans le contexte, la copie posée seule (sans contrat) est en régime 7.
+  {
+    const { appels, ctx } = contexte(PR);
+    delete ctx.regime8;
+    assert.equal(decisionCommande('git push', ctx), null);
+    assert.equal(appels.n, 0);
+  }
+});
