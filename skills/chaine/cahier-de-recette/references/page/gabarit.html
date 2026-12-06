@@ -310,6 +310,10 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
   /* ---------- Rendu ---------- */
 
   const $ = (s, r = document) => r.querySelector(s);
+  // Toute insertion passe par ici : des nœuds seulement, une chaîne devient un nœud texte, jamais du HTML.
+  const ajouter = (parent, ...enfants) => {
+    for (const e of enfants) if (e !== null && e !== undefined && e !== false) parent.appendChild(e instanceof Node ? e : document.createTextNode(String(e)));
+  };
   const el = (tag, attrs = {}, ...enfants) => {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -317,7 +321,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
       else if (k === "text") n.textContent = v;
       else if (v !== undefined && v !== null) n.setAttribute(k, v);
     }
-    for (const e of enfants) if (e) n.append(e);
+    for (const e of enfants) if (e) ajouter(n, e);
     return n;
   };
   // Le texte du cahier, avec trois marques : **gras**, `code`, [[mdp]] (le mot de passe commun). Jamais de HTML.
@@ -325,14 +329,14 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
     const f = document.createDocumentFragment();
     for (const morceau of String(texte).split(/(\*\*[^*]+\*\*|`[^`]+`|\[\[mdp\]\])/)) {
       if (!morceau) continue;
-      if (morceau === "[[mdp]]") f.append(el("span", { class: "mdp", text: MDP }));
-      else if (/^\*\*[^*]+\*\*$/.test(morceau)) f.append(el("b", {}, enLigne(morceau.slice(2, -2))));
-      else if (/^`[^`]+`$/.test(morceau)) f.append(el("span", { class: "code", text: morceau.slice(1, -1) }));
-      else f.append(document.createTextNode(morceau));
+      if (morceau === "[[mdp]]") ajouter(f, el("span", { class: "mdp", text: MDP }));
+      else if (/^\*\*[^*]+\*\*$/.test(morceau)) ajouter(f, el("b", {}, enLigne(morceau.slice(2, -2))));
+      else if (/^`[^`]+`$/.test(morceau)) ajouter(f, el("span", { class: "code", text: morceau.slice(1, -1) }));
+      else ajouter(f, document.createTextNode(morceau));
     }
     return f;
   };
-  const remplir = (sel, texte) => { const n = $(sel); n.textContent = ""; n.append(enLigne(texte)); };
+  const remplir = (sel, texte) => { const n = $(sel); n.textContent = ""; ajouter(n, enLigne(texte)); };
   const dateCourte = (iso) => {
     try { return new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
     catch { return ""; }
@@ -344,13 +348,13 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
     remplir("#guide-introduction", CAHIER.guide.introduction);
     if (PARCOURS.length) $("#guide-ordre").textContent = PARCOURS.length > 1 ? `Jouez les parcours dans l'ordre, de ${PARCOURS[0].code} à ${PARCOURS[PARCOURS.length - 1].code}.` : `Jouez le parcours ${PARCOURS[0].code}.`;
     const encarts = CAHIER.guide.encarts || [];
-    if (encarts.length) { const z = $("#guide-encarts"); for (const t of encarts) z.append(el("p", {}, enLigne(t))); z.classList.remove("cache"); }
-    for (const t of CAHIER.connexion.etapes) $("#connexion-etapes").append(el("li", {}, enLigne(t)));
+    if (encarts.length) { const z = $("#guide-encarts"); for (const t of encarts) ajouter(z, el("p", {}, enLigne(t))); z.classList.remove("cache"); }
+    for (const t of CAHIER.connexion.etapes) ajouter($("#connexion-etapes"), el("li", {}, enLigne(t)));
     const co = CAHIER.courriels;
     if (co) {
       if (co.titre) $("#courriels-titre").textContent = co.titre;
       if (co.introduction) remplir("#courriels-introduction", co.introduction); else $("#courriels-introduction").remove();
-      for (const t of co.etapes || []) $("#courriels-etapes").append(el("li", {}, enLigne(t)));
+      for (const t of co.etapes || []) ajouter($("#courriels-etapes"), el("li", {}, enLigne(t)));
       if (!(co.etapes || []).length) $("#courriels-etapes").remove();
       if (co.note) remplir("#courriels-note", co.note); else $("#courriels-note").remove();
       $("#guide-courriels").classList.remove("cache");
@@ -361,7 +365,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
   function rendreComptes() {
     const corps = $("#corps-comptes");
     for (const c of CAHIER.comptes) {
-      corps.append(el("tr", {},
+      ajouter(corps, el("tr", {},
         el("td", { class: "rep", text: c.id }),
         el("td", { class: "code", text: c.adresse }),
         el("td", {}, el("span", { class: "mdp", text: mdpDe(c) })),
@@ -379,7 +383,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
     for (const nom of noms) {
       const b = el("button", { type: "button", class: "btn", text: `Télécharger ${nom}` });
       b.addEventListener("click", () => telecharger(nom));
-      z.append(b);
+      ajouter(z, b);
     }
   }
 
@@ -394,7 +398,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
       box.addEventListener("change", () => ecrirePrealable(id, box.checked));
       const qui = etat?.fait ? el("span", { class: "qui", text: `Vérifié${etat.par ? " par " + (noms.get(etat.par) || "l'équipe") : " par l'équipe"}${etat.le ? ", " + dateCourte(etat.le) : ""}` }) : null;
       const span = el("span", {}, el("b", { class: "code", text: id + " " }), enLigne(texte), qui);
-      ul.append(el("li", {}, el("label", { for: `pre-${id}` }, box, span)));
+      ajouter(ul, el("li", {}, el("label", { for: `pre-${id}` }, box, span)));
     }
   }
 
@@ -402,13 +406,13 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
     const conteneur = $("#parcours");
     const saut = $("#saut");
     for (const p of PARCOURS) {
-      saut.append(el("a", { href: `#${p.code.toLowerCase()}`, "data-p": p.code }, document.createTextNode(p.code), el("span", { class: "mini", "aria-hidden": "true" })));
+      ajouter(saut, el("a", { href: `#${p.code.toLowerCase()}`, "data-p": p.code }, document.createTextNode(p.code), el("span", { class: "mini", "aria-hidden": "true" })));
       const section = el("section", { class: "parcours", id: p.code.toLowerCase(), "aria-labelledby": `t-${p.code}` });
       const entete = el("header");
       const meta = el("div", { class: "meta-parcours" });
-      if (p.origine) meta.append(el("span", {}, el("b", { text: `${ORIGINE} : ` }), document.createTextNode(p.origine)));
-      if ((p.regles || []).length) meta.append(el("span", {}, el("b", { text: "Règles : " }), document.createTextNode(p.regles.join(", "))));
-      entete.append(
+      if (p.origine) ajouter(meta, el("span", {}, el("b", { text: `${ORIGINE} : ` }), document.createTextNode(p.origine)));
+      if ((p.regles || []).length) ajouter(meta, el("span", {}, el("b", { text: "Règles : " }), document.createTextNode(p.regles.join(", "))));
+      ajouter(entete, 
         el("div", { class: "titre-parcours" }, el("span", { class: "plaque", text: p.code }), el("h2", { id: `t-${p.code}`, text: p.titre })),
         el("p", { class: "but" }, enLigne(p.but)),
         meta.childNodes.length ? meta : null,
@@ -416,16 +420,16 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
       if ((p.prerequis || []).length) {
         const pre = el("div", { class: "prerequis" }, el("h3", { text: "Prérequis" }));
         const ul = el("ul");
-        for (const t of p.prerequis) ul.append(el("li", {}, enLigne(t)));
-        pre.append(ul);
-        entete.append(pre);
+        for (const t of p.prerequis) ajouter(ul, el("li", {}, enLigne(t)));
+        ajouter(pre, ul);
+        ajouter(entete, pre);
       }
-      entete.append(el("p", { class: "avancement-parcours", id: `av-${p.code}` }));
-      section.append(entete);
+      ajouter(entete, el("p", { class: "avancement-parcours", id: `av-${p.code}` }));
+      ajouter(section, entete);
       const liste = el("ol", { class: "cas" });
-      for (const c of TOUS_LES_CAS.filter((x) => x.parcours === p.code)) liste.append(rendreCas(c));
-      section.append(liste, el("p", { class: "vide cache", id: `vide-${p.code}`, text: "Aucun cas de ce parcours ne correspond au filtre." }));
-      conteneur.append(section);
+      for (const c of TOUS_LES_CAS.filter((x) => x.parcours === p.code)) ajouter(liste, rendreCas(c));
+      ajouter(section, liste, el("p", { class: "vide cache", id: `vide-${p.code}`, text: "Aucun cas de ce parcours ne correspond au filtre." }));
+      ajouter(conteneur, section);
     }
   }
 
@@ -437,8 +441,8 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
       el("b", { text: c.compte }),
       compte ? document.createTextNode(` — ${compte.adresse} · mot de passe ${mdpDe(compte)}`) : null) : null;
     const etapes = el("ol", { class: "etapes" });
-    for (const e of c.etapes) etapes.append(el("li", {}, enLigne(e)));
-    li.append(
+    for (const e of c.etapes) ajouter(etapes, el("li", {}, enLigne(e)));
+    ajouter(li, 
       el("div", { class: "ident" }, el("span", { class: "num", text: c.id }), el("span", { class: `type ${c.type}`, text: TYPES[c.type] })),
       el("div", { class: "corps" },
         el("p", { class: "titre-cas", text: c.titre }),
@@ -453,15 +457,15 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
         const actuel = resultats.get(c.id)?.statut || "a_jouer";
         majCas(c.id, { statut: actuel === v ? "a_jouer" : v });
       });
-      groupe.append(b);
+      ajouter(groupe, b);
     }
-    li.append(groupe);
+    ajouter(li, groupe);
     const saisie = el("div", { class: "saisie" });
     const ligne = el("div", { class: "ligne" });
     const grav = el("select", { id: `grav-${c.id}`, "aria-label": `Gravité de l'anomalie ${c.id}`, class: "cache" });
-    for (const [v, l] of GRAVITES) grav.append(el("option", { value: v, text: l }));
+    for (const [v, l] of GRAVITES) ajouter(grav, el("option", { value: v, text: l }));
     grav.addEventListener("change", () => majCas(c.id, { gravite: grav.value }));
-    ligne.append(grav, el("span", { class: "signe" }), el("span", { class: "revise" }));
+    ajouter(ligne, grav, el("span", { class: "signe" }), el("span", { class: "revise" }));
     const note = el("textarea", { id: `note-${c.id}`, rows: "6", "aria-label": `Note sur le cas ${c.id}`, placeholder: "Texte exact affiché, entre guillemets ; appareil et taille d'écran ; heure ; ce qui diffère de l'attendu. Plusieurs remarques : une par ligne. Une capture d'écran se colle ici (Cmd+V ou Ctrl+V)." });
     let minuteur = null;
     const enregistrerNote = () => {
@@ -496,8 +500,8 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
       e.preventDefault();
       ajouterCaptures(c.id, f);
     });
-    saisie.append(ligne, note, captures);
-    li.append(saisie);
+    ajouter(saisie, ligne, note, captures);
+    ajouter(li, saisie);
     return li;
   }
 
@@ -556,7 +560,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
       const src = `/_blob/${cap.id}`;
       const img = el("img", { src, alt: `Capture ${i + 1} du cas ${id}${cap.nom ? " : " + cap.nom : ""}`, loading: "lazy" });
       const lien = el("a", { href: src, target: "_blank", rel: "noopener", title: "Ouvrir en grand" }, img);
-      img.addEventListener("error", () => { lien.textContent = ""; lien.append(el("span", { class: "indispo", text: "Capture non affichable ici" })); }, { once: true });
+      img.addEventListener("error", () => { lien.textContent = ""; ajouter(lien, el("span", { class: "indispo", text: "Capture non affichable ici" })); }, { once: true });
       const item = el("li", {}, lien, el("span", { class: "nom", text: cap.nom || `Capture ${i + 1}` }));
       if (ecritureOk) {
         const b = el("button", { type: "button", text: "Retirer", "aria-label": `Retirer la capture ${i + 1} du cas ${id}` });
@@ -565,9 +569,9 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
           retirerCapture(id, cap.id);
         });
         b.addEventListener("blur", () => { b.classList.remove("confirmer"); b.textContent = "Retirer"; });
-        item.append(b);
+        ajouter(item, b);
       }
-      ul.append(item);
+      ajouter(ul, item);
     });
   }
 
@@ -637,7 +641,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
       if (!n[k]) continue;
       const i = el("i", { class: k });
       i.style.width = `${(n[k] / total) * 100}%`;
-      barre.append(i);
+      ajouter(barre, i);
     }
   }
   function rendreSynthese() {
@@ -646,7 +650,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
     const comp = $("#compteurs");
     comp.textContent = "";
     const bloc = (val, lib) => el("div", { class: "compteur" }, el("b", { text: String(val) }), el("span", { text: lib }));
-    comp.append(bloc(`${total - n.a_jouer}/${total}`, "cas joués"), bloc(n.ok, "conformes"), bloc(n.ko, n.ko > 1 ? "anomalies" : "anomalie"), bloc(n.bloque, n.bloque > 1 ? "bloqués" : "bloqué"), bloc(n.na, "non joués"));
+    ajouter(comp, bloc(`${total - n.a_jouer}/${total}`, "cas joués"), bloc(n.ok, "conformes"), bloc(n.ko, n.ko > 1 ? "anomalies" : "anomalie"), bloc(n.bloque, n.bloque > 1 ? "bloqués" : "bloqué"), bloc(n.na, "non joués"));
     remplirBarre($("#barre-globale"), n, total);
     for (const p of PARCOURS) {
       const cas = TOUS_LES_CAS.filter((x) => x.parcours === p.code);
