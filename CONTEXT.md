@@ -161,6 +161,10 @@ _Avoid_: « à jour » au sens du réglage de GitHub
 Le réglage d'un projet (`ascendanceDocumentaire` du contrat, lu sur develop, désactivé par défaut) sous lequel une sous-PR verte, dont le sujet n'apporte depuis sa base que la documentation déclarée, entre sans mise à jour ni nouvelle CI ; l'arbre du squash est l'arbre testé plus ce seul delta, vérifié fichier par fichier.
 _Avoid_: dispense de CI, exception documentaire
 
+**Lot**:
+Le réglage d'un projet (`lots` du contrat, lu sur develop, désactivé par défaut) sous lequel le capitaine fusionne plusieurs PR prêtes vers develop dans une branche `lot/…`, attend une seule CI sur son sommet et le fait entrer par un commit de merge dont l'arbre est l'arbre testé ; rouge, ses PR deviennent suspectes et repassent par dichotomie.
+_Avoid_: train, merge queue, batch
+
 **Verrou du passage**:
 Le commentaire marqué `<!-- capitaine:passage <id> <epoch> -->` qu'un capitaine pose sur une PR au début de son passage et termine à sa sortie, TERM et INT compris, même pendant sa pose ou sa relecture : un autre capitaine saute la PR tant qu'il vit (90 minutes depuis sa date, le plus tard de l'epoch de la marque, réécrit à chaque rafraîchissement, et de sa création : au moins 90 minutes depuis sa pose ; un epoch en avance de plus de 5 minutes sur le lecteur est ignoré tant qu'il le reste, puis compte, donc une marque posée par une horloge en avance peut revivre jusqu'à son epoch + 90 minutes ; jamais de gel). Il évite le travail en double, la règle d'ascendance garde la sûreté. En code : `prendre_passage`, `rafraichir_passage`, `finir_passage` (`github.sh`), signés par `CAPITAINE_ID`.
 _Avoid_: verrou de la boucle (le `flock`, local à un clone)
