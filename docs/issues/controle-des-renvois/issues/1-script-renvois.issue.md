@@ -169,3 +169,10 @@ Les renvois de ligne de la spec sont revérifiés sur `main` 9.17.0 : aucun de c
   - le test de la sortie 2 sans `identifiants.mjs` suit le modèle de `skills/chaine/tickets/references/scripts/verify/tickets-gate.test.mjs` l. 174, pas `script()` ni `module()` de `depot-jouet.mjs`, qui posent toujours la grammaire ;
   - le banc de comparaison pose `contexte-ticket.mjs` à côté de la grammaire, comme `skills/chaine/revue-de-ticket/scripts/contexte-ticket.test.mjs` l. 14-45 ;
   - le nombre de lignes d'un fichier se compte comme `wc -l` quand il finit par un saut de ligne, et compte une ligne de plus sinon ; un cas au banc.
+- 2026-12-06 — Livré par la session du ticket. Choix non tranchés, décidés prudemment :
+  - un segment qui porte `<`, `{`, `*` ou `…` n'est lu ni comme chemin ni pour ses identifiants, comme un segment à espace (`docs/**/<ID>-*`) ;
+  - pour les annonces, une spec ou un ticket à plusieurs fichiers hors archive : tous sont lus ; plus d'annonces, moins de faux positifs ;
+  - un `` `.NN` `` sur une ligne qui porte une marque d'annonce annonce `<SPEC>.<NN>`, comme un identifiant écrit en entier ;
+  - `scripts/verify/tickets-regles.mjs` absent sort aussi en 2, avec sa cause, comme la grammaire ;
+  - un nom commence par une lettre, `_` ou `$` : un nombre seul entre accents graves (`` `2` l. 3 ``) n'est pas un nom de code ;
+  - les cibles de lien qui portent un schéma (`http:`, `mailto:`) ne sont pas lues, l'ancre seule (`#titre`) non plus.
