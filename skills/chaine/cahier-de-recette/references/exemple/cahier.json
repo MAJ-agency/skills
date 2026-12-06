@@ -1,0 +1,202 @@
+{
+  "format": 1,
+  "slug": "exemple",
+  "version": 2,
+  "titre": "Recette du règlement des inscriptions",
+  "chapeau": "Plateforme Démo, environnement d'essai. Quatre parcours, à jouer dans l'ordre. Chaque cas dit avec quel compte se connecter, où cliquer, et ce que vous devez voir. Les résultats sont enregistrés à chaque clic et partagés avec l'équipe.",
+  "guide": {
+    "introduction": "La recette vérifie, sur une copie d'essai de la Plateforme Démo qui ne contient aucune donnée réelle, que la livraison du règlement des inscriptions fait ce qui a été décidé. Vous jouez le rôle des utilisateurs (organisateurs d'une association, participants), vous suivez les étapes de chaque cas, et vous comparez l'écran avec « Ce que vous devez voir ».",
+    "encarts": [
+      "**Astuce : deux comptes à la fois.** Beaucoup de cas passent de l'organisateur au participant. Gardez l'organisateur dans une fenêtre normale et ouvrez le participant dans une fenêtre de navigation privée (Chrome : Cmd+Maj+N sur Mac, Ctrl+Maj+N sur PC) : vous n'aurez pas à vous déconnecter sans cesse.",
+      "**À ne pas confondre :** « Alice Martin » est une participante fictive du jeu de démonstration (PAR-ALI). Elle n'a rien à voir avec la personne qui joue la recette."
+    ]
+  },
+  "connexion": {
+    "motDePasse": "mot-de-passe-de-demo",
+    "etapes": [
+      "Ouvrez `https://essai.example.org/` (copiez l'adresse dans le navigateur). Vous arrivez sur la page « Connexion ».",
+      "**Comptes listés sur la page** : sous le formulaire, dans l'encadré « Comptes de démonstration », cliquez sur « Utiliser » à côté du compte indiqué dans le tableau ci-dessous : l'adresse et le mot de passe se remplissent. Cliquez sur « Se connecter ».",
+      "**Autres comptes** : tapez l'adresse électronique et le mot de passe dans le formulaire, puis « Se connecter ».",
+      "**Le mot de passe est le même pour tous les comptes de la recette : [[mdp]]**",
+      "**Changer de compte** : en bas du menu de gauche, cliquez sur votre nom, puis sur « Se déconnecter ». Sur téléphone, le menu s'ouvre par le bouton « Ouvrir le menu » en haut."
+    ]
+  },
+  "courriels": {
+    "introduction": "Plusieurs cas demandent de lire un courriel envoyé par la plateforme. Ils ne partent vers aucune vraie boîte :",
+    "etapes": [
+      "**« Courriels envoyés (démonstration) ».** Connectée avec un compte de démonstration (par exemple ORG-DEMO), cliquez en bas du menu de gauche sur votre nom, puis sur « Courriels envoyés (démonstration) ». Tous les courriels envoyés par l'environnement d'essai s'y lisent, quel que soit le destinataire, du plus récent au plus ancien."
+    ],
+    "note": "Les adresses en `@example.org` ne sont pas de vraies boîtes : leurs courriels se lisent uniquement dans « Courriels envoyés (démonstration) »."
+  },
+  "comptes": [
+    { "id": "ORG-DEMO", "adresse": "organisateur.demo@example.org", "role": "Administrateur principal de l'Association Démo", "acces": "Liste › « Admin de l'Association Démo »" },
+    { "id": "ORG-SEC", "adresse": "recette-secondaire@example.org", "role": "Administrateur non principal de l'Association Démo", "acces": "À taper" },
+    { "id": "ORG-TRO", "adresse": "association-sans-banque@example.org", "role": "Administrateur de l'Association Sans Banque (aucun compte bancaire)", "acces": "Liste › « Association Sans Banque »" },
+    { "id": "PAR-ALI", "adresse": "alice.martin@example.org", "role": "Alice Martin, participante fictive", "acces": "Liste › « Alice Martin, participante »" },
+    { "id": "PAR-BEN", "adresse": "benoit.leroy@example.org", "role": "Benoît Leroy, participant fictif", "acces": "À taper" },
+    { "id": "PAR-CLA", "adresse": "claire.petit@example.org", "role": "Claire Petit, participante fictive sans inscription", "acces": "À taper" }
+  ],
+  "preparation": "L'équipe a préparé l'environnement d'essai et vérifié chaque point. Rien à faire ici : la liste dit dans quel état vous trouverez les épreuves et les comptes.",
+  "prealables": [
+    { "id": "M1", "texte": "La livraison est sur l'environnement d'essai." },
+    { "id": "M2", "texte": "Trail du Plateau (démo) : inscriptions ouvertes jusqu'à la veille de l'épreuve ; droit d'inscription de 30 €." },
+    { "id": "M3", "texte": "Trail du Plateau, règlement : carte bancaire, virement (compte de l'association, IBAN se terminant par 042), chèque « à l'ordre de Association Démo », espèces « Au secrétariat, au retrait des dossards. »" },
+    { "id": "M4", "texte": "Trail du Plateau, inscriptions : Alice Martin (espèces annoncées, non reçues), Benoît Leroy (virement reçu)." },
+    { "id": "M5", "texte": "Association Sans Banque : aucune coordonnée bancaire ; Course du Vallon (démo) en brouillon." },
+    { "id": "M6", "texte": "Comptes de recette créés et actifs : ORG-SEC, mot de passe commun." }
+  ],
+  "fichiers": {
+    "introduction": "Téléchargez-le une fois sur votre ordinateur : le parcours R4 le demande.",
+    "liste": [{ "nom": "logo-a-fictif.png", "chemin": "fichiers/logo-a-fictif.png" }]
+  },
+  "raccourcis": {
+    "GERER": "Dans le menu de gauche, cliquez sur « Épreuves », puis, sur la carte « Trail du Plateau (démo) », sur « Gérer → ».",
+    "PARAM": "Sur la fiche de l'épreuve, cliquez sur « Paramètres », puis, dans le sommaire à gauche, sur « {1} ».",
+    "ENREGISTRER": "En bas de la page, cliquez sur « Enregistrer ».",
+    "FICHE": "{{GERER}} Cliquez sur l'onglet « Inscrits », puis sur le nom « {1} » pour ouvrir sa fiche.",
+    "COURRIELS": "En bas du menu de gauche, cliquez sur votre nom, puis sur « Courriels envoyés (démonstration) »."
+  },
+  "parcours": [
+    {
+      "code": "R1",
+      "titre": "Paramétrer le règlement d'une épreuve",
+      "but": "L'organisateur choisit les modes de règlement proposés au participant, dans quel ordre, et ne peut pas ouvrir le virement sans compte bancaire.",
+      "origine": "Retour 03",
+      "regles": ["RULE_DEMO_PAI-47", "RULE_DEMO_PAI-50"],
+      "prealables": ["M3", "M5"],
+      "prerequis": ["Déjà en place : M3 (règlement du Trail du Plateau) et M5 (Association Sans Banque sans compte bancaire)."],
+      "cas": [
+        {
+          "id": "R1.1", "type": "nominal", "compte": "ORG-DEMO", "titre": "L'ordre des modes",
+          "etapes": ["{{GERER}}", "{{PARAM|Règlement des inscriptions}}", "Descendez sous les blocs des modes (virement, chèque, espèces)."],
+          "attendu": "Un encadré « Ordre proposé au participant » : la carte bancaire en premier, puis Virement, Chèque, Espèces. Le premier n'a pas de bouton « Monter », le dernier pas de « Descendre »."
+        },
+        {
+          "id": "R1.2", "type": "nominal", "compte": "ORG-DEMO", "titre": "Changer l'ordre",
+          "etapes": ["Sur la ligne « Espèces », cliquez deux fois sur « Monter ».", "{{ENREGISTRER}}", "Rechargez la page (F5, ou Cmd+R sur Mac) et revenez à la section."],
+          "attendu": "L'ordre devient Espèces, Virement, Chèque, et il est gardé après rechargement. Laissez cet ordre : R2 le relit."
+        },
+        {
+          "id": "R1.5", "type": "variante", "compte": "ORG-DEMO", "titre": "Un seul mode en plus de la carte",
+          "etapes": ["Désactivez le chèque, puis le virement. N'enregistrez pas.", "Rechargez la page sans enregistrer (acceptez la perte des modifications)."],
+          "attendu": "Avec un seul mode en plus de la carte, l'encadré de l'ordre disparaît. Après rechargement, les trois modes sont de nouveau ouverts.",
+          "revise": 2
+        },
+        {
+          "id": "R1.3", "type": "erreur", "compte": "ORG-TRO", "titre": "Virement sans compte bancaire",
+          "etapes": ["Menu « Épreuves » › carte « Course du Vallon (démo) » › « Paramétrer → ».", "Dans le sommaire, cliquez sur « Règlement des inscriptions », puis activez le virement."],
+          "attendu": "Sous le bloc du virement, un message rouge dit qu'il faut d'abord renseigner le compte bancaire de l'association. Notez le texte exact du message."
+        },
+        {
+          "id": "R1.4", "type": "mobile", "compte": "ORG-DEMO", "titre": "Sur téléphone et tablette",
+          "etapes": ["Refaites les cas R1.1 et R1.3 en largeur 375 px, puis 768 px."],
+          "attendu": "« Monter » et « Descendre » se touchent facilement au doigt ; le message rouge se lit ; rien ne dépasse sur le côté."
+        }
+      ]
+    },
+    {
+      "code": "R2",
+      "titre": "Ce que le participant reçoit pour régler",
+      "but": "Le participant voit les modes dans l'ordre choisi par l'association, dans son dossier et dans les courriels.",
+      "origine": "Retour 03",
+      "regles": ["RULE_DEMO_PAI-47", "RULE_DEMO_INS-12"],
+      "prealables": ["M2", "M4"],
+      "prerequis": ["R1.2 joué : ordre Espèces, Virement, Chèque au Trail du Plateau.", "Déjà en place : M4."],
+      "cas": [
+        {
+          "id": "R2.1", "type": "nominal", "compte": "PAR-ALI", "titre": "Les modes dans le dossier du participant",
+          "etapes": ["Dans le menu de gauche, cliquez sur « Mes inscriptions », puis sur la carte « Trail du Plateau (démo) ».", "Descendez jusqu'au règlement."],
+          "attendu": "« Comment réglez-vous 30,00 € ? » et des cartes dans cet ordre : Carte bancaire, Espèces, Virement, Chèque. La carte « Espèces » est marquée « Annoncé »."
+        },
+        {
+          "id": "R2.2", "type": "nominal", "compte": "ORG-DEMO", "titre": "Le courriel d'inscription dit comment régler",
+          "etapes": ["{{GERER}}", "Cliquez sur « Inscrire un participant », choisissez Claire Petit (claire.petit@example.org), validez sans règlement reçu.", "{{COURRIELS}}"],
+          "attendu": "Le courriel dit « Il reste 30,00 € à régler », puis « Pour régler : » avec une ligne par mode, dans l'ordre de l'association."
+        },
+        {
+          "id": "R2.3", "type": "variante", "compte": "ORG-DEMO", "titre": "Le bulletin papier",
+          "etapes": ["{{GERER}}", "« Plus d'actions » › « Télécharger le bulletin papier (PDF) »."],
+          "attendu": "Deux pages, le bloc « Règlement » dans l'ordre de l'association.",
+          "retire": "Le bulletin papier est sorti du périmètre de la livraison (décision du produit, version 2)."
+        },
+        {
+          "id": "R2.4", "type": "confirmer", "compte": "PAR-BEN", "titre": "Le reçu d'un virement",
+          "etapes": ["Ouvrez le dossier du Trail du Plateau, carte « Règlement »."],
+          "attendu": "Notez ce que dit la carte d'un virement reçu (texte exact) : l'équipe tranchera s'il doit nommer la date de réception."
+        },
+        {
+          "id": "R2.5", "type": "mobile", "compte": "PAR-ALI", "titre": "Sur téléphone",
+          "etapes": ["Refaites R2.1 en largeur 375 px."],
+          "attendu": "Les cartes des modes se touchent ; l'IBAN se lit et se copie ; rien ne dépasse sur le côté."
+        }
+      ]
+    },
+    {
+      "code": "R3",
+      "titre": "Suivre les espèces non reçues",
+      "but": "L'association voit les espèces non reçues à temps et les filtre.",
+      "origine": "Retour 04",
+      "regles": ["RULE_DEMO_PAI-50"],
+      "prealables": ["M4", "M6"],
+      "prerequis": ["Déjà en place : M4 (Alice : espèces annoncées, non reçues)."],
+      "cas": [
+        {
+          "id": "R3.1", "type": "nominal", "compte": "ORG-DEMO", "titre": "Espèces en retard dans la liste",
+          "etapes": ["{{GERER}}", "{{PARAM|Règlement des inscriptions}}", "Passez la date limite des espèces à hier.", "{{ENREGISTRER}}", "Revenez à la fiche et ouvrez l'onglet « Inscrits »."],
+          "attendu": "Sur la ligne d'Alice Martin, une pastille rouge et « espèces non reçues au {date d'hier} »."
+        },
+        {
+          "id": "R3.2", "type": "nominal", "compte": "ORG-DEMO", "titre": "Le filtre « Espèces non reçues »",
+          "etapes": ["Dans l'onglet « Inscrits », cliquez sur « Filtres », puis cochez « Espèces non reçues »."],
+          "attendu": "Seule Alice Martin reste ; un rappel du filtre s'affiche."
+        },
+        {
+          "id": "R3.3", "type": "contre", "compte": "ORG-SEC", "titre": "Un administrateur non principal voit la même liste",
+          "etapes": ["{{FICHE|Alice Martin}}"],
+          "attendu": "La même pastille et le même texte que pour ORG-DEMO en R3.1."
+        },
+        {
+          "id": "R3.4", "type": "nominal", "compte": "ORG-DEMO", "titre": "Remettre la date limite",
+          "etapes": ["{{PARAM|Règlement des inscriptions}}", "Remettez la date limite des espèces à la veille de l'épreuve.", "{{ENREGISTRER}}"],
+          "attendu": "La pastille rouge disparaît de la ligne d'Alice Martin."
+        },
+        {
+          "id": "R3.5", "type": "mobile", "compte": "ORG-DEMO", "titre": "Sur téléphone et tablette",
+          "etapes": ["Refaites R3.1 et R3.2 en 375 px puis 768 px."],
+          "attendu": "La pastille et le filtre se lisent ; rien ne dépasse sur le côté."
+        }
+      ]
+    },
+    {
+      "code": "R4",
+      "titre": "Le logo de l'association",
+      "but": "L'organisateur dépose le logo de l'association, qui apparaît sur la fiche publique de l'épreuve.",
+      "origine": "Retour 08",
+      "regles": [],
+      "prealables": ["M1"],
+      "prerequis": ["Le logo fictif téléchargé (plus haut)."],
+      "cas": [
+        {
+          "id": "R4.1", "type": "nominal", "compte": "ORG-DEMO", "titre": "Déposer le logo",
+          "etapes": ["Menu « Mon association » › « Identité ».", "Déposez logo-a-fictif.png dans « Logo »."],
+          "attendu": "Une vignette du logo s'affiche, avec « Remplacer » et « Retirer »."
+        },
+        {
+          "id": "R4.2", "type": "erreur", "compte": "ORG-DEMO", "titre": "Un fichier qui n'est pas une image",
+          "etapes": ["Déposez un fichier texte dans « Logo »."],
+          "attendu": "Un message dit que seules les images PNG, JPEG ou SVG sont acceptées ; le logo de R4.1 reste."
+        },
+        {
+          "id": "R4.3", "type": "contre", "compte": "PAR-CLA", "titre": "Le logo côté participant",
+          "etapes": ["Menu « Épreuves » : ouvrez la fiche publique du Trail du Plateau."],
+          "attendu": "Le logo de l'association s'affiche en tête de la fiche."
+        },
+        {
+          "id": "R4.4", "type": "mobile", "compte": "PAR-CLA", "titre": "Sur téléphone",
+          "etapes": ["La fiche publique en 375 px."],
+          "attendu": "Le logo tient dans la largeur, sans être déformé."
+        }
+      ]
+    }
+  ]
+}

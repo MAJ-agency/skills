@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.21.0 — 2026-12-06
+## 9.22.0 — 2026-12-06
 
 Mineure : les index générés ne sont plus jamais en conflit dans une fusion faite par une session ; un pilote de fusion git les prend de l'autre côté, puis les régénère.
 
@@ -17,6 +17,23 @@ Mineure : les index générés ne sont plus jamais en conflit dans une fusion fa
 
 - Reposer l'étape 2.3 bis de `socle-chaine-de-production`, par une PR vers `develop` dont le ticket couvre `.husky/**` et `scripts/**` par sa ligne `Sensibles:` : `scripts/docs/index-fusion.mjs` et son banc, `node scripts/docs/index-fusion.mjs ecrire` (`.gitattributes`), `.husky/post-merge`, la ligne `regenerer` du gabarit `.husky/pre-commit` (avant lint-staged), `prepare` et `check:index-fusion` ; puis `pnpm install` (qui déclare le pilote) et `node --test scripts/docs/index-fusion.test.mjs`. Chaque clone déjà fait déclare le pilote à son prochain `pnpm install`.
 - Reposer la ligne de l'étape 4 de `docs/agents/chaine-de-production.md` § 5 et `scripts/chaine/sujet.sh` (en-tête seul).
+
+## 9.21.0 — 2026-12-06
+
+Mineure : un skill neuf, `cahier-de-recette`, la recette d'une livraison par une recetteuse humaine dans une page Claude Artifact.
+
+### Ce qui change
+
+- **Le cahier devient une donnée du projet** : `docs/recette/campagnes/<slug>/cahier.json`, versionné, aux identifiants de cas explicites et stables (`R1.4`). Un cas ne se supprime ni ne se renumérote : il se marque `retire` ; un cas changé porte `revise` ; `valider --precedent` le tient.
+- **Un script testé**, `scripts/cahier.mjs`, lancé depuis le dossier du skill : `valider` (comptes, règles au registre, préalables et cas cités, un cas téléphone par parcours, identifiants), `page` (le gabarit et le cahier en données), `resultats` (l'avancement et les anomalies triées par gravité, en Markdown prêt pour les tickets), `branchement`.
+- **Une page commune**, `references/page/gabarit.html`, publiée par campagne avec `references/page/capacites.json` ; ses résultats sont rangés sous l'identifiant du cas. Un gabarit plutôt qu'un type d'artifact : une session ne peut pas publier de type.
+- **Six phases avec arrêts** : rédiger (validation humaine), préparer, publier et prévenir, lire, rejeu agent sur demande seulement (photo avant, remise en état vérifiée), trier en défaut, décision du produit ou écart du cahier.
+- `recette-humaine`, phase 4 : les anomalies triées en défauts d'une campagne y entrent au même format.
+
+### Ce qu'un projet fait pour en profiter
+
+- Brancher le projet une fois : la section `recette` de `.claude/chaine.json` et les scripts `mettreEnPlace` et `verifierPrealables` du projet (`references/branchement.md` du skill), puis `node <dossier du skill>/scripts/cahier.mjs branchement`. Le rejeu agent demande en plus `photo` et `remiseEnEtat`.
+- Rien à reposer pour le skill : le script se lance depuis le plugin. Un projet dont la documentation cite `maj-skills:cahier-de-recette` repose `scripts/verify/references-agent-integrees.json` (gabarit de `socle-monorepo`), qui l'admet désormais.
 
 ## 9.20.0 — 2026-12-06
 

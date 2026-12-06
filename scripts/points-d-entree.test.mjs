@@ -30,6 +30,7 @@ const SCRIPTS = [
   { nom: "corrections-de-forme", fichier: "skills/chaine/fusionner/scripts/corrections-de-forme.mjs", args: [], statut: 2, sortie: /^usage : node corrections-de-forme\.mjs compter [^\n]*\n[^\n]* lister [^\n]*\n[^\n]* appliquer [^\n]*\n[^\n]* retirer / },
   { nom: "demande", fichier: "skills/chaine/fusionner/scripts/demande.mjs", args: [], statut: 2, sortie: /usage : node demande\.mjs/ },
   { nom: "relecteur", fichier: "skills/chaine/relecteur/scripts/relecteur.mjs", args: [], statut: 2, sortie: /relecteur : usage : relecteur\.mjs passe/ },
+  { nom: "cahier", fichier: "skills/chaine/cahier-de-recette/scripts/cahier.mjs", args: [], statut: 2, sortie: /^usage : node cahier\.mjs valider/ },
   { nom: "chemins-sensibles", fichier: "skills/chaine/revue-adversariale/scripts/chemins-sensibles.mjs", args: ["--garde"], statut: 2, sortie: /^usage : chemins-sensibles\.mjs --garde --base/ },
 ];
 
