@@ -66,6 +66,24 @@ const ajouter = (d, ...commentaires) => {
 const DEMANDE = (sha) => `À relire — sommet ${sha} — Session: session_auteur — Conducteur: session_conducteur`;
 const verdict = (sha, tour, session, mot, { bloquants = mot === 'refusé' ? 1 : 0, securite = null } = {}) =>
   ['<!-- relecture:verdict -->', `Sommet relu: ${sha}`, `Tour: ${tour}`, `Verdict: ${mot}`, `Bloquants: ${bloquants}`, `Session: ${session}`, ...(securite ? [`/security-review: ${securite}`] : []), '', '- constats'].join('\n');
+// Le plafond (spec relecture-bornee, A-8, A-9) : au premier d'une PR, le plafond d'office ; au second, la décision attendue.
+const RESTREINT = (sha, tour = 3) => `Plafond — régime restreint — tour ${tour} — sommet ${sha}`;
+const OFFICE = "PR 12 : plafond au troisième tour refusé, régime restreint posé d'office";
+const LIGNES_OFFICE = [
+  ['auteur', 'session_auteur', 'verdict écrit sur la PR 12 : refusé ; plafond au troisième tour refusé : régime restreint, seuls la sécurité et les règles hautes bloquent encore'],
+  ['conducteur', 'session_conducteur', OFFICE],
+  ['architecte', null, OFFICE],
+];
+const ATTENDUE = 'PR 12 : plafond atteint au troisième tour refusé, décision attendue';
+const LIGNES_SECOND = [['auteur', 'session_auteur', 'verdict écrit sur la PR 12 : refusé'], ['conducteur', 'session_conducteur', ATTENDUE], ['architecte', null, ATTENDUE]];
+// Un plafond et une décision avant les trois tours : le plafond qui suit est le second.
+const AVANT_SECOND = [['Plafond — décision attendue', 1], ['Décision de plafond — ticket récrit, la PR repart', 1]];
+// Les commentaires du plafond attendus sur la PR : celui que le geste écrit, plus ceux déjà là avant les trois tours.
+const ecrits = (cas, sha) => 1 + cas.avant.filter(([corps]) => corps === cas.commentaire(sha)).length;
+const PLAFONDS = [
+  { nom: 'premier plafond', avant: [], commentaire: RESTREINT, lignes: LIGNES_OFFICE, rejeu: "PR 12 : régime restreint posé d'office, redemande de relecture attendue" },
+  { nom: 'second plafond', avant: AVANT_SECOND, commentaire: () => 'Plafond — décision attendue', lignes: LIGNES_SECOND, rejeu: 'PR 12 : décision de plafond attendue' },
+];
 const distribution = (tour, sha, sessions, suite = '') => `Relecture — tour ${tour} — sommet ${sha} — sessions ${sessions.join(', ')}${suite}`;
 
 // Une PR 12 vers develop, ouverte à 10 h, qui porte `à-relire` et la demande de son auteur ; ses commentaires datés
@@ -195,19 +213,22 @@ test('règle 5 : une session que le modèle lit morte est remplacée une fois, l
   assert.equal(e.json(q)[0].distribution, distribution(1, s2, ['session_rel2'], ' (remplace session_rel1)'));
 });
 
-test('le plafond : au troisième tour refusé, `à-reprendre`, puis le commentaire `Plafond — décision attendue` ; l’architecte prévenu', () => {
-  const d = monter();
-  const sha = pr(d);
-  const p = d.etat().pulls[0];
-  let m = 2;
-  for (const tour of [1, 2, 3]) p.commentaires.push({ body: distribution(tour, sha, ['session_rel1']), created_at: minute(m++) }, { body: verdict(sha, tour, 'session_rel1', 'refusé'), created_at: minute(m++) });
-  d.github({ pulls: [p] });
-  const g = d.json(d.lancer('jouer', '12'))[0];
-  assert.deepEqual([g.regle, g.geste, g.joue], [1, 'plafonner', true]);
-  assert.deepEqual(g.lignes.map((l) => l.a), ['auteur', 'conducteur', 'architecte']);
-  assert.deepEqual(ecritures(d), ['POST issues/12/labels à-reprendre', 'POST issues/12/comments', 'DELETE issues/12/labels/à-relire'], 'l’étiquette, puis le commentaire, puis le retrait (suite du ticket 66)');
-  assert.equal(d.etat().pulls[0].commentaires.at(-1).body, 'Plafond — décision attendue');
-  assert.equal(d.json(d.lancer('jouer', '12'))[0].geste, 'rien', 'rejoué : rien, aucune ligne de plus');
+test('le plafond : au troisième tour refusé, `à-reprendre`, puis le commentaire du plafond (au premier, `Plafond — régime restreint — …` ; au second, `Plafond — décision attendue`) ; l’architecte prévenu', () => {
+  for (const cas of PLAFONDS) {
+    const d = monter();
+    const sha = pr(d);
+    const p = d.etat().pulls[0];
+    let m = 2;
+    for (const [body, a] of cas.avant) p.commentaires.push({ body, created_at: minute(a) });
+    for (const tour of [1, 2, 3]) p.commentaires.push({ body: distribution(tour, sha, ['session_rel1']), created_at: minute(m++) }, { body: verdict(sha, tour, 'session_rel1', 'refusé'), created_at: minute(m++) });
+    d.github({ pulls: [p] });
+    const g = d.json(d.lancer('jouer', '12'))[0];
+    assert.deepEqual([g.regle, g.geste, g.joue], [1, 'plafonner', true], cas.nom);
+    assert.deepEqual(g.lignes.map((l) => [l.a, l.session, l.texte]), cas.lignes, cas.nom);
+    assert.deepEqual(ecritures(d), ['POST issues/12/labels à-reprendre', 'POST issues/12/comments', 'DELETE issues/12/labels/à-relire'], `${cas.nom} : l’étiquette, puis le commentaire, puis le retrait (suite du ticket 66)`);
+    assert.equal(d.etat().pulls[0].commentaires.at(-1).body, cas.commentaire(sha), cas.nom);
+    assert.equal(d.json(d.lancer('jouer', '12'))[0].geste, 'rien', `${cas.nom} : rejoué, rien, aucune ligne de plus`);
+  }
 });
 
 test('« même contenu propre » : une PR que le capitaine a mise à jour avec develop garde son verdict', () => {
@@ -654,24 +675,24 @@ test('`relecture.documentationSimple` : une PR de pure documentation qui touche 
     return m.json(m.lancer('passe')).map((g) => [g.geste, g.nombre, g.faits.exiges, g.faits.effort]);
   };
   const SIMPLE = { ...CONTRAT, relecture: { ...CONTRAT.relecture, documentationSimple: true } };
-  // Sans le réglage : une règle haute neuve demande deux sessions, au couple sensible.
+  // Sans le réglage : une règle haute neuve exige deux relectures, au couple sensible ; une session par distribution.
   const sans = monter();
   pr(sans, { fichiers: { [REGLE]: regle('high') } });
-  assert.deepEqual(faits(sans), [['distribuer', 2, 2, 'xhigh']]);
+  assert.deepEqual(faits(sans), [['distribuer', 1, 2, 'xhigh']]);
   // Avec : une session, au couple ordinaire.
   const avec = monter({ contrat: SIMPLE });
   pr(avec, { fichiers: { [REGLE]: regle('high') } });
   assert.deepEqual(faits(avec), [['distribuer', 1, 1, 'medium']]);
-  // La descente d'une règle haute de develop : deux sessions, au couple sensible.
+  // La descente d'une règle haute de develop : deux relectures, au couple sensible.
   const descente = monter({ contrat: SIMPLE });
   descente.branche('develop', 'origin/develop', { [REGLE]: regle('high') });
   descente.git('switch', '-q', '--detach', 'origin/develop');
   pr(descente, { fichiers: { [REGLE]: regle('medium') } });
-  assert.deepEqual(faits(descente), [['distribuer', 2, 2, 'xhigh']]);
+  assert.deepEqual(faits(descente), [['distribuer', 1, 2, 'xhigh']]);
   // Du code avec la règle : le calcul entier.
   const code = monter({ contrat: SIMPLE });
   pr(code, { fichiers: { [REGLE]: regle('high'), 'src/a.mjs': 'export const a = 1;\n' } });
-  assert.deepEqual(faits(code), [['distribuer', 2, 2, 'xhigh']]);
+  assert.deepEqual(faits(code), [['distribuer', 1, 2, 'xhigh']]);
 });
 
 test('X5 — un fichier `--sessions` mal formé sort en 2, sa cause dite', () => {
@@ -818,7 +839,7 @@ test('X17 — aucun hook ne joue : un post-checkout qui récrit un fichier suivi
   }
 });
 
-test('N1 à N4, N7 — les calculs en panne : chemins sensibles en échec, PR sensible ; « double relecture » ou « même contenu » illisible, tracés ; « exigée », deux sessions au couple sensible', () => {
+test('N1 à N4, N7 — les calculs en panne : chemins sensibles en échec, PR sensible ; « double relecture » ou « même contenu » illisible, tracés ; « exigée », une session au couple sensible', () => {
   const s = monter();
   s.talon('chemins-sensibles.mjs', 'process.exit(2);\n');
   pr(s);
@@ -843,10 +864,57 @@ test('N1 à N4, N7 — les calculs en panne : chemins sensibles en échec, PR se
   const x = monter();
   x.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
   pr(x);
-  assert.deepEqual(x.json(x.lancer('passe')).map((y) => [y.geste, y.nombre, y.faits.exiges, y.faits.effort]), [['distribuer', 2, 2, 'xhigh']], 'une PR double : deux sessions au couple sensible');
+  assert.deepEqual(x.json(x.lancer('passe')).map((y) => [y.geste, y.nombre, y.faits.exiges, y.faits.effort]), [['distribuer', 1, 2, 'xhigh']], 'une PR double : une session au couple sensible');
   const sommet = x.git('rev-parse', 'origin/feat/a');
   assert.equal(distribuer(x, sommet, 'opus/xhigh', 'session_rel1', 'session_rel1').status, 2, 'deux fois la même session ne font pas deux relectures');
-  assert.equal(distribuer(x, sommet, 'opus/xhigh', 'session_rel1', 'session_rel2').status, 0);
+  assert.equal(distribuer(x, sommet, 'opus/xhigh', 'session_rel1', 'session_rel2').status, 2, 'une seule session attendue');
+  const r = distribuer(x, sommet, 'opus/xhigh', 'session_rel1');
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('second avis — `distribuer` d\'une PR double écrit ` (double)`, en règle 6 comme en règle 4 (spec second-avis, A-14)', () => {
+  const x = monter();
+  x.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
+  const sha = pr(x);
+  const r = distribuer(x, sha, 'opus/xhigh', 'session_rel1');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(x.json(r)[0].distribution, distribution(1, sha, ['session_rel1'], ' (double)'));
+  // La reprise après un refus arbitré (règle 4), à la façon de N10 : la session qui a refusé, la mention en dernier.
+  const d = monter();
+  d.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
+  const s2 = pr(d);
+  ajouter(d, [distribution(1, s2, ['session_rel1'], ' (double)'), 2], [verdict(s2, 1, 'session_rel1', 'refusé'), 3], ['Arbitrage — R3, src/a.mjs:1 — écarté — le cas est couvert ailleurs', 4]);
+  const g = d.json(d.lancer('jouer', '12'))[0];
+  assert.deepEqual([g.regle, g.geste, g.tour, g.nombre, g.preferees, g.archiver, g.double], [4, 'distribuer', 2, 1, ['session_rel1'], [], true]);
+  const q = distribuer(d, s2, 'opus/xhigh', 'session_rel1');
+  assert.equal(q.status, 0, q.stderr);
+  assert.equal(d.json(q)[0].distribution, distribution(2, s2, ['session_rel1'], ' (après arbitrage, non compté) (double)'));
+});
+
+test('second avis — `remplacer`, cause `double`, écrit `(remplace …) (double)` ; une décision d\'avant, sans le champ `double`, n\'écrit pas la mention', () => {
+  const d = monter();
+  d.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
+  const sha = pr(d);
+  ajouter(d, [distribution(1, sha, ['session_rel1']), 2], [verdict(sha, 1, 'session_rel1', 'validé'), 3]);
+  const g = d.json(d.lancer('jouer', '12'))[0];
+  assert.deepEqual([g.geste, g.session, g.cause, g.double], ['remplacer', 'session_rel1', 'double', true]);
+  const r = distribuer(d, sha, 'opus/xhigh', 'session_rel2');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel2'], ' (remplace session_rel1) (double)'));
+  // Une décision qui ne rend pas le champ `double` : la distribution s'écrit sans la mention.
+  const a = monter();
+  a.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
+  a.talon('decision-neuve.mjs', readFileSync(script('fusionner', 'decision-relecteur.mjs'), 'utf8'));
+  a.talon('decision-relecteur.mjs', "export * from './decision-neuve.mjs';\nimport { decider as neuf } from './decision-neuve.mjs';\nexport function decider(e) {\n  const { double, ...g } = neuf(e);\n  return g;\n}\n");
+  const s2 = pr(a);
+  ajouter(a, [distribution(1, s2, ['session_rel1'], ' (double)'), 2]);
+  const etats = join(a.racine, 'sessions.json');
+  writeFileSync(etats, JSON.stringify({ session_rel1: 'morte' }));
+  const h = a.json(a.lancer('jouer', '12', '--sessions', etats))[0];
+  assert.deepEqual([h.geste, h.cause, 'double' in h], ['remplacer', 'morte', false]);
+  const q = distribuer(a, s2, 'opus/xhigh', 'session_rel2', '--sessions', etats);
+  assert.equal(q.status, 0, q.stderr);
+  assert.equal(a.json(q)[0].distribution, distribution(1, s2, ['session_rel2'], ' (remplace session_rel1)'));
 });
 
 // Suite du lot 5 (A-192, point 1 ; ticket 75) : un calcul sorti en 69 dit qu'un outil manque au poste, pour toute PR.
@@ -954,11 +1022,11 @@ test('un poste sans `gh` : `preparer` sort en 6 avec sa cause, la passe, `jouer`
   assert.deepEqual(ecritures(q), []);
 });
 
-test('N9 — `completer` : une seconde session ajoutée au tour, `(complète)`', () => {
+test('N9 — `completer` : une seconde session ajoutée au tour quand la première a validé, `(complète) (double)`', () => {
   const d = monter();
   d.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
   const sha = pr(d);
-  ajouter(d, [distribution(1, sha, ['session_rel1']), 2]);
+  ajouter(d, [distribution(1, sha, ['session_rel1'], ' (double)'), 2], [verdict(sha, 1, 'session_rel1', 'validé'), 3]);
   const g = d.json(d.lancer('jouer', '12'))[0];
   assert.deepEqual([g.geste, g.manque], ['completer', 1]);
   assert.equal(distribuer(d, sha, 'opus/xhigh', 'session_rel1').status, 2, 'une session déjà du tour');
@@ -966,7 +1034,7 @@ test('N9 — `completer` : une seconde session ajoutée au tour, `(complète)`',
   assert.equal(distribuer(d, sha, 'opus/xhigh', 'b', 'b').status, 2, 'deux fois la même');
   const r = distribuer(d, sha, 'opus/xhigh', 'session_rel2');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel1', 'session_rel2'], ' (complète)'));
+  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel1', 'session_rel2'], ' (complète) (double)'));
 });
 
 test('N10 — la reprise après arbitrage (règle 4) : un tour neuf aux mêmes sessions, `(après arbitrage, non compté)`', () => {
@@ -1015,14 +1083,18 @@ test('contre-relecture — la veille finit à sa durée : elle ne commence aucun
 });
 
 test('contre-relecture — le plafond se dit à l’auteur, au conducteur et à l’architecte même quand `à-reprendre` est restée posée', () => {
-  const d = monter();
-  const sha = pr(d, { labels: ['à-relire', 'à-reprendre'] });
-  let m = 2;
-  for (const tour of [1, 2, 3]) ajouter(d, [distribution(tour, sha, ['session_rel1']), m++], [verdict(sha, tour, 'session_rel1', 'refusé'), m++]);
-  const g = d.json(d.lancer('jouer', '12'))[0];
-  assert.deepEqual([g.geste, g.joue, g.lignes.map((l) => l.a)], ['plafonner', true, ['auteur', 'conducteur', 'architecte']]);
-  assert.deepEqual(ecritures(d), ['POST issues/12/comments', 'DELETE issues/12/labels/à-relire']);
-  assert.deepEqual(d.json(d.lancer('jouer', '12')).map((x) => [x.geste, x.lignes]), [['rien', []]], 'rejoué : rien, aucune ligne de plus');
+  for (const cas of PLAFONDS) {
+    const d = monter();
+    const sha = pr(d, { labels: ['à-relire', 'à-reprendre'] });
+    let m = 2;
+    if (cas.avant.length > 0) ajouter(d, ...cas.avant);
+    for (const tour of [1, 2, 3]) ajouter(d, [distribution(tour, sha, ['session_rel1']), m++], [verdict(sha, tour, 'session_rel1', 'refusé'), m++]);
+    const g = d.json(d.lancer('jouer', '12'))[0];
+    assert.deepEqual([g.geste, g.joue, g.lignes.map((l) => [l.a, l.session, l.texte])], ['plafonner', true, cas.lignes], cas.nom);
+    assert.deepEqual(ecritures(d), ['POST issues/12/comments', 'DELETE issues/12/labels/à-relire'], cas.nom);
+    assert.equal(d.etat().pulls[0].commentaires.filter((c) => (c.body ?? c) === cas.commentaire(sha)).length, ecrits(cas, sha), `${cas.nom} : le commentaire du plafond, écrit une fois`);
+    assert.deepEqual(d.json(d.lancer('jouer', '12')).map((x) => [x.geste, x.lignes]), [['rien', []]], `${cas.nom} : rejoué, rien, aucune ligne de plus`);
+  }
 });
 
 test('contre-relecture — les `GIT_CONFIG_*` de la session sont complétés, jamais remplacés : une réécriture d’URL tient', () => {
@@ -1225,10 +1297,11 @@ test('suite 66 — un passage rejoué (l’étiquette posée par lui, après le 
 });
 
 test('suite 66 — C12 : un plafond à moitié écrit se rejoue entier : l’étiquette d’abord ; la pose ou le commentaire refusés, le rejeu prévient l’architecte, un seul commentaire', () => {
-  for (const refus of ['-X POST*labels', '-X POST*comments']) {
+  for (const [refus, cas] of PLAFONDS.flatMap((c) => ['-X POST*labels', '-X POST*comments'].map((r) => [r, c]))) {
     const d = monter();
     const sha = pr(d);
     let m = 2;
+    if (cas.avant.length > 0) ajouter(d, ...cas.avant);
     for (const tour of [1, 2, 3]) ajouter(d, [distribution(tour, sha, ['session_rel1']), m++], [verdict(sha, tour, 'session_rel1', 'refusé'), m++]);
     // Un gh qui refuse une fois la première écriture de cette forme, puis laisse passer.
     Object.assign(d.env, { BANC_FAUX_GH: join(CHAINE, 'sujet/scripts/faux-gh.mjs'), BANC_REFUS: refus });
@@ -1237,9 +1310,9 @@ test('suite 66 — C12 : un plafond à moitié écrit se rejoue entier : l’ét
     const r = d.lancer('jouer', '12');
     assert.equal(r.status, 0, r.stderr);
     const g = d.json(r)[0];
-    assert.deepEqual([g.geste, g.lignes.map((l) => l.a)], ['plafonner', ['auteur', 'conducteur', 'architecte']], refus);
-    assert.equal(d.etat().pulls[0].commentaires.filter((c) => (c.body ?? c) === 'Plafond — décision attendue').length, 1, refus);
-    assert.deepEqual(d.etat().pulls[0].labels, ['à-reprendre'], refus);
+    assert.deepEqual([g.geste, g.lignes.map((l) => [l.a, l.session, l.texte])], ['plafonner', cas.lignes], `${cas.nom}, ${refus}`);
+    assert.equal(d.etat().pulls[0].commentaires.filter((c) => (c.body ?? c) === cas.commentaire(sha)).length, ecrits(cas, sha), `${cas.nom}, ${refus}`);
+    assert.deepEqual(d.etat().pulls[0].labels, ['à-reprendre'], `${cas.nom}, ${refus}`);
   }
 });
 
@@ -1335,24 +1408,27 @@ test('suite de la PR 147 — l’usage nomme chaque option de chaque sous-comman
   for (const a of appels) assert.ok(usage.includes(a), `l’usage : « ${a} » attendu, comme l’en-tête`);
 });
 
-test('suite de la PR 147 — un plafond rejoué après un retrait refusé redit « décision de plafond attendue » à l’auteur et au conducteur (A-189, point 1) : son étiquette s’est posée avant son commentaire, la marque la plus récente', () => {
-  const d = monter();
-  const sha = pr(d);
-  let m = 2;
-  for (const tour of [1, 2, 3]) ajouter(d, [distribution(tour, sha, ['session_rel1']), m++], [verdict(sha, tour, 'session_rel1', 'refusé'), m++]);
-  // Un retrait refusé une fois (un 502 passager), que `retirer_label` tait : la PR garde `à-relire` et `à-reprendre`.
-  Object.assign(d.env, { BANC_FAUX_GH: join(CHAINE, 'sujet/scripts/faux-gh.mjs') });
-  writeFileSync(join(d.racine, 'bin/gh'), '#!/bin/sh\ncase "$*" in *"-X DELETE"*labels*) if [ ! -e "$FAUX_GH/refus-fait" ]; then touch "$FAUX_GH/refus-fait"; echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; fi ;; esac\nexec node "$BANC_FAUX_GH" "$@"\n');
-  const premier = d.json(d.lancer('jouer', '12'))[0];
-  assert.deepEqual([premier.geste, premier.lignes.map((l) => l.a)], ['plafonner', ['auteur', 'conducteur', 'architecte']]);
-  assert.deepEqual([...d.etat().pulls[0].labels].sort(), ['à-relire', 'à-reprendre'], 'le retrait refusé laisse les deux étiquettes');
-  const r = d.lancer('jouer', '12');
-  assert.equal(r.status, 0, r.stderr);
-  const rejoue = d.json(r)[0];
-  assert.deepEqual([rejoue.regle, rejoue.geste, rejoue.poser], [1, 'etiqueter', 'à-reprendre'], JSON.stringify(rejoue));
-  assert.deepEqual(rejoue.lignes.map((l) => [l.a, l.session, l.texte]), [['auteur', 'session_auteur', 'PR 12 : décision de plafond attendue'], ['conducteur', 'session_conducteur', 'PR 12 : décision de plafond attendue']], 'redit, voulu : la marque la plus récente est le commentaire du plafond, posé après l’étiquette');
-  assert.deepEqual(d.etat().pulls[0].labels, ['à-reprendre']);
-  assert.equal(d.etat().pulls[0].commentaires.filter((c) => (c.body ?? c) === 'Plafond — décision attendue').length, 1, 'un seul commentaire du plafond');
+test('suite de la PR 147 — un plafond rejoué après un retrait refusé redit ce qu’il attend à l’auteur et au conducteur (A-189, point 1) : son étiquette s’est posée avant son commentaire, la marque la plus récente ; au premier plafond, la redemande de relecture, au second, la décision', () => {
+  for (const cas of PLAFONDS) {
+    const d = monter();
+    const sha = pr(d);
+    let m = 2;
+    if (cas.avant.length > 0) ajouter(d, ...cas.avant);
+    for (const tour of [1, 2, 3]) ajouter(d, [distribution(tour, sha, ['session_rel1']), m++], [verdict(sha, tour, 'session_rel1', 'refusé'), m++]);
+    // Un retrait refusé une fois (un 502 passager), que `retirer_label` tait : la PR garde `à-relire` et `à-reprendre`.
+    Object.assign(d.env, { BANC_FAUX_GH: join(CHAINE, 'sujet/scripts/faux-gh.mjs') });
+    writeFileSync(join(d.racine, 'bin/gh'), '#!/bin/sh\ncase "$*" in *"-X DELETE"*labels*) if [ ! -e "$FAUX_GH/refus-fait" ]; then touch "$FAUX_GH/refus-fait"; echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; fi ;; esac\nexec node "$BANC_FAUX_GH" "$@"\n');
+    const premier = d.json(d.lancer('jouer', '12'))[0];
+    assert.deepEqual([premier.geste, premier.lignes.map((l) => [l.a, l.session, l.texte])], ['plafonner', cas.lignes], cas.nom);
+    assert.deepEqual([...d.etat().pulls[0].labels].sort(), ['à-relire', 'à-reprendre'], `${cas.nom} : le retrait refusé laisse les deux étiquettes`);
+    const r = d.lancer('jouer', '12');
+    assert.equal(r.status, 0, r.stderr);
+    const rejoue = d.json(r)[0];
+    assert.deepEqual([rejoue.regle, rejoue.geste, rejoue.poser], [1, 'etiqueter', 'à-reprendre'], JSON.stringify(rejoue));
+    assert.deepEqual(rejoue.lignes.map((l) => [l.a, l.session, l.texte]), [['auteur', 'session_auteur', cas.rejeu], ['conducteur', 'session_conducteur', cas.rejeu]], `${cas.nom} : redit, voulu : la marque la plus récente est le commentaire du plafond, posé après l’étiquette`);
+    assert.deepEqual(d.etat().pulls[0].labels, ['à-reprendre'], cas.nom);
+    assert.equal(d.etat().pulls[0].commentaires.filter((c) => (c.body ?? c) === cas.commentaire(sha)).length, ecrits(cas, sha), `${cas.nom} : un seul commentaire du plafond`);
+  }
 });
 
 test('suite de la PR 147 — une trace d’illisible écrite entre la pose et le rejeu n’est pas la marque (`dernier` l’exclut, A-183 point 6 ; K8, mutation N3) : rien ne repart', () => {

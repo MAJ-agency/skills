@@ -438,9 +438,10 @@ async function jouerGeste(argv) {
   if (g.geste === 'etiqueter' || g.geste === 'plafonner' || g.geste === 'perimetre') {
     // La nouvelle avant l'ancienne (A-84) : jamais une PR sans étiquette. Déjà posée après la marque la plus récente :
     // un passage rejoué, aucune ligne ne repart ; posée avant, une étiquette restée : ses lignes partent.
-    // Un plafond ne rend pas de `marque` : son commentaire est neuf par construction, ses lignes partent toujours, même
-    // sur une étiquette `à-reprendre` restée (le plafond ne se décide que sans commentaire de plafond depuis la
-    // dernière décision).
+    // Un plafond ne rend pas de `marque` : son commentaire, celui que porte le geste (`Plafond — régime restreint — …`
+    // au premier plafond d'une PR, `Plafond — décision attendue` ensuite), est neuf par construction, ses lignes partent
+    // toujours, même sur une étiquette `à-reprendre` restée (le plafond ne se décide que sans commentaire de plafond
+    // depuis la dernière décision).
     if (!avant.includes(g.poser)) ecrire('poser_label', String(n), g.poser);
     else if (poseeApres(n, g.poser, g.marque ?? null)) lignes = [];
     joue = true;
@@ -491,7 +492,8 @@ async function distribuer(argv) {
   if (couple !== voulu) arreter(3, `PR ${n} : le couple est maintenant ${voulu}, pas ${couple} : aucune distribution écrite`);
   if (ids.length !== attendu) arreter(2, `PR ${n} : ${g.geste} attend ${attendu} session(s), ${ids.length} reçue(s)`);
   if (g.geste !== 'distribuer' && ids.some((s) => g.sessions.includes(s))) arreter(2, `PR ${n} : une session ajoutée est déjà du tour`);
-  // Une session neuve à chaque tour : celles du tour clos (`archiver`, règle 6) ne se réemploient pas.
+  // Une session neuve à chaque tour : celles de `archiver` ne se réemploient pas, les sessions du tour clos en règle 6, et en
+  // règle 4, sur une PR qui exige deux relectures, celle qui a validé au tour refusé (spec second-avis, A-13).
   if (g.geste === 'distribuer' && ids.some((s) => (g.archiver ?? []).includes(s))) arreter(2, `PR ${n} : une session du tour clos ne relit pas le tour neuf`);
   const forme = {
     // La mention du geste (`après arbitrage, non compté` ou `après décision finale, non compté` en règle 4) ; une décision
@@ -501,7 +503,8 @@ async function distribuer(argv) {
     remplacer: () => ({ sessions: g.sessions.map((s) => (s === g.session ? ids[0] : s)), mention: 'remplace', cible: g.session }),
     reecrire: () => ({ sessions: g.sessions, mention: 'relance', cible: g.session }),
   }[g.geste]();
-  const texte = d.ecrireDistribution({ tour: g.tour, sommet: g.sommet, ...forme });
+  // La mention ` (double)` : à la demande du geste d'une PR qui exige deux relectures (spec second-avis, A-14).
+  const texte = d.ecrireDistribution({ tour: g.tour, sommet: g.sommet, ...forme, double: g.double === true });
   ecrire('commenter', String(n), texte);
   process.stdout.write(`${JSON.stringify({ pr: n, geste: g.geste, tour: g.tour, sommet: g.sommet, sessions: forme.sessions, distribution: texte, faits: g.faits })}\n`);
 }

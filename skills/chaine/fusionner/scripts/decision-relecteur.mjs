@@ -11,18 +11,26 @@
 // raison `attente` (A-265 (1), A-269, A-270). Sans tous les verdicts, la ligne dit « (sans le verdict de <id>…) ». Un
 // refus tardif sur une PR `à-fusionner` n'attend jamais. Le tour, lui, est refusé et compté dès son premier refus.
 //
+// Une PR qui exige deux relectures reçoit une session par distribution ; la seconde, au même sommet, par `completer`,
+// quand la première a validé. Seul compte l'avis d'une session dont la première distribution du tour porte ` (double)`,
+// ou d'une session d'un tour d'avant, dont une distribution sans ` (double)` porte ` (complète)` ou nomme deux sessions ;
+// un autre `validé` est remplacé, cause `double`. Le remplacement se compte une fois par avis.
+//
 // Les marques lues dans les commentaires (le corps entier est la forme, à l'octet près, sauf mention) :
 //   - le verdict d'une session de relecture (verdict.mjs) ;
 //   - la distribution : `Relecture — tour <k> — sommet <sha> — sessions <s1>, <s2>`, suivie ou non de
-//     ` (remplace <id>)`, ` (complète)`, ` (après arbitrage, non compté)`, ` (relance <id>)` ;
+//     ` (remplace <id>)`, ` (complète)`, ` (après arbitrage, non compté)`, ` (relance <id>)`, puis, sur une PR qui exige deux relectures, de ` (double)` ;
 //   - la demande de l'auteur : `À relire — sommet <sha> — Session: <id ou —> — Conducteur: <id ou —>` ;
-//   - `Plafond — décision attendue` ; `Relecture en panne` ;
+//   - `Plafond — décision attendue`, au second plafond, ou quand une décision le précède ; `Relecture en panne` ;
 //   - la décision de plafond : première ligne `Décision de plafond — <texte>` ;
 //   - la décision de plafond finale : première ligne `Décision de plafond finale — tour <k> — sommet <sha> — <auteur>`,
 //     `<auteur>` l'identifiant de la session qui l'écrit ; elle vaut décision de plafond (le compte des tours repart de
 //     zéro) et clôt le fond pour toute la suite de la PR (sommets suivants compris) : la session de relecture ne bloque
 //     plus que sur un constat de sécurité, de l'axe Règles métier sur une règle haute ou du critère U4 de l'axe
 //     Documentation simple (skill relecture, étape 7). Elle n'est lisible qu'après un plafond (`Plafond — décision attendue` plus ancien qu'elle) : sinon, lecture illisible ;
+//   - le plafond d'office : `Plafond — régime restreint — tour <k> — sommet <sha>`, le corps entier, écrit par le Relecteur
+//     au premier plafond d'une PR ; il vaut plafond, décision de plafond et décision de plafond finale ; un second plafond
+//     reste `Plafond — décision attendue` ;
 //   - l'arbitrage : chaque ligne non vide est `Arbitrage — <lieu> — maintenu[ — <raison>]` ou
 //     `Arbitrage — <lieu> — écarté — <raison>` ;
 //   - la trace d'illisible : première ligne `Lecture illisible — <cause>` ;
@@ -78,6 +86,7 @@ export const TEXTE_ILLISIBLE = 'Lecture illisible — ';
 export const MENTION_ARBITRAGE = 'après arbitrage, non compté';
 export const MENTION_FINALE = 'après décision finale, non compté';
 export const PREFIXE_FINALE = 'Décision de plafond finale — ';
+export const PREFIXE_RESTREINT = 'Plafond — régime restreint — ';
 export const CAUSE_FINALE_SANS_PLAFOND = 'décision de plafond finale sans plafond atteint avant elle';
 export const ILLISIBLE = 'illisible'; // la valeur d'un calcul qui n'a pas pu être lu
 export const PREFIXE_NOTE = 'Même contenu — ';
@@ -90,10 +99,11 @@ export const VERDICT_ILLISIBLE = 'verdict illisible'; // le champ `perimetre` d'
 const SHA = '[0-9a-f]{40}';
 const ID = '[A-Za-z0-9][A-Za-z0-9_-]*';
 const FORME_SHA = new RegExp(`^${SHA}$`);
-const FORME_DISTRIBUTION = new RegExp(`^Relecture — tour ([1-9][0-9]*) — sommet (${SHA}) — sessions (${ID}(?:, ${ID})*)(?: \\((?:(remplace|relance) (${ID})|(complète|${MENTION_ARBITRAGE}|${MENTION_FINALE}))\\))?$`);
+const FORME_DISTRIBUTION = new RegExp(`^Relecture — tour ([1-9][0-9]*) — sommet (${SHA}) — sessions (${ID}(?:, ${ID})*)(?: \\((?:(remplace|relance) (${ID})|(complète|${MENTION_ARBITRAGE}|${MENTION_FINALE}))\\))?( \\(double\\))?$`);
 const FORME_DEMANDE = new RegExp(`^À relire — sommet (${SHA}) — Session: (${ID}|—) — Conducteur: (${ID}|—)$`);
 const FORME_DECISION = /^Décision de plafond — \S/;
 const FORME_FINALE = new RegExp(`^Décision de plafond finale — tour ([1-9][0-9]*) — sommet (${SHA}) — (${ID})$`);
+const FORME_RESTREINT = new RegExp(`^Plafond — régime restreint — tour ([1-9][0-9]*) — sommet (${SHA})$`);
 const FORME_ECART = /^Demande écartée — commentaire ([1-9][0-9]*) modifié après sa création : redemander la relecture d'un commentaire neuf, jamais modifié$/;
 export const PREFIXE_ECART = 'Demande écartée — ';
 const FORME_NOTE = new RegExp(`^Même contenu — sommet (${SHA}) — tour ([1-9][0-9]*) (validé|refusé) au sommet (${SHA}) — (\\S.*)$`);
@@ -146,6 +156,7 @@ const cle = (chemin) => {
  * @property {string[]} sessions                      sans doublon, dans l'ordre écrit
  * @property {null|'remplace'|'relance'|'complète'|'après arbitrage, non compté'|'après décision finale, non compté'} mention
  * @property {string|null} cible                      l'identifiant de `(remplace …)` ou de `(relance …)`, sinon `null`
+ * @property {boolean} double                         la mention ` (double)`, en dernier : la PR exige deux relectures
  *
  * @param {string} corps  déjà passé par `corpsLu`
  * @returns {Distribution|null}  `null` pour toute forme voisine
@@ -153,11 +164,12 @@ const cle = (chemin) => {
 export function lireDistribution(corps) {
   const m = FORME_DISTRIBUTION.exec(String(corps));
   if (m === null || !Number.isSafeInteger(Number(m[1]))) return null;
-  return { tour: Number(m[1]), sommet: m[2], sessions: [...new Set(m[3].split(', '))], mention: m[4] ?? m[6] ?? null, cible: m[5] ?? null };
+  return { tour: Number(m[1]), sommet: m[2], sessions: [...new Set(m[3].split(', '))], mention: m[4] ?? m[6] ?? null, cible: m[5] ?? null, double: m[7] !== undefined };
 }
 
 /**
- * @param {{ tour: number, sommet: string, sessions: string[], mention?: Distribution['mention'], cible?: string|null }} d
+ * @param {{ tour: number, sommet: string, sessions: string[], mention?: Distribution['mention'], cible?: string|null, double?: boolean }} d
+ *   `double` : écrire ` (double)` en dernier, après toute autre mention
  * @returns {string}  le corps du commentaire, sur une ligne
  * @throws {TypeError}  quand ce qu'il écrirait ne se relit pas par `lireDistribution`
  */
@@ -165,10 +177,11 @@ export function ecrireDistribution(d) {
   if (d === null || typeof d !== 'object' || !Array.isArray(d.sessions)) throw new TypeError('distribution : un objet et ses sessions sont attendus');
   const mention = d.mention ?? null;
   const cible = d.cible ?? null;
-  const suite = mention === null ? '' : ` (${cible === null ? mention : `${mention} ${cible}`})`;
+  const double = d.double === true;
+  const suite = `${mention === null ? '' : ` (${cible === null ? mention : `${mention} ${cible}`})`}${double ? ' (double)' : ''}`;
   const texte = `Relecture${TIRET}tour ${d.tour}${TIRET}sommet ${d.sommet}${TIRET}sessions ${d.sessions.join(', ')}${suite}`;
   const relu = lireDistribution(texte);
-  const meme = relu !== null && relu.tour === d.tour && relu.sommet === d.sommet && relu.mention === mention && relu.cible === cible && relu.sessions.length === d.sessions.length && relu.sessions.every((s, i) => s === d.sessions[i]);
+  const meme = relu !== null && relu.tour === d.tour && relu.sommet === d.sommet && relu.mention === mention && relu.cible === cible && relu.double === double && relu.sessions.length === d.sessions.length && relu.sessions.every((s, i) => s === d.sessions[i]);
   if (!meme) throw new TypeError(`distribution hors de la forme : ${texte}`);
   return texte;
 }
@@ -188,6 +201,19 @@ export function ecrireNote(n) {
   const meme = m !== null && m[1] === n.tete && Number(m[2]) === n.tour && Number.isSafeInteger(n.tour) && m[3] === n.verdict && m[4] === n.sommet && m[5] === n.raison && n.raison === String(n.raison).trim();
   if (!meme) throw new TypeError(`note hors de la forme : ${texte}`);
   return texte;
+}
+
+/**
+ * Le plafond d'office, écrit par le Relecteur au premier plafond d'une PR (geste `plafonner`, règle 1).
+ * @param {{ tour: number, sommet: string }} p  le dernier tour compté et son sommet
+ * @returns {string}  le corps du commentaire, sur une ligne
+ * @throws {TypeError}  un tour qui n'est pas un entier de 1 ou plus, un sommet hors de 40 caractères hexadécimaux en minuscules
+ */
+export function ecrireRestreint(p) {
+  if (p === null || typeof p !== 'object') throw new TypeError('plafond d\'office : un objet est attendu');
+  if (!(Number.isSafeInteger(p.tour) && p.tour >= 1)) throw new TypeError('plafond d\'office : tour, un entier, 1 ou plus');
+  if (typeof p.sommet !== 'string' || !FORME_SHA.test(p.sommet)) throw new TypeError('plafond d\'office : sommet, 40 caractères hexadécimaux, en minuscules');
+  return `${PREFIXE_RESTREINT}tour ${p.tour}${TIRET}sommet ${p.sommet}`;
 }
 
 // Une ligne d'arbitrage, lue par ses segments : `'maintenu'`, `'écarté'`, ou `null` quand elle n'en a pas la
@@ -216,7 +242,16 @@ const MARQUES = [
       return m && { demandes: { sommet: m[1], auteur: m[2] === '—' ? null : m[2], conducteur: m[3] === '—' ? null : m[3] } };
     },
   },
-  { prefixe: 'Plafond — ', lire: (corps) => (corps === TEXTE_PLAFOND ? { plafonds: {} } : null) },
+  // Le plafond d'office vaut plafond, décision et décision finale, au même rang ; `auteur: null`, `office: true`.
+  {
+    prefixe: 'Plafond — ',
+    lire: (corps) => {
+      if (corps === TEXTE_PLAFOND) return { plafonds: {} };
+      const r = FORME_RESTREINT.exec(corps);
+      if (r === null || !Number.isSafeInteger(Number(r[1]))) return null;
+      return { plafonds: {}, decisions: {}, finales: { tour: Number(r[1]), sommet: r[2], auteur: null, office: true } };
+    },
+  },
   // La décision finale avant la décision ordinaire : son préfixe est plus long. Elle entre aussi dans `decisions`.
   {
     prefixe: 'Décision de plafond finale',
@@ -265,7 +300,7 @@ const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
  * @returns {{ verdicts: object[], verdictsModifies: { id, rang, date, tour: number, session: string }[], distributions: object[],
  *             demandes: { id, rang, date, sommet: string, auteur: string|null, conducteur: string|null }[],
  *             plafonds: object[], decisions: object[], arbitragesEcartes: object[], pannes: object[],
- *             finales: { id, rang, date, tour: number, sommet: string, auteur: string }[],
+ *             finales: { id, rang, date, tour: number, sommet: string, auteur: string|null, office?: true }[],
  *             illisibles: { id, rang, date, texte: string }[],
  *             notes: { id, rang, date, tete: string, tour: number, verdict: 'validé'|'refusé', sommet: string }[],
  *             demandesModifiees: { id, rang, date, auteur: string|null, conducteur: string|null, lisible: boolean }[],
@@ -279,7 +314,7 @@ const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
  *   `Session:` se lisent encore : ils ne valent aucun verdict, mais empêchent un `validé` plus ancien de la même
  *   session de valoir à leur place (A-118) ; `presque` porte aussi, avec `verdict: true`, les verdicts que rien
  *   ne rattache, plus récents que la dernière distribution du dernier tour ; `finales` : les décisions de plafond
- *   finales, à la forme (chacune aussi dans `decisions`) ; `arbitragesEcartes` : un par commentaire qui écarte au moins un bloquant ; `illisibles` : les traces,
+ *   finales, à la forme (chacune aussi dans `decisions`), et les plafonds d'office (`office: true`, `auteur: null`, aussi dans `plafonds`) ; `arbitragesEcartes` : un par commentaire qui écarte au moins un bloquant ; `illisibles` : les traces,
  *   `texte` leur première ligne ; `notes` : les notes de même contenu à la forme (A-224) ; `presque` : vide hors
  *   `tolerant` ; `demandesModifiees` : les demandes `À relire` d'un compte qui compte, modifiées après leur création,
  *   `lisible` vrai quand le corps a la forme de la demande (A-227) ; `ecarts` : les traces `Demande écartée — ` à la
@@ -400,6 +435,10 @@ export function sommetsDesTours(commentaires) {
  * @property {object[]} distributions                 celles du tour, dans l'ordre
  * @property {Record<string, object>} verdicts        par session nommée : son dernier verdict, `verdict` tel que le tour le compte
  * @property {object[]} refus                         les verdicts `refusé` qui comptent contre le tour, sessions remplacées comprises
+ * @property {boolean} avant                          un tour d'avant le second avis : une distribution sans ` (double)` porte
+ *                                                    ` (complète)` ou nomme deux sessions ou plus (spec second-avis, A-16)
+ * @property {Record<string, 1|2>} avis               par session nommée, sessions remplacées comprises : l'avis qu'elle porte
+ * @property {string[]} doubles                       les sessions nommées dont l'avis est double, dans l'ordre où le tour les nomme
  * @property {'refuse'|'valide'|'en-cours'|'abandonne'} etat
  * @property {boolean} surLaTete
  * @property {boolean} nonCompte
@@ -434,6 +473,21 @@ export function tours(marques, contexte) {
       if (modifie === undefined || compte.verdict === 'refusé') return compte;
       return { ...modifie, verdict: 'incomplet', sommet: null, bloquants: null, securite: null, illisible: true, defauts: ['verdict plus récent de la session modifié après sa création'] };
     };
+    // L'avis de chaque session nommée (spec second-avis, A-9, A-14, A-16) : 1, celui des sessions de la première
+    // distribution du tour ; 2, celui des sessions qu'ajoute une distribution `(complète)` ; une remplaçante prend
+    // l'avis de la session qu'elle remplace. L'avis est double quand la première distribution du tour qui nomme la
+    // session porte ` (double)`, ou dans un tour d'avant, où tous les avis le sont.
+    const avant = distributions.some((d) => !d.double && (d.mention === 'complète' || d.sessions.length >= 2));
+    const avis = Object.create(null);
+    const doubles = [];
+    for (const d of distributions) {
+      for (const s of d.sessions) {
+        if (avis[s] !== undefined) continue;
+        const remplacee = d.mention === 'remplace' && d.cible !== null ? avis[d.cible] : undefined;
+        avis[s] = d === distributions[0] ? 1 : remplacee ?? (d.mention === 'complète' ? 2 : 1);
+        if (avant || d.double) doubles.push(s);
+      }
+    }
     const verdicts = Object.create(null);
     for (const s of sessions) {
       const v = dernierVerdict(s);
@@ -442,10 +496,11 @@ export function tours(marques, contexte) {
     // Tout `refusé` d'une session distribuée pour ce tour compte contre lui, remplacée ou non.
     const refus = [...new Set(distributions.flatMap((d) => d.sessions))].map(dernierVerdict).filter((v) => v !== null && v.verdict === 'refusé');
     const surLaTete = sommet === tete || propre(memeContenu, sommet) === true;
-    const valides = sessions.filter((s) => verdicts[s]?.verdict === 'validé').length;
+    // Sur une PR qui exige deux relectures, seul compte le `validé` d'un avis double (A-14) ; sur une PR simple, tout `validé` (A-15).
+    const valides = sessions.filter((s) => verdicts[s]?.verdict === 'validé' && (exiges < 2 || doubles.includes(s))).length;
     const etat = refus.length > 0 ? 'refuse' : valides >= exiges ? 'valide' : surLaTete ? 'en-cours' : 'abandonne';
     const nonCompte = distributions.some((d) => d.mention === MENTION_ARBITRAGE || d.mention === MENTION_FINALE);
-    return { numero, sommet, sessions, distributions, verdicts, refus, etat, surLaTete, nonCompte, compte: etat === 'refuse' && !nonCompte && distributions[0].rang > decision };
+    return { numero, sommet, sessions, distributions, verdicts, refus, avant, avis, doubles, etat, surLaTete, nonCompte, compte: etat === 'refuse' && !nonCompte && distributions[0].rang > decision };
   });
 }
 
@@ -476,7 +531,8 @@ function verifierContexte(e) {
 // La première cause d'illisible d'un calcul reçu, ou `null`. Une décision de plafond finale sans plafond plus ancien
 // qu'elle en est une : elle lèverait des bloquants sans qu'aucun plafond ne l'ait ouverte.
 function causeDesCalculs(marques, { tete, exiges, memeContenu = {} }) {
-  const orpheline = marques.finales.find((f) => !marques.plafonds.some((p) => p.rang < f.rang));
+  // Le plafond d'office est à la fois plafond et décision finale, au même rang.
+  const orpheline = marques.finales.find((f) => !marques.plafonds.some((p) => p.rang <= f.rang));
   if (orpheline !== undefined) return `commentaire ${orpheline.id ?? `de rang ${orpheline.rang}`} : ${CAUSE_FINALE_SANS_PLAFOND}`;
   if (exiges === ILLISIBLE) return CAUSE_DOUBLE;
   const sommet = distributionsParTour(marques).map(([, ds]) => ds[0].sommet).find((s) => s !== tete && propre(memeContenu, s) === ILLISIBLE);
@@ -520,7 +576,7 @@ const ETATS_DE_SESSION = ['vivante', 'morte', 'plafond', 'couple'];
  * @property {number} [delaiMs]                       `relecture.delai` en millisecondes ; `DELAI_MS` par défaut
  * @property {Record<string, 'vivante'|'morte'|'plafond'|'couple'>} [sessions]  l'état des sessions, quand il est connu ;
  *   `couple` : la session tourne à un autre modèle ou un autre effort que ceux que la PR demande (A-182) : hors
- *   service comme `morte` ou `plafond`, elle est remplacée, une fois par tour, cause `couple`
+ *   service comme `morte` ou `plafond`, elle est remplacée, une fois par avis, cause `couple`
  * @property {{ documentation: boolean, fichiers: string[], delta?: string[]|'illisible', cause?: string }} [perimetre]
  *   les faits du périmètre, absents d'un appelant d'avant : `documentation`, le diff propre n'exige pas la revue
  *   (`exigeRevue` de revue-exigee.mjs, sur le contrat de la base) ; `fichiers`, le diff propre de la tête ; `delta`,
@@ -581,16 +637,26 @@ export function decider(etat) {
   const demande = marques.demandes.at(-1) ?? { auteur: null, conducteur: null };
   const ligne = (a, texte) => ({ a, session: a === 'architecte' ? null : demande[a], texte });
   const auxDeux = (texte) => [ligne('auteur', texte), ligne('conducteur', texte)];
-  const double = exiges >= 2 ? ', double' : '';
+  const deux = exiges >= 2;
+  const double = deux ? ', double' : '';
+  // Chaque geste de session d'une PR qui exige deux relectures demande la mention ` (double)` (A-14).
+  const marque = deux ? { double: true } : {};
   const retirer = (poser) => ETIQUETTES.filter((e) => e !== poser && porte(e));
   const etiqueter = (regle, poser, texte) => (porte(poser) && retirer(poser).length === 0 ? rien(regle, 'etiquette-en-place') : { regle, geste: 'etiqueter', poser, retirer: retirer(poser), lignes: auxDeux(texte) });
   // Une session neuve à chaque tour : la règle 6 ouvre un tour sur un sommet neuf, sans `preferees`, et nomme
   // dans `archiver` les sessions du tour clos ; la reprise de la règle 4 (après arbitrage ou décision finale) relit le
-  // même sommet, et garde les sessions du tour (`preferees`), comme la relance d'un verdict incomplet.
+  // même sommet, et garde les sessions du tour (`preferees`), comme la relance d'un verdict incomplet ; sur une PR qui exige
+  // deux relectures, une session, `preferees` celles dont le refus compte, dans l'ordre de leurs verdicts, et `archiver`
+  // celles qui ont validé.
   const distribuer = (regle, mention) => {
     const avant = dernier?.sessions ?? [];
-    const neuf = regle === 6;
-    return { regle, geste: 'distribuer', tour: (dernier?.numero ?? 0) + 1, sommet: tete, nombre: exiges, preferees: neuf ? [] : avant, archiver: neuf ? avant : [], mention };
+    if (regle === 6) return { regle, geste: 'distribuer', tour: (dernier?.numero ?? 0) + 1, sommet: tete, nombre: 1, preferees: [], archiver: avant, mention, ...marque };
+    if (!deux) return { regle, geste: 'distribuer', tour: dernier.numero + 1, sommet: tete, nombre: 1, preferees: avant, archiver: [], mention };
+    // La reprise d'une PR double (A-13) : jamais une session remplacée, cible d'une distribution `(remplace <id>)` du tour.
+    const remplacees = dernier.distributions.filter((d) => d.mention === 'remplace').map((d) => d.cible);
+    const preferees = [...new Set([...dernier.refus].sort((a, b) => a.rang - b.rang).map((v) => v.session))].filter((s) => !remplacees.includes(s));
+    const archiver = avant.filter((s) => dernier.verdicts[s]?.verdict === 'validé' && !preferees.includes(s));
+    return { regle, geste: 'distribuer', tour: dernier.numero + 1, sommet: tete, nombre: 1, preferees, archiver, mention, ...marque };
   };
   const REFUS = `verdict écrit sur la PR ${numero} : refusé${double}`;
   // La note de même contenu (A-224, A-239 (1)) : le tour qui juge porte sur un autre sommet que la tête, et aucune
@@ -603,9 +669,13 @@ export function decider(etat) {
   const relanceDans = (t, s) => t.distributions.findLast((d) => d.mention === 'relance' && d.cible === s) ?? null;
   const depuis = (t, s) => Date.parse((relanceDans(t, s) ?? t.distributions.find((d) => d.sessions.includes(s))).date);
 
-  // Règle 1 — le plafond, et là seulement : une décision attendue ; sinon trois tours comptés ou plus.
+  // Règle 1 — le plafond, et là seulement : une décision attendue, ou le plafond d'office sans redemande ; sinon trois
+  // tours comptés ou plus.
   const plafond = marques.plafonds.at(-1)?.rang ?? -1;
   if (plafond > (marques.decisions.at(-1)?.rang ?? -1)) return etiqueter(1, 'à-reprendre', `PR ${numero} : décision de plafond attendue`);
+  // Le plafond d'office sans demande plus récente : l'auteur corrige et redemande la relecture (spec relecture-bornee, A-10).
+  const office = marques.finales.at(-1);
+  if (office?.office && office.rang === plafond && !marques.demandes.some((d) => d.rang > office.rang)) return etiqueter(1, 'à-reprendre', `PR ${numero} : régime restreint posé d'office, redemande de relecture attendue`);
   const auPlafond = lesTours.filter((t) => t.compte).length >= PLAFOND;
 
   // L'attente d'un tour refusé (A-265 (1), A-269, A-270), en règle 1 s'il est le troisième compté, en règle 4 sinon :
@@ -626,6 +696,13 @@ export function decider(etat) {
   }
 
   if (auPlafond) {
+    // Le premier plafond d'une PR : le plafond d'office, au dernier tour compté (spec relecture-bornee, A-8, A-9).
+    if (marques.plafonds.length === 0 && marques.decisions.length === 0) {
+      const { numero: tour, sommet } = lesTours.filter((t) => t.compte).at(-1);
+      const t = `PR ${numero} : plafond au troisième tour refusé, régime restreint posé d'office`;
+      const lignes = [ligne('auteur', `${refus} ; plafond au troisième tour refusé : régime restreint, seuls la sécurité et les règles hautes bloquent encore`), ligne('conducteur', t), ligne('architecte', t)];
+      return { regle: 1, geste: 'plafonner', commentaire: ecrireRestreint({ tour, sommet }), poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes };
+    }
     const texte = `PR ${numero} : plafond atteint au troisième tour refusé, décision attendue`;
     return { regle: 1, geste: 'plafonner', commentaire: TEXTE_PLAFOND, poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes: [ligne('auteur', refus), ligne('conducteur', texte), ligne('architecte', texte)] };
   }
@@ -647,9 +724,13 @@ export function decider(etat) {
   if (porte('à-fusionner')) {
     if (!surLaTete) return etiqueter(3, 'à-reprendre', `PR ${numero} : le contenu a changé depuis le verdict : redemander la relecture`);
     if (dernier.etat === 'en-cours') {
-      const jamaisValide = !marques.verdicts.some((v) => v.tour === dernier.numero && dernier.sessions.includes(v.session) && v.verdict === 'validé' && v.sommet === dernier.sommet);
+      // Sur une PR qui exige deux relectures, toutes les sessions nommées par le tour, sessions remplacées comprises (A-11).
+      const lues = deux ? Object.keys(dernier.avis) : dernier.sessions;
+      const jamaisValide = !marques.verdicts.some((v) => v.tour === dernier.numero && lues.includes(v.session) && v.verdict === 'validé' && v.sommet === dernier.sommet);
       const incomplet = Object.values(dernier.verdicts).some((v) => v.verdict === 'incomplet');
-      const fait = jamaisValide ? 'étiquette `à-fusionner` posée sans relecture validée' : incomplet ? 'relecture incomplète' : 'une seconde relecture est exigée : règle passée à haute';
+      // Un tour validé avant que la PR exige deux relectures n'a aucun avis double ; sinon, c'est le second avis qui manque.
+      const passee = !deux || dernier.doubles.length === 0;
+      const fait = jamaisValide ? 'étiquette `à-fusionner` posée sans relecture validée' : incomplet || !passee ? 'relecture incomplète' : 'une seconde relecture est exigée : règle passée à haute';
       return etiqueter(3, 'à-relire', `PR ${numero} : ${fait}`);
     }
   }
@@ -665,28 +746,45 @@ export function decider(etat) {
     return avecNote(etiqueter(4, 'à-reprendre', refus), aNoter(dernier, 'refusé'));
   }
 
-  // Règle 5 — le dernier tour porte sur le contenu de la tête et il est en cours.
+  // Règle 5 — le dernier tour porte sur le contenu de la tête et il est en cours. Sur une PR qui exige deux relectures : l'avis qui n'est pas double remplacé, puis le second avis (`completer`) quand chaque session a validé, puis la relance et le remplacement, une fois par avis.
   if (surLaTete && dernier.etat === 'en-cours') {
-    const { numero: tour, sommet, sessions, distributions, verdicts } = dernier;
+    const { numero: tour, sommet, sessions, distributions, verdicts, avis, doubles } = dernier;
     const geste = (nom, plus) => ({ regle: 5, geste: nom, tour, sommet, sessions, ...plus });
-    if (sessions.length < exiges) return geste('completer', { manque: exiges - sessions.length });
+    // Le remplacement se compte une fois par avis (A-9) : l'avis d'une session est libre tant qu'aucune distribution
+    // `(remplace <id>)` du tour ne vise une session de cet avis.
+    const remplaces = new Set(distributions.filter((d) => d.mention === 'remplace').map((d) => avis[d.cible]));
+    const libre = (s) => !remplaces.has(avis[s]);
+    const texte = `PR ${numero} : relecture en panne`;
+    const enPanneDefinitive = () =>
+      marques.pannes.some((p) => p.rang > distributions.at(-1).rang)
+        ? rien(5, 'panne-signalee')
+        : geste('panne', { commentaire: TEXTE_PANNE, lignes: [ligne('architecte', texte), ligne('auteur', texte), ...(demande.conducteur === null ? [] : [ligne('conducteur', texte)])] });
+    // Un `validé` ou un `incomplet` d'un avis qui n'est pas double ne compte pas : la session est remplacée (A-14).
+    const sansDouble = deux ? sessions.filter((s) => !doubles.includes(s) && ['validé', 'incomplet'].includes(verdicts[s]?.verdict)) : [];
+    if (sansDouble.length > 0) {
+      const aRemplacer = sansDouble.find(libre);
+      return aRemplacer === undefined ? enPanneDefinitive() : geste('remplacer', { session: aRemplacer, cause: 'double', ...marque });
+    }
+    // Le second avis (A-4) : quand chaque session de la dernière distribution a validé au sommet du tour, avec un avis double.
+    if (sessions.length < exiges && sessions.every((s) => verdicts[s]?.verdict === 'validé' && doubles.includes(s))) return geste('completer', { manque: exiges - sessions.length, ...marque });
+    // Un avis validé n'est jamais remplacé, même au mauvais couple : sa session n'est pas attendue.
     const attendues = sessions.filter((s) => verdicts[s]?.verdict !== 'validé');
     const relance = (s) => relanceDans(dernier, s);
     // Hors service : morte, au plafond de contexte, ou à un autre couple que celui de la PR (A-182, point 2).
     const horsService = (s) => ['morte', 'plafond', 'couple'].includes(propre(connues, s));
     const aRelancer = attendues.find((s) => verdicts[s] !== undefined && relance(s) === null && !horsService(s));
-    if (aRelancer !== undefined) return geste('reecrire', { session: aRelancer });
+    if (aRelancer !== undefined) return geste('reecrire', { session: aRelancer, ...marque });
     const panne = (s) => {
       if (horsService(s)) return propre(connues, s);
       if (verdicts[s] !== undefined && verdicts[s].rang > relance(s).rang) return 'incomplet-deux-fois';
       return maintenant - depuis(dernier, s) > delaiMs ? 'muette' : null;
     };
-    const enPanne = attendues.find((s) => panne(s) !== null);
-    if (enPanne === undefined) return rien(5, 'attente', { attendues, echeance: Math.min(...attendues.map((s) => depuis(dernier, s))) + delaiMs });
-    if (!distributions.some((d) => d.mention === 'remplace')) return geste('remplacer', { session: enPanne, cause: panne(enPanne) });
-    if (marques.pannes.some((p) => p.rang > distributions.at(-1).rang)) return rien(5, 'panne-signalee');
-    const texte = `PR ${numero} : relecture en panne`;
-    return geste('panne', { commentaire: TEXTE_PANNE, lignes: [ligne('architecte', texte), ligne('auteur', texte), ...(demande.conducteur === null ? [] : [ligne('conducteur', texte)])] });
+    const enPanne = attendues.filter((s) => panne(s) !== null);
+    if (enPanne.length === 0) return rien(5, 'attente', { attendues, echeance: Math.min(...attendues.map((s) => depuis(dernier, s))) + delaiMs });
+    // La première attendue en panne dont l'avis n'a pas eu son remplacement ; la panne quand aucune n'en a plus.
+    const aRemplacer = enPanne.find(libre);
+    if (aRemplacer !== undefined) return geste('remplacer', { session: aRemplacer, cause: panne(aRemplacer), ...marque });
+    return enPanneDefinitive();
   }
 
   // Règle 6 — la tête n'a pas de tour : un tour neuf, sauf si le périmètre d'une PR de documentation le refuse.

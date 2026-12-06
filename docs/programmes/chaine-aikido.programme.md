@@ -4,7 +4,7 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 fusionné (#244, 9.12.2) ; ticket 131 fusionné (#249, 9.12.3) ; lot B, T2 et T5 en attente de mesures (A-2) ; le troisième projet reçoit la nouvelle version en premier (P-13)
+Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 (#247, ticket 130) ; ticket 129 fusionné (#244, 9.12.2) ; ticket 131 fusionné (#249, 9.12.3) ; lot B et T2 livrés (#253, #254, #255 : plugin 9.15.0) ; T5 attend la mesure du lot B et de T2 dans le troisième projet ; le troisième projet reçoit la nouvelle version en premier (P-13)
 Responsable: le responsable du produit
 Architecte: architecte chaine-aikido du 2026-12-05 (session de suite ouverte par le produit depuis l'application, mode « Auto », dépôts `skills` et `anchorpost`) ; précédente : architecte chaine-aikido du 2026-12-04
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
@@ -50,7 +50,7 @@ Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 | 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                                                                                                               |
 | 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 fusionné (#234, 9.9.0) ; ticket 3 fusionné (#235, 9.10.0) ; **chantier livré** |
 | 4   | Lot C : coût de la relecture   | `skills` | `docs/issues/cout-relecture/` | l'architecte | ticket 1 fusionné (#240, 9.11.0), ticket 4 de `passe-de-forme` fusionné (#243, 9.11.1), ticket 2 fusionné (#245, 9.12.0) ; **chantier livré** |
-| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | spec et trois tickets en série écrits (justification des bloquants, plafond d'office, delta des tours suivants), en relecture par un agent neuf |
+| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | livré : spec (#251), ticket 1 (#253, 9.13.0), ticket 2 (#254, 9.14.0), ticket 3 (#255, 9.15.0), ticket 4 (#260, 9.16.0) |
 
 ## Decisions-so-far
 
@@ -77,6 +77,9 @@ Décisions du produit :
 - P-12 — (2026-12-05) Aikido branché sur les dépôts de l'organisation, `skills` compris : échec de gate à « High and above », analyses de dépendances, SAST, IaC et secrets. Le check `Aikido Security: check code` devient exigé (`develop` et `main`) après environ une semaine d'observation ; aucun check existant n'est retiré avant. Ensuite seulement, `secret-detection` du deuxième projet sort au nettoyage (P-5), et `relecture.securityReview` passe à `livraison` dans les projets.
 - P-13 — (2026-12-05) Réponse A : le troisième projet, en régime 8, reçoit la nouvelle version dès la fusion de T3, en mise à jour simple. `anchorpost` et le quatrième projet, en régime 7, passent au régime 8 plus tard, une fois la relecture allégée vue sur quelques PR du troisième projet. Raison : mesurer le gain avant de payer deux bascules.
 - P-14 — (2026-12-05) Lancer le lot B (arrêt de la relecture au troisième refus, chaque bloquant justifié par ce qu'un agent coderait autrement) et T2 (à partir du deuxième tour, ne relire que le delta). Raison : la mesure du 2026-12-05 dans le troisième projet, 732 $ de relecture pour 22 PR entre 18 h 40 et 22 h UTC, dont la moitié sur quatre PR refusées surtout pour la forme (une PR à 167 $ sur six tours). T5 attend le résultat de ces deux-là.
+- P-15 — (2026-12-06) Le troisième projet garde `relecture.securityReview: livraison` avant qu'Aikido soit exigé. Raison : la sécurité reste bloquante à la livraison, et `/security-review` ne tourne plus à chaque tour de relecture, ce qui baisse le coût mesuré le 2026-12-05. L'écart noté le 2026-12-05 est levé.
+- P-16 — (2026-12-06) Second avis à la validation : une PR qui exige deux relectures n'en reçoit plus qu'une par tour ; la seconde session n'est lancée qu'au même sommet, quand la première valide. Un refus de la première renvoie la PR à l'auteur sans attendre de second verdict. Raison : mesure du troisième projet du 2026-12-06, 79 tours à deux verdicts, dont 11 seulement où une session valide et l'autre refuse ; dans les autres refus, le second verdict n'apporte rien. Spec : `docs/issues/second-avis/second-avis.spec.md`.
+- P-17 — (2026-12-06) Contrôle des renvois : un script vérifie que les fichiers, les lignes et les identifiants cités dans un ticket ou une spec existent sur la branche, avant la relecture. Raison : les renvois faux (critère K4) sont une cause fréquente de refus mesurée chez le troisième projet, et une machine les trouve en quelques secondes. Spec : `docs/issues/controle-des-renvois/controle-des-renvois.spec.md`.
 - P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
 
 Décisions de l'architecte :
@@ -94,7 +97,7 @@ Décisions de l'architecte :
 - _(tranché, P-14)_ Lot B et T2 lancés ; T5 attend leur résultat.
 - Tickets automatiques pour les survivants de mutation (P-3). Plus tard, sans date. Ils vivent dans `socle-tests`.
 - Le hook d'agent des dépendances (scripts d'agent du socle `socle-chaine-de-production`) prend l'intersection des lignes `Dépendances:` des copies d'un ticket sur tous les sujets : une copie sans cette ligne sur un second sujet fait refuser une dépendance accordée sur le sujet déclaré. Remonté par le troisième projet le 2026-12-05, contourné chez lui. Ticket 131 de `gouverner-nos-boucles`, hors programme mais lancé par l'architecte : lire le sujet déclaré, sinon l'union des copies.
-- Le troisième projet pose `relecture.securityReview: livraison` dans sa repose (sa PR #62, ses A-75 et P-79). P-12 ne le prévoit qu'après qu'Aikido est exigé, et P-5 lie à ce moment le retrait de `secret-detection`. Écart porté au produit le 2026-12-05 par l'architecte précédent, sans réponse : il reste au produit et à l'architecte de ce projet.
+- _(tranché, P-15)_ Le troisième projet pose `relecture.securityReview: livraison` dans sa repose (sa PR #62, ses A-75 et P-79). P-12 ne le prévoit qu'après qu'Aikido est exigé, et P-5 lie à ce moment le retrait de `secret-detection`. Écart porté au produit le 2026-12-05 ; le produit le valide le 2026-12-06.
 - Chemins sensibles `scripts/ci/**` dans les deux projets clients (action 4). C'est à proposer à l'architecte de chaque projet. Ce n'est pas un travail du plugin.
 
 ## Coût
@@ -111,16 +114,21 @@ Décisions de l'architecte :
 | ticket 129 gouverner-nos-boucles du 2026-12-05 | ticket     | 1,36 $, session archivée (contexte 135 k jetons)          |
 | ticket 130 gouverner-nos-boucles du 2026-12-05 | ticket     | 0,62 $, session archivée (contexte 125 k jetons)          |
 | ticket 131 gouverner-nos-boucles du 2026-12-05 | ticket     | 1,92 $, session archivée (contexte 158 k jetons)          |
-| architecte chaine-aikido du 2026-12-05         | architecte | à relever                                                 |
+| architecte chaine-aikido du 2026-12-05         | architecte | 33,45 $ au 2026-12-06 à 1 h 25 UTC, session ouverte       |
+| ticket relecture-bornee 1 du 2026-12-05        | ticket     | 2,25 $, session archivée (contexte 162 k jetons)          |
+| ticket relecture-bornee 2 du 2026-12-05        | ticket     | 5,04 $, session archivée (contexte 235 k jetons)          |
+| ticket relecture-bornee 3 du 2026-12-06        | ticket     | 6,19 $, session archivée (contexte 288 k jetons)          |
+| ticket relecture-bornee 4 du 2026-12-06        | ticket     | 5,35 $, session archivée (contexte 198 k jetons)          |
+| capitaine skills du 2026-12-05 (4)             | capitaine  | 1,01 $, session archivée (contexte 133 k jetons)          |
 
 ## Passation
 
-État au 2026-12-05, 19 h UTC :
+État au 2026-12-06, 1 h 30 UTC :
 
 1. #244 (ticket 129) : fusionnée par le capitaine (3) le 2026-12-05 à 19 h 16 UTC, plugin 9.12.2 ; le capitaine ne l'a pas comptée au plafond.
 2. Ticket 131 : fusionné par le capitaine (3) le 2026-12-05 à 20 h 41 UTC (#249, 9.12.3). Le troisième projet peut retirer son contournement à sa prochaine repose des scripts d'agent.
 3. Le troisième projet (son architecte, ouvert par le produit, à ne pas archiver) : sa PR #62 repose 9.10.1 ; sa mise à niveau en 9.12.x passe par lui. Aucun script posé ne change de comportement entre 9.10.1 et 9.12.x.
-4. Lot B, T2 et T5 : mesures à relever dans le troisième projet, le coût total de sa PR 58 (tour 8, double relecture), puis le coût de relecture des PR suivantes.
+4. Lot B et T2 livrés en 9.15.0. Le troisième projet en profite en reposant `scripts/chaine/decision-relecteur.mjs` et son banc (plafond d'office, 9.14.0) ; la justification des bloquants et le delta viennent avec la mise à jour du plugin. Mesure à relever ensuite : le coût de relecture par PR et le nombre de tours, à comparer aux 732 $ pour 22 PR du 2026-12-05. T5 se décide sur cette mesure.
 5. Plus tard, dans cet ordre : repose au régime 8 d'`anchorpost` et du quatrième projet après quelques PR mesurées du troisième (§ 8 du skill `architecte`) ; Aikido exigé par le produit après l'observation ; puis `securityReview: livraison` dans les projets et le retrait de `secret-detection` (P-5) ; tickets automatiques des survivants de mutation.
 
 Gestes du produit en attente :
@@ -133,6 +141,9 @@ Gestes du produit en attente :
 
 ## Journal
 
+- 2026-12-06 10 h UTC — #260 fusionnée (60bafa7, 9.16.0) : un push vers une PR `à-relire` est refusé en régime 8. A-8 corrigée avant la fusion : l'avertissement n'accorde plus de permission (`permissionDecision` retiré). P-16 et P-17 : specs `second-avis` et `controle-des-renvois` écrites par deux agents, tranchées par l'architecte, relues trois fois chacune par un agent neuf ; bloquants corrigés après chaque relecture, les derniers vérifiés par l'architecte.
+- 2026-12-06 2 h UTC — #256 fusionnée (ca586f0), capitaine (4) archivé. P-15 : le produit valide `securityReview: livraison` pour le troisième projet ; son architecte prévenu, avec la liste des versions 9.13.0 à 9.15.0 et la mesure attendue.
+- 2026-12-06 1 h 30 UTC — **Lot B et T2 livrés.** #251 (spec) fusionnée à 22 h 57 ; #253 (ticket 1, 9.13.0) à 23 h 40 ; #254 (ticket 2, 9.14.0) à 0 h 22 ; #255 (ticket 3, 9.15.0) à 1 h 24. Chaque arbre fusionné est identique au sommet ordonné. Sessions archivées : 2,25 $, 5,04 $ et 6,19 $. Un premier lancement du capitaine (4) renvoyait à un fichier illisible pour lui : archivé avant tout geste, relancé avec la procédure entière.
 - 2026-12-05 22 h 45 UTC — Spec `relecture-bornee` et ses trois tickets relus par un agent neuf : quatre bloquants (bancs existants que les tickets 2 et 3 changeaient sans les nommer, rejeu du Relecteur après le plafond d'office) et cinq mineurs, tous corrigés. Capitaine (3) archivé, 0,81 $. Capitaine (4) lancé pour la PR de cette spec.
 - 2026-12-05 20 h 45 UTC — #248 fusionnée à 20 h 10 (carte et ticket 131). Session du ticket 131 lancée (Sonnet) ; #249 fusionnée à 20 h 41 (0bb34ca, 9.12.3), arbre identique au sommet livré ; session archivée, 1,92 $. A-5 notée.
 - 2026-12-05 19 h 40 UTC — #244 fusionnée par le capitaine (3) à 19 h 16 (b9dad5e, 9.12.2), arbre identique au sommet relu conforme. #248 (cette carte et le ticket 131) renvoyée pour retard sur `main`, `main` fusionnée dans la branche, ordre reposé.

@@ -21,6 +21,7 @@ Maquette: {{fichier du dépôt : maquette HTML et section, ou planche recopiée 
 ## Où
 
 - `{{fichier à créer ou modifier}}` — {{ce qu'on y fait}}
+- `{{fichier à créer}}` (à créer) — {{ce qu'on y fait}}
 - Modèle à imiter : `{{fichier:ligne}}`
 - Appelant réel de toute fonction citée : {{route, listener, cron}}
 - Règles à lire, deux au plus : `{{apps/<service>/CLAUDE.md § « … »}}`
