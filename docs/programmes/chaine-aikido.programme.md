@@ -50,7 +50,7 @@ Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 | 2   | CI du dépôt en jobs parallèles | `skills` | —                             | l'architecte | fusionné (#231, 9.7.1)                                                                                                                                                                                                               |
 | 3   | Lot A : passe de forme         | `skills` | `docs/issues/passe-de-forme/` | l'architecte | spec et trois tickets en série, prêts après cinq relectures par un agent neuf, entrés dans `main` (#232) ; ticket 1 fusionné (#233, 9.8.0) ; ticket 2 fusionné (#234, 9.9.0) ; ticket 3 fusionné (#235, 9.10.0) ; **chantier livré** |
 | 4   | Lot C : coût de la relecture   | `skills` | `docs/issues/cout-relecture/` | l'architecte | ticket 1 fusionné (#240, 9.11.0), ticket 4 de `passe-de-forme` fusionné (#243, 9.11.1), ticket 2 fusionné (#245, 9.12.0) ; **chantier livré** |
-| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | livré : spec (#251), ticket 1 (#253, 9.13.0), ticket 2 (#254, 9.14.0), ticket 3 (#255, 9.15.0) |
+| 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | livré : spec (#251), ticket 1 (#253, 9.13.0), ticket 2 (#254, 9.14.0), ticket 3 (#255, 9.15.0), ticket 4 (#260, 9.16.0) |
 
 ## Decisions-so-far
 
@@ -118,6 +118,7 @@ Décisions de l'architecte :
 | ticket relecture-bornee 1 du 2026-12-05        | ticket     | 2,25 $, session archivée (contexte 162 k jetons)          |
 | ticket relecture-bornee 2 du 2026-12-05        | ticket     | 5,04 $, session archivée (contexte 235 k jetons)          |
 | ticket relecture-bornee 3 du 2026-12-06        | ticket     | 6,19 $, session archivée (contexte 288 k jetons)          |
+| ticket relecture-bornee 4 du 2026-12-06        | ticket     | 5,35 $, session archivée (contexte 198 k jetons)          |
 | capitaine skills du 2026-12-05 (4)             | capitaine  | 1,01 $, session archivée (contexte 133 k jetons)          |
 
 ## Passation
@@ -140,6 +141,7 @@ Gestes du produit en attente :
 
 ## Journal
 
+- 2026-12-06 10 h UTC — #260 fusionnée (60bafa7, 9.16.0) : un push vers une PR `à-relire` est refusé en régime 8. A-8 corrigée avant la fusion : l'avertissement n'accorde plus de permission (`permissionDecision` retiré). P-16 et P-17 : specs `second-avis` et `controle-des-renvois` écrites par deux agents, tranchées par l'architecte, relues trois fois chacune par un agent neuf ; bloquants corrigés après chaque relecture, les derniers vérifiés par l'architecte.
 - 2026-12-06 2 h UTC — #256 fusionnée (ca586f0), capitaine (4) archivé. P-15 : le produit valide `securityReview: livraison` pour le troisième projet ; son architecte prévenu, avec la liste des versions 9.13.0 à 9.15.0 et la mesure attendue.
 - 2026-12-06 1 h 30 UTC — **Lot B et T2 livrés.** #251 (spec) fusionnée à 22 h 57 ; #253 (ticket 1, 9.13.0) à 23 h 40 ; #254 (ticket 2, 9.14.0) à 0 h 22 ; #255 (ticket 3, 9.15.0) à 1 h 24. Chaque arbre fusionné est identique au sommet ordonné. Sessions archivées : 2,25 $, 5,04 $ et 6,19 $. Un premier lancement du capitaine (4) renvoyait à un fichier illisible pour lui : archivé avant tout geste, relancé avec la procédure entière.
 - 2026-12-05 22 h 45 UTC — Spec `relecture-bornee` et ses trois tickets relus par un agent neuf : quatre bloquants (bancs existants que les tickets 2 et 3 changeaient sans les nommer, rejeu du Relecteur après le plafond d'office) et cinq mineurs, tous corrigés. Capitaine (3) archivé, 0,81 $. Capitaine (4) lancé pour la PR de cette spec.
