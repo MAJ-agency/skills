@@ -17,7 +17,7 @@ Mineure : un skill neuf, `cahier-de-recette`, la recette d'une livraison par une
 ### Ce qu'un projet fait pour en profiter
 
 - Brancher le projet une fois : la section `recette` de `.claude/chaine.json` et les scripts `mettreEnPlace` et `verifierPrealables` du projet (`references/branchement.md` du skill), puis `node <dossier du skill>/scripts/cahier.mjs branchement`. Le rejeu agent demande en plus `photo` et `remiseEnEtat`.
-- Rien à reposer : le script se lance depuis le plugin.
+- Rien à reposer pour le skill : le script se lance depuis le plugin. Un projet dont la documentation cite `maj-skills:cahier-de-recette` repose `scripts/verify/references-agent-integrees.json` (gabarit de `socle-monorepo`), qui l'admet désormais.
 
 ## 9.15.0 — 2026-12-06
 
