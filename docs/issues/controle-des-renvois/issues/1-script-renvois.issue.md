@@ -1,6 +1,6 @@
 # Le script `renvois.mjs` vérifie les fichiers, les lignes et les identifiants cités, et la session auteur le joue avant le dernier push
 
-Status: prêt pour agent
+Status: Fait — PR 267 (plugin 9.19.0)
 Type: task
 Modèle: opus — un script neuf qui lit le diff, l'arbre du sommet et la grammaire, avec une liste fermée de renvois, trois ordres de résolution, les annonces de plusieurs textes, six causes et un compte mot pour mot ; une recherche d'identifiants tenue égale à celle de `contexte-ticket.mjs` par un banc ; un faux positif de trop fait corriger un texte juste, un faux négatif de trop laisse passer un tour perdu.
 Blocked by: aucun
