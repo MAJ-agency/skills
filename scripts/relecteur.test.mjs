@@ -172,6 +172,14 @@ test("le prompt d'une session de relecture commence par une phrase en mots (jama
   assert.ok(bloc(texte, "## Le message qui relance une session")[0].includes(`est sur la PR. ${SECURITE}`), "la même phrase dans le message de relance, après « est sur la PR. »");
 });
 
+test("la ligne « Seconde relecture » s'écrit pour toute session d'une PR qui exige deux relectures (faits.exiges), remplaçante comprise", () => {
+  const texte = lire(`${SKILL}/references/prompt-session.md`);
+  assert.ok(texte.includes("La ligne « Seconde relecture » s'écrit quand `faits.exiges` vaut 2 ou plus, pour toute session créée pour la PR : `distribuer`, `completer` et `remplacer`."));
+  assert.ok(!texte.includes("`nombre` 2, ou `completer`"));
+  const prompt = bloc(texte, "# Le prompt d'une session de relecture");
+  assert.ok(prompt.includes("Seconde relecture : une autre session relit la même PR. Tu ne lis pas son verdict et tu ne lui écris pas."));
+});
+
 test("les cartes nomment le Relecteur : `Relecteurs:` dans la fiche d'un programme, `Relecteur:` dans celle d'un chantier", () => {
   assert.match(lire("skills/chaine/tickets/references/gabarits/programme.md"), /^Capitaines: .+\nRelecteurs: \{\{par dépôt : « Relecteur <dépôt> du <date> » \(régime 8\), ou « absent »\}\}$/m);
   assert.match(lire("skills/chaine/tickets/references/gabarits/carte.map.md"), /^Capitaine: .+\nRelecteur: \{\{« Relecteur <dépôt> du <date> » \(régime 8\), ou « absent »\}\}$/m);

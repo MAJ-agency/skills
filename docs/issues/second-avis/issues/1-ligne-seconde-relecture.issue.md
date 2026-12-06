@@ -1,6 +1,6 @@
 # La ligne « Seconde relecture » s'écrit pour toute session d'une PR qui exige deux relectures
 
-Status: prêt pour agent
+Status: Fait — PR #266
 Type: task
 Modèle: sonnet — une phrase de `prompt-session.md` réécrite mot pour mot et un banc de texte ; aucun script ne change, la décision est entière dans la spec.
 Blocked by: aucun
@@ -67,3 +67,4 @@ Ce ticket fait suivre la ligne à `faits.exiges`, plus à `nombre`. Livré d'abo
 
 - 2026-12-06 — Ticket ouvert au découpage de la spec `second-avis`. Renvois de ligne revérifiés sur `main` 9.17.0 : aucun n'a bougé. Le ticket passe « prêt pour agent ».
 - 2026-12-06 — Relu par un agent neuf (`maj-skills:axe-de-relecture`) : conforme, aucun bloquant. Ce ticket et le ticket 1 de `controle-des-renvois` touchent tous deux `.claude-plugin/plugin.json` et `NOTES-DE-VERSION.md` : relire la version sur `origin/main` juste avant de monter.
+- 2026-12-06 — Fait en PR #266, version 9.20.0 (main était à 9.19.0). Aucune décision du ticket n'a changé : les renvois de ligne ont été cherchés par leur texte. Le test neuf est rouge sans le changement du prompt, vert avec.

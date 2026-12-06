@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.20.0 — 2026-12-06
+## 9.21.0 — 2026-12-06
 
 Mineure : les index générés ne sont plus jamais en conflit dans une fusion faite par une session ; un pilote de fusion git les prend de l'autre côté, puis les régénère.
 
@@ -17,6 +17,18 @@ Mineure : les index générés ne sont plus jamais en conflit dans une fusion fa
 
 - Reposer l'étape 2.3 bis de `socle-chaine-de-production`, par une PR vers `develop` dont le ticket couvre `.husky/**` et `scripts/**` par sa ligne `Sensibles:` : `scripts/docs/index-fusion.mjs` et son banc, `node scripts/docs/index-fusion.mjs ecrire` (`.gitattributes`), `.husky/post-merge`, la ligne `regenerer` du gabarit `.husky/pre-commit` (avant lint-staged), `prepare` et `check:index-fusion` ; puis `pnpm install` (qui déclare le pilote) et `node --test scripts/docs/index-fusion.test.mjs`. Chaque clone déjà fait déclare le pilote à son prochain `pnpm install`.
 - Reposer la ligne de l'étape 4 de `docs/agents/chaine-de-production.md` § 5 et `scripts/chaine/sujet.sh` (en-tête seul).
+
+## 9.20.0 — 2026-12-06
+
+Mineure : le Relecteur écrit la ligne « Seconde relecture » dans le prompt de toute session d'une PR qui exige deux relectures.
+
+### Ce qui change
+
+- Le Relecteur écrit la ligne « Seconde relecture » dans le prompt de toute session d'une PR dont `faits.exiges` vaut 2 ou plus : `distribuer`, `completer` et `remplacer`. Aujourd'hui, seule la remplaçante d'une PR double la reçoit en plus. Le texte de la ligne ne change pas. Ce ticket prépare le second avis (spec `second-avis`, ticket 2).
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer. La ligne est écrite par le Relecteur, dans le plugin. Le Relecteur la prend à la mise à jour du plugin.
 
 ## 9.19.0 — 2026-12-06
 
