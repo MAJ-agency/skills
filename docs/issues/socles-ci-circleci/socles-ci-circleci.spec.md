@@ -72,6 +72,7 @@ Relevé du 2026-11-29 (lecture seule) sur `develop` du troisième projet (`f26b4
 
 - A-48 à A-51 — (2026-12-02, seconde relecture) Sous Actions : checkout de la tête de la PR, `fetch-depth: 0`, `persist-credentials: false`, aucun `git fetch` ; périmètre tiré de l'événement, sans API ni jeton, écrit au chemin lu par les jobs et dans `$GITHUB_OUTPUT`, arrêts par `if:` d'étape ; empreintes reprises de la CI de `skills`, pas leurs entrées ; la garde refuse toute expression dans un `run:`. Détail dans le ticket 5. Raison : un dépôt privé sans identifiants persistés ne fetche pas, et la CI construit la tête, jamais la fusion d'essai (`socle-tests/SKILL.md` l. 17).
 - A-52 — (2026-12-02, seconde relecture) `socle-tests` sous Actions : insertion par `insererSocleTestsActions`, `mutation.yml` posé avec `apps/api/` seulement, permissions `contents: read, actions: read`. Détail dans le ticket 6.
+- A-53 — (2026-12-06) La PR #182 est fermée sans fusion : ses lots sont entrés dans `main` par #261, et son code de relance est trop loin de `main`. Le ticket 3 reprend sa conception de la relance avec jeton (workflow lu dans le `target_url`, `POST …/workflow/<id>/rerun` avec `from_failed`, jeton passé par l'entrée standard, une relance par workflow et par sommet, délai de 1 200 s) et ajoute le renvoi de A-32 sans jeton. Une relance refusée par CircleCI laisse la PR un tour, puis la renvoie au second refus. Raison : un jeton expiré est une panne du capitaine, pas de la PR ; un renvoi au second refus borne l'attente.
 
 ## Hors périmètre
 
