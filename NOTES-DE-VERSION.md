@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.17.1 — 2026-12-06
+## 9.18.1 — 2026-12-06
 
 ### Ce qui change
 
@@ -15,6 +15,25 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) et le nouveau banc `livraisons-avant-sujets.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Sur une file qui ne se vide jamais, un sujet au repos attend develop plus longtemps qu'avant : sa livraison (`passer.sh`) le met à jour de toute façon, et un conducteur qui attend develop dans son sujet le voit à la première file vide.
+
+## 9.18.0 — 2026-12-06
+
+Mineure : la session auteur joue un pré-contrôle, en lecture seule, avant de poser `à-fusionner` (régime 7) ou de demander la relecture (régime 8) ; il rend les motifs du capitaine, mot pour mot, par ses propres scripts.
+
+### Ce qui change
+
+- **`scripts/chaine/pre-controle.sh <n>`** (skill `fusionner`, « Pré-contrôle de la session auteur ») : joué après le dernier push, il lit la PR (ouverte, hors brouillon ; en régime 7, `fusion-bloquée` encore posé ; la cible, une PR vers develop dont le ticket déclare un sujet), puis délègue à `passer.sh --pre-controle` (PR vers develop, pile) ou à `sujet.sh fusionner --pre-controle` (sous-PR, PR de mise à jour d'un sujet). Sortie 0 : poser le label ; 4 : le motif que le capitaine écrirait et la correction ; 7 : le capitaine la sauterait sans renvoi, la ligne dit quoi attendre ; 5 : illisible ; 3 : panne. Aucune écriture sur GitHub.
+- **Les deux modes `--pre-controle`** jouent l'éligibilité entière dans les deux régimes (là où `--eligibilite` sort d'emblée en régime 7) : section de revue exigée selon les chemins touchés et ligne `/security-review` (régime 7), chemins sensibles contre la ligne `Sensibles:` du ticket (régime 8), PR empilée, titre, liens sur un index, ordre des migrations, et pour une PR de mise à jour sa forme (premier parent = sommet du sujet, une seule fusion de develop en premier commit, fichiers écrits = fichiers en conflit) et ses retouches. Sans `CAPITAINE_ID`, sans arbre propre exigé, sans les labels de la session ; en régime 8 sans le verdict (`revue-exigee.mjs --sans-verdict`, `REVUE_SANS_VERDICT` de `revue_du_capitaine`). Le passage du capitaine et `--eligibilite` ne changent pas.
+- **Le refus « premier parent » d'une PR de mise à jour donne la recette** : partir de `origin/sujet/<nom>`, y fusionner develop, dans une branche neuve (le push forcé est refusé), comme le refus « plusieurs fusions ».
+- **Une fusion pure refusée par le pre-commit** (un fichier fusionné sans conflit qui franchit une règle, une limite de lignes par exemple) : le refus « elle écrit hors des fichiers en conflit » dit de corriger d'abord ce fichier côté sujet par une sous-PR ordinaire, puis de refaire une fusion pure ; le skill `sujet` le décrit (« Recevoir develop dans un sujet »).
+- **La forme de retrait de `fusion-bloquée`** que le hook d'agent laisse passer est écrite là où une session le retire (régime 7) : `gh api -X DELETE 'repos/{owner}/{repo}/issues/<n>/labels/fusion-bloquée'`, la route en clair ; encodée (`fusion-bloqu%C3%A9e`), le hook la refuse. `renvoyer.sh` la donne dans son renvoi de régime 7, avec la commande du pré-contrôle.
+- **Les consignes** : `revue-de-ticket` (étape 5), `revue-adversariale` (étape 5), `sujet` (« Recevoir develop dans un sujet »), `chaine-de-production.md` § 5 (les consignes communes des filles) et `chantier/references/regime-7.md` : « jouer le pré-contrôle ; vert, alors seulement poser le label ».
+- `sujet_declare_du_ticket` (`github.sh`) : la lecture du sujet déclaré par un ticket, sortie de `file.sh`, que le pré-contrôle partage.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer, par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:` (régime 8) : `scripts/chaine/pre-controle.sh` (neuf, exécutable) et son banc `pre-controle.test.mjs`, `passer.sh`, `sujet.sh`, `github.sh`, `file.sh`, `renvoyer.sh` et `revue-exigee.mjs` (étape 0 des skills `fusionner` et `sujet`), puis jouer `node --test scripts/chaine/pre-controle.test.mjs scripts/chaine/fusionner.test.mjs scripts/chaine/sujet-fusionner.test.mjs`. Avant la repose, une session joue le script du plugin : `bash ~/.claude/plugins/marketplaces/maj/skills/chaine/fusionner/scripts/pre-controle.sh <n>` (il trouve `passer.sh`, `sujet.sh` et `github.sh` du plugin).
+- Reposer `docs/agents/chaine-de-production.md` § 5 (étape 5 et le paragraphe « Renvoyée par le capitaine ») : les filles y lisent le pré-contrôle.
 
 ## 9.17.0 — 2026-12-06
 

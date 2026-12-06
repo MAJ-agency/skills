@@ -36,9 +36,9 @@ if [ "$cle" = 0 ] && pr=$(pr_json "$N" 2>/dev/null); then
   regime=$(regime_de_la_pr "$base" "$(jq -r '.created_at // ""' <<<"$pr")" 2>/dev/null) || regime=7
 fi
 if [ "$regime" = 8 ]; then
-  suite="Corriger, puis redemander la relecture : $DEMANDE_DE_RELECTURE ; puis l'étiquette \`à-relire\`, sans retirer \`fusion-bloquée\` ; jamais \`à-fusionner\`, que le Relecteur pose sur un verdict validé (relecture indépendante, régime 8)."
+  suite="Corriger, puis redemander la relecture : $DEMANDE_DE_RELECTURE ; puis l'étiquette \`à-relire\`, sans retirer \`fusion-bloquée\` ; jamais \`à-fusionner\`, que le Relecteur pose sur un verdict validé (relecture indépendante, régime 8). Avant la demande, \`bash scripts/chaine/pre-controle.sh $N\` doit sortir en 0."
 else
-  suite="Corriger, puis retirer \`fusion-bloquée\` et remettre \`à-fusionner\` (CLAUDE.md § « Fusion vers \`develop\` »)."
+  suite="Corriger, puis retirer \`fusion-bloquée\` et remettre \`à-fusionner\` (CLAUDE.md § « Fusion vers \`develop\` »). Avant de remettre le label, \`bash scripts/chaine/pre-controle.sh $N\` doit sortir en 0 (il refuse tant que \`fusion-bloquée\` est posé). Retrait du label, la route en clair (encodée, le hook d'agent la refuse) : \`gh api -X DELETE 'repos/{owner}/{repo}/issues/$N/labels/fusion-bloquée'\`."
 fi
 # Une réception de develop faite en plusieurs fusions ne se corrige pas par un push : elle se refait, dans une nouvelle PR.
 case "$cause" in
