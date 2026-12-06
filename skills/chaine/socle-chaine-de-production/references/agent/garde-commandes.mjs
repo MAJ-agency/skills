@@ -39,7 +39,11 @@ const charger = async (fichier, attendus) => {
   return m;
 };
 const { brancheParDefaut, lireToolInput, RACINE } = await charger('entree.mjs', { brancheParDefaut: 'function', lireToolInput: 'function', RACINE: 'string' });
-const { decisionCommande, dependancesDuTicket } = await charger('regles.mjs', { decisionCommande: 'function', dependancesDuTicket: 'function' });
+const { decisionCommande, dependancesDuTicket, ETIQUETTE_A_RELIRE } = await charger('regles.mjs', {
+  decisionCommande: 'function',
+  dependancesDuTicket: 'function',
+  ETIQUETTE_A_RELIRE: 'string',
+});
 
 // Grammaire des identifiants du skill `socle-monorepo` : le ticket d'une branche (`feat/spec-all-soc-1-04-hook`
 // → `SPEC_ALL_SOC-1.04`) et celui d'un fichier ne se lisent que par elle, aucune expression n'en est
@@ -53,6 +57,47 @@ const git = (...args) => execFileSync('git', args, { cwd: RACINE, encoding: 'utf
 function brancheCourante() {
   try {
     return git('rev-parse', '--abbrev-ref', 'HEAD');
+  } catch {
+    return null;
+  }
+}
+
+/** Un nom de dépôt ou de propriétaire : chaîne de `[\w.-]`, qui ne commence pas par un point (`nomGithub` de garde-github.mjs). */
+const nomGithub = (v) => typeof v === 'string' && /^(?!\.)[\w.-]+$/.test(v);
+
+/**
+ * Les PR ouvertes de `origin` qui portent `à-relire`, `[{ numero, tete }]`, en un appel `gh api` REST plafonné à 10 s
+ * (relecture-bornee, ticket 4) ; `null` si la lecture échoue : URL de `origin` sans `<owner>/<repo>`, `gh` absent ou
+ * refusé, délai dépassé, ligne qui ne se lit pas. Le dépôt est passé en clair, jamais par `{owner}/{repo}`, que `gh`
+ * résoudrait sur `GH_REPO` ou sur un autre remote. Une PR dont la tête est sur une fork, ou sur un dépôt supprimé, ne
+ * compte pas : la tête et la base se comparent par l'identifiant numérique de leur dépôt, jamais à l'URL de `origin`.
+ */
+function branchesARelire() {
+  try {
+    // Découpée comme dans sujet.sh : barre et `.git` finaux retirés, l'hôte n'est pas un owner.
+    const url = git('remote', 'get-url', 'origin').replace(/\/$/, '').replace(/\.git$/, '');
+    const chemin = url.includes('://') ? url.replace(/^.*?:\/\/[^/]*\//, '') : /^[^/]*@[^/:]*:/.test(url) ? url.replace(/^[^:]*:/, '') : url;
+    const [, owner, repo] = /^(?:.*\/)?([^/]+)\/([^/]+)$/.exec(chemin) ?? [];
+    if (!nomGithub(owner) || !nomGithub(repo)) return null;
+    const sortie = execFileSync(
+      'gh',
+      [
+        'api',
+        '--paginate',
+        `repos/${owner}/${repo}/pulls?state=open&per_page=100`,
+        '--jq',
+        '.[] | {numero: .number, tete: .head.ref, depotTete: .head.repo.id, depotBase: .base.repo.id, etiquettes: [.labels[].name]} | @json',
+      ],
+      { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 },
+    );
+    const prs = [];
+    for (const ligne of sortie.split('\n').filter(Boolean)) {
+      const pr = JSON.parse(ligne);
+      if (!Number.isSafeInteger(pr?.numero) || typeof pr.tete !== 'string' || !Array.isArray(pr.etiquettes)) return null;
+      const memeDepot = pr.depotTete !== null && pr.depotTete !== undefined && pr.depotTete === pr.depotBase;
+      if (memeDepot && pr.etiquettes.some((e) => String(e).normalize('NFC') === ETIQUETTE_A_RELIRE)) prs.push({ numero: pr.numero, tete: pr.tete });
+    }
+    return prs;
   } catch {
     return null;
   }
@@ -107,7 +152,15 @@ if (typeof commande !== 'string') {
   process.stderr.write('entrée de hook illisible (tool_input.command, une chaîne, attendue) : refusé\n');
   process.exit(2);
 }
-const d = decisionCommande(commande, { dependancesPrevues, brancheCourante, brancheParDefaut });
+const d = decisionCommande(commande, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire });
+if (d?.decision === 'avertir') {
+  // La commande passe (sortie 0) ; l'avertissement va sur la sortie d'erreur, et à l'agent par `additionalContext` (A-8).
+  process.stderr.write(`${d.raison}\n`);
+  process.stdout.write(
+    `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', additionalContext: d.raison } })}\n`,
+  );
+  process.exit(0);
+}
 if (d) {
   process.stderr.write(`${d.raison}\n`);
   process.exit(2);
