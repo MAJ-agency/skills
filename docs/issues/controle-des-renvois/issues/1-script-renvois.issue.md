@@ -1,6 +1,6 @@
 # Le script `renvois.mjs` vérifie les fichiers, les lignes et les identifiants cités, et la session auteur le joue avant le dernier push
 
-Status: prêt pour agent
+Status: Fait — PR 267 (plugin 9.19.0)
 Type: task
 Modèle: opus — un script neuf qui lit le diff, l'arbre du sommet et la grammaire, avec une liste fermée de renvois, trois ordres de résolution, les annonces de plusieurs textes, six causes et un compte mot pour mot ; une recherche d'identifiants tenue égale à celle de `contexte-ticket.mjs` par un banc ; un faux positif de trop fait corriger un texte juste, un faux négatif de trop laisse passer un tour perdu.
 Blocked by: aucun
@@ -169,3 +169,11 @@ Les renvois de ligne de la spec sont revérifiés sur `main` 9.17.0 : aucun de c
   - le test de la sortie 2 sans `identifiants.mjs` suit le modèle de `skills/chaine/tickets/references/scripts/verify/tickets-gate.test.mjs` l. 174, pas `script()` ni `module()` de `depot-jouet.mjs`, qui posent toujours la grammaire ;
   - le banc de comparaison pose `contexte-ticket.mjs` à côté de la grammaire, comme `skills/chaine/revue-de-ticket/scripts/contexte-ticket.test.mjs` l. 14-45 ;
   - le nombre de lignes d'un fichier se compte comme `wc -l` quand il finit par un saut de ligne, et compte une ligne de plus sinon ; un cas au banc.
+- 2026-12-06 — Livré par la session du ticket. Choix non tranchés, décidés prudemment :
+  - un segment qui porte `<`, `{`, `*` ou `…` n'est lu ni comme chemin ni pour ses identifiants, comme un segment à espace (`docs/**/<ID>-*`) ;
+  - pour les annonces, une spec ou un ticket à plusieurs fichiers hors archive : tous sont lus ; plus d'annonces, moins de faux positifs ;
+  - un `` `.NN` `` sur une ligne qui porte une marque d'annonce annonce `<SPEC>.<NN>`, comme un identifiant écrit en entier ;
+  - `scripts/verify/tickets-regles.mjs` absent sort aussi en 2, avec sa cause, comme la grammaire ;
+  - un nom commence par une lettre, `_` ou `$` : un nombre seul entre accents graves (`` `2` l. 3 ``) n'est pas un nom de code ;
+  - les cibles de lien qui portent un schéma (`http:`, `mailto:`) ne sont pas lues, l'ancre seule (`#titre`) non plus.
+- 2026-12-06 — Contre-relecture de l'architecte au sommet `c67ccf8` : un bloquant (le test de la base commune passait sans elle) et six points à corriger, tous corrigés. Un chemin qui, joint au dossier de son texte, sort de la racine par un `..` est désormais « non vérifié ». Faux négatif connu, noté ici : dans un segment entre accents graves qui porte `<`, `{`, `*` ou `…`, les identifiants ne sont pas lus (`` `SPEC_ALL_SOC-1.{01,02}` `` n'est pas vérifié).
