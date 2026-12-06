@@ -33,6 +33,9 @@
 // de verdicts exigés (`double-relecture.mjs`, à côté) ; « même contenu propre » de chaque sommet de tour avec `--tete`
 // (`meme-contenu.sh`, à côté). Qui appelle a relu `origin/<base>`, `origin/develop` et les `origin/sujet/*` juste avant.
 // Le titre de code sur de la documentation seule reste jugé (`motifTitreSansCode`).
+// `--sans-verdict`, après les quatre options (le pré-contrôle de la session auteur, `pre-controle.sh`) : en régime 8, la
+// CLI juge tout ce qui précède le verdict, puis sort en 0 sur `régime 8 : pré-contrôle, verdict non lu (la relecture le
+// rendra)`, sans lire les commentaires. En régime 7, l'option ne change rien.
 // Sortie 21 : lecture illisible (clé `relecture` mal formée, date d'ouverture, commentaires, marque presque à la forme,
 // « double relecture exigée » ou « même contenu propre » illisibles) ; la cause sur la sortie standard. Le capitaine
 // saute alors la PR sans la renvoyer (A-113) : son auteur n'y peut rien. Sortie 2 : options mal formées. Sortie 3 : en
@@ -583,9 +586,13 @@ async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentair
 if (estPointEntree()) {
   const { readFileSync } = await import('node:fs');
   const fichiers = readFileSync(0, 'utf8').split('\n').filter(Boolean);
-  const options = lireOptions(process.argv.slice(5));
-  if (options === null) {
-    process.stdout.write('options : --ouverte <date> --tete <sha de 40 caractères> --branche <tête> --commentaires <fichier>, toutes ou aucune, après les trois arguments\n');
+  // `--sans-verdict`, en dernier (le pré-contrôle de la session auteur, `pre-controle.sh`) : en régime 8, tout est jugé
+  // sauf le verdict, que la relecture n'a pas encore rendu.
+  const brut = process.argv.slice(5);
+  const sansVerdict = brut.at(-1) === '--sans-verdict';
+  const options = lireOptions(sansVerdict ? brut.slice(0, -1) : brut);
+  if (options === null || (sansVerdict && options.ouverte === undefined)) {
+    process.stdout.write('options : --ouverte <date> --tete <sha de 40 caractères> --branche <tête> --commentaires <fichier>, toutes ou aucune, après les trois arguments, puis --sans-verdict (avec elles seulement)\n');
     process.exit(2);
   }
   const base = process.argv[4] ? lireBase(process.argv[4]) : SANS_BASE;
@@ -609,7 +616,9 @@ if (estPointEntree()) {
     process.stdout.write(`${enTete}${motif}\n`);
     process.exit(1);
   }
-  if (regime === 8) {
+  if (regime === 8 && sansVerdict) {
+    process.stdout.write('régime 8 : pré-contrôle, verdict non lu (la relecture le rendra)\n');
+  } else if (regime === 8) {
     let lu;
     try {
       lu = await verdictEnLigne({ fichiers, base: process.argv[4].replace(/^origin\//, ''), tete: options.tete, titre: process.argv[3] ?? '', branche: options.branche, commentaires: options.commentaires, documentationSimple, securityReview });

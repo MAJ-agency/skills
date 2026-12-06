@@ -652,6 +652,15 @@ regime_de_la_pr() {
     "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/revue-exigee.mjs" "$1" "$2"
 }
 
+# Le sujet que déclare un ticket : `sujet_declare_du_ticket <ticket>`, la carte de `sujet.sh carte` (« ticket<TAB>nom ») sur
+# l'entrée standard ; écrit le nom du sujet (sans `sujet/`), celui du ticket, sinon celui de sa spec, ou rien. Une PR vers
+# develop dont le ticket déclare un sujet est reciblée sur lui par la boucle (`file.sh`, « vers sujet/<nom> ») ; le
+# pré-contrôle de la session auteur le lit de même (`pre-controle.sh`).
+sujet_declare_du_ticket() {
+  awk -F '\t' -v t="$1" -v s="${1%.*}" '$1 == t { print $2; f = 1; exit }
+    $1 == s { sp = $2 } END { if (!f && sp != "") print sp }'
+}
+
 # PR en JSON REST (`state` open/closed, `draft`, `labels[].name`, `base.ref`, `head.ref`,
 # `head.sha`, `title`, `created_at`). Illisible : sortie 5.
 pr_json() { lire_github "$DEPOT/pulls/$1"; }
@@ -719,12 +728,16 @@ revue_du_capitaine() {
   fichiers=$(cat)
   # Sans la clé `relecture` sur la base, la PR est en régime 7 quelle que soit sa date : rien à relire ni à lire de plus
   # qu'aujourd'hui (aucun fetch, aucune lecture des commentaires), la CLI juge la section de revue.
+  # Le pré-contrôle de la session auteur (`pre-controle.sh`, `REVUE_SANS_VERDICT=1`) : le verdict n'est pas encore rendu,
+  # les commentaires ne se lisent pas et la CLI reçoit `--sans-verdict`.
+  local sans_verdict=()
+  [ "${REVUE_SANS_VERDICT:-0}" != 1 ] || sans_verdict=(--sans-verdict)
   if cle_relecture_sur "origin/$base"; then
     # `--prune`, comme `carte` de sujet.sh : un sujet supprimé du distant ne garde pas sa copie ancienne d'un ticket pour
     # la garde des fichiers sensibles, qui lit toutes les refs `origin/sujet/*`.
     git_masque fetch -q --prune origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/sujet/*:refs/remotes/origin/sujet/*' ||
       { echo "origin illisible à la relecture de develop et des sujets (revue du capitaine)" >&2; return 5; }
-    brut=$(lire_github "$DEPOT/issues/$(jq -r .number <<<"$pr")/comments?per_page=100" --paginate) || return 5
+    [ ${#sans_verdict[@]} = 1 ] || brut=$(lire_github "$DEPOT/issues/$(jq -r .number <<<"$pr")/comments?per_page=100" --paginate) || return 5
   fi
   commentaires=$(mktemp)
   # Des pages concaténées (lire_github --paginate) : un seul tableau, ou rien.
@@ -734,7 +747,7 @@ revue_du_capitaine() {
     return 5
   fi
   printf '%s\n' "$fichiers" | node "$REVUE_EXIGEE" "$(jq -r '.body // ""' <<<"$pr")" "$(jq -r .title <<<"$pr")" "origin/$base" \
-    --ouverte "$(jq -r '.created_at // ""' <<<"$pr")" --tete "$sommet" --branche "$(jq -r .head.ref <<<"$pr")" --commentaires "$commentaires" && rc=0 || rc=$?
+    --ouverte "$(jq -r '.created_at // ""' <<<"$pr")" --tete "$sommet" --branche "$(jq -r .head.ref <<<"$pr")" --commentaires "$commentaires" ${sans_verdict[@]+"${sans_verdict[@]}"} && rc=0 || rc=$?
   rm -f "$commentaires"
   return "$rc"
 }

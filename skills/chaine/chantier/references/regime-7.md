@@ -14,7 +14,11 @@ Les skills `chantier`, `architecte`, `fusionner` et `sujet` décrivent le **rég
 
 ## La session qui code (`docs/agents/chaine-de-production.md` § 5, tel que sa branche le porte)
 
-Revue de ticket (skill `revue-de-ticket`), section `## Revue de ticket` dans le corps de la PR, que le capitaine lit ; puis PR hors brouillon (si GitHub refuse la sortie du brouillon : fermer, rouvrir hors brouillon, la PR neuve suit le régime de sa date d'ouverture, `chaine-de-production.md` § 5, étape 5), et `Status: Fait — PR #<n>` en dernier push (il crée le pipeline qui compte ; jamais de commit vide pour relancer la CI), label `à-fusionner` posé par la session elle-même, sauf pour un ticket `Label: contre-revue`, livré sans lui. Renvoyée par le capitaine (`fusion-bloquée`) : corriger, retirer `fusion-bloquée`, remettre `à-fusionner`.
+Revue de ticket (skill `revue-de-ticket`), section `## Revue de ticket` dans le corps de la PR, que le capitaine lit ; puis PR hors brouillon (si GitHub refuse la sortie du brouillon : fermer, rouvrir hors brouillon, la PR neuve suit le régime de sa date d'ouverture, `chaine-de-production.md` § 5, étape 5), et `Status: Fait — PR #<n>` en dernier push (il crée le pipeline qui compte ; jamais de commit vide pour relancer la CI), puis **le pré-contrôle** (`bash scripts/chaine/pre-controle.sh <n>`, ci-dessous), et, vert seulement, le label `à-fusionner` posé par la session elle-même, sauf pour un ticket `Label: contre-revue`, livré sans lui. Renvoyée par le capitaine (`fusion-bloquée`) : corriger, pousser, rejouer le pré-contrôle (il refuse tant que `fusion-bloquée` est posé, et le dit), retirer `fusion-bloquée` sous la forme ci-dessous, rejouer le pré-contrôle, remettre `à-fusionner`.
+
+**Le pré-contrôle** (skill `fusionner`, « Pré-contrôle de la session auteur ») joue, en lecture seule, ce que le capitaine jugera au passage, par ses propres scripts : section de revue exigée selon les chemins touchés (code, ce que la chaîne exécute, `.claude/chaine.json` compris) et ligne `/security-review` sur un chemin sensible, PR empilée, cible (une PR vers develop dont le ticket déclare un sujet), titre, liens sur un index, ordre des migrations, et pour une PR de mise à jour d'un sujet sa forme (premier parent = sommet du sujet, une seule fusion de develop en premier commit, fichiers écrits = fichiers en conflit) et ses retouches. Sortie 0 : poser `à-fusionner`. Sortie 4 : sa dernière ligne est le motif que le capitaine écrirait, et la correction ; corriger, pousser, le rejouer. Sortie 7 : le capitaine la sauterait sans renvoi (PR empilée sur une parente ouverte, sujet gelé) ; la ligne dit quoi attendre. Le script absent (un projet qui n'a pas reposé `fusionner`) : `bash ~/.claude/plugins/marketplaces/maj/skills/chaine/fusionner/scripts/pre-controle.sh <n>`.
+
+**Retirer `fusion-bloquée`** : `gh api -X DELETE 'repos/{owner}/{repo}/issues/<n>/labels/fusion-bloquée'`, la route en clair, entre apostrophes. Encodée (`labels/fusion-bloqu%C3%A9e`), elle est refusée par le hook d'agent (`garde-commandes`), qui refuse tout chemin d'écriture encodé : ne pas la réessayer sous une autre forme. Par l'outil GitHub MCP : `issue_write` avec la liste entière des étiquettes, sans `fusion-bloquée`.
 
 ## L'architecte (skill `architecte` et `references/lancement.md`)
 
@@ -23,18 +27,20 @@ Revue de ticket (skill `revue-de-ticket`), section `## Revue de ticket` dans le 
 
 ## Le capitaine (skill `fusionner`)
 
+« Dès le push » s'entend après le dernier push **et le pré-contrôle vert** (`bash scripts/chaine/pre-controle.sh <n>`, ci-dessus) ; « remet `à-fusionner` », de même, après le pré-contrôle vert.
+
 | Qui                  | Fait                                                   | Ne fait jamais                                                    |
 | -------------------- | ------------------------------------------------------ | ----------------------------------------------------------------- |
 | Session de travail   | label `à-fusionner` dès le push                        | fusionner, remettre la branche à jour avec develop                |
 | Capitaine            | fait passer la file dans l'ordre, renvoie ce qui casse | résoudre le conflit de code d'une autre session, pousser en force |
 | Propriétaire renvoyé | corrige, retire `fusion-bloquée`, remet `à-fusionner`  | fusionner « puisque c'est corrigé »                               |
 
-En régime 7, le capitaine lit la revue dans le corps de la PR : pour les chemins que `revue-exigee.mjs` désigne, une section « Revue de ticket » ou « Revue adversariale » (un titre Markdown hors bloc de code), et sur un chemin sensible de la base la ligne « - `/security-review` : lancée » de cette section ; une PR qui ne les porte pas est renvoyée (sortie 4), avec son motif. Il ne lit aucun verdict et ne contrôle rien une seconde fois avant l'appel de fusion. Le renvoi dit « corriger, puis retirer `fusion-bloquée` et remettre `à-fusionner` » (`renvoyer.sh`).
+En régime 7, le capitaine lit la revue dans le corps de la PR : pour les chemins que `revue-exigee.mjs` désigne, une section « Revue de ticket » ou « Revue adversariale » (un titre Markdown hors bloc de code), et sur un chemin sensible de la base la ligne « - `/security-review` : lancée » de cette section ; une PR qui ne les porte pas est renvoyée (sortie 4), avec son motif. Il ne lit aucun verdict et ne contrôle rien une seconde fois avant l'appel de fusion. Le renvoi dit « corriger, puis retirer `fusion-bloquée` et remettre `à-fusionner` » (`renvoyer.sh`). Il donne ensuite la commande du pré-contrôle et la forme de retrait du label. Ces motifs, la session les voit avant le label par le pré-contrôle (`pre-controle.sh`, ci-dessus), qui joue les mêmes fonctions : un renvoi pour un motif de forme coûte un aller-retour et une CI.
 
 ## Les sujets (skill `sujet`)
 
-- **Session de travail** : label `à-fusionner` dès le push, posé par la session.
-- **Recevoir develop dans un sujet** : la PR de mise à jour est étiquetée `à-fusionner` par la session qui la fait, et son corps porte, après « Réception de develop » et « Retouches », une section « Revue de ticket » :
+- **Session de travail** : label `à-fusionner` après le dernier push et le pré-contrôle vert, posé par la session.
+- **Recevoir develop dans un sujet** : la branche part de `origin/sujet/<nom>` et y fusionne `origin/develop` (jamais l'inverse : une branche partie de develop qui fusionne le sujet a develop pour premier parent, et le capitaine la renvoie à refaire dans une branche neuve, le push forcé étant interdit) ; la recette est celle du skill `sujet`. La PR de mise à jour est étiquetée `à-fusionner` par la session qui la fait, après le pré-contrôle vert (`bash scripts/chaine/pre-controle.sh <n>` : il juge sa forme et ses retouches comme `sujet.sh fusionner`), et son corps porte, après « Réception de develop » et « Retouches », une section « Revue de ticket » :
 
 ```markdown
 ## Réception de develop
@@ -54,4 +60,4 @@ Conflits résolus : `<fichier>` — <résolution> | aucun
 ```
 
   « Revue de ticket » dès qu'une résolution ou une retouche touche un chemin que `revue-exigee.mjs` (skill `fusionner`) exige, formatage compris (une retouche de formatage sous `apps/` l'exige ; `docs/` et le Markdown, non). Une PR de réception sans conflit de code ni retouche de code n'en exige aucune. Après une montée d'outil, la session joue la revue de ticket sur ses retouches ; elle porte sur la résolution (`git show --remerge-diff <fusion>`) et sur l'union des fichiers de chaque retouche (`git log -p --first-parent <fusion>..<sommet>`, commit par commit).
-- **Livrer à la main** : la PR s'ouvre sans `à-fusionner` : le poser après la relecture qu'elle demande (contre-revue si elle touche un chemin sensible). Renvoyée : corriger sur le sujet, retirer `fusion-bloquée`, remettre `à-fusionner`.
+- **Livrer à la main** : la PR s'ouvre sans `à-fusionner` : le poser après la relecture qu'elle demande (contre-revue si elle touche un chemin sensible). Renvoyée : corriger sur le sujet, retirer `fusion-bloquée` (la route en clair, ci-dessus), rejouer le pré-contrôle, remettre `à-fusionner`.
