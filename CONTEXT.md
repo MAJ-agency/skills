@@ -62,6 +62,10 @@ _Avoid_: « à corriger »
 Une distribution d'une PR à une session de relecture, complétée au même sommet d'une seconde quand la PR exige deux relectures et que la première valide, numérotée, et les verdicts qui y répondent ; il finit validé, refusé ou abandonné.
 _Avoid_: aller-retour
 
+**Avis**:
+Ce qu'une session rend pour un tour d'une PR qui exige deux relectures : le premier avis est celui de la session que nomme la première distribution du tour, le second celui de la session qu'ajoute la distribution `(complète)` ; une remplaçante prend l'avis de la session qu'elle remplace. Un avis est double quand la première distribution du tour qui nomme sa session porte ` (double)`, ou dans un tour d'avant le second avis ; seul le `validé` d'un avis double compte. Chaque avis a au plus un remplacement par tour. Dans le code : `avis` et `doubles` d'un tour, `double` d'un geste (`decision-relecteur.mjs`).
+_Avoid_: second verdict, double relecture (le nom de l'exigence)
+
 **Delta d'un tour**:
 Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR qui exige deux relectures, le diff entier.
 _Avoid_: diff incrémental, relecture partielle
