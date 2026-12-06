@@ -319,3 +319,14 @@ test("ticket 97 — un Relecteur s'arrête par l'archivage de sa session, jamais
     if (c.endsWith("relecteur/SKILL.md")) assert.ok(l.includes("n'arrête pas sa veille"), "relecteur : la puce « L'arrêter »");
   }
 });
+
+// relecture-bornee, ticket 4 : l'étiquette que lit la garde des commandes est celle de `labels.sh` et du Relecteur, et la
+// consigne de l'auteur dit la règle.
+test("relecture-bornee 4 : l'étiquette à-relire de la garde est celle de labels.sh et du Relecteur ; le § 5 dit « Plus de push »", async () => {
+  const { ETIQUETTE_A_RELIRE } = await import("../skills/chaine/socle-chaine-de-production/references/agent/regles.mjs");
+  const ligne = lire("skills/chaine/socle-chaine-de-production/references/labels.sh").split("\n").find((l) => l.startsWith("à-relire|"));
+  assert.ok(ligne, "labels.sh : la ligne à-relire| attendue");
+  assert.equal(ETIQUETTE_A_RELIRE, ligne.split("|")[0]);
+  assert.ok(ETIQUETTES.includes(ETIQUETTE_A_RELIRE));
+  exigerDans("skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md", ["Plus de push tant que la PR porte `à-relire`"]);
+});

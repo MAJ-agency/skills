@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.16.0 — 2026-12-06
+## 9.18.0 — 2026-12-06
 
 Mineure : la session auteur joue un pré-contrôle, en lecture seule, avant de poser `à-fusionner` (régime 7) ou de demander la relecture (régime 8) ; il rend les motifs du capitaine, mot pour mot, par ses propres scripts.
 
@@ -20,6 +20,24 @@ Mineure : la session auteur joue un pré-contrôle, en lecture seule, avant de p
 
 - Reposer, par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:` (régime 8) : `scripts/chaine/pre-controle.sh` (neuf, exécutable) et son banc `pre-controle.test.mjs`, `passer.sh`, `sujet.sh`, `github.sh`, `file.sh`, `renvoyer.sh` et `revue-exigee.mjs` (étape 0 des skills `fusionner` et `sujet`), puis jouer `node --test scripts/chaine/pre-controle.test.mjs scripts/chaine/fusionner.test.mjs scripts/chaine/sujet-fusionner.test.mjs`. Avant la repose, une session joue le script du plugin : `bash ~/.claude/plugins/marketplaces/maj/skills/chaine/fusionner/scripts/pre-controle.sh <n>` (il trouve `passer.sh`, `sujet.sh` et `github.sh` du plugin).
 - Reposer `docs/agents/chaine-de-production.md` § 5 (étape 5 et le paragraphe « Renvoyée par le capitaine ») : les filles y lisent le pré-contrôle.
+
+## 9.16.0 — 2026-12-06
+
+Mineure : en régime 8, la garde des commandes refuse un `git push` vers la branche d'une PR qui porte `à-relire` (spec `relecture-bornee`, ticket 4).
+
+### Ce qui change
+
+- **En régime 8, un push vers une PR qui porte `à-relire` est refusé** par `garde-commandes`. Le refus dit les trois cas : attendre le verdict en gardant ses commits en local, puis, refusé, corriger et pousser le tout en une fois avant de redemander la relecture ; validé, ne pas pousser ; un push qui ne peut pas attendre, retirer d'abord `à-relire`, pousser, puis redemander la relecture.
+- **La lecture des étiquettes** : un appel `gh api` REST par commande, vers le dépôt de `origin`, plafonné à 10 s. Seules comptent les PR ouvertes dont la tête est dans le même dépôt que la base.
+- **Une lecture en échec laisse passer le push avec un avertissement** (A-7) : `gh` absent ou refusé, délai dépassé, réponse illisible, URL de `origin` sans `<owner>/<repo>`, branche courante illisible. L'avertissement est écrit sur la sortie d'erreur et transmis à l'agent par le JSON `additionalContext` de la sortie standard (A-8).
+- **La consigne de l'auteur** (`chaine-de-production.md` § 5, étape 5) le dit : plus de push tant que la PR porte `à-relire`.
+- En régime 7, rien ne change : la garde n'appelle jamais GitHub.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `garde-commandes.mjs` et `regles.mjs` ensemble, avec leurs bancs (tout `references/agent/*` → `scripts/agent/`, `socle-chaine-de-production`, étape 4), par une PR vers `develop` dont le ticket couvre `scripts/agent/**` par sa ligne `Sensibles:`. Puis jouer `node --test scripts/agent/*.test.mjs`, et vérifier depuis une session que `gh api 'repos/<owner>/<repo>/pulls?state=open&per_page=1'` répond.
+- Facultatif : reposer l'étape 5 de `docs/agents/chaine-de-production.md`.
+- Un projet qui ne repose pas garde la garde d'avant.
 
 ## 9.15.0 — 2026-12-06
 
