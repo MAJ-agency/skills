@@ -5,9 +5,9 @@ Type: task
 Modèle: opus — un script shell sous banc (`traiter_rouges`), un appel HTTP à une API tierce sans réseau dans les bancs, une mémoire par sommet ; les décisions sont prises ici.
 Blocked by: aucun
 Dépendances: aucune nouvelle
-Fichiers chauds: `skills/chaine/fusionner/scripts/boucle.sh`, `skills/chaine/fusionner/scripts/veille.sh`, `skills/chaine/fusionner/scripts/file.sh`, `skills/chaine/fusionner/scripts/passer.sh`, `skills/chaine/fusionner/SKILL.md`, `skills/chaine/fusionner/references/CONTENU.md`, `skills/chaine/chantier/SKILL.md`, `skills/chaine/sujet/scripts/faux-gh.mjs`, `skills/chaine/sujet/scripts/faux-gh.test.mjs`, un banc neuf `skills/chaine/fusionner/scripts/relance-circleci.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`, `graphify-out/`
+Fichiers chauds (communs avec le ticket 5 de « définitions d'agents » : `chantier/SKILL.md`, `fusionner/SKILL.md`, `fusionner/references/CONTENU.md`, `plugin.json`, `NOTES-DE-VERSION.md` ; la PR fusionnée en second fusionne `main` dans sa branche et prend la version suivante) : `skills/chaine/fusionner/scripts/boucle.sh`, `skills/chaine/fusionner/scripts/veille.sh`, `skills/chaine/fusionner/scripts/file.sh`, `skills/chaine/fusionner/scripts/passer.sh`, `skills/chaine/fusionner/SKILL.md`, `skills/chaine/fusionner/references/CONTENU.md`, `skills/chaine/chantier/SKILL.md`, `skills/chaine/sujet/scripts/faux-gh.mjs`, `skills/chaine/sujet/scripts/faux-gh.test.mjs`, un banc neuf `skills/chaine/fusionner/scripts/relance-circleci.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`, `graphify-out/`
 
-Programme : [`../../../programmes/socles-a-jour.programme.md`](../../../programmes/socles-a-jour.programme.md). Spec : [`../socles-ci-circleci.spec.md`](../socles-ci-circleci.spec.md) (fait 4, règle 4, A-15 amendée par A-32, A-53). Détaché du ticket 2 le 2026-11-29 (A-32) ; réécrit le 2026-12-06 sur `main` en 9.23.0, la PR #182 fermée sans fusion (A-53).
+Programme : [`../../../programmes/socles-a-jour.programme.md`](../../../programmes/socles-a-jour.programme.md). Spec : [`../socles-ci-circleci.spec.md`](../socles-ci-circleci.spec.md) (fait 4, règle 4 amendée, A-15 amendée par A-32, A-53). Détaché du ticket 2 le 2026-11-29 (A-32) ; réécrit le 2026-12-06 sur `main` en 9.23.0, la PR #182 fermée sans fusion (A-53).
 
 ## Le besoin
 
@@ -19,25 +19,31 @@ La PR #182 avait écrit la relance avec jeton (A-53). Sa conception est reprise 
 
 ## Ce qui est à faire
 
-1. **Reconnaître un rouge CircleCI.** Un check rouge de `file.sh --rouges` (l. 192) nommé `ci/circleci: <job>` est un statut de commit. Son `target_url` a la forme `https://app.circleci.com/workflow/<workflow>/job/<job>`. `workflows_circleci_rouges <sommet>` lit `commits/<sommet>/status` par `lire_github` et rend, un par ligne et sans doublon, les workflows des statuts rouges (`failure`, `error`) dont l'identifiant est un UUID. Un statut rouge dont l'URL n'a pas cette forme compte comme « workflow illisible ».
+1. **Reconnaître un rouge CircleCI.** Un check rouge de `file.sh --rouges` (l. 192) nommé `ci/circleci: <job>` est un statut de commit. Son `target_url` a la forme `https://app.circleci.com/workflow/<workflow>/job/<job>`. `workflows_circleci_rouges <sommet>` lit `commits/<sommet>/status` par `lire_github` et rend, un par ligne et sans doublon, les workflows des statuts rouges (`failure`, `error`) dont l'identifiant est un UUID. Un statut rouge dont l'URL n'a pas cette forme compte comme « workflow illisible ». Cas de bord :
+   - la lecture des statuts échoue (`lire_github` en échec) : ligne `[#<n>] statuts CircleCI illisibles (cause ci-dessus) : ni relance ni renvoi, reprise au tour suivant`, comme la « PR illisible » ;
+   - aucun statut rouge (la CI est repartie entre `file.sh --rouges` et cette lecture) : rien à ce tour ;
+   - un seul workflow illisible parmi les rouges suffit au renvoi (point 5), sans relance des autres.
 
-2. **Relancer une fois avec le jeton.** `relancer_circleci <workflow>` appelle `POST https://circleci.com/api/v2/workflow/<workflow>/rerun`, corps `{"from_failed": true}`, en-tête `Circle-Token: <jeton>` passé à `curl` par son entrée standard (`-H @-`), jamais sur la ligne de commande ni dans un fichier. `--max-time 30`. Un code 2xx rend le `workflow_id` neuf (UUID, sinon `?`) ; sinon `HTTP <code>` et la sortie 1. L'adresse de l'API est une variable du script, que le banc remplace par son faux `curl`.
+2. **Relancer une fois avec le jeton.** `relancer_circleci <workflow>` appelle `POST https://circleci.com/api/v2/workflow/<workflow>/rerun`, corps `{"from_failed": true}`, en-tête `Circle-Token: <jeton>` passé à `curl` par son entrée standard (`-H @-`), jamais sur la ligne de commande ni dans un fichier. `--max-time 30`. Un code 2xx rend le `workflow_id` neuf (UUID, sinon `?`) ; sinon `HTTP <code>` et la sortie 1 ; `curl` en échec sans réponse donne le code `000`. L'adresse de l'API est une variable du script, que le banc remplace par son faux `curl`.
 
-3. **Une relance par workflow rouge et par sommet**, notée dans `<git-common-dir>/boucle-relances-circleci`, une ligne `<pr> <sommet> <epoch> <ancien> <neuf>`. CircleCI relance dans un workflow neuf, dont les statuts remplacent ceux de l'ancien sous les mêmes noms. Au tour suivant, pour une PR encore rouge au même sommet :
-   - les statuts rouges viennent du workflow neuf : la relance est retombée, **renvoi** (point 5) ;
-   - ils viennent encore de l'ancien, moins de `BOUCLE_CIRCLECI_DELAI` secondes (1 200 par défaut) après la relance : ligne `[#<n>] relance CircleCI en route (workflow <id>)`, ni relance ni renvoi ;
-   - au-delà de ce délai : **renvoi**, le motif dit « relance CircleCI sans effet ».
-   Un nouveau sommet repart de zéro.
+3. **Une relance réussie par workflow rouge et par sommet**, notée dans `<git-common-dir>/boucle-relances-circleci`. Chaque tentative ajoute une ligne `<pr> <sommet> <epoch> <ancien> <neuf>`, où `<neuf>` est l'UUID rendu, `?` (réponse 2xx sans UUID) ou `refus`. CircleCI relance dans un workflow neuf, dont les statuts remplacent ceux de l'ancien sous les mêmes noms. Pour une PR encore rouge au même sommet, chaque workflow rouge se juge sur les lignes de son couple (sommet, workflow), comme ancien ou comme neuf, la dernière ligne décidant :
+   - aucune ligne : relance (point 2) ;
+   - le workflow rouge est le neuf d'une ligne : la relance est retombée, **renvoi** (point 5) ;
+   - dernière ligne avec un `<neuf>` UUID ou `?`, statuts encore de l'ancien, moins de `BOUCLE_CIRCLECI_DELAI` secondes après elle : ligne `[#<n>] CIRCLECI en route (workflow <id>)`, ni relance ni renvoi ; au-delà : **renvoi**, « relance CircleCI sans effet ». Avec `?`, seul ce délai s'applique ;
+   - dernière ligne `refus`, une seule ligne `refus` pour ce couple : nouvelle tentative ; deux lignes `refus` : **renvoi** (point 5).
+   Des statuts rouges venus en partie de l'ancien, en partie du neuf : chaque workflow suit sa règle, un renvoi suffit. Un nouveau sommet repart de zéro. `BOUCLE_CIRCLECI_DELAI` vaut 1 200 par défaut, et 1 200 aussi s'il n'est pas un entier positif. Les lignes de plus de 24 heures sont retirées à chaque tour. La mémoire est celle d'un clone : deux capitaines sur deux clones peuvent relancer chacun une fois (accepté, noté sous `## Comments`).
 
-4. **Le jeton.** Lu dans l'environnement du capitaine (`CIRCLECI_TOKEN`), jamais écrit par un script. `boucle.sh` et `veille.sh` le retirent de l'environnement exporté dès leur démarrage (`export -n`), pour que ni les hooks du projet, ni `pnpm`, ni `passer.sh` ne le voient ; la relance de `boucle.sh` par `exec` (l. 290) le repasse explicitement. Le jeton n'apparaît dans aucune ligne du journal ni dans aucun commentaire.
+4. **Le jeton.** Lu dans l'environnement du capitaine (`CIRCLECI_TOKEN`). Aucun script n'écrit sa valeur, ni dans un fichier, ni sur une sortie, ni dans un commentaire. `boucle.sh` et `veille.sh` le gardent dans une variable du shell et le retirent de l'environnement exporté dès leur démarrage (`export -n`), pour que ni les hooks du projet, ni `pnpm`, ni `passer.sh` ne le voient. Il est repassé explicitement, et seulement, à `boucle.sh` : par `veille.sh` quand elle lance la boucle (`lancer`, l. 269), et par la relance de `boucle.sh` par `exec` (l. 290).
 
 5. **Renvoyer.** `renvoyer.sh` renvoie la PR, motif qui nomme chaque contrôle rouge (`$checks`) et dit la cause :
    - sans jeton : « CI rouge sous CircleCI : <checks> ; aucune relance, `CIRCLECI_TOKEN` absent de l'environnement du capitaine : corriger, puis pousser » ;
    - workflow illisible : même motif, « workflow CircleCI illisible » à la place du jeton ;
-   - relance retombée ou sans effet : « CI rouge sous CircleCI : <checks>, aussi à la relance » ou « relance CircleCI sans effet ».
-   **Relance refusée** (code non 2xx, ou `curl` en échec) : la ligne `[#<n>] relance CircleCI refusée (workflow <id>) : HTTP <code>` est écrite, la PR reste à ce tour, le refus est noté dans la mémoire du point 3 (`<neuf>` vaut `refus`). Un second refus au même sommet renvoie la PR, motif « relance CircleCI refusée deux fois (HTTP <code>) ». Raison (A-53) : un jeton expiré est une panne du capitaine, pas de la PR ; un seul renvoi borne l'attente.
+   - relance retombée : « CI rouge sous CircleCI : <checks>, aussi à la relance : corriger, puis pousser » ;
+   - relance sans effet : « CI rouge sous CircleCI : <checks> ; relance CircleCI sans effet, aucun statut neuf depuis <délai> s : corriger, puis pousser » ;
+   - second refus : « CI rouge sous CircleCI : <checks> ; relance CircleCI refusée deux fois (HTTP <code>) : corriger, puis pousser ».
+   **Relance refusée** (code non 2xx, `000` compris) : la ligne `[#<n>] CIRCLECI REFUSÉE (workflow <id>) : HTTP <code>` est écrite, la PR reste à ce tour, le refus est noté (point 3). Raison (A-53) : un jeton expiré est une panne du capitaine, pas de la PR ; un seul renvoi borne l'attente.
 
-6. **Ordre dans `traiter_rouges`.** L'éligibilité du régime 8 (l. 350) et le cas « PR illisible » (l. 351-353) restent avant toute relance et tout renvoi, pour les deux CI. Une PR qui n'a que des rouges Actions garde le traitement d'aujourd'hui (l. 355-365). Une PR qui a des rouges des deux CI : chaque CI suit sa règle ; un renvoi de l'une suffit, et aucune relance n'est faite ce tour-là. La ligne `RELANCE` du journal garde sa forme (`[#<n>] RELANCE des jobs rouges (<checks>)`), pour que le filtre du `Monitor` (`fusionner/SKILL.md` l. 152) la voie.
+6. **Ordre dans `traiter_rouges`.** L'éligibilité du régime 8 (l. 350) et le cas « PR illisible » (l. 351-353) restent avant toute relance et tout renvoi, pour les deux CI. Une PR qui n'a que des rouges Actions garde le traitement d'aujourd'hui (l. 355-365). Une PR qui a des rouges des deux CI : chaque CI suit sa règle ; si l'une renvoie, aucune relance n'est faite ce tour-là, et un seul renvoi part, son motif joignant les causes par « ; ». Une relance réussie, d'une CI ou des deux, écrit une seule ligne `[#<n>] RELANCE des jobs rouges (<checks>)`, la forme d'aujourd'hui, que lisent `veille.sh` (l. 272) et le filtre du `Monitor` (`fusionner/SKILL.md` l. 152). La ligne `CIRCLECI REFUSÉE` est vue par ce filtre (motif `REFUS`) ; la ligne `CIRCLECI en route` ne l'est pas, à dessein.
 
 7. **Les textes.**
    - L'en-tête de `boucle.sh` (l. 4-5), celui de `file.sh` (l. 15-16) et le point « checks rouges » de `passer.sh` (l. 52-53) disent la règle des deux CI.
@@ -47,10 +53,10 @@ La PR #182 avait écrit la relance avec jeton (A-53). Sa conception est reprise 
 
 8. **Les bancs.**
    - `faux-gh.mjs` (l. 400 rend toujours `{ statuses: [] }`) sert les statuts de commit qu'un banc lui donne pour un sommet ; `faux-gh.test.mjs` le prouve.
-   - `relance-circleci.test.mjs`, sans réseau (faux `curl` en tête de `PATH`, qui note ses appels et rend le code demandé), prouve : relance avec jeton (route, corps, en-tête lu sur l'entrée standard, jamais dans les arguments) ; une seule relance par workflow et par sommet ; « en route » sous le délai, renvoi au-delà ; renvoi après une relance retombée ; renvoi sans jeton, aucun appel à `curl` ; workflow illisible ; refus puis second refus ; aucune route `actions/runs` lue pour une PR qui n'a que des rouges CircleCI ; rouges des deux CI ; régime 8 sans verdict renvoyé par l'éligibilité, pas par la CI ; le jeton absent du journal et de l'environnement d'un hook.
+   - `relance-circleci.test.mjs`, sans réseau (faux `curl` en tête de `PATH`, qui note ses appels et rend le code demandé), prouve : relance avec jeton (route, corps, en-tête lu sur l'entrée standard, jamais dans les arguments) ; une seule relance par workflow et par sommet ; « en route » sous le délai, renvoi au-delà ; renvoi après une relance retombée ; renvoi sans jeton, aucun appel à `curl` ; workflow illisible ; refus puis second refus ; aucune route `actions/runs` lue pour une PR qui n'a que des rouges CircleCI ; rouges des deux CI ; régime 8 sans verdict renvoyé par l'éligibilité, pas par la CI ; le jeton absent du journal et de l'environnement d'un hook ; le jeton transmis à la boucle lancée par `veille.sh` (relance réussie sous la veille) ; deux CI mêlées, un seul renvoi ; délai non entier.
    - Les bancs d'aujourd'hui (`verdict-du-capitaine.test.mjs` l. 780-862, relances Actions) restent verts sans changement.
 
-9. **Preuve** : les bancs ci-dessus verts ; `pnpm test` vert, hors les quatre rouges connus d'un conteneur cloud (`references-posees` ×2, `socle-pose-passe-son-gate` ×2, faute de `@eslint/js`) ; `node scripts/attribution.mjs` ; `graphify update .`.
+9. **Preuve** : les bancs ci-dessus verts ; `pnpm test` vert, hors les tests rouges aussi sur `origin/main` dans le même conteneur, nommés dans la PR ; `node scripts/attribution.mjs` ; `graphify update .`.
 
 10. **Version** : la mineure suivante de `main` au moment du push, avec sa note. « Ce qu'un projet fait pour en profiter » : reposer `scripts/chaine/` (skill `fusionner`) ; sous CircleCI, poser un jeton personnel CircleCI dans l'environnement de la session du capitaine (`CIRCLECI_TOKEN`), sans lequel une PR rouge est renvoyée sans relance.
 
@@ -59,7 +65,9 @@ La PR #182 avait écrit la relance avec jeton (A-53). Sa conception est reprise 
 - Les lots du capitaine (`lot.sh`), déjà dans `main` (#261).
 - Le job `mutation` sous CircleCI et sa mesure précédente (A-33).
 - La création du jeton : un geste de l'admin.
+- Un check exigé rouge qui ne vient ni d'Actions ni de CircleCI (une application tierce) : traité comme aujourd'hui, noté sous `## Comments`.
 
 ## Comments
 
 - 2026-12-06 — Réécrit par l'architecte sur `main` 9.23.0. La PR #182 est fermée sans fusion : ses lots sont entrés par #261 ; sa relance CircleCI entre par ce ticket (A-53).
+- 2026-12-06 — Relu par un agent neuf ; corrigé : jeton repassé par `veille.sh`, règles de la mémoire sur un refus, cas de bord des statuts, motifs complets, lignes du journal. Notés, hors ticket : deux capitaines sur deux clones peuvent relancer chacun une fois le même workflow ; un check rouge d'une application tierce reste rouge sans renvoi, comme aujourd'hui.
