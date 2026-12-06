@@ -77,6 +77,7 @@ Décisions du produit :
 - P-12 — (2026-12-05) Aikido branché sur les dépôts de l'organisation, `skills` compris : échec de gate à « High and above », analyses de dépendances, SAST, IaC et secrets. Le check `Aikido Security: check code` devient exigé (`develop` et `main`) après environ une semaine d'observation ; aucun check existant n'est retiré avant. Ensuite seulement, `secret-detection` du deuxième projet sort au nettoyage (P-5), et `relecture.securityReview` passe à `livraison` dans les projets.
 - P-13 — (2026-12-05) Réponse A : le troisième projet, en régime 8, reçoit la nouvelle version dès la fusion de T3, en mise à jour simple. `anchorpost` et le quatrième projet, en régime 7, passent au régime 8 plus tard, une fois la relecture allégée vue sur quelques PR du troisième projet. Raison : mesurer le gain avant de payer deux bascules.
 - P-14 — (2026-12-05) Lancer le lot B (arrêt de la relecture au troisième refus, chaque bloquant justifié par ce qu'un agent coderait autrement) et T2 (à partir du deuxième tour, ne relire que le delta). Raison : la mesure du 2026-12-05 dans le troisième projet, 732 $ de relecture pour 22 PR entre 18 h 40 et 22 h UTC, dont la moitié sur quatre PR refusées surtout pour la forme (une PR à 167 $ sur six tours). T5 attend le résultat de ces deux-là.
+- P-15 — (2026-12-06) Le troisième projet garde `relecture.securityReview: livraison` avant qu'Aikido soit exigé. Raison : la sécurité reste bloquante à la livraison, et `/security-review` ne tourne plus à chaque tour de relecture, ce qui baisse le coût mesuré le 2026-12-05. L'écart noté le 2026-12-05 est levé.
 - P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
 
 Décisions de l'architecte :
@@ -94,7 +95,7 @@ Décisions de l'architecte :
 - _(tranché, P-14)_ Lot B et T2 lancés ; T5 attend leur résultat.
 - Tickets automatiques pour les survivants de mutation (P-3). Plus tard, sans date. Ils vivent dans `socle-tests`.
 - Le hook d'agent des dépendances (scripts d'agent du socle `socle-chaine-de-production`) prend l'intersection des lignes `Dépendances:` des copies d'un ticket sur tous les sujets : une copie sans cette ligne sur un second sujet fait refuser une dépendance accordée sur le sujet déclaré. Remonté par le troisième projet le 2026-12-05, contourné chez lui. Ticket 131 de `gouverner-nos-boucles`, hors programme mais lancé par l'architecte : lire le sujet déclaré, sinon l'union des copies.
-- Le troisième projet pose `relecture.securityReview: livraison` dans sa repose (sa PR #62, ses A-75 et P-79). P-12 ne le prévoit qu'après qu'Aikido est exigé, et P-5 lie à ce moment le retrait de `secret-detection`. Écart porté au produit le 2026-12-05 par l'architecte précédent, sans réponse : il reste au produit et à l'architecte de ce projet.
+- _(tranché, P-15)_ Le troisième projet pose `relecture.securityReview: livraison` dans sa repose (sa PR #62, ses A-75 et P-79). P-12 ne le prévoit qu'après qu'Aikido est exigé, et P-5 lie à ce moment le retrait de `secret-detection`. Écart porté au produit le 2026-12-05 ; le produit le valide le 2026-12-06.
 - Chemins sensibles `scripts/ci/**` dans les deux projets clients (action 4). C'est à proposer à l'architecte de chaque projet. Ce n'est pas un travail du plugin.
 
 ## Coût
@@ -115,7 +116,7 @@ Décisions de l'architecte :
 | ticket relecture-bornee 1 du 2026-12-05        | ticket     | 2,25 $, session archivée (contexte 162 k jetons)          |
 | ticket relecture-bornee 2 du 2026-12-05        | ticket     | 5,04 $, session archivée (contexte 235 k jetons)          |
 | ticket relecture-bornee 3 du 2026-12-06        | ticket     | 6,19 $, session archivée (contexte 288 k jetons)          |
-| capitaine skills du 2026-12-05 (4)             | capitaine  | 0,75 $ au 2026-12-06 à 1 h 25 UTC                         |
+| capitaine skills du 2026-12-05 (4)             | capitaine  | 1,01 $, session archivée (contexte 133 k jetons)          |
 
 ## Passation
 
@@ -137,6 +138,7 @@ Gestes du produit en attente :
 
 ## Journal
 
+- 2026-12-06 2 h UTC — #256 fusionnée (ca586f0), capitaine (4) archivé. P-15 : le produit valide `securityReview: livraison` pour le troisième projet ; son architecte prévenu, avec la liste des versions 9.13.0 à 9.15.0 et la mesure attendue.
 - 2026-12-06 1 h 30 UTC — **Lot B et T2 livrés.** #251 (spec) fusionnée à 22 h 57 ; #253 (ticket 1, 9.13.0) à 23 h 40 ; #254 (ticket 2, 9.14.0) à 0 h 22 ; #255 (ticket 3, 9.15.0) à 1 h 24. Chaque arbre fusionné est identique au sommet ordonné. Sessions archivées : 2,25 $, 5,04 $ et 6,19 $. Un premier lancement du capitaine (4) renvoyait à un fichier illisible pour lui : archivé avant tout geste, relancé avec la procédure entière.
 - 2026-12-05 22 h 45 UTC — Spec `relecture-bornee` et ses trois tickets relus par un agent neuf : quatre bloquants (bancs existants que les tickets 2 et 3 changeaient sans les nommer, rejeu du Relecteur après le plafond d'office) et cinq mineurs, tous corrigés. Capitaine (3) archivé, 0,81 $. Capitaine (4) lancé pour la PR de cette spec.
 - 2026-12-05 20 h 45 UTC — #248 fusionnée à 20 h 10 (carte et ticket 131). Session du ticket 131 lancée (Sonnet) ; #249 fusionnée à 20 h 41 (0bb34ca, 9.12.3), arbre identique au sommet livré ; session archivée, 1,92 $. A-5 notée.
