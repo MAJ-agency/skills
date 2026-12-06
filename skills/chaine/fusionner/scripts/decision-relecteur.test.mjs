@@ -1518,6 +1518,11 @@ test('second avis — une session par distribution, la seconde par `completer` q
   assert.deepEqual(joue({ ...deux, commentaires: fil(...remplacee), maintenant: DEBUT + 10 * 60_000 + 2 * H + 1 }), { regle: 5, geste: 'remplacer', tour: 1, sommet: V1, sessions: ['r3', 'r2'], session: 'r2', cause: 'muette', double: true });
   const deuxFois = [...remplacee, { corps: DD(1, V1, ['r3', 'r4'], 'remplace', 'r2'), a: 200 }];
   assert.equal(joue({ ...deux, commentaires: fil(...deuxFois), maintenant: DEBUT + 200 * 60_000 + 2 * H + 1 }).geste, 'panne');
+  // La remplaçante de la seconde hérite du second avis : morte à son tour, c'est la panne, pas un remplacement compté
+  // pour le premier avis (A-9).
+  const heritee = fil(...complete, DD(1, V1, ['r1', 'r3'], 'remplace', 'r2'));
+  assert.equal(tours(lireMarques(heritee), pr({ ...deux })).at(-1).avis.r3, 2);
+  assert.equal(joue({ ...deux, commentaires: heritee, sessions: { r3: 'morte' } }).geste, 'panne');
 
   // 9. Trois tours refusés par la seconde : le plafond d'office ; après la redemande au même sommet, la reprise à une session.
   const tour = (k, sommet) => [DEMANDE(sommet), DD(k, sommet, [`a${k}`]), valide(k, `a${k}`, sommet), DD(k, sommet, [`a${k}`, `b${k}`], 'complète'), refuse(k, `b${k}`, sommet)];
