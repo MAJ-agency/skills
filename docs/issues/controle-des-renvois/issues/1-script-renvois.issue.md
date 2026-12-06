@@ -164,3 +164,8 @@ Les renvois de ligne de la spec sont revérifiés sur `main` 9.17.0 : aucun de c
 ## Comments
 
 - 2026-12-06 — Ticket ouvert au découpage de la spec `controle-des-renvois`. Renvois de ligne revérifiés sur `main` 9.17.0 : aucun de ceux que ce ticket reprend n'a bougé. Le ticket passe « prêt pour agent ».
+- 2026-12-06 — Relu par un agent neuf (`maj-skills:axe-de-relecture`) : conforme, aucun bloquant. Quatre précisions de l'architecte, à suivre :
+  - la grammaire se charge au niveau du module (`existsSync`, puis `await import`), et la sortie 2 ne se joue que sous la garde « lancé en commande » : importer `renvois.mjs` sans grammaire ne sort jamais du processus ;
+  - le test de la sortie 2 sans `identifiants.mjs` suit le modèle de `skills/chaine/tickets/references/scripts/verify/tickets-gate.test.mjs` l. 174, pas `script()` ni `module()` de `depot-jouet.mjs`, qui posent toujours la grammaire ;
+  - le banc de comparaison pose `contexte-ticket.mjs` à côté de la grammaire, comme `skills/chaine/revue-de-ticket/scripts/contexte-ticket.test.mjs` l. 14-45 ;
+  - le nombre de lignes d'un fichier se compte comme `wc -l` quand il finit par un saut de ligne, et compte une ligne de plus sinon ; un cas au banc.
