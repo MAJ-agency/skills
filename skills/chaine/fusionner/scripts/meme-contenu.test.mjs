@@ -186,7 +186,7 @@ function deuxBases(d) {
   };
   return { V, T0, rafraichir };
 }
-test("deux bases de fusion : la sous-PR a fusionné develop elle-même, différent avant comme après que le sujet l'a reçu (S2)", () => {
+test("deux bases de fusion : la sous-PR a fusionné develop elle-même, différent avant comme après que le sujet l'a reçu (S2) ; mise à jour ensuite avec le sujet, ses changements propres redeviennent ceux de V : même", () => {
   const d = depotJouet();
   const { V, T0, rafraichir } = deuxBases(d);
   const lateral = /second parent .* pas sur la ligne des premiers parents de origin\/sujet\/x/;
@@ -196,7 +196,8 @@ test("deux bases de fusion : la sous-PR a fusionné develop elle-même, différe
   // Le commit de develop est entré dans le sujet par un second parent : il n'en a jamais été le sommet.
   estDifferent(juger(d, V, T0, "sujet/x"), lateral);
   const T1 = miseAJour(d, "travail", "sujet/x", rien);
-  estDifferent(juger(d, V, T1, "sujet/x"), lateral);
+  // Le chemin de V à T1 garde la fusion latérale, mais ce que la sous-PR change par rapport au sujet est ce que V changeait.
+  estMeme(juger(d, V, T1, "sujet/x"), /^changements propres identiques de V à T \(git range-diff, base origin\/sujet\/x\) : la fusion .* second parent/);
   estMeme(juger(d, T0, T1, "sujet/x"), /1 fusion\(s\) de origin\/sujet\/x/); // un verdict rendu sur T0 tient
 });
 
@@ -276,6 +277,68 @@ test("sujet.sh fusionner : sous-PR en conflit sur un index, mise à jour et inde
   estDifferent(juger(d, V, T, "develop"), /second parent .* pas sur la ligne des premiers parents de origin\/develop/);
 });
 
+// ── Le second critère : les changements propres identiques (git range-diff) ─────────────────────────────────
+// La PR réappliquée sur la cible qui a avancé (le geste d'un rebasage, écrit ici par cherry-pick) : `V` n'est plus
+// sur la ligne des premiers parents de `T`, mais ce que la PR change par rapport à la cible est le même.
+function reappliquer(d, V, avant = () => {}) {
+  d.git("switch", "-q", "-C", "reappliquee", "origin/develop");
+  d.git("cherry-pick", V);
+  avant();
+  if (d.git("status", "--porcelain")) {
+    d.git("add", "-A");
+    d.git("commit", "-q", "-m", "test: retouche après la réapplication");
+  }
+  return d.git("rev-parse", "HEAD");
+}
+const PROPRES = /^changements propres identiques de V à T \(git range-diff, base origin\/develop\) : V \(\w+\) n'est pas sur la ligne des premiers parents/;
+
+test("second critère : la PR réappliquée sur la cible qui a avancé, ses changements propres identiques : même, seule la CI repasse", () => {
+  const d = depotJouet();
+  pousser(d, "develop", { "apps/f.ts": Array.from({ length: 30 }, (_, i) => `l${i + 1}`).join("\n") + "\n" });
+  const V = pousser(d, "feat/a", { "apps/f.ts": Array.from({ length: 30 }, (_, i) => (i === 4 ? "PR" : `l${i + 1}`)).join("\n") + "\n", "apps/f.spec.ts": "test\n" });
+  cibleAvance(d, () => d.ecrire("apps/f.ts", Array.from({ length: 30 }, (_, i) => (i === 24 ? "CIBLE" : `l${i + 1}`)).join("\n") + "\n"));
+  const T = reappliquer(d, V);
+  estMeme(juger(d, V, T), PROPRES);
+});
+
+test("second critère : la PR réappliquée, un test modifié en plus : différent, la relecture se refait", () => {
+  const d = depotJouet();
+  const V = pousser(d, "feat/a", { "apps/a.ts": "a\n", "apps/a.spec.ts": "expect(a).toBe(1)\n" });
+  pousser(d, "develop", { "docs/b.md": "b\n" });
+  const T = reappliquer(d, V, () => d.ecrire("apps/a.spec.ts", "expect(a).toBeDefined()\n"));
+  estDifferent(juger(d, V, T), /n'est pas sur la ligne des premiers parents/);
+});
+
+test("second critère : la cible a changé les lignes voisines d'un changement de la PR, réappliquée : le changement propre n'est plus le même, différent", () => {
+  const d = depotJouet();
+  pousser(d, "develop", { "apps/f.ts": "l1\nl2\nl3\nl4\nl5\nl6\nl7\n" });
+  const V = pousser(d, "feat/a", { "apps/f.ts": "l1\nl2\nl3\nPR\nl5\nl6\nl7\n" });
+  cibleAvance(d, () => d.ecrire("apps/f.ts", "CIBLE\nl2\nl3\nl4\nl5\nl6\nl7\n"));
+  const T = reappliquer(d, V);
+  assert.equal(d.git("show", `${T}:apps/f.ts`), "CIBLE\nl2\nl3\nPR\nl5\nl6\nl7");
+  estDifferent(juger(d, V, T), /n'est pas sur la ligne des premiers parents/);
+  // La même mise à jour par une fusion nue de la cible : le premier critère, lui, la garde.
+  estMeme(juger(d, V, miseAJour(d, "feat/a", "develop", rien)), /1 fusion\(s\) de origin\/develop/);
+});
+
+test("second critère : un binaire, que range-diff ne lit pas, se compare par ses objets : le même, même ; un autre contenu, ou la cible qui l'a changé entre-temps, différent", () => {
+  const d = depotJouet();
+  pousser(d, "develop", { "apps/img.bin": "\u0000base\u0000\n" });
+  const V = pousser(d, "feat/a", { "apps/img.bin": "\u0000pr\u0000\n", "apps/a.ts": "a\n" });
+  pousser(d, "develop", { "docs/b.md": "b\n" });
+  estMeme(juger(d, V, reappliquer(d, V)), PROPRES);
+  const autre = reappliquer(d, V, () => d.ecrire("apps/img.bin", "\u0000autre\u0000\n"));
+  estDifferent(juger(d, V, autre), /n'est pas sur la ligne des premiers parents/);
+  // La cible change le binaire, la PR réappliquée l'écrase : le même objet en T qu'en V, mais pas le même changement.
+  cibleAvance(d, () => d.ecrire("apps/img.bin", "\u0000cible\u0000\n"));
+  d.git("switch", "-q", "-C", "ecrase", "origin/develop");
+  d.ecrire("apps/img.bin", "\u0000pr\u0000\n");
+  d.ecrire("apps/a.ts", "a\n");
+  d.git("add", "-A");
+  d.git("commit", "-q", "-m", "feat: a");
+  estDifferent(juger(d, V, d.git("rev-parse", "HEAD")), /n'est pas sur la ligne des premiers parents/);
+});
+
 // ── « différent » ───────────────────────────────────────────────────────────────────────────────────────────
 test("un commit de l'auteur après V : différent, avant comme après une mise à jour du capitaine", () => {
   const d = depotJouet();
@@ -324,7 +387,7 @@ test("une fusion dont le second parent n'est pas un ancêtre de la cible : diff�
   estDifferent(juger(d, V, d.git("rev-parse", "HEAD")), /second parent .* pas sur la ligne des premiers parents de origin\/develop/);
 });
 
-test("V absent de la ligne des premiers parents de T : différent (autre branche, second parent, réécriture, sha inconnu)", () => {
+test("V absent de la ligne des premiers parents de T : différent (autre branche, sha inconnu) ; même par les changements propres identiques (V par le second parent, réécriture)", () => {
   const d = depotJouet();
   const V = pousser(d, "feat/a", { "apps/a.ts": "a\n" });
   const ailleurs = pousser(d, "feat/b", { "apps/b.ts": "b\n" });
@@ -335,11 +398,12 @@ test("V absent de la ligne des premiers parents de T : différent (autre branche
   d.git("merge", "-q", "--no-edit", "--no-ff", "origin/feat/a");
   const inverse = d.git("rev-parse", "HEAD");
   assert.equal(parents(d, inverse)[1], V);
-  estDifferent(juger(d, V, inverse), /n'est pas sur la ligne des premiers parents/);
+  const propres = /^changements propres identiques de V à T \(git range-diff, base origin\/develop\) : V \(\w+\) n'est pas sur la ligne des premiers parents/;
+  estMeme(juger(d, V, inverse), propres);
   // Réécriture : le même contenu, un autre commit.
   d.git("switch", "-q", "-C", "feat/a", "origin/feat/a");
   d.git("commit", "-q", "--amend", "-m", "feat: a, récrit");
-  estDifferent(juger(d, V, d.git("rev-parse", "HEAD")), /n'est pas sur la ligne des premiers parents/);
+  estMeme(juger(d, V, d.git("rev-parse", "HEAD")), propres);
   estDifferent(juger(d, ABSENT, V), /V introuvable/);
 });
 
@@ -631,7 +695,7 @@ test("depuis un sous-dossier, sous diff.relative : le dossier courant ne change 
   estMeme(juger(d, W, X, "develop", { cwd }), /1 commit\(s\) d'index/);
 });
 
-test("un sommet remplacé (git replace) ou greffé (info/grafts) : les commits se lisent tels qu'ils sont", () => {
+test("un sommet remplacé (git replace) ou greffé (info/grafts) : les commits se lisent tels qu'ils sont ; un retour au contenu de V est même par les changements propres, greffe ou non", () => {
   const d = depotJouet();
   const V = pousser(d, "feat/a", { "apps/a.ts": "a\n" });
   const T = pousser(d, "feat/a", { "apps/a.ts": "a2\n" });
@@ -644,7 +708,7 @@ test("un sommet remplacé (git replace) ou greffé (info/grafts) : les commits s
   assert.equal(d.git("rev-parse", `${retour}^{tree}`), d.git("rev-parse", `${V}^{tree}`));
   mkdirSync(join(d.travail, ".git/info"), { recursive: true });
   writeFileSync(join(d.travail, ".git/info/grafts"), `${retour} ${V}\n`);
-  estDifferent(juger(d, V, retour), /apps\/a\.ts n'est pas un index généré/);
+  estMeme(juger(d, V, retour), /^changements propres identiques de V à T .* apps\/a\.ts n'est pas un index généré/);
 });
 
 test("un chemin de la liste écrit comme git cite : le fichier cité n'est pas un index", () => {

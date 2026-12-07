@@ -1,6 +1,6 @@
 ---
 name: axe-de-relecture
-description: Relecteur en lecture seule (Read, Grep, Glob), sur Opus, sans les consignes du projet dans son contexte. Lancé uniquement par un skill de maj-skills qui le nomme et fabrique son message, jamais de lui-même pour une autre tâche — un axe de relecture, un axe de revue-de-ticket, le relecteur de revue-adversariale, la relecture d'un ticket hors chantier par l'architecte, la contre-revue du régime 7.
+description: Relecteur en lecture seule (Read, Grep, Glob), sur Opus, sans les consignes du projet dans son contexte. Lancé uniquement par un skill de maj-skills qui le nomme et fabrique son message, jamais de lui-même pour une autre tâche — un axe de relecture, un axe de revue-de-ticket, le relecteur de revue-adversariale, la relecture d'un ticket hors chantier par l'architecte, la relecture d'un ticket seul avant le code (revue-de-ticket avant), la contre-revue du régime 7.
 tools: Read, Grep, Glob
 model: opus
 omitClaudeMd: true
