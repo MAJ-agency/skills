@@ -2,6 +2,23 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.27.0 — 2026-12-07
+
+Mineure : chaque variable que la configuration de l'API exige en production atteint chaque conteneur ou job qui lance l'API ; un test du socle le vérifie dans les fichiers de déploiement.
+
+### Ce qui change
+
+- **La règle** (skill `socle-nest-hexagonal`, section « La règle — chaque variable exigée en production atteint chaque conteneur », et `apps/api/CLAUDE.md`). Cas vécu sur un projet : une PR a rendu deux variables obligatoires en production dans le schéma de configuration ; un job de migrations qui lance la même image ne les recevait pas, et les fichiers de déploiement n'étaient pas dans le diff. Aucun relecteur ne pouvait le voir.
+- **La liste vient du schéma** : `env-configuration.ts` sépare la forme (`EnvShape`) du durcissement et exporte `productionRequiredVariables`, les variables dont le schéma refuse l'absence (`config/required-variables.ts`). Aucune liste recopiée.
+- **La déclaration** : `config/deployment.ts` déclare le format et les fichiers de déploiement, `format: null` à la pose.
+- **Le test** `config/deployment-env.spec.ts` : lit les fichiers déclarés, retient tout conteneur qui lance l'image de l'API, nomme chaque variable qui manque à chacun. Sans format déclaré, un `it.todo` qui cite `SPEC_ALL_SOC-1.02` (l'hébergement), visible à chaque `pnpm test`.
+- **Un lecteur Docker Compose** sans dépendance (`utils/tests/deployment/compose-reader.ts` : `environment`, `env_file`, ancres et `<<`, `extends` dans le même fichier, fichiers fusionnés), qui refuse avec sa ligne une forme YAML qu'il ne sait pas lire. Le contrat d'un lecteur, et comment en écrire un pour un autre format : `utils/tests/deployment/production-variables.ts`. Banc : `skills/backend/socle-nest-hexagonal/scripts/deploiement.test.mjs`.
+- **Le ticket `2`** (hébergement, `socle-monorepo`) dit comment brancher le test, et d'ajouter les fichiers de déploiement aux entrées de la tâche `test` de l'API (cache de Turborepo).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer, par une PR vers `develop`, les fichiers de `apps/api/src/config/` (`env-configuration.ts` : la séparation `EnvShape` et l'export, en gardant ses propres variables ; `required-variables.ts`, `deployment.ts`, `deployment-env.spec.ts`) et `apps/api/src/utils/tests/deployment/`, puis la ligne de `apps/api/CLAUDE.md`.
+- Hébergement décidé : déclarer le format, les fichiers et l'image dans `deployment.ts`, puis `apps/api/turbo.json` (`$TURBO_ROOT$/<chemin>` dans les `inputs` de `test`). Un rouge nomme le conteneur et la variable qui manque. Un format autre que Compose : écrire son lecteur selon `production-variables.ts`.
 ## 9.26.0 — 2026-12-07
 
 Mineure : à partir du deuxième tour de relecture, seuls deux types de constats bloquent, la sécurité à tout tour ; chaque bloquant d'un tour borné dit ce qui l'admet, et la commande de contrôle du verdict le vérifie.
