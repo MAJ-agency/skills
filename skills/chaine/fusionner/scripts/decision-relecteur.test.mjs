@@ -192,6 +192,25 @@ test("H8 — relecture plus longue que `relecture.delai` : un remplacement par t
   assert.equal(joue({ commentaires: fil(...signale, verdict(1, 'r2', 'validé')), maintenant: seconde + 9 * H }).poser, 'à-fusionner');
 });
 
+// Défaut relevé en exploitation : deux PR restées sans session de relecture après l'arbitrage de leur panne.
+test("un arbitrage posé après `Relecture en panne` rouvre la distribution du tour : un remplacement de plus par avis, puis la panne de nouveau ; un arbitrage d'avant la panne ne rouvre rien", () => {
+  const remplace = [DEMANDE(), D(1, V1, ['r1']), { corps: D(1, V1, ['r2'], 'remplace', 'r1'), a: 125 }];
+  const seconde = DEBUT + 125 * 60_000 + 2 * H;
+  const signale = [...remplace, { corps: TEXTE_PANNE, a: 250 }];
+  const arbitrage = { corps: 'Arbitrage — panne de relecture — maintenu — relancer une session', a: 260 };
+  const rouverte = joue({ commentaires: fil(...signale, arbitrage), maintenant: seconde + 9 * H });
+  assert.deepEqual(rouverte, { regle: 5, geste: 'remplacer', tour: 1, sommet: V1, sessions: ['r2'], session: 'r2', cause: 'muette' });
+  // La remplaçante de la réouverture muette à son tour : la panne se signale de nouveau, une fois.
+  const remplaceeEncore = [...signale, arbitrage, { corps: D(1, V1, ['r3'], 'remplace', 'r2'), a: 270 }];
+  const troisieme = DEBUT + 270 * 60_000 + 2 * H;
+  assert.equal(joue({ commentaires: fil(...remplaceeEncore), maintenant: troisieme }).raison, 'attente');
+  assert.equal(joue({ commentaires: fil(...remplaceeEncore), maintenant: troisieme + 1 }).geste, 'panne');
+  assert.equal(joue({ commentaires: fil(...remplaceeEncore, { corps: TEXTE_PANNE, a: 400 }), maintenant: troisieme + 9 * H }).raison, 'panne-signalee');
+  // Un arbitrage écrit avant la panne ne rouvre rien.
+  const avant = [...remplace, { corps: 'Arbitrage — x — maintenu', a: 200 }, { corps: TEXTE_PANNE, a: 250 }];
+  assert.equal(joue({ commentaires: fil(...avant), maintenant: seconde + 9 * H }).raison, 'panne-signalee');
+});
+
 test("H9 — l'auteur pousse pendant le tour 1 : le tour est abandonné, tour 2 à des sessions neuves, celles du tour 1 à archiver (r6) ; le refus tardif du tour 1 ne le rouvre pas et ne compte pas", () => {
   const pousse = [DEMANDE(), D(1, V1, ['r1']), DEMANDE(V2)];
   assert.deepEqual(joue({ commentaires: fil(...pousse), tete: V2 }), { regle: 6, geste: 'distribuer', tour: 2, sommet: V2, nombre: 1, preferees: [], archiver: ['r1'], mention: null });

@@ -266,7 +266,7 @@ const MARQUES = [
     },
   },
   { prefixe: 'Décision de plafond', lire: (corps) => (FORME_DECISION.test(corps.split('\n')[0]) ? { decisions: {}, ...(ecarte(corps) ? { arbitragesEcartes: {} } : {}) } : null) },
-  { prefixe: 'Arbitrage — ', lire: (corps) => (lignesPleines(corps).every((l) => lireArbitrage(l) !== null) ? (ecarte(corps) ? { arbitragesEcartes: {} } : {}) : null) },
+  { prefixe: 'Arbitrage — ', lire: (corps) => (lignesPleines(corps).every((l) => lireArbitrage(l) !== null) ? { arbitrages: {}, ...(ecarte(corps) ? { arbitragesEcartes: {} } : {}) } : null) },
   {
     prefixe: PREFIXE_PERIMETRE,
     lire: (corps) => {
@@ -329,7 +329,7 @@ const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
  *   presque à la forme
  */
 export function lireMarques(commentaires, options = {}) {
-  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], demandesModifiees: [], ecarts: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
+  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitrages: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], demandesModifiees: [], ecarts: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
   const { retenus, ecartes } = retenir(commentaires);
   const presque = [];
   // Les verdicts d'un compte qui compte que rien ne rattache : `Tour:` ou `Session:` ne se lit pas.
@@ -760,12 +760,18 @@ export function decider(etat) {
     const { numero: tour, sommet, sessions, distributions, verdicts, avis, doubles } = dernier;
     const geste = (nom, plus) => ({ regle: 5, geste: nom, tour, sommet, sessions, ...plus });
     // Le remplacement se compte une fois par avis (A-9) : l'avis d'une session est libre tant qu'aucune distribution
-    // `(remplace <id>)` du tour ne vise une session de cet avis.
-    const remplaces = new Set(distributions.filter((d) => d.mention === 'remplace').map((d) => avis[d.cible]));
+    // `(remplace <id>)` du tour ne vise une session de cet avis. Un arbitrage posé après une `Relecture en panne` de ce
+    // tour rouvre la distribution (défaut relevé en exploitation : deux PR restées sans session de relecture après
+    // l'arbitrage de leur panne) : seuls comptent les remplacements écrits après lui.
+    const debutDuTour = distributions[0].rang;
+    const panneDuTour = marques.pannes.filter((p) => p.rang > debutDuTour).at(-1);
+    const reouverture = panneDuTour === undefined ? undefined : marques.arbitrages.filter((a) => a.rang > panneDuTour.rang).at(-1);
+    const depuisReouverture = reouverture?.rang ?? -1;
+    const remplaces = new Set(distributions.filter((d) => d.mention === 'remplace' && d.rang > depuisReouverture).map((d) => avis[d.cible]));
     const libre = (s) => !remplaces.has(avis[s]);
     const texte = `PR ${numero} : relecture en panne`;
     const enPanneDefinitive = () =>
-      marques.pannes.some((p) => p.rang > distributions.at(-1).rang)
+      marques.pannes.some((p) => p.rang > Math.max(distributions.at(-1).rang, depuisReouverture))
         ? rien(5, 'panne-signalee')
         : geste('panne', { commentaire: TEXTE_PANNE, lignes: [ligne('architecte', texte), ligne('auteur', texte), ...(demande.conducteur === null ? [] : [ligne('conducteur', texte)])] });
     // Un `validé` ou un `incomplet` d'un avis qui n'est pas double ne compte pas : la session est remplacée (A-14).
