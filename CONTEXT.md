@@ -71,7 +71,7 @@ Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la
 _Avoid_: diff incrémental, relecture partielle
 
 **Même contenu propre**:
-Deux sommets d'une PR, celui du verdict et celui qu'on juge, que ne séparent que des fusions de la cible et des commits d'index générés. En code : `meme-contenu.sh`.
+Deux sommets d'une PR, celui du verdict et celui qu'on juge, que ne séparent que des fusions de la cible et des commits d'index générés, ou dont les changements propres, ce que la PR change par rapport à la cible, sont identiques au sens de `git range-diff`. Le verdict du premier vaut pour le second ; seule la CI repasse. En code : `meme-contenu.sh`.
 _Avoid_: « aux index près » sans définition
 
 **Contestation**:

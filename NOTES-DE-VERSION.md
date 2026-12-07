@@ -2,6 +2,20 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.25.0 — 2026-12-07
+
+Mineure : une PR mise à jour avec sa branche de destination garde son verdict validé quand ses changements propres restent identiques (`git range-diff`) ; seule la CI repasse.
+
+### Ce qui change
+
+- **`meme-contenu.sh`** (skill `fusionner`), le calcul que le capitaine (`tourValide`, `revue-exigee.mjs`) et le Relecteur (règle 2 de `decision-relecteur.mjs`, `relecteur.mjs`) partagent déjà. Cas vécu sur un projet : une PR validée, mise à jour avec sa branche de destination par une autre voie qu'une fusion nue de la cible, recevait un nouveau tour de relecture complet. Le calcul ne disait `même` que si chaque commit de V à T était une fusion nue de la cible ou un commit d'index. Il a maintenant un second critère, quand le premier dit `différent` : l'arbre de V et celui de T, chacun posé sur sa base de fusion avec la cible, se comparent par `git range-diff` ; identiques (`=`), et chaque binaire changé aux mêmes objets des deux côtés, le calcul dit `même`, sa raison commence par « changements propres identiques ». Ainsi une fusion de l'auteur en conflit résolue sans toucher au changement de la PR, une PR réappliquée sur la cible, des commits qui s'annulent ou une sous-PR qui a fusionné develop avant que son sujet le reçoive gardent le verdict. Un conflit résolu autrement, un test modifié, une ligne voisine changée par la cible, un binaire écrasé que la cible avait changé relancent la relecture. `illisible` ne passe jamais par le second critère.
+- `CONTEXT.md` (« Même contenu propre »), `fusionner/SKILL.md`, `fusionner/references/CONTENU.md` et l'ADR de la relecture indépendante (`socle-chaine-de-production`) disent le second critère.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/chaine/meme-contenu.sh` et son banc (étape 0 de `fusionner`), par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:`. Le capitaine et le Relecteur lisent ce fichier sur `develop` : le second critère vaut pour les deux dès sa fusion, sans autre pose.
+- Le calcul demande toujours git ≥ 2.41 (`range-diff` y est).
+
 ## 9.24.0 — 2026-12-07
 
 Mineure : un ticket prêt dit, avant le code, le test qui prouve chaque comportement attendu ; un sous-agent neuf le relit seul avant le lancement de la session qui le code.
