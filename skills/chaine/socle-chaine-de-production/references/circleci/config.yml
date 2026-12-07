@@ -200,6 +200,14 @@ jobs:
             f=/tmp/espace/ci/perimetre.json
             [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
             node scripts/verify/criteres-diff.mjs --base "origin/$(jq -r .base "$f")"
+      # C1 de la relecture : les index générés à jour (scripts/ci/index-a-jour.sh), sur une PR seule, contre sa base lue
+      # dans le périmètre (récupérée par `branches-de-base`) ; documentation seule comprise. Même règle que GitHub Actions.
+      - run:
+          name: Index générés à jour (C1, PR)
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
+            bash scripts/ci/index-a-jour.sh "origin/$(jq -r .base "$f")"
       # socle-tests:qualite-apres
       # Même calcul que le capitaine (scripts/chaine/passer.sh) : l'auteur voit le refus avant lui.
       - run:

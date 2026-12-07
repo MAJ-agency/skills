@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { module } from '../docs/depot-jouet.mjs';
 
 const {
+  FICHIER_DE_TEST,
   cheminsChauds,
   controlerCarte,
   controlerTicket,
@@ -451,6 +452,17 @@ test('Surfaces : la colonne Preuve nomme un fichier de test entre accents graves
     { fichier: 'e2e/x.e2e-spec.ts', titre: 'd' },
   ]);
   assert.deepEqual(testsNommes(DEFAUT('Fait — PR #9', '`x.spec.md` « une spec de doc »').split('\n')).tests, []);
+});
+
+// Cas vécu : un projet aux tests de bout en bout nommés `*.e2e.ts` (Playwright) ; leur preuve n'était pas reconnue.
+test('Surfaces : un test `*.e2e.ts` est un fichier de test, comme `*.e2e-spec.ts` ; `*.e2e.md` ne l’est pas', () => {
+  const lignes = DEFAUT('Fait — PR #9', '`e2e/licence.e2e.ts` « parcours complet » ; `web/x.e2e.tsx` « y »').split('\n');
+  assert.deepEqual(testsNommes(lignes).tests, [
+    { fichier: 'e2e/licence.e2e.ts', titre: 'parcours complet' },
+    { fichier: 'web/x.e2e.tsx', titre: 'y' },
+  ]);
+  assert.notEqual('apps/web/e2e/connexion.e2e.ts'.match(FICHIER_DE_TEST), null);
+  assert.equal('docs/recette/connexion.e2e.md'.match(FICHIER_DE_TEST), null);
 });
 
 test('défaut Fait : test actif passe ; test it.skip, introuvable ou non nommé est refusé ; avant Fait, rien n’est exigé', () => {

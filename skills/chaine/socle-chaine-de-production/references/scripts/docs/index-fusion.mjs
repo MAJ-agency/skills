@@ -155,7 +155,11 @@ function principal(argv) {
       const f = join(dossier, '.gitattributes');
       const ecarts = ecartsAttributs(existsSync(f) ? readFileSync(f, 'utf8') : '', lireListe(dossier));
       for (const e of ecarts) process.stderr.write(`${e}\n`);
-      if (ecarts.length) process.stderr.write('Corriger : node scripts/docs/index-fusion.mjs ecrire\n');
+      // Défaut relevé en exploitation : une PR ajoutait un index à la liste sans sa ligne ; le refus dit la règle entière.
+      if (ecarts.length)
+        process.stderr.write(
+          `Corriger : node scripts/docs/index-fusion.mjs ecrire, puis committer .gitattributes dans la même PR : une PR qui ajoute, renomme ou retire un index à commande de ${LISTE} change sa ligne \`merge=${PILOTE}\` avec lui\n`,
+        );
       return ecarts.length ? 1 : 0;
     }
     case 'ecrire': {

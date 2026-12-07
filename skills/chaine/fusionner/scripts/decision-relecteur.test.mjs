@@ -3,7 +3,7 @@
 // jouet, aucun processus, aucune horloge : l'instant est une entrée.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PLAFOND, PLAFOND_DOCUMENTATION, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireNote, ecrireRestreint, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
+import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PLAFOND, PLAFOND_DOCUMENTATION, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireMarqueEcartee, ecrireNote, ecrireRestreint, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
 import { LectureIllisible, PIED, ecrireVerdict } from './verdict.mjs';
 
 const [V1, V2, V3, V4, T, V5, T2] = ['a', 'b', 'c', 'd', 'e', 'f', '9'].map((c) => c.repeat(40));
@@ -190,6 +190,25 @@ test("H8 — relecture plus longue que `relecture.delai` : un remplacement par t
   assert.deepEqual(joue({ commentaires: fil(...signale), maintenant: seconde + 9 * H }), { regle: 5, geste: 'rien', raison: 'panne-signalee' });
   assert.equal(joue({ commentaires: fil(...signale, verdict(1, 'r1', 'validé')), maintenant: seconde + 9 * H }).raison, 'panne-signalee', 'le verdict de la session remplacée reste ignoré');
   assert.equal(joue({ commentaires: fil(...signale, verdict(1, 'r2', 'validé')), maintenant: seconde + 9 * H }).poser, 'à-fusionner');
+});
+
+// Défaut relevé en exploitation : deux PR restées sans session de relecture après l'arbitrage de leur panne.
+test("un arbitrage posé après `Relecture en panne` rouvre la distribution du tour : un remplacement de plus par avis, puis la panne de nouveau ; un arbitrage d'avant la panne ne rouvre rien", () => {
+  const remplace = [DEMANDE(), D(1, V1, ['r1']), { corps: D(1, V1, ['r2'], 'remplace', 'r1'), a: 125 }];
+  const seconde = DEBUT + 125 * 60_000 + 2 * H;
+  const signale = [...remplace, { corps: TEXTE_PANNE, a: 250 }];
+  const arbitrage = { corps: 'Arbitrage — panne de relecture — maintenu — relancer une session', a: 260 };
+  const rouverte = joue({ commentaires: fil(...signale, arbitrage), maintenant: seconde + 9 * H });
+  assert.deepEqual(rouverte, { regle: 5, geste: 'remplacer', tour: 1, sommet: V1, sessions: ['r2'], session: 'r2', cause: 'muette' });
+  // La remplaçante de la réouverture muette à son tour : la panne se signale de nouveau, une fois.
+  const remplaceeEncore = [...signale, arbitrage, { corps: D(1, V1, ['r3'], 'remplace', 'r2'), a: 270 }];
+  const troisieme = DEBUT + 270 * 60_000 + 2 * H;
+  assert.equal(joue({ commentaires: fil(...remplaceeEncore), maintenant: troisieme }).raison, 'attente');
+  assert.equal(joue({ commentaires: fil(...remplaceeEncore), maintenant: troisieme + 1 }).geste, 'panne');
+  assert.equal(joue({ commentaires: fil(...remplaceeEncore, { corps: TEXTE_PANNE, a: 400 }), maintenant: troisieme + 9 * H }).raison, 'panne-signalee');
+  // Un arbitrage écrit avant la panne ne rouvre rien.
+  const avant = [...remplace, { corps: 'Arbitrage — x — maintenu', a: 200 }, { corps: TEXTE_PANNE, a: 250 }];
+  assert.equal(joue({ commentaires: fil(...avant), maintenant: seconde + 9 * H }).raison, 'panne-signalee');
 });
 
 test("H9 — l'auteur pousse pendant le tour 1 : le tour est abandonné, tour 2 à des sessions neuves, celles du tour 1 à archiver (r6) ; le refus tardif du tour 1 ne le rouvre pas et ne compte pas", () => {
@@ -698,7 +717,8 @@ test("A-115 — une marque presque à la forme n'est jamais ignorée : une ligne
     ['Suite — le glossaire', 'Suite —'],
     ['Suite — le glossaire —  ', 'Suite —'],
   ]) {
-    assert.deepEqual(joue({ commentaires: fil(...base, corps) }), ILL(`commentaire 103 : préfixe « ${prefixe} » sans la forme de sa marque`), corps);
+    const remede = prefixe === 'Arbitrage —' ? " ; remède : réécrire l'arbitrage dans un commentaire neuf, puis relecteur.mjs ecarter <n> 103 (skill relecteur)" : '';
+    assert.deepEqual(joue({ commentaires: fil(...base, corps) }), ILL(`commentaire 103 : préfixe « ${prefixe} » sans la forme de sa marque${remede}`), corps);
     assert.throws(() => lireMarques(fil(...base, corps)), LectureIllisible, corps);
   }
   // La trace écrite, plus rien ; un commentaire sans marque ne la périme pas, une marque nouvelle si.
@@ -1628,4 +1648,23 @@ test('second avis — une session par distribution, la seconde par `completer` q
     assert.deepEqual(joue({ commentaires }), { ...VALIDE_DOUBLE, lignes: LIGNES('verdict écrit sur la PR 12 : validé') });
     assert.equal(capitaine(commentaires, 1)?.numero, 1);
   }
+});
+
+// Défaut relevé en exploitation : un arbitrage abîmé rendait la PR illisible pour toujours. Le remède : le réécrire,
+// puis l'écarter par `Marque écartée — commentaire <id> : …` (relecteur.mjs ecarter).
+test("un arbitrage abîmé se répare : la cause dit le remède ; écarté par une marque plus récente, il ne compte plus ; la marque n'écarte qu'un arbitrage", () => {
+  const base = [DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé')];
+  const abime = 'Arbitrage — R3 — écarté';
+  const illisible = joue({ commentaires: fil(...base, abime) });
+  assert.equal(illisible.geste, 'illisible');
+  assert.match(illisible.commentaire, /commentaire 103 : préfixe « Arbitrage — » sans la forme de sa marque ; remède : réécrire l'arbitrage dans un commentaire neuf, puis relecteur\.mjs ecarter <n> 103/);
+  // Réécrit puis écarté : la PR se lit de nouveau, et l'arbitrage neuf compte (reprise non comptée, règle 4).
+  const repare = fil(...base, abime, 'Arbitrage — R3 — écarté — faux positif', ecrireMarqueEcartee(103));
+  assert.equal(lireMarques(repare).presque.length, 0);
+  assert.equal(joue({ commentaires: repare }).regle, 4);
+  assert.equal(joue({ commentaires: repare }).geste, 'distribuer');
+  // La marque écrite avant l'arbitrage, ou qui vise un autre commentaire, ou une autre marque abîmée : rien n'est écarté.
+  assert.equal(joue({ commentaires: fil(...base, ecrireMarqueEcartee(104), abime) }).geste, 'illisible');
+  assert.equal(joue({ commentaires: fil(...base, abime, ecrireMarqueEcartee(999)) }).geste, 'illisible');
+  assert.throws(() => lireMarques(fil(...base, `${TEXTE_PANNE}.`, ecrireMarqueEcartee(103))), LectureIllisible);
 });

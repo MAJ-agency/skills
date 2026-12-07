@@ -1104,8 +1104,9 @@ fusionner() {
   # PR de mise à jour : la lecture unique des checks, puis l'avance rapide, refusée si le sujet a bougé
   # (avancer_sujet) : l'ascendance y tient déjà.
   if [ -n "$maj" ]; then
-    # Checks exigés sur develop, lus sur le sommet de la sous-PR. Les E2E y sont sautés
-    # (branche de sujet), donc comptés réussis : ils tournent sur la PR finale.
+    # Checks exigés sur develop, lus sur le sommet de la sous-PR. Un job lourd que le périmètre arrête sur une sous-PR
+    # de sujet (aucun de ses chemins touché, scripts/ci/jobs.json) finit vert sans rien vérifier, donc compté réussi :
+    # il tourne sur la livraison du sujet, comme toute PR vers develop.
     local requis etats rouges='' attente=0 nom c
     requis=$(checks_exiges) || {
       [ $? != 6 ] || sortir 11 "#$n : réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop, aucun renvoi"

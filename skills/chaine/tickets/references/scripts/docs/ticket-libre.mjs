@@ -12,6 +12,9 @@
  *      celles dont la seule PR est fermée : abandonner un ticket ferme la PR, mais une session
  *      cloud ne peut pas supprimer la branche. Une branche sans PR compte (réservation avant la
  *      PR brouillon) ;
+ *   1 bis. le numéro porté par plusieurs fichiers de ticket (arbre de travail, origin/develop, chaque `sujet/*`) :
+ *      un autre ticket du même numéro, créé sur une branche de sujet et pas encore livré, prend le numéro (cas vécu :
+ *      un ticket numéroté depuis develop sur un numéro déjà donné dans un sujet, renuméroté après coup) ;
  *   3. les PR ouvertes dont le titre porte l'identifiant, dont la branche le porte, ou dont les
  *      fichiers ajoutent ou modifient celui du ticket (`pr-ouvertes.mjs`, `gh api` en REST :
  *      `SPEC_ALL_XYZ-1.45` a été pris deux fois, sa PR ne le citait ni dans le titre ni dans la
@@ -81,6 +84,16 @@ const statuts = trouves.map(({ ref, f }) => {
     pris.push(`Status sur ${ref.replace(/^origin\//, '')} : ${status}`);
   return { nom: ref.replace(/^origin\//, ''), status };
 });
+
+// 1 bis. Un même numéro porté par deux fichiers de ticket différents (un autre slug, une autre spec) : pris.
+const porteurs = new Map();
+const noter = (ou, chemins) => {
+  for (const f of chemins.filter((l) => motif.test(l) && !estArchive(l))) porteurs.set(f, [...(porteurs.get(f) ?? []), ou]);
+};
+for (const ref of refs) noter(ref.replace(/^origin\//, ''), git('ls-tree', '-r', '--name-only', ref, 'docs').split('\n'));
+noter('arbre de travail', git('ls-files', '-co', '--exclude-standard', '--', 'docs').split('\n'));
+if (porteurs.size > 1)
+  for (const [f, ou] of porteurs) pris.push(`numéro porté par plusieurs tickets : ${f} (${ou.join(', ')}) ; prendre le suivant (node scripts/docs/next-id.mjs ${id.replace(/\.\d+$/, '')})`);
 
 // 2. et 3. Les PR ouvertes d'abord : une branche qui est la tête d'une PR ouverte compte par elle.
 const ouvertes = lirePrOuvertes();

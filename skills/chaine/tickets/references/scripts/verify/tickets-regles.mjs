@@ -55,8 +55,8 @@ function cellules(ligne) {
   return t.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 }
 
-/** Fichier de test : `*.test.*`, `*.spec.*`, `*.e2e-spec.*` de code (une spec `*.spec.md` n'en est pas un). */
-export const FICHIER_DE_TEST = /\.(?:test|spec|e2e-spec)\.[cm]?[jt]sx?$/;
+/** Fichier de test : `*.test.*`, `*.spec.*`, `*.e2e-spec.*`, `*.e2e.*` de code (une spec `*.spec.md` n'en est pas un). */
+export const FICHIER_DE_TEST = /\.(?:test|spec|e2e-spec|e2e)\.[cm]?[jt]sx?$/;
 
 /**
  * Ce qu'une cellule cite, dans l'ordre : un `fichier` entre accents graves, un titre entre « et » (rogné)

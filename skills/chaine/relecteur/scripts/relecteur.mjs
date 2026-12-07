@@ -7,6 +7,7 @@
 //   node '<dossier du skill>/scripts/relecteur.mjs' jouer <n> [--sessions <fichier>]
 //   node '<dossier du skill>/scripts/relecteur.mjs' distribuer <n> --sommet <sha> --couple <modele>/<effort> [--remplace <id>]
 //        [<session>…] [--sessions <fichier>]
+//   node '<dossier du skill>/scripts/relecteur.mjs' ecarter <n> <commentaire>
 //   node '<dossier du skill>/scripts/relecteur.mjs' veille [--pause <s>] [--duree <min>] [--taire <n>:<geste>:<règle>:<tête>,…] [--sondes <k>]
 //        [--attendre]
 //
@@ -438,6 +439,21 @@ const ecrire = (fonction, ...args) => {
   if (r.status !== 0) arreter(7, `écriture refusée (${fonction} ${args[0]}) : ${(r.stderr || '').trim().split('\n').at(-1)}`);
 };
 
+// `ecarter <n> <id>` : le remède écrit d'un arbitrage abîmé (défaut relevé en exploitation : un tel commentaire rendait
+// la PR illisible pour toujours). Le commentaire doit être un arbitrage que la lecture des marques dit presque à la
+// forme ; l'arbitrage se réécrit d'abord dans un commentaire neuf. Écrit la marque `Marque écartée — …`, rien d'autre.
+async function ecarter(argv) {
+  const n = numero(argv[0]);
+  const id = /^[1-9][0-9]*$/.test(argv[1] ?? '') ? argv[1] : arreter(2, "l'identifiant du commentaire à écarter est attendu");
+  preparer();
+  const { decision: d } = await modules();
+  const commentaires = lire(`${ROUTE}/issues/${n}/comments?per_page=100`, { pages: true });
+  const abime = d.lireMarques(commentaires, { tolerant: true }).presque.find((p) => String(p.id) === id && p.prefixe === 'Arbitrage —');
+  if (!abime) arreter(2, `le commentaire ${id} de la PR ${n} n'est pas un arbitrage illisible : rien n'est écarté`);
+  ecrire('commenter', String(n), d.ecrireMarqueEcartee(id));
+  process.stdout.write(`PR ${n} : arbitrage ${id} écarté\n`);
+}
+
 async function passe() {
   preparer();
   const pulls = lire(`${ROUTE}/pulls?state=open&per_page=100`, { pages: true });
@@ -622,15 +638,16 @@ function sousVerrou(argv) {
 const [sous, ...reste] = process.argv.slice(2);
 if (estPointEntree()) {
   try {
-    if (['passe', 'jouer', 'distribuer'].includes(sous)) {
+    if (['passe', 'jouer', 'distribuer', 'ecarter'].includes(sous)) {
       const code = sousVerrou(process.argv.slice(2));
       if (code !== null) process.exit(code);
     }
     if (sous === 'passe') await passe();
     else if (sous === 'jouer') await jouerGeste(reste);
     else if (sous === 'distribuer') await distribuer(reste);
+    else if (sous === 'ecarter') await ecarter(reste);
     else if (sous === 'veille') veille(reste);
-    else arreter(2, 'usage : relecteur.mjs passe | jouer <n> [--sessions <fichier>] | distribuer <n> --sommet <sha> --couple <modele>/<effort> [--remplace <id>] [<session>…] [--sessions <fichier>] | veille [--pause <s>] [--duree <min>] [--taire <n>:<geste>:<règle>:<tête>,…] [--sondes <k>] [--attendre]');
+    else arreter(2, 'usage : relecteur.mjs passe | jouer <n> [--sessions <fichier>] | ecarter <n> <commentaire> | distribuer <n> --sommet <sha> --couple <modele>/<effort> [--remplace <id>] [<session>…] [--sessions <fichier>] | veille [--pause <s>] [--duree <min>] [--taire <n>:<geste>:<règle>:<tête>,…] [--sondes <k>] [--attendre]');
   } catch (e) {
     if (!(e instanceof Arret)) throw e;
     process.stderr.write(`relecteur : ${e.message}\n`);

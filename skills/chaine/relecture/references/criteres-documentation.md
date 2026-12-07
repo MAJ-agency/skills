@@ -17,7 +17,9 @@ D3  ADR — docs/methode/decisions.md. Une décision structurante (nouvelle tabl
     port nouveau, divergence avec un CLAUDE.md) a son ADR, ou le diff cite celle qui la couvre ;
     une divergence silencieuse est un écart.
 D4  Index générés — scripts/docs/index-generes.json. Tout fichier généré touché par le diff est
-    régénéré par sa commande, jamais édité ; un contrat Zod changé vient avec l'OpenAPI régénéré.
+    régénéré par sa commande, jamais édité ; un contrat Zod changé vient avec l'OpenAPI régénéré ;
+    un index à commande ajouté, renommé ou retiré de la liste change dans la même PR sa ligne
+    `<chemin> merge=index-genere` de .gitattributes.
 D5  Fiches et README — CLAUDE.md et .claude/rules/ (sur la base, avec ce que le diff y change), README.md. Une commande, un script, une variable
     d'environnement ou un gate nouveau est nommé là où un humain ou un agent le cherchera
     (README § commandes, .env.example, fiche de règles concernée).

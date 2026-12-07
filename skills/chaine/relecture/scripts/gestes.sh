@@ -141,10 +141,30 @@ consignes_autour() {
 # critères, gabarit, ce script), les consignes autour, et l'état des deux dossiers. Appelée dans une liste `||`, où
 # `set -e` ne joue pas : chaque commande y est lue par son code, et une empreinte qui ne se calcule pas est un échec,
 # jamais un dossier « propre ».
+# Copies conformes du plugin (défaut relevé en exploitation : la reprise des scripts du plugin dans un projet, relue
+# ligne à ligne par les axes, a coûté 52 $ pour un code déjà relu dans le plugin). Un fichier changé sous un dossier que
+# le plugin pose (scripts/chaine, agent, verify, docs, github, ci), et dont l'empreinte au sommet (`git rev-parse
+# HEAD:<f>`) est celle d'un fichier du plugin qui joue ce script, est une copie conforme : il sort du diff relu, et le
+# verdict le nomme. Une copie adaptée (un placeholder substitué, une ligne changée) n'a pas la même empreinte : relue.
+# Sur la sortie standard, triés ; hors d'un plugin (aucun dossier `skills/` au-dessus du skill), rien.
+copies_du_plugin() {
+  local plugin f h empreintes
+  plugin=$(cd "$KIT/../.." && pwd -P) || return 1
+  [ "$(basename -- "$plugin")" = skills ] || return 0
+  # Chemins absolus : dans un dépôt git, `git hash-object` lit les chemins relatifs depuis sa racine, pas d'ici.
+  empreintes=$(find "$plugin" -type f -readable \( -path '*/scripts/*' -o -path '*/agent/*' \) ! -path '*/node_modules/*' |
+    git hash-object --no-filters --stdin-paths | sort -u) || return 1
+  { filtrer -E '^scripts/(chaine|agent|verify|docs|github|ci)/' "$B/fichiers.txt"; } | sort -u | while IFS= read -r f; do
+    h=$(git -C "$A" rev-parse -q --verify "HEAD:$f" 2> /dev/null) || continue
+    grep -Fxq -- "$h" <<< "$empreintes" && printf '%s\n' "$f"
+    true
+  done
+}
+
 empreinte() {
   local f h e
   for f in session.txt pr.txt fichiers.txt attendus.txt relus.txt diff.patch binaires.txt illisibles.txt sensibles.txt \
-    binaires-sensibles.txt dispenses.txt hors.txt sans-ecart.txt ticket.txt titre.txt resolution.patch resolution.txt; do
+    binaires-sensibles.txt dispenses.txt copies.txt hors.txt sans-ecart.txt ticket.txt titre.txt resolution.patch resolution.txt; do
     if [ -f "$B/$f" ]; then h=$(git hash-object -- "$B/$f") || return 1; printf '%s %s\n' "$h" "$f"; else dire "absent $f"; fi
   done
   if [ -f "$B/delta.fait" ]; then h=$(git hash-object -- "$B/delta.fait") || return 1; printf '%s %s\n' "$h" delta.fait; fi
@@ -250,7 +270,7 @@ diff_relu() {
   cd "$S"
   [ -f "$B/liste.faite" ] || quitter 12 "liste des fichiers absente"
   rm -rf -- "$B/lots" "$B/diff.fait" "$B/delta.fait" "$B/delta"
-  rm -f -- "$B/diff.patch" "$B/stat.txt" "$B/attendus.txt" "$B/relus.txt" "$B/manquants.txt" "$B/binaires.txt" "$B/illisibles.txt" \
+  rm -f -- "$B/diff.patch" "$B/copies.txt" "$B/stat.txt" "$B/attendus.txt" "$B/relus.txt" "$B/manquants.txt" "$B/binaires.txt" "$B/illisibles.txt" \
     "$B/resolution.patch" "$B/resolution.txt" "$B/fusion.txt"
   # Aucun attribut git ne joue (l'arbre vide pour source), les chemins sans citation des accents, sans renommages.
   export GIT_ATTR_SOURCE=$ARBRE_VIDE
@@ -271,17 +291,23 @@ diff_relu() {
   fi
   git --attr-source="$ARBRE_VIDE" -C "$A" check-attr diff -- x > /dev/null 2>&1 || quitter 12 "git 2.40 ou plus est requis"
   local zones s=0
-  mapfile -t zones < "$B/fichiers.txt"
-  (cd "$A" && REVUE_DIR="$B" bash "$S/scripts/chaine/diff-revue.sh" "origin/$base" "${zones[@]/#/:(literal)}") > "$B/diff-revue.out" 2> "$B/diff-revue.err" || s=$?
-  cat "$B/diff-revue.err" >&2
-  if [ "$s" != 0 ]; then
-    [ "$s" = 1 ] && grep -q '^diff-revue : diff vide' "$B/diff-revue.err" || quitter 12 "diff non écrit, sortie $s"
+  copies_du_plugin > "$B/copies.txt" || quitter 12 "empreintes du plugin illisibles : copies non reconnues"
+  mapfile -t zones < <(filtrer -Fxv -f "$B/copies.txt" "$B/fichiers.txt")
+  # Que des copies conformes : aucun diff à écrire, les listes qui suivent le disent.
+  if [ "${#zones[@]}" -gt 0 ]; then
+    (cd "$A" && REVUE_DIR="$B" bash "$S/scripts/chaine/diff-revue.sh" "origin/$base" "${zones[@]/#/:(literal)}") > "$B/diff-revue.out" 2> "$B/diff-revue.err" || s=$?
+    cat "$B/diff-revue.err" >&2
+    if [ "$s" != 0 ]; then
+      [ "$s" = 1 ] && grep -q '^diff-revue : diff vide' "$B/diff-revue.err" || quitter 12 "diff non écrit, sortie $s"
+    fi
+  else
+    : > "$B/diff.patch"
   fi
   [ -f "$B/diff.patch" ] || quitter 12 "diff non écrit : diff.patch absent"
   git -C "$A" diff --name-only --no-renames "origin/$base...HEAD" > "$B/ecarts-cites.txt" || quitter 12 "liste des écarts illisible"
   sort -u "$B/ecarts-cites.txt" > "$B/ecarts.txt"
   git -C "$A" diff --name-only --no-renames -z "origin/$base...HEAD" > "$B/ecarts.z" || quitter 12 "liste des écarts illisible"
-  sort -u "$B/fichiers.txt" | comm -23 - "$B/dispenses.txt" > "$B/a-relire.txt"
+  sort -u "$B/fichiers.txt" | comm -23 - "$B/dispenses.txt" | comm -23 - "$B/copies.txt" > "$B/a-relire.txt"
   comm -23 "$B/a-relire.txt" "$B/ecarts.txt" > "$B/sans-ecart.txt"
   comm -12 "$B/a-relire.txt" "$B/ecarts.txt" > "$B/changes.txt"
   { filtrer -Ev '^pnpm-lock\.yaml$|\.snap$' "$B/changes.txt"; } > "$B/attendus.txt"
@@ -320,6 +346,7 @@ diff_relu() {
   touch "$B/diff.fait"
   [ -s "$B/attendus.txt" ] || [ -s "$B/resolution.txt" ] || dire "aucun axe"
   dire "diff relu : $(lignes "$B/relus.txt") fichiers, $(lignes "$B/diff.patch") lignes ; hors du diff : $(lignes "$B/hors.txt") ; sans écart : $(lignes "$B/sans-ecart.txt") ; binaires : $(lignes "$B/binaires.txt"), dont illisibles : $(lignes "$B/illisibles.txt")"
+  if [ -s "$B/copies.txt" ]; then dire "copies conformes du plugin, hors du diff relu : $(lignes "$B/copies.txt")" "$(cat "$B/copies.txt")"; fi
   if [ -s "$B/illisibles.txt" ]; then dire "binaires illisibles (ni image, ni police, ni archive) :" "$(cat "$B/illisibles.txt")"; fi
   dire "{{DIFF}} : $B/diff.patch"
   if [ -s "$B/resolution.txt" ]; then
@@ -697,6 +724,8 @@ accord() {
   # Ticket par ticket : une PR qui en cite plusieurs a autant de lignes `Sensibles:`, chacune lue sur le sujet de son
   # ticket. Un chemin sensible est couvert si l'une d'elles le couvre ; un ticket absent est nommé, et ne couvre rien.
   : > "$B/accord-ticket.txt"
+  rm -rf -- "$B/accord-par-ticket"
+  mkdir -p "$B/accord-par-ticket"
   for i in "${!FICHIERS_TICKETS[@]}"; do
     id=${IDS_TICKETS[$i]}
     fichier=${FICHIERS_TICKETS[$i]}
@@ -733,12 +762,36 @@ accord() {
     lus=$((lus + 1))
     [ ! -s "$B/accord-ticket.txt" ] || printf '\n' >> "$B/accord-ticket.txt"
     cat "$B/accord-un.txt" >> "$B/accord-ticket.txt"
+    cp "$B/accord-un.txt" "$B/accord-par-ticket/$id.txt"
     dire "ticket lu sur $ref : $fichier ($id)"
     grep '^Sensibles:' "$B/accord-un.txt" || dire "aucune ligne Sensibles: sur $ref pour $id"
   done
   rm -f -- "$B/accord-un.txt"
   [ "$lus" -gt 0 ] || quitter 0 "aucun ticket de la PR n'existe sur sa branche : aucun chemin sensible n'est couvert"
   [ "${#FICHIERS_TICKETS[@]}" -lt 2 ] || dire "un chemin sensible est couvert si la ligne Sensibles: d'au moins un de ces tickets le couvre"
+  # L'accord se donne par ticket (défaut relevé en exploitation) : pour chaque chemin sensible, le ou les tickets dont la
+  # ligne Sensibles: le couvre, lus par le lecteur de la garde du capitaine (`chemins-sensibles.mjs` de la base).
+  local lecteur="$S/scripts/chaine/chemins-sensibles.mjs"
+  if [ ! -f "$lecteur" ]; then
+    dire "accord par ticket non calculé : scripts/chaine/chemins-sensibles.mjs absent de la base ; lire chaque ligne Sensibles: ci-dessus"
+    return 0
+  fi
+  dire "accord par ticket :"
+  # Les chemins passent par l'environnement : en argument, le lecteur importé se croirait lancé en ligne de commande.
+  cut -f1 "$B/sensibles.txt" | ACCORD_LECTEUR="$lecteur" ACCORD_DOSSIER="$B/accord-par-ticket" node --input-type=module -e '
+    import { readFileSync, readdirSync } from "node:fs";
+    import { join } from "node:path";
+    import { pathToFileURL } from "node:url";
+    const { ACCORD_LECTEUR: lecteur, ACCORD_DOSSIER: dossier } = process.env;
+    const { lireSensibles, couvert } = await import(pathToFileURL(lecteur).href);
+    const tickets = readdirSync(dossier).filter((f) => f.endsWith(".txt")).sort().map((f) => ({ id: f.slice(0, -4), lu: lireSensibles(readFileSync(join(dossier, f), "utf8")) }));
+    const comparable = (s) => s.normalize("NFC").toUpperCase().toLowerCase();
+    for (const chemin of readFileSync(0, "utf8").split(/\n/).filter(Boolean)) {
+      const par = tickets.filter((t) => t.lu.chemins && couvert(comparable(chemin), [t.lu.chemins])).map((t) => t.id);
+      console.log(`${chemin} : ${par.length ? `couvert par ${par.join(", ")}` : "couvert par aucun ticket"}`);
+    }
+    for (const t of tickets.filter((t) => t.lu.illisible)) console.log(`ligne Sensibles: de ${t.id} illisible : ${t.lu.illisible}`);
+  ' || dire "accord par ticket non calculé (lecteur en échec) : lire chaque ligne Sensibles: ci-dessus"
 }
 
 lus() {
