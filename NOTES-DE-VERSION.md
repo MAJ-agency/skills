@@ -2,6 +2,27 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.31.0 — 2026-12-07
+
+Neuf défauts relevés en exploitation de la chaîne, chacun avec son test.
+
+### Ce qui change
+
+- **Arbitrage après une panne de relecture** (skill `relecteur`, `decision-relecteur.mjs`). Après `Relecture en panne`, le Relecteur ne faisait plus rien, même une fois la panne arbitrée : deux PR sont restées sans session de relecture. Un commentaire `Arbitrage — …` écrit après la panne du tour rouvre la distribution : chaque avis a de nouveau un remplacement, puis la panne se signale de nouveau.
+- **Accord par ticket** (skill `relecture`, geste `accord`). Sur une PR qui cite plusieurs tickets, le geste nomme pour chaque chemin sensible le ou les tickets dont la ligne `Sensibles:` le couvre, ou « aucun ticket ». Il utilise le lecteur de la garde du capitaine (`chemins-sensibles.mjs`).
+- **Tests `*.e2e.ts`** (skill `tickets`). Le gate reconnaît un test de bout en bout nommé `*.e2e.ts` comme preuve, comme `*.e2e-spec.ts`. Le commentaire de `sujet.sh` qui parlait d'E2E sautés dit désormais le périmètre de la CI.
+- **Numéro déjà pris dans un sujet** (skill `tickets`, `ticket-libre.mjs`). Cas vécu : un ticket a été numéroté depuis develop sur un numéro qu'un autre ticket, créé sur une branche de sujet et pas encore livré, portait déjà. La réservation relève chaque fichier de ticket du numéro, sur l'arbre de travail, `origin/develop` et chaque `sujet/*`. Deux fichiers différents : le numéro est pris, et la sortie dit `next-id`.
+- **Ligne `.gitattributes` d'un index** (skill `socle-chaine-de-production`). `check:index-fusion` refusait déjà une ligne `merge=index-genere` manquante. Son message dit désormais de la committer dans la même PR que l'index. Le critère `D4` de la relecture le vérifie.
+- **Titre d'une livraison trop long** (skill `fusionner`, `passer.sh`, `titre-court.mjs`). Une livraison de sujet au titre de plus de 120 caractères, avec ` (#n)`, était renvoyée ; aucune session n'en étant l'auteur, elle restait sans suite. Le capitaine raccourcit lui-même son titre avant la CI : il garde le préfixe Conventional Commits, coupe à un mot et termine par « … ». Une PR ordinaire reste renvoyée.
+- **Arbitrage abîmé** (skills `relecteur` et `fusionner`). Un arbitrage sans la forme de sa marque rendait la PR illisible pour toujours, car un commentaire d'arbitrage ne se modifie pas. La cause dit désormais le remède : réécrire l'arbitrage dans un commentaire neuf, puis `relecteur.mjs ecarter <n> <id>`. La commande écrit `Marque écartée — commentaire <id> : …` et refuse tout commentaire qui n'est pas un arbitrage illisible.
+- **Reprise des scripts du plugin** (skill `relecture`, geste `diff`). Un fichier changé sous un dossier que le plugin pose, dont l'empreinte au sommet est celle d'un fichier du plugin, est une copie conforme : il sort du diff relu (`copies.txt`), et le verdict le nomme. Une copie adaptée reste relue. Un cas a coûté 52 $ en relecture ligne à ligne.
+- **C1 en CI** (skill `socle-chaine-de-production`, `scripts/ci/index-a-jour.sh`). Le contrôle des index générés est joué dans le job exigé `qualite`, sur toute PR, sous CircleCI comme sous GitHub Actions, par le calcul du geste `c1`. La relecture garde son geste.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de la chaîne : `scripts/chaine/` (`fusionner`, avec `titre-court.mjs`, et `sujet`), `scripts/docs/ticket-libre.mjs` et `scripts/verify/tickets*.mjs` (`tickets`), `scripts/docs/index-fusion.mjs` et `scripts/ci/index-a-jour.sh` (`socle-chaine-de-production`).
+- Ajouter l'étape « Index générés à jour (C1, PR) » au job `qualite` de la CI posée (`.circleci/config.yml` ou `.github/workflows/ci.yml`). Une commande d'index qui exige un service absent du job, une base de données par exemple, y échoue et se dit.
+
 ## 9.30.0 — 2026-12-07
 
 Trois suites de l'audit de la relecture, acceptées par le produit : la CI refuse ce qu'une machine sait juger des critères `S19` et du glossaire, et un en-tête de règle illisible ; l'ADR de la relecture indépendante dit juste quand une PR se relit en entier.
