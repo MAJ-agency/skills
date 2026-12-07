@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.24.0 — 2026-12-07
+## 9.25.0 — 2026-12-07
 
 Mineure : une PR mise à jour avec sa branche de destination garde son verdict validé quand ses changements propres restent identiques (`git range-diff`) ; seule la CI repasse.
 
@@ -15,6 +15,36 @@ Mineure : une PR mise à jour avec sa branche de destination garde son verdict v
 
 - Reposer `scripts/chaine/meme-contenu.sh` et son banc (étape 0 de `fusionner`), par une PR vers `develop` dont le ticket couvre `scripts/chaine/**` par sa ligne `Sensibles:`. Le capitaine et le Relecteur lisent ce fichier sur `develop` : le second critère vaut pour les deux dès sa fusion, sans autre pose.
 - Le calcul demande toujours git ≥ 2.41 (`range-diff` y est).
+
+## 9.24.0 — 2026-12-07
+
+Mineure : un ticket prêt dit, avant le code, le test qui prouve chaque comportement attendu ; un sous-agent neuf le relit seul avant le lancement de la session qui le code.
+
+### Ce qui change
+
+- **Le gate `tickets` refuse un ticket `ready-for-agent` dont un comportement n'indique pas son test** (règle 17 de `scripts/verify/tickets.mjs`, `ecartsPreuvesDesSurfaces` de `tickets-regles.mjs`). Chaque ligne du tableau de `## Surfaces` est un comportement attendu ; sa colonne « Preuve » nomme le fichier de test entre accents graves ou le titre exact du test entre « » (le test peut ne pas exister encore). Seule exception, écrite dans le ticket et jamais par défaut : `sans test : <raison>`, pour un comportement vérifié à la main ou prouvé par un autre ticket, nommé ; sans raison, elle est refusée. Un `## Surfaces` sans tableau à colonne « Preuve », ou sans aucune ligne, est refusé aussi. Le message nomme le ticket, la ligne et le comportement. Les tickets `needs-triage`, `needs-info`, en cours ou faits ne sont pas jugés ; un ticket prêt gelé dans la dette non plus.
+- **Le gabarit `ticket.issue.md`** dit la règle au-dessus du tableau de `## Surfaces`, avec une ligne d'exemple `sans test : <raison>` ; un cas attendu porté par un autre ticket s'écrit `sans test : prouvé par <ticket>`.
+- **Le ticket relu seul, avant le code** : mode `avant <ID>` du skill `revue-de-ticket`. Un seul sous-agent `maj-skills:axe-de-relecture`, lancé avec `model: "sonnet"`, reçoit le contexte de `contexte-ticket.mjs` (le ticket, sa spec, ses règles citées) et une liste fermée de quatre critères bloquants : comportement sans test qui le prouve (A1), comportement ambigu (A2), contradiction avec une règle citée (A3), fichier sensible touché sans ligne `Sensibles:` (A4). Aucun diff. Chaque bloquant se corrige dans le ticket ; une ligne « Relu seul avant le code » va sous `## Comments`. Il se joue quand un ticket passe à `ready-for-agent`, avant le lancement de la session qui le code : par le conducteur au découpage (`chantier`, § 3, point 2 bis, avant la validation), par l'architecte sur un ticket hors chantier (`architecte`, § 5, qui remplace la relecture par un agent neuf sur Opus), et par toute session qui passe un ticket à `ready-for-agent` (`tickets`, Étape 2).
+- **Le coût** : un sous-agent Sonnet par ticket, parfois deux après une correction, qui lit le ticket, ses règles citées, le contrat et au plus les fichiers que le ticket nomme ; jamais de diff ni de lecture du dépôt entier. Il déplace avant le code des constats qui coûtaient un tour de relecture du code.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/verify/tickets.mjs` et `tickets-regles.mjs` (`/maj-skills:tickets poser`, ligne `references/scripts/verify/*`) avec leurs bancs, et `docs/agents/gabarits/ticket.issue.md`, par une PR vers `develop` dont le ticket couvre `scripts/**` par sa ligne `Sensibles:` si le projet le range parmi ses chemins sensibles. Puis `pnpm check:tickets` : un ticket `ready-for-agent` d'avant cette version dont une ligne de `## Surfaces` n'a pas de test est refusé ; nommer son test, écrire `sans test : <raison>`, ou repasser le ticket en `needs-triage`. Un ticket prêt déjà gelé dans `tickets-dette.json` n'est pas jugé ; la dette ne grandit pas.
+- Reposer `docs/agents/issue-tracker.md` (skill `tickets`) et le § 3 de `docs/agents/chaine-de-production.md` (skill `socle-chaine-de-production`), qui disent la règle et l'étape.
+- Rien à reposer pour le mode `avant` : il se lit dans le plugin, et `contexte-ticket.mjs` est déjà posé par `revue-de-ticket`.
+
+## 9.23.1 — 2026-12-07
+
+Correctif : l'accord des fichiers sensibles (`C3`) d'une PR qui cite plusieurs tickets se lit ticket par ticket.
+
+### Ce qui change
+
+- **`gestes.sh accord`** (skill `relecture`). Cas vécu sur un projet : une PR dont le titre citait deux tickets joignait leurs deux chemins par « , » et lisait cette chaîne comme un seul fichier sur le sujet. Le `git show` échouait, le geste sortait en 0 sur « le ticket n'existe pas » ; aucun chemin sensible n'était couvert, et la PR restait en panne. Chaque ticket se lit maintenant à part, sur la branche de son propre sujet ; sa ligne `Sensibles:` est écrite sous son nom (`ticket lu sur <ref> : <fichier> (<id>)`). Un chemin sensible est couvert si la ligne d'au moins un des tickets le couvre. Un ticket absent de sa branche est nommé et ne couvre rien ; si aucun ne se lit, le geste le dit, sortie 0. Un ticket cité qu'aucun fichier de l'arbre à part ne porte est nommé lui aussi, sortie 12 (`C3` non exécuté).
+- `SKILL.md`, `references/gestes.md` et `references/criteres-session.md` (`C3`) disent la règle à plusieurs tickets.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : la session de relecture joue `gestes.sh` depuis le plugin. Une session de relecture neuve, sur un plugin à jour, relit la PR restée en panne.
 
 ## 9.23.0 — 2026-12-06
 
