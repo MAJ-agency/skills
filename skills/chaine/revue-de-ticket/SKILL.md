@@ -1,7 +1,7 @@
 ---
 name: revue-de-ticket
-description: Revue d'une branche de ticket par trois sous-agents en contexte vierge, jouée par la session qui pense avoir fini, avant de sortir la PR du brouillon — axe Règles (la revue adversariale, diff seul contre les critères du projet), axe Ticket (surfaces prouvées, décisions tenues, règles citées avec leurs cas de bord, périmètre), axe Documentation (glossaire, registre, ADR, index générés, README, ticket) — puis une seule section de PR. À utiliser quand un ticket est « fini », quand on demande une « revue de ticket » ou « est-ce que ma branche est prête », et avant tout label à-fusionner. `poser` l'installe une fois dans le dépôt.
-argument-hint: 'poser | <SPEC_ALL_SOC-1.03>'
+description: Revue d'une branche de ticket par trois sous-agents en contexte vierge, jouée par la session qui pense avoir fini, avant de sortir la PR du brouillon — axe Règles (la revue adversariale, diff seul contre les critères du projet), axe Ticket (surfaces prouvées, décisions tenues, règles citées avec leurs cas de bord, périmètre), axe Documentation (glossaire, registre, ADR, index générés, README, ticket) — puis une seule section de PR. Et, avant le code, `avant <ID>` : le ticket seul, relu par un sous-agent neuf sur quatre points bloquants (comportement sans test, comportement ambigu, contradiction avec une règle citée, fichier sensible sans `Sensibles:`), dès qu'un ticket passe à `ready-for-agent` et avant le lancement de la session qui le code. À utiliser quand un ticket est « fini », quand on demande une « revue de ticket » ou « est-ce que ma branche est prête », et avant tout label à-fusionner. `poser` l'installe une fois dans le dépôt.
+argument-hint: 'poser | <SPEC_ALL_SOC-1.03> | avant <SPEC_ALL_SOC-1.03>'
 ---
 
 # Revue de ticket
@@ -18,6 +18,7 @@ Le `code-review` de Matt Pocock relit « standards » et « spec » en deux sous
 
 - **Obligatoire** avant de sortir du brouillon, ou de rouvrir hors brouillon (A-38), une PR qui réalise un ticket et touche du code ou ce que la chaîne exécute (la liste de `revue-exigee.mjs`, skill `fusionner` : `apps/`, `packages/`, `scripts/`, `e2e/`, un segment à point, un fichier de la racine hors Markdown, un `package.json` (ou `package.json5`, `package.yaml`, `package.yml`), un fichier exécutable ou un nom de configuration à toute profondeur, un `CLAUDE.md` ou `CLAUDE.local.md`, `docs/agents/`, le fichier des critères, un chemin sensible du contrat de la base) ; refaite pour une PR renvoyée (`fusion-bloquée`) dont la correction touche du code.
 - **Axe Règles seul** (`revue-adversariale`) pour une PR de code sans ticket (correctif isolé, outillage) : la section de PR le dit.
+- **Avant le code, le ticket seul** (`avant <ID>`, section « Avant le code : le ticket seul ») : obligatoire pour tout ticket passé à `ready-for-agent`, avant le lancement de la session qui le code.
 - **Non requise** pour une PR de documentation seule (hors `docs/agents/`, `CLAUDE.md`, `CLAUDE.local.md`, dossier à point, fichier exécutable ou de configuration : la liste ci-dessus).
 
 ## Étape 1 — préparer
@@ -61,6 +62,17 @@ Une seule section, [`references/section-pr.md`](references/section-pr.md), titre
 
 **Coût** : trois sous-agents, parfois six ; dans la session, sur l'abonnement.
 
+## Avant le code : le ticket seul (`avant <ID>`)
+
+Un ticket écrit sans dire quel test prouve chaque comportement se découvrait à la relecture de la PR, plusieurs tours plus tard. Cette étape le fait apparaître au moment du ticket. Elle est **obligatoire** pour tout ticket passé à `ready-for-agent`, avant le lancement de la session qui le code : le conducteur la joue sur chaque ticket au découpage (skill `chantier`, § 3, point 2 bis), avant la validation ; l'architecte, sur un ticket hors chantier, avant de lancer sa session ; toute autre session qui passe un ticket à `ready-for-agent`, avant de le confier.
+
+1. `node scripts/chaine/contexte-ticket.mjs <ID> > <scratchpad>/avant/contexte.md`, sur la branche où le ticket est écrit, après un `pnpm check:tickets` vert (le gate juge déjà que chaque ligne de `## Surfaces` nomme un test ou `sans test : <raison>`). Une règle « introuvable » dans le contexte : s'arrêter, c'est un défaut du ticket.
+2. Un seul sous-agent : outil **Agent**, agent `maj-skills:axe-de-relecture` (paramètre `subagent_type`), **avec `model: "sonnet"`** : le ticket seul et ses règles citées, quatre critères fermés, aucun diff ; l'Opus de la définition est réservé à la relecture du code. Prompt [`references/prompt-ticket-seul.md`](references/prompt-ticket-seul.md), `{{PROJET}}` substitué, `<critères>` le bloc de code entier de [`references/criteres-ticket-seul.md`](references/criteres-ticket-seul.md), `<contexte>` le fichier de l'étape 1. Si l'outil répond « Agent type 'maj-skills:axe-de-relecture' not found », la session relance le même message, entier, par l'agent générique, avec le même `model`, et le note dans la ligne du point 4.
+3. Seuls les quatre critères bloquent : un comportement sans test qui le prouve (A1), un comportement qui admet deux lectures (A2), une contradiction avec une règle citée (A3), un fichier sensible touché sans ligne `Sensibles:` (A4). Chaque bloquant se relit dans le ticket ; juste, il se corrige **dans le ticket**, avant la vague ; faux, il s'écarte avec sa raison. Un doute reçoit une ligne de réponse, ou repasse le ticket en `needs-info` quand la réponse est une décision du produit. Après une correction, un seul nouveau passage, même sous-agent neuf ; un bloquant encore ouvert : le ticket repasse `needs-triage` et le conducteur le dit (sans chantier, au produit).
+4. Une ligne sous `## Comments` du ticket : `<AAAA-MM-JJ> — Relu seul avant le code : aucun bloquant (<n> écarté(s), <n> doute(s) répondu(s)) — maj-skills:axe-de-relecture, Sonnet` (au repli, « agent générique, maj-skills:axe-de-relecture introuvable (repli) »). Elle part avec le ticket, dans la PR de cadrage ou de documentation qui le pose.
+
+**Coût** : un sous-agent Sonnet par ticket, parfois deux après une correction ; il lit le ticket, ses règles citées, le contrat et au plus les fichiers que le ticket nomme, jamais le dépôt entier ni un diff. L'étape ne remplace ni le gate `tickets`, ni l'axe Tickets de la relecture de la PR de cadrage, ni l'axe Ticket de la revue du code : elle déplace avant le code les quatre constats qui y coûtaient un tour.
+
 ## Ne jamais
 
 - Donner à l'axe Règles le ticket, l'intention ou la description de la PR.
@@ -69,3 +81,4 @@ Une seule section, [`references/section-pr.md`](references/section-pr.md), titre
 - Poser `à-fusionner` avec un bloquant ouvert, ou sans section `## Revue de ticket` sur une PR qui réalise un ticket.
 - Poser `à-fusionner` (ou `à-relire`) avant un pré-contrôle vert sur le dernier sommet poussé.
 - Lancer la revue en CI ou par une Action GitHub.
+- Lancer la session qui code un ticket `ready-for-agent` avant sa relecture seul (`avant <ID>`) sans bloquant ouvert.
