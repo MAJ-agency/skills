@@ -632,6 +632,8 @@ garde() {
 
 # Le contexte des tickets de la PR, par le script de la base, dans l'arbre à part : un bloc par ticket, dans l'ordre de
 # `ticket.txt`, séparés par une ligne vide ; le chemin de chacun, lu dans sa sortie. Un ticket introuvable : sortie 2.
+# `FICHIER_TICKET` les joint par « , » pour l'affichage ; `IDS_TICKETS` et `FICHIERS_TICKETS` les gardent un par un,
+# dans le même ordre : un geste qui lit un ticket ne lit jamais la chaîne jointe comme un chemin.
 contexte_ticket() {
   local id ids s=0 fichier
   [ -f "$B/axes.fait" ] || quitter 12 "ticket.txt absent : jouer axes d'abord"
@@ -639,15 +641,22 @@ contexte_ticket() {
   [ -n "$ids" ] || return 3
   : > "$B/contexte.txt"
   FICHIER_TICKET=''
+  TICKET_EN_ECHEC=''
+  IDS_TICKETS=()
+  FICHIERS_TICKETS=()
   while IFS= read -r id; do
     [ -n "$id" ] || continue
+    TICKET_EN_ECHEC=$id
     PROJET_RACINE="$A" node "$S/scripts/chaine/contexte-ticket.mjs" "$id" > "$B/contexte-un.txt" 2> "$B/contexte.err" || s=$?
     [ "$s" = 0 ] || return "$s"
     fichier=$(sed -n '3s/^## Ticket — //p' "$B/contexte-un.txt")
     [ -n "$fichier" ] || return 12
+    TICKET_EN_ECHEC=''
     [ ! -s "$B/contexte.txt" ] || printf '\n' >> "$B/contexte.txt"
     cat "$B/contexte-un.txt" >> "$B/contexte.txt"
     FICHIER_TICKET="${FICHIER_TICKET:+$FICHIER_TICKET, }$fichier"
+    IDS_TICKETS+=("$id")
+    FICHIERS_TICKETS+=("$fichier")
   done <<< "$ids"
   rm -f -- "$B/contexte-un.txt"
   [ -n "$FICHIER_TICKET" ] || return 3
@@ -659,7 +668,7 @@ contexte() {
   contexte_ticket || s=$?
   case $s in
     0) dire "ticket : $FICHIER_TICKET" "{{CONTEXTE}} : $B/contexte.txt" ;;
-    2) quitter 2 "ticket introuvable dans l'arbre à part : l'axe Ticket est non exécuté" ;;
+    2) quitter 2 "ticket $TICKET_EN_ECHEC introuvable dans l'arbre à part : l'axe Ticket est non exécuté" ;;
     3) quitter 12 "la PR n'a pas de ticket : l'axe Ticket est sans objet" ;;
     *) quitter 12 "contexte-ticket.mjs en échec, sortie $s : l'axe Ticket est non exécuté" ;;
   esac
@@ -677,39 +686,59 @@ accord() {
     sed '/^$/q' "$B/a-juger.txt"
     quitter 0
   fi
-  local s=0 nom ref
+  local s=0 i id fichier nom ref lus=0
+  local -A refs=()
   contexte_ticket || s=$?
   case $s in
     0) ;;
     3) quitter 0 "la PR n'a pas de ticket : chaque chemin sensible est un écart de C3" ;;
-    *) quitter 12 "le ticket ne se lit pas (sortie $s) : C3 non exécuté" ;;
+    *) quitter 12 "le ticket ${TICKET_EN_ECHEC:-de la PR} ne se lit pas dans l'arbre à part (sortie $s) : C3 non exécuté" ;;
   esac
-  if [[ $base == sujet/* ]]; then
-    nom=${base#sujet/}
-  else
-    # Tout ce qui suit « Sujet: », sans le préfixe sujet/ : un nom qui ne se lit pas entier est refusé, jamais « sans sujet ».
-    nom=$(git -C "$A" show "HEAD:$FICHIER_TICKET" | sed -n 's/^Sujet:[[:space:]]*//p' | sed -n 1p) || quitter 12 "le ticket ne se lit pas dans l'arbre à part : C3 non exécuté"
-    nom=${nom%"${nom##*[![:space:]]}"}
-    nom=${nom#sujet/}
-    case $nom in —|-) nom='' ;; esac
-  fi
-  if [ -z "$nom" ]; then
-    ref=origin/develop
-  else
-    nom_sur "$nom"
-    if git fetch -q origin "+refs/heads/sujet/$nom:refs/remotes/origin/sujet/$nom" 2> /dev/null; then
-      ref=origin/sujet/$nom
+  # Ticket par ticket : une PR qui en cite plusieurs a autant de lignes `Sensibles:`, chacune lue sur le sujet de son
+  # ticket. Un chemin sensible est couvert si l'une d'elles le couvre ; un ticket absent est nommé, et ne couvre rien.
+  : > "$B/accord-ticket.txt"
+  for i in "${!FICHIERS_TICKETS[@]}"; do
+    id=${IDS_TICKETS[$i]}
+    fichier=${FICHIERS_TICKETS[$i]}
+    if [[ $base == sujet/* ]]; then
+      nom=${base#sujet/}
     else
-      s=0
-      git ls-remote --exit-code origin "refs/heads/sujet/$nom" > /dev/null 2>&1 || s=$?
-      [ "$s" = 2 ] || quitter 12 "le sujet sujet/$nom ne se rapatrie pas (distant, sortie $s) : C3 non exécuté"
-      ref=origin/develop
-      dire "sujet/$nom n'est plus sur le distant : le ticket se lit sur origin/develop"
+      # Tout ce qui suit « Sujet: », sans le préfixe sujet/ : un nom qui ne se lit pas entier est refusé, jamais « sans sujet ».
+      nom=$(git -C "$A" show "HEAD:$fichier" | sed -n 's/^Sujet:[[:space:]]*//p' | sed -n 1p) || quitter 12 "le ticket $id ne se lit pas dans l'arbre à part : C3 non exécuté"
+      nom=${nom%"${nom##*[![:space:]]}"}
+      nom=${nom#sujet/}
+      case $nom in —|-) nom='' ;; esac
     fi
-  fi
-  git show "$ref:$FICHIER_TICKET" > "$B/accord-ticket.txt" 2> /dev/null || quitter 0 "le ticket n'existe pas sur $ref : aucun chemin sensible n'est couvert"
-  dire "ticket lu sur $ref : $FICHIER_TICKET"
-  grep '^Sensibles:' "$B/accord-ticket.txt" || dire "aucune ligne Sensibles: sur $ref"
+    if [ -z "$nom" ]; then
+      ref=origin/develop
+    elif [ -n "${refs[$nom]:-}" ]; then
+      ref=${refs[$nom]}
+    else
+      nom_sur "$nom"
+      if git fetch -q origin "+refs/heads/sujet/$nom:refs/remotes/origin/sujet/$nom" 2> /dev/null; then
+        ref=origin/sujet/$nom
+      else
+        s=0
+        git ls-remote --exit-code origin "refs/heads/sujet/$nom" > /dev/null 2>&1 || s=$?
+        [ "$s" = 2 ] || quitter 12 "le sujet sujet/$nom ne se rapatrie pas (distant, sortie $s) : C3 non exécuté"
+        ref=origin/develop
+        dire "sujet/$nom n'est plus sur le distant : le ticket se lit sur origin/develop"
+      fi
+      refs[$nom]=$ref
+    fi
+    if ! git show "$ref:$fichier" > "$B/accord-un.txt" 2> /dev/null; then
+      dire "le ticket $id n'existe pas sur $ref : il ne couvre aucun chemin sensible"
+      continue
+    fi
+    lus=$((lus + 1))
+    [ ! -s "$B/accord-ticket.txt" ] || printf '\n' >> "$B/accord-ticket.txt"
+    cat "$B/accord-un.txt" >> "$B/accord-ticket.txt"
+    dire "ticket lu sur $ref : $fichier ($id)"
+    grep '^Sensibles:' "$B/accord-un.txt" || dire "aucune ligne Sensibles: sur $ref pour $id"
+  done
+  rm -f -- "$B/accord-un.txt"
+  [ "$lus" -gt 0 ] || quitter 0 "aucun ticket de la PR n'existe sur sa branche : aucun chemin sensible n'est couvert"
+  [ "${#FICHIERS_TICKETS[@]}" -lt 2 ] || dire "un chemin sensible est couvert si la ligne Sensibles: d'au moins un de ces tickets le couvre"
 }
 
 lus() {

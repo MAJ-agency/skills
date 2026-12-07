@@ -1889,6 +1889,67 @@ test("une liste vide après un échec n'est jamais « rien à relire » (B5) : j
   assert.equal(p.outil(`bash '<dossier du skill>/scripts/gestes.sh' liste '${p.racine}'`, mOrph).status, 12);
 });
 
+test("C3 sur une PR qui cite plusieurs tickets : la ligne Sensibles: de chacun se lit sur le sujet, ticket par ticket ; un ticket absent du sujet est nommé, et le geste ne lit jamais les chemins joints comme un seul", { timeout: 120_000 }, () => {
+  const p = projetJouet();
+  const TICKET_04 = TICKET.replace(".03.issue.md", ".04.issue.md");
+  const TICKET_05 = TICKET.replace(".03.issue.md", ".05.issue.md");
+  p.git(p.auteur, "switch", "-q", "sujet/facture");
+  p.ecrire(TICKET_04, "# SPEC_ALL_FAC-1.04 — La remise\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_FAC-16\nSujet: sujet/facture\nSensibles: apps/api/src/facture/ — accord de la MOA, 2026-11-19\n");
+  p.commit("docs: le ticket de la remise");
+  p.git(p.auteur, "push", "-q", "origin", "sujet/facture");
+  p.git(p.auteur, "switch", "-q", "-c", "feat/spec-all-fac-1-03-groupe");
+  p.ecrire(JETON, "export const duree = 3;\n");
+  p.ecrire(TOTAL, "export const total = () => 1;\n");
+  p.ecrire(".claude/chaine.json", JSON.stringify({ cheminsSensibles: ["apps/api/src/auth/", "apps/api/src/facture/"] }));
+  const titre = "feat(facture): SPEC_ALL_FAC-1.03 SPEC_ALL_FAC-1.04 le jeton et la remise";
+  const sommet = p.commit(titre);
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  p.cloner();
+  const m = PR("41", "sujet/facture", "feat/spec-all-fac-1-03-groupe", sommet);
+  for (const s of ["etape2", "liste", "diff"]) assert.equal(p.joue(s, m).status, 0, s);
+  writeFileSync(join(p.brouillonsDe(m), "titre.txt"), `${titre}\n`);
+  const axes = p.joue("axes", m);
+  assert.ok(axes.stdout.split("\n").includes("ticket : SPEC_ALL_FAC-1.03, SPEC_ALL_FAC-1.04"), axes.sortie);
+  const deux = p.joue("accord", m);
+  assert.equal(deux.status, 0, deux.sortie);
+  assert.doesNotMatch(deux.stdout, /n'existe pas/, "deux tickets présents sur le sujet : aucun n'est dit absent");
+  for (const attendu of [
+    `ticket lu sur origin/sujet/facture : ${TICKET} (SPEC_ALL_FAC-1.03)`,
+    "Sensibles: apps/api/src/auth/ — accord de la MOA, 2026-11-18",
+    `ticket lu sur origin/sujet/facture : ${TICKET_04} (SPEC_ALL_FAC-1.04)`,
+    "Sensibles: apps/api/src/facture/ — accord de la MOA, 2026-11-19",
+    "un chemin sensible est couvert si la ligne Sensibles: d'au moins un de ces tickets le couvre",
+  ])
+    assert.ok(deux.stdout.split("\n").includes(attendu), `« ${attendu} » : ${deux.sortie}`);
+  const lu = readFileSync(join(p.brouillonsDe(m), "accord-ticket.txt"), "utf8");
+  assert.ok(lu.includes("# SPEC_ALL_FAC-1.03") && lu.includes("# SPEC_ALL_FAC-1.04"), "accord-ticket.txt porte les deux tickets lus sur le sujet");
+
+  // Un troisième ticket, écrit par la PR et absent du sujet : nommé, il ne couvre rien ; les deux autres se lisent.
+  p.ecrire(TICKET_05, "# SPEC_ALL_FAC-1.05 — L'arrondi\n\nStatus: ready-for-agent\nType: task\nSujet: sujet/facture\nSensibles: apps/api/src/auth/ — accord de la MOA, 2026-11-20\n");
+  const titre3 = "feat(facture): SPEC_ALL_FAC-1.03 SPEC_ALL_FAC-1.04 SPEC_ALL_FAC-1.05 le jeton, la remise et l'arrondi";
+  const sommet3 = p.commit(titre3);
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  const m3 = { ...m, k: "2", sommet: sommet3 };
+  for (const s of ["etape2", "liste", "diff"]) assert.equal(p.joue(s, m3).status, 0, s);
+  writeFileSync(join(p.brouillonsDe(m3), "titre.txt"), `${titre3}\n`);
+  assert.equal(p.joue("axes", m3).status, 0);
+  const trois = p.joue("accord", m3);
+  assert.equal(trois.status, 0, trois.sortie);
+  const l3 = trois.stdout.split("\n");
+  assert.ok(l3.includes("le ticket SPEC_ALL_FAC-1.05 n'existe pas sur origin/sujet/facture : il ne couvre aucun chemin sensible"), trois.sortie);
+  assert.ok(l3.includes(`ticket lu sur origin/sujet/facture : ${TICKET} (SPEC_ALL_FAC-1.03)`) && l3.includes(`ticket lu sur origin/sujet/facture : ${TICKET_04} (SPEC_ALL_FAC-1.04)`), trois.sortie);
+  assert.ok(!l3.includes("Sensibles: apps/api/src/auth/ — accord de la MOA, 2026-11-20"), "la ligne du ticket absent du sujet, lue sur la PR, ne couvre rien");
+
+  // Aucun des tickets sur le sujet : le geste le dit, sortie 0, aucun chemin n'est couvert.
+  writeFileSync(join(p.brouillonsDe(m3), "ticket.txt"), "SPEC_ALL_FAC-1.05\n");
+  const aucun = p.joue("accord", m3);
+  assert.deepEqual([aucun.status, aucun.stdout.trim().split("\n").slice(-3)], [0, ["le ticket SPEC_ALL_FAC-1.05 n'existe pas sur origin/sujet/facture : il ne couvre aucun chemin sensible", "aucun ticket de la PR n'existe sur sa branche : aucun chemin sensible n'est couvert", "accord : sortie 0"]], aucun.sortie);
+  // Un ticket cité qu'aucun fichier ne porte : nommé, C3 non exécuté.
+  writeFileSync(join(p.brouillonsDe(m3), "ticket.txt"), "SPEC_ALL_FAC-1.03\nSPEC_ALL_FAC-1.99\n");
+  const introuvable = p.joue("accord", m3);
+  assert.deepEqual([introuvable.status, introuvable.stdout.trim().split("\n").at(-2)], [12, "le ticket SPEC_ALL_FAC-1.99 ne se lit pas dans l'arbre à part (sortie 2) : C3 non exécuté"], introuvable.sortie);
+});
+
 test("C1 exécute ce que la PR déclare (B8) : l'empreinte du diff relu, des prompts, des critères, du script et des consignes est prise avant, et ne se retrouve pas après une commande d'index qui récrit le diff, ni après une consigne posée au-dessus de l'arbre ; un fichier ignoré laissé dans l'arbre est retiré", { timeout: 120_000 }, () => {
   const p = projetJouet();
   const pr = (branche, n, script) => {

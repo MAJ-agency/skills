@@ -84,7 +84,7 @@ La demande `À relire` est la sortie de ce script, jamais une ligne tapée (`A-2
 
 ## `scripts/meme-contenu.sh`
 
-« Même contenu propre » (lot 3b) : le sommet d'un verdict et le sommet jugé ne sont-ils séparés que par des mises à jour avec la cible et des commits d'index générés ? `même`, `différent` ou `illisible`, par le code de sortie (0, 20, 21), dans un dépôt nu jetable qui emprunte les objets du dépôt réel : ni sa configuration, ni ses attributs, ni le dossier courant ne pèsent. Un seul calcul pour le capitaine et pour le Relecteur.
+« Même contenu propre » (lot 3b) : le sommet d'un verdict et le sommet jugé ne sont-ils séparés que par des mises à jour avec la cible et des commits d'index générés, ou, second critère, leurs changements propres sont-ils identiques (`git range-diff` entre l'arbre de chacun posé sur sa base de fusion avec la cible, et les objets de chaque binaire comparés) ? Le second critère garde le verdict d'une PR que son auteur a mise à jour autrement que par une fusion nue (un conflit résolu, un rebasage, des commits qui s'annulent), tant qu'elle fait le même changement ; un conflit résolu autrement, un test modifié, une ligne voisine changée par la cible relancent la relecture. `même`, `différent` ou `illisible`, par le code de sortie (0, 20, 21), dans un dépôt nu jetable qui emprunte les objets du dépôt réel : ni sa configuration, ni ses attributs, ni le dossier courant ne pèsent. Un seul calcul pour le capitaine et pour le Relecteur.
 
 ## `scripts/double-relecture.mjs`
 
