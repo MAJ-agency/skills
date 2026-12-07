@@ -26,8 +26,7 @@
 // Sorties : 0 conforme · 1 écart(s), chacun nommé · 2 base introuvable ou git en échec.
 // =============================================================================
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Scripts posés par le plugin maj-skills, copies verbatim : hors règle (S11, ADR de la langue des identifiants). */
@@ -145,6 +144,27 @@ export function ecartsGlossaire(glossaire, ajouts) {
   return ecarts;
 }
 
+/**
+ * Le contenu de chaque objet `<réf>:<chemin>` demandé, lu en un appel de `git cat-file --batch` (les chemins passent
+ * par l'entrée standard, jamais par un argument ni par le système de fichiers) : Map chemin → texte, sans les absents.
+ */
+function contenusGit(racine, ref, chemins) {
+  const sortie = execFileSync('git', ['cat-file', '--batch'], { cwd: racine, input: chemins.map((c) => `${ref}:${c}\n`).join(''), maxBuffer: 512 * 1024 * 1024 });
+  const textes = new Map();
+  let i = 0;
+  for (const c of chemins) {
+    const fin = sortie.indexOf(0x0a, i);
+    const entete = sortie.subarray(i, fin).toString('utf8');
+    i = fin + 1;
+    const m = / blob (\d+)$/.exec(entete);
+    if (!m) continue;
+    const taille = Number(m[1]);
+    textes.set(c, sortie.subarray(i, i + taille).toString('utf8'));
+    i += taille + 1;
+  }
+  return textes;
+}
+
 // ── Ligne de commande ─────────────────────────────────────────────────────────────────────────────────────────────
 const principal = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (principal) {
@@ -166,14 +186,10 @@ if (principal) {
     process.exit(2);
   }
   const ajouts = ajoutsDuDiff(diff);
-  // Un chemin du diff, lu sous la racine du dépôt et jamais au-dehors : git n'en écrit pas d'autre, la garde le prouve.
-  const racine = resolve(ROOT);
-  const lire = (c) => {
-    const p = resolve(racine, c);
-    if (!p.startsWith(racine + sep) || !existsSync(p)) return '';
-    return readFileSync(p, 'utf8');
-  };
-  const chemin = ['GLOSSARY.md', 'CONTEXT.md'].find((c) => existsSync(join(ROOT, c)));
+  // Le contenu au sommet, lu dans les objets de git : les fichiers de code du diff et le glossaire.
+  const textes = contenusGit(ROOT, 'HEAD', [...[...ajouts.keys()].filter((c) => CODE.test(c)), 'GLOSSARY.md', 'CONTEXT.md']);
+  const lire = (c) => textes.get(c) ?? '';
+  const chemin = ['GLOSSARY.md', 'CONTEXT.md'].find((c) => textes.has(c));
   const glossaire = chemin ? { chemin, texte: lire(chemin) } : null;
   const ecarts = [...ecartsS19(ajouts, lire), ...ecartsGlossaire(glossaire, ajouts)];
   if (ecarts.length > 0) {

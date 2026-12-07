@@ -67,7 +67,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve, sep } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 // La grammaire est posée par socle-monorepo, pas par ce skill : sans elle, un refus qui la nomme
 // plutôt qu'un module introuvable.
@@ -202,26 +202,42 @@ if (parCriticite) {
   };
 }
 
+/**
+ * Le contenu de chaque objet `<réf>:<chemin>` demandé, lu en un appel de `git cat-file --batch` (les chemins passent
+ * par l'entrée standard, jamais par un argument ni par le système de fichiers) : Map chemin → texte, sans les absents.
+ */
+function contenusGit(racine, ref, chemins) {
+  const sortie = execFileSync('git', ['cat-file', '--batch'], { cwd: racine, input: chemins.map((c) => `${ref}:${c}\n`).join(''), maxBuffer: 512 * 1024 * 1024 });
+  const textes = new Map();
+  let i = 0;
+  for (const c of chemins) {
+    const fin = sortie.indexOf(0x0a, i);
+    const entete = sortie.subarray(i, fin).toString('utf8');
+    i = fin + 1;
+    const m = / blob (\d+)$/.exec(entete);
+    if (!m) continue;
+    const taille = Number(m[1]);
+    textes.set(c, sortie.subarray(i, i + taille).toString('utf8'));
+    i += taille + 1;
+  }
+  return textes;
+}
+
 // Règle 18 (recommandation 7 de l'audit de la relecture) : en régime 8, un en-tête de règle que le calcul « double
 // relecture exigée » ne lit pas fait échouer la CI. Avant, il passait : le calcul en faisait seulement une cause de
 // double relecture (« en-tête illisible »), sur chaque PR qui touchait la règle, sans que personne ne le corrige.
 const entetesIllisibles = [];
-// Un chemin lu sous la racine du dépôt, jamais au-dehors (un chemin de `git ls-files` l'est toujours ; la garde le prouve).
-const sousLaRacine = (chemin) => {
-  const racine = resolve(ROOT);
-  const p = resolve(racine, chemin);
-  if (!p.startsWith(racine + sep)) throw new Error(`${chemin} : hors du dépôt`);
-  return p;
-};
 if (regime === 8) {
   const double = [join(ROOT, 'scripts/chaine/double-relecture.mjs'), new URL('../../../../fusionner/scripts/double-relecture.mjs', import.meta.url).pathname].find(existsSync);
   // Au réglage `criticite`, son absence est déjà une sortie 2 (règle 14) ; au défaut `sensibles`, le gate ne l'exige
   // pas (le Relecteur et le capitaine, eux, ne relisent ni ne fusionnent rien sans lui) : il le dit et ne juge pas.
   if (!double) console.log('tickets : scripts/chaine/double-relecture.mjs introuvable (skill fusionner) : les en-têtes des règles ne sont pas lus (règle 18) ; rejouer /maj-skills:fusionner poser');
   const { enTeteDeRegle } = double ? await import(pathToFileURL(double).href) : {};
+  // Les fichiers de règle tels que l'index de git les porte (ce que le commit et la CI jugent), lus en un appel.
+  const textesDesRegles = double ? contenusGit(ROOT, '', [...fichiersDesRegles.values()]) : new Map();
   if (double) for (const f of fichiersDesRegles.values())
     try {
-      enTeteDeRegle(readFileSync(sousLaRacine(f), 'utf8'));
+      enTeteDeRegle(textesDesRegles.get(f) ?? '');
     } catch (e) {
       entetesIllisibles.push(`${f} : en-tête de règle illisible (${e.message}) : le calcul de la double relecture ne le lit pas ; le réécrire dans les formes admises, dites en tête de scripts/chaine/double-relecture.mjs (« Le lecteur n'admet que les formes ci-dessous »)`);
     }
