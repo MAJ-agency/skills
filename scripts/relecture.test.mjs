@@ -1951,6 +1951,10 @@ test("C3 sur une PR qui cite plusieurs tickets : la ligne Sensibles: de chacun s
     `ticket lu sur origin/sujet/facture : ${TICKET_04} (SPEC_ALL_FAC-1.04)`,
     "Sensibles: apps/api/src/facture/ — accord de la MOA, 2026-11-19",
     "un chemin sensible est couvert si la ligne Sensibles: d'au moins un de ces tickets le couvre",
+    // L'accord se donne par ticket (défaut relevé en exploitation) : chaque chemin sensible nomme le ticket qui le couvre.
+    "accord par ticket :",
+    `${JETON} : couvert par SPEC_ALL_FAC-1.03`,
+    `${TOTAL} : couvert par SPEC_ALL_FAC-1.04`,
   ])
     assert.ok(deux.stdout.split("\n").includes(attendu), `« ${attendu} » : ${deux.sortie}`);
   const lu = readFileSync(join(p.brouillonsDe(m), "accord-ticket.txt"), "utf8");

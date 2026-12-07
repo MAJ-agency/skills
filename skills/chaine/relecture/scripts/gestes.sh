@@ -724,6 +724,8 @@ accord() {
   # Ticket par ticket : une PR qui en cite plusieurs a autant de lignes `Sensibles:`, chacune lue sur le sujet de son
   # ticket. Un chemin sensible est couvert si l'une d'elles le couvre ; un ticket absent est nommé, et ne couvre rien.
   : > "$B/accord-ticket.txt"
+  rm -rf -- "$B/accord-par-ticket"
+  mkdir -p "$B/accord-par-ticket"
   for i in "${!FICHIERS_TICKETS[@]}"; do
     id=${IDS_TICKETS[$i]}
     fichier=${FICHIERS_TICKETS[$i]}
@@ -760,12 +762,36 @@ accord() {
     lus=$((lus + 1))
     [ ! -s "$B/accord-ticket.txt" ] || printf '\n' >> "$B/accord-ticket.txt"
     cat "$B/accord-un.txt" >> "$B/accord-ticket.txt"
+    cp "$B/accord-un.txt" "$B/accord-par-ticket/$id.txt"
     dire "ticket lu sur $ref : $fichier ($id)"
     grep '^Sensibles:' "$B/accord-un.txt" || dire "aucune ligne Sensibles: sur $ref pour $id"
   done
   rm -f -- "$B/accord-un.txt"
   [ "$lus" -gt 0 ] || quitter 0 "aucun ticket de la PR n'existe sur sa branche : aucun chemin sensible n'est couvert"
   [ "${#FICHIERS_TICKETS[@]}" -lt 2 ] || dire "un chemin sensible est couvert si la ligne Sensibles: d'au moins un de ces tickets le couvre"
+  # L'accord se donne par ticket (défaut relevé en exploitation) : pour chaque chemin sensible, le ou les tickets dont la
+  # ligne Sensibles: le couvre, lus par le lecteur de la garde du capitaine (`chemins-sensibles.mjs` de la base).
+  local lecteur="$S/scripts/chaine/chemins-sensibles.mjs"
+  if [ ! -f "$lecteur" ]; then
+    dire "accord par ticket non calculé : scripts/chaine/chemins-sensibles.mjs absent de la base ; lire chaque ligne Sensibles: ci-dessus"
+    return 0
+  fi
+  dire "accord par ticket :"
+  # Les chemins passent par l'environnement : en argument, le lecteur importé se croirait lancé en ligne de commande.
+  cut -f1 "$B/sensibles.txt" | ACCORD_LECTEUR="$lecteur" ACCORD_DOSSIER="$B/accord-par-ticket" node --input-type=module -e '
+    import { readFileSync, readdirSync } from "node:fs";
+    import { join } from "node:path";
+    import { pathToFileURL } from "node:url";
+    const { ACCORD_LECTEUR: lecteur, ACCORD_DOSSIER: dossier } = process.env;
+    const { lireSensibles, couvert } = await import(pathToFileURL(lecteur).href);
+    const tickets = readdirSync(dossier).filter((f) => f.endsWith(".txt")).sort().map((f) => ({ id: f.slice(0, -4), lu: lireSensibles(readFileSync(join(dossier, f), "utf8")) }));
+    const comparable = (s) => s.normalize("NFC").toUpperCase().toLowerCase();
+    for (const chemin of readFileSync(0, "utf8").split(/\n/).filter(Boolean)) {
+      const par = tickets.filter((t) => t.lu.chemins && couvert(comparable(chemin), [t.lu.chemins])).map((t) => t.id);
+      console.log(`${chemin} : ${par.length ? `couvert par ${par.join(", ")}` : "couvert par aucun ticket"}`);
+    }
+    for (const t of tickets.filter((t) => t.lu.illisible)) console.log(`ligne Sensibles: de ${t.id} illisible : ${t.lu.illisible}`);
+  ' || dire "accord par ticket non calculé (lecteur en échec) : lire chaque ligne Sensibles: ci-dessus"
 }
 
 lus() {
