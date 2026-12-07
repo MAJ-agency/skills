@@ -577,6 +577,53 @@ export function ecartsSuffisance({ ids, surfaces, suffisance }) {
 }
 
 /**
+ * Chaque comportement attendu d'un ticket prêt dit le test qui le prouve. Les comportements sont les lignes du
+ * tableau de `## Surfaces` ; la colonne « Preuve » de chacune nomme un fichier de test entre accents graves
+ * (`apps/api/src/licence.spec.ts`), ou le titre exact d'un test entre « » ou "" ; le test peut ne pas exister encore,
+ * il s'écrit avec le code. Seule exception, écrite dans le ticket et jamais par défaut : une cellule qui commence par
+ * `sans test :` suivie de sa raison (un comportement vérifié à la main, ou prouvé par un autre ticket, nommé).
+ * Rend `[{ ligne, message }]`, `ligne` comptée depuis 1 dans le ticket ; vide si chaque comportement a sa preuve.
+ */
+export const SANS_TEST = /^sans test\s*:\s*(.*)$/i;
+
+export function ecartsPreuvesDesSurfaces(lignes) {
+  const debut = lignes.findIndex((l) => /^## Surfaces\s*$/.test(l));
+  if (debut === -1) return [];
+  const ecarts = [];
+  let colonne = null;
+  let comportements = 0;
+  for (let i = debut + 1; i < lignes.length && !/^## /.test(lignes[i]); i++) {
+    if (!lignes[i].trim().startsWith('|')) continue;
+    const cases = cellules(lignes[i]);
+    if (colonne === null) {
+      colonne = cases.findIndex((c) => /^preuves?$/i.test(c));
+      if (colonne === -1) break;
+      continue;
+    }
+    if (cases.every((c) => /^:?-*:?$/.test(c))) continue;
+    comportements++;
+    const comportement = cases.find((c, k) => k !== colonne && c !== '') ?? `ligne ${i + 1}`;
+    const preuve = cases[colonne] ?? '';
+    const exception = SANS_TEST.exec(preuve);
+    if (exception) {
+      if (exception[1].replace(/[\s.…—-]/g, '') === '')
+        ecarts.push({ ligne: i + 1, message: `le comportement « ${comportement} » porte \`sans test :\` sans raison : écrire pourquoi aucun test automatique ne le prouve (vérifié à la main, par qui ; ou le ticket qui porte son test)` });
+      continue;
+    }
+    const cites = elementsCites(preuve);
+    if (cites.some((e) => (e.fichier ? FICHIER_DE_TEST.test(e.texte) : e.texte !== ''))) continue;
+    ecarts.push({
+      ligne: i + 1,
+      message: `le comportement « ${comportement} » n'indique pas le test qui le prouve : nommer dans la colonne « Preuve » de \`## Surfaces\` son fichier de test (\`chemin/du/fichier.test.ts\`) ou son titre exact (« titre du test »), ou, si aucun test automatique ne peut le prouver, \`sans test : <raison>\``,
+    });
+  }
+  if (colonne === null || colonne === -1)
+    ecarts.push({ ligne: debut + 1, message: '`## Surfaces` sans tableau à colonne « Preuve » : une ligne par comportement attendu, avec le test qui le prouve' });
+  else if (comportements === 0) ecarts.push({ ligne: debut + 1, message: '`## Surfaces` ne liste aucun comportement : une ligne par comportement attendu, avec le test qui le prouve' });
+  return ecarts;
+}
+
+/**
  * Écarts d'un défaut `Fait` : chaque test nommé par la colonne « Preuve » de `## Surfaces` existe et
  * est actif (`testExiste(fichier, titre) → 'actif' | 'désactivé' | 'absent'`). La promesse du standard, pour un défaut :
  * un défaut est résolu par des tests nommés, un test désactivé ne prouve rien (refus, pas alerte).
@@ -700,6 +747,7 @@ export function controlerTicket({
       const message = `ready-for-agent : preuve suffisante (${suffisance.mode}) : ${e}`;
       (suffisance.mode === 'enforce' ? erreurs : avertissements).push({ ligne: status.ligne, message });
     }
+    for (const e of ecartsPreuvesDesSurfaces(lignes)) erreurs.push({ ligne: e.ligne, message: `ready-for-agent : ${e.message}` });
   }
   return { status: status?.valeur ?? null, type: type?.valeur ?? null, pret, erreurs, avertissements };
 }
