@@ -12,6 +12,9 @@
  *      celles dont la seule PR est fermée : abandonner un ticket ferme la PR, mais une session
  *      cloud ne peut pas supprimer la branche. Une branche sans PR compte (réservation avant la
  *      PR brouillon) ;
+ *   1 bis. les commits d'une branche `sujet/*` absents d'origin/develop dont le sujet cite l'identifiant : une sous-PR
+ *      fusionnée dans le sujet (son squash porte le titre de la PR) prend le ticket, même si sa ligne `Status:` n'a
+ *      pas changé (cas vécu : un numéro repris alors que son travail était déjà dans une branche de sujet) ;
  *   3. les PR ouvertes dont le titre porte l'identifiant, dont la branche le porte, ou dont les
  *      fichiers ajoutent ou modifient celui du ticket (`pr-ouvertes.mjs`, `gh api` en REST :
  *      `SPEC_ALL_XYZ-1.45` a été pris deux fois, sa PR ne le citait ni dans le titre ni dans la
@@ -81,6 +84,18 @@ const statuts = trouves.map(({ ref, f }) => {
     pris.push(`Status sur ${ref.replace(/^origin\//, '')} : ${status}`);
   return { nom: ref.replace(/^origin\//, ''), status };
 });
+
+// 1 bis. Les commits des sujets, hors develop, dont le sujet cite l'identifiant entier.
+for (const ref of refs.filter((r) => r.startsWith('origin/sujet/'))) {
+  let sujets = [];
+  try {
+    sujets = git('log', '--format=%h %s', `origin/develop..${ref}`).split('\n').filter(Boolean);
+  } catch {
+    console.warn(`! commits de ${ref} illisibles : non vérifiés`);
+  }
+  for (const l of sujets.filter((l) => texteCite(l.slice(l.indexOf(' ') + 1), id)))
+    pris.push(`commit sur ${ref.replace(/^origin\//, '')} : ${l}`);
+}
 
 // 2. et 3. Les PR ouvertes d'abord : une branche qui est la tête d'une PR ouverte compte par elle.
 const ouvertes = lirePrOuvertes();

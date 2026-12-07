@@ -152,3 +152,22 @@ test('un ticket qui n\'existe que dans une PR ouverte sort en 2 : sa spec n\'est
   assert.equal(r.status, 2, r.stdout);
   assert.match(r.stderr, /introuvable/);
 });
+
+// Défaut relevé en exploitation : un numéro déjà pris dans une branche de sujet (sa sous-PR fusionnée, la ligne
+// Status: inchangée) était dit libre.
+test("pris : un commit d'une branche de sujet, absent de develop, cite le ticket dans son sujet ; un autre ticket ou un commit de develop, non", () => {
+  const d = depotJouet({ fichiers: { [TICKET]: '# x\n\nStatus: ready-for-agent\n' } });
+  d.git('commit', '-q', '--allow-empty', '-m', 'feat(socle): SPEC_ALL_SOC-1.03 déjà sur develop');
+  d.git('push', '-q', 'origin', 'HEAD:refs/heads/develop');
+  d.git('checkout', '-q', '-b', 'sujet/socle');
+  d.git('commit', '-q', '--allow-empty', '-m', 'feat(socle): SPEC_ALL_SOC-1.04 un autre ticket (#7)');
+  d.git('push', '-q', 'origin', 'HEAD:refs/heads/sujet/socle');
+  const libre = lancer(d);
+  assert.equal(libre.status, 3, libre.stdout + libre.stderr);
+  d.git('commit', '-q', '--allow-empty', '-m', 'feat(socle): SPEC_ALL_SOC-1.03 la couche (#8)');
+  d.git('push', '-q', 'origin', 'HEAD:refs/heads/sujet/socle');
+  const r = lancer(d);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /commit sur sujet\/socle : [0-9a-f]+ feat\(socle\): SPEC_ALL_SOC-1\.03 la couche \(#8\)/);
+  assert.doesNotMatch(r.stdout, /déjà sur develop|SPEC_ALL_SOC-1\.04/);
+});
