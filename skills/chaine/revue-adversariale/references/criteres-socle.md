@@ -84,7 +84,7 @@ S19 Expressions régulières sur un fichier — cas vécu : anchorpost, livraiso
     .27). Toute expression régulière ajoutée ou modifiée qui lit le contenu d'un fichier a dans le
     diff un test sur une entrée piégée : fin de ligne CRLF, dernière ligne sans fin de ligne, et la
     variante la plus proche qui ne doit pas correspondre. La CI refuse déjà l'absence du test CRLF
-    (scripts/verify/criteres-diff.mjs) ; le relecteur juge le reste, et la raison d'une dispense
+    (scripts/verify/criteres-diff.mjs) ; la relecture juge le reste, et la raison d'une dispense
     « S19 : sans objet ».
 S20 Réécriture du dépôt et chemins sensibles — cas vécu : anchorpost PR 85. Une commande ou un
     script qui réécrit des fichiers du dépôt (codemod, renommage, régénération, migration de

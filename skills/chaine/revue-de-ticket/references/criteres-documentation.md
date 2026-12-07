@@ -6,8 +6,8 @@ Le relecteur reçoit le **diff**, et la section `## Criticité` du corps de la P
 D1  Glossaire — ADR_ALL_ARC-4 / langue des identifiants. Un terme du domaine nouveau dans le code (entité,
     value object, table, champ de contrat) a son entrée au glossaire avec son nom en code ; un
     identifiant qui ne correspond à aucune entrée est un écart. La CI refuse déjà un type exporté ajouté
-    au domaine sans entrée, et un nom en code en double (scripts/verify/criteres-diff.mjs) ; le
-    relecteur juge le reste, et la raison d'une dispense « hors glossaire ».
+    au domaine sans entrée, et un nom en code en double (scripts/verify/criteres-diff.mjs) ; la
+    relecture juge le reste, et la raison d'une dispense « hors glossaire ».
 D2  Registre de règles — docs/methode/decisions.md. Une règle métier nouvelle ou précisée par le
     code est au registre, avec sa source et son statut ; une règle écrite seulement dans un
     commentaire ou un test est un écart.
