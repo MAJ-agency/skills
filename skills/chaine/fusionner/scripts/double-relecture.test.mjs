@@ -563,7 +563,7 @@ test('le défaut, `sensibles` : un chemin sensible du contrat ou une migration e
   assert.equal(calculer({ fichiers: ['apps/api/src/auth/session.ts'], develop: {}, contrat, documentationSimple: true }).reponse, NON_EXIGEE);
 });
 
-test('le contrat se lit sur la base et sur origin/develop : union des chemins sensibles, `criticite` dès que l\'un le dit ; un contrat mal formé : « illisible »', () => {
+test('le contrat se lit sur la base et sur origin/develop : union des chemins sensibles, `criticite` dès que l\'un le dit ; un contrat qui ne se lit pas, ou `cheminsSensibles` mal formé, rend tout chemin sensible, comme `revue-exigee.mjs` ; un réglage mal formé : « illisible »', () => {
   const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] })]) };
   // Un sujet en retard ne perd pas un chemin déclaré depuis dans develop.
   const r = calculer({ fichiers: ['apps/api/src/auth/session.ts'], develop: { [CONTRAT]: contratSensibles() }, sujet: { [CONTRAT]: contratDe({ depuis: '2026-01-01T00:00:00Z' }) }, contrat: null });
@@ -573,11 +573,8 @@ test('le contrat se lit sur la base et sur origin/develop : union des chemins se
   const parSujet = calculer({ fichiers: [CODE], develop: { ...haute, [CONTRAT]: contratDe({ depuis: '2026-01-01T00:00:00Z' }) }, sujet: { ...haute, [CONTRAT]: contratDe({ depuis: '2026-01-01T00:00:00Z', double: CRITICITE }) }, contrat: null });
   assert.deepEqual([parSujet.reponse, parSujet.double], [EXIGEE, CRITICITE]);
   for (const [texte, motif] of [
-    ['{', /\.claude\/chaine\.json ne se lit pas en JSON/],
-    ['[]', /n'est pas un objet/],
     [contratDe({ depuis: '2026-01-01T00:00:00Z', double: 'toujours' }), /`relecture\.double` vaut « toujours », attendu sensibles ou criticite/],
     [contratDe({ depuis: '2026-01-01T00:00:00Z', double: true }), /`relecture\.double` vaut « true »/],
-    [contratDe(undefined, { cheminsSensibles: 'scripts/' }), /`cheminsSensibles` doit être une liste de motifs/],
     [contratDe(undefined, { migrations: ['db/'] }), /`migrations` doit être un dossier/],
     [contratDe(undefined, { migrations: '' }), /`migrations` doit être un dossier/],
     [contratDe(undefined, { migrations: '..' }), /`migrations` nomme la racine du dépôt ou en sort/],
@@ -587,9 +584,15 @@ test('le contrat se lit sur la base et sur origin/develop : union des chemins se
     assert.match(lu.illisibles.join('\n'), motif, texte);
     assert.match(lu.illisibles.join('\n'), /^origin\/develop:/m, 'la réf est dite');
   }
+  // Un contrat qui ne se lit pas : tout chemin est sensible, deux verdicts exigés (jamais une garde ouverte).
+  for (const [texte, cause] of [['{', 'ne se lit pas en JSON'], ['[]', "n'est pas un objet"], [contratDe(undefined, { cheminsSensibles: 'scripts/' }), 'porte un `cheminsSensibles` mal formé']]) {
+    const lu = calculer({ fichiers: ['README.md'], develop: {}, contrat: texte });
+    assert.equal(lu.reponse, EXIGEE, texte);
+    assert.deepEqual(causes(lu), [`${CONTRAT} ${cause} : tout chemin est sensible · chemin sensible · README.md · origin/develop`], texte);
+  }
   // Une cause établie suffit : un contrat illisible n'efface pas un ticket double.
-  assert.equal(calculer({ fichiers: ['README.md'], develop: { [TICKET]: ticket('Relecture: double\n') }, tickets: ['SPEC_ALL_FAC-1.03'], contrat: '{' }).reponse, EXIGEE);
-  assert.deepEqual(lireContrat(null), { double: SENSIBLES, sensibles: [], migrations: ['apps/api/src/db/migrations/'] });
+  assert.equal(calculer({ fichiers: ['README.md'], develop: { [TICKET]: ticket('Relecture: double\n') }, tickets: ['SPEC_ALL_FAC-1.03'], contrat: contratDe({ depuis: '2026-01-01T00:00:00Z', double: 'toujours' }) }).reponse, EXIGEE);
+  assert.deepEqual(lireContrat(null), { double: SENSIBLES, sensibles: [], migrations: ['apps/api/src/db/migrations/'], toutSensible: null });
   assert.deepEqual(lireContrat('{"relecture": {"depuis": "x"}}').double, SENSIBLES, 'sans la sous-clé : le défaut');
 });
 

@@ -25,6 +25,13 @@ const D = (tour, sommet, sessions) => ecrireDistribution({ tour, sommet, session
 const V = (sommet, tour, session, verdict, securite = null) =>
   `${ecrireVerdict({ sommet, tour, verdict, bloquants: verdict === "refusé" ? 1 : 0, session, securite })}\n\n- constats`;
 const valide = (sha, securite = null) => [D(1, sha, ["session_rel1"]), V(sha, 1, "session_rel1", "validé", securite)];
+// Un chemin sensible exige deux relectures (décision du produit du 2026-12-07) : deux avis doubles validés.
+const valideDouble = (sha, securite = null) => [
+  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], double: true }),
+  V(sha, 1, "session_rel1", "validé", securite),
+  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1", "session_rel2"], mention: "complète", double: true }),
+  V(sha, 1, "session_rel2", "validé", securite),
+];
 const dernier = (r) => r.stdout.trim().split("\n").at(-1);
 const fusions = (d) => d.journal().filter((e) => e.methode === "PUT" && /\/merge$/.test(e.route));
 
@@ -171,19 +178,19 @@ const avecTicket = (d) => {
 };
 const SENSIBLE = { fichiers: { "scripts/agent/x.mjs": "export {};\n" }, titre: "feat(agent): x", tete: "feat/spec-all-demo-1-01-x" };
 
-test("régime 8, passer.sh : sur un chemin sensible, un `validé` sans `/security-review: lancée` ne suffit pas ; avec elle, la PR entre", () => {
+test("régime 8, passer.sh, décision du 2026-12-07 (un chemin sensible exige deux avis validés) : sur un chemin sensible, un `validé` sans `/security-review: lancée` ne suffit pas ; avec elle, la PR entre", () => {
   const d = avecTicket(monter());
   versDevelop(d, SENSIBLE);
   const r = passer(d);
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(dernier(r), /chemin sensible : `\/security-review: lancée` exigée dans le verdict/);
   const ok = avecTicket(monter());
-  versDevelop(ok, { ...SENSIBLE, fil: (sha) => valide(sha, "lancée") });
+  versDevelop(ok, { ...SENSIBLE, fil: (sha) => valideDouble(sha, "lancée") });
   const r2 = passer(ok);
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
 });
 
-test("régime 8 : `relecture.securityReview` à `livraison` : une sous-PR de sujet sensible entre sans `/security-review: lancée` ; une PR vers develop la garde exigée", () => {
+test("régime 8 : `relecture.securityReview` à `livraison`, décision du 2026-12-07 (deux avis validés) : une sous-PR de sujet sensible entre sans `/security-review: lancée` ; une PR vers develop la garde exigée", () => {
   const LIVRAISON = { ...CONTRAT, relecture: { ...CONTRAT.relecture, securityReview: "livraison" } };
   const d = avecTicket(monter(LIVRAISON));
   versDevelop(d, SENSIBLE);
@@ -197,7 +204,7 @@ test("régime 8 : `relecture.securityReview` à `livraison` : une sous-PR de suj
   s.github({
     exiges: ["qualite"],
     checks: { "*": { qualite: "SUCCESS" } },
-    pulls: [{ number: 80, title: SENSIBLE.titre, head: SENSIBLE.tete, base: "sujet/lot", labels: ["à-fusionner"], commentaires: valide(sha, "non requise") }],
+    pulls: [{ number: 80, title: SENSIBLE.titre, head: SENSIBLE.tete, base: "sujet/lot", labels: ["à-fusionner"], commentaires: valideDouble(sha, "non requise") }],
   });
   const r2 = fusionner(s);
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);

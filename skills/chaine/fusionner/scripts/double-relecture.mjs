@@ -761,25 +761,28 @@ function regexDuMotif(motif) {
  * Ce que le calcul lit du contrat `.claude/chaine.json`, son texte (`null` : pas de fichier) :
  * `{ double, sensibles, migrations }`. `double` : `relecture.double`, `sensibles` sans la sous-clé ; `sensibles` :
  * `cheminsSensibles`, `[]` sans la clé ; `migrations` : le dossier `migrations`, `MIGRATIONS_PAR_DEFAUT` sans la clé.
- * Lève `Illisible` sur un JSON qui ne se lit pas ou une de ces clés mal formée : on ne prouve pas ce qu'on ne lit pas.
+ * Un JSON qui ne se lit pas, ou `cheminsSensibles` mal formé, rend tout chemin sensible (`toutSensible`, sa cause),
+ * comme `revue-exigee.mjs` (`lireBase`) chez le capitaine et chez le Relecteur : jamais une garde ouverte, et la PR est
+ * renvoyée faute de deux verdicts plutôt que sautée. Lève `Illisible` sur `migrations` ou `relecture.double` mal formés.
  */
 export function lireContrat(texte) {
-  if (texte === null || texte === undefined) return { double: SENSIBLES, sensibles: [], migrations: [MIGRATIONS_PAR_DEFAUT] };
+  if (texte === null || texte === undefined) return { double: SENSIBLES, sensibles: [], migrations: [MIGRATIONS_PAR_DEFAUT], toutSensible: null };
+  const tout = (cause) => ({ double: SENSIBLES, sensibles: [], migrations: [MIGRATIONS_PAR_DEFAUT], toutSensible: `${CONTRAT} ${cause} : tout chemin est sensible` });
   let c;
   try {
     c = JSON.parse(texte);
-  } catch (e) {
-    illisible(`${CONTRAT} ne se lit pas en JSON (${e.message})`);
+  } catch {
+    return tout('ne se lit pas en JSON');
   }
-  if (c === null || typeof c !== 'object' || Array.isArray(c)) illisible(`${CONTRAT} n'est pas un objet`);
+  if (c === null || typeof c !== 'object' || Array.isArray(c)) return tout("n'est pas un objet");
   const s = c.cheminsSensibles ?? [];
-  if (!Array.isArray(s) || s.some((m) => typeof m !== 'string')) illisible(`${CONTRAT} : \`cheminsSensibles\` doit être une liste de motifs`);
+  if (!Array.isArray(s) || s.some((m) => typeof m !== 'string')) return tout('porte un `cheminsSensibles` mal formé');
   const m = c.migrations ?? MIGRATIONS_PAR_DEFAUT;
   if (typeof m !== 'string' || m.trim() === '' || m.includes('*')) illisible(`${CONTRAT} : \`migrations\` doit être un dossier`);
   const r = c.relecture;
   const double = r !== null && typeof r === 'object' && !Array.isArray(r) && r.double !== undefined ? r.double : SENSIBLES;
   if (!MODES_DOUBLE.includes(double)) illisible(`${CONTRAT} : \`relecture.double\` vaut « ${String(double).slice(0, 40)} », attendu ${MODES_DOUBLE.join(' ou ')}`);
-  return { double, sensibles: s, migrations: [m] };
+  return { double, sensibles: s, migrations: [m], toutSensible: null };
 }
 
 /** Un dossier de migrations, comparable, finissant par `/` ; `null` s'il nomme la racine ou en sort. */
@@ -989,7 +992,8 @@ function calculer({ fichiers, base: cible, tete: sha, tickets: lesTickets = [], 
       }
     }
     if (lus.some((c) => c.double === CRITICITE)) mode = CRITICITE;
-    for (const { sensibles, migrations, nom } of lus) {
+    for (const { sensibles, migrations, nom, toutSensible } of lus) {
+      if (toutSensible) for (const c of chemins) causes.push({ sujet: toutSensible, motif: CHEMIN_SENSIBLE, chemin: c.ecrit, ref: nom });
       const motifs = sensibles.map((m) => ({ motif: m, re: regexDuMotif(comparable(m)) }));
       const dossiers = migrations.map((d) => ({ dossier: d, lu: dossierDeMigrations(d) ?? illisible(`${nom}:${CONTRAT} : \`migrations\` nomme la racine du dépôt ou en sort`) }));
       for (const c of chemins) {

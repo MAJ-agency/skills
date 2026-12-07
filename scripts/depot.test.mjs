@@ -1856,12 +1856,12 @@ test("le bilan de fin de chantier est supprimé : plus aucune rétro dans les te
 });
 
 const GABARIT_TICKET = "skills/chaine/tickets/references/gabarits/ticket.issue.md";
-test("le gabarit de ticket montre `Sensibles:` et `Relecture: double` dans son en-tête, après `Label:`, chacune à retirer quand elle ne sert pas, et `Règles: —` pour un ticket sans règle", () => {
+test("le gabarit de ticket montre `Sensibles:` et `Relecture: double` dans son en-tête, après `Label:`, chacune à retirer quand elle ne sert pas, et `Règles: —` pour un ticket sans règle ; décision du 2026-12-07 : le gate n'exige `Relecture: double` qu'au réglage `criticite`", () => {
   const enTete = lignes(readFileSync(join(RACINE, GABARIT_TICKET), "utf8").split(/^## /m)[0]);
   const rang = (debut) => enTete.findIndex((l) => l.startsWith(debut));
   const [label, sensibles, relecture, dependances] = ["Label: contre-revue", "Sensibles: ", "Relecture: double # ", "Dépendances: "].map(rang);
   assert.ok(label >= 0 && sensibles === label + 1 && relecture === label + 2 && dependances === label + 3, `${GABARIT_TICKET} : Label, Sensibles, Relecture, Dépendances, dans cet ordre`);
   assert.match(enTete[sensibles], /^Sensibles: `\{\{chemin ou motif\}\}`, `\{\{chemin ou motif\}\}` — accord de \{\{la personne qui a accordé\}\}, \{\{AAAA-MM-JJ\}\} # .*ou `—` s'il n'en modifie aucun.*sans exiger la ligne.*ou retirer la ligne$/);
-  assert.match(enTete[relecture], /^Relecture: double # .*seule valeur acceptée par le gate `tickets`, qui n'exige pas la ligne.*sinon retirer la ligne$/);
+  assert.match(enTete[relecture], /^Relecture: double # .*seule valeur acceptée par le gate `tickets`, qui ne l'exige qu'au réglage `relecture\.double: criticite`.*sinon retirer la ligne$/);
   assert.match(enTete[rang("Règles: ")], /; `—` seul s'il n'en réalise aucune ; ou retirer la ligne\}\}$/, `${GABARIT_TICKET} : Règles: — pour un ticket sans règle`);
 });
