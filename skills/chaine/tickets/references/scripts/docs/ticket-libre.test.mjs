@@ -153,21 +153,26 @@ test('un ticket qui n\'existe que dans une PR ouverte sort en 2 : sa spec n\'est
   assert.match(r.stderr, /introuvable/);
 });
 
-// Défaut relevé en exploitation : un numéro déjà pris dans une branche de sujet (sa sous-PR fusionnée, la ligne
-// Status: inchangée) était dit libre.
-test("pris : un commit d'une branche de sujet, absent de develop, cite le ticket dans son sujet ; un autre ticket ou un commit de develop, non", () => {
+// Défaut relevé en exploitation : un ticket numéroté depuis develop sur un numéro qu'un autre ticket, créé sur une
+// branche de sujet et pas encore livré, portait déjà. La réservation le voit : deux fichiers, un même numéro.
+test("pris : un autre ticket du même numéro vit sur une branche de sujet ; le même fichier sur develop et sur le sujet ne prend rien", async () => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
   const d = depotJouet({ fichiers: { [TICKET]: '# x\n\nStatus: ready-for-agent\n' } });
-  d.git('commit', '-q', '--allow-empty', '-m', 'feat(socle): SPEC_ALL_SOC-1.03 déjà sur develop');
-  d.git('push', '-q', 'origin', 'HEAD:refs/heads/develop');
   d.git('checkout', '-q', '-b', 'sujet/socle');
-  d.git('commit', '-q', '--allow-empty', '-m', 'feat(socle): SPEC_ALL_SOC-1.04 un autre ticket (#7)');
+  d.git('commit', '-q', '--allow-empty', '-m', 'chore: le sujet');
   d.git('push', '-q', 'origin', 'HEAD:refs/heads/sujet/socle');
-  const libre = lancer(d);
-  assert.equal(libre.status, 3, libre.stdout + libre.stderr);
-  d.git('commit', '-q', '--allow-empty', '-m', 'feat(socle): SPEC_ALL_SOC-1.03 la couche (#8)');
+  const meme = lancer(d);
+  assert.equal(meme.status, 3, meme.stdout + meme.stderr);
+  const autre = 'docs/features/socle/all/issues/SPEC_ALL_SOC-1-autre.03.issue.md';
+  mkdirSync(`${d.travail}/docs/features/socle/all/issues`, { recursive: true });
+  writeFileSync(`${d.travail}/${autre}`, '# autre\n\nStatus: ready-for-agent\n');
+  d.git('add', '-A');
+  d.git('commit', '-q', '-m', 'docs: un autre ticket .03 sur le sujet');
   d.git('push', '-q', 'origin', 'HEAD:refs/heads/sujet/socle');
+  d.git('checkout', '-q', 'develop');
   const r = lancer(d);
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /commit sur sujet\/socle : [0-9a-f]+ feat\(socle\): SPEC_ALL_SOC-1\.03 la couche \(#8\)/);
-  assert.doesNotMatch(r.stdout, /déjà sur develop|SPEC_ALL_SOC-1\.04/);
+  assert.match(r.stdout, /numéro porté par plusieurs tickets : docs\/features\/socle\/all\/issues\/SPEC_ALL_SOC-1-autre\.03\.issue\.md \(sujet\/socle\)/);
+  assert.match(r.stdout, /numéro porté par plusieurs tickets : docs\/features\/socle\/all\/issues\/SPEC_ALL_SOC-1-socle\.03\.issue\.md \(develop, sujet\/socle, arbre de travail\)/);
+  assert.match(r.stdout, /node scripts\/docs\/next-id\.mjs SPEC_ALL_SOC-1/);
 });
