@@ -58,6 +58,9 @@
  *      de `## Surfaces` nomme dans sa colonne « Preuve » un fichier de test entre accents graves ou le titre exact d'un test
  *      entre « » ou "", ou porte `sans test : <raison>`, l'exception écrite (vérifié à la main, ou prouvé par un autre
  *      ticket) ; le refus nomme le ticket, la ligne et le comportement. `needs-triage` et `needs-info` ne sont pas jugés.
+ *  18. en régime 8, l'en-tête de chaque fichier de règle du registre se lit par `enTeteDeRegle` du calcul « double
+ *      relecture exigée » ; un en-tête illisible est une erreur qui nomme le fichier et la ligne (au lieu d'une simple
+ *      cause de double relecture). Sans `scripts/chaine/double-relecture.mjs`, le gate le dit et ne juge pas les en-têtes.
  *
  * Usage : node scripts/verify/tickets.mjs [--elaguer | --geler-types | --geler-fiches]   (pnpm check:tickets — CI)
  * Sortie 2 : `scripts/docs/identifiants.mjs` absent (posé par `socle-monorepo`).
@@ -199,6 +202,47 @@ if (parCriticite) {
   };
 }
 
+/**
+ * Le contenu de chaque objet `<réf>:<chemin>` demandé, lu en un appel de `git cat-file --batch` (les chemins passent
+ * par l'entrée standard, jamais par un argument ni par le système de fichiers) : Map chemin → texte, sans les absents.
+ */
+function contenusGit(racine, ref, chemins) {
+  const sortie = execFileSync('git', ['cat-file', '--batch'], { cwd: racine, input: chemins.map((c) => `${ref}:${c}\n`).join(''), maxBuffer: 512 * 1024 * 1024 });
+  const textes = new Map();
+  let i = 0;
+  for (const c of chemins) {
+    const fin = sortie.indexOf(0x0a, i);
+    const entete = sortie.subarray(i, fin).toString('utf8');
+    i = fin + 1;
+    const m = / blob (\d+)$/.exec(entete);
+    if (!m) continue;
+    const taille = Number(m[1]);
+    textes.set(c, sortie.subarray(i, i + taille).toString('utf8'));
+    i += taille + 1;
+  }
+  return textes;
+}
+
+// Règle 18 (recommandation 7 de l'audit de la relecture) : en régime 8, un en-tête de règle que le calcul « double
+// relecture exigée » ne lit pas fait échouer la CI. Avant, il passait : le calcul en faisait seulement une cause de
+// double relecture (« en-tête illisible »), sur chaque PR qui touchait la règle, sans que personne ne le corrige.
+const entetesIllisibles = [];
+if (regime === 8) {
+  const double = [join(ROOT, 'scripts/chaine/double-relecture.mjs'), new URL('../../../../fusionner/scripts/double-relecture.mjs', import.meta.url).pathname].find(existsSync);
+  // Au réglage `criticite`, son absence est déjà une sortie 2 (règle 14) ; au défaut `sensibles`, le gate ne l'exige
+  // pas (le Relecteur et le capitaine, eux, ne relisent ni ne fusionnent rien sans lui) : il le dit et ne juge pas.
+  if (!double) console.log('tickets : scripts/chaine/double-relecture.mjs introuvable (skill fusionner) : les en-têtes des règles ne sont pas lus (règle 18) ; rejouer /maj-skills:fusionner poser');
+  const { enTeteDeRegle } = double ? await import(pathToFileURL(double).href) : {};
+  // Les fichiers de règle tels que l'index de git les porte (ce que le commit et la CI jugent), lus en un appel.
+  const textesDesRegles = double ? contenusGit(ROOT, '', [...fichiersDesRegles.values()]) : new Map();
+  if (double) for (const f of fichiersDesRegles.values())
+    try {
+      enTeteDeRegle(textesDesRegles.get(f) ?? '');
+    } catch (e) {
+      entetesIllisibles.push(`${f} : en-tête de règle illisible (${e.message}) : le calcul de la double relecture ne le lit pas ; le réécrire dans les formes admises, dites en tête de scripts/chaine/double-relecture.mjs (« Le lecteur n'admet que les formes ci-dessous »)`);
+    }
+}
+
 // Preuve suffisante (règle 16) : l'index commis, lu dans l'arbre de travail ; seul son `schema` décide si elle se juge.
 let suffisance = null;
 const INDEX_ANCHORPOST = join(ROOT, 'anchorpost/anchorpost.json');
@@ -227,7 +271,7 @@ if (existsSync(INDEX_ANCHORPOST)) {
   }
 }
 
-const erreurs = [];
+const erreurs = [...entetesIllisibles];
 const avertissements = [];
 // Les fiches que les skills lisent : celles du skill `tickets`, pas celles d'origine de Matt Pocock.
 const fiche = (nom) => (existsSync(join(ROOT, 'docs/agents', nom)) ? readFileSync(join(ROOT, 'docs/agents', nom), 'utf8') : null);

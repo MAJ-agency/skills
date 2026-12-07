@@ -154,7 +154,7 @@ jobs:
             - ci
 
   # Les messages de commit, puis le miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes
-  # qui lisent la documentation (CHECK_DOC_SEULE=1). Puis, sur une PR vers develop, l'ordre des migrations.
+  # qui lisent la documentation (CHECK_DOC_SEULE=1). Puis, sur une PR, les critères vérifiés par la machine ; vers develop, l'ordre des migrations.
   qualite:
     executor:
       name: node
@@ -192,6 +192,14 @@ jobs:
             CHECK_DOC_SEULE=$([ "$(jq -r .doc /tmp/espace/ci/perimetre.json)" = true ] && echo 1 || echo 0)
             export CHECK_DOC_SEULE
             pnpm check
+      # Ce qu'une machine vérifie des critères S19 et du glossaire (scripts/verify/criteres-diff.mjs), sur une PR seule,
+      # contre sa base lue dans le périmètre (récupérée par `branches-de-base`). Même règle que GitHub Actions.
+      - run:
+          name: Critères vérifiés par la machine (PR)
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
+            node scripts/verify/criteres-diff.mjs --base "origin/$(jq -r .base "$f")"
       # socle-tests:qualite-apres
       # Même calcul que le capitaine (scripts/chaine/passer.sh) : l'auteur voit le refus avant lui.
       - run:
