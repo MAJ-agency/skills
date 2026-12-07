@@ -95,6 +95,7 @@ test("--check : une ligne par index à commande, ni manquante, ni en trop, ni en
   const r = j.lancer('--check');
   assert.equal(r.status, 1);
   assert.match(r.stderr, /manque.*\n.*Corriger : node scripts\/docs\/index-fusion\.mjs ecrire/s);
+  assert.match(r.stderr, /puis committer \.gitattributes dans la même PR : une PR qui ajoute, renomme ou retire un index à commande de scripts\/docs\/index-generes\.json change sa ligne `merge=index-genere` avec lui/);
 });
 
 test("installer déclare le pilote dans la configuration du dépôt ; hors d'un dépôt git, rien et sortie 0", () => {
