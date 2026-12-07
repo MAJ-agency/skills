@@ -461,8 +461,8 @@ test('Surfaces : un test `*.e2e.ts` est un fichier de test, comme `*.e2e-spec.ts
     { fichier: 'e2e/licence.e2e.ts', titre: 'parcours complet' },
     { fichier: 'web/x.e2e.tsx', titre: 'y' },
   ]);
-  assert.ok(FICHIER_DE_TEST.test('apps/web/e2e/connexion.e2e.ts'));
-  assert.ok(!FICHIER_DE_TEST.test('docs/recette/connexion.e2e.md'));
+  assert.notEqual('apps/web/e2e/connexion.e2e.ts'.match(FICHIER_DE_TEST), null);
+  assert.equal('docs/recette/connexion.e2e.md'.match(FICHIER_DE_TEST), null);
 });
 
 test('défaut Fait : test actif passe ; test it.skip, introuvable ou non nommé est refusé ; avant Fait, rien n’est exigé', () => {
