@@ -73,7 +73,7 @@ test("regime-7.md garde ce qui ne vaut qu'en régime 7, et les skills ne le dise
   interdire(lire(`${C}/sujet/SKILL.md`), ["étiquetée `à-fusionner`", "Label `à-fusionner` et PR jamais empilée", "le poser après la relecture qu'elle demande (contre-revue"], "sujet/SKILL.md");
 });
 
-test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les plafonds, et nomme à l'architecte ce qu'il ne peut pas archiver (A-94, A-88, A-89, A-185 point 8, P-62)", () => {
+test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les plafonds, et nomme à l'architecte ce qu'il ne peut pas archiver (A-94, A-88, A-89, A-185 point 8, P-62) ; décision du 2026-12-07 : deux relectures pour un chemin sensible, une migration ou `Relecture: double`, plus pour la seule règle haute", () => {
   const texte = lire(`${C}/chantier/SKILL.md`);
   const suivi = entre(texte, "## 6. Suivi (à chaque réveil ; à chaque tour, le gel puis son contexte)", "## Arrêter un chantier");
   const p5 = entre(suivi, "5. **La relecture est indépendante : le conducteur ne contre-relit rien et ne relaie aucun constat.**", "**Une sous-PR à la fois par sujet");
@@ -109,7 +109,7 @@ test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les 
     "les lignes `Sensibles:` ne se remplissent qu'après l'accord, dans la PR de cadrage",
     "porte `Relecture: double`",
     "par **un ticket du chantier**, le premier quand d'autres en dépendent",
-    "En régime 8, un ticket qui cite sur sa ligne `Règles:` ou `Prouve:` une règle de criticité haute porte `Relecture: double`",
+    "En régime 8, deux relectures (la seconde au même sommet quand la première valide) se demandent pour un ticket qui touche un chemin sensible ou une migration, d'office, ou par la ligne `Relecture: double`, que le conducteur pose sur un ticket qu'il juge risqué ; une règle de criticité haute n'en demande qu'une, sauf au réglage `relecture.double: criticite`",
     "En régime 8, un ticket qui crée un module d'authentification",
     "avec la section `## Fichiers sensibles` de la carte, dont l'accord se donne là, une fois",
     "sa relecture se demande comme celle d'une fille (`chaine-de-production.md` § 5, étape 5 : la ligne que rend `node scripts/chaine/demande.mjs --session <la sienne> --conducteur —`, puis `à-relire` par `issue_write`), jamais `à-fusionner` ; en régime 7, label `à-fusionner`",
@@ -219,7 +219,7 @@ test("lancement.md : la phrase du régime coupée en deux, seule la moitié des 
   exiger(apres, ["- **Archiver un capitaine** du skill `fusionner`", "d'abord sa garde, `delete_trigger` sur le `trigger_id` que le capitaine a noté", "`list_triggers` et `delete_trigger` sur « Garde de la veille du capitaine » dont `persistent_session_id` est la session de ce capitaine, jamais sur le seul nom", "; puis `archive_session`."], "lancement.md, Après le lancement");
 });
 
-test("les documents posés sont ceux du régime 8 : la méthode, le fragment, le tracker, la conception, la criticité, la recette (A-93, A-87, P-62)", () => {
+test("les documents posés sont ceux du régime 8 : la méthode, le fragment, le tracker, la conception, la criticité, la recette (A-93, A-87, P-62) ; décision du 2026-12-07 : `Relecture: double` exigée par le gate tickets au seul réglage `criticite`", () => {
   const cdp = lire(CDP);
   const roles = entre(cdp, "## 1. Les rôles", "## 2. Le cycle");
   // Motifs sans largeur de colonne : un reformatage par Prettier réaligne la table (ticket 126, décision 8).
@@ -227,7 +227,7 @@ test("les documents posés sont ceux du régime 8 : la méthode, le fragment, le
   assert.ok(!roles.includes("Relecteur adversaire"), "le relecteur adversaire de la session qui code n'est plus un rôle");
   assert.ok(entre(cdp, "## 2. Le cycle", "## 3. Un ticket").includes("4 bis. **Relecture.** Toute PR, documentation comprise, est relue par une session de relecture que lance le Relecteur du dépôt ; la session qui l'a écrite ne se relit pas."), "le cycle porte la relecture");
   const s3 = entre(cdp, "## 3. Un ticket prêt pour agent", "## 4. Branches");
-  exiger(s3, ["Sensibles: scripts/chaine/passer.sh, apps/api/src/auth/** — accord de <nom>, <AAAA-MM-JJ>", "Relecture: double # exigée par le gate tickets", "**Fichiers sensibles : l'accord avant le code.**", "et jamais par la PR de cadrage"], "§ 3");
+  exiger(s3, ["Sensibles: scripts/chaine/passer.sh, apps/api/src/auth/** — accord de <nom>, <AAAA-MM-JJ>", "Relecture: double # deux relectures, la seconde au même sommet quand la première valide ; exigée par le gate tickets d'un ticket ouvert qui cite une règle de criticité haute quand `relecture.double` vaut `criticite`, jamais au défaut `sensibles`", "**Fichiers sensibles : l'accord avant le code.**", "et jamais par la PR de cadrage"], "§ 3");
   assert.ok(!s3.includes("Label: contre-revue # obligatoire"), "§ 3 : `Label: contre-revue` n'est plus montré comme obligatoire");
   const s5 = entre(cdp, "## 5. Session fille", "## 6. Économie");
   const etapes = s5.split("\n").filter((l) => /^\d\. \*\*/.test(l));
@@ -300,16 +300,16 @@ test("les textes nomment la commande de la demande, la forme une fois à l'étap
   assert.ok(etrangere.indexOf("puis pose `à-relire`, jamais `à-fusionner`") < etrangere.indexOf("**Une PR de fourche**"), "la phrase de la fourche vient après celle d'aujourd'hui");
 });
 
-test("le gabarit du contrat porte la clé relecture, lue par le capitaine telle quelle ; la phrase des clés du socle les compte (A-100, A-108, A-128)", async () => {
+test("le gabarit du contrat porte la clé relecture, lue par le capitaine telle quelle ; la phrase des clés du socle les compte (A-100, A-108, A-128) ; décision du 2026-12-07 : `double` et `plafondTours` à leurs défauts", async () => {
   const gabarit = JSON.parse(lire(`${C}/socle-chaine-de-production/references/chaine.json`));
-  assert.deepEqual(gabarit.relecture, { depuis: "{{DEPUIS}}", delai: 120, ordinaire: { modele: "opus", effort: "medium" }, sensible: { modele: "opus", effort: "high" }, documentationSimple: true, securityReview: "pr", passeDeForme: 10 });
+  assert.deepEqual(gabarit.relecture, { depuis: "{{DEPUIS}}", delai: 120, ordinaire: { modele: "opus", effort: "medium" }, sensible: { modele: "opus", effort: "high" }, documentationSimple: true, securityReview: "pr", passeDeForme: 10, double: "sensibles", plafondTours: { documentation: 2, code: 3 } });
   assert.match(gabarit.$comment, /`relecture` : la relecture indépendante/);
   const { lireCleRelecture } = await import(pathToFileURL(join(RACINE, `${C}/fusionner/scripts/revue-exigee.mjs`)).href);
   const pose = JSON.stringify({ ...gabarit, relecture: { ...gabarit.relecture, depuis: "2026-11-22T08:00:00Z" } });
   assert.deepEqual(lireCleRelecture(pose), { depuis: Date.parse("2026-11-22T08:00:00Z"), documentationSimple: true, securityReview: "pr" }, "le gabarit, `depuis` substitué, se lit");
   assert.equal(lireCleRelecture(JSON.stringify(gabarit)), "illisible", "un `{{DEPUIS}}` oublié se lit illisible : aucune PR n'entre, du côté sûr");
   // Les valeurs par défaut du Relecteur sont celles du gabarit d'avant `documentationSimple: true` et l'effort élevé (P-64) : un contrat sans la sous-clé garde son comportement (spec `cout-relecture`, A-2).
-  assert.ok(lire(`${C}/relecteur/scripts/relecteur.mjs`).includes("const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false, securityReview: 'pr' };"));
+  assert.ok(lire(`${C}/relecteur/scripts/relecteur.mjs`).includes("const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false, securityReview: 'pr', double: 'sensibles', plafondTours: { documentation: 2, code: 3 } };"));
   const A4 = "à passer à `livraison` une fois un outil d'analyse externe (Aikido, par exemple) branché sur le dépôt et lancé sur chaque PR ; d'ici là, `pr`";
   const S4 = `${C}/socle-chaine-de-production`;
   for (const f of [`${S4}/references/chaine.json`, `${S4}/references/CONTENU.md`, `${S4}/references/docs-agents/chaine-de-production.md`, `${S4}/references/adr/ADR_ALL_ARC-N-relecture-independante.md`]) assert.ok(lire(f).includes(A4), `${f} : la phrase de A-4`);

@@ -1001,6 +1001,23 @@ controle() {
     *) quitter 12 "usage : controle '<brouillons>' verdict|publie" ;;
   esac
   [ -s "$f" ] || quitter 12 "$(basename -- "$f") absent"
+  # La forme ne bloque à aucun tour (décision du produit du 2026-12-07, étape 7 de `SKILL.md`, « La forme ») : un bloquant
+  # dont la cellule « Critère » cite `D7` (un commentaire de code), ou `S11` sur un fichier de test, est refusé ; il va
+  # sous « Pour la passe de forme », ou reste au tableau en doute. Ce contrôle est dans le script du skill.
+  node --input-type=module -e '
+import { readFileSync } from "node:fs";
+const TEST = /(^|\/)(tests?|__tests__|e2e|spec)\/|\.(test|spec)\.[^/]+$/i;
+const cite = (cellule, critere) => new RegExp(`(^|[^A-Za-z0-9_-])${critere}(?![0-9A-Za-z_])`).test(cellule);
+const forme = readFileSync(process.argv[1], "utf8").replace(/\r\n/g, "\n").split("\n").filter((l) => l.startsWith("| bloquant | ")).filter((l) => {
+  const k = l.replace(/^\|/, "").replace(/(?<!\\)\|\s*$/, "").split(/(?<!\\)\|/).map((x) => x.trim());
+  if (k.length !== 6) return false;
+  const fichier = k[3].replace(/`/g, "").replace(/:[0-9]+(-[0-9]+)?$/, "");
+  return cite(k[2], "D7") || (cite(k[2], "S11") && TEST.test(fichier));
+}).length;
+if (forme > 0) {
+  console.log(`${forme} bloquant(s) de forme (\`D7\`, ou \`S11\` sur un fichier de test) : la forme ne bloque à aucun tour ; sous « Pour la passe de forme », ou en doute (SKILL.md, étape 7, « La forme »)`);
+  process.exit(1);
+}' "$f"
   node --input-type=module -e 'import{readFileSync}from"node:fs";import{pathToFileURL}from"node:url";const m=await import(pathToFileURL(process.argv[2]).href);const{corpsLu,lireVerdict}=m;const c=corpsLu(readFileSync(process.argv[1],"utf8"));const v=lireVerdict(c);const d=!v?["marque absente en première ligne"]:v.illisible?v.defauts:v.verdict==="incomplet"&&v.bloquants>0?["incomplet avec des bloquants : un bloquant gardé donne refusé"]:[];const n=v&&typeof m.fichiersNommes==="function"?m.fichiersNommes(c).illisibles:0;if(n>0)d.push(`${n} ligne(s) du corps hors de leur forme : la cellule « Fichier et ligne » d’un bloquant, ou une puce « Écartés au tri » (verdict.md)`);if(v&&typeof m.lireCorrections==="function"){const k=m.lireCorrections(c);if(k.illisibles>0)d.push(k.illisibles===1?"une puce « Pour la passe de forme » hors de sa forme (verdict.md)":`${k.illisibles} puces « Pour la passe de forme » hors de leur forme (verdict.md)`);const p=k.corrections.length+k.illisibles;if(k.annonce!==null&&k.annonce!==p)d.push(`« Pour la passe de forme » : ${k.annonce} annoncé, ${p} puces`)}const j=c.split("\n").filter((l)=>l.startsWith("| bloquant | ")).filter((l)=>{const k=l.replace(/^\|/,"").replace(/(?<!\\)\|\s*$/,"").split(/(?<!\\)\|/).map((x)=>x.trim());return k.length!==6||!/^si le constat restait : (?!—)\S.*? ; test : \S/.test(k[5])}).length;if(j>0)d.push(`${j} bloquant(s) sans « si le constat restait : <…> ; test : <…> » dans la dernière cellule (verdict.md)`);const L=c.split("\n");const r=L.findIndex((l)=>/^Relevés tardifs : (?:0|[1-9][0-9]*)\.$/.test(l.trimEnd()));if(r>=0){let t=0,h=0;for(let i=r+1;i<L.length&&L[i].trim()!=="";i++){if(/^- \S/.test(L[i]))t++;else h++}const a=Number(L[r].trimEnd().slice("Relevés tardifs : ".length,-1));if(h>0)d.push(`${h} ligne(s) sous « Relevés tardifs » hors de la forme d’une puce (verdict.md)`);if(a!==t)d.push(`« Relevés tardifs » : ${a} annoncé, ${t} puces`);const b=L.filter((l)=>l.startsWith("| bloquant | ")).filter((l)=>!/; admis : (?:repris|modifiée|sécurité|règle haute)\s*(?<!\\)\|\s*$/.test(l)).length;if(b>0)d.push(`${b} bloquant(s) d’un tour borné sans « ; admis : repris | modifiée | sécurité | règle haute » à la fin de la dernière cellule (verdict.md)`)}if(d.length){console.log(d.join(" ; "));process.exit(1)}console.log(v.verdict,v.bloquants,v.tour,v.sommet,v.session,v.securite)' "$f" "$S/scripts/chaine/verdict.mjs"
 }
 

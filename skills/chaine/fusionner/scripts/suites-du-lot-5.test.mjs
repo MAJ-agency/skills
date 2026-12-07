@@ -23,9 +23,12 @@ const SUJET = scriptDe("sujet", "sujet.sh");
 const FAUX = scriptDe("sujet", "faux-gh.mjs");
 const REGIME8 = { cheminsSensibles: ["scripts/agent/**"], relecture: { depuis: "2026-11-17T09:00:00Z" } };
 const REGIME7 = { cheminsSensibles: ["scripts/agent/**"] };
+// Un chemin sensible exige deux relectures (décision du produit du 2026-12-07) : le tour validé porte deux avis doubles.
 const valide = (sha) => [
-  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"] }),
+  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], double: true }),
   `${ecrireVerdict({ sommet: sha, tour: 1, verdict: "validé", bloquants: 0, session: "session_rel1", securite: "lancée" })}\n\n- constats`,
+  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1", "session_rel2"], mention: "complète", double: true }),
+  `${ecrireVerdict({ sommet: sha, tour: 1, verdict: "validé", bloquants: 0, session: "session_rel2", securite: "lancée" })}\n\n- constats`,
 ];
 const dernier = (r) => r.stdout.trim().split("\n").at(-1);
 const TICKET = "docs/features/demo/all/issues/SPEC_ALL_DEMO-1-demo.02.issue.md";

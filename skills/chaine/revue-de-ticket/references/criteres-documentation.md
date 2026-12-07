@@ -21,7 +21,7 @@ D6  Ticket et spec — docs/agents/issue-tracker.md. Le ticket et la spec reflè
     fait : statut, décisions par défaut sous ## Comments, question ouverte dans
     docs/questions-ouvertes.md si une a surgi.
 D7  Commentaires de code — ADR_ALL_ARC-4. Un commentaire dit le pourquoi, en français ; un commentaire qui
-    paraphrase le code, ou un TODO sans ticket, est un écart.
+    paraphrase le code, ou un TODO sans ticket, est un écart de forme : jamais bloquant, à aucun tour.
 D8  Criticité — skill criticite. Seulement si l'index commis du projet, anchorpost/anchorpost.json,
     porte "schema": "3" : le relecteur le lit dans l'index, jamais dans ce que dit la PR. Tout diff
     qui crée un fichier de règle ou change son énoncé, qui écrit ou change criticality, cases ou

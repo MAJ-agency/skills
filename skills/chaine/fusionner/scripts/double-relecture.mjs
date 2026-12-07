@@ -2,17 +2,39 @@
 // =============================================================================
 // « Double relecture exigée », un seul calcul pour le Relecteur et pour le capitaine.
 //
-// Une PR exige deux relectures indépendantes quand :
-//   - son ticket porte la ligne `Relecture: double`, ou cite sur sa ligne `Règles:` ou `Prouve:` une règle de
-//     criticité haute (sans ligne `Règles:` sur le ticket, celle de sa spec est lue à sa place ; `Prouve:` est une
-//     ligne de ticket, la spec n'en donne pas) ;
+// Le réglage `relecture.double` du contrat `.claude/chaine.json`, lu ici, sur la base de la PR et sur
+// `origin/develop` (décision du produit du 2026-12-07 : une relecture par défaut, deux pour le code sensible) :
+//
+//   `sensibles` (le défaut, sans la sous-clé) : une PR exige deux relectures indépendantes quand
+//   - son diff touche un chemin sensible du contrat (`cheminsSensibles`, motif `chemin sensible`) : le code de
+//     connexion, de droits, de déploiement, et les gardes de la chaîne, que le projet y déclare ;
+//   - son diff touche une migration (le dossier `migrations` du contrat, `apps/api/src/db/migrations/` sans la clé,
+//     comme le hook d'agent ; motif `migration`) ;
+//   - son ticket porte la ligne `Relecture: double` (ou, garde du calcul, qu'aucun arbre ne porte le ticket nommé :
+//     `ticket introuvable`) ;
+//   - elle fait descendre une règle haute (`descente`), ou un en-tête de règle ne se lit pas (`en-tête illisible`) :
+//     deux gardes contre une faille du calcul de la criticité, gardées parce que d'autres gardes du socle (la
+//     mutation, la relecture d'une règle haute à tout tour, le refus qu'un agent baisse un niveau) reposent sur le
+//     niveau ; une descente faite en silence les désarmerait toutes, et un en-tête illisible ne prouve pas qu'aucune
+//     règle ne descend. Une règle haute touchée, citée ou montée ne demande plus qu'une relecture.
+//
+//   `criticite` (l'ancien calcul, gardé pour un projet qui le veut) : en plus des causes de `sensibles`, une PR exige
+//   deux relectures quand
+//   - son ticket cite sur sa ligne `Règles:` ou `Prouve:` une règle de criticité haute (sans ligne `Règles:` sur le
+//     ticket, celle de sa spec est lue à sa place ; `Prouve:` est une ligne de ticket, la spec n'en donne pas) ;
 //   - son diff touche le fichier d'une règle haute, ou un fichier que le champ `code` de cette règle nomme ;
 //   - elle change le niveau d'une règle vers ou depuis « haute » (une criticité fixée sur une feature, par exemple) :
 //     motif `niveau` pour une montée, `descente` pour une règle haute qui descend, sort de vigueur ou disparaît.
 //
+// Le contrat se lit sur la base et sur `origin/develop` (un sujet en retard ne perd pas un chemin déclaré depuis) :
+// l'union des chemins sensibles et des dossiers de migrations, et `criticite` dès que l'un des deux le dit. Sans
+// fichier : le défaut. Un contrat qui ne se lit pas, ou dont `cheminsSensibles`, `migrations` ou `relecture.double`
+// est mal formé : « illisible » (jamais « non exigée »). Le moteur des motifs est celui de `revue-exigee.mjs`
+// (`regexDuMotif`, recopié, sans casse ni forme NFD) ; le banc garde la parité.
+//
 // `--documentation-simple` (relecture simple d'une PR de pure documentation, `relecture.documentationSimple` du
-// contrat) : qui appelle a jugé la PR de pure documentation (`relectureSimple` de revue-exigee.mjs). Seules restent
-// alors les causes `descente` (la descente de criticité d'une règle haute garde deux relectures) et `en-tête
+// contrat) : qui appelle a jugé la PR de pure documentation (`relectureSimple` de revue-exigee.mjs). Quel que soit le
+// réglage `relecture.double`, seules restent alors les causes `descente` (la descente de criticité d'une règle haute garde deux relectures) et `en-tête
 // illisible` (un en-tête qui ne se lit pas ne prouve pas qu'aucune règle ne descend) ; le ticket n'est pas lu. Motif :
 // la criticité porte sur le code qui réalise la règle ou la prouve ; la double relecture se fait sur la PR de code ;
 // l'énoncé d'une règle est validé par le produit, qui reste la garde du sens.
@@ -68,7 +90,7 @@
 // de celle de sa spec, cherchée dans les mêmes arbres ; `Règles: —` dit « aucune ».
 //
 // Sortie standard : une ligne par cause
-// (`<règle ou ticket>\t<fichier | code | niveau | Règles: | Prouve: | Relecture: double | en-tête illisible | ticket introuvable>\t<chemin>\t<réf>`),
+// (`<règle, ticket, motif ou dossier>\t<chemin sensible | migration | fichier | code | niveau | descente | Règles: | Prouve: | Relecture: double | en-tête illisible | ticket introuvable>\t<chemin>\t<réf>`),
 // une ligne `# …` par lecture en échec ou remarque, et, EN DERNIÈRE LIGNE, le seul verdict : `exigée`, `non exigée`
 // ou `illisible`. Une cause établie suffit : « illisible » n'est rendu que si aucune ne l'est (un index illisible,
 // une réf introuvable, un dépôt superficiel, un ticket trouvé et mal lu, un usage faux).
@@ -96,6 +118,17 @@ const HORS_VIGUEUR = ['rejected', 'obsolete'];
 export const EN_TETE_ILLISIBLE = 'en-tête illisible';
 export const TICKET_INTROUVABLE = 'ticket introuvable';
 export const DESCENTE = 'descente';
+export const CHEMIN_SENSIBLE = 'chemin sensible';
+export const MIGRATION = 'migration';
+// Le réglage `relecture.double` du contrat : `sensibles` (le défaut) ou `criticite` (l'ancien calcul).
+export const SENSIBLES = 'sensibles';
+export const CRITICITE = 'criticite';
+export const MODES_DOUBLE = Object.freeze([SENSIBLES, CRITICITE]);
+export const CONTRAT = '.claude/chaine.json';
+// Le dossier des migrations sans la clé `migrations` : celui que le hook d'agent garde (`regles.mjs`).
+export const MIGRATIONS_PAR_DEFAUT = 'apps/api/src/db/migrations/';
+// Les causes qui restent sous `sensibles` : le code sensible, la ligne du ticket, et les gardes du calcul.
+const CAUSES_SENSIBLES = new Set([CHEMIN_SENSIBLE, MIGRATION, 'Relecture: double', TICKET_INTROUVABLE, DESCENTE, EN_TETE_ILLISIBLE]);
 
 // La grammaire des identifiants, cherchée comme le fait identifiant.mjs : `../docs/` (un projet, et la copie de la
 // boucle), à côté de ce fichier (copie à plat), puis dans le plugin.
@@ -708,6 +741,56 @@ export function lecteurGit(cwd = process.cwd()) {
   };
 }
 
+// ── Le contrat de la base : le réglage `relecture.double`, les chemins sensibles et les migrations ──────────────────
+/**
+ * Motif de chemin (`**` = tout, y compris zéro dossier avant `/` ; `*` = un segment) → expression régulière. Copie de
+ * `regexDuMotif` de `revue-exigee.mjs` (lui-même copie du gate `tickets`) ; le banc garde la parité.
+ */
+function regexDuMotif(motif) {
+  const complet = motif.endsWith('/') ? `${motif}**` : motif;
+  const re = complet.replace(/\*\*\/|\*\*|\*|[.+?^${}()|[\]\\]/g, (m) => {
+    if (m === '**/') return '(?:.*/)?';
+    if (m === '**') return '.*';
+    if (m === '*') return '[^/]*';
+    return `\\${m}`;
+  });
+  return new RegExp(`^${re}$`, 's');
+}
+
+/**
+ * Ce que le calcul lit du contrat `.claude/chaine.json`, son texte (`null` : pas de fichier) :
+ * `{ double, sensibles, migrations }`. `double` : `relecture.double`, `sensibles` sans la sous-clé ; `sensibles` :
+ * `cheminsSensibles`, `[]` sans la clé ; `migrations` : le dossier `migrations`, `MIGRATIONS_PAR_DEFAUT` sans la clé.
+ * Un JSON qui ne se lit pas, ou `cheminsSensibles` mal formé, rend tout chemin sensible (`toutSensible`, sa cause),
+ * comme `revue-exigee.mjs` (`lireBase`) chez le capitaine et chez le Relecteur : jamais une garde ouverte, et la PR est
+ * renvoyée faute de deux verdicts plutôt que sautée. Lève `Illisible` sur `migrations` ou `relecture.double` mal formés.
+ */
+export function lireContrat(texte) {
+  if (texte === null || texte === undefined) return { double: SENSIBLES, sensibles: [], migrations: [MIGRATIONS_PAR_DEFAUT], toutSensible: null };
+  const tout = (cause) => ({ double: SENSIBLES, sensibles: [], migrations: [MIGRATIONS_PAR_DEFAUT], toutSensible: `${CONTRAT} ${cause} : tout chemin est sensible` });
+  let c;
+  try {
+    c = JSON.parse(texte);
+  } catch {
+    return tout('ne se lit pas en JSON');
+  }
+  if (c === null || typeof c !== 'object' || Array.isArray(c)) return tout("n'est pas un objet");
+  const s = c.cheminsSensibles ?? [];
+  if (!Array.isArray(s) || s.some((m) => typeof m !== 'string')) return tout('porte un `cheminsSensibles` mal formé');
+  const m = c.migrations ?? MIGRATIONS_PAR_DEFAUT;
+  if (typeof m !== 'string' || m.trim() === '' || m.includes('*')) illisible(`${CONTRAT} : \`migrations\` doit être un dossier`);
+  const r = c.relecture;
+  const double = r !== null && typeof r === 'object' && !Array.isArray(r) && r.double !== undefined ? r.double : SENSIBLES;
+  if (!MODES_DOUBLE.includes(double)) illisible(`${CONTRAT} : \`relecture.double\` vaut « ${String(double).slice(0, 40)} », attendu ${MODES_DOUBLE.join(' ou ')}`);
+  return { double, sensibles: s, migrations: [m], toutSensible: null };
+}
+
+/** Un dossier de migrations, comparable, finissant par `/` ; `null` s'il nomme la racine ou en sort. */
+function dossierDeMigrations(dossier) {
+  const c = cheminDeCode(dossier);
+  return c === null ? null : `${c}/`;
+}
+
 // ── Le calcul ─────────────────────────────────────────────────────────────────────────────────────────────────────
 /** `docs/metier/regles/<ctx>/<RULE_…>.md`, à la racine du dépôt et dans le dossier de son contexte → clé comparable, sinon `null`. */
 function regleDuChemin(chemin) {
@@ -894,6 +977,31 @@ function calculer({ fichiers, base: cible, tete: sha, tickets: lesTickets = [], 
       illisible(`${inconnus} chemin(s) de l'entrée n'existent ni au départ, ni à la tête, ni sur la cible, ni sur develop : attendu la sortie de \`git diff --name-only --no-renames\``);
     }
   });
+  // 0 bis. Le contrat, sur la base et sur develop : le réglage, puis le code sensible et les migrations que le diff touche.
+  let mode = SENSIBLES;
+  essayer(() => {
+    const lus = [];
+    for (const ref of [base, develop]) {
+      const commit = commitDe(ref);
+      const texte = lecteur.lister(commit, CONTRAT).includes(CONTRAT) ? lecteur.lire(commit, [CONTRAT]).get(CONTRAT) : null;
+      try {
+        lus.push({ ...lireContrat(texte), nom: nomDe(ref) });
+      } catch (e) {
+        if (e instanceof Illisible && !(e instanceof OutilManquant)) illisible(`${nomDe(ref)}:${e.message}`);
+        throw e;
+      }
+    }
+    if (lus.some((c) => c.double === CRITICITE)) mode = CRITICITE;
+    for (const { sensibles, migrations, nom, toutSensible } of lus) {
+      if (toutSensible) for (const c of chemins) causes.push({ sujet: toutSensible, motif: CHEMIN_SENSIBLE, chemin: c.ecrit, ref: nom });
+      const motifs = sensibles.map((m) => ({ motif: m, re: regexDuMotif(comparable(m)) }));
+      const dossiers = migrations.map((d) => ({ dossier: d, lu: dossierDeMigrations(d) ?? illisible(`${nom}:${CONTRAT} : \`migrations\` nomme la racine du dépôt ou en sort`) }));
+      for (const c of chemins) {
+        for (const { motif, re } of motifs) if (re.test(c.lu)) causes.push({ sujet: motif, motif: CHEMIN_SENSIBLE, chemin: c.ecrit, ref: nom });
+        for (const { dossier, lu } of dossiers) if (c.lu.startsWith(lu)) causes.push({ sujet: dossier, motif: MIGRATION, chemin: c.ecrit, ref: nom });
+      }
+    }
+  });
   // Les règles hautes d'un arbre, lues une fois par commit : la base est souvent `origin/develop`, ou le départ.
   // Un échec est gardé comme une réussite, avec la réf qui l'a lu la première : il n'est dit qu'une fois.
   const parCommit = new Map();
@@ -997,13 +1105,16 @@ function calculer({ fichiers, base: cible, tete: sha, tickets: lesTickets = [], 
 
   // Une cause par (règle ou ticket, motif, chemin) : la première réf où elle est lue.
   const vues = new Set();
-  const gardees = documentationSimple ? causes.filter((c) => c.motif === DESCENTE || c.motif === EN_TETE_ILLISIBLE) : causes;
+  // Sous `sensibles`, une règle haute touchée, citée ou montée ne demande plus qu'une relecture. Une PR de pure
+  // documentation en relecture simple ne garde que la descente et l'illisible, quel que soit le réglage.
+  const parMode = mode === CRITICITE ? causes : causes.filter((c) => CAUSES_SENSIBLES.has(c.motif));
+  const gardees = documentationSimple ? parMode.filter((c) => c.motif === DESCENTE || c.motif === EN_TETE_ILLISIBLE) : parMode;
   const uniques = gardees.filter((c) => {
     const k = `${c.sujet}\t${c.motif}\t${c.chemin}`;
     return !vues.has(k) && vues.add(k);
   });
   const reponse = uniques.length ? EXIGEE : illisibles.length ? ILLISIBLE : NON_EXIGEE;
-  return { reponse, causes: uniques, illisibles, remarques, avertissements, outilManquant: reponse === ILLISIBLE && outilManquant };
+  return { reponse, causes: uniques, illisibles, remarques, avertissements, outilManquant: reponse === ILLISIBLE && outilManquant, double: mode };
 }
 
 // Tout caractère de commande, séparateurs de ligne d'Unicode compris (U+0085, U+2028, U+2029), devient une espace.

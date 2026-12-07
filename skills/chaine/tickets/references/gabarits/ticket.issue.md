@@ -10,7 +10,7 @@ Modèle: sonnet
 Fichiers chauds: `{{chemin}}`, `{{chemin}}` — ou `—`
 Label: contre-revue # obligatoire quand `Fichiers chauds` touche `cheminsSensibles` (le gate `tickets` le vérifie) — sinon retirer la ligne
 Sensibles: `{{chemin ou motif}}`, `{{chemin ou motif}}` — accord de {{la personne qui a accordé}}, {{AAAA-MM-JJ}} # les chemins sensibles que le ticket modifie et l'accord donné avant, ou `—` s'il n'en modifie aucun ; le gate `tickets` juge la forme sans exiger la ligne ; aucune garde ne la lit encore — ou retirer la ligne
-Relecture: double # deux relectures indépendantes, pour un ticket qui touche une règle de criticité haute ; seule valeur acceptée par le gate `tickets`, qui n'exige pas la ligne ; sans effet pour l'instant — sinon retirer la ligne
+Relecture: double # deux relectures indépendantes, pour un ticket que le conducteur juge risqué (un chemin sensible ou une migration en ont deux d'office) ; seule valeur acceptée par le gate `tickets`, qui ne l'exige qu'au réglage `relecture.double: criticite`, d'un ticket qui cite une règle haute — sinon retirer la ligne
 Dépendances: `{{paquet}}`, `{{paquet}}` — ou `—`
 Maquette: {{fichier du dépôt : maquette HTML et section, ou planche recopiée sous docs/design/planches/ — jamais un artefact seul, la fille ne peut pas l'ouvrir}} — ou retirer la ligne si le ticket ne touche aucun écran
 

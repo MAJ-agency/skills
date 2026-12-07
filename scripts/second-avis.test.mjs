@@ -58,16 +58,16 @@ test("second avis — `relecteur/SKILL.md` dit une session par tour, la seconde 
   ]);
 });
 
-test("second avis — les ADR, la méthode, le chantier, le glossaire et le contrat disent la seconde relecture au même sommet", () => {
+test("second avis — les ADR, la méthode, le chantier, le glossaire et le contrat disent la seconde relecture au même sommet ; décision du 2026-12-07 : pour le code sensible, plus pour la seule règle haute", () => {
   exiger(`${SOCLE}/adr/ADR_ALL_ARC-N-relecture-independante.md`, [
     [
-      "il lance une session de relecture par PR et par tour, et pour une règle de criticité haute une seconde au même sommet, quand la première valide (décision du produit du 2026-12-06) ; il pose",
+      "il lance une session de relecture par PR et par tour, et pour le code sensible une seconde au même sommet, quand la première valide (décisions du produit du 2026-12-06 et du 2026-12-07, point 13) ; il pose",
       "il lance une session de relecture par PR, deux pour une règle de criticité haute, et pose",
     ],
     ["seule la descente d'une règle haute exige encore deux relectures, chacune au couple `sensible`.", "seule la descente d'une règle haute garde deux sessions, au couple `sensible`."],
     ["reçoit une session neuve", "reçoit une ou des sessions neuves"],
     [
-      "une session de relecture par PR et par tour, documentation comprise, et pour une règle haute une seconde au même sommet quand la première valide ;",
+      "une session de relecture par PR et par tour, documentation comprise, et pour le code sensible une seconde au même sommet quand la première valide ;",
       "une session de relecture par PR, documentation comprise, deux pour une règle haute ;",
     ],
   ]);
@@ -75,7 +75,7 @@ test("second avis — les ADR, la méthode, le chantier, le glossaire et le cont
     ["(une par PR et par tour ; pour une règle de criticité haute, une seconde au même sommet, quand la première valide)", "(une par PR, deux pour une règle de criticité haute)"],
   ]);
   exiger(`${SOCLE}/docs-agents/chaine-de-production.md`, [
-    ["une session de relecture par PR et par tour (pour une règle haute, une seconde au même sommet, quand la première valide)", "une session de relecture par PR (deux pour une règle haute)"],
+    ["une session de relecture par PR et par tour (pour un chemin sensible, une migration ou un ticket `Relecture: double`, une seconde au même sommet, quand la première valide : `relecture.double`)", "une session de relecture par PR (deux pour une règle haute)"],
     [
       "Une règle de criticité haute veut deux verdicts validés de deux sessions au même sommet, la seconde lancée quand la première valide, et le produit en est informé.",
       "Une règle de criticité haute veut deux verdicts validés de deux sessions, et le produit en est informé.",
@@ -83,11 +83,11 @@ test("second avis — les ADR, la méthode, le chantier, le glossaire et le cont
     ["seule la descente d'une règle haute ou un en-tête illisible exige encore deux relectures.", "seule la descente d'une règle haute ou un en-tête illisible en garde deux."],
     ["deux relectures, la seconde au même sommet quand la première valide", "deux sessions de relecture"],
     [
-      "Une règle que le ticket fait passer à haute, ou une ligne `Relecture: double`, demande deux relectures : le Relecteur lance la seconde session au même sommet quand la première valide, et la PR garde `à-relire` entre les deux.",
+      "Un chemin sensible, une migration, une ligne `Relecture: double` ou la descente d'une règle haute demandent deux relectures (et, au réglage `relecture.double: criticite`, une règle haute touchée, citée ou montée) : le Relecteur lance la seconde session au même sommet quand la première valide, et la PR garde `à-relire` entre les deux.",
       "demande deux sessions : le Relecteur les lance.",
     ],
   ]);
-  exiger(`${CHAINE}/chantier/SKILL.md`, [[": deux relectures, la seconde au même sommet quand la première valide.", ": deux sessions de relecture."]]);
+  exiger(`${CHAINE}/chantier/SKILL.md`, [["deux relectures (la seconde au même sommet quand la première valide)", ": deux sessions de relecture."]]);
   exiger("CONTEXT.md", [
     [
       "Une distribution d'une PR à une session de relecture, complétée au même sommet d'une seconde quand la PR exige deux relectures et que la première valide, numérotée, et les verdicts qui y répondent ; il finit validé, refusé ou abandonné.",

@@ -3,7 +3,7 @@
 // jouet, aucun processus, aucune horloge : l'instant est une entrée.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireNote, ecrireRestreint, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
+import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PLAFOND, PLAFOND_DOCUMENTATION, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireNote, ecrireRestreint, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
 import { LectureIllisible, PIED, ecrireVerdict } from './verdict.mjs';
 
 const [V1, V2, V3, V4, T, V5, T2] = ['a', 'b', 'c', 'd', 'e', 'f', '9'].map((c) => c.repeat(40));
@@ -262,6 +262,30 @@ test("H11 — trois refus : le plafond tombe au troisième refus (r1), puis `à-
 });
 
 const FINALE = (tour = 3, sommet = V3, auteur = 'session_architecte') => `Décision de plafond finale — tour ${tour} — sommet ${sommet} — ${auteur}`;
+
+test("le plafond se règle par PR (`plafond`, `relecture.plafondTours`) : à 2, une PR de documentation tombe au deuxième refus, le plafond d'office puis la décision attendue ; sans lui, trois tours", () => {
+  assert.deepEqual([PLAFOND, PLAFOND_DOCUMENTATION], [3, 2]);
+  const refus = (k, v) => [DEMANDE(v), D(k, v, ['r1']), verdict(k, 'r1', 'refusé', { sommet: v })];
+  const deux = [...refus(1, V1), ...refus(2, V2)];
+  const office = "PR 12 : plafond au deuxième tour refusé, régime restreint posé d'office";
+  assert.deepEqual(joue({ commentaires: fil(...deux), tete: V2, plafond: 2 }), {
+    ...PLAFOND_OFFICE('verdict écrit sur la PR 12 : refusé', RESTREINT(2, V2)),
+    lignes: [
+      { a: 'auteur', session: 'session_auteur', texte: 'verdict écrit sur la PR 12 : refusé ; plafond au deuxième tour refusé : régime restreint, seuls la sécurité et les règles hautes bloquent encore' },
+      { a: 'conducteur', session: 'session_conducteur', texte: office },
+      { a: 'architecte', session: null, texte: office },
+    ],
+  });
+  // Sans `plafond` (un appelant d'avant), ou à 3 (une PR de code) : deux refus restent sous le plafond.
+  for (const champs of [{}, { plafond: 3 }]) assert.deepEqual(joue({ commentaires: fil(...deux), tete: V2, ...champs }), { regle: 4, geste: 'etiqueter', poser: 'à-reprendre', retirer: ['à-relire'], lignes: LIGNES('verdict écrit sur la PR 12 : refusé') }, JSON.stringify(champs));
+  // Un refus seul reste sous le plafond de 2.
+  assert.equal(joue({ commentaires: fil(...refus(1, V1)), tete: V1, plafond: 2 }).regle, 4);
+  // Après le plafond d'office, le compte repart : deux refus de plus, et la décision de plafond est attendue.
+  const apres = [...deux, RESTREINT(2, V2), ...refus(3, V3), ...refus(4, V4)];
+  assert.deepEqual(joue({ commentaires: fil(...apres), tete: V4, plafond: 2 }).lignes.map((l) => l.texte), ['verdict écrit sur la PR 12 : refusé', 'PR 12 : plafond atteint au deuxième tour refusé, décision attendue', 'PR 12 : plafond atteint au deuxième tour refusé, décision attendue']);
+  assert.equal(joue({ commentaires: fil(...apres), tete: V4, plafond: 2 }).commentaire, TEXTE_PLAFOND);
+  for (const faux of [0, -1, 1.5, '2', null]) assert.throws(() => joue({ commentaires: fil(...deux), tete: V2, plafond: faux }), TypeError, String(faux));
+});
 
 test("décision de plafond finale — elle vaut décision (le compte repart), relance un tour non compté sur la même tête quand elle suit chaque refus, et vaut pour la suite de la PR", () => {
   const plafond = [

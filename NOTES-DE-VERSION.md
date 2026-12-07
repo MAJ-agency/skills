@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.29.0 — 2026-12-07
+
+Relecture allégée, trois décisions du produit, chacune réglable dans le contrat (`.claude/chaine.json`, clé `relecture`) : une relecture par défaut et deux pour le code sensible ; deux tours au plus pour une PR de documentation ; la forme ne bloque à aucun tour.
+
+### Ce qui change
+
+- **Une relecture, deux pour le code sensible** (`relecture.double`, `sensibles` par défaut). `double-relecture.mjs` lit le contrat sur la base et sur develop, et exige deux relectures pour un chemin sensible (`cheminsSensibles`, même motif que `revue-exigee.mjs`), une migration (`migrations`, `apps/api/src/db/migrations/` par défaut), `Relecture: double`, un ticket introuvable, une descente de règle haute ou un en-tête de règle illisible. La criticité haute seule ne l'exige plus. `criticite` garde l'ancien calcul (plus les deux causes nouvelles). Le Relecteur, le capitaine, `corrections-de-forme` et la session de relecture lisent ce même calcul. La garde des tickets n'exige plus `Relecture: double` pour une règle haute, sauf au réglage `criticite`.
+- **Deux tours pour une PR de documentation** (`relecture.plafondTours`, `{ "documentation": 2, "code": 3 }` par défaut). Le Relecteur plafonne au second tour refusé une PR que `perimetre` dit de documentation ; la suite (plafond d'office, `Décision de plafond`) ne change pas. `decision-relecteur.mjs` reçoit le plafond (`plafond`, 3 sans lui).
+- **La forme ne bloque à aucun tour.** `D7` entier, `S11` dans le code de test, un renvoi de ligne, la mise en page d'un document vont à la passe de forme, dès le premier tour. `gestes.sh controle` refuse un bloquant qui cite `D7`, ou `S11` sur un fichier de test. `S11` dans le code de production reste bloquant (ADR de la langue des identifiants).
+- `revue-exigee.mjs` et `relecteur.mjs` valident les deux sous-clés : mal formées, la clé est illisible. ADR de la relecture indépendante (points 2, 5, 13 et 14), gabarit du contrat, méthode, `CONTEXT.md` (« Double relecture exigée », « Constat de forme »).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de la chaîne (`poser` de `socle-chaine-de-production`, de `fusionner` et de `tickets`) : sans eux, l'ancien calcul reste. Ajouter, si l'on veut l'écrire, `"double": "sensibles"` et `"plafondTours": { "documentation": 2, "code": 3 }` sous `relecture` : les défauts s'appliquent sans. Un projet qui veut garder la double relecture des règles hautes écrit `"double": "criticite"`.
+- Reposer l'ADR de la relecture indépendante pour qu'elle dise les points 13 et 14.
+
 ## 9.28.0 — 2026-12-07
 
 Mineure : une livraison de sujet ne contient que des commits déjà relus ; le capitaine refuse celle qui porte un commit poussé à la main sur sa branche.

@@ -164,13 +164,13 @@ test('une étiquette déjà posée après la marque la plus récente (un passage
   assert.deepEqual(ecritures(d), ['DELETE issues/12/labels/à-relire']);
 });
 
-test('ticket 66 — sur un chemin sensible, un refus sans « /security-review: lancée » rend la PR à son auteur ; le couple de la session est celui des PR sensibles', () => {
+test('ticket 66, décision du 2026-12-07 (un chemin sensible exige deux relectures, avis ` (double)`) — sur un chemin sensible, un refus sans « /security-review: lancée » rend la PR à son auteur ; le couple de la session est celui des PR sensibles', () => {
   const d = monter();
   const sha = pr(d, { fichiers: { 'scripts/agent/garde.mjs': 'export const g = 1;\n' } });
   const [g] = d.json(d.lancer('passe'));
   assert.deepEqual([g.geste, g.faits.sensible, g.faits.modele, g.faits.effort], ['distribuer', true, 'opus', 'xhigh']);
   const p = d.etat().pulls[0];
-  p.commentaires.push({ body: distribution(1, sha, ['session_rel1']), created_at: minute(2) }, { body: verdict(sha, 1, 'session_rel1', 'refusé'), created_at: minute(3) });
+  p.commentaires.push({ body: distribution(1, sha, ['session_rel1'], ' (double)'), created_at: minute(2) }, { body: verdict(sha, 1, 'session_rel1', 'refusé'), created_at: minute(3) });
   d.github({ pulls: [p] });
   const refus = d.json(d.lancer('jouer', '12'))[0];
   assert.deepEqual([refus.regle, refus.geste, refus.poser], [4, 'etiqueter', 'à-reprendre']);
@@ -179,12 +179,12 @@ test('ticket 66 — sur un chemin sensible, un refus sans « /security-review: l
   const v = monter();
   const s2 = pr(v, { fichiers: { 'scripts/agent/garde.mjs': 'export const g = 2;\n' } });
   const q = v.etat().pulls[0];
-  q.commentaires.push({ body: distribution(1, s2, ['session_rel1']), created_at: minute(2) }, { body: verdict(s2, 1, 'session_rel1', 'validé'), created_at: minute(3) });
+  q.commentaires.push({ body: distribution(1, s2, ['session_rel1'], ' (double)'), created_at: minute(2) }, { body: verdict(s2, 1, 'session_rel1', 'validé'), created_at: minute(3) });
   v.github({ pulls: [q] });
   assert.deepEqual(v.json(v.lancer('passe')).map((x) => [x.regle, x.geste, x.session]), [[5, 'reecrire', 'session_rel1']]);
   const r = distribuer(v, s2, 'opus/xhigh');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(v.json(r)[0].distribution, distribution(1, s2, ['session_rel1'], ' (relance session_rel1)'));
+  assert.equal(v.json(r)[0].distribution, distribution(1, s2, ['session_rel1'], ' (relance session_rel1) (double)'));
 });
 
 test('règle 5 : une session que le modèle lit morte est remplacée une fois, la distribution redite `(remplace …)` ; sans l’état, on attend', () => {
@@ -228,6 +228,32 @@ test('le plafond : au troisième tour refusé, `à-reprendre`, puis le commentai
     assert.deepEqual(ecritures(d), ['POST issues/12/labels à-reprendre', 'POST issues/12/comments', 'DELETE issues/12/labels/à-relire'], `${cas.nom} : l’étiquette, puis le commentaire, puis le retrait (suite du ticket 66)`);
     assert.equal(d.etat().pulls[0].commentaires.at(-1).body, cas.commentaire(sha), cas.nom);
     assert.equal(d.json(d.lancer('jouer', '12'))[0].geste, 'rien', `${cas.nom} : rejoué, rien, aucune ligne de plus`);
+  }
+});
+
+test('le plafond par type de PR (`relecture.plafondTours`) : une PR de documentation tombe au deuxième tour refusé (2 par défaut), une PR de code au troisième ; le réglage se lit sur la base', () => {
+  const refuser = (d, sha, tours) => {
+    const p = d.etat().pulls[0];
+    let m = 2;
+    for (const tour of tours) p.commentaires.push({ body: distribution(tour, sha, ['session_rel1']), created_at: minute(m++) }, { body: verdict(sha, tour, 'session_rel1', 'refusé'), created_at: minute(m++) });
+    d.github({ pulls: [p] });
+    return d.json(d.lancer('passe'))[0];
+  };
+  const doc = monter();
+  const shaDoc = pr(doc, { fichiers: { 'docs/guide.md': '# Guide\n' } });
+  const g = refuser(doc, shaDoc, [1, 2]);
+  assert.deepEqual([g.regle, g.geste, g.commentaire], [1, 'plafonner', RESTREINT(shaDoc, 2)], 'documentation : deux tours');
+  assert.equal(g.lignes[1].texte, "PR 12 : plafond au deuxième tour refusé, régime restreint posé d'office");
+  const code = monter();
+  assert.deepEqual([refuser(code, pr(code), [1, 2]).regle], [4], 'code : deux refus restent sous le plafond');
+  const regle = monter({ contrat: { ...CONTRAT, relecture: { ...CONTRAT.relecture, plafondTours: { documentation: 3, code: 2 } } } });
+  assert.deepEqual([refuser(regle, pr(regle, { fichiers: { 'docs/guide.md': '# Guide\n' } }), [1, 2]).regle], [4], 'documentation réglée à 3');
+  const regleCode = monter({ contrat: { ...CONTRAT, relecture: { ...CONTRAT.relecture, plafondTours: { code: 2 } } } });
+  assert.deepEqual([refuser(regleCode, pr(regleCode), [1, 2]).geste], ['plafonner'], 'code réglé à 2');
+  for (const relecture of [{ double: 'toujours' }, { plafondTours: { documentation: 0 } }, { plafondTours: { tickets: 2 } }, { plafondTours: 2 }]) {
+    const m = monter({ contrat: { ...CONTRAT, relecture: { ...CONTRAT.relecture, ...relecture } } });
+    pr(m);
+    assert.deepEqual(m.json(m.lancer('passe')).map((x) => x.geste), ['contrat-illisible'], JSON.stringify(relecture));
   }
 });
 
@@ -346,11 +372,16 @@ test('une sous-PR vers un sujet : le diff propre est celui de `sujet.sh a-juger`
   assert.equal(e.json(e.lancer('passe'))[0].faits.sensible, true);
 });
 
-test('`relecture.securityReview` à `livraison` : une sous-PR de sujet sensible entre sur un `validé` sans « /security-review: lancée », au couple sensible ; une PR vers develop la garde exigée', () => {
+test('`relecture.securityReview` à `livraison`, décision du 2026-12-07 (deux avis validés, un chemin sensible exige deux relectures) : une sous-PR de sujet sensible entre sur ses `validé` sans « /security-review: lancée », au couple sensible ; une PR vers develop la garde exigée', () => {
   const contrat = { ...CONTRAT, relecture: { ...CONTRAT.relecture, securityReview: 'livraison' } };
   const valide = (d, sha) => {
     const p = d.etat().pulls[0];
-    p.commentaires.push({ body: distribution(1, sha, ['session_rel1']), created_at: minute(2) }, { body: verdict(sha, 1, 'session_rel1', 'validé', { securite: 'non requise' }), created_at: minute(3) });
+    p.commentaires.push(
+      { body: distribution(1, sha, ['session_rel1'], ' (double)'), created_at: minute(2) },
+      { body: verdict(sha, 1, 'session_rel1', 'validé', { securite: 'non requise' }), created_at: minute(3) },
+      { body: distribution(1, sha, ['session_rel1', 'session_rel2'], ' (complète) (double)'), created_at: minute(4) },
+      { body: verdict(sha, 1, 'session_rel2', 'validé', { securite: 'non requise' }), created_at: minute(5) },
+    );
     d.github({ pulls: [p] });
     return d.json(d.lancer('passe'))[0];
   };
@@ -666,7 +697,7 @@ test('X3 — `depuis` : `Z` avec ou sans millisecondes, jamais `+00:00` ; `model
   }
 });
 
-test('`relecture.documentationSimple` : une PR de pure documentation qui touche une règle haute, une session au couple ordinaire ; la descente d\'une règle haute, deux au couple sensible ; une PR de code, deux', () => {
+test('`relecture.documentationSimple`, réglage `relecture.double` `criticite` : une PR de pure documentation qui touche une règle haute, une session au couple ordinaire ; la descente d\'une règle haute, deux au couple sensible ; une PR de code, deux', () => {
   const REGLE = 'docs/metier/regles/all/RULE_ALL_FAC-16.md';
   const regle = (niveau) => `---\nid: RULE_ALL_FAC-16\ntitle: "Le total"\nvalidation:\n  status: validated\n  date: 2026-11-16\ncriticality: ${niveau}\n---\n\nLe total est la somme des lignes.\n`;
   // Une PR de documentation porte sa déclaration de périmètre (sans elle, `Périmètre absent`).
@@ -674,9 +705,10 @@ test('`relecture.documentationSimple` : une PR de pure documentation qui touche 
     ajouter(m, ['Périmètre — la règle du total\nFichiers: docs/, src/\nDécisions: aucune\nSujets: aucun', 2]);
     return m.json(m.lancer('passe')).map((g) => [g.geste, g.nombre, g.faits.exiges, g.faits.effort]);
   };
-  const SIMPLE = { ...CONTRAT, relecture: { ...CONTRAT.relecture, documentationSimple: true } };
+  const CRITICITE = { ...CONTRAT, relecture: { ...CONTRAT.relecture, double: 'criticite' } };
+  const SIMPLE = { ...CONTRAT, relecture: { ...CRITICITE.relecture, documentationSimple: true } };
   // Sans le réglage : une règle haute neuve exige deux relectures, au couple sensible ; une session par distribution.
-  const sans = monter();
+  const sans = monter({ contrat: CRITICITE });
   pr(sans, { fichiers: { [REGLE]: regle('high') } });
   assert.deepEqual(faits(sans), [['distribuer', 1, 2, 'xhigh']]);
   // Avec : une session, au couple ordinaire.
@@ -693,6 +725,18 @@ test('`relecture.documentationSimple` : une PR de pure documentation qui touche 
   const code = monter({ contrat: SIMPLE });
   pr(code, { fichiers: { [REGLE]: regle('high'), 'src/a.mjs': 'export const a = 1;\n' } });
   assert.deepEqual(faits(code), [['distribuer', 1, 2, 'xhigh']]);
+});
+
+test('décision du 2026-12-07, réglage `relecture.double` `sensibles` par défaut : une règle haute dans du code, une relecture au couple ordinaire ; un chemin sensible, deux au couple sensible', () => {
+  const REGLE = 'docs/metier/regles/all/RULE_ALL_FAC-16.md';
+  const regle = `---\nid: RULE_ALL_FAC-16\ntitle: "Le total"\nvalidation:\n  status: validated\n  date: 2026-11-16\ncriticality: high\n---\n\nLe total est la somme des lignes.\n`;
+  const faits = (m) => m.json(m.lancer('passe')).map((g) => [g.geste, g.faits.exiges]);
+  const haute = monter();
+  pr(haute, { fichiers: { [REGLE]: regle, 'src/a.mjs': 'export const a = 1;\n' } });
+  assert.deepEqual(faits(haute), [['distribuer', 1]]);
+  const sensible = monter();
+  pr(sensible, { fichiers: { 'scripts/agent/garde.mjs': 'export const g = 1;\n' } });
+  assert.deepEqual(faits(sensible), [['distribuer', 2]]);
 });
 
 test('X5 — un fichier `--sessions` mal formé sort en 2, sa cause dite', () => {
@@ -1316,7 +1360,7 @@ test('suite 66 — C12 : un plafond à moitié écrit se rejoue entier : l’ét
   }
 });
 
-test('suite 66 — A-182 (2) : une session que le modèle lit à un autre couple (`couple`) est remplacée, cause `couple`, au couple que la PR demande', () => {
+test('suite 66 — A-182 (2), décision du 2026-12-07 (un chemin sensible exige deux relectures, la remplaçante écrite ` (double)`) : une session que le modèle lit à un autre couple (`couple`) est remplacée, cause `couple`, au couple que la PR demande', () => {
   const d = monter();
   const sha = pr(d, { fichiers: { 'scripts/agent/garde.mjs': 'export const g = 1;\n' } });
   ajouter(d, [distribution(1, sha, ['session_rel1']), 2]);
@@ -1326,7 +1370,7 @@ test('suite 66 — A-182 (2) : une session que le modèle lit à un autre couple
   assert.deepEqual([g.geste, g.session, g.cause, g.faits.modele, g.faits.effort], ['remplacer', 'session_rel1', 'couple', 'opus', 'xhigh']);
   const r = distribuer(d, sha, 'opus/xhigh', 'session_rel2', '--sessions', etats);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel2'], ' (remplace session_rel1)'));
+  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel2'], ' (remplace session_rel1) (double)'));
 });
 
 // --- Contre-relecture de la PR 147, premier tour : la marque, sans marque, les lectures neuves en panne ou paginées ---
