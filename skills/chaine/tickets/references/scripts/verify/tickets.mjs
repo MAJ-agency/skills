@@ -125,7 +125,7 @@ const fichiersDesRegles = new Map(
 let fichiersDeTest = null;
 const textes = new Map();
 const testExiste = (fichier, titre) => {
-  fichiersDeTest ??= [...new Set(['*.test.*', '*.spec.*', '*.e2e-spec.*'].flatMap(ls))].filter((c) => FICHIER_DE_TEST.test(c));
+  fichiersDeTest ??= [...new Set(['*.test.*', '*.spec.*', '*.e2e-spec.*', '*.e2e.*'].flatMap(ls))].filter((c) => FICHIER_DE_TEST.test(c));
   // Un chemin vise ce fichier ; un nom seul, tout fichier de ce nom. Un seul `actif` suffit.
   const nom = fichier.replace(/^\.\//, '');
   const candidats = fichiersDeTest.filter((c) => c === nom || c.endsWith(`/${nom}`));
