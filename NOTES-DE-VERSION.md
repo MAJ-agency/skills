@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.23.1 — 2026-12-07
+
+Correctif : l'accord des fichiers sensibles (`C3`) d'une PR qui cite plusieurs tickets se lit ticket par ticket.
+
+### Ce qui change
+
+- **`gestes.sh accord`** (skill `relecture`). Cas vécu sur un projet : une PR dont le titre citait deux tickets joignait leurs deux chemins par « , » et lisait cette chaîne comme un seul fichier sur le sujet. Le `git show` échouait, le geste sortait en 0 sur « le ticket n'existe pas » ; aucun chemin sensible n'était couvert, et la PR restait en panne. Chaque ticket se lit maintenant à part, sur la branche de son propre sujet ; sa ligne `Sensibles:` est écrite sous son nom (`ticket lu sur <ref> : <fichier> (<id>)`). Un chemin sensible est couvert si la ligne d'au moins un des tickets le couvre. Un ticket absent de sa branche est nommé et ne couvre rien ; si aucun ne se lit, le geste le dit, sortie 0. Un ticket cité qu'aucun fichier de l'arbre à part ne porte est nommé lui aussi, sortie 12 (`C3` non exécuté).
+- `SKILL.md`, `references/gestes.md` et `references/criteres-session.md` (`C3`) disent la règle à plusieurs tickets.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : la session de relecture joue `gestes.sh` depuis le plugin. Une session de relecture neuve, sur un plugin à jour, relit la PR restée en panne.
+
 ## 9.23.0 — 2026-12-06
 
 Mineure : les index générés ne sont plus jamais en conflit dans une fusion faite par une session ; un pilote de fusion git les prend de l'autre côté, puis les régénère.

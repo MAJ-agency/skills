@@ -23,7 +23,8 @@ C2  Forme d'une PR de mise à jour — skill sujet, « Recevoir develop dans un 
 C3  Accord des fichiers sensibles — ligne `Sensibles:` du ticket. Chaque chemin sensible que le
     diff relu touche (une ligne de `chemins-sensibles.mjs`) est couvert par la ligne `Sensibles:`
     du ticket de la PR : un chemin exact, ou un motif qui le prend, suivi de l'accord (` — accord
-    de <nom>, <date>`). La ligne se lit sur la branche du sujet (`origin/sujet/<nom>`, rapatriée
+    de <nom>, <date>`). Une PR qui cite plusieurs tickets : le chemin est couvert si la ligne d'au
+    moins un d'entre eux le couvre ; chaque ticket se lit sur la branche de son propre sujet. La ligne se lit sur la branche du sujet (`origin/sujet/<nom>`, rapatriée
     d'abord quand la PR va vers develop), ou sur `origin/develop` pour un ticket sans sujet ou dont
     le sujet n'est plus sur le distant, jamais dans l'arbre relu ni sur la branche de la PR. Un écart par chemin sensible touché que la ligne ne couvre pas : ligne absente,
     `Sensibles: —`, chemin hors de la liste, ou PR sans ticket. Une PR de mise à jour d'un sujet
