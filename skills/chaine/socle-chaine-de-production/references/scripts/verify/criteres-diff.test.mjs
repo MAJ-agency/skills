@@ -107,7 +107,7 @@ test('ligne de commande : lit le diff contre la base, nomme chaque écart, sort 
   DOSSIERS.push(d);
   const git = (...a) => execFileSync('git', a, { cwd: d, encoding: 'utf8' });
   git('init', '-q', '-b', 'develop');
-  git('config', 'user.email', 'banc@exemple.fr');
+  git('config', 'user.email', 'jouet@example.invalid');
   git('config', 'user.name', 'banc');
   writeFileSync(join(d, 'GLOSSARY.md'), GLOSSAIRE.texte);
   git('add', '-A');
