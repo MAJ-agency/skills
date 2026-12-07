@@ -33,10 +33,13 @@ Maquette: {{fichier du dépôt : maquette HTML et section, ou planche recopiée 
 
 ## Surfaces
 
-| Surface                        | Preuve                                                                                                                                                                                                                                       |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| {{écran, endpoint…}}           | {{le test qui la prouve — pour un défaut : `chemin/du/fichier.spec.ts` « titre exact du test », le gate vérifie qu'il existe et n'est pas désactivé quand le ticket est `Fait`}}                                                             |
-| {{RULE_<CTX>_<TRI>-<n>#<cas>}} | {{projet suivi par Anchorpost, index au pivot 3 : une ligne par cas attendu des règles de `Règles:` et de `Prouve:`, la preuve qui le portera (`[RULE_…#<cas>]` en tête de son titre) ou le ticket qui la portera ; sinon retirer la ligne}} |
+Une ligne par comportement attendu. La colonne « Preuve » dit le test qui le prouve, avant le code : son fichier entre accents graves (`apps/api/src/licence.spec.ts`), ou son titre exact entre « » ; le test s'écrit avec le code. Un comportement qu'aucun test automatique ne peut prouver porte `sans test : <raison>` (vérifié à la main, par qui et comment ; ou prouvé par un autre ticket, nommé) : l'exception s'écrit, jamais par défaut. Le gate `tickets` refuse un ticket `ready-for-agent` dont une ligne n'a ni l'un ni l'autre.
+
+| Surface                        | Preuve                                                                                                                                                                                                                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| {{écran, endpoint…}}           | {{`chemin/du/fichier.spec.ts` « titre exact du test » — le fichier, le titre, ou les deux ; pour un défaut, les deux : le gate vérifie qu'il existe et n'est pas désactivé quand le ticket est `Fait`}}                                                                             |
+| {{vérifié à la main}}          | {{sans test : <raison> — ou retirer la ligne}}                                                                                                                                                                                                                                      |
+| {{RULE_<CTX>_<TRI>-<n>#<cas>}} | {{projet suivi par Anchorpost, index au pivot 3 : une ligne par cas attendu des règles de `Règles:` et de `Prouve:`, le test qui le portera (`[RULE_…#<cas>]` en tête de son titre), ou `sans test : prouvé par <ticket>` quand un autre ticket le porte ; sinon retirer la ligne}} |
 
 ## Vérification
 

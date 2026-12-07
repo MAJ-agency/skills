@@ -22,6 +22,7 @@ const {
   statusValide,
   ticketsCites,
   ecartsFiches,
+  ecartsPreuvesDesSurfaces,
   elementsCites,
   etatDuTest,
   optionDesactivee,
@@ -33,7 +34,7 @@ const {
 const NOM = 'SPEC_ALL_SOC-1-socle.06.issue.md';
 const EXISTANTS = new Set(['SPEC_ALL_SOC-1.05', 'SPEC_ALL_SOC-1.06', 'SPEC_NORD_STR-6.01']);
 const existe = (id) => EXISTANTS.has(id);
-const PRET = `# SPEC_ALL_SOC-1.06 — Tableau\n\nStatus: ready-for-agent\nType: task\nBlocked by: 05\nModèle: sonnet\nFichiers chauds: —\n\n## Le besoin\n\nDu texte.\n\n## Où\n\n- \`scripts/docs/avancement.mjs\`\n\n## Décisions\n\n- Pourcentage = tickets faits.\n\n## Surfaces\n\n| surface | preuve |\n\n## Vérification\n\n\`node --test\`\n`;
+const PRET = `# SPEC_ALL_SOC-1.06 — Tableau\n\nStatus: ready-for-agent\nType: task\nBlocked by: 05\nModèle: sonnet\nFichiers chauds: —\n\n## Le besoin\n\nDu texte.\n\n## Où\n\n- \`scripts/docs/avancement.mjs\`\n\n## Décisions\n\n- Pourcentage = tickets faits.\n\n## Surfaces\n\n| surface | preuve |\n| --- | --- |\n| avancement | \`scripts/docs/avancement.test.mjs\` |\n\n## Vérification\n\n\`node --test\`\n`;
 
 test("l'identifiant se lit dans le nom du fichier", () => {
   assert.equal(identifiant(NOM), 'SPEC_ALL_SOC-1.06');
@@ -55,7 +56,7 @@ test('Blocked by : identifiants complets partout, numéros courts en tête seule
 
 test('un ticket prêt conforme passe ; sans section ou sans modèle, il est refusé', () => {
   assert.deepEqual(controlerTicket({ nom: NOM, texte: PRET, existe }).erreurs, []);
-  assert.deepEqual(ecartsFormatPret(PRET.replace('Modèle: sonnet\n', '').replace('## Surfaces\n\n| surface | preuve |\n', '')), ['ligne `Modèle: sonnet|opus` (avec la raison pour opus) absente', 'section `## Surfaces` absente']);
+  assert.deepEqual(ecartsFormatPret(PRET.replace('Modèle: sonnet\n', '').replace(/## Surfaces\n\n(\|.*\n)+/, '')), ['ligne `Modèle: sonnet|opus` (avec la raison pour opus) absente', 'section `## Surfaces` absente']);
   const r = controlerTicket({ nom: NOM, texte: '# x\n\nStatus: À faire\nType: task\nBlocked by: 09\nSujet: Socle\n', existe });
   assert.deepEqual(r.erreurs.map((e) => e.message.split(' ')[0]), ['Status', 'Blocked', 'Sujet']);
   assert.deepEqual(controlerTicket({ nom: NOM, texte: '# x\n\nStatus: ready-for-agent\nType: task\n', existe, gele: true }).erreurs, []);
@@ -617,7 +618,7 @@ test('le coût d’une fille ne se juge plus ici : une cellule illisible relève
 test('lot 5c, régime 8 : `Label: contre-revue` n’est plus exigé ; un ticket ouvert qui cite une règle haute porte `Relecture: double`', async () => {
   const { ecartsRelectureDouble } = await module('verify/tickets-regles.mjs');
   const pret = (label, regles = '', relecture = '') =>
-    `# x\n\nStatus: ready-for-agent\nType: task\nModèle: sonnet\nFichiers chauds: \`apps/auth/a.ts\`\n${label}${regles}${relecture}\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n- c\n\n## Vérification\n\n- d\n`;
+    `# x\n\nStatus: ready-for-agent\nType: task\nModèle: sonnet\nFichiers chauds: \`apps/auth/a.ts\`\n${label}${regles}${relecture}\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n| Surface | Preuve |\n| --- | --- |\n| c | \`c.test.ts\` |\n\n## Vérification\n\n- d\n`;
   assert.equal(ecartsFormatPret(pret(''), ['apps/auth/**']).length, 1, 'régime 7 : exigé');
   assert.deepEqual(ecartsFormatPret(pret(''), ['apps/auth/**'], { regime: 8 }), [], 'régime 8 : plus exigé');
   const niveauDe = (id) => (id === 'RULE_ALL_SOC-1' ? 'high' : id === 'RULE_ALL_SOC-2' ? 'medium' : id === 'RULE_ALL_SOC-3' ? { illisible: 'ligne 2 : x' } : null);
@@ -651,8 +652,11 @@ test('lot 5c, régime 8 : `Label: contre-revue` n’est plus exigé ; un ticket 
 
 // ── K3 de la preuve suffisante : la ligne `Prouve:`, la criticité et les cas des règles citées ─────────────────────
 const K3_NOM = 'SPEC_ALL_SOC-1-socle.07.issue.md';
+// Chaque ligne de surfaces reçoit une colonne « Preuve » qui nomme un test : ces bancs jugent la preuve suffisante, pas
+// la preuve de chaque comportement (bancs de la fin du fichier).
+const avecPreuve = (surfaces) => `| Surface | Cas | Preuve |\n| --- | --- | --- |\n${surfaces.replace(/^(\|.*\|)$/gm, '$1 `a.test.ts` |')}`;
 const k3 = ({ regles = '', prouve = '', surfaces = '| surface | preuve |\n', status = 'ready-for-agent' } = {}) =>
-  `# x\n\nStatus: ${status}\nType: task\n${regles}${prouve}Modèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n${surfaces}\n## Vérification\n\n- d\n`;
+  `# x\n\nStatus: ${status}\nType: task\n${regles}${prouve}Modèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n${avecPreuve(surfaces)}\n## Vérification\n\n- d\n`;
 const K3_INDEX = {
   'RULE_ALL_SOC-1': { criticite: 'medium', cas: ['nominal', 'lien-expire'], close: false },
   'RULE_ALL_SOC-2': { criticite: null, cas: ['nominal'], close: false },
@@ -723,4 +727,46 @@ test('K3 : `## Surfaces` nomme chaque cas attendu des règles citées, `RULE_…
 test('K3 : la ligne Prouve: se lit et se juge sous chacune des formes de Règles: (`X:`, `**X:**`, `- X:`, `* X:`)', () => {
   for (const ligne of ['Prouve: RULE_ALL_SOC-9', '**Prouve:** RULE_ALL_SOC-9', '- Prouve: RULE_ALL_SOC-9', '* **Prouve:** RULE_ALL_SOC-9', 'prouve: RULE_ALL_SOC-9'])
     assert.deepEqual(k3Juger(k3({ prouve: `${ligne}\n` })).erreurs, ['Prouve cite RULE_ALL_SOC-9, absente du registre (docs/metier/regles/all/RULE_ALL_SOC-9.md)'], ligne);
+});
+
+// Mesure du ticket prêt : chaque comportement attendu dit le test qui le prouve, avant le code.
+const surfaces = (lignes, status = 'ready-for-agent') =>
+  `# x\n\nStatus: ${status}\nType: task\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n| Surface | Preuve |\n| ------- | ------ |\n${lignes}\n## Vérification\n\n- d\n`;
+const erreursDe = (texte, options = {}) => controlerTicket({ nom: NOM, texte, existe, ...options }).erreurs;
+
+test('ticket prêt : un comportement dont la preuve nomme un fichier de test, ou le titre exact d’un test, passe', () => {
+  for (const preuve of ['`apps/api/src/licence.spec.ts`', '« refuse une licence expirée »', '"refuse une licence expirée"', '`e2e/licence.e2e-spec.ts` « parcours complet », couvre `src/licence.ts`'])
+    assert.deepEqual(erreursDe(surfaces(`| licence | ${preuve} |\n`)), [], preuve);
+});
+
+test('ticket prêt : un comportement sans test qui le prouve est refusé ; le message nomme le comportement, à sa ligne', () => {
+  const texte = surfaces('| licence expirée | `apps/api/src/licence.spec.ts` |\n| export CSV | à écrire |\n| écran | `apps/web/src/ecran.tsx` |\n| vide |  |\n');
+  const r = erreursDe(texte);
+  assert.equal(r.length, 3, JSON.stringify(r));
+  const lignes = texte.split('\n');
+  for (const [e, comportement] of r.map((e, k) => [e, ['export CSV', 'écran', 'vide'][k]])) {
+    assert.match(e.message, new RegExp(`^ready-for-agent : le comportement « ${comportement} » n'indique pas le test qui le prouve`));
+    assert.ok(lignes[e.ligne - 1].startsWith(`| ${comportement} `), `ligne ${e.ligne} : ${lignes[e.ligne - 1]}`);
+  }
+});
+
+test('ticket prêt : `sans test : <raison>` est l’exception écrite ; sans raison, elle est refusée ; jamais implicite', () => {
+  assert.deepEqual(erreursDe(surfaces('| rendu imprimé | sans test : vérifié à la main par le produit sur l’environnement d’essai |\n')), []);
+  assert.deepEqual(erreursDe(surfaces('| [RULE_ALL_LIC-3#expire] | Sans test : prouvé par SPEC_ALL_SOC-1.05, qui porte le test |\n')), []);
+  for (const vide of ['sans test :', 'sans test : —', 'sans test:  ...'])
+    assert.match(erreursDe(surfaces(`| rendu | ${vide} |\n`))[0]?.message ?? '', /« rendu » porte `sans test :` sans raison/, vide);
+  assert.match(erreursDe(surfaces('| rendu | manuel |\n'))[0]?.message ?? '', /« rendu » n'indique pas le test/, 'aucune exception par défaut');
+});
+
+test('ticket prêt : `## Surfaces` sans tableau à colonne « Preuve », ou sans aucun comportement, est refusé', () => {
+  const sansTableau = surfaces('').replace(/\| Surface \| Preuve \|\n\| -+ \| -+ \|\n/, '- une surface\n');
+  assert.match(erreursDe(sansTableau).map((e) => e.message).join('\n'), /`## Surfaces` sans tableau à colonne « Preuve »/);
+  assert.match(erreursDe(surfaces('')).map((e) => e.message).join('\n'), /`## Surfaces` ne liste aucun comportement/);
+});
+
+test('les preuves des comportements ne se jugent que sur un ticket prêt : needs-triage, needs-info, en cours et gelé dans la dette passent', () => {
+  const sansPreuve = '| export CSV | à écrire |\n';
+  for (const status of ['needs-triage', 'needs-info', 'en cours — feat/x', 'Fait — PR #3']) assert.deepEqual(erreursDe(surfaces(sansPreuve, status)), [], status);
+  assert.deepEqual(erreursDe(surfaces(sansPreuve), { gele: true }), [], 'un ticket prêt d’avant le gate, gelé dans la dette');
+  assert.equal(ecartsPreuvesDesSurfaces(surfaces(sansPreuve).split('\n')).length, 1);
 });

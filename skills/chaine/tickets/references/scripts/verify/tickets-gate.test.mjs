@@ -46,7 +46,7 @@ test('un identifiant porté par deux specs est refusé, avec la commande next-id
 });
 
 const PRET_SENSIBLE = (label) =>
-  `# x\n\nStatus: ready-for-agent\nType: task\nModèle: sonnet\nFichiers chauds: \`apps/api/src/infrastructure/auth/jwt.ts\`\n${label}\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n- c\n\n## Vérification\n\n- d\n`;
+  `# x\n\nStatus: ready-for-agent\nType: task\nModèle: sonnet\nFichiers chauds: \`apps/api/src/infrastructure/auth/jwt.ts\`\n${label}\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n| Surface | Preuve |\n| --- | --- |\n| c | \`c.test.ts\` |\n\n## Vérification\n\n- d\n`;
 const CHAINE = { '.claude/chaine.json': '{"cheminsSensibles":["apps/api/src/**/auth/**"]}\n' };
 
 test("un ticket prêt dont `Fichiers chauds` touche `cheminsSensibles` sans `Label: contre-revue` est refusé ; avec, ou avec l'ancienne valeur, il passe", () => {
@@ -288,8 +288,10 @@ test('régime 8, défaut `sensibles` : un ticket ouvert qui cite une règle haut
 
 // ── K3 de la preuve suffisante : l'index commis au pivot 3 décide, son `project.sufficiency` dit refus ou avertissement ─
 const K3_TICKET = 'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.01.issue.md';
+// Chaque ligne de surfaces reçoit une colonne « Preuve » qui nomme un test : ces bancs jugent la preuve suffisante.
+const avecPreuve = (surfaces) => `| Surface | Cas | Preuve |\n| --- | --- | --- |\n${surfaces.replace(/^(\|.*\|)$/gm, '$1 `a.test.ts` |')}`;
 const K3_PRET = (surfaces) =>
-  `# x\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_SOC-1\nProuve: RULE_ALL_SOC-2\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n${surfaces}\n## Vérification\n\n- d\n`;
+  `# x\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_SOC-1\nProuve: RULE_ALL_SOC-2\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n${avecPreuve(surfaces)}\n## Vérification\n\n- d\n`;
 const K3_REGLES = { 'docs/metier/regles/all/RULE_ALL_SOC-1.md': '---\nid: RULE_ALL_SOC-1\n---\n', 'docs/metier/regles/all/RULE_ALL_SOC-2.md': '---\nid: RULE_ALL_SOC-2\n---\n' };
 const k3Niveau = { level: 'medium', origin: 'declared' };
 const k3Index = (schema, sufficiency) => ({
@@ -340,7 +342,7 @@ test("K3, gate : une règle rejetée ou obsolète dans l'index ne se juge pas ; 
   const regles = Object.fromEntries([1, 2, 3, 4].map((n) => [`docs/metier/regles/all/RULE_ALL_SOC-${n}.md`, `---\nid: RULE_ALL_SOC-${n}\n---\n`]));
   const index = (rules) => ({ 'anchorpost/anchorpost.json': `${JSON.stringify({ schema: '3', project: { name: 'p', sufficiency: 'enforce' }, rules })}\n` });
   const ticket = (cites) =>
-    `# x\n\nStatus: ready-for-agent\nType: task\nRègles: ${cites}\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n| nominal | [RULE_ALL_SOC-1#nominal] |\n\n## Vérification\n\n- d\n`;
+    `# x\n\nStatus: ready-for-agent\nType: task\nRègles: ${cites}\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n${avecPreuve('| nominal | [RULE_ALL_SOC-1#nominal] |\n')}\n## Vérification\n\n- d\n`;
   const jouer = (rules, cites) => lancer(depotJouet({ fichiers: { ...DETTE, ...regles, ...index(rules), [K3_TICKET]: ticket(cites) } }));
   const classee = { key: 'RULE_ALL_SOC-1', criticality: k3Niveau, cases: [{ id: 'nominal' }] };
   const closes = jouer(
@@ -402,4 +404,23 @@ test("K3, gate : un index JSON qui n'est pas un objet ne juge rien ; au pivot 3 
   assert.match(sansRules.stderr, /tickets : 2 écart\(s\) :/, sansRules.stderr);
   assert.match(sansRules.stderr, /RULE_ALL_SOC-1 est absente de l'index anchorpost\/anchorpost\.json/);
   assert.match(sansRules.stderr, /RULE_ALL_SOC-2 est absente de l'index anchorpost\/anchorpost\.json/);
+});
+
+// Mesure du ticket prêt : un comportement attendu sans le test qui le prouve est refusé avant le code ; le message
+// nomme le ticket, sa ligne et le comportement.
+test('gate : un ticket prêt dont un comportement n’indique pas son test est refusé, le ticket et le comportement nommés ; needs-triage passe', () => {
+  const ticket = (status, preuve) =>
+    `# x\n\nStatus: ${status}\nType: task\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n| Surface | Preuve |\n| --- | --- |\n| export CSV | ${preuve} |\n\n## Vérification\n\n- d\n`;
+  const chemin = 'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.01.issue.md';
+  const ko = lancer(depotJouet({ fichiers: { ...DETTE, [chemin]: ticket('ready-for-agent', 'à écrire') } }));
+  assert.equal(ko.status, 1, ko.stdout);
+  assert.match(ko.stderr, /SPEC_ALL_SOC-1-socle\.01\.issue\.md:20 : ready-for-agent : le comportement « export CSV » n'indique pas le test qui le prouve/);
+  for (const [status, preuve] of [
+    ['needs-triage', 'à écrire'],
+    ['ready-for-agent', '`apps/api/src/export.spec.ts` « exporte les lignes filtrées »'],
+    ['ready-for-agent', 'sans test : vérifié à la main par le produit, le fichier ouvert dans un tableur'],
+  ]) {
+    const r = lancer(depotJouet({ fichiers: { ...DETTE, [chemin]: ticket(status, preuve) } }));
+    assert.equal(r.status, 0, `${status}, ${preuve} : ${r.stderr}`);
+  }
 });

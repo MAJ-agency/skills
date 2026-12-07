@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
 # « Même contenu propre » : le sommet d'un verdict (V) et le sommet jugé (T) d'une PR ne sont-ils séparés que par
-# des mises à jour avec la cible et des commits d'index générés ? Un seul calcul, pour le capitaine et pour le
-# Relecteur.
+# des mises à jour avec la cible et des commits d'index générés, ou leurs changements propres sont-ils identiques
+# (`git range-diff`, le second critère, plus bas) ? Un seul calcul, pour le capitaine et pour le Relecteur.
 #
 #   bash scripts/chaine/meme-contenu.sh <V> <T> <B>
 #
@@ -57,6 +57,12 @@
 # Un dépôt partiel (`--filter` : `remote.<nom>.promisor` ou `extensions.partialclone` dans sa configuration, ses
 # `include` et `config.worktree` compris) est `illisible`, et la raison le dit : le dépôt propre ne télécharge aucun
 # objet manquant.
+#
+# Le second critère, quand le premier dit `différent` : ce que la PR change par rapport à la cible, en V et en T, est-il
+# le même (`propres_identiques`) ? Oui : `même`, la raison commence par « changements propres identiques » et garde
+# celle du premier critère. Une fusion de l'auteur en conflit, résolue, un rebasage, des commits qui s'annulent ne
+# relancent plus la relecture quand la PR fait le même changement ; un conflit résolu autrement, un test modifié, une
+# ligne voisine changée par la cible, si. `illisible` ne passe jamais par lui.
 #
 # Sortie standard : une seule ligne, le verdict. Sortie d'erreur : une ligne, sa raison. Un argument refusé n'est
 # jamais recopié. Sorties : 0 `même` · 20 `différent` · 21 `illisible` (usage, dépôt, réf, liste, dossier
@@ -230,6 +236,41 @@ esac
 cible=$(r rev-parse -q --verify "refs/remotes/origin/$B" 2>/dev/null) && [[ "$cible" =~ $SHA ]] ||
   illisible "origin/$B introuvable : relire la cible d'abord"
 p cat-file -e "$cible^{commit}" 2>/dev/null || illisible "origin/$B n'est pas un commit lisible"
+# ── Le second critère : les changements propres identiques ───────────────────────────────────────────────────
+# Ce que la PR change par rapport à la cible, au sommet V et au sommet T : l'arbre de chacun, posé dans le dépôt propre
+# sur sa base de fusion avec origin/<B> (une seule, et celle de V ancêtre de celle de T : la cible n'a fait qu'avancer),
+# puis les deux commits comparés par `git range-diff`. Identiques (`=`), la relecture de V vaut pour T, quel que soit le
+# chemin de V à T (fusion en conflit résolue, rebasage, commits qui s'annulent) : seule la CI repasse. `range-diff` ne
+# compare pas le contenu d'un binaire : chaque binaire changé porte, en T et sur sa base, les mêmes objets qu'en V et sur la
+# sienne (une PR qui écraserait le binaire que la cible a changé entre-temps ne fait plus le même changement). Tout échec, toute
+# lecture hors de sa forme, ou un chemin cité par git : pas identiques, et le verdict du premier critère tient.
+propres_identiques() {
+  local base_v base_t c_v c_t sortie l f
+  local -a id=(GIT_AUTHOR_NAME=meme-contenu GIT_AUTHOR_EMAIL=meme-contenu@invalid GIT_AUTHOR_DATE='@0 +0000'
+    GIT_COMMITTER_NAME=meme-contenu GIT_COMMITTER_EMAIL=meme-contenu@invalid GIT_COMMITTER_DATE='@0 +0000')
+  base_v=$(p merge-base --all "$V" "$cible" 2>/dev/null) && [[ "$base_v" =~ $SHA ]] || return 1
+  base_t=$(p merge-base --all "$T" "$cible" 2>/dev/null) && [[ "$base_t" =~ $SHA ]] || return 1
+  p merge-base --is-ancestor "$base_v" "$base_t" 2>/dev/null || return 1
+  c_v=$(export "${id[@]}" && p commit-tree "$V^{tree}" -p "$base_v" -m propre 2>/dev/null) && [[ "$c_v" =~ $SHA ]] || return 1
+  c_t=$(export "${id[@]}" && p commit-tree "$T^{tree}" -p "$base_t" -m propre 2>/dev/null) && [[ "$c_t" =~ $SHA ]] || return 1
+  sortie=$(p range-diff --no-color --no-notes --no-renames "$base_v..$c_v" "$base_t..$c_t" 2>/dev/null) || return 1
+  decouper "$sortie"
+  [ "${#LIGNES[@]}" = 1 ] && [[ "${LIGNES[0]}" =~ ^1:\ +[0-9a-f]+\ =\ 1:\ +[0-9a-f]+\ propre$ ]] || return 1
+  sortie=$(p diff --numstat --no-renames "$base_v" "$c_v" 2>/dev/null) || return 1
+  decouper "$sortie"
+  for l in ${LIGNES[@]+"${LIGNES[@]}"}; do
+    [[ "$l" =~ ^(-|[0-9]+)$'\t'(-|[0-9]+)$'\t'(.+)$ ]] || return 1
+    [ "${BASH_REMATCH[1]}" = - ] || continue
+    f=${BASH_REMATCH[3]}
+    [[ "$f" != '"'* ]] || return 1
+    [ "$(p rev-parse -q --verify "$V:$f" 2>/dev/null)" = "$(p rev-parse -q --verify "$T:$f" 2>/dev/null)" ] || return 1
+    [ "$(p rev-parse -q --verify "$base_v:$f" 2>/dev/null)" = "$(p rev-parse -q --verify "$base_t:$f" 2>/dev/null)" ] || return 1
+  done
+}
+different() {
+  if propres_identiques; then meme "changements propres identiques de V à T (git range-diff, base origin/$B) : $1"; fi
+  rendre 20 différent "$1"
+}
 p cat-file -e "$V^{commit}" 2>/dev/null || different "V introuvable dans ce dépôt (branche réécrite ?) : $(court "$V")"
 
 # La ligne des premiers parents de T, du plus ancien au plus récent : le chemin est ce qui suit V.
