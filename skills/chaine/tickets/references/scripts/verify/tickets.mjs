@@ -67,7 +67,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 // La grammaire est posée par socle-monorepo, pas par ce skill : sans elle, un refus qui la nomme
 // plutôt qu'un module introuvable.
@@ -206,6 +206,13 @@ if (parCriticite) {
 // relecture exigée » ne lit pas fait échouer la CI. Avant, il passait : le calcul en faisait seulement une cause de
 // double relecture (« en-tête illisible »), sur chaque PR qui touchait la règle, sans que personne ne le corrige.
 const entetesIllisibles = [];
+// Un chemin lu sous la racine du dépôt, jamais au-dehors (un chemin de `git ls-files` l'est toujours ; la garde le prouve).
+const sousLaRacine = (chemin) => {
+  const racine = resolve(ROOT);
+  const p = resolve(racine, chemin);
+  if (!p.startsWith(racine + sep)) throw new Error(`${chemin} : hors du dépôt`);
+  return p;
+};
 if (regime === 8) {
   const double = [join(ROOT, 'scripts/chaine/double-relecture.mjs'), new URL('../../../../fusionner/scripts/double-relecture.mjs', import.meta.url).pathname].find(existsSync);
   // Au réglage `criticite`, son absence est déjà une sortie 2 (règle 14) ; au défaut `sensibles`, le gate ne l'exige
@@ -214,7 +221,7 @@ if (regime === 8) {
   const { enTeteDeRegle } = double ? await import(pathToFileURL(double).href) : {};
   if (double) for (const f of fichiersDesRegles.values())
     try {
-      enTeteDeRegle(readFileSync(join(ROOT, f), 'utf8'));
+      enTeteDeRegle(readFileSync(sousLaRacine(f), 'utf8'));
     } catch (e) {
       entetesIllisibles.push(`${f} : en-tête de règle illisible (${e.message}) : le calcul de la double relecture ne le lit pas ; le réécrire dans les formes admises, dites en tête de scripts/chaine/double-relecture.mjs (« Le lecteur n'admet que les formes ci-dessous »)`);
     }

@@ -27,7 +27,7 @@
 // =============================================================================
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Scripts posés par le plugin maj-skills, copies verbatim : hors règle (S11, ADR de la langue des identifiants). */
@@ -166,7 +166,13 @@ if (principal) {
     process.exit(2);
   }
   const ajouts = ajoutsDuDiff(diff);
-  const lire = (c) => (existsSync(join(ROOT, c)) ? readFileSync(join(ROOT, c), 'utf8') : '');
+  // Un chemin du diff, lu sous la racine du dépôt et jamais au-dehors : git n'en écrit pas d'autre, la garde le prouve.
+  const racine = resolve(ROOT);
+  const lire = (c) => {
+    const p = resolve(racine, c);
+    if (!p.startsWith(racine + sep) || !existsSync(p)) return '';
+    return readFileSync(p, 'utf8');
+  };
   const chemin = ['GLOSSARY.md', 'CONTEXT.md'].find((c) => existsSync(join(ROOT, c)));
   const glossaire = chemin ? { chemin, texte: lire(chemin) } : null;
   const ecarts = [...ecartsS19(ajouts, lire), ...ecartsGlossaire(glossaire, ajouts)];
