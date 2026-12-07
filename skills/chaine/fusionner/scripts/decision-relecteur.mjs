@@ -110,6 +110,14 @@ const FORME_FINALE = new RegExp(`^Décision de plafond finale — tour ([1-9][0-
 const FORME_RESTREINT = new RegExp(`^Plafond — régime restreint — tour ([1-9][0-9]*) — sommet (${SHA})$`);
 const FORME_ECART = /^Demande écartée — commentaire ([1-9][0-9]*) modifié après sa création : redemander la relecture d'un commentaire neuf, jamais modifié$/;
 export const PREFIXE_ECART = 'Demande écartée — ';
+// Un arbitrage abîmé (le préfixe sans la forme, ou un commentaire modifié qui ne se lit plus) rend la PR illisible, et le
+// commentaire reste : sans remède, pour toujours (défaut relevé en exploitation). Le remède : réécrire l'arbitrage dans
+// un commentaire neuf, puis écarter l'abîmé par cette marque (`relecteur.mjs ecarter <n> <id>`), qui ne vaut que pour
+// un arbitrage.
+export const PREFIXE_MARQUE_ECARTEE = 'Marque écartée — ';
+const FORME_MARQUE_ECARTEE = /^Marque écartée — commentaire ([1-9][0-9]*) : arbitrage illisible, réécrit dans un commentaire neuf$/;
+/** La marque qui écarte l'arbitrage abîmé `id`. */
+export const ecrireMarqueEcartee = (id) => `${PREFIXE_MARQUE_ECARTEE}commentaire ${id} : arbitrage illisible, réécrit dans un commentaire neuf`;
 const FORME_NOTE = new RegExp(`^Même contenu — sommet (${SHA}) — tour ([1-9][0-9]*) (validé|refusé) au sommet (${SHA}) — (\\S.*)$`);
 const TIRET = ' — ';
 const VALEUR = '(\\S(?:.*\\S)?)';
@@ -329,7 +337,7 @@ const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
  *   presque à la forme
  */
 export function lireMarques(commentaires, options = {}) {
-  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitrages: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], demandesModifiees: [], ecarts: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
+  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitrages: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], demandesModifiees: [], ecarts: [], marquesEcartees: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
   const { retenus, ecartes } = retenir(commentaires);
   const presque = [];
   // Les verdicts d'un compte qui compte que rien ne rattache : `Tour:` ou `Session:` ne se lit pas.
@@ -370,6 +378,13 @@ export function lireMarques(commentaires, options = {}) {
         continue;
       }
     }
+    // L'écart d'un arbitrage abîmé : à la forme, il retire cet arbitrage des marques presque à la forme ; sans la forme,
+    // ignoré.
+    if (corps.startsWith(PREFIXE_MARQUE_ECARTEE)) {
+      const e = FORME_MARQUE_ECARTEE.exec(corps);
+      if (e !== null) m.marquesEcartees.push({ ...place, commentaire: e[1] });
+      continue;
+    }
     // La trace d'un écart : à la forme, elle tait le signal ; sans la forme, elle est ignorée, jamais illisible (A-228).
     if (corps.startsWith(PREFIXE_ECART)) {
       const e = FORME_ECART.exec(corps);
@@ -396,6 +411,9 @@ export function lireMarques(commentaires, options = {}) {
     presque.push({ id, rang, date, prefixe: 'verdict', verdict: true });
     if (modifie) m.dernier = Math.max(m.dernier, rang);
   }
+  // Un arbitrage abîmé qu'une marque plus récente écarte n'est plus presque à la forme : il ne compte pas.
+  const ecarte = (p) => p.prefixe === 'Arbitrage —' && m.marquesEcartees.some((e) => e.commentaire === String(p.id) && e.rang > p.rang);
+  presque.splice(0, presque.length, ...presque.filter((p) => !ecarte(p)));
   presque.sort((a, b) => a.rang - b.rang);
   if (presque.length > 0 && !options.tolerant) throw new LectureIllisible(causePresque(presque[0]));
   m.presque = presque;
@@ -403,7 +421,9 @@ export function lireMarques(commentaires, options = {}) {
 }
 
 const causePresque = ({ id, rang, prefixe, verdict = false, cause }) =>
-  `commentaire ${id ?? `de rang ${rang}`} : ${cause ?? (verdict ? 'verdict que rien ne rattache à un tour et à une session' : `préfixe « ${prefixe} » sans la forme de sa marque`)}`;
+  `commentaire ${id ?? `de rang ${rang}`} : ${cause ?? (verdict ? 'verdict que rien ne rattache à un tour et à une session' : `préfixe « ${prefixe} » sans la forme de sa marque`)}${
+    prefixe === 'Arbitrage —' && /^[1-9][0-9]*$/.test(String(id)) ? ` ; remède : réécrire l'arbitrage dans un commentaire neuf, puis relecteur.mjs ecarter <n> ${id} (skill relecteur)` : ''
+  }`;
 // La valeur d'une table reçue pour une clé venue de l'entrée, jamais une clé héritée.
 const propre = (table, cle) => (Object.hasOwn(table, cle) ? table[cle] : undefined);
 const CAUSE_DOUBLE = '« double relecture exigée » illisible';

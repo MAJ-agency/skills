@@ -1448,7 +1448,7 @@ test('suite de la PR 147 — l’usage nomme chaque option de chaque sous-comman
   const usage = r.stderr.replace(/\s+/g, ' ');
   const entete = readFileSync(RELECTEUR, 'utf8').split('\n// =====')[1];
   const appels = entete.split("//   node '<dossier du skill>/scripts/relecteur.mjs' ").slice(1).map((a) => a.split('\n//\n')[0].replace(/\n\/\/\s+/g, ' ').trim());
-  assert.deepEqual(appels.map((a) => a.split(' ')[0]), ['passe', 'jouer', 'distribuer', 'veille'], 'les quatre appels de l’en-tête');
+  assert.deepEqual(appels.map((a) => a.split(' ')[0]), ['passe', 'jouer', 'distribuer', 'ecarter', 'veille'], 'les cinq appels de l’en-tête');
   for (const a of appels) assert.ok(usage.includes(a), `l’usage : « ${a} » attendu, comme l’en-tête`);
 });
 
@@ -1627,4 +1627,33 @@ test('périmètre — compatibilité : des scripts posés d’avant ce ticket (s
   prDoc(d, { perimetre: null });
   const [g] = d.json(d.lancer('passe'));
   assert.deepEqual([g.regle, g.geste, g.tour], [6, 'distribuer', 1]);
+});
+
+// Défaut relevé en exploitation : un arbitrage abîmé rendait la PR illisible pour toujours ; `ecarter` est le remède outillé.
+test("ecarter : un arbitrage abîmé, déjà réécrit, est écarté par une marque ; la PR se lit de nouveau ; un autre commentaire n'est jamais écarté", () => {
+  const d = monter();
+  const sha = pr(d);
+  const p = d.etat().pulls[0];
+  const rang = p.commentaires.length;
+  p.commentaires.push(
+    { body: distribution(1, sha, ['session_rel1']), created_at: minute(2) },
+    { body: verdict(sha, 1, 'session_rel1', 'refusé'), created_at: minute(3) },
+    { body: 'Arbitrage — R3 — écarté', created_at: minute(4) },
+  );
+  d.github({ pulls: [p] });
+  const abime = 12 * 1000 + rang + 3;
+  assert.equal(d.json(d.lancer('passe'))[0].geste, 'illisible');
+  // Un commentaire qui n'est pas un arbitrage illisible (la distribution) : refus, rien n'est écrit.
+  const faux = d.lancer('ecarter', '12', String(abime - 2));
+  assert.equal(faux.status, 2, faux.stderr);
+  assert.match(faux.stderr, /n'est pas un arbitrage illisible : rien n'est écarté/);
+  // Réécrit d'abord dans un commentaire neuf, puis écarté.
+  const q = d.etat().pulls[0];
+  q.commentaires.push({ body: 'Arbitrage — R3 — écarté — faux positif', created_at: minute(5) });
+  d.github({ pulls: [q] });
+  const r = d.lancer('ecarter', '12', String(abime));
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, new RegExp(`PR 12 : arbitrage ${abime} écarté`));
+  assert.equal(d.etat().pulls[0].commentaires.at(-1).body ?? d.etat().pulls[0].commentaires.at(-1), `Marque écartée — commentaire ${abime} : arbitrage illisible, réécrit dans un commentaire neuf`);
+  assert.notEqual(d.json(d.lancer('passe'))[0].geste, 'illisible');
 });

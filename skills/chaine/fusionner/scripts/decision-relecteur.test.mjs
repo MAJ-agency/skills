@@ -3,7 +3,7 @@
 // jouet, aucun processus, aucune horloge : l'instant est une entrée.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PLAFOND, PLAFOND_DOCUMENTATION, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireNote, ecrireRestreint, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
+import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PLAFOND, PLAFOND_DOCUMENTATION, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireMarqueEcartee, ecrireNote, ecrireRestreint, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
 import { LectureIllisible, PIED, ecrireVerdict } from './verdict.mjs';
 
 const [V1, V2, V3, V4, T, V5, T2] = ['a', 'b', 'c', 'd', 'e', 'f', '9'].map((c) => c.repeat(40));
@@ -717,7 +717,8 @@ test("A-115 — une marque presque à la forme n'est jamais ignorée : une ligne
     ['Suite — le glossaire', 'Suite —'],
     ['Suite — le glossaire —  ', 'Suite —'],
   ]) {
-    assert.deepEqual(joue({ commentaires: fil(...base, corps) }), ILL(`commentaire 103 : préfixe « ${prefixe} » sans la forme de sa marque`), corps);
+    const remede = prefixe === 'Arbitrage —' ? " ; remède : réécrire l'arbitrage dans un commentaire neuf, puis relecteur.mjs ecarter <n> 103 (skill relecteur)" : '';
+    assert.deepEqual(joue({ commentaires: fil(...base, corps) }), ILL(`commentaire 103 : préfixe « ${prefixe} » sans la forme de sa marque${remede}`), corps);
     assert.throws(() => lireMarques(fil(...base, corps)), LectureIllisible, corps);
   }
   // La trace écrite, plus rien ; un commentaire sans marque ne la périme pas, une marque nouvelle si.
@@ -1647,4 +1648,23 @@ test('second avis — une session par distribution, la seconde par `completer` q
     assert.deepEqual(joue({ commentaires }), { ...VALIDE_DOUBLE, lignes: LIGNES('verdict écrit sur la PR 12 : validé') });
     assert.equal(capitaine(commentaires, 1)?.numero, 1);
   }
+});
+
+// Défaut relevé en exploitation : un arbitrage abîmé rendait la PR illisible pour toujours. Le remède : le réécrire,
+// puis l'écarter par `Marque écartée — commentaire <id> : …` (relecteur.mjs ecarter).
+test("un arbitrage abîmé se répare : la cause dit le remède ; écarté par une marque plus récente, il ne compte plus ; la marque n'écarte qu'un arbitrage", () => {
+  const base = [DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'refusé')];
+  const abime = 'Arbitrage — R3 — écarté';
+  const illisible = joue({ commentaires: fil(...base, abime) });
+  assert.equal(illisible.geste, 'illisible');
+  assert.match(illisible.commentaire, /commentaire 103 : préfixe « Arbitrage — » sans la forme de sa marque ; remède : réécrire l'arbitrage dans un commentaire neuf, puis relecteur\.mjs ecarter <n> 103/);
+  // Réécrit puis écarté : la PR se lit de nouveau, et l'arbitrage neuf compte (reprise non comptée, règle 4).
+  const repare = fil(...base, abime, 'Arbitrage — R3 — écarté — faux positif', ecrireMarqueEcartee(103));
+  assert.equal(lireMarques(repare).presque.length, 0);
+  assert.equal(joue({ commentaires: repare }).regle, 4);
+  assert.equal(joue({ commentaires: repare }).geste, 'distribuer');
+  // La marque écrite avant l'arbitrage, ou qui vise un autre commentaire, ou une autre marque abîmée : rien n'est écarté.
+  assert.equal(joue({ commentaires: fil(...base, ecrireMarqueEcartee(104), abime) }).geste, 'illisible');
+  assert.equal(joue({ commentaires: fil(...base, abime, ecrireMarqueEcartee(999)) }).geste, 'illisible');
+  assert.throws(() => lireMarques(fil(...base, `${TEXTE_PANNE}.`, ecrireMarqueEcartee(103))), LectureIllisible);
 });
