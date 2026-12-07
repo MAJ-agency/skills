@@ -1131,6 +1131,36 @@ test("les gestes des étapes 2 à 6, joués comme la session les joue, sur une s
   assert.deepEqual(readdirSync(join(p.scratchpad, "relecture")), ["pr-12-tour-2"]);
 });
 
+// Défaut relevé en exploitation : la reprise des scripts du plugin dans un projet, relue ligne à ligne, a coûté 52 $.
+test("diff : un script posé par le plugin, copié tel quel, sort du diff relu (copie conforme du plugin, par empreinte) ; une copie adaptée et le code du projet restent relus", { timeout: 120_000 }, () => {
+  const p = projetJouet();
+  const COPIE = "scripts/verify/actions-durcie.mjs";
+  const ADAPTEE = "scripts/verify/actions-durcie.test.mjs";
+  const source = (f) => readFileSync(join(RACINE, "skills/chaine/socle-chaine-de-production/references", f), "utf8");
+  p.git(p.auteur, "switch", "-q", "sujet/facture");
+  p.git(p.auteur, "switch", "-q", "-c", "chore/reprise");
+  p.ecrire(COPIE, source(COPIE));
+  p.ecrire(ADAPTEE, `${source(ADAPTEE)}// adapté au projet\n`);
+  p.ecrire("apps/api/src/facture/arrondi.ts", "export const arrondi = (x: number) => Math.round(x);\n");
+  const sommet = p.commit("chore: reprise des scripts du plugin");
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  p.cloner();
+  const m = PR("33", "sujet/facture", "chore/reprise", sommet);
+  const B = p.brouillonsDe(m);
+  let r;
+  for (const geste of ["etape2", "liste", "diff"]) {
+    r = p.joue(geste, m);
+    assert.equal(r.status, 0, `${geste} : ${r.sortie}`);
+  }
+  assert.deepEqual(listeDe(join(B, "copies.txt")), [COPIE]);
+  assert.ok(!listeDe(join(B, "attendus.txt")).includes(COPIE), "la copie conforme n'est attendue d'aucun axe");
+  assert.ok(listeDe(join(B, "attendus.txt")).includes(ADAPTEE), "la copie adaptée reste relue");
+  assert.ok(listeDe(join(B, "attendus.txt")).includes("apps/api/src/facture/arrondi.ts"));
+  const diff = readFileSync(join(B, "diff.patch"), "utf8");
+  assert.ok(!diff.includes(`b/${COPIE}\n`) && diff.includes(`b/${ADAPTEE}`), "le diff relu ne porte pas la copie conforme");
+  assert.match(r.stdout, /^copies conformes du plugin, hors du diff relu : 1\nscripts\/verify\/actions-durcie\.mjs$/m);
+});
+
 test("cout-relecture 2, décision du 2026-12-07 (au défaut `sensibles`, une règle haute touchée n'exige plus deux verdicts) : axes écrit « relecture simple : oui » ou « relecture simple : non, <cause> » après « revue exigée : non », avec les scripts de la base ; jamais une sortie en erreur pour elle ; rien sur un fichier hors table", { timeout: 240_000 }, () => {
   const p = projetJouet();
   const REGLE = "docs/metier/regles/all/RULE_ALL_FAC-17.md";
