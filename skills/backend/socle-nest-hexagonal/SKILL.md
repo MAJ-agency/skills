@@ -64,6 +64,22 @@ Puis **composer les fichiers de la racine** — chaque fragment s'insère **imm�
 
 Détail de ce que contient le squelette et pourquoi : [`references/CONTENU.md`](references/CONTENU.md).
 
+## La règle — chaque variable exigée en production atteint chaque conteneur
+
+**Chaque variable que la configuration exige en production est fournie à chaque conteneur ou job qui lance l'API** : le service, le job de migrations, une tâche planifiée — tout ce qui démarre la même image passe par la même validation au démarrage. Cas vécu sur un projet : une PR a rendu deux variables obligatoires en production ; un job de migrations qui lance la même image ne les recevait pas, et les fichiers de déploiement n'étaient pas dans le diff. Aucun relecteur ne pouvait le voir ; le job aurait échoué au premier déploiement.
+
+La règle ne dépend d'aucun outil de déploiement ; la machine la tient en trois morceaux, posés avec le squelette :
+
+- **La liste vient du schéma.** `productionRequiredVariables` (`apps/api/src/config/env-configuration.ts`) : les variables dont le schéma refuse l'absence, ni `.default()` ni `.optional()`. Jamais une liste recopiée.
+- **Le format et l'emplacement des fichiers de déploiement se déclarent** dans `apps/api/src/config/deployment.ts`. Si l'hébergement est déjà décidé à la pose (le ticket `2` est converti en ADR), les déclarer tout de suite ; sinon `format: null`.
+- **Le test** `apps/api/src/config/deployment-env.spec.ts` lit les fichiers déclarés par le **lecteur de leur format**, retient tout conteneur qui lance l'image de l'API, et nomme chaque variable qui manque à chacun. Sans format déclaré, il est un `it.todo` qui cite `SPEC_ALL_SOC-1.02` : visible dans chaque `pnpm test`, accepté par `tests-creux` parce qu'il porte son ticket, jamais un test sauté en silence.
+
+Un lecteur est fourni : **Docker Compose** (`apps/api/src/utils/tests/deployment/compose-reader.ts`, YAML lu sans dépendance par un sous-ensemble qui refuse ce qu'il ne sait pas lire). Un autre format (manifestes Kubernetes, gabarits d'infrastructure, fichier de plateforme) : écrire son lecteur à côté, selon le contrat que décrit `production-variables.ts`, l'ajouter à `DeploymentDeclaration` et au `switch` du test — le typage refuse un format sans lecteur —, et le prouver par un test qui échoue quand on retire une variable d'un conteneur. Une fois le format déclaré, les fichiers de déploiement deviennent des entrées de la tâche `test` de l'API, sinon le cache de Turborepo rejoue un vert sur un fichier de déploiement modifié — `apps/api/turbo.json`, chemins adaptés :
+
+```json
+{ "extends": ["//"], "tasks": { "test": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/deploy/**"] } } }
+```
+
 ## Étape 3 — vérifier, puis seulement conclure
 
 Ne pas annoncer que ça marche sans l'avoir constaté :
@@ -83,6 +99,8 @@ Si la chaîne est posée (`scripts/docs/index-generes.json` existe), y ajouter l
 
 Vérifier aussi que **les gardes de couche mordent** — c'est ce qui distingue une règle écrite d'une règle appliquée. Créer un fichier de sonde important `Logger` depuis `@nestjs/common` dans `application/`, confirmer que `pnpm lint` échoue, **puis le supprimer**. Si le lint ne mord pas, c'est que `apps/api/eslint.rules.mjs` n'est pas chargé par l'ESLint racine.
 
+Vérifier que la règle de déploiement est tenue : sans format déclaré, `pnpm --filter @<scope>/<projet>-api test` affiche **un `todo`** (`deployment-env.spec.ts`, `SPEC_ALL_SOC-1.02`) ; avec un format déclaré, le test passe, puis **échoue** quand on retire une variable exigée d'un conteneur des fichiers de déploiement (le retrait s'annule ensuite).
+
 Contrôler enfin qu'il ne reste **aucun placeholder `{{…}}`** (chercher `{{[A-Z_]+}}` — les doubles accolades JSX ne comptent pas) dans les fichiers posés, que les marqueurs `<!-- socle:… -->` sont toujours dans `README.md` et `CLAUDE.md`, et qu'**aucun marqueur de branche `══` ne subsiste** dans `apps/api/`, `docs/` ni `.claude/rules/`.
 
 ## Étape 4 — déposer les tickets
@@ -90,6 +108,8 @@ Contrôler enfin qu'il ne reste **aucun placeholder `{{…}}`** (chercher `{{[A-
 Les gabarits de `references/tickets/` deviennent `docs/features/socle/all/issues/`, dans la plage `4`–`6` réservée à l'API : couche base de données, authentification, journal d'audit. Les tickets transverses (`1` domaine, `2` hébergement, `3` client, `7` CI, `8` observabilité, `9` règles métier) sont déposés par `socle-monorepo`.
 
 **Adapter chaque ticket à ce qui est déjà connu du projet.** Un ticket qui pose une question déjà tranchée est du bruit : le supprimer, ou le convertir en ADR. Si `socle-monorepo` a converti le ticket `3` en ADR (un client web ou mobile est installé), faire pointer `5` vers cette ADR.
+
+Le `todo` de `deployment-env.spec.ts` cite `SPEC_ALL_SOC-1.02` (l'hébergement) : si ce ticket est supprimé ou converti en ADR, l'hébergement est connu — déclarer le format de déploiement dans `apps/api/src/config/deployment.ts` au lieu de laisser un `todo` qui cite un ticket absent.
 
 **Ne pas commiter** : l'historique est écrit par `socle-monorepo` à la fin, une fois tous les services posés.
 
@@ -110,4 +130,6 @@ Les gabarits de `references/tickets/` deviennent `docs/features/socle/all/issues
 | « Je mets mes règles de couche dans l'ESLint racine » | La racine ne connaît aucune stack. Elles vivent dans `apps/api/eslint.rules.mjs`, un bloc par couche. |
 | « Je pose `trust proxy: 1`, c'est l'usage »          | C'est inventer une topologie. Trop haut, l'attaquant choisit son IP.                         |
 | « Je tranche l'authentification tout de suite »      | Sa forme dépend du client. Cookies pour un navigateur, jetons pour du mobile, rien pour un pass. |
+| « J'ajoute la variable au schéma, le déploiement suivra » | Le job qui lance la même image n'est pas dans le diff. La variable entre dans chaque conteneur des fichiers de déploiement dans la même PR, et `deployment-env.spec.ts` le vérifie. |
+| « Je liste les conteneurs de l'API à vérifier »      | Le conteneur oublié est celui qu'on n'a pas listé. Le lecteur retient tout ce qui lance l'image de l'API. |
 | « J'annonce que le socle tourne »                    | Pas avant `pnpm check` vert et `/health` qui répond 200.                                      |

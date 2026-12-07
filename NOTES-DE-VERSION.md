@@ -20,6 +20,40 @@ Mineure : une livraison de sujet ne contient que des commits déjà relus ; le c
 - **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) : `github.sh`, `passer.sh` et le banc `fusionner.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
 - Reposer le point 4 de l'ADR « relecture indépendante » du socle.
 - Une livraison ouverte avant la mise à jour qui porte un commit hors sujet sera renvoyée au passage suivant : la fermer, faire passer la correction par une sous-PR vers le sujet, puis relivrer.
+
+## 9.27.0 — 2026-12-07
+
+Mineure : chaque variable que la configuration de l'API exige en production atteint chaque conteneur ou job qui lance l'API ; un test du socle le vérifie dans les fichiers de déploiement.
+
+### Ce qui change
+
+- **La règle** (skill `socle-nest-hexagonal`, section « La règle — chaque variable exigée en production atteint chaque conteneur », et `apps/api/CLAUDE.md`). Cas vécu sur un projet : une PR a rendu deux variables obligatoires en production dans le schéma de configuration ; un job de migrations qui lance la même image ne les recevait pas, et les fichiers de déploiement n'étaient pas dans le diff. Aucun relecteur ne pouvait le voir.
+- **La liste vient du schéma** : `env-configuration.ts` sépare la forme (`EnvShape`) du durcissement et exporte `productionRequiredVariables`, les variables dont le schéma refuse l'absence (`config/required-variables.ts`). Aucune liste recopiée.
+- **La déclaration** : `config/deployment.ts` déclare le format et les fichiers de déploiement, `format: null` à la pose.
+- **Le test** `config/deployment-env.spec.ts` : lit les fichiers déclarés, retient tout conteneur qui lance l'image de l'API, nomme chaque variable qui manque à chacun. Sans format déclaré, un `it.todo` qui cite `SPEC_ALL_SOC-1.02` (l'hébergement), visible à chaque `pnpm test`.
+- **Un lecteur Docker Compose** sans dépendance (`utils/tests/deployment/compose-reader.ts` : `environment`, `env_file`, ancres et `<<`, `extends` dans le même fichier, fichiers fusionnés), qui refuse avec sa ligne une forme YAML qu'il ne sait pas lire. Le contrat d'un lecteur, et comment en écrire un pour un autre format : `utils/tests/deployment/production-variables.ts`. Banc : `skills/backend/socle-nest-hexagonal/scripts/deploiement.test.mjs`.
+- **Le ticket `2`** (hébergement, `socle-monorepo`) dit comment brancher le test, et d'ajouter les fichiers de déploiement aux entrées de la tâche `test` de l'API (cache de Turborepo).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer, par une PR vers `develop`, les fichiers de `apps/api/src/config/` (`env-configuration.ts` : la séparation `EnvShape` et l'export, en gardant ses propres variables ; `required-variables.ts`, `deployment.ts`, `deployment-env.spec.ts`) et `apps/api/src/utils/tests/deployment/`, puis la ligne de `apps/api/CLAUDE.md`.
+- Hébergement décidé : déclarer le format, les fichiers et l'image dans `deployment.ts`, puis `apps/api/turbo.json` (`$TURBO_ROOT$/<chemin>` dans les `inputs` de `test`). Un rouge nomme le conteneur et la variable qui manque. Un format autre que Compose : écrire son lecteur selon `production-variables.ts`.
+## 9.26.0 — 2026-12-07
+
+Mineure : à partir du deuxième tour de relecture, seuls deux types de constats bloquent, la sécurité à tout tour ; chaque bloquant d'un tour borné dit ce qui l'admet, et la commande de contrôle du verdict le vérifie.
+
+### Ce qui change
+
+- **La règle** (skill `relecture`, étape 7). Correctif venu de la chaîne d'un projet. À partir du deuxième tour, un constat ne bloque que s'il est un bloquant du tour précédent non corrigé, ou un défaut dans ce qui a changé depuis le sommet relu au tour précédent ; tout autre défaut devient un doute (« Relevés tardifs »), que l'auteur recopie en suite dans la section `## Comments` de son ticket, et le verdict peut être `validé` avec eux, sans nouveau tour. La sécurité bloque à tout tour ; une règle métier de criticité haute et `U4` aussi, comme avant. C'est la règle du plafond appliquée dès le deuxième tour : la description du plafond dit maintenant qu'il la resserre (les lignes modifiées et les bloquants non levés n'y bloquent plus), et non une règle à part.
+- **Le verdict** (`references/verdict.md`). À un tour borné (« Relevés tardifs » porte un nombre, 0 compris), la dernière cellule de chaque bloquant finit par `; admis : repris`, `; admis : modifiée`, `; admis : sécurité` ou `; admis : règle haute` ; après le plafond, seules les deux dernières. « Relevés tardifs » ne dit plus « sans objet » pour une PR de code : la borne joue sur toute PR.
+- **`gestes.sh controle`** refuse, à un tour borné, un bloquant sans cette mention, un nombre de relevés tardifs qui n'est pas celui de leurs puces, et une ligne sous « Relevés tardifs » qui n'est pas une puce. « sans objet » (premier tour, `depuis` en échec) n'exige rien.
+- `SKILL.md` et l'ADR de la relecture indépendante (`socle-chaine-de-production`, point 11) le disent.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : la session de relecture lit le skill et joue `gestes.sh` depuis le plugin, à sa version.
+- Facultatif : reposer le point 11 de l'ADR de la relecture indépendante (gabarit de `socle-chaine-de-production`).
+
 ## 9.25.0 — 2026-12-07
 
 Mineure : une PR mise à jour avec sa branche de destination garde son verdict validé quand ses changements propres restent identiques (`git range-diff`) ; seule la CI repasse.
