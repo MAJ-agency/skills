@@ -781,10 +781,11 @@ test("passer.sh : un faux livraison/* qui ne vient d'aucun sujet repasse par la 
   assert.deepEqual(d.journal(), []);
 });
 
-test("passer.sh : livraison/* dont le sommet n'est pas dans sujet/<nom> repasse par la revue", () => {
+test("passer.sh : livraison/* dont le sommet n'est pas dans sujet/<nom> est refusée, son commit n'est ni du sujet ni de l'outillage", () => {
   const d = livraison(LIVRAISON, false);
   const r = d.lancer(script("passer.sh"), "40");
   assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(r.stdout.trim().split("\n").pop(), /livraison refusée : 1 commit ni de sujet\/lot ni de l'outillage/);
   assert.deepEqual(d.journal(), []);
 });
 
@@ -821,14 +822,129 @@ test("passer.sh : une livraison intermédiaire mise à jour avec develop reste u
   assert.match(d.git("log", "-1", "--format=%B", "origin/develop"), /^Sujet: sujet\/lot$/m);
 });
 
-test("passer.sh : un commit ajouté sur une livraison intermédiaire mise à jour la renvoie à la revue", () => {
+// Décision du produit : une livraison ne contient que des commits déjà relus (ceux du sujet, les fusions de develop et
+// les commits d'index de l'outillage). Un commit poussé à la main sur la branche de livraison n'est passé par aucune
+// relecture : la livraison est refusée (sortie 4, renvoyée), jamais relue en entier à sa place.
+const LIVRAISON_REFUSEE = /livraison refusée : 1 commit ni de sujet\/lot ni de l'outillage/;
+const REMEDE = /fermer cette PR, faire la correction par une sous-PR vers sujet\/lot \(relue\), puis relivrer/;
+const derniereLigne = (r) => r.stdout.trim().split("\n").pop();
+
+test("passer.sh : un commit ajouté sur une livraison intermédiaire mise à jour est refusé (sortie 4), le motif le nomme", () => {
   const d = livraisonMiseAJour();
   d.git("fetch", "-q", "origin");
-  d.branche(LIVRAISON, `origin/${LIVRAISON}`, { "apps/api/ajout.ts": "export const a = 1;\n" });
+  const etranger = d.branche(LIVRAISON, `origin/${LIVRAISON}`, { "apps/api/ajout.ts": "export const a = 1;\n" });
   d.git("switch", "-q", "--detach", "origin/develop");
   const r = d.lancer(script("passer.sh"), "40");
   assert.equal(r.status, 4, r.stdout + r.stderr);
-  assert.match(r.stdout, /sans section « Revue de ticket » ni « Revue adversariale »/);
+  const motif = derniereLigne(r);
+  assert.match(motif, LIVRAISON_REFUSEE);
+  assert.ok(motif.includes(etranger.slice(0, 7)), motif);
+  assert.match(motif, REMEDE);
+});
+
+test("passer.sh : un commit ordinaire poussé sur une livraison intermédiaire (valeur de test changée) est refusé avant toute écriture", () => {
+  const d = depotJouet();
+  d.branche("sujet/lot", "origin/develop", { "apps/api/lot.ts": "export const lot = 1;\n", "apps/api/lot.test.ts": "expect(lot).toBe(1);\n" });
+  d.git("push", "-q", "origin", `origin/sujet/lot:refs/heads/${LIVRAISON}`);
+  d.git("fetch", "-q", "origin");
+  const etranger = d.branche(LIVRAISON, `origin/${LIVRAISON}`, { "apps/api/lot.test.ts": "expect(lot).toBe(2);\n" }, "test(api): corrige la valeur attendue");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const avant = d.git("rev-parse", "origin/develop");
+  d.github({
+    exiges: ["qualite"],
+    checks: { "*": { [PERIMETRE]: "SUCCESS", qualite: "SUCCESS" } },
+    pulls: [pr(40, LIVRAISON, { title: "feat(demo): livraison intermédiaire", body: REVUE })],
+  });
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  const motif = derniereLigne(r);
+  assert.match(motif, LIVRAISON_REFUSEE);
+  assert.ok(motif.includes(`${etranger.slice(0, 7)} « test(api): corrige la valeur attendue »`), motif);
+  assert.match(motif, REMEDE);
+  // Une section de revue dans le corps n'y change rien : la livraison n'est jamais relue en entier à la place.
+  assert.deepEqual(d.journal(), []);
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.git("rev-parse", "origin/develop"), avant, "develop inchangé");
+  assert.equal(d.git("rev-parse", `origin/${LIVRAISON}`), etranger, "livraison inchangée");
+});
+
+test("refus.sh : la livraison refusée pour un commit hors sujet est renvoyée avec le motif qui nomme le commit et le remède", () => {
+  const d = depotJouet();
+  d.branche("sujet/lot", "origin/develop", { "apps/api/lot.ts": "export const lot = 1;\n" });
+  d.git("push", "-q", "origin", `origin/sujet/lot:refs/heads/${LIVRAISON}`);
+  d.git("fetch", "-q", "origin");
+  const etranger = d.branche(LIVRAISON, `origin/${LIVRAISON}`, { "apps/api/lot.ts": "export const lot = 2;\n" }, "fix(api): retouche");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges: ["qualite"],
+    checks: { "*": { [PERIMETRE]: "SUCCESS", qualite: "SUCCESS" } },
+    pulls: [pr(40, LIVRAISON, { title: "feat(demo): livraison intermédiaire" })],
+  });
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  const sortie = join(d.racine, "sortie-40.txt");
+  writeFileSync(sortie, r.stdout);
+  const renvoi = d.lancer(script("refus.sh"), "40", sortie);
+  assert.equal(renvoi.status, 0, renvoi.stdout + renvoi.stderr);
+  const commentaire = d.journal().find((e) => e.methode === "POST" && e.route === "issues/40/comments");
+  assert.ok(commentaire, JSON.stringify(d.journal()));
+  assert.match(commentaire.champs.body, LIVRAISON_REFUSEE);
+  assert.ok(commentaire.champs.body.includes(etranger.slice(0, 7)), commentaire.champs.body);
+  assert.match(commentaire.champs.body, REMEDE);
+});
+
+// Une livraison normale passe toujours : les commits du sujet, le commit d'index que `livrer` fait sur la branche jetable,
+// puis la fusion de develop que le capitaine y pousse.
+test("passer.sh : une livraison intermédiaire faite du sujet, d'un commit d'index et d'une fusion de develop est fusionnée", () => {
+  const d = depotJouet();
+  d.branche("sujet/lot", "origin/develop", { "apps/api/lot.ts": "export const lot = 1;\n", "docs/adr/ADR_lot.md": "# lot\n" });
+  d.git("switch", "-q", "-C", LIVRAISON, "origin/sujet/lot");
+  d.ecrire("docs/adr/README.md", "- ADR_lot.md\n");
+  d.commit("docs: régénère les index avant la livraison");
+  d.git("push", "-q", "origin", `HEAD:refs/heads/${LIVRAISON}`);
+  d.branche("develop", "origin/develop", { "docs/autre.md": "autre\n" }, "docs: autre (#39)");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges: ["qualite"],
+    checks: { "*": { [PERIMETRE]: "SUCCESS", qualite: "FAILURE" } },
+    pulls: [pr(40, LIVRAISON, { title: "feat(demo): livraison intermédiaire" })],
+  });
+  const premier = d.lancer(script("passer.sh"), "40");
+  assert.equal(premier.status, 3, premier.stdout + premier.stderr);
+  assert.match(premier.stdout, /mise à jour poussée/);
+  d.github({ checks: { "*": { [PERIMETRE]: "SUCCESS", qualite: "SUCCESS" } } });
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.git("rev-list", "--parents", "-1", "origin/develop").split(" ").length, 3, "commit de merge : deux parents");
+  assert.match(d.git("log", "-1", "--format=%B", "origin/develop"), /^Sujet: sujet\/lot$/m);
+});
+
+test("passer.sh : une fusion de develop poussée sur une livraison avec un changement en plus est refusée (sortie 4)", () => {
+  const d = depotJouet();
+  d.branche("sujet/lot", "origin/develop", { "apps/api/lot.ts": "export const lot = 1;\n" });
+  d.git("push", "-q", "origin", `origin/sujet/lot:refs/heads/${LIVRAISON}`);
+  d.branche("develop", "origin/develop", { "docs/autre.md": "autre\n" }, "docs: autre (#39)");
+  d.git("switch", "-q", "-C", LIVRAISON, `origin/${LIVRAISON}`);
+  d.git("merge", "-q", "--no-commit", "origin/develop");
+  d.ecrire("apps/api/lot.ts", "export const lot = 3;\n");
+  d.git("add", "-A");
+  d.git("commit", "-q", "--no-edit");
+  const fusion = d.git("rev-parse", "HEAD");
+  d.git("push", "-q", "origin", `HEAD:refs/heads/${LIVRAISON}`);
+  d.git("fetch", "-q", "origin");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges: ["qualite"],
+    checks: { "*": { [PERIMETRE]: "SUCCESS", qualite: "SUCCESS" } },
+    pulls: [pr(40, LIVRAISON, { title: "feat(demo): livraison intermédiaire" })],
+  });
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  const motif = derniereLigne(r);
+  assert.match(motif, LIVRAISON_REFUSEE);
+  assert.ok(motif.includes(fusion.slice(0, 7)), motif);
+  assert.deepEqual(d.journal(), []);
 });
 
 // Les lectures `git diff --name-only` qui décident d'une dispense lisent sans détection des renommages :
@@ -867,7 +983,7 @@ test("passer.sh : la revue exigée lit les chemins sans renommage ni guillemets 
   }
 });
 
-test("passer.sh : une livraison intermédiaire qui supprime un fichier derrière un index généré renommé repasse par la revue", () => {
+test("passer.sh : une livraison intermédiaire qui supprime un fichier derrière un index généré renommé est refusée : son commit n'est ni du sujet ni de l'outillage", () => {
   const d = depotJouet();
   // Un index généré par motif (`docs/generes/*.json`) : un chemin neuf sous ce motif est un index.
   d.ecrire(
@@ -893,7 +1009,7 @@ test("passer.sh : une livraison intermédiaire qui supprime un fichier derrière
   });
   const r = d.lancer(script("passer.sh"), "40");
   assert.equal(r.status, 4, r.stdout + r.stderr);
-  assert.match(r.stdout, /sans section « Revue de ticket » ni « Revue adversariale »/);
+  assert.match(derniereLigne(r), LIVRAISON_REFUSEE);
   assert.deepEqual(d.journal(), []);
 });
 
@@ -939,7 +1055,7 @@ test("passer.sh : une livraison intermédiaire dont un index sans commande est c
   assert.equal(d.git("rev-list", "--parents", "-1", "origin/develop").split(" ").length, 3, "commit de merge : deux parents");
 });
 
-test("passer.sh : une livraison intermédiaire dont un index sans commande n'est pas celui de develop (autre contenu, ou retiré) repasse par la revue", () => {
+test("passer.sh : une livraison intermédiaire dont un index sans commande n'est pas celui de develop (autre contenu, ou retiré) est refusée : son commit n'est ni du sujet ni de l'outillage", () => {
   const gestes = {
     "autre contenu": (d) => d.branche(LIVRAISON, `origin/${LIVRAISON}`, { "docs/genere.json": '{"pirate":true}\n' }, "docs: genere"),
     retiré: (d) => {
@@ -954,7 +1070,7 @@ test("passer.sh : une livraison intermédiaire dont un index sans commande n'est
     const avant = d.git("rev-parse", "origin/develop");
     const r = d.lancer(script("passer.sh"), "40");
     assert.equal(r.status, 4, `${cas} : ${r.stdout}${r.stderr}`);
-    assert.match(r.stdout, /sans section « Revue de ticket » ni « Revue adversariale »/, cas);
+    assert.match(derniereLigne(r), LIVRAISON_REFUSEE, cas);
     d.git("fetch", "-q", "origin");
     assert.equal(d.git("rev-parse", "origin/develop"), avant, `${cas} : develop inchangé`);
   }
@@ -974,11 +1090,11 @@ function outilsSansRegeneres(d) {
   return dossier;
 }
 
-test("passer.sh : sans liste lisible des index régénérés, une livraison dont un index sans commande n'est pas celui de develop repasse par la revue", () => {
+test("passer.sh : sans liste lisible des index régénérés, une livraison dont un index sans commande n'est pas celui de develop est refusée (aucun index à commande dispensé)", () => {
   const d = livraisonIndexSansCommande((d) => d.branche(LIVRAISON, `origin/${LIVRAISON}`, { "docs/genere.json": '{"pirate":true}\n' }, "docs: genere"));
   const r = d.lancer(join(outilsSansRegeneres(d), "passer.sh"), "40");
   assert.equal(r.status, 4, r.stdout + r.stderr);
-  assert.match(r.stdout, /sans section « Revue de ticket » ni « Revue adversariale »/);
+  assert.match(derniereLigne(r), LIVRAISON_REFUSEE);
 });
 
 test("passer.sh : la livraison d'une branche sujet/ nomme son sujet dans le corps du commit de merge", () => {
@@ -1454,7 +1570,7 @@ function livraisonMotif(geste) {
   });
   return d;
 }
-test("passer.sh : une livraison intermédiaire qui ajoute ou réécrit un fichier sous un index déclaré par motif repasse par la revue", () => {
+test("passer.sh : une livraison intermédiaire qui ajoute ou réécrit un fichier sous un index déclaré par motif est refusée : son commit n'est ni du sujet ni de l'outillage", () => {
   const gestes = {
     "fichier en trop": (d) => d.ecrire("apps/gen/pirate.ts", "export const pirate = 1;\n"),
     "ancien fichier réécrit": (d) => d.ecrire("apps/gen/ancien.ts", "export const pirate = 1;\n"),
@@ -1464,7 +1580,7 @@ test("passer.sh : une livraison intermédiaire qui ajoute ou réécrit un fichie
     const avant = d.git("rev-parse", "origin/develop");
     const r = d.lancer(script("passer.sh"), "40");
     assert.equal(r.status, 4, `${cas} : ${r.stdout}${r.stderr}`);
-    assert.match(r.stdout, /sans section « Revue de ticket » ni « Revue adversariale »/, cas);
+    assert.match(derniereLigne(r), LIVRAISON_REFUSEE, cas);
     d.git("fetch", "-q", "origin");
     assert.equal(d.git("rev-parse", "origin/develop"), avant, `${cas} : develop inchangé`);
   }

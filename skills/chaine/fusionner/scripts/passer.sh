@@ -57,7 +57,8 @@
 #      la boucle s'arrête (ARRÊT), jamais une PR mise de côté « sans CI » → un admin règle develop, puis relancer
 #   4  refus que l'auteur peut corriger (migration plus ancienne que la dernière de develop,
 #      titre trop long, sans section « Revue adversariale », titre de code sur un diff docs seul, lien
-#      symbolique sur un index généré ; en régime 8, aucun tour de relecture validé pour le contenu du sommet, à
+#      symbolique sur un index généré, livraison de sujet qui porte un commit ni du sujet ni de l'outillage
+#      (`commits_hors_sujet` de github.sh : la fermer, corriger par une sous-PR vers le sujet, relivrer) ; en régime 8, aucun tour de relecture validé pour le contenu du sommet, à
 #      l'éligibilité ou juste avant la fusion, une PR empilée, un chemin sensible hors de la ligne `Sensibles:` de son
 #      ticket ou une PR sans ticket qui en touche un) : la dernière ligne dit pourquoi ; boucle.sh renvoie
 #      la PR (refus.sh) avec ce motif, jamais de saut silencieux
@@ -79,6 +80,8 @@
 #      retard), c'est une course : sortie 5 ; develop illisible à la relecture, 5 aussi (coupure) ; `ascendance` en
 #      échec, 3
 #   3  contrôle d'ascendance illisible (réf absente, git en échec) : la boucle s'arrête → lire la cause, relancer
+#   3  commits d'une livraison de sujet illisibles (`commits_hors_sujet` : réf absente, git en échec) : la boucle
+#      s'arrête → lire la cause, relancer
 #   5  develop a bougé trois fois pendant la CI (deux reprises de la mise à jour déjà jouées) → relancer
 #   5  develop ou la PR a bougé en route → relancer. develop a bougé sans le capitaine :
 #      retrouver qui a fusionné (`gh api 'repos/{owner}/{repo}/pulls?state=closed&sort=updated&direction=desc'`,
@@ -195,11 +198,23 @@ if [[ "$tete" == sujet/* ]]; then
   nom_sujet=${tete#sujet/}
 elif [[ "$tete" =~ ^livraison/(.+)-[0-9]{8}-[0-9]{4}$ ]]; then
   nom_sujet=${BASH_REMATCH[1]}
-  if git fetch -q origin "sujet/$nom_sujet" 2>/dev/null && livraison_intermediaire "$nom_sujet" "$origine"; then
-    livraison_sujet=1
-  else
-    nom_sujet=''
+  # Refspec explicite : un clone `--single-branch` ne met à jour aucune `origin/sujet/<nom>` sur un fetch nu.
+  if git fetch -q origin "+refs/heads/sujet/$nom_sujet:refs/remotes/origin/sujet/$nom_sujet" 2>/dev/null; then
+    # Décision du produit : une livraison ne contient que des commits déjà relus, ceux du sujet et ceux que l'outillage
+    # produit (fusion de develop, index générés) ; un commit poussé à la main sur la branche de livraison n'est passé par
+    # aucune relecture (cas vécu sur un projet : une valeur de test fausse, entrée dans develop par une livraison).
+    # Refus que l'auteur corrige (renvoi, sortie 4), joué dès l'éligibilité, jamais une relecture de la livraison
+    # entière à la place : la correction passe par une sous-PR vers le sujet, puis une nouvelle livraison. Le capitaine
+    # fusionne ensuite le sommet qu'il a testé (`sha`), dont les seuls commits de plus sont ses propres mises à jour.
+    motif=$(commits_hors_sujet "$nom_sujet" "$origine") && statut=0 || statut=$?
+    case $statut in
+      0) ;;
+      1) sortir 4 "$motif" ;;
+      *) sortir 3 "$motif : la livraison n'entre pas sans ce contrôle" ;;
+    esac
+    if livraison_intermediaire "$nom_sujet" "$origine"; then livraison_sujet=1; fi
   fi
+  [ "$livraison_sujet" = 1 ] || nom_sujet=''
 fi
 
 # Point de départ des commits propres à la PR (corps du squash).

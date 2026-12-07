@@ -2,6 +2,25 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.24.0 — 2026-12-07
+
+Mineure : une livraison de sujet ne contient que des commits déjà relus ; le capitaine refuse celle qui porte un commit poussé à la main sur sa branche.
+
+### Ce qui change
+
+- **Le défaut** : une livraison de sujet entre dans develop sans relecture propre, puisque chaque sous-PR du sujet a été relue. Sur un projet, une session a poussé directement un commit ordinaire (un parent, une valeur de test changée) sur la branche `livraison/<nom>-<date>` : ce commit n'est passé par aucune relecture, et sa valeur fausse a cassé la compilation d'un autre sujet.
+- **Décision du produit : ces commits sont interdits.** Une correction passe par une sous-PR vers le sujet, qui est relue ; la livraison ne contient que des commits du sujet et des commits que l'outillage produit lui-même.
+- **`commits_hors_sujet <nom> <sommet>`** (skill `fusionner`, `github.sh`) : chaque commit du sommet absent d'`origin/develop` est atteignable depuis `origin/sujet/<nom>` (le sujet n'avance que sans force : il contient le sommet que la livraison a pris), ou est un commit de l'outillage, jugé commit par commit : une fusion de develop (second parent sur la ligne des premiers parents de develop, arbre = fusion calculée de ses parents aux index générés près, la forme de `meme-contenu.sh`), ou un commit à un parent qui ne touche que des index générés dispensés (`docs: régénère les index avant la livraison`, `… après mise à jour avec develop`). La dispense des index est celle que `livraison_intermediaire` appliquait déjà à l'arbre de la livraison, sortie dans `hors_index_dispenses` et partagée par les deux.
+- **`passer.sh`** joue ce contrôle sur toute tête `livraison/<nom>-<date>` dont le sujet existe, dès l'éligibilité (`--eligibilite` compris), avant toute écriture : un commit étranger, sortie 4, et la boucle renvoie la livraison (`refus.sh`) avec un motif d'une ligne qui nomme chaque commit (sha court et sujet) et le remède : fermer la PR, faire la correction par une sous-PR vers `sujet/<nom>`, puis relivrer. Une telle livraison n'est plus relue en entier à la place. Contrôle illisible (réf absente, git en échec) : sortie 3, la boucle s'arrête. Le sujet se rapatrie par un refspec explicite.
+- **Documentation** : la règle dans les skills `sujet` (« Livrer ») et `fusionner` (« Le verdict »), et dans l'ADR « relecture indépendante » du socle (point 4).
+- **Hook d'agent** : aucun refus de `git push` vers `livraison/*` n'est ajouté. Sans `gh` utilisable, `sujet.sh livrer` d'une livraison intermédiaire demande à la session de pousser elle-même la branche jetable (`git push origin <sha>:refs/heads/livraison/…`) ; un refus simple casserait ce chemin, et le contrôle du capitaine couvre aussi un push humain.
+
+### Ce qu'un projet fait pour en profiter
+
+- **Reposer `scripts/chaine/`** (`/maj-skills:fusionner poser`, avec `sujet.sh` du skill `sujet`) : `github.sh`, `passer.sh` et le banc `fusionner.test.mjs`. La boucle se relance d'elle-même sur la version de develop dès que la PR qui la repose y est entrée.
+- Reposer le point 4 de l'ADR « relecture indépendante » du socle.
+- Une livraison ouverte avant la mise à jour qui porte un commit hors sujet sera renvoyée au passage suivant : la fermer, faire passer la correction par une sous-PR vers le sujet, puis relivrer.
+
 ## 9.23.0 — 2026-12-06
 
 Mineure : les index générés ne sont plus jamais en conflit dans une fusion faite par une session ; un pilote de fusion git les prend de l'autre côté, puis les régénère.
