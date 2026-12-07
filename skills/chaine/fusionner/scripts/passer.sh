@@ -179,8 +179,10 @@ tete=$(champ .head.ref)
 titre=$(champ .title)
 # Sujet du squash trop long : vu avant la CI, pas après. #479 et #454, nuit du 14/10 : un passage
 # complet (mise à jour, push, ~14 min de checks) perdu chacune pour un titre à 124 et 122 caractères.
+# Une livraison de sujet se juge plus bas, une fois reconnue : le capitaine raccourcit lui-même son titre.
 longueur=$(node -e 'console.log(String([...process.argv[1]].length))' "$titre (#$N)")
-[ "$longueur" -le 120 ] || sortir 4 "sujet du squash à $longueur caractères (> 120) : raccourcir le titre de la PR"
+[ "$longueur" -le 120 ] || [[ "$tete" == sujet/* || "$tete" == livraison/* ]] ||
+  sortir 4 "sujet du squash à $longueur caractères (> 120) : raccourcir le titre de la PR"
 # Clone superficiel (sessions cloud : `--depth`) : les commits de develop au-delà de la profondeur
 # n'y sont pas vus comme ancêtres. Merge-base faux, donc mise à jour et corps du squash faux. Cas
 # vécu, #478 le 15/10 : 215 commits de develop dans le corps (445 Ko, refusé par le système).
@@ -215,6 +217,22 @@ elif [[ "$tete" =~ ^livraison/(.+)-[0-9]{8}-[0-9]{4}$ ]]; then
     if livraison_intermediaire "$nom_sujet" "$origine"; then livraison_sujet=1; fi
   fi
   [ "$livraison_sujet" = 1 ] || nom_sujet=''
+fi
+# Le titre d'une livraison de sujet, au-delà de 120 caractères avec ` (#<n>)` : aucune session n'en est l'auteur, un
+# renvoi resterait sans suite (cas vécu : une livraison renvoyée pour son titre, jamais reprise). Le capitaine le
+# raccourcit lui-même, avant la CI : le préfixe Conventional Commits gardé, le reste coupé à un mot et terminé par
+# « … ». En éligibilité et en pré-contrôle, rien n'est écrit : le passage le fera. Une fausse livraison est renvoyée.
+if [ "$longueur" -gt 120 ]; then
+  [ "$livraison_sujet" = 1 ] || sortir 4 "sujet du squash à $longueur caractères (> 120) : raccourcir le titre de la PR"
+  court=$(node "$PASSER_OUTILS/titre-court.mjs" "$titre" "$N") || sortir 3 "titre de la livraison illisible pour le raccourcir"
+  if [ "$ELIGIBILITE" = 1 ]; then
+    log "titre de la livraison à $longueur caractères : le passage le raccourcira en « $court »"
+  else
+    gh api -X PATCH "$DEPOT/pulls/$N" -f title="$court" >/dev/null </dev/null ||
+      sortir 5 "titre de la livraison non raccourci (PATCH refusé) : reprise au tour suivant, aucun renvoi"
+    log "titre de la livraison raccourci par le capitaine ($longueur caractères > 120) : « $court »"
+    titre=$court
+  fi
 fi
 
 # Point de départ des commits propres à la PR (corps du squash).

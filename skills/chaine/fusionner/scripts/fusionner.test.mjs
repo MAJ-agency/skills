@@ -773,6 +773,27 @@ test("passer.sh : une vraie livraison intermédiaire est fusionnée par commit d
   );
 });
 
+// Défaut relevé en exploitation : une livraison au titre trop long était renvoyée, et aucune session ne la reprenait.
+test("passer.sh : le titre trop long d'une livraison est raccourci par le capitaine avant la CI, puis la livraison est fusionnée ; l'éligibilité n'écrit rien", () => {
+  const d = livraison(LIVRAISON, true);
+  d.github({
+    exiges: ["qualite"],
+    checks: { "*": { [PERIMETRE]: "SUCCESS", qualite: "SUCCESS" } },
+    pulls: [pr(40, LIVRAISON, { title: `feat(demo): ${"mot ".repeat(40).trim()}` })],
+  });
+  const eligible = d.lancer(script("passer.sh"), "--eligibilite", "40");
+  assert.equal(eligible.status, 0, eligible.stdout + eligible.stderr);
+  assert.deepEqual(ecritures(d).filter((e) => e.startsWith("PATCH pulls/40")), []);
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const patch = horsPassage(d).find((e) => e.methode === "PATCH" && e.route === "pulls/40");
+  assert.ok(patch, JSON.stringify(horsPassage(d)));
+  assert.match(patch.champs.title, /^feat\(demo\): (mot )+mot…$/);
+  assert.ok([...`${patch.champs.title} (#40)`].length <= 120);
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.git("log", "-1", "--format=%s", "origin/develop"), `${patch.champs.title} (#40)`);
+});
+
 test("passer.sh : un faux livraison/* qui ne vient d'aucun sujet repasse par la revue", () => {
   const d = livraison("livraison/x-20261109-1200", false);
   const r = d.lancer(script("passer.sh"), "40");
