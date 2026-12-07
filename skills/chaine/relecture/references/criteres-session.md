@@ -39,3 +39,5 @@ C4  Sécurité — commande intégrée /security-review. Une faille que `/securi
 ```
 
 Le constat de `C4` cite la faille comme `/security-review` la nomme. Ce que la commande propose sans faille (durcissement, conseil) n'est pas un constat. Un fichier binaire sous un chemin sensible n'est lu ni par elle ni par un axe : le verdict est `incomplet`, sans bloquant. Les fiches de règles (`CLAUDE.md`, `.claude/rules/`) se lisent sur la base : l'arbre relu ne porte aucun fichier de consigne.
+
+Aucun de ces contrôles ne juge la forme. Un constat de forme d'un axe (`D7`, `S11` dans un fichier de test, un renvoi de ligne, une mise en page) n'est bloquant à aucun tour : il va sous « Pour la passe de forme », ou au tableau en doute (étape 7 de `SKILL.md`, « La forme ne bloque à aucun tour »), et la commande de contrôle refuse un bloquant qui cite `D7`, ou `S11` sur un fichier de test.

@@ -557,6 +557,17 @@ test('lot 5a, lireCleRelecture : la forme que le Relecteur lit, ni plus ni moins
     assert.equal(lire({ relecture: r }), 'illisible', JSON.stringify(r));
 });
 
+test('lireCleRelecture : `double` (`sensibles` ou `criticite`) et `plafondTours` (`{ documentation, code }`, des entiers, 1 ou plus) ; une autre forme rend la clé illisible, comme chez le Relecteur', () => {
+  const lire = (r) => revueExigee.lireCleRelecture(JSON.stringify({ relecture: { depuis: '2026-12-01T10:00:00Z', ...r } }));
+  const attendu = { depuis: Date.UTC(2026, 11, 1, 10), documentationSimple: false, securityReview: 'pr' };
+  assert.deepEqual([...revueExigee.MODES_DOUBLE], ['sensibles', 'criticite']);
+  assert.deepEqual({ ...revueExigee.PLAFOND_TOURS }, { documentation: 2, code: 3 });
+  for (const r of [{ double: 'sensibles' }, { double: 'criticite' }, { plafondTours: {} }, { plafondTours: { documentation: 2 } }, { plafondTours: { documentation: 1, code: 5 } }])
+    assert.deepEqual(lire(r), attendu, JSON.stringify(r));
+  for (const r of [{ double: 'toujours' }, { double: true }, { double: null }, { plafondTours: null }, { plafondTours: 2 }, { plafondTours: [] }, { plafondTours: { documentation: 0 } }, { plafondTours: { code: 2.5 } }, { plafondTours: { documentation: '2' } }, { plafondTours: { tickets: 2 } }])
+    assert.equal(lire(r), 'illisible', JSON.stringify(r));
+});
+
 test('lot 5a, regimeDeLaPr : 8 si la base porte la clé et la PR est ouverte strictement après `depuis` ; base hors de la chaîne, 7 ; illisible dit', () => {
   const contrat = JSON.stringify({ relecture: { depuis: '2026-11-17T09:00:00Z' } });
   const lus = [];

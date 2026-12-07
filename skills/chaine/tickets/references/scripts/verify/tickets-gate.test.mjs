@@ -227,7 +227,7 @@ test('gate complet : `Sensibles:` ou `Relecture:` mal formée est refusée avec 
 
 // Lot 5c : en régime 8, le gate lit la criticité des règles citées par les lecteurs de `double-relecture.mjs`, posé à
 // `scripts/chaine/` avec la grammaire à `scripts/docs/` ; sans lui, il s'arrête en le disant.
-test('régime 8 : sans `Label: contre-revue` un ticket prêt sensible passe ; un ticket ouvert qui cite une règle haute sans `Relecture: double` est refusé ; sans double-relecture.mjs, sortie 2', () => {
+test('régime 8, réglage `criticite` : sans `Label: contre-revue` un ticket prêt sensible passe ; un ticket ouvert qui cite une règle haute sans `Relecture: double` est refusé ; sans double-relecture.mjs, sortie 2', () => {
   // Posé dans un projet, à côté (scripts/chaine/, scripts/docs/) ; dans le plugin, dans les skills fusionner et socle-monorepo.
   const premier = (...chemins) => readFileSync(chemins.map((c) => new URL(c, import.meta.url)).find((u) => existsSync(u)), 'utf8');
   const OUTILS = {
@@ -235,7 +235,7 @@ test('régime 8 : sans `Label: contre-revue` un ticket prêt sensible passe ; un
     'scripts/docs/identifiants.mjs': premier('../docs/identifiants.mjs', '../../../../../monorepo/socle-monorepo/references/scripts/docs/identifiants.mjs'),
   };
   const REGLE = (niveau) => `---\nkey: RULE_ALL_SOC-1\ncriticality:\n  level: ${niveau}\n---\n# Règle\n`;
-  const HUIT = { '.claude/chaine.json': '{"cheminsSensibles":["apps/api/src/**/auth/**"],"relecture":{"depuis":"2026-11-21T09:00:00Z"}}\n' };
+  const HUIT = { '.claude/chaine.json': '{"cheminsSensibles":["apps/api/src/**/auth/**"],"relecture":{"depuis":"2026-11-21T09:00:00Z","double":"criticite"}}\n' };
   const ticket = (relecture, ligne = 'Règles') => PRET_SENSIBLE('').replace('Type: task\n', `Type: task\n${ligne}: RULE_ALL_SOC-1\n${relecture}`);
   const depot = (niveau, relecture, outils = OUTILS, ligne = 'Règles') =>
     depotJouet({ fichiers: { ...DETTE, ...HUIT, ...outils, 'docs/metier/regles/all/RULE_ALL_SOC-1.md': REGLE(niveau), 'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.01.issue.md': ticket(relecture, ligne) } });
@@ -271,6 +271,19 @@ test('régime 8 : sans `Label: contre-revue` un ticket prêt sensible passe ; un
   const enVigueur = lancer(depot('medium', '', { ...OUTILS, ...index('validated') }));
   assert.equal(enVigueur.status, 1, "règle haute en vigueur dans l'index : Relecture: double exigée");
   assert.match(enVigueur.stderr, /régime 8 : ligne `Relecture: double` absente alors que le ticket cite RULE_ALL_SOC-1/);
+});
+
+// Décision du produit du 2026-12-07 : au défaut `sensibles` de `relecture.double`, une règle haute ne demande plus
+// qu'une relecture ; le gate n'exige plus la ligne `Relecture: double`, et ne lit pas la criticité.
+test('régime 8, défaut `sensibles` : un ticket ouvert qui cite une règle haute, sans `Relecture: double`, passe ; la ligne reste admise ; la criticité ne se lit pas, double-relecture.mjs n’est pas exigé', () => {
+  const REGLE = '---\nkey: RULE_ALL_SOC-1\ncriticality:\n  level: high\n---\n# Règle\n';
+  const ticket = (relecture, ligne = 'Règles') => PRET_SENSIBLE('').replace('Type: task\n', `Type: task\n${ligne}: RULE_ALL_SOC-1\n${relecture}`);
+  for (const relecture of [{ depuis: '2026-11-21T09:00:00Z' }, { depuis: '2026-11-21T09:00:00Z', double: 'sensibles' }])
+    for (const [ligne, double] of [['Règles', ''], ['Prouve', ''], ['Règles', 'Relecture: double\n']]) {
+      const contrat = { '.claude/chaine.json': `${JSON.stringify({ cheminsSensibles: ['apps/api/src/**/auth/**'], relecture })}\n` };
+      const r = lancer(depotJouet({ fichiers: { ...DETTE, ...contrat, 'docs/metier/regles/all/RULE_ALL_SOC-1.md': REGLE, 'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.01.issue.md': ticket(double, ligne) } }));
+      assert.equal(r.status, 0, `${JSON.stringify(relecture)} ${ligne} ${double} : ${r.stdout}${r.stderr}`);
+    }
 });
 
 // ── K3 de la preuve suffisante : l'index commis au pivot 3 décide, son `project.sufficiency` dit refus ou avertissement ─

@@ -119,7 +119,10 @@ const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const MODELES = ['opus', 'sonnet'];
 const ETATS = ['vivante', 'morte', 'plafond', 'couple'];
 // Les valeurs du gabarit d'avant `documentationSimple: true` et l'effort élevé : un contrat sans la sous-clé garde son comportement (spec `cout-relecture`, A-2).
-const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false, securityReview: 'pr' };
+// `double` et `plafondTours` (décision du produit du 2026-12-07) : leurs défauts appliquent la décision, sous-clé absente
+// comprise ; `double` se lit dans `double-relecture.mjs`, ici seulement contrôlé, comme le capitaine le contrôle.
+const DEFAUTS = { delai: 120, ordinaire: { modele: 'opus', effort: 'medium' }, sensible: { modele: 'opus', effort: 'xhigh' }, documentationSimple: false, securityReview: 'pr', double: 'sensibles', plafondTours: { documentation: 2, code: 3 } };
+const MODES_DOUBLE = ['sensibles', 'criticite'];
 
 class Arret extends Error {
   constructor(code, message) {
@@ -197,7 +200,9 @@ const rapatrier = () => gitOk('fetch', '-q', '--prune', 'origin', '+refs/heads/*
 // La clé `relecture` du contrat d'une base : `null` (pas de contrat, ou pas de clé : régime 7), `'illisible'`, ou
 // la clé lue, ses valeurs par défaut complétées. `depuis` : UTC en `Z`, avec ou sans millisecondes ; un décalage
 // (`+00:00`) n'est pas admis. `modele` : un alias, `opus` ou `sonnet`, jamais un identifiant daté. `documentationSimple` :
-// un booléen, `false` par défaut ; une autre valeur rend la clé illisible.
+// un booléen, `false` par défaut ; une autre valeur rend la clé illisible. `double` : `sensibles` (le défaut) ou
+// `criticite`. `plafondTours` : `{ documentation, code }`, chacun un entier, 1 ou plus (2 et 3 par défaut), aucune autre
+// clé ; une autre forme rend la clé illisible.
 function contrat(base) {
   if (git('cat-file', '-e', `refs/remotes/origin/${base}:.claude/chaine.json`).status !== 0) return null;
   let c;
@@ -214,7 +219,20 @@ function contrat(base) {
   if (!couple(r.ordinaire) || !couple(r.sensible)) return 'illisible';
   if (r.documentationSimple !== undefined && typeof r.documentationSimple !== 'boolean') return 'illisible';
   if (r.securityReview !== undefined && !['pr', 'livraison'].includes(r.securityReview)) return 'illisible';
-  return { depuis: Date.parse(r.depuis), delai: r.delai ?? DEFAUTS.delai, ordinaire: r.ordinaire ?? DEFAUTS.ordinaire, sensible: r.sensible ?? DEFAUTS.sensible, documentationSimple: r.documentationSimple ?? DEFAUTS.documentationSimple, securityReview: r.securityReview ?? DEFAUTS.securityReview };
+  if (r.double !== undefined && !MODES_DOUBLE.includes(r.double)) return 'illisible';
+  const tours = r.plafondTours;
+  const entier = (x) => x === undefined || (Number.isSafeInteger(x) && x >= 1);
+  if (tours !== undefined && (tours === null || typeof tours !== 'object' || Array.isArray(tours) || Object.keys(tours).some((k) => !['documentation', 'code'].includes(k)) || !entier(tours.documentation) || !entier(tours.code))) return 'illisible';
+  return {
+    depuis: Date.parse(r.depuis),
+    delai: r.delai ?? DEFAUTS.delai,
+    ordinaire: r.ordinaire ?? DEFAUTS.ordinaire,
+    sensible: r.sensible ?? DEFAUTS.sensible,
+    documentationSimple: r.documentationSimple ?? DEFAUTS.documentationSimple,
+    securityReview: r.securityReview ?? DEFAUTS.securityReview,
+    double: r.double ?? DEFAUTS.double,
+    plafondTours: { ...DEFAUTS.plafondTours, ...(tours ?? {}) },
+  };
 }
 
 // Le diff propre de la PR : `{ fichiers }`, un chemin par élément, ou `{ cause, a }` quand il ne se lit pas, `a` étant
@@ -351,7 +369,10 @@ async function decision(json, sessions) {
       raisons[s] = (r.stderr ?? '').split('\n').map((l) => l.trim()).filter(Boolean).at(-1) ?? 'sans raison écrite';
     }
     const perimetre = faitsDuPerimetre(await modules(), pr, json, fichiers, commentaires);
-    const decide = d.decider({ ...commun, commentaires, exiges: faits.exiges, sensible: securite(await modules(), cle, faits.sensible, pr), memeContenu, ...(perimetre === undefined ? {} : { perimetre }) });
+    // Le plafond de tours par type de PR (`relecture.plafondTours`) : `documentation` quand le diff propre n'exige pas la
+    // revue (la définition du périmètre), `code` sinon, et pour des scripts posés d'avant, sans les faits du périmètre.
+    const plafond = perimetre?.documentation === true ? cle.plafondTours.documentation : cle.plafondTours.code;
+    const decide = d.decider({ ...commun, commentaires, exiges: faits.exiges, sensible: securite(await modules(), cle, faits.sensible, pr), memeContenu, plafond, ...(perimetre === undefined ? {} : { perimetre }) });
     const geste = decide.note === undefined ? decide : { ...decide, note: { ...decide.note, raison: raisons[decide.note.sommet] ?? 'sans raison écrite' } };
     const marques = d.lireMarques(commentaires, { tolerant: true });
     const demande = marques.demandes.at(-1) ?? { auteur: null, conducteur: null };

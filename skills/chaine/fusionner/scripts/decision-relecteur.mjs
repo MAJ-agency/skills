@@ -79,7 +79,11 @@ import { LectureIllisible, corpsLu, fichiersNommes, lireVerdict, retenir } from 
 
 export const ETIQUETTES = ['à-relire', 'à-reprendre', 'à-fusionner', 'fusion-bloquée']; // « les quatre »
 export const DELAI_MS = 2 * 60 * 60 * 1000; // `relecture.delai` par défaut : deux heures
-export const PLAFOND = 3; // trois tours comptés
+export const PLAFOND = 3; // trois tours comptés, sans `plafond` reçu (une PR de code, `relecture.plafondTours.code`)
+export const PLAFOND_DOCUMENTATION = 2; // `relecture.plafondTours.documentation` par défaut (décision du produit du 2026-12-07)
+const ORDINAUX = ['premier', 'deuxième', 'troisième', 'quatrième', 'cinquième', 'sixième', 'septième', 'huitième', 'neuvième', 'dixième'];
+/** Le rang d'un tour en toutes lettres : « deuxième tour », « troisième tour », ou « tour 12 » au-delà du dixième. */
+const auTour = (n) => (n <= ORDINAUX.length ? `${ORDINAUX[n - 1]} tour` : `tour ${n}`);
 export const TEXTE_PLAFOND = 'Plafond — décision attendue';
 export const TEXTE_PANNE = 'Relecture en panne';
 export const TEXTE_ILLISIBLE = 'Lecture illisible — ';
@@ -526,6 +530,7 @@ function verifierContexte(e) {
   if (e.exiges !== ILLISIBLE && !(Number.isSafeInteger(e.exiges) && e.exiges >= 1)) refuser('exiges', `un entier, 1 ou plus, ou « ${ILLISIBLE} »`);
   if (typeof e.sensible !== 'boolean') refuser('sensible', 'un booléen');
   if (e.memeContenu !== undefined && !estObjet(e.memeContenu)) refuser('memeContenu', 'une table par sommet');
+  if (e.plafond !== undefined && !(Number.isSafeInteger(e.plafond) && e.plafond >= 1)) refuser('plafond', 'un entier, 1 ou plus');
 }
 
 // La première cause d'illisible d'un calcul reçu, ou `null`. Une décision de plafond finale sans plafond plus ancien
@@ -577,6 +582,9 @@ const ETATS_DE_SESSION = ['vivante', 'morte', 'plafond', 'couple'];
  * @property {Record<string, 'vivante'|'morte'|'plafond'|'couple'>} [sessions]  l'état des sessions, quand il est connu ;
  *   `couple` : la session tourne à un autre modèle ou un autre effort que ceux que la PR demande (A-182) : hors
  *   service comme `morte` ou `plafond`, elle est remplacée, une fois par avis, cause `couple`
+ * @property {number} [plafond]                       le nombre de tours comptés qui pose le plafond (règle 1) ; `PLAFOND` sans lui.
+ *   Le Relecteur le lit dans `relecture.plafondTours` du contrat de la base, selon le type de la PR : `documentation`
+ *   (2 par défaut) quand son diff propre n'exige pas la revue, `code` (3 par défaut) sinon
  * @property {{ documentation: boolean, fichiers: string[], delta?: string[]|'illisible', cause?: string }} [perimetre]
  *   les faits du périmètre, absents d'un appelant d'avant : `documentation`, le diff propre n'exige pas la revue
  *   (`exigeRevue` de revue-exigee.mjs, sur le contrat de la base) ; `fichiers`, le diff propre de la tête ; `delta`,
@@ -669,16 +677,17 @@ export function decider(etat) {
   const relanceDans = (t, s) => t.distributions.findLast((d) => d.mention === 'relance' && d.cible === s) ?? null;
   const depuis = (t, s) => Date.parse((relanceDans(t, s) ?? t.distributions.find((d) => d.sessions.includes(s))).date);
 
-  // Règle 1 — le plafond, et là seulement : une décision attendue, ou le plafond d'office sans redemande ; sinon trois
-  // tours comptés ou plus.
+  // Règle 1 — le plafond, et là seulement : une décision attendue, ou le plafond d'office sans redemande ; sinon
+  // `plafond` tours comptés ou plus (trois sans lui ; deux pour une PR de documentation, que le Relecteur passe).
   const plafond = marques.plafonds.at(-1)?.rang ?? -1;
   if (plafond > (marques.decisions.at(-1)?.rang ?? -1)) return etiqueter(1, 'à-reprendre', `PR ${numero} : décision de plafond attendue`);
   // Le plafond d'office sans demande plus récente : l'auteur corrige et redemande la relecture (spec relecture-bornee, A-10).
   const office = marques.finales.at(-1);
   if (office?.office && office.rang === plafond && !marques.demandes.some((d) => d.rang > office.rang)) return etiqueter(1, 'à-reprendre', `PR ${numero} : régime restreint posé d'office, redemande de relecture attendue`);
-  const auPlafond = lesTours.filter((t) => t.compte).length >= PLAFOND;
+  const plafondDeTours = etat.plafond ?? PLAFOND;
+  const auPlafond = lesTours.filter((t) => t.compte).length >= plafondDeTours;
 
-  // L'attente d'un tour refusé (A-265 (1), A-269, A-270), en règle 1 s'il est le troisième compté, en règle 4 sinon :
+  // L'attente d'un tour refusé (A-265 (1), A-269, A-270), en règle 1 s'il est le dernier compté avant le plafond, en règle 4 sinon :
   // le dernier tour porte sur le contenu de la tête, il est refusé, une session de sa dernière distribution n'a pas
   // rendu de verdict, et la PR ne porte pas `à-fusionner` (un refus tardif s'y annonce toujours au passage où il
   // arrive). Le refus ne s'annonce, et le plafond ne tombe, qu'une fois tous ses verdicts rendus, l'échéance passée,
@@ -699,11 +708,11 @@ export function decider(etat) {
     // Le premier plafond d'une PR : le plafond d'office, au dernier tour compté (spec relecture-bornee, A-8, A-9).
     if (marques.plafonds.length === 0 && marques.decisions.length === 0) {
       const { numero: tour, sommet } = lesTours.filter((t) => t.compte).at(-1);
-      const t = `PR ${numero} : plafond au troisième tour refusé, régime restreint posé d'office`;
-      const lignes = [ligne('auteur', `${refus} ; plafond au troisième tour refusé : régime restreint, seuls la sécurité et les règles hautes bloquent encore`), ligne('conducteur', t), ligne('architecte', t)];
+      const t = `PR ${numero} : plafond au ${auTour(plafondDeTours)} refusé, régime restreint posé d'office`;
+      const lignes = [ligne('auteur', `${refus} ; plafond au ${auTour(plafondDeTours)} refusé : régime restreint, seuls la sécurité et les règles hautes bloquent encore`), ligne('conducteur', t), ligne('architecte', t)];
       return { regle: 1, geste: 'plafonner', commentaire: ecrireRestreint({ tour, sommet }), poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes };
     }
-    const texte = `PR ${numero} : plafond atteint au troisième tour refusé, décision attendue`;
+    const texte = `PR ${numero} : plafond atteint au ${auTour(plafondDeTours)} refusé, décision attendue`;
     return { regle: 1, geste: 'plafonner', commentaire: TEXTE_PLAFOND, poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes: [ligne('auteur', refus), ligne('conducteur', texte), ligne('architecte', texte)] };
   }
 

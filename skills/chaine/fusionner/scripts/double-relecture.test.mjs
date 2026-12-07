@@ -11,7 +11,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   brancheDOrigin,
+  CHEMIN_SENSIBLE,
+  CONTRAT,
+  CRITICITE,
+  DESCENTE,
   EN_TETE_ILLISIBLE,
+  MIGRATION,
+  SENSIBLES,
+  lireContrat,
   EXIGEE,
   GRAMMAIRE,
   ILLISIBLE,
@@ -59,6 +66,12 @@ after(() => {
 });
 
 // ── Montages ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// Le réglage `relecture.double` (décision du produit du 2026-12-07) : `sensibles` par défaut. Les bancs écrits avant lui
+// jugent l'ancien calcul de la criticité : leurs montages portent le contrat `criticite`, et leur nom le dit
+// (« réglage `criticite` »). Les bancs du défaut passent `contrat: null` (aucun fichier) ou leur propre contrat.
+const contratDe = (relecture, plus = {}) => `${JSON.stringify({ ...plus, ...(relecture === undefined ? {} : { relecture }) }, null, 1)}\n`;
+const CONTRAT_CRITICITE = contratDe({ depuis: '2026-01-01T00:00:00Z', double: CRITICITE });
+// ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const R16 = 'docs/metier/regles/all/RULE_ALL_FAC-16.md';
 const R18 = 'docs/metier/regles/all/RULE_ALL_FAC-18.md';
 const R17 = 'docs/metier/regles/all/RULE_ALL_FAC-17.md';
@@ -128,11 +141,19 @@ const lecteur = (refs, existants = []) => {
  * `tete` (la base, quand la PR ne change ni règle ni index), `depart` (la base, quand la PR est à jour). Les fichiers
  * du diff existent dans tous les arbres, sauf `existants: []`.
  */
-function calculer({ fichiers, develop = {}, sujet, tete, depart, tickets = [], versDevelop = false, refs = {}, existants = fichiers.filter((f) => !f.startsWith('"')), documentationSimple = false }) {
+function calculer({ fichiers, develop = {}, sujet, tete, depart, tickets = [], versDevelop = false, refs = {}, existants = fichiers.filter((f) => !f.startsWith('"')), documentationSimple = false, contrat = CONTRAT_CRITICITE }) {
   const base = sujet && !versDevelop ? 'sujet/facture' : 'develop'; // un nom de branche : le calcul lit `origin/<branche>`
-  const arbres = { [DEVELOP]: develop, ...(sujet ? { [SUJET]: sujet } : {}), ...refs };
-  arbres[TETE] = tete ?? arbres[`origin/${base}`];
-  arbres[DEPART] = depart ?? arbres[`origin/${base}`];
+  // Le contrat, dans chaque arbre qui n'en porte pas : un même arbre reste un même commit. `contrat: null` : aucun
+  // fichier, le défaut.
+  const copies = new Map();
+  const avec = (arbre) => {
+    if (arbre === undefined || contrat === null || CONTRAT in arbre) return arbre;
+    if (!copies.has(arbre)) copies.set(arbre, { ...arbre, [CONTRAT]: contrat });
+    return copies.get(arbre);
+  };
+  const arbres = { [DEVELOP]: avec(develop), ...(sujet ? { [SUJET]: avec(sujet) } : {}), ...Object.fromEntries(Object.entries(refs).map(([r, a]) => [r, avec(a)])) };
+  arbres[TETE] = avec(tete) ?? arbres[`origin/${base}`];
+  arbres[DEPART] = avec(depart) ?? arbres[`origin/${base}`];
   return doubleRelecture({ fichiers, base, tete: TETE, tickets, lecteur: lecteur(arbres, existants), documentationSimple });
 }
 /** Une PR vers develop : `tete` vaut `base` quand elle ne change ni règle ni index, `depart` vaut `base` quand elle est à jour. */
@@ -142,7 +163,7 @@ const juger = (fichiers, base, tete = base, ticketDeLaPr = null, depart = base) 
 const causes = (r) => r.causes.map((c) => `${c.sujet} · ${c.motif} · ${c.chemin} · ${c.ref === TETE ? 'tete' : c.ref}`);
 
 // ── Le calcul ─────────────────────────────────────────────────────────────────────────────────────────────────────
-test('règle haute touchée, avec index : son fichier, ou un fichier de son `code`, exige deux relectures ; les causes nomment la règle', () => {
+test('réglage `criticite` : règle haute touchée, avec index : son fichier, ou un fichier de son `code`, exige deux relectures ; les causes nomment la règle', () => {
   const arbre = {
     [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] }), entree('RULE_ALL_FAC-17', { niveau: 'medium' })]),
     [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC, code: CODE_BLOC }),
@@ -157,7 +178,7 @@ test('règle haute touchée, avec index : son fichier, ou un fichier de son `cod
   assert.equal(juger(['apps/api/src/facture/total.spec.ts', 'README.md'], arbre).reponse, NON_EXIGEE, 'un voisin du fichier de code ne compte pas');
 });
 
-test("le niveau de l'index est le niveau effectif : une criticité reçue d'une feature compte, que l'en-tête ne dit pas", () => {
+test("réglage `criticite` : le niveau de l'index est le niveau effectif : une criticité reçue d'une feature compte, que l'en-tête ne dit pas", () => {
   const arbre = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', origin: 'feature', code: [CODE] })]), [R16]: regle('RULE_ALL_FAC-16', { code: CODE_BLOC }) };
   assert.equal(juger([CODE], arbre).reponse, EXIGEE);
   assert.equal(juger([CODE], { [R16]: arbre[R16] }).reponse, NON_EXIGEE, "sans index, la criticité reçue d'une feature n'est pas vue (limite écrite)");
@@ -173,7 +194,7 @@ test('règle moyenne seule, ou basse, ou à classer : non exigée', () => {
   assert.deepEqual([r.reponse, r.causes, r.illisibles], [NON_EXIGEE, [], []]);
 });
 
-test("règle montée à haute après le verdict : mêmes fichiers, même tête, la cible a avancé, la réponse change (A-90)", () => {
+test("réglage `criticite` : règle montée à haute après le verdict : mêmes fichiers, même tête, la cible a avancé, la réponse change (A-90)", () => {
   const avant = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium', code: [CODE] })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: MOYENNE, code: CODE_BLOC }) };
   const apres = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC, code: CODE_BLOC }) };
   assert.equal(juger([CODE], avant, avant).reponse, NON_EXIGEE);
@@ -184,7 +205,7 @@ test("règle montée à haute après le verdict : mêmes fichiers, même tête, 
   assert.equal(juger(['README.md'], apres, avant, null, avant).reponse, NON_EXIGEE, 'une PR en retard qui ne touche ni la règle ni son code');
 });
 
-test("une PR qui monte elle-même une règle à haute est vue sur sa tête, même si elle n'a pas régénéré l'index", () => {
+test("réglage `criticite` : une PR qui monte elle-même une règle à haute est vue sur sa tête, même si elle n'a pas régénéré l'index", () => {
   const base = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: MOYENNE }) };
   const regenere = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC }) };
   const perime = { [INDEX]: base[INDEX], [R16]: regenere[R16] };
@@ -199,7 +220,7 @@ test("une PR qui monte elle-même une règle à haute est vue sur sa tête, mêm
   assert.equal(juger([R16], regenere, {}).reponse, EXIGEE);
 });
 
-test("règle haute rejetée ou obsolète : elle ne compte pas ; la PR qui la rejette est vue par la base", () => {
+test("réglage `criticite` : règle haute rejetée ou obsolète : elle ne compte pas ; la PR qui la rejette est vue par la base", () => {
   for (const statut of ['rejected', 'obsolete']) {
     const hors = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE], statut })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC, code: CODE_BLOC, statut }) };
     assert.equal(juger([R16, CODE], hors).reponse, NON_EXIGEE, statut);
@@ -211,7 +232,7 @@ test("règle haute rejetée ou obsolète : elle ne compte pas ; la PR qui la rej
   assert.equal(juger([R16], candidate).reponse, EXIGEE, 'une règle candidate haute compte');
 });
 
-test("projet sans index : le niveau se lit dans l'en-tête de chaque fichier de règle, sous ses deux formes ; projet sans règles : non exigée", () => {
+test("réglage `criticite` : projet sans index : le niveau se lit dans l'en-tête de chaque fichier de règle, sous ses deux formes ; projet sans règles : non exigée", () => {
   const FORMES = [HAUTE_NUE, HAUTE_BLOC, 'criticality: { level: high, by: agent, reason: "Une erreur, même rare, coûte de l\'argent" }   # fixée par le skill\n', 'criticality: "high"\n'];
   for (const criticite of FORMES) {
     const arbre = { [R16]: regle('RULE_ALL_FAC-16', { criticite, code: `code: [ ${CODE}, "apps/web/src/facture/" ]\n` }), [R17]: regle('RULE_ALL_FAC-17', { criticite: MOYENNE }) };
@@ -239,7 +260,7 @@ test("seul un fichier `docs/metier/regles/<ctx>/<RULE_…>.md` de la racine est 
   assert.deepEqual([r.reponse, r.causes, r.illisibles], [NON_EXIGEE, [], []]);
 });
 
-test('index illisible, schéma inconnu, référence introuvable, ligne du diff mal citée : « illisible », jamais « non exigée » ; en-tête de règle illisible : « exigée », le fichier, la ligne et la raison dits (A-143)', () => {
+test('réglage `criticite` : index illisible, schéma inconnu, référence introuvable, ligne du diff mal citée : « illisible », jamais « non exigée » ; en-tête de règle illisible : « exigée », le fichier, la ligne et la raison dits (A-143)', () => {
   const haute = regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC });
   for (const [nom, contenu, attendu] of [
     ['JSON coupé', '{"schema": "3", "rules": [', /n'est pas du JSON/],
@@ -279,7 +300,7 @@ test('index illisible, schéma inconnu, référence introuvable, ligne du diff m
   assert.deepEqual(cite.illisibles, ["une ligne de l'entrée, entre guillemets, ne se lit pas comme git l'écrit"], "la ligne n'est pas recopiée");
 });
 
-test('une cause établie suffit : une lecture en échec à côté ne retire pas « exigée », et reste dite', () => {
+test('réglage `criticite` : une cause établie suffit : une lecture en échec à côté ne retire pas « exigée », et reste dite', () => {
   const base = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] })]) };
   const r = juger([CODE], base, { [INDEX]: '{' });
   assert.equal(r.reponse, EXIGEE);
@@ -331,7 +352,7 @@ test('ligne `Relecture:` d\'une autre valeur, ticket en double : illisible ; tic
   assert.deepEqual([malLu.reponse, malLu.causes], [ILLISIBLE, []], 'trouvé sur la base, mal lu, absent de la tête');
 });
 
-test("un ticket qui cite une règle haute en `Règles:` exige deux relectures, sans champ `code` ni ligne `Relecture: double` (A-113)", () => {
+test("réglage `criticite` : un ticket qui cite une règle haute en `Règles:` exige deux relectures, sans champ `code` ni ligne `Relecture: double` (A-113)", () => {
   const regles = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', origin: 'feature' }), entree('RULE_ALL_FAC-17', { niveau: 'medium' })]) };
   const avec = (ligne) => juger([CODE], { ...regles, [TICKET]: ticket(ligne) }, undefined, 'SPEC_ALL_FAC-1.03');
   // Rien n'est un commentaire sur cette ligne (A-136) : le gate `tickets` lirait `# RULE_…` comme une règle de plus.
@@ -354,7 +375,7 @@ test("un ticket qui cite une règle haute en `Règles:` exige deux relectures, s
   assert.ok(causes(juger([R16], moyenne, enTetes, 'SPEC_ALL_FAC-1.03')).includes(`RULE_ALL_FAC-16 · Règles: · ${TICKET} · origin/develop`));
 });
 
-test("un ticket qui cite une règle haute en `Prouve:` exige deux relectures comme sur `Règles:`, sans héritage par la spec (A-262)", () => {
+test("réglage `criticite` : un ticket qui cite une règle haute en `Prouve:` exige deux relectures comme sur `Règles:`, sans héritage par la spec (A-262)", () => {
   const regles = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' }), entree('RULE_ALL_FAC-17', { niveau: 'medium' })]) };
   const avec = (ligne) => juger([CODE], { ...regles, [TICKET]: ticket(ligne) }, undefined, 'SPEC_ALL_FAC-1.03');
   const r = avec('Règles: RULE_ALL_FAC-17\nProuve: RULE_ALL_FAC-16\n');
@@ -382,7 +403,7 @@ test("un ticket qui cite une règle haute en `Prouve:` exige deux relectures com
   assert.equal(juger([CODE], { ...regles, [TICKET]: ticket(), [SPEC]: spec('Prouve: RULE_ALL_FAC-16\n') }, undefined, 'SPEC_ALL_FAC-1.03').reponse, NON_EXIGEE, 'sur la spec seule');
 });
 
-test("le niveau se lit aussi sur origin/develop : une règle montée dans develop seul est vue par la sous-PR d'un sujet en retard (A-113)", () => {
+test("réglage `criticite` : le niveau se lit aussi sur origin/develop : une règle montée dans develop seul est vue par la sous-PR d'un sujet en retard (A-113)", () => {
   const moyenne = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium', code: [CODE] })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: MOYENNE, code: CODE_BLOC }) };
   const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC, code: CODE_BLOC }) };
   const r = calculer({ fichiers: [CODE], develop: haute, sujet: moyenne });
@@ -395,7 +416,7 @@ test("le niveau se lit aussi sur origin/develop : une règle montée dans develo
   assert.deepEqual(causes(cite), [`RULE_ALL_FAC-16 · Règles: · ${TICKET} · ${SUJET}`]);
 });
 
-test("l'en-tête du ticket se lit sur la base, sur origin/develop et sur chaque origin/sujet/* : une PR hors-sujet vers develop, dont le ticket ne vit que sur son sujet, est vue (A-113)", () => {
+test("réglage `criticite` : l'en-tête du ticket se lit sur la base, sur origin/develop et sur chaque origin/sujet/* : une PR hors-sujet vers develop, dont le ticket ne vit que sur son sujet, est vue (A-113)", () => {
   const regles = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]) };
   const horsSujet = (sujet, refs = {}) => calculer({ fichiers: ['README.md'], develop: regles, sujet, versDevelop: true, tickets: ['SPEC_ALL_FAC-1.03'], refs });
   assert.deepEqual(causes(horsSujet({ ...regles, [TICKET]: ticket('Relecture: double\n') })), [`SPEC_ALL_FAC-1.03 · Relecture: double · ${TICKET} · ${SUJET}`]);
@@ -416,7 +437,7 @@ test("l'en-tête du ticket se lit sur la base, sur origin/develop et sur chaque 
   assert.deepEqual([malEtDouble.reponse, malEtDouble.illisibles.length], [EXIGEE, 1]);
 });
 
-test("une PR qui change le niveau d'une règle vers ou depuis « haute » exige deux relectures sans toucher ni son fichier ni son code : une criticité fixée sur une feature, au manifeste (A-113)", () => {
+test("réglage `criticite` : une PR qui change le niveau d'une règle vers ou depuis « haute » exige deux relectures sans toucher ni son fichier ni son code : une criticité fixée sur une feature, au manifeste (A-113)", () => {
   const MANIFESTE = 'anchorpost/manifest.json';
   const moyenne = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium', code: [CODE] }), entree('RULE_ALL_FAC-17', { niveau: 'high' })]), [MANIFESTE]: '{}' };
   const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', origin: 'feature', code: [CODE] }), entree('RULE_ALL_FAC-17', { niveau: 'high' })]), [MANIFESTE]: '{"featureCriticality": []}' };
@@ -462,7 +483,7 @@ test("une PR qui regroupe plusieurs tickets les cite tous dans son titre : chacu
   assert.deepEqual([r.reponse, r.causes[0].chemin], [EXIGEE, T05], 'le second ticket du titre est lu');
 });
 
-test("`descente` : une PR qui fait descendre une règle haute (niveau inférieur, hors vigueur, supprimée) ; `niveau` : une montée", () => {
+test("réglage `criticite` : `descente` : une PR qui fait descendre une règle haute (niveau inférieur, hors vigueur, supprimée) ; `niveau` : une montée", () => {
   const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC }) };
   const moyenne = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: MOYENNE }) };
   assert.ok(causes(juger([R16, INDEX], haute, moyenne)).includes(`RULE_ALL_FAC-16 · descente · ${INDEX} · tete`));
@@ -470,7 +491,7 @@ test("`descente` : une PR qui fait descendre une règle haute (niveau inférieur
   assert.ok(!causes(juger([R16, INDEX], moyenne, haute)).some((c) => c.includes('descente')));
 });
 
-test("`documentationSimple` (PR de pure documentation, relecture simple) : une règle haute touchée, un ticket double ou qui cite une règle haute ne demandent plus qu'un verdict ; la descente d'une règle haute et un en-tête illisible, si", () => {
+test("réglage `criticite` : `documentationSimple` (PR de pure documentation, relecture simple) : une règle haute touchée, un ticket double ou qui cite une règle haute ne demandent plus qu'un verdict ; la descente d'une règle haute et un en-tête illisible, si", () => {
   const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC }) };
   const touchee = { ...haute, [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC }) + '\nUn énoncé retouché.\n' };
   const simple = (champs) => calculer({ ...champs, documentationSimple: true });
@@ -487,7 +508,104 @@ test("`documentationSimple` (PR de pure documentation, relecture simple) : une r
   assert.equal(simple({ fichiers: [R16], develop: haute, tete: casse }).reponse, EXIGEE);
 });
 
-test("les lignes `Règles:` et `Relecture:` se lisent aux formes que le gate `tickets` lit, et à la puce étoile : en gras, en puce, sans égard à la casse (A-117, A-122)", () => {
+// ── Le réglage `relecture.double` (décision du produit du 2026-12-07) ─────────────────────────────────────────────
+const SENSIBLES_DU_CONTRAT = ['scripts/chaine/**', 'apps/api/src/auth/', 'infra/deploiement/*.yml', '.claude/**'];
+const contratSensibles = (relecture = { depuis: '2026-01-01T00:00:00Z' }, plus = {}) => contratDe(relecture, { cheminsSensibles: SENSIBLES_DU_CONTRAT, ...plus });
+
+test('le défaut, `sensibles` : une règle haute touchée, citée ou montée ne demande plus qu\'une relecture, avec ou sans contrat', () => {
+  const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC, code: CODE_BLOC }) };
+  const moyenne = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: MOYENNE }) };
+  for (const contrat of [null, contratSensibles(), contratSensibles({ depuis: '2026-01-01T00:00:00Z', double: SENSIBLES })]) {
+    const dit = contrat === null ? 'sans contrat' : contrat;
+    for (const r of [
+      calculer({ fichiers: [CODE], develop: haute, contrat }),
+      calculer({ fichiers: [R16], develop: haute, contrat }),
+      calculer({ fichiers: ['README.md'], develop: { ...haute, [TICKET]: ticket('Règles: RULE_ALL_FAC-16\nProuve: RULE_ALL_FAC-16\n') }, tickets: ['SPEC_ALL_FAC-1.03'], contrat }),
+      calculer({ fichiers: [R16, INDEX], develop: moyenne, tete: haute, contrat }),
+    ])
+      assert.deepEqual([r.reponse, r.causes, r.double], [NON_EXIGEE, [], SENSIBLES], dit);
+  }
+  // Le même montage, au réglage `criticite` : deux relectures, comme avant la décision.
+  assert.equal(calculer({ fichiers: [CODE], develop: haute, contrat: contratSensibles({ depuis: '2026-01-01T00:00:00Z', double: CRITICITE }) }).double, CRITICITE);
+  assert.equal(calculer({ fichiers: [CODE], develop: haute, contrat: contratSensibles({ depuis: '2026-01-01T00:00:00Z', double: CRITICITE }) }).reponse, EXIGEE);
+});
+
+test('le défaut, `sensibles` : restent en double relecture le ticket `Relecture: double`, le ticket introuvable, la descente d\'une règle haute et l\'en-tête illisible', () => {
+  const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC }) };
+  const moyenne = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'medium' })]), [R16]: regle('RULE_ALL_FAC-16', { criticite: MOYENNE }) };
+  const double = calculer({ fichiers: ['README.md'], develop: { [TICKET]: ticket('Relecture: double\n') }, tickets: ['SPEC_ALL_FAC-1.03'], contrat: null });
+  assert.deepEqual(causes(double), [`SPEC_ALL_FAC-1.03 · Relecture: double · ${TICKET} · origin/develop`]);
+  const introuvable = calculer({ fichiers: ['README.md'], develop: {}, tickets: ['SPEC_ALL_FAC-1.03'], contrat: null });
+  assert.deepEqual(causes(introuvable), [`SPEC_ALL_FAC-1.03 · ticket introuvable · — · origin/develop`]);
+  const descend = calculer({ fichiers: [R16, INDEX], develop: haute, tete: moyenne, contrat: null });
+  assert.deepEqual([descend.reponse, causes(descend)], [EXIGEE, [`RULE_ALL_FAC-16 · ${DESCENTE} · ${INDEX} · tete`]], 'la descente, sans les causes `fichier`');
+  const casse = calculer({ fichiers: ['README.md'], develop: { [R16]: regle('RULE_ALL_FAC-16', { criticite: 'criticality: haute\n' }) }, contrat: null });
+  assert.deepEqual(causes(casse), [`RULE_ALL_FAC-16 · ${EN_TETE_ILLISIBLE} · ${R16} · origin/develop`]);
+});
+
+test('le défaut, `sensibles` : un chemin sensible du contrat ou une migration exigent deux relectures ; les causes nomment le motif ou le dossier', () => {
+  const contrat = contratSensibles();
+  const juge = (fichiers, plus = {}) => calculer({ fichiers, develop: plus, contrat });
+  assert.deepEqual(causes(juge(['apps/api/src/auth/session.ts'])), ['apps/api/src/auth/ · chemin sensible · apps/api/src/auth/session.ts · origin/develop'], 'le code de connexion');
+  assert.deepEqual(causes(juge(['infra/deploiement/prod.yml'])), ['infra/deploiement/*.yml · chemin sensible · infra/deploiement/prod.yml · origin/develop'], 'le déploiement');
+  assert.deepEqual(causes(juge(['Scripts/Chaine/passer.sh'])), ['scripts/chaine/** · chemin sensible · Scripts/Chaine/passer.sh · origin/develop'], 'sans casse');
+  assert.deepEqual(causes(juge([CONTRAT])), [`.claude/** · chemin sensible · ${CONTRAT} · origin/develop`], 'le contrat lui-même');
+  assert.deepEqual(causes(juge(['apps/api/src/db/migrations/0003_droits.ts'])), [`${'apps/api/src/db/migrations/'} · migration · apps/api/src/db/migrations/0003_droits.ts · origin/develop`], 'le dossier par défaut');
+  assert.equal(juge(['apps/api/src/db/migrations.ts', 'apps/api/src/authentification.ts', 'infra/deploiement/a/prod.yml', 'README.md']).reponse, NON_EXIGEE, 'les voisins ne comptent pas');
+  const ailleurs = contratSensibles(undefined, { migrations: 'db/migrations' });
+  assert.deepEqual(causes(calculer({ fichiers: ['db/migrations/001.sql', 'apps/api/src/db/migrations/0003.ts'], develop: {}, contrat: ailleurs })), ['db/migrations · migration · db/migrations/001.sql · origin/develop'], 'le dossier du contrat, sans barre finale');
+  assert.equal(calculer({ fichiers: ['apps/api/src/auth/session.ts'], develop: {}, contrat: null }).reponse, NON_EXIGEE, 'sans contrat, aucun chemin sensible');
+  assert.equal(calculer({ fichiers: ['apps/api/src/db/migrations/0003.ts'], develop: {}, contrat: null }).reponse, EXIGEE, 'sans contrat, le dossier par défaut');
+  // Au réglage `criticite`, le code sensible compte aussi : l'ancien calcul, plus ces causes.
+  const criticite = contratSensibles({ depuis: '2026-01-01T00:00:00Z', double: CRITICITE });
+  assert.equal(calculer({ fichiers: ['apps/api/src/auth/session.ts'], develop: {}, contrat: criticite }).reponse, EXIGEE);
+  // Une PR de pure documentation en relecture simple ne garde que la descente et l'illisible, quel que soit le réglage.
+  assert.equal(calculer({ fichiers: ['apps/api/src/auth/session.ts'], develop: {}, contrat, documentationSimple: true }).reponse, NON_EXIGEE);
+});
+
+test('le contrat se lit sur la base et sur origin/develop : union des chemins sensibles, `criticite` dès que l\'un le dit ; un contrat mal formé : « illisible »', () => {
+  const haute = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] })]) };
+  // Un sujet en retard ne perd pas un chemin déclaré depuis dans develop.
+  const r = calculer({ fichiers: ['apps/api/src/auth/session.ts'], develop: { [CONTRAT]: contratSensibles() }, sujet: { [CONTRAT]: contratDe({ depuis: '2026-01-01T00:00:00Z' }) }, contrat: null });
+  assert.deepEqual(causes(r), ['apps/api/src/auth/ · chemin sensible · apps/api/src/auth/session.ts · origin/develop']);
+  const parDevelop = calculer({ fichiers: [CODE], develop: { ...haute, [CONTRAT]: contratDe({ depuis: '2026-01-01T00:00:00Z', double: CRITICITE }) }, sujet: { ...haute, [CONTRAT]: contratDe({ depuis: '2026-01-01T00:00:00Z' }) }, contrat: null });
+  assert.deepEqual([parDevelop.reponse, parDevelop.double], [EXIGEE, CRITICITE]);
+  const parSujet = calculer({ fichiers: [CODE], develop: { ...haute, [CONTRAT]: contratDe({ depuis: '2026-01-01T00:00:00Z' }) }, sujet: { ...haute, [CONTRAT]: contratDe({ depuis: '2026-01-01T00:00:00Z', double: CRITICITE }) }, contrat: null });
+  assert.deepEqual([parSujet.reponse, parSujet.double], [EXIGEE, CRITICITE]);
+  for (const [texte, motif] of [
+    ['{', /\.claude\/chaine\.json ne se lit pas en JSON/],
+    ['[]', /n'est pas un objet/],
+    [contratDe({ depuis: '2026-01-01T00:00:00Z', double: 'toujours' }), /`relecture\.double` vaut « toujours », attendu sensibles ou criticite/],
+    [contratDe({ depuis: '2026-01-01T00:00:00Z', double: true }), /`relecture\.double` vaut « true »/],
+    [contratDe(undefined, { cheminsSensibles: 'scripts/' }), /`cheminsSensibles` doit être une liste de motifs/],
+    [contratDe(undefined, { migrations: ['db/'] }), /`migrations` doit être un dossier/],
+    [contratDe(undefined, { migrations: '' }), /`migrations` doit être un dossier/],
+    [contratDe(undefined, { migrations: '..' }), /`migrations` nomme la racine du dépôt ou en sort/],
+  ]) {
+    const lu = calculer({ fichiers: ['README.md'], develop: {}, contrat: texte });
+    assert.equal(lu.reponse, ILLISIBLE, texte);
+    assert.match(lu.illisibles.join('\n'), motif, texte);
+    assert.match(lu.illisibles.join('\n'), /^origin\/develop:/m, 'la réf est dite');
+  }
+  // Une cause établie suffit : un contrat illisible n'efface pas un ticket double.
+  assert.equal(calculer({ fichiers: ['README.md'], develop: { [TICKET]: ticket('Relecture: double\n') }, tickets: ['SPEC_ALL_FAC-1.03'], contrat: '{' }).reponse, EXIGEE);
+  assert.deepEqual(lireContrat(null), { double: SENSIBLES, sensibles: [], migrations: ['apps/api/src/db/migrations/'] });
+  assert.deepEqual(lireContrat('{"relecture": {"depuis": "x"}}').double, SENSIBLES, 'sans la sous-clé : le défaut');
+});
+
+test('les chemins sensibles se lisent comme `cheminSensible` de `revue-exigee.mjs` : la copie du moteur des motifs est tenue en parité', async () => {
+  const { cheminSensible } = await import('./revue-exigee.mjs');
+  const motifs = ['scripts/chaine/**', 'apps/api/src/auth/', '**/secrets/*.json', 'infra/*.yml', './.husky/**', 'a.b+c/(x)/**', 'Docs/Écrit/**'];
+  const chemins = ['scripts/chaine/passer.sh', 'scripts/chaines/x.sh', 'apps/api/src/auth/a/b.ts', 'apps/api/src/authx.ts', 'secrets/k.json', 'apps/x/secrets/k.json', 'apps/x/secrets/a/k.json', 'infra/prod.yml', 'infra/a/prod.yml', '.husky/pre-commit', 'a.b+c/(x)/y', 'abbc/x/y', 'docs/écrit/a.md', 'docs/e\u0301crit/b.md', 'README.md'];
+  for (const motif of motifs)
+    for (const chemin of chemins) {
+      const attendu = cheminSensible([chemin], { sensibles: [motif], criteres: [], generes: [], illisible: null }) !== null;
+      const lu = calculer({ fichiers: [chemin], develop: {}, contrat: contratDe(undefined, { cheminsSensibles: [motif], migrations: 'aucune/' }) });
+      assert.equal(lu.causes.some((c) => c.motif === CHEMIN_SENSIBLE), attendu, `${motif} · ${chemin}`);
+    }
+});
+
+test("réglage `criticite` : les lignes `Règles:` et `Relecture:` se lisent aux formes que le gate `tickets` lit, et à la puce étoile : en gras, en puce, sans égard à la casse (A-117, A-122)", () => {
   const regles = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]) };
   const avec = (ligne) => juger(['README.md'], { ...regles, [TICKET]: ticket(ligne) }, undefined, 'SPEC_ALL_FAC-1.03');
   for (const ligne of ['**Règles:** RULE_ALL_FAC-16\n', '- Règles: RULE_ALL_FAC-16\n', '* Règles: RULE_ALL_FAC-16\n', '*\t**Règles** : RULE_ALL_FAC-16\n', 'règles: RULE_ALL_FAC-16\n', '- **RÈGLES** : `RULE_ALL_FAC-16`\n', 'Règles : RULE_ALL_FAC-16\r\n'])
@@ -498,7 +616,7 @@ test("les lignes `Règles:` et `Relecture:` se lisent aux formes que le gate `ti
   for (const ligne of ['Les règles: RULE_ALL_FAC-16\n', '  Règles: RULE_ALL_FAC-16\n', '> Règles: RULE_ALL_FAC-16\n']) assert.equal(avec(ligne).reponse, NON_EXIGEE, `${ligne} : le gate ne la lit pas non plus`);
 });
 
-test("le ticket que la PR crée elle-même est lu sur sa tête : une règle haute qu'il cite, ou sa ligne `Relecture: double`, suffit (A-117)", () => {
+test("réglage `criticite` : le ticket que la PR crée elle-même est lu sur sa tête : une règle haute qu'il cite, ou sa ligne `Relecture: double`, suffit (A-117)", () => {
   const regles = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' })]) };
   const cree = (ligne) => juger([TICKET], regles, { ...regles, [TICKET]: ticket(ligne) }, 'SPEC_ALL_FAC-1.03');
   assert.deepEqual(causes(cree('Règles: RULE_ALL_FAC-16\n')), [`RULE_ALL_FAC-16 · Règles: · ${TICKET} · tete`]);
@@ -512,7 +630,7 @@ test("le ticket que la PR crée elle-même est lu sur sa tête : une règle haut
   assert.deepEqual(causes(juger([TICKET], cite, sans, 'SPEC_ALL_FAC-1.03')), [`RULE_ALL_FAC-16 · Règles: · ${TICKET} · origin/develop`]);
 });
 
-test("un ticket sans ligne `Règles:` : celle de sa spec est lue à sa place, dans tous les arbres ; `Règles: —` sur le ticket dit « aucune », une ligne vide ne dit rien (A-117, A-122)", () => {
+test("réglage `criticite` : un ticket sans ligne `Règles:` : celle de sa spec est lue à sa place, dans tous les arbres ; `Règles: —` sur le ticket dit « aucune », une ligne vide ne dit rien (A-117, A-122)", () => {
   const regles = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high' }), entree('RULE_ALL_FAC-17', { niveau: 'medium' })]) };
   const avec = (ligneDuTicket, laSpec = spec('Règles: RULE_ALL_FAC-17, RULE_ALL_FAC-16\n')) =>
     juger(['README.md'], { ...regles, [TICKET]: ticket(ligneDuTicket), ...(laSpec ? { [SPEC]: laSpec } : {}) }, undefined, 'SPEC_ALL_FAC-1.03');
@@ -546,7 +664,7 @@ test("un ticket sans ligne `Règles:` : celle de sa spec est lue à sa place, da
   assert.deepEqual(causes(surSujet), [`RULE_ALL_FAC-16 · Règles: · ${SPEC} · ${SUJET}`]);
 });
 
-test("l'entrée : une tabulation ou un octet nul, un chemin qui n'existe dans aucun des arbres de la PR : « illisible », jamais « non exigée » (A-117, A-122)", () => {
+test("réglage `criticite` : l'entrée : une tabulation ou un octet nul, un chemin qui n'existe dans aucun des arbres de la PR : « illisible », jamais « non exigée » (A-117, A-122)", () => {
   const arbre = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] })]), [CODE]: 'x', 'README.md': 'x' };
   const lire = (fichiers, tete = arbre, depart = arbre) => calculer({ fichiers, develop: arbre, tete, depart, existants: [] });
   assert.equal(lire([CODE]).reponse, EXIGEE);
@@ -580,7 +698,7 @@ test("l'entrée : une tabulation ou un octet nul, un chemin qui n'existe dans au
   assert.equal(lire([]).reponse, NON_EXIGEE, "un diff vide : l'appelant répond de sa lecture");
 });
 
-test("les chemins de `code` sont normalisés : un double slash, un `./`, un détour par `..` nomment le même fichier ; la racine du dépôt n'est pas « aucun fichier » (A-117, A-122)", () => {
+test("réglage `criticite` : les chemins de `code` sont normalisés : un double slash, un `./`, un détour par `..` nomment le même fichier ; la racine du dépôt n'est pas « aucun fichier » (A-117, A-122)", () => {
   for (const chemin of ['apps//api/src/facture/total.ts', 'apps/api/./src/facture/total.ts', './apps/api/src/facture/total.ts', 'apps/api/src/x/../facture/total.ts', 'apps/api/src/facture//', 'Apps/API/src/facture/total.ts']) {
     assert.deepEqual(causes(juger([CODE], { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [chemin] })]) })), [`RULE_ALL_FAC-16 · code · ${CODE} · origin/develop`], chemin);
     assert.equal(juger([CODE], { [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_NUE, code: `code: [ "${chemin}" ]\n` }) }).reponse, EXIGEE, `${chemin}, dans l'en-tête`);
@@ -1049,7 +1167,7 @@ test("deux bords du lecteur : un statut qui commence par `rejected` ou `obsolete
   assert.deepEqual(lit('criticality: high\ncode:\n- apps/a.ts\nnote: x\n'), { ...HAUTE, code: ['apps/a.ts'] }, 'la liste au retrait de sa clé, elle, est lue');
 });
 
-test("les sept histoires de la contre-relecture, de bout en bout, en ligne de commande : une règle haute et validée, écrite hors de la liste fermée, exige deux relectures (B1, B2, B3)", () => {
+test("réglage `criticite` : les sept histoires de la contre-relecture, de bout en bout, en ligne de commande : une règle haute et validée, écrite hors de la liste fermée, exige deux relectures (B1, B2, B3)", () => {
   const script = copieDesOutils();
   const R19 = 'docs/metier/regles/all/RULE_ALL_FAC-19.md';
   const K3 = '---\nid: RULE_ALL_FAC-16\ntitle: Le total\ncriticality: high\nvalidation: { date: 2026-11-16, reason: voir la note\n  "du produit # , status: rejected, "\n  , status: "validated" }\ncode:\n  - apps/api/src/facture/total.ts\n---\n\nLe total.\n';
@@ -1104,7 +1222,7 @@ test("les sept histoires de la contre-relecture, de bout en bout, en ligne de co
   assert.ok(sansCible.sortie.split('\n').includes('# illisible : référence origin/absente introuvable'), sansCible.sortie);
 });
 
-test("avec un index, les en-têtes des fichiers de règle sont lus aussi, à chaque référence : une règle est haute et comptée dès que l'une des deux lectures le dit, son `code` est l'union des deux (A-134)", () => {
+test("réglage `criticite` : avec un index, les en-têtes des fichiers de règle sont lus aussi, à chaque référence : une règle est haute et comptée dès que l'une des deux lectures le dit, son `code` est l'union des deux (A-134)", () => {
   const fichier = { [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC, code: CODE_BLOC }) };
   const montages = {
     "l'index d'une CLI ancienne, sans `criticality`": index([entree('RULE_ALL_FAC-16', { code: [CODE] })], '2'),
@@ -1133,7 +1251,7 @@ test("avec un index, les en-têtes des fichiers de règle sont lus aussi, à cha
   assert.deepEqual(causes(juger([CODE], enVigueurParLIndex)), [`RULE_ALL_FAC-16 · code · ${CODE} · origin/develop`]);
 });
 
-test("2 000 règles, index et en-têtes lus à chaque référence : le calcul reste court (A-134)", () => {
+test("réglage `criticite` : 2 000 règles, index et en-têtes lus à chaque référence : le calcul reste court (A-134)", () => {
   const cles = Array.from({ length: 2000 }, (_, i) => `RULE_ALL_FAC-${i + 100}`);
   const arbre = { [INDEX]: index(cles.map((cle, i) => entree(cle, { niveau: i === 0 ? 'high' : 'medium', code: [`apps/api/src/r${i}.ts`] }))) };
   cles.forEach((cle, i) => (arbre[`docs/metier/regles/all/${cle}.md`] = regle(cle, { criticite: i === 0 ? HAUTE_BLOC : MOYENNE, code: `code:\n  - apps/api/src/r${i}.ts\n` })));
@@ -1144,7 +1262,7 @@ test("2 000 règles, index et en-têtes lus à chaque référence : le calcul re
   assert.ok(Date.now() - debut < 2000, `${Date.now() - debut} ms`);
 });
 
-test("quatre petits : une ligne `Règles:` ne porte que des identifiants de règle, leurs séparateurs ou `—` ; un chemin du diff qui contient un chemin de `code` compte ; deux fichiers pour une règle à la casse près : « illisible » ; une règle citée qu'aucun arbre ne connaît : un avertissement (A-136)", () => {
+test("réglage `criticite` : quatre petits : une ligne `Règles:` ne porte que des identifiants de règle, leurs séparateurs ou `—` ; un chemin du diff qui contient un chemin de `code` compte ; deux fichiers pour une règle à la casse près : « illisible » ; une règle citée qu'aucun arbre ne connaît : un avertissement (A-136)", () => {
   const regles = { [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: ['vendor/lib/src/total.ts'] }), entree('RULE_ALL_FAC-17', { niveau: 'medium' })]) };
   const avec = (ligne) => juger(['README.md'], { ...regles, [TICKET]: ticket(ligne) }, undefined, 'SPEC_ALL_FAC-1.03');
   // (a) Le gate lit `RULE_ALL_FAC-2 # RULE_ALL_FAC-16` comme deux règles et un jeton mal formé : rien n'y est un commentaire.
@@ -1227,7 +1345,9 @@ function g(cwd, ...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', env: ENV_PROPRE }).trim();
 }
 /** Écrit `fichiers` dans le dépôt et les commite sur la branche courante ; rend le sha. `date` : la date d'auteur et de commit, fixée (sinon l'horloge). */
-function commit(depot, fichiers, message, { date } = {}) {
+function commit(depot, fichiers, message, { date, contrat = CONTRAT_CRITICITE } = {}) {
+  // Le premier commit d'un dépôt jouet porte le contrat `criticite` (les bancs de l'ancien calcul), sauf `contrat: null`.
+  if (contrat !== null && !existsSync(join(depot, CONTRAT)) && g(depot, 'rev-list', '--all', '--max-count=1') === '') fichiers = { [CONTRAT]: contrat, ...fichiers };
   for (const [chemin, contenu] of Object.entries(fichiers)) {
     mkdirSync(dirname(join(depot, chemin)), { recursive: true });
     writeFileSync(join(depot, chemin), contenu);
@@ -1277,7 +1397,7 @@ function lancer(script, args, { cwd, entree: input = '', options = [], env = {} 
 const CAUSE_M = `RULE_ALL_FAC-16\tcode\t${CODE}\torigin/develop\n`;
 const USAGE = '# illisible : usage : git -c core.quotePath=false diff --no-renames --name-only <départ> <sommet> | node double-relecture.mjs --base <branche> --tete <sha> [--titre <titre>] [--branche <branche de tête>] [--documentation-simple]\n';
 
-test("en ligne de commande, depuis la copie des outils de la boucle : les réfs sont lues, jamais l'arbre de travail ; sorties 0, 20, 21, 69 ; le verdict est la dernière ligne", () => {
+test("réglage `criticite` : en ligne de commande, depuis la copie des outils de la boucle : les réfs sont lues, jamais l'arbre de travail ; sorties 0, 20, 21, 69 ; le verdict est la dernière ligne", () => {
   const { depot, tete } = depotJouet();
   const script = copieDesOutils();
   const m = ['--base', 'develop', '--tete', tete];
@@ -1302,7 +1422,37 @@ test("en ligne de commande, depuis la copie des outils de la boucle : les réfs 
   assert.deepEqual([SORTIES[NON_EXIGEE], SORTIES[ILLISIBLE], SORTIES.outilManquant], [0, 21, 69]);
 });
 
-test("le calcul se place à la racine du dépôt et n'obéit ni au dossier courant, ni à un objet remplacé, ni à un tag ou une branche locale du nom de la cible ; une réf symbolique n'est pas une cible", () => {
+test("en ligne de commande, au défaut `sensibles` : le code d'une règle haute sort en 0, un chemin sensible ou une migration en 20 ; le contrat se lit sur la cible, jamais dans l'arbre de travail", () => {
+  const depot = dossier('double-relecture-');
+  g(depot, 'init', '-q', '-b', 'develop');
+  g(depot, 'config', 'user.email', 'jouet@example.invalid');
+  g(depot, 'config', 'user.name', 'Jouet');
+  const migration = 'apps/api/src/db/migrations/0001_droits.ts';
+  const sensible = 'apps/api/src/auth/session.ts';
+  commit(depot, {
+    [CONTRAT]: contratSensibles(),
+    [INDEX]: index([entree('RULE_ALL_FAC-16', { niveau: 'high', code: [CODE] })]),
+    [R16]: regle('RULE_ALL_FAC-16', { criticite: HAUTE_BLOC, code: CODE_BLOC }),
+    [CODE]: 'export const total = 0;\n',
+    [sensible]: 'export const session = 0;\n',
+    'README.md': 'jouet\n',
+  }, 'chore: socle', { contrat: null });
+  g(depot, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  g(depot, 'checkout', '-q', '-b', 'feat/total');
+  const tete = commit(depot, { [CODE]: 'export const total = 1;\n', [sensible]: 'export const session = 1;\n', [migration]: 'export {};\n' }, 'feat(api): total');
+  // L'arbre de travail ment : s'il était lu, tout serait au réglage `criticite`.
+  writeFileSync(join(depot, CONTRAT), contratDe({ depuis: '2026-01-01T00:00:00Z', double: CRITICITE }));
+  const script = copieDesOutils();
+  const m = ['--base', 'develop', '--tete', tete];
+  const code = lancer(script, m, { cwd: depot, entree: `${CODE}\n` });
+  assert.deepEqual([code.code, code.sortie], [0, 'non exigée\n'], 'le code de la règle haute');
+  const parSensible = lancer(script, m, { cwd: depot, entree: `${CODE}\n${sensible}\n` });
+  assert.deepEqual([parSensible.code, parSensible.sortie], [20, `apps/api/src/auth/\tchemin sensible\t${sensible}\torigin/develop\nexigée\n`]);
+  const parMigration = lancer(script, m, { cwd: depot, entree: `${migration}\n` });
+  assert.deepEqual([parMigration.code, parMigration.sortie], [20, `apps/api/src/db/migrations/\tmigration\t${migration}\torigin/develop\nexigée\n`]);
+});
+
+test("réglage `criticite` : le calcul se place à la racine du dépôt et n'obéit ni au dossier courant, ni à un objet remplacé, ni à un tag ou une branche locale du nom de la cible ; une réf symbolique n'est pas une cible", () => {
   const { depot, socle, tete } = depotJouet();
   const script = copieDesOutils();
   const m = ['--base', 'develop', '--tete', tete];
@@ -1341,7 +1491,7 @@ test("le calcul se place à la racine du dépôt et n'obéit ni au dossier coura
   assert.deepEqual([lancer(script, m, { cwd: depot, entree: `${CODE}\n` }).sortie], [`${CAUSE_M}exigée\n`]);
 });
 
-test("l'entrée est contrôlée : `-z`, `--name-status`, un chemin qui n'existe dans aucun arbre de la PR sont « illisibles » ; un argument refusé n'est pas recopié", () => {
+test("réglage `criticite` : l'entrée est contrôlée : `-z`, `--name-status`, un chemin qui n'existe dans aucun arbre de la PR sont « illisibles » ; un argument refusé n'est pas recopié", () => {
   const { depot, tete } = depotJouet();
   const script = copieDesOutils();
   const m = ['--base', 'develop', '--tete', tete];
@@ -1370,7 +1520,7 @@ test("l'entrée est contrôlée : `-z`, `--name-status`, un chemin qui n'existe 
   assert.deepEqual([titre.code, titre.sortie], [20, `${CAUSE_M}exigée\n`]);
 });
 
-test("un fichier de code renommé : avec `--no-renames`, son ancien nom est dans l'entrée et la règle qui le nomme est vue", () => {
+test("réglage `criticite` : un fichier de code renommé : avec `--no-renames`, son ancien nom est dans l'entrée et la règle qui le nomme est vue", () => {
   const { depot } = depotJouet();
   const script = copieDesOutils();
   g(depot, 'checkout', '-q', '-f', '-b', 'refactor/renomme', 'origin/develop');
@@ -1423,7 +1573,7 @@ test('le ticket se lit dans le titre et dans le nom de la branche de tête, et s
   assert.equal(avertie.erreur, `# règle RULE_ALL_FAC-99 citée par ${TICKET} (${inconnue}) : aucun arbre ne la connaît, elle est ignorée\n`);
 });
 
-test("le lecteur git lit par un dépôt propre, jetable : un fichier absent du commit, plusieurs fichiers en une lecture, un contenu à accents, la base de fusion, les branches de sujet", () => {
+test("réglage `criticite` : le lecteur git lit par un dépôt propre, jetable : un fichier absent du commit, plusieurs fichiers en une lecture, un contenu à accents, la base de fusion, les branches de sujet", () => {
   const { depot, tete } = depotJouet();
   const temporaire = dossier('temporaire-');
   const garde = process.env.TMPDIR;
@@ -1439,7 +1589,7 @@ test("le lecteur git lit par un dépôt propre, jetable : un fichier absent du c
     assert.deepEqual(readdirSync(join(temporaire, propre, 'depot/refs/heads')), [], 'sans aucune réf : tout se lit par sha');
     assert.deepEqual(l.lister(tete, 'docs/metier/regles/'), [R16]);
     assert.deepEqual(l.lister(tete, 'absent/'), []);
-    assert.deepEqual(l.chemins(tete).sort(), [INDEX, CODE, R16, TICKET, 'README.md', 'docs/métier/note.md'].sort());
+    assert.deepEqual(l.chemins(tete).sort(), [CONTRAT, INDEX, CODE, R16, TICKET, 'README.md', 'docs/métier/note.md'].sort());
     const lus = l.lire(tete, [R16, CODE]);
     assert.match(lus.get(R16), /arrondi au centime[\s\S]*Le total est la somme des lignes\.\n$/);
     assert.equal(lus.get(CODE), 'export const total = 1;\n');
@@ -1493,7 +1643,7 @@ function depotNiveau() {
   return { depot, socle, tete, entree: `anchorpost/manifest.json\n${INDEX}\n` };
 }
 
-test("un environnement hostile ne pèse pas : des greffes, `GIT_GRAFT_FILE`, un `GIT_DIR` hérité vers un autre clone, `GIT_ICASE_PATHSPECS`, un arbre de travail lié ; sans dépôt propre : « illisible » (A-122)", () => {
+test("réglage `criticite` : un environnement hostile ne pèse pas : des greffes, `GIT_GRAFT_FILE`, un `GIT_DIR` hérité vers un autre clone, `GIT_ICASE_PATHSPECS`, un arbre de travail lié ; sans dépôt propre : « illisible » (A-122)", () => {
   const { depot, socle, tete, entree } = depotNiveau();
   const script = copieDesOutils();
   const temporaire = dossier('temporaire-');
@@ -1532,7 +1682,7 @@ test("un environnement hostile ne pèse pas : des greffes, `GIT_GRAFT_FILE`, un 
   assert.deepEqual([sans.code, sans.sortie], [21, '# illisible : dépôt propre impossible à créer sous le dossier temporaire\nillisible\n']);
 });
 
-test("un dépôt superficiel : « illisible », la raison nomme la cause et le remède sur une ligne ; le calcul n'approfondit rien lui-même ; le même dépôt, approfondi par l'appelant, rend la vraie réponse (A-126)", () => {
+test("réglage `criticite` : un dépôt superficiel : « illisible », la raison nomme la cause et le remède sur une ligne ; le calcul n'approfondit rien lui-même ; le même dépôt, approfondi par l'appelant, rend la vraie réponse (A-126)", () => {
   const { depot, tete, entree } = depotNiveau();
   const script = copieDesOutils();
   const temporaire = dossier('temporaire-');
@@ -1555,7 +1705,7 @@ test("un dépôt superficiel : « illisible », la raison nomme la cause et le r
   assert.deepEqual([complet.code, complet.sortie], [20, `RULE_ALL_FAC-16\tniveau\t${INDEX}\t${tete}\nexigée\n`]);
 });
 
-test("un dépôt partiel (`--filter`) : « illisible », la raison nomme la cause et le remède sur une ligne ; le même dépôt cloné en entier rend la vraie réponse (troisième tour)", () => {
+test("réglage `criticite` : un dépôt partiel (`--filter`) : « illisible », la raison nomme la cause et le remède sur une ligne ; le même dépôt cloné en entier rend la vraie réponse (troisième tour)", () => {
   const { depot, tete, entree } = depotNiveau();
   const script = copieDesOutils();
   const temporaire = dossier('temporaire-');
@@ -1706,7 +1856,7 @@ test("le dépôt d'un autre propriétaire : le lecteur lit si, et seulement si, 
   assert.deepEqual(fautes, []);
   assert.deepEqual(readdirSync(temporaire), [], 'aucun dépôt propre ne reste');
 });
-test("le point d'entrée est reconnu par un lien symbolique, depuis un dossier à espace et à accent", () => {
+test("réglage `criticite` : le point d'entrée est reconnu par un lien symbolique, depuis un dossier à espace et à accent", () => {
   const { depot, tete } = depotJouet();
   const script = copieDesOutils('outils é -');
   const lien = join(dirname(script), 'lien-double-relecture.mjs');

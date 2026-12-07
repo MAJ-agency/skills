@@ -41,7 +41,8 @@
  *  13. `Relecture:`, si la ligne est dans l'en-tête, vaut `double` ; elle n'est exigée qu'en régime 8 (règle 14) ;
  *  14. en régime 8 (la clé `relecture` de `.claude/chaine.json`, lue dans l'arbre de travail, A-97 ; lot 5c), la règle 7
  *      ne joue plus (`Label: contre-revue` n'est plus exigé, A-94), et un ticket ouvert qui cite sur `Règles:` ou sur `Prouve:`
- *      une règle de criticité haute porte `Relecture: double` (A-90) ; la criticité se lit dans l'en-tête du fichier de la règle et dans l'index
+ *      une règle de criticité haute porte `Relecture: double` (A-90), quand `relecture.double` du contrat vaut
+ *      `criticite` (au défaut `sensibles`, rien n'est exigé : une règle haute ne demande plus qu'une relecture) ; la criticité se lit dans l'en-tête du fichier de la règle et dans l'index
  *      Anchorpost (`anchorpost/anchorpost.json`), la plus haute des deux, la règle en vigueur si l'un des deux le dit (comme
  *      le calcul, A-134), par les lecteurs du calcul « double relecture
  *      exigée » (`scripts/chaine/double-relecture.mjs`, skill fusionner, exigé en régime 8 : sortie 2 sans lui) ;
@@ -146,13 +147,18 @@ try {
 // Régime 8 (lot 5c) : la clé `relecture` dans le contrat de l'arbre de travail, quelle que soit sa forme (A-97).
 let regime = 7;
 let niveauDe = () => null;
+// `relecture.double` (décision du produit du 2026-12-07) : au défaut `sensibles`, une règle haute ne demande plus
+// qu'une relecture, et la ligne `Relecture: double` n'est plus exigée d'un ticket qui en cite une ; à `criticite`
+// (l'ancien calcul), elle l'est encore.
+let parCriticite = false;
 try {
   const c = existsSync(CHAINE) ? JSON.parse(readFileSync(CHAINE, 'utf8')) : null;
   if (c !== null && typeof c === 'object' && Object.hasOwn(c, 'relecture')) regime = 8;
+  parCriticite = regime === 8 && c.relecture?.double === 'criticite';
 } catch {
   // déjà dit par lireCheminsSensibles
 }
-if (regime === 8) {
+if (parCriticite) {
   const double = [join(ROOT, 'scripts/chaine/double-relecture.mjs'), new URL('../../../../fusionner/scripts/double-relecture.mjs', import.meta.url).pathname].find(existsSync);
   if (!double) {
     console.error('tickets : régime 8 et scripts/chaine/double-relecture.mjs introuvable (skill fusionner) : la criticité des règles citées ne se lit pas ; rejouer /maj-skills:fusionner poser');

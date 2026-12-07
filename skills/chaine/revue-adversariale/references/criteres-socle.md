@@ -51,6 +51,8 @@ S11 Langue des identifiants — ADR_ALL_ARC-4, GLOSSARY.md. Identifiants en angl
     glossaire ; prose, messages et textes d'interface en français ; un terme du domaine nouveau sans
     entrée au glossaire est un écart. Hors règle : les scripts posés par le plugin maj-skills
     (scripts/docs, verify, chaine, agent, github), copies verbatim en français (ADR_ALL_ARC-4 § exception).
+    Dans le code de test (*.test.*, *.spec.*, test/, tests/, __tests__/, e2e/), un identifiant en
+    français est un écart de forme, jamais bloquant ; dans le code de production, il reste un écart.
 S12 Clients web et mobile — apps/web/CLAUDE.md, apps/mobile/CLAUDE.md. Une route est mince et délègue
     à une feature ; aucun import entre features (hors dette déclarée) ; sens unique lib → components →
     features → app ; un seul client HTTP ; un formulaire valide par le schéma partagé ; l'état serveur

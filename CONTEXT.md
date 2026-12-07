@@ -66,6 +66,14 @@ _Avoid_: aller-retour
 Ce qu'une session rend pour un tour d'une PR qui exige deux relectures : le premier avis est celui de la session que nomme la première distribution du tour, le second celui de la session qu'ajoute la distribution `(complète)` ; une remplaçante prend l'avis de la session qu'elle remplace. Un avis est double quand la première distribution du tour qui nomme sa session porte ` (double)`. Dans un tour distribué avant le second avis, dont une distribution sans ` (double)` porte ` (complète)` ou nomme deux sessions, tous les avis sont doubles. Sur une PR qui exige deux relectures, seul le `validé` d'un avis double compte. Chaque avis a au plus un remplacement par tour. Dans le code : `avis` et `doubles` d'un tour, `double` d'un geste (`decision-relecteur.mjs`).
 _Avoid_: second verdict, double relecture (le nom de l'exigence)
 
+**Double relecture exigée**:
+L'exigence de deux avis pour un tour, que calcule `double-relecture.mjs` selon le réglage `relecture.double` du contrat. Au défaut `sensibles` : un chemin sensible ou une migration touchés, un ticket `Relecture: double`, et deux gardes du calcul (la descente d'une règle haute, un en-tête de règle illisible) ; une règle haute touchée, citée ou montée n'en demande plus qu'une relecture. À `criticite`, la criticité haute en plus.
+_Avoid_: relecture renforcée, relecture haute
+
+**Constat de forme**:
+Un constat qui ne bloque à aucun tour, dès le premier, quelle que soit sa justification : un identifiant en français dans le code de test, un commentaire de code jugé redondant ou inutile (`D7`), un renvoi de ligne, la mise en page d'un document. Il va sous « Pour la passe de forme », ou reste un doute. Un identifiant en français dans le code de production n'en est pas un : il reste bloquant (`S11`).
+_Avoid_: constat mineur, coquille
+
 **Delta d'un tour**:
 Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR qui exige deux relectures, le diff entier.
 _Avoid_: diff incrémental, relecture partielle
@@ -81,7 +89,7 @@ La réponse de l'auteur à un bloquant qu'il juge faux, écrite sur la PR.
 La décision d'un arbitre, qui n'est jamais l'auteur, de maintenir ou d'écarter un bloquant contesté.
 
 **Décision de plafond**:
-Ce que décide l'architecte au second plafond d'une PR (le premier est un plafond d'office). Ce plafond compte des tours de relecture, pas la mémoire de travail d'une session (« Plafond », plus bas). Au plafond de sa propre PR, voir le skill `architecte`, § 5.
+Ce que décide l'architecte au second plafond d'une PR (le premier est un plafond d'office). Ce plafond compte des tours de relecture refusés (trois, deux pour une PR de documentation : `relecture.plafondTours`), pas la mémoire de travail d'une session (« Plafond », plus bas). Au plafond de sa propre PR, voir le skill `architecte`, § 5.
 _Avoid_: arbitrage
 
 **Décision de plafond finale**:

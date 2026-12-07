@@ -146,7 +146,7 @@ test('une PR traitée ne compte plus, une PR `forme/…` non plus ; deux verdict
   assert.equal(j.jouer('compter', 'develop').stdout, ligne(9, 8, 10, false));
 });
 
-test('lister : chaque `etat`, une ligne JSON par correction, dans l\'ordre des PR puis des puces', () => {
+test('lister : chaque `etat`, une ligne JSON par correction, dans l\'ordre des PR puis des puces ; décision du 2026-12-07 : une règle haute seule est `relecture-lourde` au seul réglage `relecture.double` `criticite`', () => {
   const j = jouet({
     pulls: [
       fusionnee(3, [verdict([remplacer('docs/b.md', 'deux fois', 'une fois'), remplacer('docs/a.md', 'absent du fichier', 'y')])]),
@@ -174,14 +174,18 @@ test('lister : chaque `etat`, une ligne JSON par correction, dans l\'ordre des P
       [id(2, 0, 4), 'docs/sensible/c.md', 'hors-documentation'],
       [id(2, 0, 5), 'docs/absent.md', 'fichier-absent'],
       [id(2, 0, 6), 'docs/rep', 'fichier-absent'],
-      [id(2, 0, 7), REGLE, 'relecture-lourde'],
+      [id(2, 0, 7), REGLE, 'applicable'],
       [id(2, 0, 8), '../hors.md', 'hors-documentation'],
       [id(3, 0, 1), 'docs/b.md', 'texte-introuvable'],
       [id(3, 0, 2), 'docs/a.md', 'texte-introuvable'],
     ],
   );
+  // Au réglage `criticite`, la règle haute seule exige deux verdicts : `relecture-lourde`.
+  const CRITICITE = { ...CONTRAT, relecture: { ...CONTRAT.relecture, double: 'criticite' } };
+  j.contrat(CRITICITE);
+  assert.equal(j.lister().find((c) => c.fichier === REGLE).etat, 'relecture-lourde', 'criticite : la règle haute exige deux verdicts');
   // `relecture.documentationSimple` : `double-relecture.mjs` reçoit `--documentation-simple`, la règle haute n'exige plus deux verdicts.
-  j.contrat({ ...CONTRAT, relecture: { ...CONTRAT.relecture, documentationSimple: true } });
+  j.contrat({ ...CRITICITE, relecture: { ...CRITICITE.relecture, documentationSimple: true } });
   assert.equal(j.lister().find((c) => c.fichier === REGLE).etat, 'applicable', 'documentationSimple : la règle haute, seule, se relit au couple ordinaire');
   assert.deepEqual(lues[1], {
     id: id(2, 0, 2),

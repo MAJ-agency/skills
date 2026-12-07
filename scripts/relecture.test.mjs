@@ -1124,7 +1124,7 @@ test("les gestes des étapes 2 à 6, joués comme la session les joue, sur une s
   assert.deepEqual(readdirSync(join(p.scratchpad, "relecture")), ["pr-12-tour-2"]);
 });
 
-test("cout-relecture 2 : axes écrit « relecture simple : oui » ou « relecture simple : non, <cause> » après « revue exigée : non », avec les scripts de la base ; jamais une sortie en erreur pour elle ; rien sur un fichier hors table", { timeout: 240_000 }, () => {
+test("cout-relecture 2, décision du 2026-12-07 (au défaut `sensibles`, une règle haute touchée n'exige plus deux verdicts) : axes écrit « relecture simple : oui » ou « relecture simple : non, <cause> » après « revue exigée : non », avec les scripts de la base ; jamais une sortie en erreur pour elle ; rien sur un fichier hors table", { timeout: 240_000 }, () => {
   const p = projetJouet();
   const REGLE = "docs/metier/regles/all/RULE_ALL_FAC-17.md";
   const HAUTE = "---\nid: RULE_ALL_FAC-17\ntitle: Une facture validée ne change plus\ncriticality:\n  level: high\n  by: agent\n  reason: Une facture changée après validation fausse la comptabilité.\n---\n\nUne facture validée ne change plus.\n";
@@ -1156,7 +1156,9 @@ test("cout-relecture 2 : axes écrit « relecture simple : oui » ou « relectur
   // Le drapeau prouvé : le vrai double-relecture.mjs de la session, sans puis avec --documentation-simple.
   const chaine = join(p.session, "scripts/chaine");
   const double = (...plus) => p.lancer(p.session, "node", [join(chaine, "double-relecture.mjs"), "--base", m.base, "--tete", sommet, "--titre", TITRE, "--branche", m.tete, ...plus], fichiers).status;
-  assert.equal(double(), 20, "la règle haute touchée exige deux verdicts");
+  // Au défaut `sensibles` (le contrat du jouet ne règle pas `relecture.double`), une règle haute touchée n'exige plus deux verdicts ;
+  // la sortie 20 se prouve plus bas, par un talon.
+  assert.equal(double(), 0, "au défaut, la règle haute touchée n'exige qu'un verdict");
   assert.equal(double("--documentation-simple"), 0, "en relecture simple, une session");
   const axes = () => {
     const r = p.joue("axes", m);
@@ -2161,6 +2163,39 @@ test("la commande de contrôle du verdict, jouée par le script comme la session
   assert.equal(rt.status, 0, `une puce suite et un relevé tardif : ${rt.sortie}`);
   // Un verdict.mjs de la session d'avant ce ticket, sans `fichiersNommes` : la commande juge comme avant.
   exigerDans(`${SKILL}/references/gestes.md`, ["quand le `verdict.mjs` de la session exporte `fichiersNommes`"]);
+});
+
+test("la forme ne bloque à aucun tour (décision du produit du 2026-12-07) : `controle` refuse un bloquant qui cite `D7`, ou `S11` sur un fichier de test ; `S11` sur du code de production reste bloquant, et le même constat en doute passe", { timeout: 60_000 }, () => {
+  const p = projetJouet();
+  p.cloner();
+  const m = PR("12", "sujet/facture", "sujet/facture", p.git(p.session, "rev-parse", "HEAD"));
+  assert.equal(p.joue("etape2", m).status, 0);
+  const B = p.brouillonsDe(m);
+  const JUSTIFIE = "si le constat restait : un agent lirait un nom qui ment ; test : aucun test : un nommage";
+  const jouer = (ligne) => {
+    writeFileSync(join(B, "verdict.md"), remplir(gabarit(), { verdict: "refusé", bloquants: 2 }).replace(/\n\| <bloquant ou doute> [^\n]*\n/, `\n${ligne}\n`));
+    return p.joue("controle '<brouillons>' verdict", m);
+  };
+  const FORME = /^1 bloquant\(s\) de forme \(`D7`, ou `S11` sur un fichier de test\) : la forme ne bloque à aucun tour/m;
+  for (const [nom, critere, fichier] of [
+    ["un commentaire jugé redondant", "`D7`, ADR_ALL_ARC-4", "`apps/api/src/facture/total.ts:12`"],
+    ["un identifiant français dans un test", "`S11`, ADR_ALL_ARC-4", "`apps/api/src/facture/total.spec.ts:8`"],
+    ["un identifiant français dans un test d'intégration", "`S11`", "`apps/api/test/facture.e2e.ts:3`"],
+    ["un identifiant français dans un test e2e, sur un intervalle", "`S11`", "`e2e/facture.ts:3-9`"],
+  ]) {
+    const r = jouer(`| bloquant | Règles | ${critere} | ${fichier} | Le constat. | ${JUSTIFIE} |`);
+    assert.equal(r.status, 1, `${nom} : ${r.sortie}`);
+    assert.match(r.stdout, FORME, nom);
+  }
+  for (const [nom, ligne] of [
+    ["S11 sur du code de production", `| bloquant | Règles | \`S11\`, ADR_ALL_ARC-4 | \`apps/api/src/facture/total.ts:12\` | \`calculerTotal\` n'est pas le nom en code du glossaire. | ${JUSTIFIE} |`],
+    ["un commentaire de forme en doute", "| doute | Documentation | `D7` | `apps/api/src/facture/total.ts:12` | Le commentaire paraphrase-t-il le code ? | — |"],
+    ["un autre critère qui contient 7", `| bloquant | Règles | \`S7\`, \`D71\` | \`apps/api/src/facture/total.spec.ts:12\` | Le test est creux. | ${JUSTIFIE} |`],
+  ]) {
+    const r = jouer(ligne);
+    assert.equal(r.status, 0, `${nom} : ${r.sortie}`);
+  }
+  exigerDans(`${SKILL}/SKILL.md`, ["**La forme ne bloque à aucun tour**"]);
 });
 
 test("le périmètre figé (ticket 3) : depuis, joué comme la session le joue, dit pour chaque constat si sa ligne est modifiée depuis le sommet du tour précédent ; un fichier neuf est modifié en entier ; un sommet précédent introuvable, hors de sa forme, un fichier hors du diff relu ou depuis.txt absent sortent en 12", { timeout: 120_000 }, () => {
