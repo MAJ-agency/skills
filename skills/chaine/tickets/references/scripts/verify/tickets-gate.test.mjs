@@ -424,3 +424,37 @@ test('gate : un ticket prêt dont un comportement n’indique pas son test est r
     assert.equal(r.status, 0, `${status}, ${preuve} : ${r.stderr}`);
   }
 });
+
+// Recommandation 7 de l'audit de la relecture : un en-tête de règle que le calcul de la double relecture ne lit pas
+// faisait seulement exiger deux relectures, PR après PR ; la CI échoue désormais, le fichier et la ligne nommés.
+test('règle 18, régime 8 : un en-tête de règle illisible fait échouer le gate, le fichier et la ligne nommés ; lisible, il passe ; en régime 7, rien', () => {
+  const ticket = '# x\n\nStatus: needs-triage\nType: task\nRègles: RULE_ALL_SOC-1\n';
+  const contrat = (relecture) => ({ '.claude/chaine.json': `${JSON.stringify({ cheminsSensibles: [], ...relecture })}\n` });
+  const premier = (...chemins) => readFileSync(chemins.map((c) => new URL(c, import.meta.url)).find((u) => existsSync(u)), 'utf8');
+  const OUTILS = {
+    'scripts/chaine/double-relecture.mjs': premier('../chaine/double-relecture.mjs', '../../../../fusionner/scripts/double-relecture.mjs'),
+    'scripts/docs/identifiants.mjs': premier('../docs/identifiants.mjs', '../../../../../monorepo/socle-monorepo/references/scripts/docs/identifiants.mjs'),
+  };
+  const depot = (regle, relecture, outils = OUTILS) =>
+    depotJouet({ fichiers: { ...DETTE, ...outils, ...contrat(relecture), 'docs/metier/regles/all/RULE_ALL_SOC-1.md': regle, 'docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.01.issue.md': ticket } });
+  const HUIT = { relecture: { depuis: '2026-11-21T09:00:00Z' } };
+  const lisible = '---\nkey: RULE_ALL_SOC-1\ncriticality:\n  level: medium\n---\n# Règle\n';
+  const ok = lancer(depot(lisible, HUIT));
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  // Une criticité hors vocabulaire, puis un fichier sans en-tête : deux formes que le calcul refuse.
+  for (const [regle, ligne] of [
+    [lisible.replace('level: medium', 'level: haute'), /ligne 3 : criticité « haute »/],
+    ['# Règle sans en-tête\n', /ligne 1 : pas d'en-tête YAML/],
+  ]) {
+    const ko = lancer(depot(regle, HUIT));
+    assert.equal(ko.status, 1, ko.stdout + ko.stderr);
+    assert.match(ko.stderr, /docs\/metier\/regles\/all\/RULE_ALL_SOC-1\.md : en-tête de règle illisible \(/);
+    assert.match(ko.stderr, ligne);
+    const sept = lancer(depot(regle, {}));
+    assert.equal(sept.status, 0, `régime 7 : le calcul ne lit pas les en-têtes : ${sept.stderr}`);
+  }
+  // Sans le calcul au défaut `sensibles` : le gate le dit et ne juge pas (au réglage `criticite`, sortie 2, règle 14).
+  const sans = lancer(depot('# Règle sans en-tête\n', HUIT, {}));
+  assert.equal(sans.status, 0, sans.stdout + sans.stderr);
+  assert.match(sans.stdout, /double-relecture\.mjs introuvable .* les en-têtes des règles ne sont pas lus \(règle 18\)/);
+});

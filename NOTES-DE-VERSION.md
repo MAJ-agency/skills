@@ -2,6 +2,25 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.30.0 — 2026-12-07
+
+Trois suites de l'audit de la relecture, acceptées par le produit : la CI refuse ce qu'une machine sait juger des critères `S19` et du glossaire, et un en-tête de règle illisible ; l'ADR de la relecture indépendante dit juste quand une PR se relit en entier.
+
+### Ce qui change
+
+- **Critères vérifiés par la machine** (recommandation 4, skill `socle-chaine-de-production`). Le script `scripts/verify/criteres-diff.mjs` lit le diff d'une PR contre sa base. La CI le joue sur toute PR, dans le job `qualite`, sous CircleCI comme sous GitHub Actions (étape « Critères vérifiés par la machine (PR) »). Il refuse deux écarts :
+  - **`S19`** : une expression régulière ajoutée dans un fichier de code de production qui lit un fichier, sans test du diff qui lui donne une entrée en CRLF. La dernière ligne sans fin de ligne et la variante la plus proche restent à la relecture : une machine ne sait pas les reconnaître sans se tromper. Dispense : une ligne ajoutée `S19 : sans objet — <raison>`.
+  - **Glossaire** : un nom en code ajouté en double au glossaire, ou un type exporté ajouté dans `src/domain/` d'une app ou d'un paquet (hors `domain/shared/` et hors tests) dont le nom ne contient le nom en code d'aucune entrée. Par exemple, `LicenceId` et `LicenceRepository` sont couverts par l'entrée `licence`. Dispense : `hors glossaire : <raison>` sur la déclaration ou juste au-dessus.
+  - La relecture juge la raison d'une dispense, et garde chaque critère entier. Les scripts posés par le plugin sont hors règle, comme pour `S11`. Le critère `S19` (revue adversariale) et le critère `D1` (revue de ticket) le disent.
+- **En-tête de règle illisible** (recommandation 7, skill `tickets`). En régime 8, le gate des tickets lit l'en-tête de chaque fichier de règle du registre avec le lecteur du calcul de la double relecture. Un en-tête illisible fait échouer la CI, avec le fichier et la ligne. Avant, il passait : le calcul exigeait seulement deux relectures sur chaque PR qui touchait la règle, sans que l'en-tête soit corrigé. Sans `scripts/chaine/double-relecture.mjs`, le gate le dit et ne juge pas les en-têtes.
+- **ADR de la relecture indépendante, point 11.** « Une PR qui exige deux relectures (règle haute) se relit en entier » était inexact depuis le réglage `relecture.double` `sensibles`. La parenthèse renvoie désormais au point 13 et donne les causes : chemin sensible, migration, `Relecture: double`, descente d'une règle haute, en-tête de règle illisible, et la criticité haute au réglage `criticite`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer l'étape 6 de `socle-chaine-de-production` : `scripts/verify/criteres-diff.mjs` et son banc, le script `check:criteres-diff` de `package.json`, et l'étape de la CI (`.circleci/config.yml` ou `.github/workflows/ci.yml`).
+- Reposer `scripts/verify/tickets.mjs` (skill `tickets`), puis corriger chaque en-tête de règle que `pnpm check:tickets` nomme.
+- Reposer l'ADR de la relecture indépendante (point 11), les critères de la revue adversariale (`S19`) et ceux de la revue de ticket (`D1`).
+
 ## 9.29.0 — 2026-12-07
 
 Relecture allégée, trois décisions du produit, chacune réglable dans le contrat (`.claude/chaine.json`, clé `relecture`) : une relecture par défaut et deux pour le code sensible ; deux tours au plus pour une PR de documentation ; la forme ne bloque à aucun tour.
