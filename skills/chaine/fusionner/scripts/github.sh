@@ -446,6 +446,30 @@ index_regeneres_motifs_regex() {
   index_json | jq -r '.index[] | objects | select((.commande // "") != "" and (.chemin | contains("*"))) | .chemin' |
     jq -Rrs 'split("\n") | map(select(. != "") | gsub("\\."; "\\.") | gsub("\\*"; "[^/]+")) | "^(" + join("|") + ")$"'
 }
+# Les chemins d'un écart (un par ligne, sur l'entrée standard) entre `<attendu>` et `<sommet>` qui ne sont pas des index
+# dispensés, un par ligne : `hors_index_dispenses <attendu> <sommet> <develop> <generes> <regeneres> <motifs>`. Une seule
+# règle pour `livraison_intermediaire` (l'arbre d'une livraison) et `commits_hors_sujet` (chacun de ses commits). Un index
+# qui a une `commande` est régénéré : dispensé. Un index sans commande ne l'est que si son blob au sommet est celui de
+# `<develop>` (la version de develop prise au conflit par la mise à jour) ; absent d'un côté, il diffère. Un index déclaré
+# par motif, même avec une `commande`, ne l'est que sur un contenu déjà connu (celui de `<attendu>` ou de `<develop>`) :
+# sa régénération ne retire pas un fichier en trop sous le motif.
+hors_index_dispenses() {
+  local attendu=$1 origine=$2 develop=$3 generes=$4 regeneres=$5 motifs=$6 f a b c
+  sed '/^$/d' | while IFS= read -r f; do
+    if ! grep -qE "$generes" <<<"$f"; then
+      printf '%s\n' "$f"
+    elif grep -qE "$motifs" <<<"$f"; then
+      a=$(git rev-parse -q --verify "$origine:$f" 2>/dev/null) || a=''
+      b=$(git rev-parse -q --verify "$attendu:$f" 2>/dev/null) || b=''
+      c=$(git rev-parse -q --verify "$develop:$f" 2>/dev/null) || c=''
+      [ -n "$a" ] && { [ "$a" = "$b" ] || [ "$a" = "$c" ]; } || printf '%s\n' "$f"
+    elif ! grep -qE "$regeneres" <<<"$f"; then
+      a=$(git rev-parse -q --verify "$origine:$f" 2>/dev/null) || a=''
+      b=$(git rev-parse -q --verify "$develop:$f" 2>/dev/null) || b=''
+      [ -n "$a" ] && [ "$a" = "$b" ] || printf '%s\n' "$f"
+    fi
+  done
+}
 # Livraison intermédiaire (`livraison/<nom>-<AAAAMMJJ-HHMM>`) : `livraison_intermediaire <nom> <sommet>`, sortie 0 si
 # la tête est prouvée livraison du sujet, 1 sinon. Une seule règle pour passer.sh (après son `git fetch` du sujet) et
 # `sujet.sh est-livraison` (le check `pr-titre` du socle, ticket 16) : sur les refs déjà là (origin/develop,
@@ -456,7 +480,9 @@ index_regeneres_motifs_regex() {
 # sujet ne contient, et au passage suivant (checks rouges relancés, sortie 5) la livraison passait
 # pour une PR ordinaire (revue exigée, puis squash). Critère : un ancêtre commun de la tête et du
 # sujet, hors de develop, dont la fusion avec le develop que la tête contient donne l'arbre de la
-# tête, aux index générés près. Sinon la PR repasse par le chemin ordinaire (revue exigée, squash).
+# tête, aux index générés près (`hors_index_dispenses`). Sinon la PR repasse par le chemin ordinaire (revue exigée,
+# squash) ; passer.sh a déjà refusé (`commits_hors_sujet`) une livraison qui porte un commit ni du sujet ni de
+# l'outillage.
 livraison_intermediaire() {
   local nom=$1 origine=$2 d s attendu ecart hors regeneres motifs generes
   git rev-parse -q --verify "refs/remotes/origin/sujet/$nom^{commit}" >/dev/null || return 1
@@ -473,30 +499,70 @@ livraison_intermediaire() {
     # Un `git diff` en échec n'est jamais une dispense : on ne conclut que sur un diff lu.
     # Sans détection des renommages : une suppression ne se cache pas derrière un index généré ajouté.
     ecart=$(git -c core.quotePath=false diff --no-renames --name-only "$attendu" "$origine") || continue
-    # Un index qui a une `commande` est régénéré : dispensé. Un index sans commande ne l'est que si son
-    # blob au sommet est celui d'origin/develop (la version de develop prise au conflit par la mise à
-    # jour) ; absent d'un côté, il diffère et va à la revue.
-    # Un index déclaré par motif, même avec une `commande`, ne l'est que sur un contenu déjà connu (celui de la
-    # fusion recalculée ou d'origin/develop) : sa régénération ne retire pas un fichier en trop sous le motif.
     # Liste illisible (fonction absente, jq en échec) : pas une livraison, la revue est exigée.
     regeneres=$(index_regeneres_regex) && [ -n "$regeneres" ] || return 1
     motifs=$(index_regeneres_motifs_regex) && [ -n "$motifs" ] || return 1
-    hors=$(printf '%s\n' "$ecart" | sed '/^$/d' | while IFS= read -r f; do
-      if ! grep -qE "$generes" <<<"$f"; then
-        printf '%s\n' "$f"
-      elif grep -qE "$motifs" <<<"$f"; then
-        a=$(git rev-parse -q --verify "$origine:$f" 2>/dev/null) || a=''
-        b=$(git rev-parse -q --verify "$attendu:$f" 2>/dev/null) || b=''
-        c=$(git rev-parse -q --verify "origin/develop:$f" 2>/dev/null) || c=''
-        [ -n "$a" ] && { [ "$a" = "$b" ] || [ "$a" = "$c" ]; } || printf '%s\n' "$f"
-      elif ! grep -qE "$regeneres" <<<"$f"; then
-        a=$(git rev-parse -q --verify "$origine:$f" 2>/dev/null) || a=''
-        b=$(git rev-parse -q --verify "origin/develop:$f" 2>/dev/null) || b=''
-        [ -n "$a" ] && [ "$a" = "$b" ] || printf '%s\n' "$f"
-      fi
-    done)
+    hors=$(printf '%s\n' "$ecart" | hors_index_dispenses "$attendu" "$origine" origin/develop "$generes" "$regeneres" "$motifs")
     [ -n "$hors" ] || return 0
   done
+  return 1
+}
+# Une livraison ne contient que des commits déjà relus (décision du produit) : `commits_hors_sujet <nom> <sommet>`. Chaque
+# commit de `<sommet>` absent d'origin/develop est soit atteignable depuis origin/sujet/<nom> (relu sous-PR par sous-PR ;
+# le sujet n'avance que sans force, il contient donc le sommet que la livraison a pris), soit un commit que l'outillage
+# produit lui-même, jugé commit par commit selon la forme de `meme-contenu.sh` et la dispense des index de
+# `livraison_intermediaire` (`hors_index_dispenses`) :
+#   - une fusion de develop : deux parents, le second sur la ligne des premiers parents d'origin/develop (il a été un jour
+#     le sommet de develop) sans être un ancêtre du premier, et dont l'arbre est celui de la fusion calculée de ses
+#     parents (`git merge-tree --write-tree`), aux index générés près (la version de develop est celle du second
+#     parent) : `passer.sh` la pousse à chaque mise à jour ;
+#   - un commit à un parent qui ne touche que des index générés dispensés : `docs: régénère les index avant la
+#     livraison` (`sujet.sh livrer`), `docs: régénère les index après mise à jour avec develop` (`passer.sh`).
+# Tout autre commit (un parent qui change autre chose qu'un index, fusion d'une autre branche, fusion qui écrit hors des
+# index, plus de deux parents, commit racine) n'est passé par aucune relecture. Liste des index régénérés illisible (une
+# copie ancienne de github.sh) : aucun index à commande n'est dispensé, échec fermé. Sur les refs déjà là, sans fetch :
+# qui appelle relit origin/develop et origin/sujet/<nom> juste avant.
+# Sortie 0 aucun ; 1, et sur la sortie standard une ligne, le motif qui nomme chaque commit et le remède ; 2 illisible
+# (réf absente, git en échec), la cause sur la sortie standard.
+commits_hors_sujet() {
+  local nom=${1:-} origine=${2:-} generes regeneres motifs liste ligne_develop c p1 p2 reste attendu ecart hors
+  local -a etrangers=()
+  git rev-parse -q --verify "refs/remotes/origin/sujet/$nom^{commit}" >/dev/null &&
+    git rev-parse -q --verify "refs/remotes/origin/develop^{commit}" >/dev/null &&
+    git rev-parse -q --verify "$origine^{commit}" >/dev/null ||
+    { echo "commits de la livraison illisibles : origin/develop, origin/sujet/$nom ou le sommet $origine introuvable"; return 2; }
+  generes=$(index_generes_regex) && [ -n "$generes" ] || { echo "commits de la livraison illisibles : liste des index générés illisible"; return 2; }
+  regeneres=$(index_regeneres_regex 2>/dev/null) && [ -n "$regeneres" ] || regeneres='^$'
+  motifs=$(index_regeneres_motifs_regex 2>/dev/null) && [ -n "$motifs" ] || motifs='^$'
+  liste=$(git rev-list --reverse "$origine" ^refs/remotes/origin/develop "^refs/remotes/origin/sujet/$nom") ||
+    { echo "commits de la livraison illisibles : git rev-list en échec"; return 2; }
+  [ -n "$liste" ] || return 0
+  ligne_develop=$'\n'$(git rev-list --first-parent refs/remotes/origin/develop)$'\n' ||
+    { echo "commits de la livraison illisibles : ligne des premiers parents d'origin/develop illisible"; return 2; }
+  for c in $liste; do
+    read -r _ p1 p2 reste <<<"$(git rev-list --parents -n 1 "$c")"
+    hors=$c
+    if [ -n "${p1:-}" ] && [ -z "${reste:-}" ]; then
+      if [ -z "${p2:-}" ]; then
+        ecart=$(git -c core.quotePath=false diff --no-renames --name-only "$p1" "$c") ||
+          { echo "commits de la livraison illisibles : git diff en échec sur $c"; return 2; }
+        hors=$(printf '%s\n' "$ecart" | hors_index_dispenses "$p1" "$c" refs/remotes/origin/develop "$generes" "$regeneres" "$motifs")
+      elif [[ "$ligne_develop" == *$'\n'"$p2"$'\n'* ]] && ! git merge-base --is-ancestor "$p2" "$p1"; then
+        # Arbre de la fusion calculée, même en conflit (sortie 1) : un conflit résolu hors index y laisse un écart.
+        attendu=$(git merge-tree --write-tree --no-messages "$p1" "$p2" 2>/dev/null | sed -n 1p) || true
+        [[ "$attendu" =~ ^[0-9a-f]{40}$ ]] || { echo "commits de la livraison illisibles : git merge-tree --write-tree en échec sur $c"; return 2; }
+        ecart=$(git -c core.quotePath=false diff --no-renames --name-only "$attendu" "$c") ||
+          { echo "commits de la livraison illisibles : git diff en échec sur $c"; return 2; }
+        hors=$(printf '%s\n' "$ecart" | hors_index_dispenses "$attendu" "$c" "$p2" "$generes" "$regeneres" "$motifs")
+      fi
+    fi
+    [ -z "$hors" ] || etrangers+=("$(git log -1 --format='%h « %s »' "$c")")
+  done
+  [ "${#etrangers[@]}" -gt 0 ] || return 0
+  local noms
+  noms=$(printf '%s ; ' "${etrangers[@]}")
+  printf "livraison refusée : %s commit%s ni de sujet/%s ni de l'outillage (fusion de develop, index générés), jamais relu%s : %s. Une livraison ne contient que des commits déjà relus : fermer cette PR, faire la correction par une sous-PR vers sujet/%s (relue), puis relivrer (bash scripts/chaine/sujet.sh livrer %s \"<titre>\")\n" \
+    "${#etrangers[@]}" "$([ "${#etrangers[@]}" = 1 ] || echo s)" "$nom" "$([ "${#etrangers[@]}" = 1 ] || echo s)" "${noms% ; }" "$nom" "$nom"
   return 1
 }
 # Les dossiers d'un index généré (`docs/adr` pour `docs/adr/README.md`, motif compris), en expression régulière.

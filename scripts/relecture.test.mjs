@@ -661,6 +661,13 @@ test("les règles de suite, par leur texte : une liste vide après un échec n'e
     "encore, la borne ne joue pas pour ce tour, chaque constat garde sa gravité, et la ligne « Relevés tardifs » le dit, avec la cause.",
     "Tout se joue depuis l'étape 1 : des brouillons et un arbre neufs au sommet nouveau, des sous-agents neufs, sur le delta depuis le sommet du tour précédent quand il se calcule, sur le diff entier sinon, et toujours quand la PR exige deux relectures (étape 4 bis) ; la session vérifie elle-même les bloquants du tour précédent (étape 7). Sur toute PR, le tri borne ensuite ce qui bloque (étape 7).",
     "**Les tours suivants sont bornés**, sur toute PR, code compris : chaque tour reçoit une session neuve",
+    // À partir du tour 2, deux sortes de constats bloquent, la sécurité à tout tour : la règle du plafond, dès le tour 2.
+    "À partir du deuxième tour, deux sortes de constats bloquent, et elles seules : un bloquant du tour précédent non corrigé, et un défaut dans ce qui a changé depuis le sommet relu au tour précédent.",
+    "Un constat de sécurité aussi (au sens d'« Après une décision de plafond finale », plus bas), à tout tour. Le verdict peut être `validé` avec des relevés tardifs, que l'auteur recopie en suite dans la section `## Comments` de son ticket, sans nouveau tour.",
+    "`; admis : repris` (un bloquant du tour précédent non levé, ou un constat qui le reprend), `; admis : modifiée` (sur une ligne que `depuis` dit modifiée), `; admis : sécurité` ou `; admis : règle haute`",
+    "C'est la règle du plafond (plus bas) appliquée dès le deuxième tour ; le plafond ne fait que la resserrer.",
+    "la borne des tours suivants se resserre : même règle, les deux sortes de constats admis en moins.",
+    "seules les mentions `; admis : sécurité` et `; admis : règle haute` restent.",
   ]);
   exigerDans(GESTES, [
     "**Une commande se lit par son code de sortie.** Une liste vide après une sortie non nulle n'est jamais « rien à relire », « rien de sensible » ni « aucun index périmé »",
@@ -2159,8 +2166,32 @@ test("la commande de contrôle du verdict, jouée par le script comme la session
   // Le périmètre figé (ticket 3) : une puce `suite`, la ligne vide, puis un relevé tardif : 0.
   const tardif = lisible.replace("\nÉcartés au tri : 1.\n- `docs/b.md:3` : faux — `D2`, la définition est juste\n", "\nÉcartés au tri : 2.\n- `docs/b.md:3` : faux — `D2`, la définition est juste\n- `docs/c.md:8` : suite — `K7`, #31\n").replace(/\nRelevés tardifs : <n \| sans objet>\.\n- [^\n]*\n/, "\nRelevés tardifs : 1.\n- `docs/d.md:4` : `D2`, une définition à préciser, sur une ligne que le tour 2 n'a pas changée\n");
   assert.ok(tardif.includes("- `docs/c.md:8` : suite — ") && tardif.includes("\n\nRelevés tardifs : 1.\n- `docs/d.md:4` : "), "le gabarit rempli porte la puce `suite` et le relevé tardif");
-  const rt = jouer(tardif);
-  assert.equal(rt.status, 0, `une puce suite et un relevé tardif : ${rt.sortie}`);
+  // À un tour borné (« Relevés tardifs » porte un nombre), chaque bloquant dit ce qui l'admet : sans la mention, refusé.
+  const sansAdmis = jouer(tardif);
+  assert.equal(sansAdmis.status, 1, `un bloquant d'un tour borné sans « admis » : ${sansAdmis.sortie}`);
+  assert.match(sansAdmis.stdout, /^1 bloquant\(s\) d’un tour borné sans « ; admis : repris \| modifiée \| sécurité \| règle haute » à la fin de la dernière cellule \(verdict\.md\)$/m);
+  const admis = (raison) => tardif.replace("; test : aucun test : un glossaire |", `; test : aucun test : un glossaire ; admis : ${raison} |`);
+  for (const raison of ["repris", "modifiée", "sécurité", "règle haute"]) {
+    const rt = jouer(admis(raison));
+    assert.equal(rt.status, 0, `une puce suite, un relevé tardif et un bloquant admis « ${raison} » : ${rt.sortie}`);
+  }
+  for (const [nom, texte, motif] of [
+    ["une autre raison d'admettre", admis("ligne voisine"), /^1 bloquant\(s\) d’un tour borné sans « ; admis/m],
+    ["la mention ailleurs que tout à la fin", tardif.replace("; test : aucun test : un glossaire |", "; admis : modifiée ; test : aucun test : un glossaire |"), /^1 bloquant\(s\) d’un tour borné sans « ; admis/m],
+    ["un compte « Relevés tardifs » faux", admis("modifiée").replace("\nRelevés tardifs : 1.\n", "\nRelevés tardifs : 2.\n"), /« Relevés tardifs » : 2 annoncé, 1 puces/],
+    ["un relevé tardif hors de la forme d'une puce", admis("modifiée").replace("\nRelevés tardifs : 1.\n- ", "\nRelevés tardifs : 1.\nune ligne libre\n- "), /^1 ligne\(s\) sous « Relevés tardifs » hors de la forme d’une puce \(verdict\.md\)$/m],
+  ]) {
+    const r = jouer(texte);
+    assert.equal(r.status, 1, `${nom} : ${r.sortie}`);
+    assert.match(r.stdout, motif, nom);
+  }
+  // Au premier tour, ou quand la borne ne joue pas (« sans objet », `depuis` en échec compris), la mention n'est pas demandée.
+  const sansBorne = tardif.replace(/\nRelevés tardifs : 1\.\n[^\n]*\n/, "\nRelevés tardifs : sans objet. `depuis` en échec : sommet introuvable ; chaque constat garde sa gravité.\n");
+  assert.equal(jouer(sansBorne).status, 0, "la borne ne joue pas : aucun « admis » exigé");
+  // Un tour borné sans aucun relevé : « 0 », et ses bloquants disent ce qui les admet.
+  const zero = admis("repris").replace(/\nRelevés tardifs : 1\.\n[^\n]*\n/, "\nRelevés tardifs : 0.\n");
+  assert.equal(jouer(zero).status, 0, "« Relevés tardifs : 0. » et un bloquant admis");
+  assert.equal(jouer(zero.replace(" ; admis : repris |", " |")).status, 1, "« Relevés tardifs : 0. » : la borne joue, la mention est exigée");
   // Un verdict.mjs de la session d'avant ce ticket, sans `fichiersNommes` : la commande juge comme avant.
   exigerDans(`${SKILL}/references/gestes.md`, ["quand le `verdict.mjs` de la session exporte `fichiersNommes`"]);
 });

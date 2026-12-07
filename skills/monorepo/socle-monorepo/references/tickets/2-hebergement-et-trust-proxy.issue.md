@@ -30,4 +30,6 @@ Le nombre dépend donc de la topologie réelle (CDN ? load balancer ? routeur du
 
 Poser `app.set("trust proxy", N)` dans `main.ts`, puis **le vérifier** : depuis une IP connue, envoyer un `X-Forwarded-For` bidon et comparer à ce que l'app journalise. Ne pas le deviner.
 
+Brancher la vérification « configuration contre déploiement » de l'API : chaque variable que la configuration exige en production doit atteindre **chaque** conteneur ou job qui lance l'API (le job de migrations compris). Déclarer le format, les fichiers et l'image de l'API dans `apps/api/src/config/deployment.ts` ; le `todo` de `apps/api/src/config/deployment-env.spec.ts` devient un test. Déclarer ces fichiers comme entrées de la tâche `test` de l'API (`apps/api/turbo.json`, `$TURBO_ROOT$/<chemin>`), pour que le cache de Turborepo ne rejoue pas un vert. Un format sans lecteur : en écrire un, selon `apps/api/src/utils/tests/deployment/production-variables.ts`.
+
 ## Comments
