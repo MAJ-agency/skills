@@ -15,6 +15,27 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 - Reposer les scripts de la chaîne (`fusionner poser` : `decision-relecteur.mjs`, `revue-exigee.mjs`, et leurs bancs), dans une seule PR : un `decision-relecteur.mjs` d'avant lirait une distribution neuve comme presque à la forme. Le Relecteur écrit la valeur dès que le `decision-relecteur.mjs` du projet la connaît.
 - Reposer l'ADR de la relecture indépendante (point 13).
 
+## 9.34.0 — 2026-12-08
+
+### Ce qui change
+
+- **Relecture après une simple mise à jour avec la base** (skill `relecture`, geste `delta`). Cas vécu dans un projet en régime 8 : un tour dont le seul changement était la fusion de develop dans la branche a relu toute la PR, pour 37 $. Deux causes, relevées dans le code : après un tour validé, la session n'avait pas de tour précédent et relisait le diff entier ; après un tour refusé, le geste se repliait sur le diff entier dès que la base touchait un fichier de la PR, même sans conflit. Désormais, quand le nouveau sommet ne diffère du sommet relu que par des fusions de la base (et des commits qui ne régénèrent que des index dispensés), le tour relit seulement la résolution de chaque fusion (`git show --remerge-diff`, vide sans résolution à la main), que l'axe Règles lit, et les fichiers dont le diff propre a changé, avec leur diff au sommet. Ce que la base apporte n'est plus relu. Après un tour validé, la session joue le geste sur le sommet de ce tour, suivi du mot `fusion` : tout autre changement que la fusion de la base se relit en entier, comme avant.
+- Spec et ticket : `docs/issues/relecture-fusion-de-la-base/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : le geste se joue depuis le plugin. Reposer l'ADR de la relecture indépendante (point 11) pour qu'elle le dise.
+
+## 9.33.0 — 2026-12-08
+
+### Ce qui change
+
+- **Lots de la relecture découpés aussi sur la taille des fichiers entiers** (skill `relecture`, `gestes.sh`). Un axe lit le diff de son lot et les fichiers entiers que ce diff touche. Le découpage ne comptait que les lignes du diff : sur un projet en régime 8, un lot de l'axe Tickets de moins de 2 000 lignes portait de longs tickets, et son dernier fichier n'a jamais été lu ; la relecture, incomplète, a été rejouée. Un second plafond s'ajoute : 200 000 octets de fichiers entiers par lot (valeur acceptée par le produit), parce qu'un lot doit tenir dans une lecture complète par le sous-agent ; il se compte en octets, pas en lignes, parce qu'une ligne de prose fait plusieurs centaines d'octets. La taille de chaque fichier se lit au sommet (un fichier supprimé ou binaire compte 0). Une zone tient entière dans un lot sous les deux plafonds ; un fichier qui passe seul l'un des deux est seul dans son lot. Le diff relu, le delta et la résolution se découpent ainsi. Sous ce plafond, les lots sont ceux d'avant.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : la session de relecture joue le script depuis le plugin.
+
 ## 9.31.1 — 2026-12-07
 
 ### Ce qui change

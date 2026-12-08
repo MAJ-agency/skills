@@ -75,7 +75,7 @@ Un constat qui ne bloque à aucun tour, dès le premier, quelle que soit sa just
 _Avoid_: constat mineur, coquille
 
 **Delta d'un tour**:
-Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR qui exige deux relectures, le diff entier.
+Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR qui exige deux relectures, le diff entier. Quand le sommet ne diffère du sommet relu que par des fusions de la base, après un tour refusé ou validé : la résolution de chaque fusion et les fichiers dont le diff propre a changé, jamais ce que la base apporte.
 _Avoid_: diff incrémental, relecture partielle
 
 **Même contenu propre**:
