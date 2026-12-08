@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.32.0 — 2026-12-08
+## 9.35.0 — 2026-12-08
 
 Un défaut relevé en exploitation : dans un projet en régime 8, Prettier avait reformaté les copies des scripts du plugin. Elles n'étaient plus identiques au plugin, et environ 10 000 lignes de scripts sont entrées dans le diff relu d'une PR de mise à niveau de la chaîne (plus de 300 $ de relecture sur dix tours).
 
@@ -19,6 +19,16 @@ Un défaut relevé en exploitation : dans un projet en régime 8, Prettier avait
 - Reposer les copies que Prettier a reformatées (`scripts/chaine/`, `agent/`, `verify/`, `docs/`, `github/`, `ci/`), dans la même PR.
 - Ajouter `node scripts/docs/poses-du-plugin.mjs --check` au script `check:tickets` de `package.json`, après `node scripts/verify/tickets.mjs`.
 - Reposer `scripts/agent/regles.mjs` (skill `socle-chaine-de-production`, étape 2.4).
+
+## 9.33.0 — 2026-12-08
+
+### Ce qui change
+
+- **Lots de la relecture découpés aussi sur la taille des fichiers entiers** (skill `relecture`, `gestes.sh`). Un axe lit le diff de son lot et les fichiers entiers que ce diff touche. Le découpage ne comptait que les lignes du diff : sur un projet en régime 8, un lot de l'axe Tickets de moins de 2 000 lignes portait de longs tickets, et son dernier fichier n'a jamais été lu ; la relecture, incomplète, a été rejouée. Un second plafond s'ajoute : 200 000 octets de fichiers entiers par lot (valeur acceptée par le produit), parce qu'un lot doit tenir dans une lecture complète par le sous-agent ; il se compte en octets, pas en lignes, parce qu'une ligne de prose fait plusieurs centaines d'octets. La taille de chaque fichier se lit au sommet (un fichier supprimé ou binaire compte 0). Une zone tient entière dans un lot sous les deux plafonds ; un fichier qui passe seul l'un des deux est seul dans son lot. Le diff relu, le delta et la résolution se découpent ainsi. Sous ce plafond, les lots sont ceux d'avant.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : la session de relecture joue le script depuis le plugin.
 
 ## 9.31.1 — 2026-12-07
 

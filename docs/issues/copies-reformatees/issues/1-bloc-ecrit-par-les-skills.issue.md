@@ -1,6 +1,6 @@
 # Le bloc `socle:poses-du-plugin` écrit par les skills, la copie reformatée nommée par la relecture
 
-Status: Fait (plugin 9.32.0)
+Status: Fait (plugin 9.35.0)
 Type: task
 Modèle: opus — un outil posé dans les projets, l'étape « poser » de dix skills, une garde d'agent et un geste de la relecture ; une comparaison approchée qui ne doit jamais sortir un fichier du diff relu.
 Blocked by: —
