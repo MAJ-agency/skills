@@ -21,7 +21,7 @@ Ce skill sert le **régime 8** : une PR dont la branche de base porte la clé `r
 
 ## Étape 0 — poser (une fois par dépôt, `poser`)
 
-Le skill ne pose aucun script dans le projet : `gestes.sh` se lance depuis le dossier du skill. Il joue ceux que deux autres skills posent, et lit ses prompts, ses critères et son gabarit dans son propre dossier.
+Le skill ne pose aucun script dans le projet : `gestes.sh` se lance depuis le dossier du skill. Il joue ceux que deux autres skills posent, et lit ses prompts, ses critères et son gabarit dans son propre dossier. Après la copie de leurs scripts (table ci-dessous), `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien.
 
 | Source | Destination |
 | --- | --- |
@@ -32,8 +32,6 @@ Le skill ne pose aucun script dans le projet : `gestes.sh` se lance depuis le do
 | `revue-adversariale/references/criteres-socle.md` | le fichier que `.claude/chaine.json` nomme (`criteresRevue`, défaut `docs/agents/criteres-revue.md`), **s'il n'existe pas** |
 
 Ce sont les fichiers et les destinations de l'étape 0 de ces deux skills : un dépôt qui les a posés n'a rien à copier, et un projet qui a déjà sa liste de critères la garde. `poser` vérifie ensuite ce que la relecture appelle chez ses voisins : `test -f scripts/chaine/verdict.mjs` (posé par `fusionner`, plugin 7.23.0 ou plus) et `grep -q 'a-juger)' scripts/chaine/sujet.sh` (posé par `sujet`, plugin 7.28.0 ou plus). L'un des deux manque : rejouer l'étape 0 des skills `fusionner` et `sujet`, dans la même PR.
-
-Après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien.
 
 ## Qui joue ce skill
 
