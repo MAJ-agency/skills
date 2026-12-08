@@ -2,6 +2,17 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.37.1 — 2026-12-08
+
+### Ce qui change
+
+- **Index générés hors du diff propre du Relecteur** (skill `relecteur`, `relecteur.mjs`). Cas vécu dans un projet en régime 8 : une PR de documentation vers develop touchait une règle. Le hook pre-push exigeait un index généré à jour ; l'auteur l'a régénéré et commité, et le Relecteur a écrit « Périmètre dépassé » sur cet index. La PR ne pouvait plus passer. Le diff propre que lit le Relecteur ne compte plus les index générés que la base déclare par un chemin littéral avec une `commande` (`lireBase` de `revue-exigee.mjs`, la liste que `C1` et le capitaine régénèrent), vers develop comme vers un sujet. Un index déclaré sans `commande`, ou par un motif, reste au diff propre.
+- Ticket : `docs/issues/relecteur-index-generes/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : le Relecteur joue son script depuis le plugin.
+
 ## 9.37.0 — 2026-12-08
 
 ### Ce qui change
