@@ -31,6 +31,14 @@ Relevé du 2026-12-08 sur `main` (9.31.1).
 - **Une déclaration neuve après un tour élargit ce que les tours suivants admettent.** C'est le prix de la correction. Elle ne fait pas entrer de contenu sans relecture : la session relit le diff entier au tour qui suit une déclaration neuve (repli « périmètre déclaré depuis le tour précédent »), et les critères `D9`, `K7` et `M5` jugent le contenu contre la déclaration retenue.
 - **Une déclaration abîmée ou modifiée n'est illisible que si aucune déclaration à la forme, intacte, n'est plus récente qu'elle.**
 
+## Confirmation de l'architecte
+
+Le 2026-12-08, l'architecte confirme les trois choix, au nom du produit, qui lui a délégué les choix techniques (`P-79`) :
+
+1. La dernière déclaration valide remplace la règle 1 du périmètre figé, et la décision du 2026-12-08 est citée.
+2. Une déclaration neuve après un tour élargit les fichiers admis. Le tour suivant relit le diff entier, par le repli existant.
+3. Une déclaration tardive sur une PR distribuée sans déclaration ne rouvre pas le contrôle.
+
 ## Tickets
 
 1. [Seule la dernière déclaration compte](issues/1-seule-la-derniere-declaration.issue.md)
