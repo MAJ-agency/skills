@@ -160,11 +160,35 @@ copies_du_plugin() {
     true
   done
 }
+# Copies reformatées (défaut relevé en exploitation : un `prettier --write` du projet avait reformaté les copies, faute du
+# bloc `socle:poses-du-plugin` dans son `.prettierignore` ; environ 10 000 lignes de scripts sont entrées dans le diff
+# relu). Un fichier changé sous les mêmes dossiers, qui n'est pas une copie conforme, et dont le contenu au sommet est
+# celui d'un fichier du plugin de même nom à la mise en forme près : sans blancs ni fins de ligne, sans barre oblique
+# inverse, guillemets doubles lus simples, sans point-virgule, sans virgule devant `)`, `]` ou `}`, sans parenthèses
+# (Prettier en ajoute ou en retire autour d'une flèche). La comparaison est approchée : le fichier reste
+# au diff relu, et il est seulement nommé, avec le remède. Sur la sortie standard, triés ; hors d'un plugin, rien.
+mise_en_forme_ote() { tr -d ' \t\r\n\\' | tr '"' "'" | sed -e 's/;//g' -e 's/,\([])}]\)/\1/g' | tr -d '()'; }
+reformatees_du_plugin() {
+  local plugin f n s c sources
+  plugin=$(cd "$KIT/../.." && pwd -P) || return 1
+  [ "$(basename -- "$plugin")" = skills ] || return 0
+  sources=$(find "$plugin" -type f -readable \( -path '*/scripts/*' -o -path '*/agent/*' \) ! -path '*/node_modules/*' | sort) || return 1
+  { filtrer -E '^scripts/(chaine|agent|verify|docs|github|ci)/' "$B/fichiers.txt"; } | sort -u | { filtrer -Fxv -f "$B/copies.txt"; } | while IFS= read -r f; do
+    git -C "$A" cat-file -e "HEAD:$f" 2> /dev/null || continue
+    n=$(git -C "$A" cat-file blob "HEAD:$f" | mise_en_forme_ote) || exit 1
+    [ -n "$n" ] || continue
+    while IFS= read -r s; do
+      [ -n "$s" ] || continue
+      c=$(mise_en_forme_ote < "$s") || exit 1
+      if [ "$c" = "$n" ]; then printf '%s\n' "$f"; break; fi
+    done < <(printf '%s\n' "$sources" | { filtrer -E "/$(basename -- "$f" | sed 's/[][\.*^$/]/\\&/g')\$"; })
+  done
+}
 
 empreinte() {
   local f h e
   for f in session.txt pr.txt fichiers.txt attendus.txt relus.txt diff.patch binaires.txt illisibles.txt sensibles.txt \
-    binaires-sensibles.txt dispenses.txt copies.txt hors.txt sans-ecart.txt ticket.txt titre.txt resolution.patch resolution.txt; do
+    binaires-sensibles.txt dispenses.txt copies.txt reformatees.txt hors.txt sans-ecart.txt ticket.txt titre.txt resolution.patch resolution.txt; do
     if [ -f "$B/$f" ]; then h=$(git hash-object -- "$B/$f") || return 1; printf '%s %s\n' "$h" "$f"; else dire "absent $f"; fi
   done
   if [ -f "$B/delta.fait" ]; then h=$(git hash-object -- "$B/delta.fait") || return 1; printf '%s %s\n' "$h" delta.fait; fi
@@ -270,7 +294,7 @@ diff_relu() {
   cd "$S"
   [ -f "$B/liste.faite" ] || quitter 12 "liste des fichiers absente"
   rm -rf -- "$B/lots" "$B/diff.fait" "$B/delta.fait" "$B/delta"
-  rm -f -- "$B/diff.patch" "$B/copies.txt" "$B/stat.txt" "$B/attendus.txt" "$B/relus.txt" "$B/manquants.txt" "$B/binaires.txt" "$B/illisibles.txt" \
+  rm -f -- "$B/diff.patch" "$B/copies.txt" "$B/reformatees.txt" "$B/stat.txt" "$B/attendus.txt" "$B/relus.txt" "$B/manquants.txt" "$B/binaires.txt" "$B/illisibles.txt" \
     "$B/resolution.patch" "$B/resolution.txt" "$B/fusion.txt"
   # Aucun attribut git ne joue (l'arbre vide pour source), les chemins sans citation des accents, sans renommages.
   export GIT_ATTR_SOURCE=$ARBRE_VIDE
@@ -292,6 +316,7 @@ diff_relu() {
   git --attr-source="$ARBRE_VIDE" -C "$A" check-attr diff -- x > /dev/null 2>&1 || quitter 12 "git 2.40 ou plus est requis"
   local zones s=0
   copies_du_plugin > "$B/copies.txt" || quitter 12 "empreintes du plugin illisibles : copies non reconnues"
+  reformatees_du_plugin > "$B/reformatees.txt" || quitter 12 "copies du plugin illisibles : copies reformatées non reconnues"
   mapfile -t zones < <(filtrer -Fxv -f "$B/copies.txt" "$B/fichiers.txt")
   # Que des copies conformes : aucun diff à écrire, les listes qui suivent le disent.
   if [ "${#zones[@]}" -gt 0 ]; then
@@ -347,6 +372,10 @@ diff_relu() {
   [ -s "$B/attendus.txt" ] || [ -s "$B/resolution.txt" ] || dire "aucun axe"
   dire "diff relu : $(lignes "$B/relus.txt") fichiers, $(lignes "$B/diff.patch") lignes ; hors du diff : $(lignes "$B/hors.txt") ; sans écart : $(lignes "$B/sans-ecart.txt") ; binaires : $(lignes "$B/binaires.txt"), dont illisibles : $(lignes "$B/illisibles.txt")"
   if [ -s "$B/copies.txt" ]; then dire "copies conformes du plugin, hors du diff relu : $(lignes "$B/copies.txt")" "$(cat "$B/copies.txt")"; fi
+  if [ -s "$B/reformatees.txt" ]; then
+    dire "copies reformatées du plugin, relues : $(lignes "$B/reformatees.txt")" "$(cat "$B/reformatees.txt")" \
+      "remède : reposer ces copies, puis node scripts/docs/poses-du-plugin.mjs (bloc socle:poses-du-plugin de .prettierignore)"
+  fi
   if [ -s "$B/illisibles.txt" ]; then dire "binaires illisibles (ni image, ni police, ni archive) :" "$(cat "$B/illisibles.txt")"; fi
   dire "{{DIFF}} : $B/diff.patch"
   if [ -s "$B/resolution.txt" ]; then

@@ -1072,9 +1072,11 @@ test('un dépôt prêt ne signale rien', async () => {
   assert.deepEqual(signalementsDemarrage({ ...depotPret, claudeMd: null, graphifyCommande: false, grapheGraphify: false }), [], 'sans CLAUDE.md, graphify n’est pas demandé');
 });
 
-test('lintable : le code TypeScript et les scripts, jamais les sorties de build ni node_modules', () => {
-  for (const f of ['apps/api/src/a.ts', 'apps/web/src/b.tsx', 'scripts/verify/c.mjs', 'd.js']) assert.equal(lintable(f), true, f);
+test('lintable : le code TypeScript et les scripts, jamais les sorties de build, node_modules ni les copies des scripts du plugin', () => {
+  for (const f of ['apps/api/src/a.ts', 'apps/web/src/b.tsx', 'scripts/outils/c.mjs', 'd.js']) assert.equal(lintable(f), true, f);
   for (const f of ['README.md', 'package.json', 'apps/web/.next/x.js', 'node_modules/x/y.ts', 'apps/api/dist/main.js', 'coverage/lcov.ts']) assert.equal(lintable(f), false, f);
+  // Une copie d'un script du plugin n'est jamais reformatée, même sans le bloc `socle:poses-du-plugin` (copies-reformatees 1).
+  for (const f of ['scripts/verify/c.mjs', 'scripts/chaine/sujet-carte.test.mjs', 'scripts/agent/regles.mjs', 'scripts/docs/x.mjs', 'scripts/github/y.mjs', 'scripts/ci/perimetre.mjs']) assert.equal(lintable(f), false, f);
 });
 
 // A-51 bis et ter : la garde refuse l'union du lecteur par jetons et de la lecture de 7.9.x, jouée sur la commande
