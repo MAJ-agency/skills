@@ -2,6 +2,17 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.36.0 — 2026-12-08
+
+### Ce qui change
+
+- **Seule la dernière déclaration de périmètre compte** (skills `fusionner` et `relecture`, `decision-relecteur.mjs`). Cas vécu dans un projet en régime 8 : la première déclaration `Périmètre — …` d'une PR de documentation était fausse, et elle bloquait la PR à jamais, même après une déclaration corrigée : seule la première comptait, et un commentaire ne se modifie pas. Désormais, le Relecteur et la session de relecture retiennent la dernière déclaration à la forme, intacte. Une déclaration fausse se corrige par une déclaration neuve, puis une nouvelle demande de relecture. Une déclaration plus ancienne, juste, presque à la forme ou modifiée, ne compte plus. Le corps de la PR ne compte jamais. Une déclaration neuve après un tour fait relire le diff entier au tour suivant, comme avant.
+- Spec et ticket : `docs/issues/perimetre-derniere-declaration/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts du capitaine (`scripts/chaine/decision-relecteur.mjs`, étape 0 de `fusionner`) et `docs/agents/chaine-de-production.md` (`socle-chaine-de-production`).
+
 ## 9.35.0 — 2026-12-08
 
 Un défaut relevé en exploitation : dans un projet en régime 8, Prettier avait reformaté les copies des scripts du plugin. Elles n'étaient plus identiques au plugin, et environ 10 000 lignes de scripts sont entrées dans le diff relu d'une PR de mise à niveau de la chaîne (plus de 300 $ de relecture sur dix tours).

@@ -121,7 +121,7 @@ Une PR dont le diff ne contient aucun chemin qui exige la revue, au sens de `rev
 _Avoid_: PR de doc, PR sans code
 
 **Périmètre**:
-Ce qu'une PR de documentation déclare contenir avant sa première demande de relecture : ses fichiers, ses décisions, ses sujets ; un commentaire `Périmètre — <objet>`, jamais modifié.
+Ce qu'une PR de documentation déclare contenir avant sa première demande de relecture : ses fichiers, ses décisions, ses sujets ; un commentaire `Périmètre — <objet>`, jamais modifié. Seule la dernière déclaration compte : une déclaration fausse se corrige par une neuve.
 _Avoid_: scope, portée
 
 **Périmètre de CI**:
