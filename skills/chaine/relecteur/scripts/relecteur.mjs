@@ -501,6 +501,18 @@ async function jouerGeste(argv) {
     }
     joue = true;
   }
+  // La ligne de validation (P-79) : le tour est validé avec un nombre exigé autre que le dernier qu'il porte ; le
+  // capitaine lit la plus récente. Après la pose, comme la note ; refusée, même suite que la note.
+  if (g.validation !== undefined) {
+    const { decision: d } = await modules();
+    try {
+      ecrire('commenter', String(n), d.ecrireValidation(g.validation));
+    } catch (e) {
+      if (e instanceof Arret && e.code === 7) process.stdout.write(`${JSON.stringify({ ...g, joue: true, lignes })}\n`);
+      throw e;
+    }
+    joue = true;
+  }
   for (const e of g.retirer ?? []) ecrire('retirer_label', String(n), e);
   process.stdout.write(`${JSON.stringify({ ...g, joue, lignes })}\n`);
 }

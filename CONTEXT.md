@@ -67,7 +67,7 @@ Ce qu'une session rend pour un tour d'une PR qui exige deux relectures : le prem
 _Avoid_: second verdict, double relecture (le nom de l'exigence)
 
 **Double relecture exigée**:
-L'exigence de deux avis pour un tour, que calcule `double-relecture.mjs` selon le réglage `relecture.double` du contrat. Au défaut `sensibles` : un chemin sensible ou une migration touchés, un ticket `Relecture: double`, et deux gardes du calcul (la descente d'une règle haute, un en-tête de règle illisible) ; une règle haute touchée, citée ou montée n'en demande plus qu'une relecture. À `criticite`, la criticité haute en plus. Le Relecteur seul le calcule, depuis la base, et l'écrit dans chaque distribution (` — exigés <n>`) ; le capitaine le lit, sans le recalculer.
+L'exigence de deux avis pour un tour, que calcule `double-relecture.mjs` selon le réglage `relecture.double` du contrat. Au défaut `sensibles` : un chemin sensible ou une migration touchés, un ticket `Relecture: double`, et deux gardes du calcul (la descente d'une règle haute, un en-tête de règle illisible) ; une règle haute touchée, citée ou montée n'en demande plus qu'une relecture. À `criticite`, la criticité haute en plus. Le Relecteur seul le calcule, depuis la base, et l'écrit dans chaque distribution (` — exigés <n>`), et dans une ligne de validation quand il valide avec un autre nombre ; le capitaine lit la plus récente, sans la recalculer.
 _Avoid_: relecture renforcée, relecture haute
 
 **Constat de forme**:

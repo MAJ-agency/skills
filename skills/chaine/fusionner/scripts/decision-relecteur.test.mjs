@@ -3,7 +3,7 @@
 // jouet, aucun processus, aucune horloge : l'instant est une entrée.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PLAFOND, PLAFOND_DOCUMENTATION, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireMarqueEcartee, ecrireNote, ecrireRestreint, exigesEcrits, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
+import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PLAFOND, PLAFOND_DOCUMENTATION, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireMarqueEcartee, ecrireNote, ecrireRestreint, ecrireValidation, exigesEcrits, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
 import { LectureIllisible, PIED, ecrireVerdict } from './verdict.mjs';
 
 const [V1, V2, V3, V4, T, V5, T2] = ['a', 'b', 'c', 'd', 'e', 'f', '9'].map((c) => c.repeat(40));
@@ -1695,4 +1695,34 @@ test('relectures-exigees-une-source : la distribution porte ` — exigés <n>`, 
   assert.deepEqual(exigesEcrits({ commentaires: fil(D(1, V1, ['r1']), verdict(1, 'r1', 'validé')), tete: V1 }), { tour: 1, exiges: null });
   // La valeur écrite ne change pas la décision du Relecteur, qui calcule lui-même (`exiges` reçu).
   assert.equal(tourValide({ commentaires: fil(DE(1, V1, ['r1'], 1), verdict(1, 'r1', 'validé')), tete: V1, exiges: 1, sensible: false })?.numero, 1);
+});
+
+test('P-79 (1) : quand le Relecteur valide avec un nombre exigé autre que le dernier que le tour porte, il écrit `Validation — tour <k> — sommet <sha> — exigés <n>` ; la plus récente compte, pour lui comme pour le capitaine ; aucune boucle', () => {
+  const DE = (tour, sommet, sessions, exiges, mention = null) => ecrireDistribution({ tour, sommet, sessions, mention, exiges, double: exiges >= 2 });
+  // L'écriture et la relecture ; une forme voisine est presque à la forme : illisible.
+  const ligne = ecrireValidation({ tour: 1, sommet: V1, exiges: 1 });
+  assert.equal(ligne, `Validation — tour 1 — sommet ${V1} — exigés 1`);
+  assert.deepEqual(lireMarques(fil(ligne)).validations.map(({ tour, sommet, exiges }) => ({ tour, sommet, exiges })), [{ tour: 1, sommet: V1, exiges: 1 }]);
+  assert.equal(lireMarques(fil(ligne)).dernier, -1, 'hors du compte des marques, comme la note');
+  assert.throws(() => ecrireValidation({ tour: 1, sommet: V1, exiges: 0 }), TypeError);
+  assert.throws(() => exigesEcrits({ commentaires: fil(DE(1, V1, ['r1'], 2), `Validation — tour 1 — sommet ${V1} — exigés un`), tete: V1 }), (e) => e.name === 'LectureIllisible');
+  // Le tour porte « exigés 2 » ; le contrat de la base a changé, le Relecteur n'en exige plus qu'un : un `validé` suffit
+  // pour lui, et il écrit la nouvelle valeur avec l'étiquette.
+  const avant = [DEMANDE(), DE(1, V1, ['r1'], 2), verdict(1, 'r1', 'validé')];
+  const g = joue({ commentaires: fil(...avant), exiges: 1 });
+  assert.equal(g.regle, 2);
+  assert.equal(g.geste, 'etiqueter');
+  assert.equal(g.poser, 'à-fusionner');
+  assert.deepEqual(g.validation, { tour: 1, sommet: V1, exiges: 1 });
+  // L'étiquette déjà posée : `noter`, la validation seule, aucune ligne.
+  assert.deepEqual(joue({ commentaires: fil(...avant), exiges: 1, etiquettes: ['à-fusionner'] }), { regle: 2, geste: 'noter', validation: { tour: 1, sommet: V1, exiges: 1 }, lignes: [] });
+  // Écrite, elle est la plus récente : plus rien à écrire, et le capitaine la lit.
+  const apres = [...avant, ecrireValidation({ tour: 1, sommet: V1, exiges: 1 })];
+  assert.deepEqual(joue({ commentaires: fil(...apres), exiges: 1, etiquettes: ['à-fusionner'] }), RIEN_EN_PLACE(2));
+  assert.deepEqual(exigesEcrits({ commentaires: fil(...apres), tete: V1 }), { tour: 1, exiges: 1 });
+  // Même valeur que le tour : aucune validation écrite. Tour sans valeur (d'avant) : aucune non plus.
+  assert.equal(joue({ commentaires: fil(DEMANDE(), DE(1, V1, ['r1'], 1), verdict(1, 'r1', 'validé')), exiges: 1 }).validation, undefined);
+  assert.equal(joue({ commentaires: fil(DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'validé')), exiges: 1 }).validation, undefined);
+  // Une validation d'un autre tour ou d'un autre sommet ne compte pas pour ce tour.
+  assert.deepEqual(exigesEcrits({ commentaires: fil(DE(1, V1, ['r1'], 2), ecrireValidation({ tour: 1, sommet: V2, exiges: 1 }), ecrireValidation({ tour: 2, sommet: V1, exiges: 1 })), tete: V1 }), { tour: 1, exiges: 2 });
 });

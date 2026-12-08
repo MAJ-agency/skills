@@ -118,6 +118,10 @@ export const PREFIXE_MARQUE_ECARTEE = 'Marque écartée — ';
 const FORME_MARQUE_ECARTEE = /^Marque écartée — commentaire ([1-9][0-9]*) : arbitrage illisible, réécrit dans un commentaire neuf$/;
 /** La marque qui écarte l'arbitrage abîmé `id`. */
 export const ecrireMarqueEcartee = (id) => `${PREFIXE_MARQUE_ECARTEE}commentaire ${id} : arbitrage illisible, réécrit dans un commentaire neuf`;
+// La ligne de validation (décision de l'architecte du 2026-12-08, P-79) : le Relecteur valide avec un nombre exigé autre
+// que celui que le tour porte déjà ; il l'écrit, et c'est la plus récente qui compte.
+export const PREFIXE_VALIDATION = 'Validation — ';
+const FORME_VALIDATION = new RegExp(`^Validation — tour ([1-9][0-9]*) — sommet (${SHA}) — exigés ([1-9])$`);
 const FORME_NOTE = new RegExp(`^Même contenu — sommet (${SHA}) — tour ([1-9][0-9]*) (validé|refusé) au sommet (${SHA}) — (\\S.*)$`);
 const TIRET = ' — ';
 const VALEUR = '(\\S(?:.*\\S)?)';
@@ -201,6 +205,21 @@ export function ecrireDistribution(d) {
   const relu = lireDistribution(texte);
   const meme = relu !== null && relu.tour === d.tour && relu.sommet === d.sommet && relu.mention === mention && relu.cible === cible && relu.double === double && relu.exiges === exiges && relu.sessions.length === d.sessions.length && relu.sessions.every((s, i) => s === d.sessions[i]);
   if (!meme) throw new TypeError(`distribution hors de la forme : ${texte}`);
+  return texte;
+}
+
+/**
+ * La ligne de validation (P-79) : `Validation — tour <k> — sommet <sha> — exigés <n>`, que le Relecteur écrit quand il
+ * valide un tour avec un nombre exigé autre que le dernier que ce tour porte.
+ * @param {{ tour: number, sommet: string, exiges: number }} v
+ * @returns {string}  le corps du commentaire, sur une ligne
+ * @throws {TypeError}  quand ce qu'il écrirait ne se relit pas par sa forme
+ */
+export function ecrireValidation(v) {
+  if (v === null || typeof v !== 'object') throw new TypeError('validation : un objet est attendu');
+  const texte = `${PREFIXE_VALIDATION}tour ${v.tour}${TIRET}sommet ${v.sommet}${TIRET}exigés ${v.exiges}`;
+  const m = FORME_VALIDATION.exec(texte);
+  if (m === null || Number(m[1]) !== v.tour || m[2] !== v.sommet || Number(m[3]) !== v.exiges) throw new TypeError(`validation hors de la forme : ${texte}`);
   return texte;
 }
 
@@ -343,7 +362,7 @@ const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
  *   presque à la forme
  */
 export function lireMarques(commentaires, options = {}) {
-  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitrages: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], demandesModifiees: [], ecarts: [], marquesEcartees: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
+  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitrages: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], validations: [], demandesModifiees: [], ecarts: [], marquesEcartees: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
   const { retenus, ecartes } = retenir(commentaires);
   const presque = [];
   // Les verdicts d'un compte qui compte que rien ne rattache : `Tour:` ou `Session:` ne se lit pas.
@@ -395,6 +414,13 @@ export function lireMarques(commentaires, options = {}) {
     if (corps.startsWith(PREFIXE_ECART)) {
       const e = FORME_ECART.exec(corps);
       if (e !== null) m.ecarts.push({ ...place, commentaire: e[1] });
+      continue;
+    }
+    // La validation : comme la note, hors du compte des marques (`dernier`) ; presque à la forme, illisible.
+    if (corps.startsWith(PREFIXE_VALIDATION)) {
+      const v = FORME_VALIDATION.exec(corps);
+      if (v !== null && Number.isSafeInteger(Number(v[1]))) m.validations.push({ ...place, tour: Number(v[1]), sommet: v[2], exiges: Number(v[3]) });
+      else presque.push({ ...place, prefixe: PREFIXE_VALIDATION.trimEnd() });
       continue;
     }
     const note = FORME_NOTE.exec(corps);
@@ -605,8 +631,14 @@ export function exigesEcrits(entree) {
   const memeContenu = entree.memeContenu ?? {};
   const juge = tourQuiJuge(tours(marques, { tete: entree.tete, exiges: 1, sensible: false, memeContenu }), entree.tete, memeContenu);
   if (juge === null) return null;
-  const ecrite = juge.distributions.findLast((d) => d.exiges !== null);
-  return { tour: juge.numero, exiges: ecrite === undefined ? null : ecrite.exiges };
+  return { tour: juge.numero, exiges: derniereExigence(marques, juge) };
+}
+
+// La dernière valeur que le Relecteur a écrite pour un tour (P-79) : la plus récente des distributions du tour qui la
+// portent et des lignes de validation de ce tour et de son sommet ; `null` sans aucune.
+function derniereExigence(marques, t) {
+  const ecrites = [...t.distributions.filter((d) => d.exiges !== null), ...marques.validations.filter((v) => v.tour === t.numero && v.sommet === t.sommet)];
+  return ecrites.length === 0 ? null : ecrites.reduce((a, b) => (b.rang > a.rang ? b : a)).exiges;
 }
 
 const ETATS_DE_SESSION = ['vivante', 'morte', 'plafond', 'couple'];
@@ -765,10 +797,15 @@ export function decider(etat) {
   const juge = tourQuiJuge(lesTours, tete, memeContenu);
   if (juge?.etat === 'valide') {
     const note = aNoter(juge, 'validé');
+    // La ligne de validation (P-79) : le Relecteur valide avec un nombre exigé autre que le dernier que le tour porte
+    // (le contrat de la base a changé en cours de tour) ; il l'écrit, et le capitaine lit la plus récente. Un tour sans
+    // aucune valeur écrite (d'avant 9.37.0) n'en reçoit pas : le capitaine le juge par le calcul de la base.
+    const ecrite = derniereExigence(marques, juge);
+    const validation = Number.isSafeInteger(exiges) && ecrite !== null && ecrite !== exiges ? { validation: { tour: juge.numero, sommet: juge.sommet, exiges } } : {};
     const geste = etiqueter(2, 'à-fusionner', `verdict écrit sur la PR ${numero} : validé${double}`);
-    // L'étiquette déjà en place : la note seule, aucune étiquette, aucune ligne (`noter`, règle 2 seulement).
-    if (note !== null && geste.geste === 'rien') return { regle: 2, geste: 'noter', note, lignes: [] };
-    return avecNote(geste, note);
+    // L'étiquette déjà en place : la note ou la validation seules, aucune étiquette, aucune ligne (`noter`, règle 2 seulement).
+    if ((note !== null || validation.validation) && geste.geste === 'rien') return { regle: 2, geste: 'noter', ...(note === null ? {} : { note }), ...validation, lignes: [] };
+    return geste.geste === 'etiqueter' ? { ...avecNote(geste, note), ...validation } : avecNote(geste, note);
   }
 
   const surLaTete = dernier !== null && dernier.surLaTete;

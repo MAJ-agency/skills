@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 const { depotJouet, script: scriptDe, GRAMMAIRE } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url)) ? "./depot-jouet.mjs" : "../../sujet/scripts/depot-jouet.mjs"
 );
-const { ecrireDistribution, ecrireNote } = await import(pathToFileURL(scriptDe("fusionner", "decision-relecteur.mjs")).href);
+const { ecrireDistribution, ecrireNote, ecrireValidation } = await import(pathToFileURL(scriptDe("fusionner", "decision-relecteur.mjs")).href);
 const { ecrireVerdict } = await import(pathToFileURL(scriptDe("fusionner", "verdict.mjs")).href);
 
 const PASSER = scriptDe("fusionner", "passer.sh");
@@ -932,4 +932,58 @@ test("relectures-exigees-une-source : le capitaine lit ` — exigés <n>` dans l
   const r4 = passer(maj);
   assert.equal(r4.status, 0, r4.stdout + r4.stderr);
   assert.equal(fusions(maj).length, 1);
+});
+
+// P-79 (1) : la valeur qui compte est la dernière que le Relecteur a écrite pour le tour qui juge, ligne de validation
+// comprise ; le capitaine ne la compare à aucun calcul de son côté.
+test("P-79 (1) : le capitaine lit la plus récente des valeurs écrites, `Validation — … — exigés <n>` comprise", () => {
+  const d = monter();
+  versDevelop(d, {
+    fil: (sha) => [
+      ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], double: true, exiges: 2 }),
+      V(sha, 1, "session_rel1", "validé"),
+      ecrireValidation({ tour: 1, sommet: sha, exiges: 1 }),
+    ],
+  });
+  const r = passer(d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(fusions(d).length, 1);
+});
+
+// P-79 (2) : le capitaine joue les scripts qui jugent depuis la base. Lancé à la main depuis son worktree, `passer.sh`
+// place la branche de la PR (`git switch -C capitaine/<n>`) puis relit le verdict juste avant la fusion : il jouait alors
+// le `revue-exigee.mjs` de l'arbre de travail, celui de la branche. La branche récrit ici ce script pour refuser : la
+// version de la base est jouée, et la PR entre. Témoin : le même script posé sur develop refuse bien.
+test("P-79 (2) : `passer.sh` lancé depuis le worktree du capitaine, sur une PR qui modifie revue-exigee.mjs, joue la version de la base aux deux contrôles", () => {
+  const TALON = 'console.log("régime 8"); console.log("refus écrit par la branche"); process.exit(1);\n';
+  const poser = (d) => {
+    d.publierChaine();
+    for (const [skill, nom] of [["fusionner", "decision-relecteur.mjs"], ["fusionner", "verdict.mjs"], ["fusionner", "meme-contenu.sh"], ["fusionner", "titre-court.mjs"], ["revue-adversariale", "chemins-sensibles.mjs"]])
+      d.ecrire(`scripts/chaine/${nom}`, readFileSync(scriptDe(skill, nom), "utf8"));
+    d.commit("chore(chaine): calculs du capitaine");
+    d.git("push", "-q", "origin", "HEAD:develop");
+    d.git("fetch", "-q", "origin");
+  };
+  const dePasser = (d) => d.lancer(join(d.travail, "scripts/chaine/passer.sh"), "30");
+  const DE = (sha) => [ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], exiges: 1 }), V(sha, 1, "session_rel1", "validé")];
+  // La branche récrit revue-exigee.mjs : la PR entre, jugée par la version de la base.
+  const d = monter();
+  poser(d);
+  versDevelop(d, { fichiers: { "scripts/chaine/revue-exigee.mjs": TALON, "docs/a.md": "a\n" }, titre: "chore(chaine): reprend la revue", fil: DE });
+  const r = dePasser(d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout + r.stderr, /refus écrit par la branche/);
+  assert.equal(fusions(d).length, 1);
+  // Témoin : le même script sur develop, la base, refuse.
+  const t = monter();
+  poser(t);
+  t.ecrire("scripts/chaine/revue-exigee.mjs", TALON);
+  t.commit("chore(chaine): revue récrite sur la base");
+  t.git("push", "-q", "origin", "HEAD:develop");
+  t.git("fetch", "-q", "origin");
+  versDevelop(t, { fil: DE });
+  const w = dePasser(t);
+  assert.notEqual(w.status, 0, w.stdout + w.stderr);
+  assert.match(w.stdout + w.stderr, /refus écrit par la branche/);
+  assert.equal(fusions(t).length, 0);
 });
