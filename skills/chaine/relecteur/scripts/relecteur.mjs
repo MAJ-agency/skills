@@ -262,6 +262,15 @@ function liste(pr, json) {
   return { fichiers: (seconde ?? premiere ?? '').split('\n').filter(Boolean) };
 }
 
+// Les index générés dispensés de la base : `lireBase(origin/<base>).generes` (pour un sujet, ceux que develop déclare
+// aussi). Un revue-exigee.mjs posé d'avant, sans `lireBase`, ou une liste illisible : aucun (le diff propre reste entier).
+function indexDispenses({ revue: r }, base) {
+  if (typeof r.lireBase !== 'function') return [];
+  const b = r.lireBase(`origin/${base}`);
+  return Array.isArray(b?.generes) ? b.generes : [];
+}
+const sansIndex = (fichiers, generes) => (generes.length === 0 ? fichiers : fichiers.filter((f) => !generes.includes(f)));
+
 function sensible(fichiers, base) {
   if (fichiers.length === 0) return false;
   const r = jouer('node', [join(CHAINE, 'chemins-sensibles.mjs'), `origin/${base}`], { input: `${fichiers.join('\n')}\n` });
@@ -356,7 +365,11 @@ async function decision(json, sessions) {
   try {
     const lue = liste(pr, json);
     if (lue.cause !== undefined) return { ...tete, ...illisible(d, commentaires, commun, lue) };
-    const { fichiers } = lue;
+    // Les index générés que la base déclare (chemin littéral et `commande`, `lireBase` de revue-exigee.mjs, la liste que
+    // C1 et le capitaine régénèrent) sortent du diff propre, pour toute base : une PR de documentation qui régénère un
+    // index pour passer son hook pre-push ne dépasse pas son périmètre par lui (défaut relevé en exploitation).
+    const generes = indexDispenses(await modules(), pr.base);
+    const fichiers = sansIndex(lue.fichiers, generes);
     const faits = { sensible: sensible(fichiers, pr.base), exiges: exiges(fichiers, pr, simple(await modules(), cle, fichiers, pr)) };
     const memeContenu = {};
     // La raison de chaque calcul : la dernière ligne non vide de sa sortie d'erreur (la sortie standard est le mot du
@@ -369,7 +382,7 @@ async function decision(json, sessions) {
       memeContenu[s] = r.status === 0 ? true : r.status === 20 ? false : 'illisible';
       raisons[s] = (r.stderr ?? '').split('\n').map((l) => l.trim()).filter(Boolean).at(-1) ?? 'sans raison écrite';
     }
-    const perimetre = faitsDuPerimetre(await modules(), pr, json, fichiers, commentaires);
+    const perimetre = faitsDuPerimetre(await modules(), pr, json, fichiers, commentaires, generes);
     // Le plafond de tours par type de PR (`relecture.plafondTours`) : `documentation` quand le diff propre n'exige pas la
     // revue (la définition du périmètre), `code` sinon, et pour des scripts posés d'avant, sans les faits du périmètre.
     const plafond = perimetre?.documentation === true ? cle.plafondTours.documentation : cle.plafondTours.code;
@@ -392,7 +405,7 @@ async function decision(json, sessions) {
 // Les faits du périmètre (ticket perimetre-fige 2), ou `undefined` quand les scripts posés sont d'avant : `decider`
 // rend alors ce qu'il rendait. Le delta : les fichiers du diff propre de la tête ou du sommet du dernier tour distribué
 // dont le contenu diffère entre les deux sommets ; une fusion de la base dans la branche n'y entre pas.
-function faitsDuPerimetre({ decision: d, verdict: v, revue: r }, pr, json, fichiers, commentaires) {
+function faitsDuPerimetre({ decision: d, verdict: v, revue: r }, pr, json, fichiers, commentaires, generes = []) {
   if (typeof v.fichiersNommes !== 'function' || typeof r.exigeRevue !== 'function' || typeof r.lireBase !== 'function') return undefined;
   const faits = { documentation: !r.exigeRevue(fichiers, r.lireBase(`origin/${pr.base}`)), fichiers };
   const { distributions } = d.lireMarques(commentaires, { tolerant: true });
@@ -405,7 +418,7 @@ function faitsDuPerimetre({ decision: d, verdict: v, revue: r }, pr, json, fichi
   const change = git('-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', precedent, pr.tete);
   if (change.status !== 0) return { ...faits, delta: d.ILLISIBLE, cause: `git diff ${precedent} ${pr.tete} : ${derniere(change)}` };
   const cle = (f) => r.cheminLu?.(f) ?? f;
-  const propres = new Set([...fichiers, ...avant.fichiers].map(cle));
+  const propres = new Set([...fichiers, ...sansIndex(avant.fichiers, generes)].map(cle));
   return { ...faits, delta: change.stdout.split('\n').filter(Boolean).filter((f) => propres.has(cle(f))) };
 }
 

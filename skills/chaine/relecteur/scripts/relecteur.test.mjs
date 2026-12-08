@@ -1546,6 +1546,33 @@ test('périmètre, tour 1 : sans déclaration, `jouer` pose `à-reprendre` puis 
   assert.equal(c.json(c.lancer('passe'))[0].geste, 'distribuer');
 });
 
+test('périmètre : un index généré que la base déclare (chemin littéral et `commande`) sort du diff propre, vers develop comme vers un sujet ; un index sans `commande` reste au périmètre', () => {
+  // Défaut relevé en exploitation : une PR de documentation vers develop régénère un index pour passer son hook pre-push,
+  // et le Relecteur écrivait « Périmètre dépassé » sur cet index.
+  const index = (entrees) => (d) => {
+    d.git('switch', '-q', 'develop');
+    d.ecrire('scripts/docs/index-generes.json', `${JSON.stringify({ index: entrees }, null, 2)}\n`);
+    d.commit('chore: index générés');
+    d.git('push', '-q', 'origin', 'HEAD:develop');
+  };
+  const fichiers = { 'docs/a.md': 'a\n', 'GLOSSARY.md': 'g\n', 'docs/index.json': '{}\n' };
+  // Vers develop : l'index à commande est dispensé, la déclaration n'a pas à le nommer.
+  const d = monter();
+  index([{ chemin: 'docs/index.json', commande: 'node scripts/docs/index.mjs' }])(d);
+  prDoc(d, { fichiers });
+  assert.equal(d.json(d.lancer('passe'))[0].geste, 'distribuer', 'un index régénéré ne dépasse pas le périmètre');
+  // Un index déclaré sans `commande` ne se régénère pas : il reste au périmètre.
+  const e = monter();
+  index([{ chemin: 'docs/index.json' }])(e);
+  prDoc(e, { fichiers });
+  const [h] = e.json(e.lancer('passe'));
+  assert.deepEqual([h.geste, h.commentaire], ['perimetre', 'Périmètre dépassé — docs/index.json']);
+  // Sans liste d'index sur la base : rien n'est retiré.
+  const f = monter();
+  prDoc(f, { fichiers });
+  assert.equal(f.json(f.lancer('passe'))[0].commentaire, 'Périmètre dépassé — docs/index.json');
+});
+
 test('le périmètre rejoué : sans demande neuve, jouer tient à-reprendre sans réécrire le commentaire ; une demande neuve refait le contrôle', () => {
   const d = monter();
   const sha = prDoc(d, { perimetre: null });

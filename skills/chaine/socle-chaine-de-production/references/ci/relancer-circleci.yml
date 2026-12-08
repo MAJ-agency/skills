@@ -1,10 +1,10 @@
 # Relance de CircleCI à la sortie du brouillon (skill socle-chaine-de-production, variante CircleCI ; décision du produit
-# du 2026-12-08, P-79 ; ADR « CI sur CircleCI ou GitHub Actions », point 6). Posé avec .circleci/config.yml, pour une
-# organisation CircleCI de type OAuth : la sortie du brouillon n'y crée aucun pipeline, et un brouillon s'est arrêté vert
-# sans rien vérifier. Ce workflow n'est pas une CI : il ne vérifie rien, ne publie aucun check exigé, et ne fait
+# du 2026-12-08, P-79 ; ADR « CI sur CircleCI ou GitHub Actions », point 6). Posé avec .circleci/config.yml, en repli : un
+# pipeline OAuth ne crée aucun pipeline à la sortie du brouillon, et un brouillon s'est arrêté vert sans rien vérifier. Ce workflow n'est pas une CI : il ne vérifie rien, ne publie aucun check exigé, et ne fait
 # qu'appeler l'API de CircleCI pour lancer le pipeline de la branche de la PR.
-#   - Organisation CircleCI de type GitHub App : le déclencheur « PR marked ready for review » du projet CircleCI le
-#     remplace ; l'admin désactive ce workflow (docs/agents/chaine-admin.md, case « Relance CircleCI »).
+#   - D'abord, pour les deux types d'organisation, le déclencheur « PR marked ready for review » d'un pipeline GitHub App
+#     (en organisation OAuth, après l'installation unique de l'application GitHub de CircleCI) ; l'admin désactive alors
+#     ce workflow (docs/agents/chaine-admin.md, case « Relance CircleCI »).
 #   - Le jeton est un secret du dépôt, CIRCLECI_TOKEN, créé une fois par l'admin (Settings → Secrets and variables →
 #     Actions) ; aucune session ne le reçoit. Il passe à curl par un en-tête lu sur un descripteur, jamais en argument.
 #   - Une PR de fourche ne le déclenche pas (garde du job) : elle n'a ni le secret, ni de pipeline à relancer.
