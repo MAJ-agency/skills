@@ -13,7 +13,8 @@
 #   liste '<brouillons>'          la liste des fichiers (diff à trois points, ou `sujet.sh a-juger` vers un sujet)
 #   diff '<brouillons>'           le diff relu, vérifié contre la liste ; ses lots, et ceux de la résolution, au-delà de 2 000 lignes de diff ou de 200 000 octets de fichiers entiers
 #   axes '<brouillons>'           ce qui choisit les axes : revue exigée, chemins sensibles, ticket, binaires, relecture simple
-#   delta '<brouillons>' '<sommet précédent>'  à partir du deuxième tour : le diff relu depuis le sommet du tour précédent, ou la cause d'un repli
+#   delta '<brouillons>' '<sommet précédent>' [fusion]  à partir du deuxième tour : le diff relu depuis le sommet relu au tour précédent
+#                                 (après une fusion de la base seule : sa résolution et le diff propre changé), ou la cause d'un repli
 #   c1 '<brouillons>'             l'empreinte, les index générés (C1), l'arbre remis, l'empreinte reprise
 #   garde '<brouillons>'          l'empreinte reprise juste avant le premier axe
 #   contexte '<brouillons>'       le contexte du ticket (axe Ticket), lu dans l'arbre à part
@@ -574,23 +575,33 @@ else {
   touch "$B/axes.fait"
 }
 
-# À partir du deuxième tour : le diff des seuls fichiers de la PR (ceux d'`attendus.txt`) changés depuis le sommet du
-# tour précédent, `P`, dans `delta/`. Le diff relu entier n'est jamais touché : `axes`, `depuis`, `tri` et « Hors du
-# diff relu » le lisent toujours. Tout ce qui ne se compare pas à `P` est un repli : une ligne « repli : <cause> »,
-# sortie 0, rien d'écrit, et le diff entier reste `{{DIFF}}`. Un échec d'une commande : sortie 12, rien d'écrit.
+# À partir du deuxième tour : le diff des seuls fichiers de la PR (ceux d'`attendus.txt`) changés depuis le sommet relu
+# au tour précédent, `P`, dans `delta/`. Le diff entier n'est jamais touché : `axes`, `depuis`, `tri` et « Hors du diff
+# relu » le lisent toujours. Tout ce qui ne se compare pas à `P` est un repli : une ligne « repli : <cause> », sortie 0,
+# rien d'écrit, et le diff entier reste `{{DIFF}}`. Un échec d'une commande : sortie 12, rien d'écrit.
+#
+# La fusion de la base seule (défaut relevé en exploitation : un tour dont le seul changement était la mise à jour avec
+# develop a relu toute la PR, 37 $) : quand le sommet ne diffère de `P` que par des fusions de la base, le delta ne
+# porte pas ce que la base apporte. Il porte la résolution de chaque fusion (`git show --remerge-diff`, ce qu'elle
+# change par rapport à la fusion automatique, vide sans résolution à la main), que l'axe Règles lit comme celle d'une PR
+# de mise à jour, et les fichiers de la PR dont le diff propre a changé : le diff de la PR au sommet comparé à celui de
+# la PR en `P`, aux numéros de ligne près. Le troisième argument `fusion` (après un tour validé) n'admet que ce mode.
 delta() {
   lire_pr
   cd "$S"
-  [ $# = 1 ] || quitter 12 "usage : delta '<brouillons>' '<sommet précédent>'"
-  local P=$1 s=0 mbp mbs f
+  [ $# = 1 ] || [ $# = 2 ] && [ "${2-fusion}" = fusion ] || quitter 12 "usage : delta '<brouillons>' '<sommet précédent>' [fusion]"
+  local P=$1 seule=${2:-} s=0 mbp mbs f
   [[ $P =~ ^[0-9a-f]{40}$ ]] || quitter 12 "sommet précédent hors de sa forme : 40 caractères hexadécimaux"
   [ -f "$B/diff.fait" ] || quitter 12 "diff relu absent : jouer diff d'abord"
-  rm -rf -- "$B/delta.fait" "$B/delta" "$B"/lots/delta-*
+  rm -rf -- "$B/delta.fait" "$B/delta" "$B/delta-travail" "$B"/lots/delta-*
   rmdir -- "$B/lots" 2> /dev/null || true
   # Aucun attribut git ne joue, les chemins sans citation des accents, sans renommages : comme le diff relu.
   export GIT_ATTR_SOURCE=$ARBRE_VIDE
   config_git core.quotePath false diff.renames false
   [ ! -f "$B/maj" ] || quitter 0 "repli : PR de mise à jour"
+  # Hors d'une PR de mise à jour, la résolution relue vient du seul delta : celle d'un passage d'avant se retire.
+  rm -rf -- "$B/resolution.patch" "$B/resolution.txt" "$B"/lots/resolution-*
+  rmdir -- "$B/lots" 2> /dev/null || true
   git cat-file -e "$P^{commit}" 2> /dev/null || quitter 0 "repli : sommet précédent introuvable dans le clone"
   git merge-base --is-ancestor "$P" "$sommet" || s=$?
   case $s in
@@ -600,6 +611,13 @@ delta() {
   esac
   mbp=$(git merge-base "$P" "origin/$base") && mbs=$(git merge-base "$sommet" "origin/$base") || quitter 0 "repli : base commune illisible"
   mkdir -p "$B/delta-travail"
+  s=0
+  fusion_seule "$B/delta-travail/fusions.txt" || s=$?
+  case $s in
+    0) delta_fusion ;;
+    1) [ -z "$seule" ] || { rm -rf -- "$B/delta-travail"; quitter 0 "repli : le sommet ne diffère pas du sommet validé par la seule fusion de la base"; } ;;
+    *) rm -rf -- "$B/delta-travail"; quitter 12 "chemin du sommet précédent au sommet illisible" ;;
+  esac
   if [ "$mbp" != "$mbs" ]; then
     git diff --name-only --no-renames "$mbp" "$mbs" | sort -u > "$B/delta-travail/base.txt" || { rm -rf -- "$B/delta-travail"; quitter 12 "liste de la base fusionnée illisible"; }
     git diff --name-only --no-renames "$mbp" "$P" | sort -u - "$B/attendus.txt" > "$B/delta-travail/pr.txt" || { rm -rf -- "$B/delta-travail"; quitter 12 "liste des fichiers de la PR au sommet précédent illisible"; }
@@ -619,22 +637,120 @@ delta() {
     touch "$B/delta.fait"
     quitter 0 "delta vide : aucun axe"
   fi
-  local reels=() fichier reel
+  ecrire_delta "$P"
+  lots "$B/delta/diff.patch" "$B/delta/relus.txt" delta
+  touch "$B/delta.fait"
+  dire "delta : $(lignes "$B/delta/relus.txt") fichiers, $(lignes "$B/delta/diff.patch") lignes, depuis $P"
+  [ -d "$B/lots/delta-1" ] || dire "{{DIFF}} : $B/delta/diff.patch"
+}
+
+# Le diff du delta, `git diff <de> <sommet>` des fichiers de `delta/attendus.txt`, vérifié fichier pour fichier.
+ecrire_delta() {
+  local reels=() fichier reel f
   while IFS= read -r fichier; do
     reel=$(chemin_reel "$fichier") || { rm -rf -- "$B/delta"; quitter 12 "chemin illisible : $fichier"; }
     reels+=(":(literal)$reel")
   done < "$B/delta/attendus.txt"
-  git diff --no-renames --no-ext-diff "$P" "$sommet" -- "${reels[@]}" > "$B/delta/diff.patch" || { rm -rf -- "$B/delta"; quitter 12 "delta non écrit : git diff en échec"; }
+  git diff --no-renames --no-ext-diff "$1" "$sommet" -- "${reels[@]}" > "$B/delta/diff.patch" || { rm -rf -- "$B/delta"; quitter 12 "delta non écrit : git diff en échec"; }
   relus_de "$B/delta/diff.patch" > "$B/delta/relus.txt"
   if ! cmp -s "$B/delta/attendus.txt" "$B/delta/relus.txt"; then
     f=$(comm -23 "$B/delta/attendus.txt" "$B/delta/relus.txt")
     rm -rf -- "$B/delta"
     quitter 12 "delta : manquent au diff :" "$f"
   fi
-  lots "$B/delta/diff.patch" "$B/delta/relus.txt" delta
+}
+
+# Le chemin de `P` au sommet, sur la ligne des premiers parents du sommet, ne porte-t-il que des fusions de la base et
+# des commits d'index ? Une fusion de la base : deux parents, le premier sur ce chemin, le second dans `origin/<base>`
+# (ce que la base a déjà fait entrer, donc déjà relu). Un commit d'index : un parent, et rien d'autre que des fichiers de
+# `dispenses.txt`, que `C1` régénère. Au moins une fusion. Écrit les fusions, une par ligne, dans le fichier $1.
+# Sortie 0 : oui ; 1 : non (un autre commit, un chemin qui ne part pas de `P`, aucune fusion) ; 2 : une commande en échec.
+fusion_seule() {
+  local sortie=$1 chemin c p1 p2 reste premier=1 n=0 s
+  : > "$sortie" || return 2
+  chemin=$(git rev-list --first-parent --parents --reverse "$P..$sommet") || return 2
+  [ -n "$chemin" ] || return 1
+  while read -r c p1 p2 reste; do
+    [[ $c =~ ^[0-9a-f]{40}$ && $p1 =~ ^[0-9a-f]{40}$ ]] || return 2
+    [ -z "$reste" ] || return 1
+    if [ "$premier" = 1 ]; then
+      [ "$p1" = "$P" ] || return 1
+      premier=0
+    fi
+    if [ -n "$p2" ]; then
+      s=0
+      git merge-base --is-ancestor "$p2" "origin/$base" || s=$?
+      case $s in 0) ;; 1) return 1 ;; *) return 2 ;; esac
+      printf '%s\n' "$c" >> "$sortie" || return 2
+      n=$((n + 1))
+    else
+      git diff --name-only --no-renames "$p1" "$c" > "$B/delta-travail/commit.txt" || return 2
+      sort -u "$B/delta-travail/commit.txt" | comm -23 - "$B/dispenses.txt" > "$B/delta-travail/hors-index.txt" || return 2
+      [ ! -s "$B/delta-travail/hors-index.txt" ] || return 1
+    fi
+  done <<< "$chemin"
+  [ "$n" -gt 0 ] || return 1
+}
+
+# Le mode « fusion de la base seule » : la résolution de chaque fusion, et les fichiers de la PR dont le diff propre a
+# changé entre `P` et le sommet. Un fichier de la PR que `P` ne changeait pas y entre toujours. Sort par `quitter`.
+delta_fusion() {
+  local fichier reel m n r
+  local W=$B/delta-travail
+  n=$(lignes "$W/fusions.txt")
+  git diff --name-only --no-renames "$mbp" "$P" | sort -u > "$W/pr-avant.txt" || { rm -rf -- "$W"; quitter 12 "liste des fichiers de la PR au sommet précédent illisible"; }
+  # Le diff propre d'un fichier, sans ses numéros de ligne ni ses empreintes : la base fusionnée déplace un passage sans
+  # le changer, ou laisse un fichier intact, et le diff propre reste le même.
+  normaliser() { sed -E -e '/^index [0-9a-f]+\.\.[0-9a-f]+/d' -e 's/^@@ -[0-9]+(,[0-9]+)? \+[0-9]+(,[0-9]+)? @@/@@/'; }
+  mkdir -p "$B/delta"
+  : > "$B/delta/attendus.txt"
+  while IFS= read -r fichier; do
+    if ! grep -Fxq -- "$fichier" "$W/pr-avant.txt"; then
+      dire "$fichier" >> "$B/delta/attendus.txt"
+      continue
+    fi
+    reel=$(chemin_reel "$fichier") || { rm -rf -- "$W" "$B/delta"; quitter 12 "chemin illisible : $fichier"; }
+    git diff --no-renames --no-ext-diff "$mbp" "$P" -- ":(literal)$reel" > "$W/avant.patch" &&
+      git diff --no-renames --no-ext-diff "$mbs" "$sommet" -- ":(literal)$reel" > "$W/apres.patch" ||
+      { rm -rf -- "$W" "$B/delta"; quitter 12 "diff propre illisible : $fichier"; }
+    normaliser < "$W/avant.patch" > "$W/avant.txt"
+    normaliser < "$W/apres.patch" > "$W/apres.txt"
+    cmp -s "$W/avant.txt" "$W/apres.txt" || dire "$fichier" >> "$B/delta/attendus.txt"
+  done < "$B/attendus.txt"
+  # La résolution de chaque fusion, bout à bout, comme celle d'une PR de mise à jour (git 2.36 ou plus).
+  : > "$W/resolution.patch"
+  while IFS= read -r m; do
+    git show --remerge-diff --format= --quiet "$m" > /dev/null 2>&1 ||
+      { rm -rf -- "$W" "$B/delta"; quitter 12 "git 2.36 ou plus est requis (git show --remerge-diff) : la résolution de la fusion ne se relit pas"; }
+    git show --remerge-diff --format= --no-renames --no-ext-diff "$m" >> "$W/resolution.patch" || { rm -rf -- "$W" "$B/delta"; quitter 12 "diff de la résolution non écrit"; }
+  done < "$W/fusions.txt"
+  dire "$P" > "$B/delta/sommet.txt"
+  cp "$W/fusions.txt" "$B/delta/fusions.txt"
+  r=0
+  if [ -s "$W/resolution.patch" ]; then
+    mv -- "$W/resolution.patch" "$B/resolution.patch"
+    relus_de "$B/resolution.patch" > "$B/resolution.txt"
+    r=$(lignes "$B/resolution.txt")
+  fi
+  rm -rf -- "$W"
+  dire "fusion de la base seule depuis $P : $n fusion(s), résolution : $r fichiers ; ce que la base apporte n'est pas au delta"
+  if [ -s "$B/delta/attendus.txt" ]; then
+    ecrire_delta "$mbs"
+    lots "$B/delta/diff.patch" "$B/delta/relus.txt" delta
+  fi
+  if [ "$r" != 0 ]; then lots "$B/resolution.patch" "$B/resolution.txt" resolution; fi
   touch "$B/delta.fait"
-  dire "delta : $(lignes "$B/delta/relus.txt") fichiers, $(lignes "$B/delta/diff.patch") lignes, depuis $P"
-  [ -d "$B/lots/delta-1" ] || dire "{{DIFF}} : $B/delta/diff.patch"
+  if [ -s "$B/delta/attendus.txt" ]; then
+    dire "delta : $(lignes "$B/delta/relus.txt") fichiers, $(lignes "$B/delta/diff.patch") lignes, depuis $P"
+    [ -d "$B/lots/delta-1" ] || dire "{{DIFF}} : $B/delta/diff.patch"
+  fi
+  if [ "$r" != 0 ]; then
+    dire "résolution de la fusion : $r fichiers, que l'axe Règles lit"
+    [ -d "$B/lots/resolution-1" ] || dire "{{DIFF}} de la résolution, pour l'axe Règles : $B/resolution.patch"
+  fi
+  [ -s "$B/delta/attendus.txt" ] || [ "$r" != 0 ] || quitter 0 "delta vide : aucun axe"
+  [ -s "$B/delta/attendus.txt" ] || quitter 0 "delta vide hors de la résolution : l'axe Règles seul, sur la résolution"
+  quitter 0
 }
 
 c1() {

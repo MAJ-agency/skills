@@ -3088,7 +3088,7 @@ test("relecture-bornee, ticket 3 : delta, joué comme la session le joue, écrit
   }
   // Les sorties 12, chacune avec sa cause.
   const usage = p.outil("bash '<dossier du skill>/scripts/gestes.sh' delta '<brouillons>'", m);
-  assert.deepEqual([usage.status, usage.stdout], [12, "usage : delta '<brouillons>' '<sommet précédent>'\ndelta : sortie 12\n"]);
+  assert.deepEqual([usage.status, usage.stdout], [12, "usage : delta '<brouillons>' '<sommet précédent>' [fusion]\ndelta : sortie 12\n"]);
   const court = delta(m, P.slice(0, 7));
   assert.deepEqual([court.status, court.stdout], [12, "sommet précédent hors de sa forme : 40 caractères hexadécimaux\ndelta : sortie 12\n"]);
   // L'empreinte de C1 porte le delta.
@@ -3178,6 +3178,162 @@ test("relecture-bornee, ticket 3 : delta, joué comme la session le joue, écrit
   rien(B6, "PR de mise à jour");
 });
 
+test("relecture-fusion-de-la-base : un tour dont le sommet ne diffère du sommet relu que par des fusions de la base ne relit ni ce que la base apporte ni la PR entière ; il relit la résolution à la main, vide sans elle, et les fichiers dont le diff propre a changé ; un commit d'index ne l'empêche pas, un commit de l'auteur ou une fusion hors de la base si ; après un tour validé, rien d'autre ne se lit en delta", { timeout: 300_000 }, () => {
+  const p = projetJouet();
+  const huit = (remplacer = {}) => ["1", "2", "3", "4", "5", "6", "7", "8"].map((l, i) => remplacer[i + 1] ?? l).join("\n") + "\n";
+  const pousser = (branche) => p.git(p.auteur, "push", "-q", "origin", `HEAD:${branche}`);
+  p.git(p.auteur, "switch", "-q", "develop");
+  p.ecrire("docs/a.md", huit());
+  p.commit("docs: a");
+  pousser("develop");
+  // Le sommet relu au tour d'avant, P : la PR change la ligne 1 de a.md et ajoute b.md.
+  p.git(p.auteur, "switch", "-q", "-c", "docs/fusion");
+  p.ecrire("docs/a.md", huit({ 1: "un" }));
+  p.ecrire("docs/b.md", "b\n");
+  const P = p.commit("docs: a et b");
+  pousser("docs/fusion");
+  p.cloner("develop");
+  // Une branche de PR neuve qui part de P et fusionne develop, sans rien d'autre.
+  const fusionner = (branche, depuis = P) => {
+    p.git(p.auteur, "switch", "-q", "-C", branche, depuis);
+    p.git(p.auteur, "merge", "-q", "--no-edit", "develop");
+    return p.git(p.auteur, "rev-parse", "HEAD");
+  };
+  const surDevelop = (fichiers, message) => {
+    p.git(p.auteur, "switch", "-q", "develop");
+    for (const [f, texte] of Object.entries(fichiers)) p.ecrire(f, texte);
+    p.commit(message);
+    pousser("develop");
+  };
+  const preparer = (m) => {
+    for (const geste of ["etape2", "liste", "diff"]) {
+      const r = p.joue(geste, m);
+      assert.equal(r.status, 0, `${geste} : ${r.sortie}`);
+    }
+    return p.brouillonsDe(m);
+  };
+  const delta = (m, sha) => p.joue("delta", m, {}, { "<sommet précédent>": sha });
+  const apresValide = (m, sha) => p.outil(`${ligneDe("delta")} fusion`, m, {}, { "<sommet précédent>": sha });
+  const absent = (B, f) => assert.ok(!existsSync(join(B, f)), `${f} n'est pas écrit`);
+
+  // 1. develop change la ligne 8 de a.md, loin du changement de la PR, et ajoute c.md. Avant : « repli : la base
+  // fusionnée … touche des fichiers de la PR », la PR entière relue. Désormais : le delta est vide, aucun axe.
+  surDevelop({ "docs/a.md": huit({ 8: "huit" }), "docs/c.md": "c\n" }, "docs: a, la fin ; c");
+  const M1 = fusionner("docs/fusion-1");
+  pousser("docs/fusion-1");
+  const m1 = PR("41", "develop", "docs/fusion-1", M1);
+  const B1 = preparer(m1);
+  const r1 = delta(m1, P);
+  assert.deepEqual([r1.status, r1.stdout], [0, `fusion de la base seule depuis ${P} : 1 fusion(s), résolution : 0 fichiers ; ce que la base apporte n'est pas au delta\ndelta vide : aucun axe\ndelta : sortie 0\n`], r1.sortie);
+  assert.ok(existsSync(join(B1, "delta.fait")));
+  assert.deepEqual([listeDe(join(B1, "delta/attendus.txt")), listeDe(join(B1, "delta/fusions.txt")), listeDe(join(B1, "delta/sommet.txt"))], [[], [M1], [P]]);
+  absent(B1, "resolution.patch");
+  absent(B1, "delta/diff.patch");
+  assert.deepEqual(listeDe(join(B1, "attendus.txt")), ["docs/a.md", "docs/b.md"], "le diff entier reste celui de la PR");
+  // Le même sommet après un tour validé : le même delta.
+  const v1 = apresValide(m1, P);
+  assert.equal(v1.status, 0, v1.sortie);
+  assert.match(v1.stdout, /^delta vide : aucun axe$/m);
+
+  // 2. develop change la ligne 3, dans le contexte du changement de la PR : le diff propre de a.md change, a.md est au
+  // delta, avec son diff propre au sommet (celui du diff relu) ; b.md, inchangé, n'y est pas.
+  surDevelop({ "docs/a.md": huit({ 3: "trois", 8: "huit" }) }, "docs: a, la ligne 3");
+  const M2 = fusionner("docs/fusion-2");
+  pousser("docs/fusion-2");
+  const m2 = PR("42", "develop", "docs/fusion-2", M2);
+  const B2 = preparer(m2);
+  const r2 = delta(m2, P);
+  assert.equal(r2.status, 0, r2.sortie);
+  assert.deepEqual(listeDe(join(B2, "delta/attendus.txt")), ["docs/a.md"]);
+  const propreDeA = p.git(p.auteur, "diff", "--no-renames", "--no-ext-diff", p.git(p.auteur, "merge-base", M2, "develop"), M2, "--", "docs/a.md") + "\n";
+  assert.equal(readFileSync(join(B2, "delta/diff.patch"), "utf8"), propreDeA, "le delta porte le diff propre de a.md au sommet");
+  assert.ok(readFileSync(join(B2, "diff.patch"), "utf8").includes(propreDeA.trimEnd()), "le même que dans le diff relu");
+  assert.match(r2.stdout, new RegExp(`^delta : 1 fichiers, ${propreDeA.split("\n").length - 1} lignes, depuis ${P}$`, "m"));
+  assert.ok(r2.stdout.includes(`{{DIFF}} : ${join(B2, "delta/diff.patch")}`));
+  absent(B2, "resolution.patch");
+  writeFileSync(join(B2, "axe-1.txt"), "aucun écart\nFichiers du diff lus :\ndocs/a.md\n");
+  assert.equal(p.joue("lus", m2, {}, { "<i>": "1" }).status, 0, "lus compare au delta");
+
+  // 3. develop change la ligne 1, celle de la PR : conflit, résolu à la main. La résolution se relit (axe Règles), et
+  // a.md, dont le diff propre a changé, est au delta.
+  surDevelop({ "docs/a.md": huit({ 1: "one", 3: "trois", 8: "huit" }) }, "docs: a, la ligne 1");
+  p.git(p.auteur, "switch", "-q", "-C", "docs/fusion-3", P);
+  assert.notEqual(p.lancer(p.auteur, "git", ["merge", "-q", "--no-edit", "develop"]).status, 0, "la fusion est en conflit");
+  p.ecrire("docs/a.md", huit({ 1: "un et one", 3: "trois", 8: "huit" }));
+  const M3 = p.commit("Merge branch 'develop' into docs/fusion-3");
+  pousser("docs/fusion-3");
+  const m3 = PR("43", "develop", "docs/fusion-3", M3);
+  const B3 = preparer(m3);
+  const r3 = delta(m3, P);
+  assert.equal(r3.status, 0, r3.sortie);
+  assert.match(r3.stdout, new RegExp(`^fusion de la base seule depuis ${P} : 1 fusion\\(s\\), résolution : 1 fichiers ; ce que la base apporte n'est pas au delta$`, "m"));
+  assert.deepEqual([listeDe(join(B3, "delta/attendus.txt")), listeDe(join(B3, "resolution.txt"))], [["docs/a.md"], ["docs/a.md"]]);
+  const resolution = readFileSync(join(B3, "resolution.patch"), "utf8");
+  assert.equal(resolution, p.git(p.auteur, "show", "--remerge-diff", "--format=", "--no-renames", "--no-ext-diff", M3) + "\n", "la résolution est git show --remerge-diff de la fusion");
+  assert.match(resolution, /^\+un et one$/m);
+  assert.ok(r3.stdout.includes("résolution de la fusion : 1 fichiers, que l'axe Règles lit") && r3.stdout.includes(`{{DIFF}} de la résolution, pour l'axe Règles : ${join(B3, "resolution.patch")}`));
+  writeFileSync(join(B3, "axe-1-lot-resolution.txt"), "aucun écart\nFichiers du diff lus :\ndocs/a.md\n");
+  assert.equal(p.joue("lus", m3, {}, { "<i>": "1 resolution" }).status, 0, "l'axe Règles a lu la résolution");
+  // L'empreinte de C1 porte la résolution du delta ; une reprise au même sommet la retire.
+  writeFileSync(join(B3, "titre.txt"), "docs: a et b\n");
+  assert.equal(p.joue("axes", m3).status, 0);
+  assert.equal(delta(m3, P).status, 0);
+  assert.equal(p.joue("c1", m3).status, 0);
+  assert.match(readFileSync(join(B3, "c1/avant.txt"), "utf8"), /^[0-9a-f]{40} resolution\.patch$/m);
+  const reprise = delta(m3, M3);
+  assert.deepEqual([reprise.status, reprise.stdout], [0, "delta vide : aucun axe\ndelta : sortie 0\n"]);
+  absent(B3, "resolution.patch");
+  absent(B3, "resolution.txt");
+
+  // 4. Une fusion puis un commit qui ne régénère qu'un index dispensé : toujours la fusion de la base seule.
+  p.git(p.auteur, "switch", "-q", "-C", "docs/fusion-4", M1);
+  p.ecrire("docs/adr/README.md", "- ADR_ALL_ARC-1-socle.md\n- régénéré\n");
+  const I4 = p.commit("docs: régénère les index après mise à jour avec develop");
+  pousser("docs/fusion-4");
+  const m4 = PR("44", "develop", "docs/fusion-4", I4);
+  const B4 = preparer(m4);
+  assert.ok(listeDe(join(B4, "dispenses.txt")).includes("docs/adr/README.md"), "l'index est dispensé");
+  const r4 = delta(m4, P);
+  assert.deepEqual([r4.status, r4.stdout], [0, `fusion de la base seule depuis ${P} : 1 fusion(s), résolution : 0 fichiers ; ce que la base apporte n'est pas au delta\ndelta vide : aucun axe\ndelta : sortie 0\n`], r4.sortie);
+
+  // 5. Une fusion puis un commit de l'auteur : le delta ordinaire, et son repli quand develop touche un fichier de la PR ;
+  // après un tour validé, le repli dit que le sommet ne diffère pas par la seule fusion de la base.
+  p.git(p.auteur, "switch", "-q", "-C", "docs/fusion-5", M1);
+  p.ecrire("docs/b.md", "b\nB\n");
+  const C5 = p.commit("docs: b corrigé");
+  pousser("docs/fusion-5");
+  const m5 = PR("45", "develop", "docs/fusion-5", C5);
+  const B5 = preparer(m5);
+  const r5 = delta(m5, P);
+  assert.deepEqual([r5.status, r5.stdout], [0, "repli : la base fusionnée depuis le sommet précédent touche des fichiers de la PR :\ndocs/a.md\ndelta : sortie 0\n"], r5.sortie);
+  const v5 = apresValide(m5, P);
+  assert.deepEqual([v5.status, v5.stdout], [0, "repli : le sommet ne diffère pas du sommet validé par la seule fusion de la base\ndelta : sortie 0\n"], v5.sortie);
+  absent(B5, "delta.fait");
+  absent(B5, "delta");
+
+  // 6. Une fusion d'une branche que la base ne porte pas : pas une fusion de la base ; le delta ordinaire nomme son fichier.
+  p.git(p.auteur, "switch", "-q", "-c", "autre", P);
+  p.ecrire("docs/x.md", "x\n");
+  p.commit("docs: x, hors de la base");
+  p.git(p.auteur, "switch", "-q", "-C", "docs/fusion-6", P);
+  p.git(p.auteur, "merge", "-q", "--no-ff", "--no-edit", "autre");
+  const M6 = p.git(p.auteur, "rev-parse", "HEAD");
+  pousser("docs/fusion-6");
+  const m6 = PR("46", "develop", "docs/fusion-6", M6);
+  const B6 = preparer(m6);
+  const r6 = delta(m6, P);
+  assert.equal(r6.status, 0, r6.sortie);
+  assert.doesNotMatch(r6.stdout, /fusion de la base seule/);
+  assert.deepEqual(listeDe(join(B6, "delta/attendus.txt")), ["docs/x.md"]);
+  const v6 = apresValide(m6, P);
+  assert.equal(fin(v6), "delta : sortie 0");
+  assert.match(v6.stdout, /^repli : le sommet ne diffère pas du sommet validé par la seule fusion de la base$/m);
+
+  // Un troisième argument autre que `fusion` : sortie 12.
+  const autreMot = p.outil(`${ligneDe("delta")} tout`, m6, {}, { "<sommet précédent>": P });
+  assert.deepEqual([autreMot.status, autreMot.stdout], [12, "usage : delta '<brouillons>' '<sommet précédent>' [fusion]\ndelta : sortie 12\n"]);
+});
+
 test("relecture-bornee, ticket 3 : la règle haute, une PR qui exige deux relectures ne passe jamais en mode delta ; le verdict écrit « Diff relu : entier — règle haute », et la ligne du Relecteur que la session lit est celle de son prompt", () => {
   const ligne = "Seconde relecture : une autre session relit la même PR.";
   assert.ok(lire(`${CHAINE}/relecteur/references/prompt-session.md`).split("\n").some((l) => l.startsWith(ligne)), "le prompt du Relecteur porte la ligne que la session lit");
@@ -3225,7 +3381,7 @@ test("relecture-bornee, ticket 3 : la session, les gestes, le gabarit, les cas l
   ]);
   exigerDans(`${REFERENCES}/CONTENU.md`, ["à partir du deuxième tour, le delta depuis le sommet du tour précédent, ses replis"]);
   exigerDans("skills/chaine/socle-chaine-de-production/references/adr/ADR_ALL_ARC-N-relecture-independante.md", ["À partir du deuxième tour, les axes de la session neuve ne relisent que le diff depuis le sommet du tour précédent, et la session vérifie elle-même les bloquants du verdict précédent ; tout ce qui ne se compare pas à ce sommet (push forcé, base fusionnée sur un fichier de la PR, PR de mise à jour, axe non joué, axes ou base changés, périmètre déclaré depuis) se relit en entier, et une PR qui exige deux relectures (point 13 : chemin sensible, migration, `Relecture: double`, descente d'une règle haute, en-tête de règle illisible ; la criticité haute en plus au réglage `criticite`) se relit en entier à chaque tour, par chacune de ses deux sessions (décisions du produit et de l'architecte du 2026-12-05 et du 2026-12-06)."]);
-  exigerDans("CONTEXT.md", ["**Delta d'un tour**: Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR qui exige deux relectures, le diff entier. _Avoid_: diff incrémental, relecture partielle"]);
+  exigerDans("CONTEXT.md", ["**Delta d'un tour**: Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR qui exige deux relectures, le diff entier. Quand le sommet ne diffère du sommet relu que par des fusions de la base, après un tour refusé ou validé : la résolution de chaque fusion et les fichiers dont le diff propre a changé, jamais ce que la base apporte. _Avoid_: diff incrémental, relecture partielle"]);
   // La cause « base commune illisible » ne se construit pas sans réécrire l'histoire : elle se tient par son texte, dans le script.
   assert.ok(lire(SCRIPT).includes('quitter 0 "repli : base commune illisible"'), "gestes.sh écrit la cause « base commune illisible »");
 });
