@@ -106,7 +106,7 @@ export const VERDICT_ILLISIBLE = 'verdict illisible'; // le champ `perimetre` d'
 const SHA = '[0-9a-f]{40}';
 const ID = '[A-Za-z0-9][A-Za-z0-9_-]*';
 const FORME_SHA = new RegExp(`^${SHA}$`);
-const FORME_DISTRIBUTION = new RegExp(`^Relecture — tour ([1-9][0-9]*) — sommet (${SHA}) — sessions (${ID}(?:, ${ID})*)(?: \\((?:(remplace|relance) (${ID})|(complète|${MENTION_ARBITRAGE}|${MENTION_FINALE}))\\))?( \\(double\\))?$`);
+const FORME_DISTRIBUTION = new RegExp(`^Relecture — tour ([1-9][0-9]*) — sommet (${SHA}) — sessions (${ID}(?:, ${ID})*)(?: \\((?:(remplace|relance) (${ID})|(complète|${MENTION_ARBITRAGE}|${MENTION_FINALE}))\\))?( \\(double\\))?(?: — exigés ([1-9]))?$`);
 const FORME_DEMANDE = new RegExp(`^À relire — sommet (${SHA}) — Session: (${ID}|—) — Conducteur: (${ID}|—)$`);
 const FORME_DECISION = /^Décision de plafond — \S/;
 const FORME_FINALE = new RegExp(`^Décision de plafond finale — tour ([1-9][0-9]*) — sommet (${SHA}) — (${ID})$`);
@@ -121,6 +121,10 @@ export const PREFIXE_MARQUE_ECARTEE = 'Marque écartée — ';
 const FORME_MARQUE_ECARTEE = /^Marque écartée — commentaire ([1-9][0-9]*) : arbitrage illisible, réécrit dans un commentaire neuf$/;
 /** La marque qui écarte l'arbitrage abîmé `id`. */
 export const ecrireMarqueEcartee = (id) => `${PREFIXE_MARQUE_ECARTEE}commentaire ${id} : arbitrage illisible, réécrit dans un commentaire neuf`;
+// La ligne de validation (décision de l'architecte du 2026-12-08, P-79) : le Relecteur valide avec un nombre exigé autre
+// que celui que le tour porte déjà ; il l'écrit, et c'est la plus récente qui compte.
+export const PREFIXE_VALIDATION = 'Validation — ';
+const FORME_VALIDATION = new RegExp(`^Validation — tour ([1-9][0-9]*) — sommet (${SHA}) — exigés ([1-9])$`);
 const FORME_NOTE = new RegExp(`^Même contenu — sommet (${SHA}) — tour ([1-9][0-9]*) (validé|refusé) au sommet (${SHA}) — (\\S.*)$`);
 const TIRET = ' — ';
 const VALEUR = '(\\S(?:.*\\S)?)';
@@ -171,7 +175,11 @@ const cle = (chemin) => {
  * @property {string[]} sessions                      sans doublon, dans l'ordre écrit
  * @property {null|'remplace'|'relance'|'complète'|'après arbitrage, non compté'|'après décision finale, non compté'} mention
  * @property {string|null} cible                      l'identifiant de `(remplace …)` ou de `(relance …)`, sinon `null`
- * @property {boolean} double                         la mention ` (double)`, en dernier : la PR exige deux relectures
+ * @property {boolean} double                         la mention ` (double)` : la PR exige deux relectures
+ * @property {number|null} exiges                     ` — exigés <n>`, en dernier : le nombre de verdicts validés de sessions
+ *                                                    distinctes que le Relecteur exige pour ce sommet, quand il l'a calculé
+ *                                                    (une seule source pour le capitaine, 9.37.0) ; `null` sur une
+ *                                                    distribution écrite avant
  *
  * @param {string} corps  déjà passé par `corpsLu`
  * @returns {Distribution|null}  `null` pour toute forme voisine
@@ -179,12 +187,12 @@ const cle = (chemin) => {
 export function lireDistribution(corps) {
   const m = FORME_DISTRIBUTION.exec(String(corps));
   if (m === null || !Number.isSafeInteger(Number(m[1]))) return null;
-  return { tour: Number(m[1]), sommet: m[2], sessions: [...new Set(m[3].split(', '))], mention: m[4] ?? m[6] ?? null, cible: m[5] ?? null, double: m[7] !== undefined };
+  return { tour: Number(m[1]), sommet: m[2], sessions: [...new Set(m[3].split(', '))], mention: m[4] ?? m[6] ?? null, cible: m[5] ?? null, double: m[7] !== undefined, exiges: m[8] === undefined ? null : Number(m[8]) };
 }
 
 /**
- * @param {{ tour: number, sommet: string, sessions: string[], mention?: Distribution['mention'], cible?: string|null, double?: boolean }} d
- *   `double` : écrire ` (double)` en dernier, après toute autre mention
+ * @param {{ tour: number, sessions: string[], sommet: string, mention?: Distribution['mention'], cible?: string|null, double?: boolean, exiges?: number|null }} d
+ *   `double` : écrire ` (double)` après toute autre mention ; `exiges` : écrire ` — exigés <n>` en dernier (un entier de 1 à 9)
  * @returns {string}  le corps du commentaire, sur une ligne
  * @throws {TypeError}  quand ce qu'il écrirait ne se relit pas par `lireDistribution`
  */
@@ -193,11 +201,28 @@ export function ecrireDistribution(d) {
   const mention = d.mention ?? null;
   const cible = d.cible ?? null;
   const double = d.double === true;
-  const suite = `${mention === null ? '' : ` (${cible === null ? mention : `${mention} ${cible}`})`}${double ? ' (double)' : ''}`;
+  const exiges = d.exiges ?? null;
+  if (exiges !== null && !(Number.isSafeInteger(exiges) && exiges >= 1 && exiges <= 9)) throw new TypeError(`distribution : exiges vaut ${exiges}, un entier de 1 à 9 est attendu`);
+  const suite = `${mention === null ? '' : ` (${cible === null ? mention : `${mention} ${cible}`})`}${double ? ' (double)' : ''}${exiges === null ? '' : `${TIRET}exigés ${exiges}`}`;
   const texte = `Relecture${TIRET}tour ${d.tour}${TIRET}sommet ${d.sommet}${TIRET}sessions ${d.sessions.join(', ')}${suite}`;
   const relu = lireDistribution(texte);
-  const meme = relu !== null && relu.tour === d.tour && relu.sommet === d.sommet && relu.mention === mention && relu.cible === cible && relu.double === double && relu.sessions.length === d.sessions.length && relu.sessions.every((s, i) => s === d.sessions[i]);
+  const meme = relu !== null && relu.tour === d.tour && relu.sommet === d.sommet && relu.mention === mention && relu.cible === cible && relu.double === double && relu.exiges === exiges && relu.sessions.length === d.sessions.length && relu.sessions.every((s, i) => s === d.sessions[i]);
   if (!meme) throw new TypeError(`distribution hors de la forme : ${texte}`);
+  return texte;
+}
+
+/**
+ * La ligne de validation (P-79) : `Validation — tour <k> — sommet <sha> — exigés <n>`, que le Relecteur écrit quand il
+ * valide un tour avec un nombre exigé autre que le dernier que ce tour porte.
+ * @param {{ tour: number, sommet: string, exiges: number }} v
+ * @returns {string}  le corps du commentaire, sur une ligne
+ * @throws {TypeError}  quand ce qu'il écrirait ne se relit pas par sa forme
+ */
+export function ecrireValidation(v) {
+  if (v === null || typeof v !== 'object') throw new TypeError('validation : un objet est attendu');
+  const texte = `${PREFIXE_VALIDATION}tour ${v.tour}${TIRET}sommet ${v.sommet}${TIRET}exigés ${v.exiges}`;
+  const m = FORME_VALIDATION.exec(texte);
+  if (m === null || Number(m[1]) !== v.tour || m[2] !== v.sommet || Number(m[3]) !== v.exiges) throw new TypeError(`validation hors de la forme : ${texte}`);
   return texte;
 }
 
@@ -340,7 +365,7 @@ const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
  *   presque à la forme
  */
 export function lireMarques(commentaires, options = {}) {
-  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitrages: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], demandesModifiees: [], ecarts: [], marquesEcartees: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
+  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitrages: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], validations: [], demandesModifiees: [], ecarts: [], marquesEcartees: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
   const { retenus, ecartes } = retenir(commentaires);
   const presque = [];
   // Les verdicts d'un compte qui compte que rien ne rattache : `Tour:` ou `Session:` ne se lit pas.
@@ -392,6 +417,13 @@ export function lireMarques(commentaires, options = {}) {
     if (corps.startsWith(PREFIXE_ECART)) {
       const e = FORME_ECART.exec(corps);
       if (e !== null) m.ecarts.push({ ...place, commentaire: e[1] });
+      continue;
+    }
+    // La validation : comme la note, hors du compte des marques (`dernier`) ; presque à la forme, illisible.
+    if (corps.startsWith(PREFIXE_VALIDATION)) {
+      const v = FORME_VALIDATION.exec(corps);
+      if (v !== null && Number.isSafeInteger(Number(v[1]))) m.validations.push({ ...place, tour: Number(v[1]), sommet: v[2], exiges: Number(v[3]) });
+      else presque.push({ ...place, prefixe: PREFIXE_VALIDATION.trimEnd() });
       continue;
     }
     const note = FORME_NOTE.exec(corps);
@@ -592,6 +624,31 @@ export function tourValide(entree) {
   return juge !== null && juge.etat === 'valide' ? juge : null;
 }
 
+/**
+ * Le nombre de verdicts exigé que le Relecteur a écrit pour le tour qui juge `tete` (une seule source, 9.37.0) : la
+ * valeur ` — exigés <n>` de la dernière distribution de ce tour qui la porte (une distribution `(complète)` la relève
+ * quand l'exigence monte en cours de tour). Le capitaine la lit au lieu de recalculer « double relecture exigée » avec
+ * les scripts qu'il a sous la main, qui peuvent être ceux de la branche de la PR.
+ * @param {{ commentaires: import('./verdict.mjs').Commentaire[], tete: string, memeContenu?: Record<string, boolean|'illisible'> }} entree
+ * @returns {{ tour: number, exiges: number|null }|null}  `null` quand aucun tour ne juge la tête ; `exiges` à `null`
+ *   quand ses distributions sont d'avant la valeur
+ * @throws {LectureIllisible}  commentaires illisibles, marque presque à la forme
+ */
+export function exigesEcrits(entree) {
+  const marques = lireMarques(entree.commentaires);
+  const memeContenu = entree.memeContenu ?? {};
+  const juge = tourQuiJuge(tours(marques, { tete: entree.tete, exiges: 1, sensible: false, memeContenu }), entree.tete, memeContenu);
+  if (juge === null) return null;
+  return { tour: juge.numero, exiges: derniereExigence(marques, juge) };
+}
+
+// La dernière valeur que le Relecteur a écrite pour un tour (P-79) : la plus récente des distributions du tour qui la
+// portent et des lignes de validation de ce tour et de son sommet ; `null` sans aucune.
+function derniereExigence(marques, t) {
+  const ecrites = [...t.distributions.filter((d) => d.exiges !== null), ...marques.validations.filter((v) => v.tour === t.numero && v.sommet === t.sommet)];
+  return ecrites.length === 0 ? null : ecrites.reduce((a, b) => (b.rang > a.rang ? b : a)).exiges;
+}
+
 const ETATS_DE_SESSION = ['vivante', 'morte', 'plafond', 'couple'];
 
 /**
@@ -748,10 +805,15 @@ export function decider(etat) {
   const juge = tourQuiJuge(lesTours, tete, memeContenu);
   if (juge?.etat === 'valide') {
     const note = aNoter(juge, 'validé');
+    // La ligne de validation (P-79) : le Relecteur valide avec un nombre exigé autre que le dernier que le tour porte
+    // (le contrat de la base a changé en cours de tour) ; il l'écrit, et le capitaine lit la plus récente. Un tour sans
+    // aucune valeur écrite (d'avant 9.37.0) n'en reçoit pas : le capitaine le juge par le calcul de la base.
+    const ecrite = derniereExigence(marques, juge);
+    const validation = Number.isSafeInteger(exiges) && ecrite !== null && ecrite !== exiges ? { validation: { tour: juge.numero, sommet: juge.sommet, exiges } } : {};
     const geste = etiqueter(2, 'à-fusionner', `verdict écrit sur la PR ${numero} : validé${double}`);
-    // L'étiquette déjà en place : la note seule, aucune étiquette, aucune ligne (`noter`, règle 2 seulement).
-    if (note !== null && geste.geste === 'rien') return { regle: 2, geste: 'noter', note, lignes: [] };
-    return avecNote(geste, note);
+    // L'étiquette déjà en place : la note ou la validation seules, aucune étiquette, aucune ligne (`noter`, règle 2 seulement).
+    if ((note !== null || validation.validation) && geste.geste === 'rien') return { regle: 2, geste: 'noter', ...(note === null ? {} : { note }), ...validation, lignes: [] };
+    return geste.geste === 'etiqueter' ? { ...avecNote(geste, note), ...validation } : avecNote(geste, note);
   }
 
   const surLaTete = dernier !== null && dernier.surLaTete;

@@ -714,8 +714,12 @@ DEMANDE_DE_RELECTURE="le commentaire que rend \`node scripts/chaine/demande.mjs 
 # par `regimeDeLaPr` de `revue-exigee.mjs`, sur `origin/<base>` tel qu'il est là. Pour les messages et les renvois
 # (lot 5c) ; la fusion se juge par `revue_du_capitaine`.
 regime_de_la_pr() {
+  local dossier='' rc=0
+  dossier=$(outils_de_la_base "$1" 2>/dev/null) || dossier=''
   node --input-type=module -e 'const m = await import(process.argv[1]); const r = m.regimeDeLaPr({ base: process.argv[2], ouverte: process.argv[3] }); process.stdout.write(`${r.regime ?? "illisible"}\n`);' \
-    "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/revue-exigee.mjs" "$1" "$2"
+    "$(script_de_la_base "$dossier" revue-exigee.mjs)" "$1" "$2" && rc=0 || rc=$?
+  [ -z "$dossier" ] || rm -rf "$dossier"
+  return "$rc"
 }
 
 # Le sujet que déclare un ticket : `sujet_declare_du_ticket <ticket>`, la carte de `sujet.sh carte` (« ticket<TAB>nom ») sur
@@ -778,16 +782,41 @@ demande_de_la_pr() {
 # <k> validé au sommet <sha>`), 1 refus (première ligne `régime 7` ou `régime 8`, motif en dernière), 21 lecture illisible
 # (la cause), 2 options. 5 : origin ou GitHub illisible, la cause sur la sortie d'erreur, jamais un état.
 REVUE_EXIGEE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/revue-exigee.mjs"
+# Les scripts qui jugent une PR, lus sur sa base (décision de l'architecte du 2026-12-08, P-79) : `outils_de_la_base <base>`
+# écrit le chemin d'un dossier temporaire qui porte `scripts/chaine/` et `scripts/docs/identifiants.mjs` de
+# `origin/<base>`, extraits par `git archive`, jamais ceux de l'arbre de travail. Cas vécu : lancé à la main depuis son
+# worktree, le capitaine place la branche de la PR (`git switch -C capitaine/<n>`), puis joue au second contrôle le
+# `revue-exigee.mjs` qui est à côté de lui, donc celui de la branche : une PR qui modifiait ce calcul jugeait sa propre
+# exigence. Sortie 1, rien écrit : la base ne porte pas `scripts/chaine/revue-exigee.mjs` (un projet d'avant la chaîne,
+# un banc du plugin) ; qui appelle garde alors le script d'à côté. Sortie 2 : extraction en échec. Qui appelle retire le
+# dossier.
+outils_de_la_base() {
+  local d
+  git cat-file -e "refs/remotes/origin/$1:scripts/chaine/revue-exigee.mjs" 2>/dev/null || return 1
+  d=$(mktemp -d "${TMPDIR:-/tmp}/outils-de-la-base.XXXXXX") || return 2
+  if ! git archive "refs/remotes/origin/$1" scripts/chaine | tar -x -C "$d"; then rm -rf "$d"; return 2; fi
+  git archive "refs/remotes/origin/$1" scripts/docs/identifiants.mjs 2>/dev/null | tar -x -C "$d" 2>/dev/null || true
+  printf '%s\n' "$d"
+}
+# Le script `<nom>` de la base, ou celui d'à côté (`outils_de_la_base`) : `script_de_la_base <dossier ou vide> <nom>`.
+script_de_la_base() {
+  if [ -n "$1" ] && [ -f "$1/scripts/chaine/$2" ]; then printf '%s\n' "$1/scripts/chaine/$2"; else printf '%s\n' "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$2"; fi
+}
 # La garde des fichiers sensibles du capitaine (lot 5b, A-76), en régime 8 : `garde_des_sensibles <base> <titre> <tête>
 # [--conflits <fichier>] [--tickets <id>,…]`, le diff propre sur l'entrée standard, après `revue_du_capitaine` (qui a relu
 # develop et les sujets). `chemins-sensibles.mjs --garde`, à côté dans un projet (scripts/chaine/), dans le skill
 # revue-adversariale du plugin. Sa sortie et son code : 0 rien, 20 motif (renvoi), 21 illisible, 2 usage.
 garde_des_sensibles() {
-  local ici script
+  local ici script dossier='' rc=0
   ici=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   script="$ici/chemins-sensibles.mjs"
   [ -f "$script" ] || script="$ici/../../revue-adversariale/scripts/chemins-sensibles.mjs"
-  node "$script" --garde --base "$1" --titre "$2" --branche "$3" "${@:4}"
+  # La garde de la base, jamais celle de la branche (P-79).
+  dossier=$(outils_de_la_base "$1") || { rc=$?; [ "$rc" = 1 ] || { echo "garde des sensibles : scripts de origin/$1 illisibles" >&2; return 21; }; dossier=''; }
+  [ -z "$dossier" ] || [ ! -f "$dossier/scripts/chaine/chemins-sensibles.mjs" ] || script="$dossier/scripts/chaine/chemins-sensibles.mjs"
+  node "$script" --garde --base "$1" --titre "$2" --branche "$3" "${@:4}" && rc=0 || rc=$?
+  [ -z "$dossier" ] || rm -rf "$dossier"
+  return "$rc"
 }
 revue_du_capitaine() {
   local pr=$1 sommet=$2 base=$3 fichiers brut='[]' commentaires rc=0
@@ -812,9 +841,15 @@ revue_du_capitaine() {
     echo "GitHub illisible ($DEPOT/issues/<n>/comments) : pages qui ne sont pas des tableaux" >&2
     return 5
   fi
-  printf '%s\n' "$fichiers" | node "$REVUE_EXIGEE" "$(jq -r '.body // ""' <<<"$pr")" "$(jq -r .title <<<"$pr")" "origin/$base" \
+  # La revue de la base, jamais celle de la branche (P-79) : `outils_de_la_base`, ou celle d'à côté sans elle.
+  local dossier='' revue=$REVUE_EXIGEE
+  dossier=$(outils_de_la_base "$base") || { rc=$?; dossier=''; [ "$rc" = 1 ] || { rm -f "$commentaires"; echo "origin illisible : scripts de origin/$base non extraits (revue du capitaine)" >&2; return 5; }; }
+  [ -z "$dossier" ] || revue="$dossier/scripts/chaine/revue-exigee.mjs"
+  rc=0
+  printf '%s\n' "$fichiers" | node "$revue" "$(jq -r '.body // ""' <<<"$pr")" "$(jq -r .title <<<"$pr")" "origin/$base" \
     --ouverte "$(jq -r '.created_at // ""' <<<"$pr")" --tete "$sommet" --branche "$(jq -r .head.ref <<<"$pr")" --commentaires "$commentaires" ${sans_verdict[@]+"${sans_verdict[@]}"} && rc=0 || rc=$?
   rm -f "$commentaires"
+  [ -z "$dossier" ] || rm -rf "$dossier"
   return "$rc"
 }
 

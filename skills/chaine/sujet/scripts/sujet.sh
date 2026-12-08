@@ -1036,8 +1036,17 @@ fusionner() {
   revue="$ici/revue-exigee.mjs"
   [ -f "$revue" ] || revue="$ici/../../fusionner/scripts/revue-exigee.mjs"
   corps=$(jq -r '.body // ""' <<<"$pr")
-  # Le contrat (chemins sensibles, fichier des critères) se lit sur le sujet, jamais dans la sous-PR.
-  juger() { printf '%s\n' "$1" | node "$revue" "$corps" "$titre" "origin/$base"; }
+  # Le contrat (chemins sensibles, fichier des critères) se lit sur le sujet, jamais dans la sous-PR ; et le script qui
+  # juge aussi, celui du sujet (`outils_de_la_base` de github.sh, P-79), jamais celui de la branche.
+  juger() {
+    local d='' r=$revue s=0
+    d=$(outils_de_la_base "$base") || { s=$?; d=''; [ "$s" = 1 ] || { echo "scripts de origin/$base non extraits"; return 3; }; }
+    [ -z "$d" ] || r="$d/scripts/chaine/revue-exigee.mjs"
+    s=0
+    printf '%s\n' "$1" | node "$r" "$corps" "$titre" "origin/$base" || s=$?
+    [ -z "$d" ] || rm -rf "$d"
+    return "$s"
+  }
   git_masque fetch -q origin develop "$base" "$(jq -r .head.ref <<<"$pr")"
   # PR de mise à jour : la revue porte d'abord sur la résolution seule, pas sur le develop apporté ; ses retouches
   # se jugent après les checks (juger_retouches).

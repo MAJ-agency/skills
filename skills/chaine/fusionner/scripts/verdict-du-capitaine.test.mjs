@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 const { depotJouet, script: scriptDe, GRAMMAIRE } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url)) ? "./depot-jouet.mjs" : "../../sujet/scripts/depot-jouet.mjs"
 );
-const { ecrireDistribution, ecrireNote } = await import(pathToFileURL(scriptDe("fusionner", "decision-relecteur.mjs")).href);
+const { ecrireDistribution, ecrireNote, ecrireValidation } = await import(pathToFileURL(scriptDe("fusionner", "decision-relecteur.mjs")).href);
 const { ecrireVerdict } = await import(pathToFileURL(scriptDe("fusionner", "verdict.mjs")).href);
 
 const PASSER = scriptDe("fusionner", "passer.sh");
@@ -35,10 +35,15 @@ const valideDouble = (sha, securite = null) => [
 const dernier = (r) => r.stdout.trim().split("\n").at(-1);
 const fusions = (d) => d.journal().filter((e) => e.methode === "PUT" && /\/merge$/.test(e.route));
 
-// Le jouet, le contrat de develop posé (`contrat` : null pour aucun).
+// Le calcul « double relecture exigée » et la grammaire, tels qu'un projet les porte sur sa base : le capitaine les lit
+// dans `origin/<base>` pour un tour distribué sans ` — exigés <n>` (9.37.0), jamais à côté de lui.
+const DOUBLE_RELECTURE = readFileSync(scriptDe("fusionner", "double-relecture.mjs"), "utf8");
+// Le jouet, le contrat de develop posé (`contrat` : null pour aucun), avec le calcul de la base.
 function monter(contrat = CONTRAT) {
   const d = depotJouet();
   if (contrat !== null) {
+    d.ecrire("scripts/chaine/double-relecture.mjs", DOUBLE_RELECTURE);
+    d.ecrire("scripts/docs/identifiants.mjs", readFileSync(GRAMMAIRE, "utf8"));
     d.ecrire(".claude/chaine.json", `${JSON.stringify(contrat, null, 2)}\n`);
     d.commit("chore: contrat");
     d.git("push", "-q", "origin", "HEAD:develop");
@@ -477,7 +482,7 @@ test("régime 8, passer.sh : un tour validé sur un sommet plus ancien, puis un 
   assert.deepEqual(fusions(d), []);
 });
 
-test("régime 8 : double-relecture.mjs ou meme-contenu.sh absent à côté de revue-exigee.mjs, la grammaire posée : panne (3), jamais une lecture illisible (21)", () => {
+test("régime 8 : meme-contenu.sh absent à côté de revue-exigee.mjs, la grammaire posée : panne (3), jamais une lecture illisible (21) ; double-relecture.mjs absent à côté n'en est plus une (9.37.0) : le capitaine ne le joue pas", () => {
   for (const absent of ["double-relecture.mjs", "meme-contenu.sh"]) {
     const d = monter();
     const chaine = join(d.racine, "projet", "scripts", "chaine");
@@ -489,6 +494,12 @@ test("régime 8 : double-relecture.mjs ou meme-contenu.sh absent à côté de re
     const fil = join(d.racine, "fil.json");
     writeFileSync(fil, "[]\n");
     const r = spawnSync(process.execPath, [join(chaine, "revue-exigee.mjs"), "", "docs(a): a", "origin/develop", "--ouverte", "2026-11-17T11:00:00Z", "--tete", "a".repeat(40), "--branche", "feat/a", "--commentaires", fil], { cwd: d.travail, env: d.env, input: "docs/a.md\n", encoding: "utf8" });
+    if (absent === "double-relecture.mjs") {
+      // Le nombre exigé se lit dans la distribution du tour qui juge, ou se calcule sur la base : le fil vide n'a aucun tour.
+      assert.equal(r.status, 1, `${absent} : ${r.stdout}${r.stderr}`);
+      assert.match(r.stdout, /aucun tour de relecture validé pour le contenu de ce sommet/);
+      continue;
+    }
     assert.equal(r.status, 3, `${absent} : ${r.stdout}${r.stderr}`);
     assert.match(r.stdout, new RegExp(`^revue du capitaine en échec : ${absent.replace(".", "\\.")} absent à côté de revue-exigee\\.mjs$`, "m"));
   }
@@ -511,10 +522,15 @@ test("régime 8 : un calcul sorti en 69 (un outil de la chaîne manque au poste)
     if (talon) writeFileSync(join(chaine, talon[0]), talon[1]);
     return chaine;
   };
-  // La grammaire des identifiants introuvable : le vrai `double-relecture.mjs` sort en 69.
+  // La grammaire des identifiants introuvable sur la base, pour un tour distribué sans ` — exigés <n>` : le vrai
+  // `double-relecture.mjs` de la base sort en 69.
   const d = monter();
+  d.git("rm", "-q", "scripts/docs/identifiants.mjs");
+  d.commit("chore: sans la grammaire");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
   const fil = join(d.racine, "fil.json");
-  writeFileSync(fil, "[]\n");
+  writeFileSync(fil, `${JSON.stringify(valide("a".repeat(40)).map((body, i) => ({ id: i + 1, body, created_at: `2026-11-17T12:0${i}:00Z`, updated_at: `2026-11-17T12:0${i}:00Z`, author_association: "OWNER" })))}\n`);
   const r = lancer(d, poser(d, { grammaire: false }), fil);
   assert.equal(r.status, 3, r.stdout + r.stderr);
   assert.match(r.stdout, /^revue du capitaine en échec : double-relecture\.mjs : un outil de la chaîne manque au poste \(sortie 69\) : scripts\/docs\/identifiants\.mjs introuvable depuis /m);
@@ -525,10 +541,14 @@ test("régime 8 : un calcul sorti en 69 (un outil de la chaîne manque au poste)
   const h = lancer(m, poser(m, { talon: ["meme-contenu.sh", 'echo illisible\necho "git ≥ 2.41 requis, ici 2.40" >&2\nexit 69\n'] }), tours);
   assert.equal(h.status, 3, h.stdout + h.stderr);
   assert.match(h.stdout, /^revue du capitaine en échec : meme-contenu\.sh : un outil de la chaîne manque au poste \(sortie 69\) : git ≥ 2\.41 requis, ici 2\.40$/m);
-  // Une sortie 21 du même calcul reste une lecture illisible : seule la sortie 69 est une panne.
+  // Une sortie 21 du calcul de la base reste une lecture illisible : seule la sortie 69 est une panne.
   const i = monter();
-  writeFileSync(join(i.racine, "fil.json"), "[]\n");
-  const r21 = lancer(i, poser(i, { talon: ["double-relecture.mjs", 'console.log("illisible"); process.exit(21);\n'] }), join(i.racine, "fil.json"));
+  i.ecrire("scripts/chaine/double-relecture.mjs", 'console.log("illisible"); process.exit(21);\n');
+  i.commit("chore: calcul illisible");
+  i.git("push", "-q", "origin", "HEAD:develop");
+  i.git("fetch", "-q", "origin");
+  writeFileSync(join(i.racine, "fil.json"), `${JSON.stringify(valide("a".repeat(40)).map((body, k) => ({ id: k + 1, body, created_at: `2026-11-17T12:0${k}:00Z`, updated_at: `2026-11-17T12:0${k}:00Z`, author_association: "OWNER" })))}\n`);
+  const r21 = lancer(i, poser(i), join(i.racine, "fil.json"));
   assert.equal(r21.status, 21, r21.stdout + r21.stderr);
   assert.match(r21.stdout, /^lecture illisible : « double relecture exigée » illisible/m);
 });
@@ -868,4 +888,102 @@ test("boucle.sh, régime 7 : une PR « CI rouge » illisible après la lecture d
   assert.doesNotMatch(r.stdout, /\[#30\] RELANCE|RENVOI/);
   assert.ok(!d.journal().some((e) => /rerun-failed-jobs$/.test(e.route)), "aucune relance des jobs");
   assert.deepEqual(labelsDe(d, 30), ["à-fusionner"]);
+});
+
+// relectures-exigees-une-source (9.37.0) : le nombre de verdicts exigé a une seule source, la distribution du tour qui juge,
+// que le Relecteur écrit (` — exigés <n>`). Le capitaine ne le recalcule plus. Constat : une PR de mise à niveau de la
+// chaîne, qui modifiait le calcul, exigeait une relecture chez le Relecteur et deux chez le capitaine : bloquée.
+test("relectures-exigees-une-source : le capitaine lit ` — exigés <n>` dans la distribution du tour qui juge, jamais le calcul de la branche ; une PR qui modifie double-relecture.mjs n'y change rien ; un tour distribué sans la valeur se juge par le calcul de la base", () => {
+  const DE = (sha, exiges, sessions = ["session_rel1"], tour = 1) => ecrireDistribution({ tour, sommet: sha, sessions, exiges, double: exiges >= 2 });
+  // La branche de la PR récrit le calcul : il exigerait toujours deux verdicts (sortie 20).
+  const RECRIT = 'console.log("exigée"); process.exit(20);\n';
+  const modifie = { "scripts/chaine/double-relecture.mjs": RECRIT, "docs/a.md": "a\n" };
+  // 1. Le Relecteur a écrit « exigés 1 », un verdict validé : la PR entre, quoi que dise le calcul de la branche.
+  const un = monter();
+  versDevelop(un, { fichiers: modifie, titre: "chore(chaine): reprend le calcul", fil: (sha) => [DE(sha, 1), V(sha, 1, "session_rel1", "validé")] });
+  const r1 = passer(un);
+  assert.equal(r1.status, 0, r1.stdout + r1.stderr);
+  assert.equal(fusions(un).length, 1);
+  // 2. Le Relecteur a écrit « exigés 2 » : un seul verdict validé ne suffit pas, et le motif dit d'où vient le nombre.
+  const deux = monter();
+  versDevelop(deux, { fil: (sha) => [DE(sha, 2), V(sha, 1, "session_rel1", "validé")] });
+  const r2 = passer(deux);
+  assert.equal(r2.status, 4, r2.stdout + r2.stderr);
+  assert.match(dernier(r2), /\(deux verdicts validés de deux sessions exigés\)/);
+  assert.match(dernier(r2), /\(nombre de verdicts exigé : 2, distribution du tour 1\)$/);
+  // Deux avis doubles validés : elle entre.
+  const deuxBis = monter();
+  versDevelop(deuxBis, {
+    fil: (sha) => [DE(sha, 2), V(sha, 1, "session_rel1", "validé"), ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1", "session_rel2"], mention: "complète", double: true, exiges: 2 }), V(sha, 1, "session_rel2", "validé")],
+  });
+  const r2b = passer(deuxBis);
+  assert.equal(r2b.status, 0, r2b.stdout + r2b.stderr);
+  // 3. Un tour distribué avant la valeur (une PR en vol à la mise à niveau) : le calcul de origin/develop, pas celui de la
+  // branche qui le récrit. Un verdict suffit.
+  const vol = monter();
+  versDevelop(vol, { fichiers: modifie, titre: "chore(chaine): reprend le calcul" });
+  const r3 = passer(vol);
+  assert.equal(r3.status, 0, r3.stdout + r3.stderr);
+  // 4. Même contenu propre : develop a bougé, le capitaine met la PR à jour ; la valeur lue est celle du tour qui juge.
+  const maj = monter();
+  versDevelop(maj, { fil: (sha) => [DE(sha, 1), V(sha, 1, "session_rel1", "validé")] });
+  maj.branche("develop", "origin/develop", { "docs/b.md": "b\n" });
+  maj.git("switch", "-q", "--detach", "origin/develop");
+  const r4 = passer(maj);
+  assert.equal(r4.status, 0, r4.stdout + r4.stderr);
+  assert.equal(fusions(maj).length, 1);
+});
+
+// P-79 (1) : la valeur qui compte est la dernière que le Relecteur a écrite pour le tour qui juge, ligne de validation
+// comprise ; le capitaine ne la compare à aucun calcul de son côté.
+test("P-79 (1) : le capitaine lit la plus récente des valeurs écrites, `Validation — … — exigés <n>` comprise", () => {
+  const d = monter();
+  versDevelop(d, {
+    fil: (sha) => [
+      ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], double: true, exiges: 2 }),
+      V(sha, 1, "session_rel1", "validé"),
+      ecrireValidation({ tour: 1, sommet: sha, exiges: 1 }),
+    ],
+  });
+  const r = passer(d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(fusions(d).length, 1);
+});
+
+// P-79 (2) : le capitaine joue les scripts qui jugent depuis la base. Lancé à la main depuis son worktree, `passer.sh`
+// place la branche de la PR (`git switch -C capitaine/<n>`) puis relit le verdict juste avant la fusion : il jouait alors
+// le `revue-exigee.mjs` de l'arbre de travail, celui de la branche. La branche récrit ici ce script pour refuser : la
+// version de la base est jouée, et la PR entre. Témoin : le même script posé sur develop refuse bien.
+test("P-79 (2) : `passer.sh` lancé depuis le worktree du capitaine, sur une PR qui modifie revue-exigee.mjs, joue la version de la base aux deux contrôles", () => {
+  const TALON = 'console.log("régime 8"); console.log("refus écrit par la branche"); process.exit(1);\n';
+  const poser = (d) => {
+    d.publierChaine();
+    for (const [skill, nom] of [["fusionner", "decision-relecteur.mjs"], ["fusionner", "verdict.mjs"], ["fusionner", "meme-contenu.sh"], ["fusionner", "titre-court.mjs"], ["revue-adversariale", "chemins-sensibles.mjs"]])
+      d.ecrire(`scripts/chaine/${nom}`, readFileSync(scriptDe(skill, nom), "utf8"));
+    d.commit("chore(chaine): calculs du capitaine");
+    d.git("push", "-q", "origin", "HEAD:develop");
+    d.git("fetch", "-q", "origin");
+  };
+  const dePasser = (d) => d.lancer(join(d.travail, "scripts/chaine/passer.sh"), "30");
+  const DE = (sha) => [ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], exiges: 1 }), V(sha, 1, "session_rel1", "validé")];
+  // La branche récrit revue-exigee.mjs : la PR entre, jugée par la version de la base.
+  const d = monter();
+  poser(d);
+  versDevelop(d, { fichiers: { "scripts/chaine/revue-exigee.mjs": TALON, "docs/a.md": "a\n" }, titre: "chore(chaine): reprend la revue", fil: DE });
+  const r = dePasser(d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout + r.stderr, /refus écrit par la branche/);
+  assert.equal(fusions(d).length, 1);
+  // Témoin : le même script sur develop, la base, refuse.
+  const t = monter();
+  poser(t);
+  t.ecrire("scripts/chaine/revue-exigee.mjs", TALON);
+  t.commit("chore(chaine): revue récrite sur la base");
+  t.git("push", "-q", "origin", "HEAD:develop");
+  t.git("fetch", "-q", "origin");
+  versDevelop(t, { fil: DE });
+  const w = dePasser(t);
+  assert.notEqual(w.status, 0, w.stdout + w.stderr);
+  assert.match(w.stdout + w.stderr, /refus écrit par la branche/);
+  assert.equal(fusions(t).length, 0);
 });

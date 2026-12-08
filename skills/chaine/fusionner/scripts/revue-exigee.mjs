@@ -30,7 +30,9 @@
 // `decision-relecteur.mjs`, la même fonction), sur les mêmes faits que lui : `--commentaires`, un fichier JSON, le
 // tableau de TOUS les commentaires de la PR (toutes pages, jamais en argument : un argument trop long est refusé par le
 // système) ; le chemin sensible, lu sur le diff reçu avec le contrat de la base (`cheminSensible`, `lireBase`) ; le nombre
-// de verdicts exigés (`double-relecture.mjs`, à côté) ; « même contenu propre » de chaque sommet de tour avec `--tete`
+// de verdicts exigés, lu dans la distribution du tour qui juge (` — exigés <n>`, que le Relecteur écrit : une seule
+// source, 9.37.0), et pour un tour distribué sans lui, `double-relecture.mjs` de `origin/<base>`, jamais celui d'à côté,
+// qui peut être celui de la branche de la PR ; « même contenu propre » de chaque sommet de tour avec `--tete`
 // (`meme-contenu.sh`, à côté). Qui appelle a relu `origin/<base>`, `origin/develop` et les `origin/sujet/*` juste avant.
 // Le titre de code sur de la documentation seule reste jugé (`motifTitreSansCode`).
 // `--sans-verdict`, après les quatre options (le pré-contrôle de la session auteur, `pre-controle.sh`) : en régime 8, la
@@ -44,7 +46,8 @@
 // =============================================================================
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -503,11 +506,11 @@ export function regimeDeLaPr({ base, ouverte }, lire = lireGit) {
  * passe à l'appelant : jamais « validé ». Un `refusé`, un tour en cours, un contenu changé depuis le verdict, un seul
  * verdict quand deux sont exigés, un verdict sans `/security-review: lancée` sur un chemin sensible : le motif.
  */
-export function verdictDuCapitaine({ commentaires, tete, exiges, sensible, memeContenu, tourValide }) {
+export function verdictDuCapitaine({ commentaires, tete, exiges, sensible, memeContenu, tourValide, source = null }) {
   const tour = tourValide({ commentaires, tete, exiges, sensible, memeContenu });
   if (tour !== null) return { tour };
   const exigences = [exiges >= 2 ? 'deux verdicts validés de deux sessions exigés' : null, sensible ? 'chemin sensible : `/security-review: lancée` exigée dans le verdict' : null].filter(Boolean);
-  return { motif: `aucun tour de relecture validé pour le contenu de ce sommet (${tete.slice(0, 12)})${exigences.length ? ` (${exigences.join(' ; ')})` : ''} : le verdict manque, est refusé ou porte sur un autre contenu` };
+  return { motif: `aucun tour de relecture validé pour le contenu de ce sommet (${tete.slice(0, 12)})${exigences.length ? ` (${exigences.join(' ; ')})` : ''} : le verdict manque, est refusé ou porte sur un autre contenu${source === null ? '' : ` (nombre de verdicts exigé : ${exiges}, ${source})`}` };
 }
 
 /** Vrai quand ce fichier est lancé en ligne de commande : lien symbolique, chemin à espace ou à accent, `--preserve-symlinks-main` compris. */
@@ -548,12 +551,33 @@ function sansOutil(calcul, r) {
   throw new Error(`${calcul} : un outil de la chaîne manque au poste (sortie 69) : ${cause ?? 'sans cause écrite'}`);
 }
 /**
- * Le nombre de verdicts exigés (`double-relecture.mjs`, à côté) : 1, 2, ou `'illisible'`. `simple` : la PR est de pure
- * documentation en relecture simple (`relectureSimple`) : `--documentation-simple`, seule la descente d'une règle haute
- * (ou un en-tête illisible) en exige encore deux.
+ * Le nombre de verdicts exigés, pour un tour dont aucune distribution ne porte ` — exigés <n>` (écrite avant 9.37.0) :
+ * `double-relecture.mjs` **de la base**, lu dans `origin/<base>` et posé dans un dossier temporaire avec la grammaire des
+ * identifiants de la base, jamais celui qui est à côté : le capitaine joue ses scripts dans le worktree où il a placé la
+ * branche de la PR, et une PR qui modifierait ce calcul changerait sa propre exigence. 1, 2, ou `'illisible'` (le calcul
+ * absent de la base compris). `simple` : la PR est de pure documentation en relecture simple (`relectureSimple`) :
+ * `--documentation-simple`, seule la descente d'une règle haute (ou un en-tête illisible) en exige encore deux.
  */
-function exigesDe(fichiers, { base, tete, titre, branche, simple = false }) {
-  const r = spawnSync(process.execPath, [join(ICI, 'double-relecture.mjs'), '--base', base, '--tete', tete, '--titre', titre, '--branche', branche, ...(simple ? ['--documentation-simple'] : [])], {
+function exigesSurLaBase(fichiers, { base, tete, titre, branche, simple = false }) {
+  const montrer = (chemin) => spawnSync('git', ['show', `refs/remotes/origin/${base}:${chemin}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const calcul = montrer('scripts/chaine/double-relecture.mjs');
+  const grammaire = montrer('scripts/docs/identifiants.mjs');
+  // Sans le calcul sur la base : illisible. Sans la grammaire, le calcul sort en 69 (un outil de la chaîne manque) : une panne.
+  if (calcul.status !== 0) return 'illisible';
+  const dossier = mkdtempSync(join(tmpdir(), 'exiges-de-la-base-'));
+  try {
+    mkdirSync(join(dossier, 'chaine'));
+    mkdirSync(join(dossier, 'docs'));
+    writeFileSync(join(dossier, 'chaine/double-relecture.mjs'), calcul.stdout);
+    if (grammaire.status === 0) writeFileSync(join(dossier, 'docs/identifiants.mjs'), grammaire.stdout);
+    return exigesDe(fichiers, { base, tete, titre, branche, simple, script: join(dossier, 'chaine/double-relecture.mjs') });
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
+}
+/** Le nombre de verdicts exigés par le calcul `script` : 1, 2, ou `'illisible'`. */
+function exigesDe(fichiers, { base, tete, titre, branche, simple = false, script }) {
+  const r = spawnSync(process.execPath, [script, '--base', base, '--tete', tete, '--titre', titre, '--branche', branche, ...(simple ? ['--documentation-simple'] : [])], {
     input: fichiers.length ? `${fichiers.join('\n')}\n` : '',
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
@@ -573,10 +597,10 @@ async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentair
   // Un calcul absent à côté est une panne de l'outil (sortie 3), jamais une lecture illisible (21) : `spawnSync` d'un
   // script absent rend un code que les lecteurs disent « illisible », et la PR serait sautée à chaque passage sans que
   // personne ne le sache (décision 4 du ticket 71).
-  for (const calcul of ['decision-relecteur.mjs', 'verdict.mjs', 'double-relecture.mjs', 'meme-contenu.sh'])
+  for (const calcul of ['decision-relecteur.mjs', 'verdict.mjs', 'meme-contenu.sh'])
     if (!existsSync(join(ICI, calcul))) throw new Error(`${calcul} absent à côté de revue-exigee.mjs`);
   const { readFileSync } = await import('node:fs');
-  const { sommetsDesTours, tourValide } = await import(pathToFileURL(join(ICI, 'decision-relecteur.mjs')).href);
+  const { exigesEcrits, sommetsDesTours, tourValide } = await import(pathToFileURL(join(ICI, 'decision-relecteur.mjs')).href);
   const { LectureIllisible } = await import(pathToFileURL(join(ICI, 'verdict.mjs')).href);
   let commentaires;
   try {
@@ -588,11 +612,16 @@ async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentair
     const contexte = lireBase(`origin/${base}`);
     // `sensible`, pour le calcul : la ligne `/security-review: lancée` exigée (`securityReviewExigee`).
     const sensible = securityReviewExigee({ sensible: fichiers.length > 0 && cheminSensible(fichiers, contexte) !== null, securityReview, base });
-    // Une PR de pure documentation, le réglage `documentationSimple` posé : un verdict suffit, sauf descente (`relectureSimple`).
-    const exiges = exigesDe(fichiers, { base, tete, titre, branche, simple: relectureSimple({ documentationSimple, fichiers, base: contexte }) });
     const memeContenu = {};
     for (const s of sommetsDesTours(commentaires)) if (s !== tete) memeContenu[s] = memeContenuDe(s, tete, base);
-    return verdictDuCapitaine({ commentaires, tete, exiges, sensible, memeContenu, tourValide });
+    // Le nombre de verdicts exigé : celui que le Relecteur a écrit dans la distribution du tour qui juge (une seule
+    // source, 9.37.0), jamais recalculé ici. Aucun tour ne juge : le motif le dira, le nombre n'y joue pas. Un tour
+    // distribué avant la valeur (une PR en vol à la mise à niveau) : le calcul de la base, jamais celui de la branche ;
+    // une PR de pure documentation, le réglage `documentationSimple` posé : un verdict suffit, sauf descente.
+    const ecrit = typeof exigesEcrits === 'function' ? exigesEcrits({ commentaires, tete, memeContenu }) : null;
+    const exiges =
+      ecrit === null ? 1 : ecrit.exiges ?? exigesSurLaBase(fichiers, { base, tete, titre, branche, simple: relectureSimple({ documentationSimple, fichiers, base: contexte }) });
+    return verdictDuCapitaine({ commentaires, tete, exiges, sensible, memeContenu, tourValide, source: ecrit === null ? null : ecrit.exiges === null ? `calcul de origin/${base}, tour ${ecrit.tour} distribué sans la valeur` : `distribution du tour ${ecrit.tour}` });
   } catch (e) {
     if (e instanceof LectureIllisible) throw new Illisible(e.message);
     throw e;
