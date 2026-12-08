@@ -2,6 +2,16 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.31.1 — 2026-12-07
+
+### Ce qui change
+
+- **Exemple du gabarit de ticket** (skill `tickets`, `docs/agents/gabarits/ticket.issue.md`). Le gabarit citait en exemple le chemin `apps/api/src/licence.spec.ts`, absent des projets. Le contrôle des renvois d'un projet (`references-agent`) le refusait comme fichier introuvable. L'exemple s'écrit désormais `apps/api/src/<module>.spec.ts`, que le contrôle ignore.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `docs/agents/gabarits/ticket.issue.md`.
+
 ## 9.31.0 — 2026-12-07
 
 Neuf défauts relevés en exploitation de la chaîne, chacun avec son test.
@@ -94,6 +104,7 @@ Mineure : chaque variable que la configuration de l'API exige en production atte
 
 - Reposer, par une PR vers `develop`, les fichiers de `apps/api/src/config/` (`env-configuration.ts` : la séparation `EnvShape` et l'export, en gardant ses propres variables ; `required-variables.ts`, `deployment.ts`, `deployment-env.spec.ts`) et `apps/api/src/utils/tests/deployment/`, puis la ligne de `apps/api/CLAUDE.md`.
 - Hébergement décidé : déclarer le format, les fichiers et l'image dans `deployment.ts`, puis `apps/api/turbo.json` (`$TURBO_ROOT$/<chemin>` dans les `inputs` de `test`). Un rouge nomme le conteneur et la variable qui manque. Un format autre que Compose : écrire son lecteur selon `production-variables.ts`.
+
 ## 9.26.0 — 2026-12-07
 
 Mineure : à partir du deuxième tour de relecture, seuls deux types de constats bloquent, la sécurité à tout tour ; chaque bloquant d'un tour borné dit ce qui l'admet, et la commande de contrôle du verdict le vérifie.
@@ -242,7 +253,7 @@ Mineure : un script du skill `tickets` vérifie les renvois des tickets, des spe
 
 - **`scripts/docs/renvois.mjs --base <ref> [--sommet <ref>]`** (skill `tickets`, neuf) vérifie que les fichiers, les lignes, les noms cités avec leurs lignes et les identifiants que citent les tickets, les specs et les cartes du diff existent dans l'arbre du sommet. Il ne lit que les lignes que le diff ajoute ou modifie. Il écrit une ligne par renvoi faux, avec la ligne du texte qui cite, `<texte>:<ligne> — <renvoi> — <cause>`, puis une ligne de compte. Sortie 0 sans renvoi faux, 1 avec, 2 sur un usage faux, une grammaire absente ou une commande git en échec. Aucune étape de CI.
 - **La session auteur le joue avant le dernier push**, celui de `Status: Fait — PR #<n>`, et corrige ses renvois avant la demande de relecture (`chaine-de-production.md` § 5, point 5). `demande.mjs` ne change pas.
-- **Le gabarit du ticket** gagne, sous `## Où`, la ligne `` - `{{fichier à créer}}` (à créer) — {{ce qu'on y fait}} `` : un fichier absent annoncé ainsi n'est pas faux.
+- **Le gabarit du ticket** gagne, sous `## Où`, la ligne ``- `{{fichier à créer}}` (à créer) — {{ce qu'on y fait}}`` : un fichier absent annoncé ainsi n'est pas faux.
 - **Ses cinq faux positifs connus et leur remède dans le texte** (la marque, le chemin entier, un bloc de code) sont dans le skill `tickets`, étape « au quotidien » ; ses faux négatifs connus, dans l'en-tête du script.
 - **Sa recherche d'identifiants**, `chercherIdentifiant`, est tenue égale à celle de `contexte-ticket.mjs` par un banc du plugin, `scripts/renvois-et-contexte.test.mjs`, que les projets ne posent pas.
 
