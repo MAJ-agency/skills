@@ -1365,8 +1365,41 @@ test('périmètre — rejoué : la marque de refus plus récente que la dernièr
   assert.deepEqual(joue({ commentaires: fil(PERIM(), DEMANDE(), 'Périmètre dépassé — docs/b.md', DEMANDE()), perimetre: DOC(['docs/b.md']) }), DEPASSE('docs/b.md'));
 });
 
-test('périmètre — seule la première déclaration compte : une seconde, plus large, est ignorée', () => {
-  assert.deepEqual(joue({ commentaires: fil(PERIM('docs/a.md'), PERIM('docs/'), DEMANDE()), perimetre: DOC(['docs/a.md', 'docs/b.md']) }), DEPASSE('docs/b.md'));
+test('périmètre — seule la dernière déclaration compte (décision du produit du 2026-12-08) : une déclaration fausse, puis une corrigée, ne bloque plus la PR', () => {
+  // Fausse, puis corrigée : la seconde seule compte, la PR est distribuée.
+  assert.deepEqual(joue({ commentaires: fil(PERIM('docs/a.md'), PERIM('docs/'), DEMANDE()), perimetre: DOC(['docs/a.md', 'docs/b.md']) }), TOUR1);
+  // Le cas vécu : la fausse a déjà été refusée ; l'auteur publie une déclaration corrigée et redemande la relecture.
+  const refusee = fil(PERIM('docs/a.md'), DEMANDE(), 'Périmètre dépassé — docs/b.md', PERIM('docs/a.md, docs/b.md'), DEMANDE());
+  assert.deepEqual(joue({ commentaires: refusee, perimetre: DOC(['docs/a.md', 'docs/b.md']) }), TOUR1);
+  // L'ordre des commentaires décide, jamais leur contenu : une dernière déclaration plus étroite refuse à son tour.
+  assert.deepEqual(joue({ commentaires: fil(PERIM('docs/'), PERIM('docs/a.md'), DEMANDE()), perimetre: DOC(['docs/a.md', 'docs/b.md']) }), DEPASSE('docs/b.md'));
+  assert.deepEqual(lireMarques(fil(PERIM('docs/a.md'), PERIM('docs/'))).perimetres.map((x) => x.rang), [0, 1], 'lireMarques garde chaque déclaration ; la décision prend la dernière');
+});
+
+test('périmètre — une déclaration abîmée ou modifiée ne bloque plus une fois remplacée par une déclaration à la forme, intacte et plus récente ; la dernière abîmée ou modifiée reste illisible', () => {
+  const cause = (id, quoi) => `commentaire ${id} : ${quoi}`;
+  // Modifiée, puis une neuve à la forme : la modifiée ne compte plus.
+  assert.deepEqual(joue({ commentaires: fil({ corps: PERIM('docs/a.md'), edite: true }, PERIM('docs/'), DEMANDE()), perimetre: DOC(['docs/a.md', 'docs/b.md']) }), TOUR1);
+  assert.doesNotThrow(() => lireMarques(fil({ corps: PERIM(), edite: true }, PERIM())));
+  // Presque à la forme (une ligne manque), puis une neuve à la forme : de même.
+  const abimee = 'Périmètre — correction\nFichiers: docs/a.md';
+  assert.deepEqual(joue({ commentaires: fil(abimee, PERIM('docs/'), DEMANDE()), perimetre: DOC(['docs/a.md']) }), TOUR1);
+  // La plus récente est abîmée ou modifiée : illisible, comme avant.
+  assert.equal(joue({ commentaires: fil(PERIM('docs/'), abimee, DEMANDE()), perimetre: DOC(['docs/a.md']) }).geste, 'illisible');
+  const g = joue({ commentaires: fil(PERIM('docs/'), { corps: PERIM('docs/'), edite: true }, DEMANDE()), perimetre: DOC(['docs/a.md']) });
+  assert.deepEqual([g.geste, g.commentaire], ['illisible', `${TEXTE_ILLISIBLE}${cause(101, 'déclaration de périmètre modifiée après sa création')}`]);
+});
+
+test('périmètre — après le premier tour, une déclaration neuve remplace l\'ancienne pour le contrôle des tours suivants ; une PR distribuée sans déclaration avant son premier tour finit sans', () => {
+  // Tour 1 refusé sur `docs/a.md` ; l'auteur élargit sa déclaration à `docs/c.md` : le fichier est admis au tour 2.
+  const elargie = fil(PERIM('docs/a.md'), DEMANDE(), D(1, V1, ['r1']), REFUS(1, 'r1', V1), PERIM('docs/a.md, docs/c.md'), DEMANDE(V2));
+  assert.deepEqual(joue({ commentaires: elargie, tete: V2, perimetre: DOC(['docs/a.md', 'docs/c.md'], ['docs/c.md']) }), TOUR2);
+  // Sans la déclaration neuve, le même fichier dépasse.
+  const sans = fil(PERIM('docs/a.md'), DEMANDE(), D(1, V1, ['r1']), REFUS(1, 'r1', V1), DEMANDE(V2));
+  assert.deepEqual(joue({ commentaires: sans, tete: V2, perimetre: DOC(['docs/a.md', 'docs/c.md'], ['docs/c.md']) }), DEPASSE('docs/c.md'));
+  // Distribuée sans déclaration : une déclaration écrite après le premier tour ne rouvre pas le contrôle.
+  const tardive = fil(DEMANDE(), D(1, V1, ['r1']), REFUS(1, 'r1', V1), PERIM('docs/a.md'), DEMANDE(V2));
+  assert.deepEqual(joue({ commentaires: tardive, tete: V2, perimetre: DOC(['docs/a.md', 'docs/z.md'], ['docs/z.md']) }), TOUR2);
 });
 
 test('périmètre — une PR de documentation d\'un projet : un tour refusé, puis une ADR que ni `Fichiers:` ni un bloquant ne nomment : aucun tour neuf', () => {
