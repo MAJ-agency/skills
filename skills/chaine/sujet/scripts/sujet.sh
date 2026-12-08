@@ -1013,7 +1013,9 @@ fusionner() {
     [ "$regime_eligibilite" = 8 ] || sortir 0 "#$n : éligibilité avant la CI : régime $regime_eligibilite, rien à juger avant le passage"
   fi
   [ "$(jq -r .state <<<"$pr")" = open ] || sortir 7 "#$n n'est pas ouverte"
-  [ "$(jq -r .draft <<<"$pr")" = false ] || sortir 7 "#$n est en brouillon"
+  # Le pré-contrôle se joue sur le brouillon : la session ne sort jamais sa PR du brouillon, le capitaine la sort à sa
+  # validation (P-79).
+  [ "$pre_controle" = 1 ] || [ "$(jq -r .draft <<<"$pr")" = false ] || sortir 7 "#$n est en brouillon"
   # Une PR de fourche : sautée sans renvoi, comme dans passer.sh (A-192, point 2), avant tout fetch de sa tête.
   [ "$(jq -r '.head.repo.full_name // ""' <<<"$pr")" = "$(jq -r '.base.repo.full_name // ""' <<<"$pr")" ] ||
     sortir 7 "#$n : PR de fourche ($(jq -r '.head.repo.full_name // "dépôt supprimé"' <<<"$pr")) : sa tête vit hors du dépôt, le capitaine ne la lit pas ; sautée sans renvoi"
@@ -1116,13 +1118,15 @@ fusionner() {
     # Checks exigés sur develop, lus sur le sommet de la sous-PR. Un job lourd que le périmètre arrête sur une sous-PR
     # de sujet (aucun de ses chemins touché, scripts/ci/jobs.json) finit vert sans rien vérifier, donc compté réussi :
     # il tourne sur la livraison du sujet, comme toute PR vers develop.
-    local requis etats rouges='' attente=0 nom c
+    local requis etats rouges='' attente=0 nom c depuis
     requis=$(checks_exiges) || {
       [ $? != 6 ] || sortir 11 "#$n : réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop, aucun renvoi"
       sortir 5 "#$n : GitHub illisible à la lecture des checks exigés (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
     }
     requis=$(jq -r '.[]' <<<"$requis")
-    etats=$(checks_commit "$sommet") || sortir 5 "#$n : GitHub illisible à la lecture des checks (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
+    # Les verts d'avant la dernière sortie du brouillon ne comptent pas (P-79, `checks_commit` de github.sh).
+    depuis=$(sortie_du_brouillon "$n") || sortir 5 "#$n : GitHub illisible à la lecture des événements (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
+    etats=$(checks_commit "$sommet" "$depuis") || sortir 5 "#$n : GitHub illisible à la lecture des checks (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
     while IFS= read -r nom; do
       c=$(printf '%s\n' "$etats" | awk -F '\t' -v n="$nom" '$1 == n { c = $2 } END { print c }')
       case "$c" in

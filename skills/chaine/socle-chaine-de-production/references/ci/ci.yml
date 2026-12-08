@@ -9,7 +9,8 @@
 #     scripts/ci/perimetre.mjs en première étape, qui écrit /tmp/espace/ci/perimetre.json et ses sorties (`pret`,
 #     `code`, `doc`, `titre`, et `api` pour test-db, d'après scripts/ci/jobs.json) ; les étapes suivantes s'arrêtent par des `if:` d'étape quand il n'y a rien à vérifier.
 #     Le périmètre est rouge quand rien ne serait vérifié (événement illisible, base inconnue du clone).
-#   - Les brouillons sont vérifiés : la sortie du brouillon (`ready_for_review`) relance un run sur le même sommet.
+#   - Un brouillon n'est pas vérifié (P-79) : chaque job s'arrête vert tout de suite (`pret` faux) ; ce vert ne prouve
+#     rien et n'est jamais lu comme une preuve. La sortie du brouillon (`ready_for_review`) relance un run qui vérifie.
 #   - Le clone est la tête de la PR, jamais la fusion d'essai (`ref: head.sha`), avec tout l'historique
 #     (`fetch-depth: 0`) : les branches de base sont sous refs/remotes/origin/. Aucun job ne fait de `git fetch` :
 #     les identifiants ne sont pas gardés dans le clone (`persist-credentials: false`).

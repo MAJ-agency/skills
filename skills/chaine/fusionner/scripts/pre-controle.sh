@@ -5,7 +5,7 @@
 # (`à-relire`, régime 8). Il joue les contrôles du capitaine, par ses fonctions, sans en recopier une règle : vert, le
 # label se pose ; sinon il écrit le motif que le capitaine écrirait, mot pour mot, et la correction.
 #
-#   1. La PR lue (ouverte ; hors brouillon ; en régime 7, sans `fusion-bloquée`, que la session retire elle-même ; en
+#   1. La PR lue (ouverte, en brouillon ou non (P-79) ; en régime 7, sans `fusion-bloquée`, que la session retire elle-même ; en
 #      régime 8, le Relecteur le retire en posant `à-fusionner`, le label ne compte pas). Le régime se lit comme le
 #      capitaine le lit (`regime_de_la_pr`), sur sa base (develop pour une PR vers develop ou une pile, sinon le sujet).
 #   2. La cible : une PR vers develop dont le ticket déclare un sujet (`sujet_declare_du_ticket` sur `sujet.sh carte`, la
@@ -56,8 +56,8 @@ titre=$(champ .title)
 labels=",$(champ '[.labels[].name] | join(",")'),"
 
 [ "$(champ .state)" = open ] || finir 7 "PR non ouverte : rien à étiqueter"
-[ "$(champ .draft)" = false ] ||
-  finir 4 "PR en brouillon : le capitaine la saute (« PR en brouillon »). correction : la sortir du brouillon (outil GitHub MCP, ou l'interface ; si GitHub refuse, fermer et rouvrir hors brouillon), puis rejouer le pré-contrôle"
+# Une PR en brouillon se pré-contrôle telle quelle : la session ne la sort jamais du brouillon, le capitaine la sort à sa
+# validation (décision du produit du 2026-12-08, P-79).
 
 # Le régime, lu comme le capitaine le lit : develop pour une PR vers develop ou une pile (reciblée sur develop), le sujet
 # pour une sous-PR. Les sujets sont rapatriés aussi : la cible et les gardes les lisent.

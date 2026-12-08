@@ -1,6 +1,8 @@
 // `node --test scripts/ci/perimetre.test.mjs` : décisions du job `perimetre` de CircleCI (scripts/ci/perimetre.mjs).
-// Un vert prouve une vérification : brouillon et branche sans PR rouges, branche du capitaine vérifiée contre
-// develop sans attendre, base hors develop, main et sujet/ seule arrêtée verte. L'attente est injectée.
+// Un vert prouve une vérification : branche sans PR rouge, branche du capitaine vérifiée contre develop sans attendre,
+// base hors develop, main et sujet/ arrêtée verte. Exception (décision du produit du 2026-12-08, P-79) : un brouillon
+// s'arrête vert sans vérification, au lieu du rouge d'avant ; ce vert ne prouve rien, le capitaine refuse un brouillon.
+// L'attente est injectée.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -69,12 +71,13 @@ test('PR prête vers develop, main ou un sujet : vérifiée contre sa base', () 
   }
 });
 
-test('PR en brouillon : rouge, la note dit de sortir du brouillon puis pousser ; un pipeline manuel la vérifie', () => {
+// P-79 : l'ancienne attente (rouge, « sortir du brouillon puis pousser ») décrivait le circuit d'avant ; un brouillon
+// s'arrête désormais vert, et la relance du capitaine par l'API (`manuel`) le vérifie.
+test('PR en brouillon : arrêt vert, rien n’est vérifié, la note dit que ce vert ne prouve rien ; un pipeline manuel la vérifie', () => {
   const v = verdict(pr(true), 'feat/x', false);
-  assert.equal(v.etat, 'rouge');
-  assert.match(v.note, /PR #7 en brouillon/);
-  assert.match(v.note, /sortir du brouillon, puis pousser/);
-  assert.match(v.note, /fermer la PR et la rouvrir hors brouillon/);
+  assert.equal(v.etat, 'arret');
+  assert.match(v.note, /PR #7 en brouillon : arrêt immédiat, rien n'est vérifié/);
+  assert.match(v.note, /Ce vert ne prouve rien/);
   assert.equal(verdict(pr(true), 'feat/x', true).etat, 'verifier');
 });
 
@@ -174,20 +177,35 @@ const sansPr = async () => null;
 const immediat = async () => {};
 const env = (e) => ({ CIRCLE_SHA1: 't'.repeat(40), ...e });
 
-test('executer : PR en brouillon poussée : code 1 (job rouge), JSON écrit avec pret faux et la note', async () => {
+test('executer : PR en brouillon poussée : code 0 (arrêt vert, P-79), JSON écrit avec pret faux et la note', async () => {
   const g = fauxGit();
   const r = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: g.git, chercher: async () => pr(true), attendre: immediat, chemins });
-  assert.equal(r.code, 1);
+  assert.equal(r.code, 0);
   assert.equal(r.resultat.pret, false);
   assert.equal(r.resultat.titre, false);
   assert.match(r.resultat.notes[0], /brouillon/);
   assert.deepEqual(g.appels, [], 'aucun diff lu : rien n’est vérifié');
 });
 
-test('executer : seul un pipeline `api` vérifie un brouillon ; un événement vide, inconnu ou planifié le laisse rouge', async () => {
-  for (const [evenement, code] of [['api', 0], ['', 1], ['schedule', 1], ['custom_webhook', 1], [undefined, 1]]) {
+test('executer : seul un pipeline `api` vérifie un brouillon ; un événement vide, inconnu ou planifié l’arrête vert sans rien vérifier', async () => {
+  for (const [evenement, pret] of [['api', true], ['', false], ['schedule', false], ['custom_webhook', false], [undefined, false]]) {
     const r = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: evenement }), git: fauxGit().git, chercher: async () => pr(true), attendre: immediat, chemins });
-    assert.equal(r.code, code, `EVENEMENT=${evenement}`);
+    assert.deepEqual([r.code, r.resultat.pret], [0, pret], `EVENEMENT=${evenement}`);
+  }
+});
+
+// P-79, cas (a) : une organisation CircleCI GitHub App relance la CI à la sortie du brouillon par le déclencheur
+// « PR marked ready for review » (https://circleci.com/docs/guides/orchestrate/github-trigger-event-options/) ; son
+// pipeline porte `pipeline.event.name` = `pull_request` et `pipeline.event.action` = `ready_for_review`
+// (https://circleci.com/docs/guides/orchestrate/pipeline-variables/). `perimetre` le lit comme une PR, d'après l'API.
+test('executer : pipeline `pull_request` (sortie du brouillon, déclencheur « PR marked ready for review ») : la PR, prête, est vérifiée contre sa base ; encore lue en brouillon, arrêt vert', async () => {
+  for (const branche of ['feat/x', 'develop']) {
+    const e = env({ CIRCLE_BRANCH: branche, EVENEMENT: 'pull_request', ACTION: 'ready_for_review' });
+    const prete = await executer({ env: e, git: fauxGit().git, chercher: async () => pr(false, 'sujet/a'), attendre: immediat, chemins });
+    assert.equal(prete.code, 0, branche);
+    assert.deepEqual([prete.resultat.pret, prete.resultat.base, prete.resultat.evenement], [true, 'sujet/a', 'pr'], branche);
+    const encore = await executer({ env: e, git: fauxGit().git, chercher: async () => pr(true, 'sujet/a'), attendre: immediat, chemins });
+    assert.deepEqual([encore.code, encore.resultat.pret], [0, false], `${branche} : lue encore en brouillon`);
   }
 });
 
@@ -253,7 +271,7 @@ test('executer : la base que l’API donne n’entre dans git que si origin la c
 });
 
 // Sous GitHub Actions (A-41, A-42, A-48, A-49) : la PR vient de l'événement, la base des branches de origin du clone ;
-// ni API, ni jeton, ni fetch. Un brouillon est vérifié ; un événement hors des déclencheurs de ci.yml est rouge.
+// ni API, ni jeton, ni fetch. Un brouillon s'arrête vert sans vérification (P-79) ; un événement hors des déclencheurs de ci.yml est rouge.
 const TETE = 'a'.repeat(40);
 function fauxGitActions(fichiers = ['apps/api/src/a.ts'], { tete = TETE } = {}) {
   const appels = [];
@@ -282,11 +300,15 @@ test('Actions : PR prête vers develop : vérifiée contre sa base lue dans les 
   assert.deepEqual([main.code, main.resultat.pret, main.resultat.code, main.resultat.titre], [0, true, true, false]);
 });
 
-test('Actions : PR en brouillon : vérifiée comme une PR prête (A-41), jamais rouge ni arrêtée', () => {
-  const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(true, 'sujet/a'), chemins });
+// P-79 : l'ancienne attente (brouillon vérifié comme une PR prête, A-41) change avec la décision du produit.
+test('Actions : PR en brouillon : arrêt vert immédiat, rien n’est vérifié (P-79) ; la sortie du brouillon relance un run qui la vérifie', () => {
+  const g = fauxGitActions();
+  const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g.git, evenement: evenementPr(true, 'sujet/a'), chemins });
   assert.equal(r.code, 0);
-  assert.deepEqual([r.resultat.pret, r.resultat.code, r.resultat.titre, r.resultat.base], [true, true, true, 'sujet/a']);
-  assert.match(r.resultat.notes[0], /brouillon/);
+  assert.deepEqual([r.resultat.pret, r.resultat.code, r.resultat.titre], [false, false, false]);
+  assert.match(r.resultat.notes[0], /PR #9 en brouillon : arrêt immédiat, rien n'est vérifié/);
+  const prete = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(false, 'sujet/a'), chemins });
+  assert.deepEqual([prete.resultat.pret, prete.resultat.base], [true, 'sujet/a']);
 });
 
 test('Actions : push sur develop ou main : tout, sans lire d’événement ; push ailleurs ou autre événement : rouge', () => {

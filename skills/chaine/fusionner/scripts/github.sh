@@ -868,6 +868,25 @@ pr_sommet() {
   printf '%s\n' "$s"
 }
 
+# La dernière sortie du brouillon de la PR `<n>` (événement `ready_for_review`), en ISO 8601, ou rien : une PR jamais
+# sortie du brouillon. Illisible : sortie 5, jamais « jamais sortie ».
+sortie_du_brouillon() {
+  local evts
+  evts=$(lire_github "$DEPOT/issues/$1/events?per_page=100" --paginate) || return 5
+  jq -rs '[.[][] | select(.event == "ready_for_review") | .created_at] | max // ""' <<<"$evts" 2>/dev/null ||
+    { echo "GitHub illisible ($DEPOT/issues/$1/events) : événements d'une forme inattendue" >&2; return 5; }
+}
+
+# La date de la dernière pose de `à-fusionner` sur la PR `<n>` (événement `labeled`), en ISO 8601 : en régime 8, celle de
+# sa validation par le Relecteur. Rien : l'étiquette n'a jamais été posée. Illisible : sortie 5. Ordonne les brouillons
+# validés d'un sujet (le premier validé sort le premier du brouillon, P-79).
+date_de_validation() {
+  local evts
+  evts=$(lire_github "$DEPOT/issues/$1/events?per_page=100" --paginate) || return 5
+  jq -rs '[.[][] | select(.event == "labeled" and (.label.name // "") == "à-fusionner") | .created_at] | max // ""' <<<"$evts" 2>/dev/null ||
+    { echo "GitHub illisible ($DEPOT/issues/$1/events) : événements d'une forme inattendue" >&2; return 5; }
+}
+
 # Checks d'un commit, une ligne « nom<TAB>état » par check, états au format de
 # `statusCheckRollup` : conclusion en majuscules (SUCCESS, FAILURE, SKIPPED…) pour un check
 # terminé, sinon son statut (QUEUED, IN_PROGRESS) ; les statuts de commit (SUCCESS, FAILURE,
@@ -875,15 +894,20 @@ pr_sommet() {
 # exécutions d'un même workflow sur un commit (la première annulée par la concurrence) en
 # laissent deux du même nom, et l'API ne remplace que le relancement d'un même run. Cas vécu :
 # #700, checks annulés lus à la place de leurs successeurs verts.
+# `<depuis>` (facultatif, ISO 8601 en UTC, la dernière sortie du brouillon de la PR, `sortie_du_brouillon`) : un check
+# commencé avant, ou un statut écrit avant, est ignoré. Sur un brouillon, chaque job s'arrête vert sans rien vérifier
+# (décision du produit du 2026-12-08, P-79) : ce vert reste sur le sommet sorti du brouillon tant que la CI n'a pas été
+# relancée, et n'est jamais lu comme une preuve. Un check sans date (jamais rendu par GitHub) est gardé.
 checks_commit() {
-  local runs statuts lignes
+  local runs statuts lignes depuis=${2:-}
   runs=$(lire_github "$DEPOT/commits/$1/check-runs?per_page=100" --paginate) || return 5
   statuts=$(lire_github "$DEPOT/commits/$1/status") || return 5
   # Une forme inattendue (champ absent) est une panne aussi : rien n'est écrit avant que tout soit lu.
-  lignes=$(jq -rs '[.[].check_runs[]]
+  lignes=$(jq -rs --arg d "$depuis" '[.[].check_runs[] | select($d == "" or ((.started_at // "") == "") or (.started_at >= $d))]
     | group_by(.name) | map(max_by(.id))[]
     | "\(.name)\t\(if .status == "completed" then (.conclusion // "" | ascii_upcase) else (.status | ascii_upcase) end)"' <<<"$runs" 2>/dev/null &&
-    jq -r '.statuses[] | "\(.context)\t\(.state | ascii_upcase)"' <<<"$statuts" 2>/dev/null) ||
+    jq -r --arg d "$depuis" '.statuses[] | select($d == "" or ((.updated_at // "") == "") or (.updated_at >= $d))
+    | "\(.context)\t\(.state | ascii_upcase)"' <<<"$statuts" 2>/dev/null) ||
     { echo "GitHub illisible ($DEPOT/commits/$1) : checks d'une forme inattendue" >&2; return 5; }
   [ -z "$lignes" ] || printf '%s\n' "$lignes"
 }
@@ -934,7 +958,7 @@ checks_exiges() {
 # attente après 60 min ; 5 GitHub illisible pendant l'attente (lire_github, motif sur la sortie d'erreur) : jamais lu
 # comme « encore en attente » ni comme « aucun check ». 6 réglage du dépôt (checks_exiges : une règle de checks exigés vide).
 attendre_ci() {
-  local n=$1 sommet=$2 requis etats rouges attente nom c vu s
+  local n=$1 sommet=$2 requis etats rouges attente nom c vu s depuis
   for _ in $(seq 1 60); do
     s=$(pr_sommet "$n") || return 5
     [ "$s" = "$sommet" ] && break
@@ -942,16 +966,18 @@ attendre_ci() {
   done
   requis=$(checks_exiges) || return $? # 5 illisible, 6 réglage du dépôt
   requis=$(jq -r '.[]' <<<"$requis")
+  # Les verts d'avant la dernière sortie du brouillon ne comptent pas (P-79, `checks_commit`).
+  depuis=$(sortie_du_brouillon "$n") || return 5
   vu=0
   for _ in $(seq 1 30); do
-    etats=$(checks_commit "$sommet") || return 5
+    etats=$(checks_commit "$sommet" "$depuis") || return 5
     # Pas de `grep -q` : sous pipefail, `gh` tué par SIGPIPE ferait échouer le test.
     [ "$(printf '%s\n' "$etats" | awk -F '\t' -v r="$requis" 'BEGIN { n = split(r, t, "\n"); for (i = 1; i <= n; i++) if (t[i] != "") e[t[i]] = 1 } ($1 in e) { v = 1 } END { print v + 0 }')" = 1 ] && { vu=1; break; }
     sleep 10
   done
   [ "$vu" = 1 ] || return 2
   for _ in $(seq 1 120); do # 60 min au plus
-    etats=$(checks_commit "$sommet") || return 5
+    etats=$(checks_commit "$sommet" "$depuis") || return 5
     attente=0
     rouges=''
     while IFS= read -r nom; do

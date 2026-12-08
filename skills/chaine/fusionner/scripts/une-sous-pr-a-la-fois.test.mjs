@@ -136,7 +136,10 @@ test("boucle.sh : une sous-PR qui sort de la file ou n'est pas en route ne tient
   assert.match(r.stdout, /\[#80\] RENVOI : sujet du squash à \d+ caractères/);
   assert.match(r.stdout, /\[#88\] #88 contient déjà sujet\/sans-ci : aucun commit à pousser/);
   for (const [n, sujet] of [[81, "renvoi"], [83, "rouge"], [85, "bloquee"], [87, "brouillon"], [89, "sans-ci"]]) assert.match(r.stdout, entree(n, sujet), r.stdout);
-  assert.doesNotMatch(r.stdout, /attend son tour|tenu par/);
+  // P-79 : #86, en brouillon et étiquetée, est un brouillon validé ; il ne tient pas son sujet, et attend que #87, en
+  // route, passe avant de sortir du brouillon (la seule ligne d'attente du tour).
+  assert.match(r.stdout, /^\[#86\] brouillon validé, attend son tour : #87 passe d'abord dans sujet\/brouillon$/m);
+  assert.doesNotMatch(r.stdout.replace(/^\[#86\] brouillon validé, attend son tour : .*$/m, ""), /attend son tour|tenu par/);
   assert.deepEqual(fusionnees(d), [81, 83, 85, 87, 89]);
 });
 

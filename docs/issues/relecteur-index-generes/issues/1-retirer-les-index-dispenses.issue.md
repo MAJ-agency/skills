@@ -1,6 +1,6 @@
 # Retirer les index dispensés du diff propre
 
-Status: Fait (plugin 9.37.1)
+Status: Fait (plugin 9.38.1)
 Type: task
 Blocked by: —
 Dépendances: aucune nouvelle
