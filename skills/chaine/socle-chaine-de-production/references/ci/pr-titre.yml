@@ -4,7 +4,7 @@
 # Workflow à part de ci.yml : `edited` y relancerait toute la CI à chaque retouche de la description.
 # Non exigé par la protection de develop : le capitaine reste le juge ; ce check montre son refus plus tôt.
 # Aucun `if:` de job (un job sauté compte comme réussi) : le périmètre est joué en première étape, les étapes suivantes
-# s'arrêtent par un `if:` d'étape. Les brouillons sont vérifiés.
+# s'arrêtent par un `if:` d'étape. Un brouillon s'arrête vert sans vérification (P-79) ; `ready_for_review` relance.
 # Le titre et le corps sont écrits par l'auteur : ils passent par `env:`, jamais dans un `run:` (gate actions-durcie) ;
 # la tête, la base et le sommet sont confirmés par git dans pr-titre.mjs.
 name: PR titre

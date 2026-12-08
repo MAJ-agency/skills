@@ -31,7 +31,7 @@ Une PR du régime 8 n'est pas relue par son auteur : une **session de relecture*
 
 ## À chaque réveil
 
-Fin de la veille, message d'une session : **`passe` d'abord**, toujours, puis les gestes qu'elle rend, PR par PR. `passe` écrit une ligne JSON par PR ouverte ; son champ `geste` dit ce que la session fait :
+Fin de la veille, message d'une session : **`passe` d'abord**, toujours, puis les gestes qu'elle rend, PR par PR. `passe` écrit une ligne JSON par PR ouverte, en brouillon comprise : une PR reste en brouillon jusqu'à sa validation, puis le capitaine la sort du brouillon (décision du produit du 2026-12-08, P-79) ; son champ `geste` dit ce que la session fait :
 
 | `geste` | La session |
 | --- | --- |

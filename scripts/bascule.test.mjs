@@ -92,7 +92,9 @@ test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les 
     // étiquette ne prend ni un brouillon ni une PR en régime 7.
     "; il le lui écrit en une ligne (`send_message`), et la fille redemande la relecture (maintenu : le bloquant corrigé d'abord) : sans demande, la PR reste `à-reprendre`, hors de la file du Relecteur.",
     "la décision écrite, par lui ou par l'architecte, il l'écrit en une ligne à la fille, qui la suit et redemande la relecture.",
-    "hors brouillon (une fille qui code, ou arrêtée avant sa demande) et en régime 8 (ouvertes après `relecture.depuis` de leur base",
+    // P-79 (2026-12-08) : une PR finie reste en brouillon jusqu'à sa validation ; le signal d'une fille arrêtée avant sa demande
+    // n'est plus la sortie du brouillon, mais la ligne `Status: Fait` de son ticket.
+    "dont le ticket porte, sur la branche de la PR, `Status: Fait — PR #<n>` (une fille qui code encore ne l'a pas posé ; la PR, elle, reste en brouillon jusqu'à sa validation, P-79) et en régime 8 (ouvertes après `relecture.depuis` de leur base",
   ], "chantier § 6, point 5");
   exiger(entre(suivi, "1. `node scripts/docs/avancement.mjs sujet/<nom>`", "1 bis. **Plafonds.**"), ["et, en régime 8, au Relecteur du dépôt (`list_sessions`, les lignes dont `tags` contient `role:relecteur`, au titre de ce dépôt ; une ligne d'une fille, « `à-relire` depuis plus de trois heures sans distribution », le fait relever aussitôt)"], "chantier § 6, point 1");
   const p6 = entre(suivi, "6. Vague entièrement fusionnée dans le sujet", "7. Le produit (ou l'architecte) demande l'avancement");

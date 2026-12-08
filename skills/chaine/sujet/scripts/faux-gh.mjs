@@ -12,7 +12,10 @@
 //               `evenements` : les poses et retraits d'étiquettes, [{ event: labeled | unlabeled, label: <nom>,
 //               created_at }], que `GET issues/<n>/events` rend comme GitHub ({ event, label: { name }, created_at }) ;
 //               une pose (`POST issues/<n>/labels`) d'une étiquette absente y ajoute `labeled`, un retrait `unlabeled`,
-//               datés de `maintenant` (sans la clé, l'heure de la machine)
+//               datés de `maintenant` (sans la clé, l'heure de la machine) ; une entrée sans `label` (`ready_for_review`,
+//               la sortie du brouillon) est rendue sans `label`
+//   debutsChecks  { <sha>: ISO 8601 } : le `started_at` des check-runs de ce commit (sans la clé : null, gardé par
+//               `checks_commit`) ; un vert commencé avant la sortie du brouillon n'est pas lu (P-79)
 //   capitaine   compte que rend `gh api user` (défaut « capitaine ») ; compteIllisible : `user` répond 403
 //   refusPost   message d'un refus du `POST pulls` (`gh: … (HTTP 422)`), code 1
 //   brancheParDefaut  branche par défaut du dépôt (défaut « main »), dans `base.repo.default_branch`
@@ -344,7 +347,7 @@ function repondre() {
   }
   // Les événements d'étiquette de la PR, comme GitHub les rend (le Relecteur les lit pour une étiquette déjà posée).
   if ((m = route.match(/^issues\/(\d+)\/events$/)) && methode === "GET")
-    return page(pr(m[1]).evenements ?? []).map((e) => ({ event: e.event, label: { name: e.label }, created_at: e.created_at }));
+    return page(pr(m[1]).evenements ?? []).map((e) => ({ event: e.event, ...(e.label === undefined ? {} : { label: { name: e.label } }), created_at: e.created_at }));
   if ((m = route.match(/^issues\/(\d+)\/comments$/)) && methode === "POST") {
     const refus = etat.commentairesRefuses;
     if (refus === true || (typeof refus === "string" && new RegExp(refus).test(champs.body ?? "")))
@@ -392,8 +395,8 @@ function repondre() {
     deplacerPendantCi();
     const runs = Object.entries(lus).map(([name, e], i) =>
       TERMINES.has(e)
-        ? { id: i + 1, name, status: "completed", conclusion: e.toLowerCase() }
-        : { id: i + 1, name, status: e.toLowerCase(), conclusion: null },
+        ? { id: i + 1, name, status: "completed", conclusion: e.toLowerCase(), started_at: etat.debutsChecks?.[m[1]] ?? null }
+        : { id: i + 1, name, status: e.toLowerCase(), conclusion: null, started_at: etat.debutsChecks?.[m[1]] ?? null },
     );
     return { total_count: runs.length, check_runs: page(runs) };
   }

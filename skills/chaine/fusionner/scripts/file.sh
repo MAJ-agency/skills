@@ -17,7 +17,13 @@
 #   prête (à recibler)  empilée sur une PR déjà fusionnée : passer.sh la recible (sa CI
 #                       ne tourne qu'à ce moment-là, les PR vers une autre base n'en ont pas)
 #   attend #N           empilée sur la PR #N, encore ouverte
-#   bloquée / brouillon label `fusion-bloquée` ou PR en brouillon : sautée
+#   bloquée             label `fusion-bloquée` : sautée
+#   brouillon validé    PR en brouillon vers develop, avec `à-fusionner` (en régime 8, posé par le Relecteur sur un
+#                       verdict validé) : boucle.sh écrit `[#n] À SORTIR DU BROUILLON`, l'agent capitaine la sort du
+#                       brouillon et relance sa CI (décision du produit du 2026-12-08, P-79). Une sous-PR :
+#                       « sujet/<nom> : brouillon validé », une par sujet à la fois, dans l'ordre des validations.
+#                       Une PR en brouillon dont le ticket déclare un sujet est d'abord reciblée (« vers sujet/<nom> »)
+#   brouillon           PR en brouillon de fourche, ou empilée sur une autre PR : sautée
 #   gelée               PR d'un sujet gelé (`Gel:` non vide dans sa carte, `sujet.sh gel`) : sous-PR, PR à recibler
 #                       ou livraison du sujet. Ni passée, ni relancée, ni renvoyée, ni reciblée ; le gel prime
 #                       sur « humain », qui revient au dégel
@@ -117,8 +123,10 @@ entrees=$(jq -r '.[] | select(any(.labels[]; . == "à-fusionner")) | [
 while IFS="$(printf '\t')" read -r prio n sommet base brouillon bloquee hors_sujet fourche tete titre; do
   # Checks du sommet illisibles : sortie 5, que chaque appelant propage (`|| exit 5`).
   ci_de() {
-    local ci etats
-    etats=$(checks_commit "$sommet") || return 5
+    local ci etats depuis
+    # Les verts d'avant la dernière sortie du brouillon ne comptent pas (P-79, `checks_commit` de github.sh).
+    depuis=$(sortie_du_brouillon "$n") || return 5
+    etats=$(checks_commit "$sommet" "$depuis") || return 5
     ci=$(printf '%s' "$etats" | jq -Rnr --argjson requis "$requis" "$ci_jq")
     case "$ci" in
       vert) echo 'prête' ;;
@@ -153,14 +161,21 @@ while IFS="$(printf '\t')" read -r prio n sommet base brouillon bloquee hors_suj
   elif [[ "$tete" =~ ^livraison/(.+)-[0-9]{8}-[0-9]{4}$ ]]; then cible=${BASH_REMATCH[1]}
   elif [ -n "$sujet_ticket" ] && [ "$hors_sujet" = false ]; then cible=$sujet_ticket
   fi
-  if [ "$brouillon" = true ]; then
-    etat='brouillon'
-  elif [ "$bloquee" = true ]; then
+  if [ "$bloquee" = true ]; then
     etat='bloquée'
   elif [ -n "$cible" ] && bash "$SUJET" gel "$cible" >/dev/null 2>&1; then
     etat='gelée'
   elif [ "$(renvois_de "$n")" -ge "$plafond" ]; then
     etat='humain'
+  elif [ "$brouillon" = true ] && { [ "$fourche" = true ] || { [[ "$base" != sujet/* ]] && [ "$base" != develop ]; }; }; then
+    # Un brouillon de fourche, ou empilé sur une autre PR : jamais sorti du brouillon par le capitaine.
+    etat='brouillon'
+  elif [ "$brouillon" = true ] && [[ "$base" == sujet/* ]]; then
+    # Un brouillon validé (`à-fusionner` posé par le Relecteur) : le capitaine le sort du brouillon, une sous-PR par
+    # sujet à la fois, dans l'ordre des validations (boucle.sh, P-79).
+    etat="$base : brouillon validé"
+  elif [ "$brouillon" = true ] && [ -z "$sujet_ticket" -o "$hors_sujet" = true ]; then
+    etat='brouillon validé'
   elif [[ "$base" == sujet/* ]] && [ "$fourche" = true ]; then
     # Une sous-PR de fourche, avant sa CI : la boucle ne la prend jamais, elle ne tient pas son sujet (A-201).
     etat="$base : fourche"

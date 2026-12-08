@@ -159,7 +159,9 @@ fi
 # Le pré-contrôle n'écrit rien dans l'arbre de la session : il ne l'exige pas propre, et les labels sont les siens à poser.
 [ "$PRE_CONTROLE" = 1 ] || [ -z "$(git status --porcelain)" ] || sortir 6 "worktree du capitaine pas propre : committer ou nettoyer d'abord"
 [ "$(champ .state)" = open ] || sortir 7 "PR non ouverte"
-[ "$(champ .draft)" = false ] || sortir 7 "PR en brouillon"
+# Le pré-contrôle se joue sur le brouillon : la session ne sort jamais sa PR du brouillon, le capitaine la sort à sa
+# validation (P-79).
+[ "$PRE_CONTROLE" = 1 ] || [ "$(champ .draft)" = false ] || sortir 7 "PR en brouillon"
 labels=",$(champ '[.labels[].name] | join(",")'),"
 if [ "$PRE_CONTROLE" = 0 ]; then
   case "$labels" in *,à-fusionner,*) ;; *) sortir 7 "sans le label à-fusionner" ;; esac

@@ -14,7 +14,9 @@
 // (GITHUB_TOKEN_LECTURE, contexte CircleCI `<dépôt>-github-lecture`). Décision (`verdict`) :
 //   - push sur develop ou main : tout est vérifié ;
 //   - PR prête vers develop, main ou `sujet/…` : vérifiée contre sa base ;
-//   - PR en brouillon : ROUGE (seul un pipeline déclenché par l'API, `api`, à la main, la vérifie) ;
+//   - PR en brouillon : arrêt vert immédiat, rien n'est vérifié (décision du produit du 2026-12-08, P-79 : ce vert ne
+//     prouve rien et n'est jamais lu comme une preuve, le capitaine refuse un brouillon et GitHub n'en fusionne aucun ;
+//     seul un pipeline déclenché par l'API, `api`, la vérifie : le capitaine le relance à la sortie du brouillon) ;
 //   - branche sans PR : la PR est relue pendant au plus 3 minutes (`lirePr`) ; toujours aucune : ROUGE ;
 //   - branche `sujet/…` ou `livraison/…` sans PR : vérifiée contre develop, sans attendre ;
 //   - PR vers une autre base : arrêt vert (`pret` faux), seul vert sans vérification.
@@ -54,6 +56,9 @@ export const SORTIE_ACTIONS = '/tmp/espace/ci/perimetre.json';
 export const ATTENTE_MS = 180_000;
 export const PAS_MS = 15_000;
 export const NOTE_SANS_PR = 'aucune PR : pousser après l’ouverture de la PR';
+/** Un brouillon : arrêt vert, rien n'est vérifié ; ce vert ne prouve rien (P-79). */
+export const NOTE_BROUILLON = (n) =>
+  `PR #${n} en brouillon : arrêt immédiat, rien n'est vérifié. Ce vert ne prouve rien : le capitaine refuse un brouillon et GitHub n'en fusionne aucun. Le capitaine la sort du brouillon à sa validation, puis la CI la vérifie.`;
 
 /**
  * Diff de documentation seule, d'après la liste blanche : chaque fichier sous un préfixe (ou d'une
@@ -145,7 +150,8 @@ export function brancheDuCapitaine(branche) {
 
 /**
  * La décision sur la PR lue. `{ etat: 'verifier', base, pr }`, `{ etat: 'rouge', note }` ou
- * `{ etat: 'arret', note }`. Un pipeline déclenché à la main (`manuel`) vérifie un brouillon.
+ * `{ etat: 'arret', note }`. Un brouillon s'arrête vert, sans vérification ; un pipeline déclenché par l'API (`manuel`, la
+ * relance du capitaine à la sortie du brouillon, ou à la main) le vérifie.
  */
 export function verdict(pr, branche, manuel) {
   if (!pr) {
@@ -154,10 +160,7 @@ export function verdict(pr, branche, manuel) {
     return { etat: 'rouge', note: `Branche ${branche} : ${NOTE_SANS_PR} (aucun pipeline ne part à son ouverture).` };
   }
   if (pr.draft && !manuel)
-    return {
-      etat: 'rouge',
-      note: `PR #${pr.number} en brouillon : rien n'est vérifié. La sortir du brouillon, puis pousser (aucun pipeline ne part à la sortie du brouillon) ; si GitHub refuse la sortie du brouillon : fermer la PR et la rouvrir hors brouillon (chaine-de-production.md § 5, étape 5).`,
-    };
+    return { etat: 'arret', note: NOTE_BROUILLON(pr.number) };
   if (!baseVerifiee(pr.base.ref))
     return { etat: 'arret', note: `PR #${pr.number} vers ${pr.base.ref} : base hors develop, main et sujet/, rien à vérifier.` };
   return { etat: 'verifier', base: pr.base.ref, pr, note: `PR #${pr.number} vers ${pr.base.ref}.` };
@@ -343,8 +346,9 @@ const nonVerifie = (code, evenement, tete, note, pr = null, jobs = undefined) =>
  * `{ code, resultat }` comme `executer`. Aucun appel à l'API, aucun jeton, aucun `git fetch` (A-48, A-49) : la PR
  * vient de l'événement (`evenement()`, le JSON de GITHUB_EVENT_PATH), le clone est celui de `actions/checkout`
  * (tête de la PR, `fetch-depth: 0`, branches de base sous `refs/remotes/origin/`).
- *   - `pull_request` vers develop, main ou `sujet/…` : vérifiée contre sa base, brouillon compris (A-41 : sous
- *     Actions, la sortie du brouillon relance un run sur le même sommet) ;
+ *   - `pull_request` en brouillon : arrêt vert immédiat, rien n'est vérifié (P-79) ; la sortie du brouillon
+ *     (`ready_for_review`) relance un run sur le même sommet, qui la vérifie ;
+ *   - `pull_request` vers develop, main ou `sujet/…` : vérifiée contre sa base ;
  *   - `pull_request` vers une autre base : arrêt vert (`pret` faux), comme sous CircleCI ;
  *   - `push` sur develop ou main : tout ;
  *   - tout autre événement ou branche (aucun déclencheur de ci.yml ne les produit) : rouge, rien n'est vérifié.
@@ -385,6 +389,7 @@ export function executerActions({ env, git, evenement, chemins, jobs }) {
     return nonVerifie(1, 'pr', tete, "Événement pull_request illisible (numéro, base ou sommet) : rien n'est vérifié.");
   if (pr.head.sha !== tete)
     return nonVerifie(1, 'pr', tete, `Le clone n'est pas à la tête de la PR #${numero} (${pr.head.sha}) : rien n'est vérifié (actions/checkout, ref: head.sha).`, numero);
+  if (pr.draft === true) return nonVerifie(0, 'pr', tete, NOTE_BROUILLON(numero), numero);
   if (!baseVerifiee(pr.base.ref))
     return nonVerifie(0, 'pr', tete, `PR #${numero} vers ${pr.base.ref} : base hors develop, main et sujet/, rien à vérifier.`, numero);
 
@@ -396,13 +401,12 @@ export function executerActions({ env, git, evenement, chemins, jobs }) {
   const fichiers = git('diff', '--name-only', '--no-renames', fusion, tete).split('\n').filter(Boolean);
   const d = decider(fichiers, chemins);
   const lourds = jobsLourds(fichiers, d, { jobs, chemins, tout: base === 'develop' || base === 'main' });
-  const brouillon = pr.draft === true ? ' (brouillon : vérifié aussi, A-41)' : '';
   return {
     code: 0,
     resultat: {
       evenement: 'pr', pr: numero, base, base_sha: fusion, tete_sha: tete, de: fusion, a: tete, hors: 'origin/develop',
       pret: true, code: d.code, doc: d.doc, titre: base === 'develop' || base.startsWith('sujet/'), ...lourds.drapeaux,
-      notes: [`PR #${numero} vers ${base}${brouillon}.`, d.note, lourds.note],
+      notes: [`PR #${numero} vers ${base}.`, d.note, lourds.note],
     },
   };
 }
