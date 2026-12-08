@@ -1678,6 +1678,53 @@ test("un diff de plus de 2 000 lignes : la machine écrit les lots par zone, vé
   assert.ok(!existsSync(join(p.brouillonsDe(m2), "lots")) && /un seul lot, le diff relu entier/.test(un.stdout));
 });
 
+test("lots-fichiers-entiers 1 : un diff de moins de 2 000 lignes dont les fichiers entiers passent 200 000 octets se découpe aussi en lots ; chaque lot reste sous le plafond, sauf un fichier seul trop gros ; union vérifiée, lus par lot ; un seul gros fichier : un seul lot", { timeout: 180_000 }, () => {
+  const p = projetJouet();
+  // Des fichiers de prose longs, qui existent déjà sur le sujet : la PR n'en change qu'une ligne chacun.
+  const prose = (n, mot) => Array.from({ length: n }, (_, i) => `${mot} ${i} ${"x".repeat(90)}`).join("\n") + "\n";
+  const LONGS = { "docs/a.md": 900, "docs/b.md": 900, "docs/c.md": 900, "docs/geant.md": 2500 };
+  for (const [f, n] of Object.entries(LONGS)) p.ecrire(f, prose(n, f));
+  p.commit("docs: de longs fichiers");
+  p.git(p.auteur, "push", "-q", "origin", "sujet/facture");
+  p.git(p.auteur, "switch", "-q", "-c", "feat/spec-all-fac-1-03-longs");
+  for (const f of Object.keys(LONGS)) p.ecrire(f, readFileSync(join(p.auteur, f), "utf8").replace(`${f} 7 `, `${f} sept `));
+  p.ecrire(TOTAL, "export const total = () => 1;\n");
+  const sommet = p.commit("feat(facture): SPEC_ALL_FAC-1.03 une ligne dans chaque long fichier");
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  p.cloner();
+  const m = PR("62", "sujet/facture", "feat/spec-all-fac-1-03-longs", sommet);
+  const B = p.brouillonsDe(m);
+  assert.equal(p.joue("etape2", m).status, 0);
+  assert.equal(p.joue("liste", m).status, 0);
+  const r = p.joue("diff", m);
+  assert.equal(r.status, 0, r.sortie);
+  assert.ok(readFileSync(join(B, "diff.patch"), "utf8").split("\n").length < 2000, "le diff relu fait moins de 2 000 lignes");
+  assert.match(r.stdout, /^lots : 3$/m, r.stdout);
+  const lot = (i) => listeDe(join(B, `lots/lot-${i}/relus.txt`));
+  assert.deepEqual([lot(1), lot(2), lot(3)], [[TOTAL, "docs/a.md", "docs/b.md"], ["docs/c.md"], ["docs/geant.md"]], "la zone docs, trop grosse entière, se découpe fichier par fichier");
+  const octets = (fichiers) => fichiers.reduce((s, f) => s + readFileSync(join(p.auteur, f)).length, 0);
+  assert.ok(octets(lot(1)) <= 200_000 && octets(lot(2)) <= 200_000, "chaque lot sous le plafond des fichiers entiers");
+  assert.ok(octets(lot(3)) > 200_000, "un fichier qui passe seul le plafond est seul dans son lot");
+  assert.deepEqual([...lot(1), ...lot(2), ...lot(3)].sort(), listeDe(join(B, "relus.txt")), "l'union des lots est le diff relu");
+  assert.equal([1, 2, 3].map((i) => readFileSync(join(B, `lots/lot-${i}/diff.patch`), "utf8")).join(""), readFileSync(join(B, "diff.patch"), "utf8"), "leurs diffs, bout à bout, sont le diff relu");
+  writeFileSync(join(B, "axe-4-lot-2.txt"), "aucun écart\nFichiers du diff lus :\ndocs/c.md\n");
+  assert.equal(p.joue("lus", m, {}, { "<i>": "4 2" }).status, 0);
+  writeFileSync(join(B, "axe-4-lot-1.txt"), "aucun écart\nFichiers du diff lus :\napps/api/src/facture/total.ts\ndocs/a.md\n");
+  const oubli = p.joue("lus", m, {}, { "<i>": "4 1" });
+  assert.deepEqual([oubli.status, oubli.stdout.trim().split("\n").at(-2)], [1, "docs/b.md"], "le dernier fichier du lot, non lu, se voit");
+  // Un seul long fichier touché : un seul lot, le diff relu entier.
+  p.git(p.auteur, "switch", "-q", "-C", "feat/spec-all-fac-1-03-un-long", "origin/sujet/facture");
+  p.ecrire("docs/geant.md", readFileSync(join(p.auteur, "docs/geant.md"), "utf8").replace("docs/geant.md 9 ", "docs/geant.md neuf "));
+  const sommet2 = p.commit("docs: une ligne du géant");
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  const m2 = PR("63", "sujet/facture", "feat/spec-all-fac-1-03-un-long", sommet2);
+  assert.equal(p.joue("etape2", m2).status, 0);
+  assert.equal(p.joue("liste", m2).status, 0);
+  const un = p.joue("diff", m2);
+  assert.equal(un.status, 0, un.sortie);
+  assert.ok(!existsSync(join(p.brouillonsDe(m2), "lots")) && /un seul lot, le diff relu entier/.test(un.stdout), un.stdout);
+});
+
 test("une PR de mise à jour d'un sujet : a-juger rend deux listes, la seconde fait le diff relu ; une ligne ajoutée venue de develop se reconnaît par blame, une ligne que la résolution retire se garde (B3) ; tout index dispensé est laissé au capitaine, que la fusion l'ait touché ou non (B2) ; une forme refusée sort en 4, un commitlint qui ne tourne pas n'est pas un refus, un commitlint qui refuse l'est", { timeout: 180_000 }, () => {
   const SOMMAIRE = "docs/sommaire.md";
   const p = projetJouet([INDEX_ADR, { chemin: SOMMAIRE, commande: "sh -c 'echo sommaire > docs/sommaire.md'" }]);
@@ -2632,7 +2679,7 @@ test("A-164, un diff relu en lots et une résolution d'un seul fichier de plus d
   assert.ok(d.stdout.split("\n").includes("lots : 2"), d.sortie);
   assert.deepEqual([existsSync(join(B, "lots/lot-1")), existsSync(join(B, "lots/lot-2")), existsSync(join(B, "lots/resolution-1"))], [true, true, false], "les lots du diff relu restent, la résolution n'a pas de lots");
   assert.deepEqual(readdirSync(join(B, "lots")).sort(), ["lot-1", "lot-2"], "aucun dossier de travail ne reste sous lots/");
-  assert.ok(!d.stdout.includes("un seul fichier, de plus de 2 000 lignes"), "ce message est celui du diff relu, jamais de la résolution");
+  assert.ok(!d.stdout.includes("un seul lot, le diff relu entier"), "ce message est celui du diff relu, jamais de la résolution");
   assert.ok(d.stdout.includes(`{{DIFF}} de la résolution, pour l'axe Règles : ${join(B, "resolution.patch")}`), d.sortie);
   writeFileSync(join(B, "axe-1-lot-resolution.txt"), `aucun écart\nFichiers du diff lus :\n${GROS}\n`);
   assert.equal(p.joue("lus", m, {}, { "<i>": "1 resolution" }).status, 0);
