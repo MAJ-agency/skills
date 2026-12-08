@@ -11,7 +11,7 @@
 #
 #   etape2 '<brouillons>' '<base>' '<tête>' '<sommet>'  la base dans le dossier de la session, le sommet dans l'arbre à part
 #   liste '<brouillons>'          la liste des fichiers (diff à trois points, ou `sujet.sh a-juger` vers un sujet)
-#   diff '<brouillons>'           le diff relu, vérifié contre la liste ; ses lots, et ceux de la résolution, au-delà de 2 000 lignes
+#   diff '<brouillons>'           le diff relu, vérifié contre la liste ; ses lots, et ceux de la résolution, au-delà de 2 000 lignes de diff ou de 200 000 octets de fichiers entiers
 #   axes '<brouillons>'           ce qui choisit les axes : revue exigée, chemins sensibles, ticket, binaires, relecture simple
 #   delta '<brouillons>' '<sommet précédent>'  à partir du deuxième tour : le diff relu depuis le sommet du tour précédent, ou la cause d'un repli
 #   c1 '<brouillons>'             l'empreinte, les index générés (C1), l'arbre remis, l'empreinte reprise
@@ -380,16 +380,28 @@ binaires_resolution() {
   cat "$B"/numstat-resolution-[12].txt | awk -F'\t' '$1 == "-" && $2 == "-" { print $3 }' | sort -u | comm -12 - "$B/resolution.txt" | comm -23 - "$B/attendus.txt" | sort -u - "$B/binaires.txt" -o "$B/binaires.txt"
 }
 
-# Au-delà de 2 000 lignes, des lots : par zone (`apps/<x>`, `packages/<x>`, sinon le premier dossier, la racine à
-# part), une zone entière dans un lot quand elle tient, un fichier de plus de 2 000 lignes seul dans le sien. La machine
-# découpe le diff lui-même, en-tête par en-tête : l'union des lots est vérifiée, fichier pour fichier et ligne
-# pour ligne. Deux appels : le diff relu (`lots diff.patch relus.txt lot`, lots `lots/lot-<i>/`) et, sur une PR de mise
-# à jour, la résolution (`lots resolution.patch resolution.txt resolution`, lots `lots/resolution-<j>/`), chacun dans
-# son dossier de travail : le cas « un seul lot » ne retire que le sien.
+# Les deux plafonds d'un lot. Un axe lit le diff de son lot et les fichiers entiers que ce diff touche (ses prompts le
+# demandent) : 2 000 lignes de diff, et 200 000 octets de fichiers entiers au sommet (la somme des tailles des fichiers
+# du lot). Défaut relevé en exploitation : un lot de moins de 2 000 lignes de diff portait de longs fichiers ; le
+# sous-agent n'a jamais lu le dernier, et la relecture, incomplète, a été rejouée. Des octets, pas des lignes : une ligne
+# de prose fait plusieurs centaines d'octets. 200 000 octets font de l'ordre de 60 000 jetons : il reste au sous-agent
+# la place du diff du lot, de son prompt, des critères et des documents voisins qu'il lit.
+PLAFOND_LIGNES=2000
+PLAFOND_OCTETS=200000
+
+# Au-delà de 2 000 lignes de diff ou de 200 000 octets de fichiers entiers, des lots : par zone (`apps/<x>`,
+# `packages/<x>`, sinon le premier dossier, la racine à part), une zone entière dans un lot quand elle tient sous les deux
+# plafonds, un fichier qui dépasse seul l'un des deux seul dans le sien. La taille d'un fichier entier est celle de son
+# objet au sommet (`git ls-tree -l` de l'arbre à part, le chemin cité comme l'en-tête du diff le cite) ; un fichier
+# supprimé, un binaire du tour (qu'aucun axe ne lit) ou un sous-module compte 0. La machine découpe le diff lui-même,
+# en-tête par en-tête : l'union des lots est vérifiée, fichier pour fichier et ligne pour ligne. Trois appels : le diff
+# relu (`lots diff.patch relus.txt lot`, lots `lots/lot-<i>/`), le delta d'un tour suivant (`lots delta/diff.patch
+# delta/relus.txt delta`, lots `lots/delta-<j>/`) et, sur une PR de mise à jour, la résolution (`lots resolution.patch
+# resolution.txt resolution`, lots `lots/resolution-<j>/`), chacun dans son dossier de travail : le cas « un seul lot »
+# ne retire que le sien.
 lots() {
-  local patch=$1 liste=$2 nom=$3 total qui pre n i d W
+  local patch=$1 liste=$2 nom=$3 total octets qui pre n i d W
   total=$(lignes "$patch")
-  [ "$total" -gt 2000 ] || return 0
   case $nom in
     lot) qui="le diff relu" pre=lots ;;
     delta) qui="le delta" pre="lots du delta" ;;
@@ -397,7 +409,18 @@ lots() {
   esac
   mkdir -p "$B/lots"
   W=$(mktemp -d "$B/lots/travail-XXXXXX")
-  awk -v sortie="$W" -v plafond=2000 '
+  # La taille de chaque fichier du sommet, sous son chemin cité ; les binaires du tour n'y sont pas (0).
+  git -C "$A" -c core.quotePath=false ls-tree -r -l HEAD > "$W/arbre.txt" || quitter 12 "$pre : tailles des fichiers illisibles"
+  awk -F'\t' 'FILENAME == ARGV[1] { b[$0] = 1; next } { split($1, m, " "); if (m[2] == "blob" && !($2 in b)) print m[4] "\t" $2 }' \
+    "$B/binaires.txt" "$W/arbre.txt" > "$W/tailles.txt" || quitter 12 "$pre : tailles des fichiers illisibles"
+  octets=$(awk -F'\t' 'FILENAME == ARGV[1] { l[$0] = 1; next } ($2 in l) { s += $1 } END { print s + 0 }' "$liste" "$W/tailles.txt") ||
+    quitter 12 "$pre : tailles des fichiers illisibles"
+  if [ "$total" -le "$PLAFOND_LIGNES" ] && [ "$octets" -le "$PLAFOND_OCTETS" ]; then
+    rm -rf -- "$W"
+    rmdir -- "$B/lots" 2> /dev/null || true
+    return 0
+  fi
+  awk -v sortie="$W" -v plafond="$PLAFOND_LIGNES" -v plafond_o="$PLAFOND_OCTETS" -v tailles="$W/tailles.txt" '
     function cle(h,   r, n) {
       if (h ~ /^diff --git "a\//) { r = substr(h, 15); n = (length(r) - 5) / 2; return "\"" substr(r, 1, n) "\"" }
       r = substr(h, 14); n = (length(r) - 3) / 2; return substr(r, 1, n)
@@ -408,24 +431,27 @@ lots() {
       if ((morceaux[1] == "apps" || morceaux[1] == "packages") && n > 2) return morceaux[1] "/" morceaux[2]
       return morceaux[1]
     }
-    FNR == NR { if (/^diff --git /) { k = cle($0); ordre[++nf] = k } taille[k]++; texte[k] = texte[k] $0 "\n"; next }
+    FILENAME == tailles { t = index($0, "\t"); octet[substr($0, t + 1)] = substr($0, 1, t - 1) + 0; next }
+    { if (/^diff --git /) { k = cle($0); ordre[++nf] = k } taille[k]++; texte[k] = texte[k] $0 "\n" }
     END {
-      for (i = 1; i <= nf; i++) { z = zone(ordre[i]); if (!(z in tz)) zs[++nz] = z; tz[z] += taille[ordre[i]]; fz[z] = fz[z] SUBSEP ordre[i] }
-      lot = 0; plein = plafond + 1
+      for (i = 1; i <= nf; i++) { z = zone(ordre[i]); if (!(z in tz)) zs[++nz] = z; tz[z] += taille[ordre[i]]; oz[z] += octet[ordre[i]]; fz[z] = fz[z] SUBSEP ordre[i] }
+      lot = 0; plein = 0; plein_o = 0; dans = 0
       for (j = 1; j <= nz; j++) {
         z = zs[j]; m = split(substr(fz[z], 2), fichiers, SUBSEP)
-        if (tz[z] <= plafond) { if (plein + tz[z] > plafond) { lot++; plein = 0 } for (x = 1; x <= m; x++) place(fichiers[x]); plein += tz[z]; continue }
-        for (x = 1; x <= m; x++) { t = taille[fichiers[x]]; if (plein + t > plafond) { lot++; plein = 0 } place(fichiers[x]); plein += t }
+        if (tz[z] <= plafond && oz[z] <= plafond_o) { ouvrir(tz[z], oz[z]); for (x = 1; x <= m; x++) place(fichiers[x]); plein += tz[z]; plein_o += oz[z]; dans++; continue }
+        for (x = 1; x <= m; x++) { k = fichiers[x]; ouvrir(taille[k], octet[k]); place(k); plein += taille[k]; plein_o += octet[k]; dans++ }
       }
       print lot > (sortie "/nombre")
     }
+    # Un lot neuf quand le lot courant ne reçoit pas t lignes et o octets de plus sans passer un plafond ; jamais un lot vide.
+    function ouvrir(t, o) { if (lot == 0 || (dans > 0 && (plein + t > plafond || plein_o + o > plafond_o))) { lot++; plein = 0; plein_o = 0; dans = 0 } }
     function place(k,   d) { d = sortie "/" lot; printf "%s", texte[k] >> (d ".patch"); close(d ".patch"); print k >> (d ".attendus"); close(d ".attendus") }
-  ' "$patch"
+  ' "$W/tailles.txt" "$patch"
   n=$(cat "$W/nombre")
   if [ "$n" = 1 ]; then
     rm -rf -- "$W"
     rmdir -- "$B/lots" 2> /dev/null || true
-    [ "$nom" != lot ] || dire "un seul fichier, de plus de 2 000 lignes : un seul lot, le diff relu entier"
+    [ "$nom" != lot ] || dire "un seul fichier, au-delà d'un plafond (2 000 lignes de diff, ou 200 000 octets de fichier entier) : un seul lot, le diff relu entier"
     return 0
   fi
   : > "$W/union.txt"
