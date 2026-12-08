@@ -1,6 +1,6 @@
 # Seule la dernière déclaration de périmètre compte
 
-Status: Fait (plugin 9.35.0)
+Status: Fait (plugin 9.36.0)
 Type: task
 Modèle: sonnet — une lecture à changer dans la décision du Relecteur, ses bancs, et quatre phrases à reprendre.
 Blocked by: —
