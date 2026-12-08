@@ -540,8 +540,11 @@ async function distribuer(argv) {
     remplacer: () => ({ sessions: g.sessions.map((s) => (s === g.session ? ids[0] : s)), mention: 'remplace', cible: g.session }),
     reecrire: () => ({ sessions: g.sessions, mention: 'relance', cible: g.session }),
   }[g.geste]();
-  // La mention ` (double)` : à la demande du geste d'une PR qui exige deux relectures (spec second-avis, A-14).
-  const texte = d.ecrireDistribution({ tour: g.tour, sommet: g.sommet, ...forme, double: g.double === true });
+  // La mention ` (double)` : à la demande du geste d'une PR qui exige deux relectures (spec second-avis, A-14). Puis
+  // ` — exigés <n>`, le nombre de verdicts validés que ce calcul exige pour ce sommet : le capitaine le lit au lieu de le
+  // recalculer (une seule source, 9.36.0). Un `exigesEcrits` absent (scripts posés d'avant) : la distribution d'avant.
+  const exiges = typeof d.exigesEcrits === 'function' && Number.isSafeInteger(g.faits.exiges) ? { exiges: g.faits.exiges } : {};
+  const texte = d.ecrireDistribution({ tour: g.tour, sommet: g.sommet, ...forme, double: g.double === true, ...exiges });
   ecrire('commenter', String(n), texte);
   process.stdout.write(`${JSON.stringify({ pr: n, geste: g.geste, tour: g.tour, sommet: g.sommet, sessions: forme.sessions, distribution: texte, faits: g.faits })}\n`);
 }

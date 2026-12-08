@@ -3,7 +3,7 @@
 // jouet, aucun processus, aucune horloge : l'instant est une entrée.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PLAFOND, PLAFOND_DOCUMENTATION, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireMarqueEcartee, ecrireNote, ecrireRestreint, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
+import { CAUSE_FINALE_SANS_PLAFOND, ILLISIBLE, PLAFOND, PLAFOND_DOCUMENTATION, PREFIXE_RESTREINT, MENTION_ARBITRAGE, MENTION_FINALE, TEXTE_ILLISIBLE, TEXTE_PANNE, TEXTE_PLAFOND, VERDICT_ILLISIBLE, decider, ecrireDistribution, ecrireMarqueEcartee, ecrireNote, ecrireRestreint, exigesEcrits, lireDistribution, lireMarques, sommetsDesTours, tourValide, tours } from './decision-relecteur.mjs';
 import { LectureIllisible, PIED, ecrireVerdict } from './verdict.mjs';
 
 const [V1, V2, V3, V4, T, V5, T2] = ['a', 'b', 'c', 'd', 'e', 'f', '9'].map((c) => c.repeat(40));
@@ -871,7 +871,7 @@ test('distribution : ce que `ecrireDistribution` écrit, `lireDistribution` le r
     { tour: 2, sommet: V1, sessions: ['r1'], mention: 'relance', cible: 'r1' },
     { tour: 3, sommet: V1, sessions: ['r1'], mention: MENTION_ARBITRAGE, cible: null },
   ]) {
-    assert.deepEqual(lireDistribution(ecrireDistribution(d)), { ...d, double: false });
+    assert.deepEqual(lireDistribution(ecrireDistribution(d)), { ...d, double: false, exiges: null });
     assert.equal(lireMarques(fil(`${ecrireDistribution(d)}\n\n---\n${PIED}`)).distributions.length, 1);
   }
   assert.equal(D(2, V1, ['r1'], MENTION_ARBITRAGE), `Relecture — tour 2 — sommet ${V1} — sessions r1 (après arbitrage, non compté)`);
@@ -1622,9 +1622,9 @@ test('second avis — une session par distribution, la seconde par `completer` q
   ]) {
     const texte = ecrireDistribution({ ...d, double: true });
     assert.ok(texte.endsWith(' (double)') && !texte.endsWith(' (double) (double)'), texte);
-    assert.deepEqual(lireDistribution(texte), { ...d, double: true });
-    assert.deepEqual(lireDistribution(ecrireDistribution(d)), { ...d, double: false });
-    assert.deepEqual(lireDistribution(ecrireDistribution({ ...d, double: false })), { ...d, double: false });
+    assert.deepEqual(lireDistribution(texte), { ...d, double: true, exiges: null });
+    assert.deepEqual(lireDistribution(ecrireDistribution(d)), { ...d, double: false, exiges: null });
+    assert.deepEqual(lireDistribution(ecrireDistribution({ ...d, double: false })), { ...d, double: false, exiges: null });
   }
   assert.equal(DD(1, V1, ['r1']), `Relecture — tour 1 — sommet ${V1} — sessions r1 (double)`);
   assert.equal(DD(1, V1, ['r3'], 'remplace', 'r1'), `Relecture — tour 1 — sommet ${V1} — sessions r3 (remplace r1) (double)`);
@@ -1667,4 +1667,32 @@ test("un arbitrage abîmé se répare : la cause dit le remède ; écarté par u
   assert.equal(joue({ commentaires: fil(...base, ecrireMarqueEcartee(104), abime) }).geste, 'illisible');
   assert.equal(joue({ commentaires: fil(...base, abime, ecrireMarqueEcartee(999)) }).geste, 'illisible');
   assert.throws(() => lireMarques(fil(...base, `${TEXTE_PANNE}.`, ecrireMarqueEcartee(103))), LectureIllisible);
+});
+
+test('relectures-exigees-une-source : la distribution porte ` — exigés <n>`, le nombre de verdicts que le Relecteur exige pour ce sommet ; `exigesEcrits` le rend pour le tour qui juge la tête, la dernière valeur du tour, et `null` pour un tour distribué avant elle', () => {
+  // L'écriture et la relecture.
+  const un = ecrireDistribution({ tour: 1, sommet: V1, sessions: ['r1'], exiges: 1 });
+  assert.equal(un, `Relecture — tour 1 — sommet ${V1} — sessions r1 — exigés 1`);
+  assert.equal(lireDistribution(un).exiges, 1);
+  const deux = ecrireDistribution({ tour: 1, sommet: V1, sessions: ['r1', 'r2'], mention: 'complète', double: true, exiges: 2 });
+  assert.equal(deux, `Relecture — tour 1 — sommet ${V1} — sessions r1, r2 (complète) (double) — exigés 2`);
+  assert.deepEqual(lireDistribution(deux), { tour: 1, sommet: V1, sessions: ['r1', 'r2'], mention: 'complète', cible: null, double: true, exiges: 2 });
+  for (const faux of [0, 10, 1.5, '2', -1]) assert.throws(() => ecrireDistribution({ tour: 1, sommet: V1, sessions: ['r1'], exiges: faux }), TypeError, String(faux));
+  // Une forme voisine n'est pas une distribution : la PR se lit illisible, jamais « un verdict suffit ».
+  for (const voisin of [`Relecture — tour 1 — sommet ${V1} — sessions r1 — exigés 0`, `Relecture — tour 1 — sommet ${V1} — sessions r1 — exigés 2 (double)`, `Relecture — tour 1 — sommet ${V1} — sessions r1 — exigés deux`, `Relecture — tour 1 — sommet ${V1} — sessions r1 —exigés 2`]) {
+    assert.equal(lireDistribution(voisin), null, voisin);
+    assert.throws(() => exigesEcrits({ commentaires: fil(voisin), tete: V1 }), (e) => e.name === 'LectureIllisible', voisin);
+  }
+  // Le tour qui juge : sa dernière valeur. Un tour plus ancien ne compte pas ; une `(complète)` relève la valeur.
+  const DE = (tour, sommet, sessions, exiges, mention = null) => ecrireDistribution({ tour, sommet, sessions, mention, exiges, double: exiges >= 2 });
+  const fil2 = fil(DE(1, V1, ['r1'], 2), verdict(1, 'r1', 'refusé'), DE(2, V2, ['r2'], 1), verdict(2, 'r2', 'validé', { sommet: V2 }));
+  assert.deepEqual(exigesEcrits({ commentaires: fil2, tete: V2 }), { tour: 2, exiges: 1 });
+  assert.deepEqual(exigesEcrits({ commentaires: fil(DE(1, V1, ['r1'], 1), DE(1, V1, ['r1', 'r2'], 2, 'complète')), tete: V1 }), { tour: 1, exiges: 2 });
+  // Même contenu propre : la tête T est jugée par le tour du sommet V2, et c'est sa valeur qui vaut.
+  assert.deepEqual(exigesEcrits({ commentaires: fil2, tete: T, memeContenu: { [V1]: false, [V2]: true } }), { tour: 2, exiges: 1 });
+  // Aucun tour ne juge la tête ; un tour distribué avant la valeur.
+  assert.equal(exigesEcrits({ commentaires: fil2, tete: T, memeContenu: { [V1]: false, [V2]: false } }), null);
+  assert.deepEqual(exigesEcrits({ commentaires: fil(D(1, V1, ['r1']), verdict(1, 'r1', 'validé')), tete: V1 }), { tour: 1, exiges: null });
+  // La valeur écrite ne change pas la décision du Relecteur, qui calcule lui-même (`exiges` reçu).
+  assert.equal(tourValide({ commentaires: fil(DE(1, V1, ['r1'], 1), verdict(1, 'r1', 'validé')), tete: V1, exiges: 1, sensible: false })?.numero, 1);
 });

@@ -85,6 +85,9 @@ const PLAFONDS = [
   { nom: 'second plafond', avant: AVANT_SECOND, commentaire: () => 'Plafond — décision attendue', lignes: LIGNES_SECOND, rejeu: 'PR 12 : décision de plafond attendue' },
 ];
 const distribution = (tour, sha, sessions, suite = '') => `Relecture — tour ${tour} — sommet ${sha} — sessions ${sessions.join(', ')}${suite}`;
+// Ce que `distribuer` écrit depuis 9.36.0 : la distribution, puis ` — exigés <n>`, le nombre de verdicts que le Relecteur
+// exige pour ce sommet (deux avec ` (double)`), que le capitaine lit sans le recalculer.
+const ecrite = (tour, sha, sessions, suite = '') => `${distribution(tour, sha, sessions, suite)} — exigés ${suite.includes('(double)') ? 2 : 1}`;
 
 // Une PR 12 vers develop, ouverte à 10 h, qui porte `à-relire` et la demande de son auteur ; ses commentaires datés
 // à la minute (`[corps, minute]`). `maintenant` du faux : la minute 30, l'heure du Relecteur.
@@ -126,8 +129,8 @@ test('nominal : distribuer (r6), écrire la distribution après la session, atte
   assert.deepEqual(ecritures(d), []);
   const r = distribuer(d, sha, 'opus/medium', 'session_rel1');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel1']));
-  assert.equal(d.etat().pulls[0].commentaires.at(-1).body, distribution(1, sha, ['session_rel1']));
+  assert.equal(d.json(r)[0].distribution, ecrite(1, sha, ['session_rel1']));
+  assert.equal(d.etat().pulls[0].commentaires.at(-1).body, ecrite(1, sha, ['session_rel1']));
   assert.equal(distribuer(d, sha, 'opus/medium', 'session_rel2').status, 3, 'le tour est distribué : le geste a changé');
   assert.deepEqual(d.json(d.lancer('passe')).map((x) => [x.regle, x.geste, x.raison]), [[5, 'rien', 'attente']]);
   const p = d.etat().pulls[0];
@@ -184,7 +187,7 @@ test('ticket 66, décision du 2026-12-07 (un chemin sensible exige deux relectur
   assert.deepEqual(v.json(v.lancer('passe')).map((x) => [x.regle, x.geste, x.session]), [[5, 'reecrire', 'session_rel1']]);
   const r = distribuer(v, s2, 'opus/xhigh');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(v.json(r)[0].distribution, distribution(1, s2, ['session_rel1'], ' (relance session_rel1) (double)'));
+  assert.equal(v.json(r)[0].distribution, ecrite(1, s2, ['session_rel1'], ' (relance session_rel1) (double)'));
 });
 
 test('règle 5 : une session que le modèle lit morte est remplacée une fois, la distribution redite `(remplace …)` ; sans l’état, on attend', () => {
@@ -203,14 +206,14 @@ test('règle 5 : une session que le modèle lit morte est remplacée une fois, l
   assert.equal(distribuer(d, sha, 'opus/medium', 'session_rel1', '--sessions', etats).status, 2, 'la remplaçante n’est pas la session remplacée');
   const r = distribuer(d, sha, 'opus/medium', 'session_rel2', '--sessions', etats);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel2'], ' (remplace session_rel1)'));
+  assert.equal(d.json(r)[0].distribution, ecrite(1, sha, ['session_rel2'], ' (remplace session_rel1)'));
   // Sans fichier : `--remplace` nomme la session hors service (A-180).
   const e = monter();
   const s2 = pr(e);
   ajouter(e, [distribution(1, s2, ['session_rel1']), 2]);
   const q = distribuer(e, s2, 'opus/medium', '--remplace', 'session_rel1', 'session_rel2');
   assert.equal(q.status, 0, q.stderr);
-  assert.equal(e.json(q)[0].distribution, distribution(1, s2, ['session_rel2'], ' (remplace session_rel1)'));
+  assert.equal(e.json(q)[0].distribution, ecrite(1, s2, ['session_rel2'], ' (remplace session_rel1)'));
 });
 
 test('le plafond : au troisième tour refusé, `à-reprendre`, puis le commentaire du plafond (au premier, `Plafond — régime restreint — …` ; au second, `Plafond — décision attendue`) ; l’architecte prévenu', () => {
@@ -922,7 +925,7 @@ test('second avis — `distribuer` d\'une PR double écrit ` (double)`, en règl
   const sha = pr(x);
   const r = distribuer(x, sha, 'opus/xhigh', 'session_rel1');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(x.json(r)[0].distribution, distribution(1, sha, ['session_rel1'], ' (double)'));
+  assert.equal(x.json(r)[0].distribution, ecrite(1, sha, ['session_rel1'], ' (double)'));
   // La reprise après un refus arbitré (règle 4), à la façon de N10 : la session qui a refusé, la mention en dernier.
   const d = monter();
   d.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
@@ -932,7 +935,7 @@ test('second avis — `distribuer` d\'une PR double écrit ` (double)`, en règl
   assert.deepEqual([g.regle, g.geste, g.tour, g.nombre, g.preferees, g.archiver, g.double], [4, 'distribuer', 2, 1, ['session_rel1'], [], true]);
   const q = distribuer(d, s2, 'opus/xhigh', 'session_rel1');
   assert.equal(q.status, 0, q.stderr);
-  assert.equal(d.json(q)[0].distribution, distribution(2, s2, ['session_rel1'], ' (après arbitrage, non compté) (double)'));
+  assert.equal(d.json(q)[0].distribution, ecrite(2, s2, ['session_rel1'], ' (après arbitrage, non compté) (double)'));
 });
 
 test('second avis — `remplacer`, cause `double`, écrit `(remplace …) (double)` ; une décision d\'avant, sans le champ `double`, n\'écrit pas la mention', () => {
@@ -944,7 +947,7 @@ test('second avis — `remplacer`, cause `double`, écrit `(remplace …) (doubl
   assert.deepEqual([g.geste, g.session, g.cause, g.double], ['remplacer', 'session_rel1', 'double', true]);
   const r = distribuer(d, sha, 'opus/xhigh', 'session_rel2');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel2'], ' (remplace session_rel1) (double)'));
+  assert.equal(d.json(r)[0].distribution, ecrite(1, sha, ['session_rel2'], ' (remplace session_rel1) (double)'));
   // Une décision qui ne rend pas le champ `double` : la distribution s'écrit sans la mention.
   const a = monter();
   a.talon('double-relecture.mjs', 'console.log("exigée"); process.exit(20);\n');
@@ -958,7 +961,8 @@ test('second avis — `remplacer`, cause `double`, écrit `(remplace …) (doubl
   assert.deepEqual([h.geste, h.cause, 'double' in h], ['remplacer', 'morte', false]);
   const q = distribuer(a, s2, 'opus/xhigh', 'session_rel2', '--sessions', etats);
   assert.equal(q.status, 0, q.stderr);
-  assert.equal(a.json(q)[0].distribution, distribution(1, s2, ['session_rel2'], ' (remplace session_rel1)'));
+  // Le nombre exigé, lui, est celui que le Relecteur a calculé (deux) : la valeur ne dépend pas de la mention.
+  assert.equal(a.json(q)[0].distribution, `${distribution(1, s2, ['session_rel2'], ' (remplace session_rel1)')} — exigés 2`);
 });
 
 // Suite du lot 5 (A-192, point 1 ; ticket 75) : un calcul sorti en 69 dit qu'un outil manque au poste, pour toute PR.
@@ -1078,7 +1082,7 @@ test('N9 — `completer` : une seconde session ajoutée au tour quand la premiè
   assert.equal(distribuer(d, sha, 'opus/xhigh', 'b', 'b').status, 2, 'deux fois la même');
   const r = distribuer(d, sha, 'opus/xhigh', 'session_rel2');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel1', 'session_rel2'], ' (complète) (double)'));
+  assert.equal(d.json(r)[0].distribution, ecrite(1, sha, ['session_rel1', 'session_rel2'], ' (complète) (double)'));
 });
 
 test('N10 — la reprise après arbitrage (règle 4) : un tour neuf aux mêmes sessions, `(après arbitrage, non compté)`', () => {
@@ -1089,7 +1093,7 @@ test('N10 — la reprise après arbitrage (règle 4) : un tour neuf aux mêmes s
   assert.deepEqual([g.regle, g.geste, g.tour, g.preferees], [4, 'distribuer', 2, ['session_rel1']]);
   const r = distribuer(d, sha, 'opus/medium', 'session_rel1');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(2, sha, ['session_rel1'], ' (après arbitrage, non compté)'));
+  assert.equal(d.json(r)[0].distribution, ecrite(2, sha, ['session_rel1'], ' (après arbitrage, non compté)'));
 });
 
 // Deux pages de commentaires, comme GitHub : cent commentaires sans forme après la distribution, le verdict en 102e
@@ -1370,7 +1374,7 @@ test('suite 66 — A-182 (2), décision du 2026-12-07 (un chemin sensible exige 
   assert.deepEqual([g.geste, g.session, g.cause, g.faits.modele, g.faits.effort], ['remplacer', 'session_rel1', 'couple', 'opus', 'xhigh']);
   const r = distribuer(d, sha, 'opus/xhigh', 'session_rel2', '--sessions', etats);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(1, sha, ['session_rel2'], ' (remplace session_rel1) (double)'));
+  assert.equal(d.json(r)[0].distribution, ecrite(1, sha, ['session_rel2'], ' (remplace session_rel1) (double)'));
 });
 
 // --- Contre-relecture de la PR 147, premier tour : la marque, sans marque, les lectures neuves en panne ou paginées ---
@@ -1583,7 +1587,7 @@ test('une session neuve à chaque tour : le tour neuf (règle 6) nomme la sessio
   assert.equal(nombreDeDistributions(d), 1, 'rien n’est écrit');
   const r = distribuer(d, tete, 'opus/medium', 'session_rel2');
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(d.json(r)[0].distribution, distribution(2, tete, ['session_rel2']));
+  assert.equal(d.json(r)[0].distribution, ecrite(2, tete, ['session_rel2']));
 });
 
 test('périmètre — une correction dans un fichier que nomme un bloquant est admise ; une fusion de develop dans la branche n’est pas un dépassement', () => {

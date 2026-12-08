@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.36.0 — 2026-12-08
+
+### Ce qui change
+
+- **Le nombre de relectures exigé a une seule source, le Relecteur** (skills `relecteur` et `fusionner`). Cas vécu dans un projet en régime 8 : une PR de mise à niveau de la chaîne exigeait une relecture chez le Relecteur et deux chez le capitaine, qui recalculait « double relecture exigée » avec les scripts de la branche de la PR ; elle est restée bloquée. Le Relecteur écrit désormais le nombre qu'il calcule depuis la base dans chaque distribution, en dernier : ` — exigés <n>`. Le capitaine (`passer.sh`, `sujet.sh fusionner`, par `revue-exigee.mjs`) ne le recalcule plus : il lit celui du tour qui juge le sommet, « même contenu propre » compris, et compte autant de verdicts validés de sessions distinctes. Le motif d'un renvoi dit d'où vient le nombre.
+- **Un tour distribué avant cette version** (une PR en vol) : le capitaine calcule le nombre avec le `double-relecture.mjs` de `origin/<base>`, lu dans git, jamais celui d'à côté. Ces PR ne repassent pas en relecture.
+- Spec et ticket : `docs/issues/relectures-exigees-une-source/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de la chaîne (`fusionner poser` : `decision-relecteur.mjs`, `revue-exigee.mjs`, et leurs bancs), dans une seule PR : un `decision-relecteur.mjs` d'avant lirait une distribution neuve comme presque à la forme. Le Relecteur écrit la valeur dès que le `decision-relecteur.mjs` du projet la connaît.
+- Reposer l'ADR de la relecture indépendante (point 13).
+
 ## 9.31.1 — 2026-12-07
 
 ### Ce qui change
