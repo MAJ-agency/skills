@@ -22,7 +22,8 @@ Le skill interdit, à juste titre, que la session fasse les lots à la main : c'
 
 - **Un second plafond, sur les fichiers entiers.** La somme des tailles, au sommet, des fichiers d'un lot ne passe pas 200 000 octets. Un fichier supprimé, un binaire du tour (qu'aucun axe ne lit) ou un sous-module compte 0.
 - **Des octets, pas des lignes.** Une ligne de prose (un ticket, une spec) fait souvent plusieurs centaines d'octets : compter des lignes sous-estimerait justement les fichiers qui ont causé le défaut.
-- **La valeur.** 200 000 octets font de l'ordre de 60 000 jetons. Il reste au sous-agent la place du diff du lot (2 000 lignes au plus), de son prompt, de ses critères et des documents voisins qu'il lit (spec, carte du chantier, glossaire). La valeur est une constante nommée du script (`PLAFOND_OCTETS`), à côté de `PLAFOND_LIGNES`.
+- **La raison.** Un lot doit tenir dans une lecture complète par le sous-agent : le constat d'origine est un dernier fichier jamais lu.
+- **La valeur.** 200 000 octets, acceptés par l'architecte au nom du produit le 2026-12-08, font de l'ordre de 60 000 jetons. Il reste au sous-agent la place du diff du lot (2 000 lignes au plus), de son prompt, de ses critères et des documents voisins qu'il lit (spec, carte du chantier, glossaire). La valeur est une constante nommée du script (`PLAFOND_OCTETS`), à côté de `PLAFOND_LIGNES`.
 - **Le découpage.** Des lots se forment quand le diff passe 2 000 lignes ou que ses fichiers entiers passent 200 000 octets. Une zone tient entière dans un lot quand elle reste sous les deux plafonds ; sinon elle se découpe fichier par fichier. Un fichier qui passe seul l'un des deux plafonds est seul dans son lot.
 - **Rien ne change pour les petits fichiers.** Sous 200 000 octets, le découpage est celui d'avant, ligne pour ligne.
 - **Les vérifications restent.** L'union des lots est le diff relu, fichier pour fichier et ligne pour ligne ; aucun fichier n'est dans deux lots.
