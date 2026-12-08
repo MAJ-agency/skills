@@ -1,6 +1,6 @@
 # Le Relecteur écrit le nombre exigé, le capitaine le lit
 
-Status: Fait (plugin 9.36.0)
+Status: Fait (plugin 9.37.0)
 Type: task
 Modèle: opus — la forme d'une marque lue par le Relecteur et le capitaine, et un calcul qui décide de ce qui entre dans develop.
 Blocked by: —

@@ -171,7 +171,7 @@ const cle = (chemin) => {
  * @property {boolean} double                         la mention ` (double)` : la PR exige deux relectures
  * @property {number|null} exiges                     ` — exigés <n>`, en dernier : le nombre de verdicts validés de sessions
  *                                                    distinctes que le Relecteur exige pour ce sommet, quand il l'a calculé
- *                                                    (une seule source pour le capitaine, 9.36.0) ; `null` sur une
+ *                                                    (une seule source pour le capitaine, 9.37.0) ; `null` sur une
  *                                                    distribution écrite avant
  *
  * @param {string} corps  déjà passé par `corpsLu`
@@ -591,7 +591,7 @@ export function tourValide(entree) {
 }
 
 /**
- * Le nombre de verdicts exigé que le Relecteur a écrit pour le tour qui juge `tete` (une seule source, 9.36.0) : la
+ * Le nombre de verdicts exigé que le Relecteur a écrit pour le tour qui juge `tete` (une seule source, 9.37.0) : la
  * valeur ` — exigés <n>` de la dernière distribution de ce tour qui la porte (une distribution `(complète)` la relève
  * quand l'exigence monte en cours de tour). Le capitaine la lit au lieu de recalculer « double relecture exigée » avec
  * les scripts qu'il a sous la main, qui peuvent être ceux de la branche de la PR.

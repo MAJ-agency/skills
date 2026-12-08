@@ -23,11 +23,12 @@ const SUJET = scriptDe("sujet", "sujet.sh");
 const FAUX = scriptDe("sujet", "faux-gh.mjs");
 const REGIME8 = { cheminsSensibles: ["scripts/agent/**"], relecture: { depuis: "2026-11-17T09:00:00Z" } };
 const REGIME7 = { cheminsSensibles: ["scripts/agent/**"] };
-// Un chemin sensible exige deux relectures (décision du produit du 2026-12-07) : le tour validé porte deux avis doubles.
+// Un chemin sensible exige deux relectures (décision du produit du 2026-12-07) : le tour validé porte deux avis doubles, et
+// le nombre que le Relecteur a écrit (` — exigés 2`), que le capitaine lit sans le recalculer (9.37.0).
 const valide = (sha) => [
-  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], double: true }),
+  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], double: true, exiges: 2 }),
   `${ecrireVerdict({ sommet: sha, tour: 1, verdict: "validé", bloquants: 0, session: "session_rel1", securite: "lancée" })}\n\n- constats`,
-  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1", "session_rel2"], mention: "complète", double: true }),
+  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1", "session_rel2"], mention: "complète", double: true, exiges: 2 }),
   `${ecrireVerdict({ sommet: sha, tour: 1, verdict: "validé", bloquants: 0, session: "session_rel2", securite: "lancée" })}\n\n- constats`,
 ];
 const dernier = (r) => r.stdout.trim().split("\n").at(-1);

@@ -542,7 +542,7 @@ async function distribuer(argv) {
   }[g.geste]();
   // La mention ` (double)` : à la demande du geste d'une PR qui exige deux relectures (spec second-avis, A-14). Puis
   // ` — exigés <n>`, le nombre de verdicts validés que ce calcul exige pour ce sommet : le capitaine le lit au lieu de le
-  // recalculer (une seule source, 9.36.0). Un `exigesEcrits` absent (scripts posés d'avant) : la distribution d'avant.
+  // recalculer (une seule source, 9.37.0). Un `exigesEcrits` absent (scripts posés d'avant) : la distribution d'avant.
   const exiges = typeof d.exigesEcrits === 'function' && Number.isSafeInteger(g.faits.exiges) ? { exiges: g.faits.exiges } : {};
   const texte = d.ecrireDistribution({ tour: g.tour, sommet: g.sommet, ...forme, double: g.double === true, ...exiges });
   ecrire('commenter', String(n), texte);

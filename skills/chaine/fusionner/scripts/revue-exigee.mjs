@@ -31,7 +31,7 @@
 // tableau de TOUS les commentaires de la PR (toutes pages, jamais en argument : un argument trop long est refusé par le
 // système) ; le chemin sensible, lu sur le diff reçu avec le contrat de la base (`cheminSensible`, `lireBase`) ; le nombre
 // de verdicts exigés, lu dans la distribution du tour qui juge (` — exigés <n>`, que le Relecteur écrit : une seule
-// source, 9.36.0), et pour un tour distribué sans lui, `double-relecture.mjs` de `origin/<base>`, jamais celui d'à côté,
+// source, 9.37.0), et pour un tour distribué sans lui, `double-relecture.mjs` de `origin/<base>`, jamais celui d'à côté,
 // qui peut être celui de la branche de la PR ; « même contenu propre » de chaque sommet de tour avec `--tete`
 // (`meme-contenu.sh`, à côté). Qui appelle a relu `origin/<base>`, `origin/develop` et les `origin/sujet/*` juste avant.
 // Le titre de code sur de la documentation seule reste jugé (`motifTitreSansCode`).
@@ -551,7 +551,7 @@ function sansOutil(calcul, r) {
   throw new Error(`${calcul} : un outil de la chaîne manque au poste (sortie 69) : ${cause ?? 'sans cause écrite'}`);
 }
 /**
- * Le nombre de verdicts exigés, pour un tour dont aucune distribution ne porte ` — exigés <n>` (écrite avant 9.36.0) :
+ * Le nombre de verdicts exigés, pour un tour dont aucune distribution ne porte ` — exigés <n>` (écrite avant 9.37.0) :
  * `double-relecture.mjs` **de la base**, lu dans `origin/<base>` et posé dans un dossier temporaire avec la grammaire des
  * identifiants de la base, jamais celui qui est à côté : le capitaine joue ses scripts dans le worktree où il a placé la
  * branche de la PR, et une PR qui modifierait ce calcul changerait sa propre exigence. 1, 2, ou `'illisible'` (le calcul
@@ -615,7 +615,7 @@ async function verdictEnLigne({ fichiers, base, tete, titre, branche, commentair
     const memeContenu = {};
     for (const s of sommetsDesTours(commentaires)) if (s !== tete) memeContenu[s] = memeContenuDe(s, tete, base);
     // Le nombre de verdicts exigé : celui que le Relecteur a écrit dans la distribution du tour qui juge (une seule
-    // source, 9.36.0), jamais recalculé ici. Aucun tour ne juge : le motif le dira, le nombre n'y joue pas. Un tour
+    // source, 9.37.0), jamais recalculé ici. Aucun tour ne juge : le motif le dira, le nombre n'y joue pas. Un tour
     // distribué avant la valeur (une PR en vol à la mise à niveau) : le calcul de la base, jamais celui de la branche ;
     // une PR de pure documentation, le réglage `documentationSimple` posé : un verdict suffit, sauf descente.
     const ecrit = typeof exigesEcrits === 'function' ? exigesEcrits({ commentaires, tete, memeContenu }) : null;

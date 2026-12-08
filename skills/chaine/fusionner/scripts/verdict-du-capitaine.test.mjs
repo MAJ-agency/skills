@@ -36,7 +36,7 @@ const dernier = (r) => r.stdout.trim().split("\n").at(-1);
 const fusions = (d) => d.journal().filter((e) => e.methode === "PUT" && /\/merge$/.test(e.route));
 
 // Le calcul « double relecture exigée » et la grammaire, tels qu'un projet les porte sur sa base : le capitaine les lit
-// dans `origin/<base>` pour un tour distribué sans ` — exigés <n>` (9.36.0), jamais à côté de lui.
+// dans `origin/<base>` pour un tour distribué sans ` — exigés <n>` (9.37.0), jamais à côté de lui.
 const DOUBLE_RELECTURE = readFileSync(scriptDe("fusionner", "double-relecture.mjs"), "utf8");
 // Le jouet, le contrat de develop posé (`contrat` : null pour aucun), avec le calcul de la base.
 function monter(contrat = CONTRAT) {
@@ -482,7 +482,7 @@ test("régime 8, passer.sh : un tour validé sur un sommet plus ancien, puis un 
   assert.deepEqual(fusions(d), []);
 });
 
-test("régime 8 : meme-contenu.sh absent à côté de revue-exigee.mjs, la grammaire posée : panne (3), jamais une lecture illisible (21) ; double-relecture.mjs absent à côté n'en est plus une (9.36.0) : le capitaine ne le joue pas", () => {
+test("régime 8 : meme-contenu.sh absent à côté de revue-exigee.mjs, la grammaire posée : panne (3), jamais une lecture illisible (21) ; double-relecture.mjs absent à côté n'en est plus une (9.37.0) : le capitaine ne le joue pas", () => {
   for (const absent of ["double-relecture.mjs", "meme-contenu.sh"]) {
     const d = monter();
     const chaine = join(d.racine, "projet", "scripts", "chaine");
@@ -890,7 +890,7 @@ test("boucle.sh, régime 7 : une PR « CI rouge » illisible après la lecture d
   assert.deepEqual(labelsDe(d, 30), ["à-fusionner"]);
 });
 
-// relectures-exigees-une-source (9.36.0) : le nombre de verdicts exigé a une seule source, la distribution du tour qui juge,
+// relectures-exigees-une-source (9.37.0) : le nombre de verdicts exigé a une seule source, la distribution du tour qui juge,
 // que le Relecteur écrit (` — exigés <n>`). Le capitaine ne le recalcule plus. Constat : une PR de mise à niveau de la
 // chaîne, qui modifiait le calcul, exigeait une relecture chez le Relecteur et deux chez le capitaine : bloquée.
 test("relectures-exigees-une-source : le capitaine lit ` — exigés <n>` dans la distribution du tour qui juge, jamais le calcul de la branche ; une PR qui modifie double-relecture.mjs n'y change rien ; un tour distribué sans la valeur se juge par le calcul de la base", () => {

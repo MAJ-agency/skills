@@ -85,7 +85,7 @@ const PLAFONDS = [
   { nom: 'second plafond', avant: AVANT_SECOND, commentaire: () => 'Plafond — décision attendue', lignes: LIGNES_SECOND, rejeu: 'PR 12 : décision de plafond attendue' },
 ];
 const distribution = (tour, sha, sessions, suite = '') => `Relecture — tour ${tour} — sommet ${sha} — sessions ${sessions.join(', ')}${suite}`;
-// Ce que `distribuer` écrit depuis 9.36.0 : la distribution, puis ` — exigés <n>`, le nombre de verdicts que le Relecteur
+// Ce que `distribuer` écrit depuis 9.37.0 : la distribution, puis ` — exigés <n>`, le nombre de verdicts que le Relecteur
 // exige pour ce sommet (deux avec ` (double)`), que le capitaine lit sans le recalculer.
 const ecrite = (tour, sha, sessions, suite = '') => `${distribution(tour, sha, sessions, suite)} — exigés ${suite.includes('(double)') ? 2 : 1}`;
 
