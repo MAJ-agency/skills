@@ -72,6 +72,21 @@ const PLAFOND_OFFICE = (refus = 'verdict écrit sur la PR 12 : refusé', comment
   ],
 });
 
+test('P-79 (2026-12-08) — aucun tour neuf tant que le tour précédent attend un verdict : un push pendant un tour en cours rend « rien », puis le tour neuf part sur la tête du moment après le verdict, ou après l’échéance, ou dès que l’attendue est morte', () => {
+  // Le tour 1 sur V1 attend le verdict de r1 ; l'auteur a poussé V2 et redemandé la relecture.
+  const enCours = [DEMANDE(), D(1, V1, ['r1']), DEMANDE(V2)];
+  assert.deepEqual(joue({ tete: V2, commentaires: fil(...enCours) }), { regle: 6, geste: 'rien', raison: 'attente-du-tour-precedent', attendues: ['r1'], echeance: DEBUT + 60_000 + 2 * H });
+  // Le verdict rendu : le tour neuf part sur V2.
+  const rendu = fil(DEMANDE(), D(1, V1, ['r1']), verdict(1, 'r1', 'validé'), DEMANDE(V2));
+  assert.deepEqual(joue({ tete: V2, commentaires: rendu }), { regle: 6, geste: 'distribuer', tour: 2, sommet: V2, nombre: 1, preferees: [], archiver: ['r1'], mention: null });
+  // L'échéance passée : le tour neuf part, sans attendre plus.
+  assert.equal(joue({ tete: V2, commentaires: fil(...enCours), maintenant: DEBUT + 60_000 + 2 * H + 1 }).geste, 'distribuer');
+  // L'attendue morte : le tour neuf part aussitôt.
+  assert.equal(joue({ tete: V2, commentaires: fil(...enCours), sessions: { r1: 'morte' } }).geste, 'distribuer');
+  // Sur la tête elle-même, rien ne change : l'attente de la règle 5.
+  assert.equal(joue({ commentaires: fil(DEMANDE(), D(1, V1, ['r1'])) }).regle, 5);
+});
+
 test('H1 — nominal, validé : distribution (r6), attente (r5), `à-fusionner` et une ligne (r2), puis rien à chaque veille', () => {
   assert.deepEqual(joue({ commentaires: fil(DEMANDE()) }), { regle: 6, geste: 'distribuer', tour: 1, sommet: V1, nombre: 1, preferees: [], archiver: [], mention: null });
   const distribue = [DEMANDE(), D(1, V1, ['r1'])];
@@ -211,9 +226,12 @@ test("un arbitrage posé après `Relecture en panne` rouvre la distribution du t
   assert.equal(joue({ commentaires: fil(...avant), maintenant: seconde + 9 * H }).raison, 'panne-signalee');
 });
 
-test("H9 — l'auteur pousse pendant le tour 1 : le tour est abandonné, tour 2 à des sessions neuves, celles du tour 1 à archiver (r6) ; le refus tardif du tour 1 ne le rouvre pas et ne compte pas", () => {
+test("H9 — l'auteur pousse pendant le tour 1 : le tour est abandonné, tour 2 à des sessions neuves, celles du tour 1 à archiver (r6), une fois le tour 1 échu ; le refus tardif du tour 1 ne le rouvre pas et ne compte pas", () => {
   const pousse = [DEMANDE(), D(1, V1, ['r1']), DEMANDE(V2)];
-  assert.deepEqual(joue({ commentaires: fil(...pousse), tete: V2 }), { regle: 6, geste: 'distribuer', tour: 2, sommet: V2, nombre: 1, preferees: [], archiver: ['r1'], mention: null });
+  // Décision de l'architecte du 2026-12-08 (P-79) : le tour 2 ne part plus pendant que le tour 1 attend son verdict
+  // (« attente-du-tour-precedent ») ; il part à l'échéance du tour 1, ou à son verdict.
+  assert.equal(joue({ commentaires: fil(...pousse), tete: V2 }).raison, 'attente-du-tour-precedent');
+  assert.deepEqual(joue({ commentaires: fil(...pousse), tete: V2, maintenant: DEBUT + 60_000 + 2 * H + 1 }), { regle: 6, geste: 'distribuer', tour: 2, sommet: V2, nombre: 1, preferees: [], archiver: ['r1'], mention: null });
   const e = pr({ commentaires: fil(...pousse), tete: V2 });
   assert.equal(tours(lireMarques(e.commentaires), e)[0].etat, 'abandonne');
   const tardif = fil(...pousse, D(2, V2, ['r1']), verdict(1, 'r1', 'refusé'));

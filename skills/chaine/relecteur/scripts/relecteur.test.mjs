@@ -1546,6 +1546,43 @@ test('périmètre, tour 1 : sans déclaration, `jouer` pose `à-reprendre` puis 
   assert.equal(c.json(c.lancer('passe'))[0].geste, 'distribuer');
 });
 
+test('taille (décision de l’architecte du 2026-12-08, P-79) : au-delà de `relecture.tailleDocumentation`, une PR de documentation n’est pas distribuée ; `Taille dépassée`, le découpage par règle, rejoué sans réécrire ; sans la clé, ou à la taille, ou pour du code, rien ne change ; une clé mal formée est illisible', () => {
+  const REGLE = 'docs/metier/regles/all/RULE_ALL_FAC-16.md';
+  const TICKET = 'docs/features/facture/all/issues/SPEC_ALL_FAC-1-facture.03.issue.md';
+  const fichiers = { [REGLE]: '---\nid: RULE_ALL_FAC-16\n---\n\nLe total.\n', [TICKET]: '# Ticket\n\nRègles: RULE_ALL_FAC-16\n', 'docs/a.md': 'a\n' };
+  const perim = PERIM(Object.keys(fichiers).join(', '));
+  const avec = (taille) => ({ contrat: { ...CONTRAT, relecture: { ...CONTRAT.relecture, tailleDocumentation: taille } } });
+  // Trois fichiers, plafond 2 : refus, avec le découpage.
+  const d = monter(avec({ fichiers: 2 }));
+  prDoc(d, { fichiers, perimetre: perim });
+  const [g] = d.json(d.lancer('passe'));
+  assert.deepEqual([g.regle, g.geste, g.poser], [6, 'perimetre', 'à-reprendre']);
+  assert.equal(g.commentaire, `Taille dépassée — 3 fichiers, plafond 2\n\nDécoupage proposé, une PR par groupe :\n- RULE_ALL_FAC-16 : ${[REGLE, TICKET].sort().join(', ')}\n- hors règle : docs/a.md`);
+  // Joué, puis rejoué sans demande neuve : l’étiquette tenue, le commentaire écrit une fois.
+  assert.equal(d.lancer('jouer', '12').status, 0);
+  reposer(d);
+  assert.equal(d.json(d.lancer('jouer', '12'))[0].geste, 'etiqueter');
+  assert.equal(d.etat().pulls[0].commentaires.filter((c) => c.body.startsWith('Taille dépassée — ')).length, 1);
+  // À la taille : distribuée.
+  const e = monter(avec({ fichiers: 3 }));
+  prDoc(e, { fichiers, perimetre: perim });
+  assert.equal(e.json(e.lancer('passe'))[0].geste, 'distribuer');
+  // Sans la clé : distribuée, quelle que soit la taille.
+  const f = monter();
+  prDoc(f, { fichiers, perimetre: perim });
+  assert.equal(f.json(f.lancer('passe'))[0].geste, 'distribuer');
+  // Une PR de code n’est pas contrôlée.
+  const c = monter(avec({ fichiers: 1 }));
+  pr(c, { fichiers: { 'src/a.mjs': 'export const a = 1;\n', 'src/b.mjs': 'export const b = 1;\n' } });
+  assert.equal(c.json(c.lancer('passe'))[0].geste, 'distribuer');
+  // Une clé mal formée : contrat illisible.
+  for (const taille of [{ fichiers: 0 }, { fichiers: 2, lignes: 3 }, 5, null]) {
+    const x = monter(avec(taille));
+    prDoc(x, { fichiers, perimetre: perim });
+    assert.equal(x.json(x.lancer('passe'))[0].geste, 'contrat-illisible', JSON.stringify(taille));
+  }
+});
+
 test('le périmètre rejoué : sans demande neuve, jouer tient à-reprendre sans réécrire le commentaire ; une demande neuve refait le contrôle', () => {
   const d = monter();
   const sha = prDoc(d, { perimetre: null });

@@ -2353,6 +2353,34 @@ test("la forme ne bloque à aucun tour (décision du produit du 2026-12-07) : `c
   exigerDans(`${SKILL}/SKILL.md`, ["**La forme ne bloque à aucun tour**"]);
 });
 
+test("après le plafond, un cas manquant part en suite (décision de l'architecte du 2026-12-08, P-79) : `controle` refuse un bloquant de l'axe Règles métier admis « règle haute » qui ne cite qu'un critère de complétude de la grille ; avant le plafond, ou un comportement faux, ou un critère de plus, passe", { timeout: 60_000 }, () => {
+  const p = projetJouet();
+  p.cloner();
+  const m = PR("12", "sujet/facture", "sujet/facture", p.git(p.session, "rev-parse", "HEAD"));
+  assert.equal(p.joue("etape2", m).status, 0);
+  const B = p.brouillonsDe(m);
+  const ADMIS = "si le constat restait : la règle ne dirait pas le refus ; test : aucun test : une règle ; admis : règle haute";
+  // Un tour borné : la ligne « Relevés tardifs » porte un nombre.
+  const jouer = (ligne) => {
+    writeFileSync(join(B, "verdict.md"), remplir(gabarit(), { verdict: "refusé", bloquants: 1 }).replace(/\n\| <bloquant ou doute> [^\n]*\n/, `\n${ligne}\n`).replace(/^Relevés tardifs : [^\n]*$/m, "Relevés tardifs : 1."));
+    return p.joue("controle '<brouillons>' verdict", m);
+  };
+  const REGLE = "`docs/metier/regles/all/RULE_ALL_FAC-16.md:5`";
+  const M2 = `| bloquant | Règles métier | \`M2\` | ${REGLE} | Le cas d'une facture sans ligne manque. | ${ADMIS} |`;
+  // Avant le plafond, la règle haute l'admet.
+  { const a = jouer(M2); assert.equal(a.status, 0, a.sortie); }
+  // Après le plafond : refusé.
+  writeFileSync(join(B, "plafond.txt"), "Plafond — régime restreint — tour 3 — sommet " + "a".repeat(40) + "\n");
+  const r = jouer(M2);
+  assert.equal(r.status, 1, r.sortie);
+  assert.match(r.stdout, /^1 bloquant\(s\) de complétude des cas \(M2\) admis « règle haute » après le plafond : un cas manquant part sous « Relevés tardifs »/m);
+  // Un comportement faux (M3), ou un constat qui cite aussi un autre critère, reste bloquant.
+  for (const ligne of [M2.replace("`M2`", "`M3`"), M2.replace("`M2`", "`M2`, `M3`")]) assert.equal(jouer(ligne).status, 0, ligne);
+  // La liste se lit dans la grille, jamais dans le script.
+  assert.ok(!/["'`]M2["'`]/.test(lire(SCRIPT)), "gestes.sh ne nomme pas M2");
+  exigerDans(`${REFERENCES}/criteres-regles-metier.md`, ["Critères de complétude des cas : `M2`."]);
+});
+
 test("le périmètre figé (ticket 3) : depuis, joué comme la session le joue, dit pour chaque constat si sa ligne est modifiée depuis le sommet du tour précédent ; un fichier neuf est modifié en entier ; un sommet précédent introuvable, hors de sa forme, un fichier hors du diff relu ou depuis.txt absent sortent en 12", { timeout: 120_000 }, () => {
   const p = projetJouet();
   // Une PR de documentation vers develop : le tour 1 sur un premier sommet, puis une correction.
