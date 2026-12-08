@@ -60,6 +60,7 @@ Rien d'autre : les branches sont `develop` et `main`, les labels ont leurs noms,
 Un fragment d'arborescence porte son propre bloc de code et finit par une ligne vide : il se pose en dessous du bloc de l'arbre déjà dessiné, dans le même style (indentation ou `├──`).
 
 11. **La liste de l'admin** : `references/admin.md` → `docs/agents/chaine-admin.md`, cases à cocher par l'humain.
+12. **Le bloc des scripts posés** : après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien. Le hook d'après-édition (`apres-edition.mjs`) ne passe jamais ces dossiers à Prettier, même sans le bloc.
 
 ## Étape 3 — vérifier, puis seulement conclure
 
@@ -74,7 +75,7 @@ node --test scripts/github/*.test.mjs
 node scripts/docs/next-id.mjs ADR ALL ARC
 ```
 
-Au premier `pnpm check` après cette pose, `check:contexte` nomme les références des gabarits de la chaîne vers une brique absente : sans API, les sept sections de `apps/api/CLAUDE.md` que citent les critères S1, S2, S4, S8, S9 et S10 de `docs/agents/criteres-revue.md`, et `scripts/db/demarrer-local.sh` dans `docs/agents/pieges.md`. Celles-là, et elles seules, se gèlent, comme à l'étape 7 de `socle-monorepo` (l'entrée `"<fichier>:<ligne>:<référence>"` de `scripts/verify/references-agent-dette.json`) ; `--elaguer` les retire à l'arrivée de l'API. Le lint et Prettier du projet ne lisent pas les scripts posés ici (bloc `socle:poses-du-plugin` de `.prettierignore`, gabarit de `socle-monorepo`) : un projet posé sans ce bloc l'ajoute (`NOTES-DE-VERSION.md`, la note qui l'introduit).
+Au premier `pnpm check` après cette pose, `check:contexte` nomme les références des gabarits de la chaîne vers une brique absente : sans API, les sept sections de `apps/api/CLAUDE.md` que citent les critères S1, S2, S4, S8, S9 et S10 de `docs/agents/criteres-revue.md`, et `scripts/db/demarrer-local.sh` dans `docs/agents/pieges.md`. Celles-là, et elles seules, se gèlent, comme à l'étape 7 de `socle-monorepo` (l'entrée `"<fichier>:<ligne>:<référence>"` de `scripts/verify/references-agent-dette.json`) ; `--elaguer` les retire à l'arrivée de l'API. Le lint et Prettier du projet ne lisent pas les scripts posés ici (bloc `socle:poses-du-plugin` de `.prettierignore`, gabarit de `socle-monorepo`) : l'étape 2.12 l'écrit ou le met à jour, et `check:tickets` le vérifie.
 
 Puis : aucun placeholder `{{…}}` restant (chercher `{{[A-Z_]+}}` hors JSX) ; `.claude/settings.json` valide et les quatre hooks présents (deux graphify, deux agent) ; `git ls-remote --heads origin develop` rend une ligne ; `gh api repos/{owner}/{repo}/labels --jq '.[].name'` liste les neuf labels, ou la case correspondante de `chaine-admin.md` est ouverte.
 

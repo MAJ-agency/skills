@@ -2896,9 +2896,21 @@ function decisionDuLecteur(
   return { decision: 'refuser', raison: RAISON_DEPENDANCE };
 }
 
-/** Un fichier que le hook d'après-édition passe à Prettier puis ESLint. */
+/**
+ * Les dossiers de `scripts/` que le plugin pose : du code vendu, que le projet ne reformate jamais. La liste est celle du
+ * bloc `socle:poses-du-plugin` de `.prettierignore` (`scripts/docs/poses-du-plugin.mjs`, skill `tickets`) ; un banc du
+ * plugin la tient égale. Elle est recopiée ici, et pas importée : un import manquant ferait tomber toutes les gardes.
+ */
+export const DOSSIERS_POSES = ['scripts/agent/', 'scripts/chaine/', 'scripts/ci/', 'scripts/docs/', 'scripts/github/', 'scripts/verify/'];
+
+/**
+ * Un fichier que le hook d'après-édition passe à Prettier puis ESLint. Jamais une copie d'un script du plugin, même
+ * quand le bloc manque à `.prettierignore` : reformatée, elle ne serait plus conforme, et la relecture la relirait.
+ */
 export const lintable = (chemin) =>
-  /\.(ts|tsx|mjs|js)$/.test(chemin) && !/(^|\/)(node_modules|dist|\.next|\.expo|coverage|\.turbo)\//.test(chemin);
+  /\.(ts|tsx|mjs|js)$/.test(chemin) &&
+  !/(^|\/)(node_modules|dist|\.next|\.expo|coverage|\.turbo)\//.test(chemin) &&
+  !DOSSIERS_POSES.some((d) => chemin.startsWith(d));
 
 /**
  * Nom d'une branche tel que GitHub le lira, ou `null` s'il porte des blancs autour (`" develop"`) :

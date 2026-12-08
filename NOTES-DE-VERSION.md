@@ -13,6 +13,24 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - Reposer les scripts du capitaine (`scripts/chaine/decision-relecteur.mjs`, étape 0 de `fusionner`) et `docs/agents/chaine-de-production.md` (`socle-chaine-de-production`).
 
+## 9.35.0 — 2026-12-08
+
+Un défaut relevé en exploitation : dans un projet en régime 8, Prettier avait reformaté les copies des scripts du plugin. Elles n'étaient plus identiques au plugin, et environ 10 000 lignes de scripts sont entrées dans le diff relu d'une PR de mise à niveau de la chaîne (plus de 300 $ de relecture sur dix tours).
+
+### Ce qui change
+
+- **Le bloc des scripts posés, écrit par les skills** (skill `tickets`, `scripts/docs/poses-du-plugin.mjs`). L'outil écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : les dossiers de `scripts/` que le plugin pose. Prettier, lint-staged et ESLint ne touchent alors jamais ces copies. Il ne touche rien hors du bloc, garde les fins de ligne, et un second passage ne change rien. Chaque étape « poser » d'un skill qui pose des scripts le joue : `tickets`, `socle-chaine-de-production`, `socle-tests`, `anchorpost`, `fusionner`, `sujet`, `revue-adversariale`, `revue-de-ticket`, `relecture`, et `socle-monorepo` à une repose.
+- **`check:tickets` vérifie le bloc** (`poses-du-plugin.mjs --check`) : un bloc absent ou différent rougit `pnpm check`, avant toute relecture.
+- **Le hook d'après-édition** (`scripts/agent/apres-edition.mjs`, par `regles.mjs`) ne passe plus à Prettier un fichier des dossiers posés, même sans le bloc.
+- **Copie reformatée** (skill `relecture`, geste `diff`). Un fichier changé sous les dossiers posés, dont le contenu est celui d'un fichier du plugin de même nom à la mise en forme près, est nommé « copie reformatée » (`reformatees.txt`), avec le remède. Il reste relu : la comparaison est approchée. Le verdict le nomme, ligne « Copies reformatées du plugin, relues ».
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/docs/` (skill `tickets`), puis jouer `node scripts/docs/poses-du-plugin.mjs`. Les chemins ajoutés à la main au `.prettierignore` pour les copies peuvent alors être retirés.
+- Reposer les copies que Prettier a reformatées (`scripts/chaine/`, `agent/`, `verify/`, `docs/`, `github/`, `ci/`), dans la même PR.
+- Ajouter `node scripts/docs/poses-du-plugin.mjs --check` au script `check:tickets` de `package.json`, après `node scripts/verify/tickets.mjs`.
+- Reposer `scripts/agent/regles.mjs` (skill `socle-chaine-de-production`, étape 2.4).
+
 ## 9.34.0 — 2026-12-08
 
 ### Ce qui change
