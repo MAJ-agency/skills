@@ -32,9 +32,12 @@ Ce que la base apporte n'est jamais relu dans ce tour : develop l'a déjà fait 
 ## Décisions de conception
 
 - **Une fusion de la base** : un commit à deux parents, sur la ligne des premiers parents du sommet, dont le second parent est déjà dans `origin/<base>`. Un commit à un parent qui ne touche que des index dispensés (`dispenses.txt`, que `C1` régénère) ne rompt pas la règle : c'est le commit `docs: régénère les index après mise à jour avec develop`. Tout autre commit fait revenir au delta ordinaire.
-- **Après un tour validé**, la session joue le même geste avec le mot `fusion` : le geste n'écrit un delta que pour la fusion de la base seule, et se replie sur le diff entier sinon. Ce tour validé ne sert qu'au delta, jamais à la borne des tours suivants : la relecture d'une PR validée qui change pour une autre raison reste entière, comme aujourd'hui.
+- **Après un tour validé**, la session joue le même geste avec le mot `fusion` : le geste n'écrit un delta que pour la fusion de la base seule, et se replie sur le diff entier sinon. Ce tour validé ne sert qu'au delta, jamais à la borne des tours suivants : la relecture d'une PR validée qui change pour une autre raison reste entière, comme aujourd'hui. Choix confirmé par l'architecte au nom du produit le 2026-12-08.
 - **La règle haute ne change pas** : une PR qui exige deux relectures se relit en entier à chaque tour.
-- **Hors du périmètre** : develop fusionné directement dans une sous-PR qui vise un sujet n'est pas une fusion de la base de cette PR (la base est le sujet). Le delta ordinaire s'applique. Le capitaine met le sujet à jour par une PR de mise à jour, qui a sa propre relecture.
+
+## Hors périmètre
+
+- Une sous-PR de sujet qui fusionne develop directement reste relue en entier, par conception : une sous-PR reçoit develop par son sujet, que le capitaine met à jour, et une session de travail ne remet jamais sa branche à jour avec develop (décision de l'architecte du 2026-12-08, aucun garde ajouté).
 
 ## Tickets
 
