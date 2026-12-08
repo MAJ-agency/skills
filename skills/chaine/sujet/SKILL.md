@@ -14,6 +14,8 @@ Un lot de PR liées vit sur `sujet/<nom>` **dès sa première PR**, et entre dan
 
 `scripts/sujet.sh` → `scripts/chaine/sujet.sh` (exécutable), avec son banc d'essai `scripts/sujet.test.mjs`, `scripts/sujet-carte.test.mjs`, `scripts/sujet-clore.test.mjs`, `scripts/sujet-refs.test.mjs`, `scripts/depot-jouet.mjs`, `scripts/environnement-des-bancs.test.mjs`, `scripts/faux-gh.mjs` et `scripts/faux-gh.test.mjs` → `scripts/chaine/` (les tests du capitaine s'en servent aussi). Son `depot-jouet.mjs` charge `scripts/docs/environnement-de-banc.mjs` (posé par `socle-monorepo`) et refuse de se charger sans lui. Il s'appuie sur `scripts/chaine/github.sh`, `identifiant.mjs` (qui lit les identifiants par `scripts/docs/identifiants.mjs`, posé par `tickets`) et `revue-exigee.mjs`, posés par `fusionner poser` ; les deux skills se posent ensemble. Dépendances : `git`, `jq`, `gh` authentifié pour tout ce qui écrit sur GitHub (sans lui, le script affiche l'appel de l'outil GitHub MCP à faire). Tests : `node --test scripts/chaine/*.test.mjs` (le socle les joue dans `check:tickets`).
 
+Après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien.
+
 ## Quand un sujet
 
 - **Oui** : une spec découpée en plusieurs tickets ; une série du même chantier ; tout travail qui aurait donné une PR empilée sur une autre.

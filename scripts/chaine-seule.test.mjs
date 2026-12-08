@@ -77,7 +77,8 @@ test('le bloc socle:poses-du-plugin renvoie à la note qui l’introduit, sans n
     .flatMap((f) => lire(f).split('\n').flatMap((l, i) => (/poses-du-plugin/.test(l) && /\b\d+\.\d+\.\d+\b/.test(l) ? [`${f}:${i + 1}`] : [])));
   assert.deepEqual(avecVersion, [], 'une ligne qui renvoie au bloc socle:poses-du-plugin porte un numéro de version : dire « la note qui l’introduit »');
   assert.match(lire(`${MONOREPO}/references/racine/eslint.config.mjs`), /\(NOTES-DE-VERSION\.md du plugin, la note qui l'introduit\)/);
-  assert.match(lire(`${CHAINE}/SKILL.md`), /un projet posé sans ce bloc l'ajoute \(`NOTES-DE-VERSION\.md`, la note qui l'introduit\)/);
+  // Copies reformatées (ticket 1) : le skill n'invite plus le projet à ajouter le bloc, il l'écrit, et `check:tickets` le vérifie.
+  assert.match(lire(`${CHAINE}/SKILL.md`), /l'étape 2\.12 l'écrit ou le met à jour, et `check:tickets` le vérifie\./);
   // La note qui l'introduit existe : une note de version dont « Ce qui change » nomme le bloc.
   const notes = lire('NOTES-DE-VERSION.md').split(/^## /m).slice(1);
   assert.ok(notes.some((n) => /^### Ce qui change\n[\s\S]*?socle:poses-du-plugin[\s\S]*?^### Ce qu'un projet fait/m.test(n)), 'aucune note de version n’introduit le bloc socle:poses-du-plugin');

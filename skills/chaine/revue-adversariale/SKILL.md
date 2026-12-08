@@ -19,6 +19,8 @@ La session qui a écrit le code est la plus mal placée pour le relire. Un **sou
 
 Puis relire la liste : retirer `S3` en mono-tenant, `S13` sans second client ; ajouter sous « Critères du projet » un critère par ADR qui pose une règle de code. Un projet qui a déjà sa liste la garde.
 
+Après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien.
+
 ## Quand
 
 - **Obligatoire**, avant `à-fusionner`, pour une PR qui touche du code ou ce que la chaîne exécute : `apps/`, `packages/`, `scripts/`, `e2e/`, un chemin dont un segment commence par un point (`.github/`, `.husky/`, `.claude/`, `.npmrc`), un fichier de la racine hors Markdown (`package.json`, `pnpm-lock.yaml`, `turbo.json`, les configurations d'outils), un `package.json` (ou `package.json5`, `package.yaml`, `package.yml`), un fichier exécutable ou un nom de configuration à toute profondeur (`*.mjs`, `*.sh`, `*.config.*`, `*rc`), un `CLAUDE.md` ou `CLAUDE.local.md`, `docs/agents/`, le fichier des critères, un chemin sensible du contrat de la base, quelle que soit la casse (`revue-exigee.mjs`, skill `fusionner`) ; refaite pour une PR renvoyée (`fusion-bloquée`) dont la correction touche du code hors index générés.
