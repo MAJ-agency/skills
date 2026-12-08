@@ -62,10 +62,15 @@ const FRAGMENTS_SOCLE_TESTS_ACTIONS = 'skills/monorepo/socle-tests/references/ac
  * La CI choisie à la pose (socle de la chaîne, étape 6) : ses fichiers, ceux du socle de la chaîne et le workflow de
  * mutation de `socle-tests` sous Actions, et les gates (avec leurs bancs) qui ne valent que pour elle. Un projet n'en
  * porte qu'une : `circleci-durcie.test.mjs`, `actions-durcie.test.mjs` et `pr-titre.test.mjs` lisent la config posée.
+ * Sous CircleCI, le workflow `relancer-circleci.yml` (P-79) n'est pas une CI : il relance CircleCI à la sortie du
+ * brouillon. `actions-durcie` le lit : ce gate est posé avec les deux CI.
  */
 export const CI = Object.freeze({
   circleci: {
-    fichiers: [['skills/chaine/socle-chaine-de-production/references/circleci/config.yml', CONFIG_CIRCLECI]],
+    fichiers: [
+      ['skills/chaine/socle-chaine-de-production/references/circleci/config.yml', CONFIG_CIRCLECI],
+      ['skills/chaine/socle-chaine-de-production/references/ci/relancer-circleci.yml', '.github/workflows/relancer-circleci.yml'],
+    ],
     gates: ['circleci-durcie', 'circleci-valider'],
   },
   actions: {
@@ -73,7 +78,7 @@ export const CI = Object.freeze({
       ['skills/chaine/socle-chaine-de-production/references/ci/ci.yml', CONFIG_ACTIONS],
       ['skills/chaine/socle-chaine-de-production/references/ci/pr-titre.yml', '.github/workflows/pr-titre.yml'],
     ],
-    gates: ['actions-durcie'],
+    gates: [],
   },
 });
 
@@ -416,7 +421,8 @@ export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci'
   }
   poser(join(C, 'admin.md'), 'docs/agents/chaine-admin.md');
   // package.json : check:tickets (tickets, avec scripts/ci/ de l'étape 6), check:migrations-ordre (fusionner),
-  // check:settings (étape 2.4 bis), check:circleci ou check:actions selon la CI choisie, et check:perimetre (étape 6) ;
+  // check:settings (étape 2.4 bis), check:circleci sous CircleCI, check:actions sous les deux (le workflow de relance de
+  // CircleCI, P-79), et check:perimetre (étape 6) ;
   // scripts/check.mjs : check:tickets après lint, check:settings après check:contexte, puis le gate de la CI et
   // check:perimetre.
   {
@@ -428,7 +434,8 @@ export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci'
     pkg.scripts['check:index-fusion'] = 'node scripts/docs/index-fusion.mjs --check';
     pkg.scripts.prepare = '(husky || true) && node scripts/docs/index-fusion.mjs installer';
     if (ci === 'circleci') pkg.scripts['check:circleci'] = 'node scripts/verify/circleci-valider.mjs';
-    else pkg.scripts['check:actions'] = 'node scripts/verify/actions-durcie.mjs';
+    // Sous CircleCI aussi : le workflow de relance (P-79) est lu par actions-durcie.
+    pkg.scripts['check:actions'] = 'node scripts/verify/actions-durcie.mjs';
     pkg.scripts['check:perimetre'] = 'node scripts/ci/perimetre.mjs --verifier';
     writeFileSync(p, `${JSON.stringify(pkg, null, 2)}\n`);
     const k = join(projet, 'scripts/check.mjs');
@@ -438,7 +445,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci'
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:settings', 'pnpm check:settings', '.claude/settings.json ne tient pas le contrat des hooks : le message dit la ligne.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:index-fusion', 'pnpm check:index-fusion', '.gitattributes ne déclare pas le pilote de fusion de chaque index à commande : node scripts/docs/index-fusion.mjs ecrire.')}$1`);
     if (ci === 'circleci') t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:circleci', 'pnpm check:circleci', '.circleci/config.yml n’est pas durcie ou CircleCI la refuse : le message nomme la ligne.')}$1`);
-    else t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:actions', 'pnpm check:actions', 'un workflow de .github/workflows/ n’est pas durci : le message nomme la ligne.')}$1`);
+    t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:actions', 'pnpm check:actions', 'un workflow de .github/workflows/ n’est pas durci : le message nomme la ligne.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:perimetre', 'pnpm check:perimetre', 'un dossier de apps/ ou packages/ n’est classé nulle part dans scripts/ci/jobs.json : le message dit lequel.')}$1`);
     writeFileSync(k, t);
   }

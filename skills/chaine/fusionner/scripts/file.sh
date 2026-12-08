@@ -19,8 +19,8 @@
 #   attend #N           empilée sur la PR #N, encore ouverte
 #   bloquée             label `fusion-bloquée` : sautée
 #   brouillon validé    PR en brouillon vers develop, avec `à-fusionner` (en régime 8, posé par le Relecteur sur un
-#                       verdict validé) : boucle.sh écrit `[#n] À SORTIR DU BROUILLON`, l'agent capitaine la sort du
-#                       brouillon et relance sa CI (décision du produit du 2026-12-08, P-79). Une sous-PR :
+#                       verdict validé ; en régime 7, par sa session) : boucle.sh écrit `[#n] À SORTIR DU BROUILLON`, l'agent capitaine la sort du
+#                       brouillon, et la sortie du brouillon lance sa CI (décision du produit du 2026-12-08, P-79). Une sous-PR :
 #                       « sujet/<nom> : brouillon validé », une par sujet à la fois, dans l'ordre des validations.
 #                       Une PR en brouillon dont le ticket déclare un sujet est d'abord reciblée (« vers sujet/<nom> »)
 #   brouillon           PR en brouillon de fourche, ou empilée sur une autre PR : sautée

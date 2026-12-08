@@ -194,6 +194,21 @@ test('executer : seul un pipeline `api` vérifie un brouillon ; un événement v
   }
 });
 
+// P-79, cas (a) : une organisation CircleCI GitHub App relance la CI à la sortie du brouillon par le déclencheur
+// « PR marked ready for review » (https://circleci.com/docs/guides/orchestrate/github-trigger-event-options/) ; son
+// pipeline porte `pipeline.event.name` = `pull_request` et `pipeline.event.action` = `ready_for_review`
+// (https://circleci.com/docs/guides/orchestrate/pipeline-variables/). `perimetre` le lit comme une PR, d'après l'API.
+test('executer : pipeline `pull_request` (sortie du brouillon, déclencheur « PR marked ready for review ») : la PR, prête, est vérifiée contre sa base ; encore lue en brouillon, arrêt vert', async () => {
+  for (const branche of ['feat/x', 'develop']) {
+    const e = env({ CIRCLE_BRANCH: branche, EVENEMENT: 'pull_request', ACTION: 'ready_for_review' });
+    const prete = await executer({ env: e, git: fauxGit().git, chercher: async () => pr(false, 'sujet/a'), attendre: immediat, chemins });
+    assert.equal(prete.code, 0, branche);
+    assert.deepEqual([prete.resultat.pret, prete.resultat.base, prete.resultat.evenement], [true, 'sujet/a', 'pr'], branche);
+    const encore = await executer({ env: e, git: fauxGit().git, chercher: async () => pr(true, 'sujet/a'), attendre: immediat, chemins });
+    assert.deepEqual([encore.code, encore.resultat.pret], [0, false], `${branche} : lue encore en brouillon`);
+  }
+});
+
 test('executer : branche sans PR après l’attente : code 1, note « aucune PR : pousser après l’ouverture de la PR »', async () => {
   const h = horloge();
   const r = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit().git, chercher: h.chercher, attendre: h.attendre, chemins });

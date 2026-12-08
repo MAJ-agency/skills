@@ -17,7 +17,7 @@ const BOUCLE = scriptDe("fusionner", "boucle.sh");
 const FILE = scriptDe("fusionner", "file.sh");
 const PRE_CONTROLE = scriptDe("fusionner", "pre-controle.sh");
 const valide = (date) => [{ event: "labeled", label: "à-fusionner", created_at: date }];
-const aSortir = (n, base, date) => new RegExp(`^\\[#${n}\\] À SORTIR DU BROUILLON \\(${base.replace("/", "\\/")}, validée le ${date}\\) : l'agent capitaine la sort du brouillon \\(update_pull_request, draft: false\\), puis relance sa CI \\(relancer-ci\\.sh\\)$`, "m");
+const aSortir = (n, base, date) => new RegExp(`^\\[#${n}\\] À SORTIR DU BROUILLON \\(${base.replace("/", "\\/")}, validée le ${date}\\) : l'agent capitaine la sort du brouillon \\(update_pull_request, draft: false\\)$`, "m");
 const etatDe = (sortie, n) => sortie.split("\n").find((l) => l.startsWith(`${n}\t`))?.split("\t")[1];
 
 // Le sujet `lot` porte trois brouillons validés (#91 d'abord, puis #90, puis #92) ; `autre` un brouillon validé (#93)

@@ -585,14 +585,15 @@ traiter_sujets() {
         esac ;;
     esac
     case "$etat" in
-      # P-79 : l'agent capitaine sort du brouillon la PR validée, puis relance sa CI ; la boucle la reprend au tour suivant.
+      # P-79 : l'agent capitaine sort du brouillon la PR validée, et la sortie du brouillon lance sa CI ; la boucle la
+      # reprend au tour suivant.
       'brouillon validé')
-        echo "[#$n] À SORTIR DU BROUILLON (develop, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false), puis relance sa CI (relancer-ci.sh)" ;;
+        echo "[#$n] À SORTIR DU BROUILLON (develop, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
       sujet/*' : brouillon validé')
         sujet=${etat%% : *}
         case "$brouillons" in
           *" $sujet:$n "*)
-            echo "[#$n] À SORTIR DU BROUILLON ($sujet, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false), puis relance sa CI (relancer-ci.sh)" ;;
+            echo "[#$n] À SORTIR DU BROUILLON ($sujet, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
           *" $sujet:panne "*) echo "[#$n] REPRISE à la veille suivante : événements illisibles (GitHub), aucun brouillon de $sujet n'est sorti à ce tour" ;;
           *" $sujet:"*)
             par=${brouillons#*" $sujet:"}

@@ -7,8 +7,9 @@
 #   - L'organisation CircleCI est de type OAuth : chaque push de chaque branche crée un pipeline
 #     (déclencheur « All pushes »), qui ne sait rien de la PR. Ouvrir une PR ou la sortir du brouillon
 #     ne crée AUCUN pipeline : seul un push, ou un déclenchement par l'API, en crée un. D'où la méthode (P-79) : la PR
-#     reste en brouillon jusqu'à sa validation, puis le capitaine la sort du brouillon et relance son pipeline par
-#     l'API (scripts/chaine/relancer-ci.sh, jeton CIRCLECI_TOKEN, case de chaine-admin.md). « Only build pull
+#     reste en brouillon jusqu'à sa validation, puis le capitaine la sort du brouillon ; le déclencheur « PR marked
+#     ready for review » du projet (organisation GitHub App) ou le workflow de relance relancer-circleci.yml
+#     (organisation OAuth) lance alors son pipeline (case « Relance CircleCI » de chaine-admin.md). « Only build pull
 #     requests » reste DÉCOCHÉ (sinon plus aucun workflow ne démarre).
 #   - Un job absent du pipeline ne publie AUCUN statut sur GitHub : un check exigé resterait en
 #     attente. Chaque job fait donc partie du pipeline ; il lit le périmètre (commande `sauter-si`) et

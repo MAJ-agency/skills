@@ -87,5 +87,7 @@ for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm
     // `check:circleci` lit de la documentation (la liste blanche le nomme) ; `check:actions` et `check:perimetre` non.
     assert.deepEqual(doc.appels, ['pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', ...(ci === 'circleci' ? [gate] : [])]);
     const tout = jouer(projet);
-    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', 'pnpm check:index-fusion', gate, 'pnpm check:perimetre', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
+    // P-79 : sous CircleCI, `check:actions` s'ajoute après `check:circleci` (le workflow de relance de CircleCI).
+    const gates = ci === 'circleci' ? [gate, 'pnpm check:actions'] : [gate];
+    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', 'pnpm check:index-fusion', ...gates, 'pnpm check:perimetre', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
   });

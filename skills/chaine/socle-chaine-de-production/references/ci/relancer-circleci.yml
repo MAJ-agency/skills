@@ -1,0 +1,44 @@
+# Relance de CircleCI à la sortie du brouillon (skill socle-chaine-de-production, variante CircleCI ; décision du produit
+# du 2026-12-08, P-79 ; ADR « CI sur CircleCI ou GitHub Actions », point 6). Posé avec .circleci/config.yml, pour une
+# organisation CircleCI de type OAuth : la sortie du brouillon n'y crée aucun pipeline, et un brouillon s'est arrêté vert
+# sans rien vérifier. Ce workflow n'est pas une CI : il ne vérifie rien, ne publie aucun check exigé, et ne fait
+# qu'appeler l'API de CircleCI pour lancer le pipeline de la branche de la PR.
+#   - Organisation CircleCI de type GitHub App : le déclencheur « PR marked ready for review » du projet CircleCI le
+#     remplace ; l'admin désactive ce workflow (docs/agents/chaine-admin.md, case « Relance CircleCI »).
+#   - Le jeton est un secret du dépôt, CIRCLECI_TOKEN, créé une fois par l'admin (Settings → Secrets and variables →
+#     Actions) ; aucune session ne le reçoit. Il passe à curl par un en-tête lu sur un descripteur, jamais en argument.
+#   - Une PR de fourche ne le déclenche pas (garde du job) : elle n'a ni le secret, ni de pipeline à relancer.
+# DURCISSEMENT (`pnpm check:actions` : gate actions-durcie, posé sous CircleCI pour ce seul workflow) : permissions
+# vides, aucune action tierce, aucune expression `${{ … }}` dans un `run:` (les valeurs passent par `env:`).
+name: Relancer CircleCI
+on:
+  pull_request:
+    types: [ready_for_review]
+permissions: {}
+concurrency:
+  group: relancer-circleci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  relancer:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Relancer le pipeline CircleCI de la branche
+        env:
+          CIRCLECI_TOKEN: ${{ secrets.CIRCLECI_TOKEN }}
+          BRANCHE: ${{ github.event.pull_request.head.ref }}
+          DEPOT: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CIRCLECI_TOKEN" ]; then
+            echo "::error::secret CIRCLECI_TOKEN absent : le créer (Settings → Secrets and variables → Actions), docs/agents/chaine-admin.md, case « Relance CircleCI »"
+            exit 1
+          fi
+          [[ "$BRANCHE" =~ ^[A-Za-z0-9._/-]+$ && "$DEPOT" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { echo "::error::branche ou dépôt d'une forme refusée"; exit 1; }
+          corps=$(jq -nc --arg b "$BRANCHE" '{branch: $b}')
+          reponse=$(curl -sS --fail-with-body --max-time 60 -X POST "https://circleci.com/api/v2/project/gh/$DEPOT/pipeline" \
+            -H 'Content-Type: application/json' -H @<(printf 'Circle-Token: %s\n' "$CIRCLECI_TOKEN") --data "$corps")
+          numero=$(jq -r '.number // empty' <<<"$reponse")
+          [[ "$numero" =~ ^[0-9]+$ ]] || { echo "::error::réponse de CircleCI illisible"; exit 1; }
+          echo "pipeline CircleCI $numero lancé sur $BRANCHE"
