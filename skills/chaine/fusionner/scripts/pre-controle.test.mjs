@@ -140,13 +140,17 @@ test("régime 7 : `fusion-bloquée` encore posé est refusé, avec la forme de r
   aucuneEcriture(d);
 });
 
-test("une PR en brouillon est refusée avec sa correction", () => {
+// P-79 (décision du produit du 2026-12-08) : l'ancienne attente, un brouillon refusé avec « la sortir du brouillon »,
+// décrivait le circuit d'avant. La session ne sort plus jamais sa PR du brouillon : le pré-contrôle se joue dessus.
+test("une PR en brouillon se pré-contrôle comme une autre : la session ne la sort jamais du brouillon (P-79)", () => {
   const d = monter();
   ouvrir(d, { fichiers: { "docs/a.md": "a\n" }, titre: "docs(demo): a" });
   d.github({ pulls: d.etat().pulls.map((p) => ({ ...p, draft: true })) });
   const r = pre(d);
-  assert.equal(r.status, 4, r.stdout + r.stderr);
-  assert.match(dernier(r), /PR en brouillon : .*correction : la sortir du brouillon/);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout + r.stderr, /PR en brouillon/);
+  assert.match(dernier(r), /^pré-contrôle #\d+ : vert/);
+  aucuneEcriture(d);
 });
 
 test("PR empilée : sur une parente ouverte en régime 7, sautée sans renvoi (7, elle attend) ; en régime 8, refusée (4)", () => {

@@ -6,15 +6,18 @@
 # CE QU'IL FAUT SAVOIR DE CIRCLECI
 #   - L'organisation CircleCI est de type OAuth : chaque push de chaque branche crée un pipeline
 #     (déclencheur « All pushes »), qui ne sait rien de la PR. Ouvrir une PR ou la sortir du brouillon
-#     ne crée AUCUN pipeline : seul un push en crée un. D'où la méthode : la PR sort du brouillon,
-#     PUIS le dernier push (si GitHub refuse la sortie du brouillon à la session : fermer la PR et la rouvrir hors brouillon, chaine-de-production.md § 5). « Only build pull requests » reste DÉCOCHÉ (sinon plus aucun workflow ne
-#     démarre).
+#     ne crée AUCUN pipeline : seul un push, ou un déclenchement par l'API, en crée un. D'où la méthode (P-79) : la PR
+#     reste en brouillon jusqu'à sa validation, puis le capitaine la sort du brouillon ; le déclencheur « PR marked
+#     ready for review » du projet (organisation GitHub App) ou le workflow de relance relancer-circleci.yml
+#     (organisation OAuth) lance alors son pipeline (case « Relance CircleCI » de chaine-admin.md). « Only build pull
+#     requests » reste DÉCOCHÉ (sinon plus aucun workflow ne démarre).
 #   - Un job absent du pipeline ne publie AUCUN statut sur GitHub : un check exigé resterait en
 #     attente. Chaque job fait donc partie du pipeline ; il lit le périmètre (commande `sauter-si`) et
 #     s'arrête, vert, s'il n'a rien à vérifier (`circleci-agent step halt`).
 #   - Un vert prouve une vérification. `perimetre` (scripts/ci/perimetre.mjs) lit la PR de la branche
-#     dans l'API GitHub et échoue, ROUGE, quand rien ne serait vérifié : PR en brouillon, ou branche
-#     toujours sans PR après 3 minutes de relecture. Une branche `sujet/*` ou `livraison/*` sans PR se
+#     dans l'API GitHub et échoue, ROUGE, quand rien ne serait vérifié : branche toujours sans PR après 3 minutes de
+#     relecture. Seule exception (P-79) : une PR en brouillon s'arrête verte tout de suite, sans rien vérifier ; ce vert
+#     ne prouve rien et n'est jamais lu comme une preuve (le capitaine refuse un brouillon, GitHub n'en fusionne aucun). Une branche `sujet/*` ou `livraison/*` sans PR se
 #     vérifie contre develop, sans attendre. Seule une PR vers une base hors develop, main et `sujet/`
 #     s'arrête verte. Rouge, `perimetre` ne lance aucun autre job : la PR reste rouge.
 #   - Chaque job est un check `ci/circleci: <nom>`. Les workflows `pr` et `push` portent les mêmes

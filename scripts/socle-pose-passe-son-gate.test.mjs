@@ -121,13 +121,20 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
       assert.equal(circleci.status, 0, `check:circleci : ${dire(circleci)}`);
       assert.match(circleci.stdout, /circleci-durcie: 1 fichier\(s\) durci\(s\)/, dire(circleci));
       assert.match(circleci.stdout, /CLI circleci absente hors CI/, dire(circleci));
-      assert.ok(!existsSync(join(projet, '.github/workflows/ci.yml')) && !existsSync(join(projet, 'scripts/verify/actions-durcie.mjs')) && !scripts['check:actions'], 'rien de GitHub Actions');
+      assert.ok(!existsSync(join(projet, '.github/workflows/ci.yml')) && !existsSync(join(projet, '.github/workflows/pr-titre.yml')), 'rien de la CI GitHub Actions');
+      // P-79 : le seul workflow posé sous CircleCI relance CircleCI à la sortie du brouillon ; ce n'est pas une CI, et
+      // `check:actions` le lit.
+      const relance = await jouer('check:actions', scripts['check:actions']);
+      assert.equal(relance.status, 0, `check:actions : ${dire(relance)}`);
+      assert.match(relance.stdout, /actions-durcie: 1 fichier\(s\) durci\(s\)/, dire(relance));
+      assert.ok(existsSync(join(projet, '.github/workflows/relancer-circleci.yml')), 'le workflow de relance posé');
     } else {
       // `check:actions` joue `actions-durcie` sur les deux workflows posés (A-40, A-44).
       const actions = await jouer('check:actions', scripts['check:actions']);
       assert.equal(actions.status, 0, `check:actions : ${dire(actions)}`);
       assert.match(actions.stdout, /actions-durcie: 2 fichier\(s\) durci\(s\)/, dire(actions));
       assert.ok(!existsSync(join(projet, '.circleci')) && !existsSync(join(projet, 'scripts/verify/circleci-durcie.mjs')) && !scripts['check:circleci'], 'rien de CircleCI');
+      assert.ok(!existsSync(join(projet, '.github/workflows/relancer-circleci.yml')), 'pas de relance de CircleCI sous GitHub Actions');
     }
     // Le gate du périmètre (étape 6) : sans apps/ ni packages/, rien à classer.
     const perimetre = await jouer('check:perimetre', scripts['check:perimetre']);

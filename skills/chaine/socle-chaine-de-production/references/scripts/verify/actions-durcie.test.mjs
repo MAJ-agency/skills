@@ -4,11 +4,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ecarts } from './actions-durcie.mjs';
 
-// Posés dans un projet, les workflows sont sous `.github/workflows/` ; dans le plugin, les gabarits du socle de la chaîne.
-const WORKFLOWS = ['ci.yml', 'pr-titre.yml'].map((f) => {
-  const posee = new URL(`../../.github/workflows/${f}`, import.meta.url);
-  return existsSync(posee) ? posee : new URL(`../../ci/${f}`, import.meta.url);
-});
+// Posés dans un projet, les workflows sont sous `.github/workflows/` : ceux de la CI GitHub Actions, ou, sous CircleCI, le
+// seul workflow de relance (P-79) ; dans le plugin, les trois gabarits du socle de la chaîne.
+const NOMS = ['ci.yml', 'pr-titre.yml', 'relancer-circleci.yml'];
+const PROJET = NOMS.some((f) => existsSync(new URL(`../../.github/workflows/${f}`, import.meta.url)));
+const WORKFLOWS = PROJET
+  ? NOMS.map((f) => new URL(`../../.github/workflows/${f}`, import.meta.url)).filter((u) => existsSync(u))
+  : NOMS.map((f) => new URL(`../../ci/${f}`, import.meta.url));
 const SHA = 'a'.repeat(40);
 const tete = 'name: x\non: [pull_request]\npermissions:\n  contents: read\njobs:\n  j:\n    runs-on: ubuntu-24.04\n    steps:\n';
 const checkout = `      - uses: actions/checkout@${SHA} # v4.4.0\n        with:\n          persist-credentials: false\n`;

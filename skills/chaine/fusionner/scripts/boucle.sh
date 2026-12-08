@@ -484,8 +484,33 @@ fourche_sautee() { # <n> <fichier de la sortie>
   fin=$({ grep . "$2" || true; } | tail -n 1 | tr -d '\r')
   [[ "$fin" == "#$1 : PR de fourche ("*") : sa tête vit hors du dépôt, le capitaine ne la lit pas ; sautée sans renvoi" ]]
 }
+# Brouillons validés (décision du produit du 2026-12-08, P-79) : une PR reste en brouillon jusqu'à sa validation, que
+# la CI ne vérifie pas (chaque job s'y arrête vert sans rien vérifier). file.sh la lit « brouillon validé » (vers
+# develop) ou « sujet/<nom> : brouillon validé » (sous-PR). La boucle ne fait pas le geste : GitHub ne sort une PR du
+# brouillon que par GraphQL, et l'agent capitaine le fait par l'outil MCP `update_pull_request` (skill fusionner, « Les
+# brouillons validés »). Elle écrit la ligne `[#n] À SORTIR DU BROUILLON (<base>, validée le <date>) : …`, que le
+# `Monitor` du capitaine suit. Une PR vers develop : chacune, sans limite. Une sous-PR : une par sujet à la fois. Aucune
+# tant que le sujet a une sous-PR en route (hors brouillon) ; sinon la première validée (`date_de_validation`, la
+# dernière pose de `à-fusionner`, puis le plus petit numéro), et les autres attendent leur tour
+# (`[#n] brouillon validé, attend son tour : …`). Dates illisibles (GitHub en panne) : aucun brouillon du sujet à ce
+# tour. `brouillons` : « sujet/<nom>:<numéro> », entre espaces, comme `tenus` ; « panne » à la place du numéro.
+choisir_brouillons() { # <file lue> <sous-PR en route>
+  local sujet n d choix lignes
+  while IFS= read -r sujet; do
+    case "$2" in *"$sujet"$'\t'*) continue ;; esac
+    lignes=''
+    for n in $(awk -F '\t' -v e="$sujet : brouillon validé" '$2 == e { print $1 }' <<<"$1"); do
+      d=$(date_de_validation "$n" </dev/null) || { lignes=panne; break; }
+      lignes="$lignes${d:-9999}"$'\t'"$n"$'\n'
+    done
+    if [ "$lignes" = panne ]; then choix=panne
+    else choix=$(printf '%s' "$lignes" | sort -t "$(printf '\t')" -k1,1 -k2,2n | head -n 1 | cut -f2); fi
+    [ -z "$choix" ] || printf ' %s:%s' "$sujet" "$choix"
+  done < <(awk -F '\t' 'match($2, /^sujet\/[^ ]+ : brouillon validé$/) { s = substr($2, 1, RLENGTH - length(" : brouillon validé")); if (!(s in v)) { v[s]; print s } }' <<<"$1")
+  printf ' '
+}
 traiter_sujets() {
-  local n etat sujet rc tient par liste lue enroute verrou geste tenus=' ' suspendus=' '
+  local n etat sujet rc tient par liste lue enroute verrou geste tenus=' ' suspendus=' ' brouillons
   verifier_arret
   # Séries par spec et piles : regroupées d'office (hors prio:haute et hors-sujet).
   bash "$SUJET" regrouper-series 2>&1 | sed 's#^série #[sujets] REGROUPÉE série #; s#^#  #'
@@ -501,6 +526,8 @@ traiter_sujets() {
       e = substr($2, RLENGTH + 1)
       if (e == "prête" || e == "prête (sans CI)" || e == "prête (en conflit)" || e == "CI en cours") print substr($2, 1, RLENGTH - 3) "\t" $1 "\t" e
     }' <<<"$liste")
+  # Le brouillon validé à sortir dans chaque sujet sans sous-PR en route (P-79).
+  brouillons=$(choisir_brouillons "$liste" "$enroute")
   # Qui tient déjà chaque sujet qui a plusieurs sous-PR en route, au début du tour (en-tête : marque d'un autre
   # capitaine, mémoire, « CI en cours »).
   while IFS= read -r sujet; do
@@ -558,6 +585,23 @@ traiter_sujets() {
         esac ;;
     esac
     case "$etat" in
+      # P-79 : l'agent capitaine sort du brouillon la PR validée, et la sortie du brouillon lance sa CI ; la boucle la
+      # reprend au tour suivant.
+      'brouillon validé')
+        echo "[#$n] À SORTIR DU BROUILLON (develop, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
+      sujet/*' : brouillon validé')
+        sujet=${etat%% : *}
+        case "$brouillons" in
+          *" $sujet:$n "*)
+            echo "[#$n] À SORTIR DU BROUILLON ($sujet, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
+          *" $sujet:panne "*) echo "[#$n] REPRISE à la veille suivante : événements illisibles (GitHub), aucun brouillon de $sujet n'est sorti à ce tour" ;;
+          *" $sujet:"*)
+            par=${brouillons#*" $sujet:"}
+            echo "[#$n] brouillon validé, attend son tour : #${par%% *} sort d'abord du brouillon dans $sujet" ;;
+          *)
+            par=$(awk -F '\t' -v s="$sujet" '$1 == s { print $2; exit }' <<<"$enroute")
+            echo "[#$n] brouillon validé, attend son tour : #${par:-?} passe d'abord dans $sujet" ;;
+        esac ;;
       # Régime 8 (A-243) : une PR « CI en cours » vers develop, ou la sous-PR « CI en cours » qui tient ou prend son sujet
       # (les autres attendent leur tour, plus haut, sans lecture), voit son verdict contrôlé avant sa CI, une fois par
       # sommet ; renvoyée (sortie 4), elle rend son sujet.

@@ -2,6 +2,25 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.38.0 — 2026-12-08
+
+Circuit des sous-PR en brouillon : une sous-PR ne passe la CI complète qu'une fois (décisions du produit du 2026-12-08, `P-79`). Spec et ticket : `docs/issues/circuit-des-brouillons/`.
+
+### Ce qui change
+
+- **Une PR reste en brouillon jusqu'à sa validation**, une seule règle pour les deux régimes. La session ne la sort jamais du brouillon : elle pousse, joue le pré-contrôle (qui accepte désormais un brouillon) et demande la relecture sur sa PR en brouillon (en régime 7, pose `à-fusionner` sur son brouillon). Le Relecteur relit les brouillons. La revue de ticket se joue avant la demande de relecture.
+- **Un brouillon n'est pas vérifié** (`perimetre.mjs`, skill `socle-chaine-de-production`). Sur une PR en brouillon, chaque job s'arrête vert tout de suite, sans rien vérifier, sous GitHub Actions comme sous CircleCI, où `perimetre` était rouge. Ce vert ne prouve rien et n'est jamais lu comme une preuve : le capitaine refuse un brouillon, GitHub n'en fusionne aucun, et le capitaine ignore désormais tout check commencé avant la dernière sortie du brouillon de la PR (`checks_commit`, événement `ready_for_review`). L'exception est écrite dans l'ADR de la chaîne et dans celui de la CI.
+- **Le capitaine sort du brouillon les PR qui portent `à-fusionner`** (skill `fusionner`). `file.sh` les lit « brouillon validé ». La boucle écrit `[#n] À SORTIR DU BROUILLON (<base>, validée le <date>)` : chaque PR vers develop, et une sous-PR par sujet, la première validée, quand le sujet n'a aucune sous-PR en route ; les autres attendent leur tour. L'agent capitaine fait le geste par l'outil GitHub MCP `update_pull_request` (`draft: false`) ; en session cloud, la route `gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review` sert de repli, propre à cet environnement, pas une route de GitHub (une réponse 404 ou 405 renvoie à `update_pull_request`, et le capitaine le signale à l'architecte). Puis la boucle met la PR à jour, la CI complète tourne une fois, et la PR est fusionnée.
+- **La sortie du brouillon lance la CI, sans jeton CircleCI dans aucune session.** Sous GitHub Actions, `ready_for_review` relance déjà tout. Sous CircleCI : (a) organisation GitHub App, le déclencheur « PR marked ready for review » du projet, que `perimetre` lit comme une PR ; (b) organisation OAuth, le workflow `.github/workflows/relancer-circleci.yml`, posé avec la variante CircleCI, qui appelle l'API de CircleCI avec le secret du dépôt `CIRCLECI_TOKEN`. Ce workflow n'est pas une CI : il ne vérifie rien. Le gate `actions-durcie` et `check:actions` sont posés pour lui sous CircleCI aussi.
+- **GitHub refuse la sortie du brouillon au capitaine** : pas de réouverture, qui perdrait les distributions et le verdict ; il l'écrit à l'admin. Le repli A-38 de la méthode (fermer, rouvrir hors brouillon) ne vaut plus que pour une sortie du brouillon avant toute relecture.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de la chaîne : `scripts/chaine/` (`fusionner` et `sujet`), et `scripts/ci/perimetre.mjs` (`socle-chaine-de-production`). Reposer la méthode (`docs/agents/chaine-de-production.md`), le fragment de `CLAUDE.md`, `docs/agents/issue-tracker.md` et les deux ADR.
+- Sous CircleCI : poser `.github/workflows/relancer-circleci.yml`, `scripts/verify/actions-durcie.mjs` et son banc, le script `check:actions` et son étape dans `scripts/check.mjs` (étape 6 du socle de la chaîne). Puis jouer la case « Relance CircleCI » de `docs/agents/chaine-admin.md` selon le type de l'organisation CircleCI : **(a)** organisation GitHub App, ajouter au projet le déclencheur « PR marked ready for review » et désactiver le workflow de relance ; **(b)** organisation OAuth, créer le secret du dépôt `CIRCLECI_TOKEN` (Settings → Secrets and variables → Actions).
+- Jouer la case « Sortie du brouillon par le capitaine » de `docs/agents/chaine-admin.md` : le compte du capitaine peut sortir une PR du brouillon.
+- Ajouter `À SORTIR DU BROUILLON` au filtre du `Monitor` du capitaine (skill `fusionner`).
+
 ## 9.37.0 — 2026-12-08
 
 ### Ce qui change
