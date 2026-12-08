@@ -20,6 +20,17 @@ Un défaut relevé en exploitation : dans un projet en régime 8, Prettier avait
 - Ajouter `node scripts/docs/poses-du-plugin.mjs --check` au script `check:tickets` de `package.json`, après `node scripts/verify/tickets.mjs`.
 - Reposer `scripts/agent/regles.mjs` (skill `socle-chaine-de-production`, étape 2.4).
 
+## 9.34.0 — 2026-12-08
+
+### Ce qui change
+
+- **Relecture après une simple mise à jour avec la base** (skill `relecture`, geste `delta`). Cas vécu dans un projet en régime 8 : un tour dont le seul changement était la fusion de develop dans la branche a relu toute la PR, pour 37 $. Deux causes, relevées dans le code : après un tour validé, la session n'avait pas de tour précédent et relisait le diff entier ; après un tour refusé, le geste se repliait sur le diff entier dès que la base touchait un fichier de la PR, même sans conflit. Désormais, quand le nouveau sommet ne diffère du sommet relu que par des fusions de la base (et des commits qui ne régénèrent que des index dispensés), le tour relit seulement la résolution de chaque fusion (`git show --remerge-diff`, vide sans résolution à la main), que l'axe Règles lit, et les fichiers dont le diff propre a changé, avec leur diff au sommet. Ce que la base apporte n'est plus relu. Après un tour validé, la session joue le geste sur le sommet de ce tour, suivi du mot `fusion` : tout autre changement que la fusion de la base se relit en entier, comme avant.
+- Spec et ticket : `docs/issues/relecture-fusion-de-la-base/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : le geste se joue depuis le plugin. Reposer l'ADR de la relecture indépendante (point 11) pour qu'elle le dise.
+
 ## 9.33.0 — 2026-12-08
 
 ### Ce qui change
