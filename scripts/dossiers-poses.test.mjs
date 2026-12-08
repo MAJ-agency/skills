@@ -93,3 +93,37 @@ test('eslint.config.mjs du gabarit lit le bloc de .prettierignore et en ignore c
   const etapes = Object.values(JSON.parse(lire(`${GABARIT}/package.json`))['lint-staged']).flat();
   for (const e of etapes.filter((e) => e.startsWith('eslint'))) assert.match(e, /--no-warn-ignored/, e);
 });
+
+// Copies reformatées (ticket 1 de `copies-reformatees`) : chaque skill qui pose des scripts écrit lui-même le bloc par
+// `poses-du-plugin.mjs` (skill `tickets`), à sa pose comme à sa repose. Une seule liste, que ce banc tient égale au bloc
+// du gabarit, à la recopie des gardes d'agent (`regles.mjs`) et aux dossiers que la relecture compare (`gestes.sh`).
+const OUTIL = 'skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs';
+const { DOSSIERS_POSES, ecrireBloc } = await import(join(RACINE, OUTIL));
+const { DOSSIERS_POSES: DES_GARDES } = await import(join(RACINE, 'skills/chaine/socle-chaine-de-production/references/agent/regles.mjs'));
+
+test('poses-du-plugin.mjs : sa liste est le bloc du gabarit, celle des gardes d’agent et celle de la relecture ; sur le gabarit, il ne change rien', () => {
+  const sansBarre = DOSSIERS_POSES.map((d) => d.replace(/\/$/, ''));
+  assert.deepEqual(sansBarre, blocDuPlugin(lire(`${GABARIT}/.prettierignore`)));
+  assert.deepEqual(DES_GARDES, DOSSIERS_POSES, 'regles.mjs recopie la même liste');
+  const gestes = lire('skills/chaine/relecture/scripts/gestes.sh');
+  const motifs = [...gestes.matchAll(/'\^scripts\/\(([a-z|]+)\)\/'/g)].map((m) => m[1].split('|').map((d) => `scripts/${d}`).sort());
+  assert.equal(motifs.length, 2, 'gestes.sh : copies conformes et copies reformatées');
+  for (const m of motifs) assert.deepEqual(m, [...sansBarre].sort());
+  const gabarit = lire(`${GABARIT}/.prettierignore`);
+  assert.equal(ecrireBloc(gabarit), gabarit, 'le gabarit porte déjà le bloc à jour');
+});
+
+test('chaque skill qui pose des scripts sous scripts/ joue poses-du-plugin.mjs à sa pose', () => {
+  const skills = new Set();
+  for (const [dossier, sources] of dossiersPoses()) {
+    if (Object.hasOwn(HORS_DE_LA_LISTE, dossier)) continue;
+    // Les sources qui copient (un dossier de `references/` ou de `scripts/`), pas un texte qui nomme un chemin.
+    for (const s of sources) if (!s.endsWith('.md')) skills.add(s.split('/').slice(0, 3).join('/'));
+  }
+  skills.add('skills/chaine/relecture'); // son étape 0 recopie les scripts de deux voisins
+  assert.ok(skills.size >= 9, [...skills].join(', '));
+  const muets = [...skills].filter((s) => !lire(`${s}/SKILL.md`).includes('node scripts/docs/poses-du-plugin.mjs'));
+  assert.deepEqual(muets, [], 'ces skills posent des scripts sans écrire le bloc socle:poses-du-plugin');
+  assert.match(lire('skills/chaine/tickets/SKILL.md'), /node scripts\/verify\/tickets\.mjs && node scripts\/docs\/poses-du-plugin\.mjs --check && node --test/, 'check:tickets vérifie le bloc');
+  assert.doesNotMatch(lire('skills/chaine/socle-chaine-de-production/SKILL.md'), /un projet posé sans ce bloc l'ajoute/);
+});

@@ -40,10 +40,13 @@
 //     relecture d'un commentaire neuf, jamais modifié`, lue parmi les commentaires intacts d'un compte qui compte (A-228) ;
 //   - le périmètre d'une PR de documentation (programme « périmètre figé ») : la déclaration de l'auteur, quatre lignes,
 //     `Périmètre — <objet>`, `Fichiers: <chemins ou dossiers, séparés par « , »>`, `Décisions: <texte>`, `Sujets: <texte>`,
-//     chaque valeur non vide, aucun motif à étoile, seule la première comptant ; les refus du Relecteur, `Périmètre absent`
-//     et `Périmètre dépassé — <fichiers, séparés par « , »>` ; la suite, `Suite — <objet> — <ticket ou PR>`, sur une
-//     ligne. Une déclaration modifiée après sa création, d'un compte qui compte, est une lecture illisible : sinon l'auteur
-//     élargirait son périmètre en modifiant la première puis en en écrivant une seconde.
+//     chaque valeur non vide, aucun motif à étoile, seule la dernière comptant (décision du produit du 2026-12-08 : une
+//     déclaration fausse se corrige par une déclaration neuve, jamais en modifiant l'ancienne) ; les refus du Relecteur,
+//     `Périmètre absent` et `Périmètre dépassé — <fichiers, séparés par « , »>` ; la suite, `Suite — <objet> — <ticket ou
+//     PR>`, sur une ligne. Seuls les commentaires comptent, jamais le corps de la PR, qui se modifie sans trace (A-1 du
+//     périmètre figé). Une déclaration modifiée après sa création, ou presque à la forme, d'un compte qui compte, est une
+//     lecture illisible tant qu'aucune déclaration à la forme, intacte, n'est plus récente qu'elle : la dernière seule compte,
+//     et une plus ancienne, juste, abîmée ou modifiée, ne compte plus.
 // Hors de `dernier` vivent la trace d'illisible et deux traces à règles opposées, qui ne sont pas des marques qui
 // décident : elles ne changent ni la ligne qui repart à la pose d'une étiquette, ni « déjà signalé ». La note de même
 // contenu, dont la forme abîmée est une lecture illisible (un verdict gardé ne disparaît pas sans bruit) ; la trace
@@ -443,8 +446,13 @@ export function lireMarques(commentaires, options = {}) {
     presque.push({ id, rang, date, prefixe: 'verdict', verdict: true });
     if (modifie) m.dernier = Math.max(m.dernier, rang);
   }
-  // Un arbitrage abîmé qu'une marque plus récente écarte n'est plus presque à la forme : il ne compte pas.
-  const ecarte = (p) => p.prefixe === 'Arbitrage —' && m.marquesEcartees.some((e) => e.commentaire === String(p.id) && e.rang > p.rang);
+  // Un arbitrage abîmé qu'une marque plus récente écarte n'est plus presque à la forme : il ne compte pas. Une déclaration
+  // de périmètre abîmée ou modifiée qu'une déclaration à la forme, intacte et plus récente remplace non plus : seule la
+  // dernière déclaration compte.
+  const derniereDeclaration = m.perimetres.at(-1)?.rang ?? -1;
+  const ecarte = (p) =>
+    (p.prefixe === 'Arbitrage —' && m.marquesEcartees.some((e) => e.commentaire === String(p.id) && e.rang > p.rang)) ||
+    (p.prefixe === PREFIXE_PERIMETRE.trimEnd() && p.rang < derniereDeclaration);
   presque.splice(0, presque.length, ...presque.filter((p) => !ecarte(p)));
   presque.sort((a, b) => a.rang - b.rang);
   if (presque.length > 0 && !options.tolerant) throw new LectureIllisible(causePresque(presque[0]));
@@ -899,13 +907,15 @@ function verifierPerimetre(p) {
 
 // Le contrôle du périmètre (spec « périmètre figé », règles 1 et 2, A-2, A-9, A-10) : là où la règle 6 distribuerait.
 // Il ne joue que sur une PR de documentation au diff propre non vide, quand la PR ne porte aucune distribution ou
-// qu'une déclaration retenue est plus ancienne que la première (une PR déjà distribuée sans déclaration finit sans).
+// qu'une déclaration est plus ancienne que la première (une PR déjà distribuée sans déclaration finit sans). La
+// déclaration retenue est la dernière (décision du produit du 2026-12-08) : une déclaration neuve remplace les
+// précédentes, et la session de relecture relit alors le diff entier (« périmètre déclaré depuis le tour précédent »).
 function perimetre({ etat, marques, lesTours, illisible, etiqueter, retirer, auxDeux, distribuer }) {
   const p = etat.perimetre;
   if (p === undefined || !p.documentation || p.fichiers.length === 0) return distribuer();
-  const declaration = marques.perimetres[0];
+  const declaration = marques.perimetres.at(-1);
   const premiere = marques.distributions[0];
-  if (premiere !== undefined && (declaration === undefined || declaration.rang > premiere.rang)) return distribuer();
+  if (premiere !== undefined && !marques.perimetres.some((x) => x.rang < premiere.rang)) return distribuer();
   const n = etat.numero;
   const texteAbsent = `PR ${n} : périmètre absent : écrire le commentaire \`Périmètre — …\`, puis redemander la relecture`;
   const texteDepasse = (fichiers) => `PR ${n} : périmètre dépassé : ${fichiers.join(', ')}`;

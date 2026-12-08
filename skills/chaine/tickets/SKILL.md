@@ -51,7 +51,9 @@ Dans un dépôt dont la racine est posée (`pnpm-workspace.yaml` présent) et qu
 
 `scripts/docs/renvois.mjs` importe la grammaire du socle et `scripts/verify/tickets-regles.mjs`, posé par la ligne `references/scripts/verify/*` : sans la grammaire, il sort en 2 et la nomme.
 
-Puis dans `package.json` racine, un script `check:tickets` : `node scripts/verify/tickets.mjs && node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs` (les globs sans fichier sont ignorés par `node --test`), et une étape `check:tickets` dans `scripts/check.mjs`, après `lint`. La CI du socle de la chaîne la joue ; sans ce socle, l'ajouter au job de qualité.
+Puis `node scripts/docs/poses-du-plugin.mjs`, posé par la première ligne : il écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` (les dossiers de `scripts/` que les skills posent), sans rien toucher hors du bloc ; un second passage ne change rien. Prettier, lint-staged et ESLint ne reformatent alors jamais les scripts copiés. Sans lui, un `prettier --write` reformate les copies, qui ne sont plus identiques au plugin, et la relecture les relit en entier. Chaque skill qui pose des scripts sous `scripts/` le rejoue après sa copie.
+
+Puis dans `package.json` racine, un script `check:tickets` : `node scripts/verify/tickets.mjs && node scripts/docs/poses-du-plugin.mjs --check && node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs` (les globs sans fichier sont ignorés par `node --test` ; `--check` refuse un bloc `socle:poses-du-plugin` absent ou différent, avant toute relecture), et une étape `check:tickets` dans `scripts/check.mjs`, après `lint`. La CI du socle de la chaîne la joue ; sans ce socle, l'ajouter au job de qualité.
 
 `docs/methode/nomenclature.md` § exclusions : les fichiers `.spec.md`, `.issue.md` et `.map.md` suivent cette convention, pas la nomenclature générale (leur identifiant est celui de la spec).
 

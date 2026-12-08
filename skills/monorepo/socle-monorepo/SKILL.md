@@ -53,6 +53,8 @@ Copier `references/` vers le dépôt selon la table de [`references/TABLE-RACINE
 
 **Les zones d'insertion.** `README.md`, `CLAUDE.md` et `.claude/rules/tests.md` contiennent des marqueurs `<!-- socle:<zone> -->` : c'est là que chaque skill de service insère ses lignes (une ligne de table, un paragraphe, un bloc). Les marqueurs **restent dans le fichier généré** — invisibles au rendu, ils permettent d'ajouter un service plus tard. Ne pas les supprimer, ne pas les déplacer. Cinq zones ferment une table (`socle:tests`, `socle:prerequis`, `socle:commandes`, `socle:regles`, `socle:routing`) : leur marqueur est collé à la dernière ligne de la table, et la table et son marqueur se tiennent entre `<!-- prettier-ignore-start -->` et `<!-- prettier-ignore-end -->`, pour que Prettier ne sépare pas les lignes insérées de leur table.
 
+**Une repose sur un projet déjà posé** garde le `.prettierignore` du projet : le bloc `socle:poses-du-plugin` s'y écrit ou s'y met à jour par `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`), jamais par une copie du gabarit qui effacerait les lignes du projet.
+
 Détail de ce que contient la racine et pourquoi : [`references/CONTENU.md`](references/CONTENU.md).
 
 ## Étape 3 — installer l'outillage
