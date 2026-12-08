@@ -8,10 +8,12 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - **Index générés hors du diff propre du Relecteur** (skill `relecteur`, `relecteur.mjs`). Cas vécu dans un projet en régime 8 : une PR de documentation vers develop touchait une règle. Le hook pre-push exigeait un index généré à jour ; l'auteur l'a régénéré et commité, et le Relecteur a écrit « Périmètre dépassé » sur cet index. La PR ne pouvait plus passer. Le diff propre que lit le Relecteur ne compte plus les index générés que la base déclare par un chemin littéral avec une `commande` (`lireBase` de `revue-exigee.mjs`, la liste que `C1` et le capitaine régénèrent), vers develop comme vers un sujet. Un index déclaré sans `commande`, ou par un motif, reste au diff propre.
 - Ticket : `docs/issues/relecteur-index-generes/`.
+- **Relance CircleCI, recette de l'admin** (skill `socle-chaine-de-production`, `chaine-admin.md`, case 3 bis). Une organisation CircleCI de type OAuth peut aussi utiliser le déclencheur « PR marked ready for review » : un admin installe une fois l'application GitHub de CircleCI, puis crée un pipeline GitHub App à côté du pipeline OAuth, avec ce seul déclencheur (https://circleci.com/docs/guides/integration/using-the-circleci-github-app-in-an-oauth-org/). La recette propose d'abord ce déclencheur, pour les deux types d'organisation. Le workflow `relancer-circleci.yml` et son secret ne restent qu'en repli. Limites écrites : une option par déclencheur ; une PR de fourche ne déclenche rien ; une config qui lit `pipeline.event.github.*` filtre d'abord `pipeline.event.name == "pull_request"`, ce que fait le gabarit.
 
 ### Ce qu'un projet fait pour en profiter
 
 - Rien à reposer : le Relecteur joue son script depuis le plugin.
+- Reposer `docs/agents/chaine-admin.md` et l'ADR de la CI. Sous CircleCI, l'admin joue la case 3 bis de la recette : le déclencheur, ou le workflow en repli.
 
 ## 9.38.0 — 2026-12-08
 
