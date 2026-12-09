@@ -44,7 +44,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 if (!existsSync(new URL('../docs/identifiants.mjs', import.meta.url))) {
@@ -539,6 +539,17 @@ export function ecartsUnePrUnTicket({ fichiers, ticket, annexes = [], generes = 
   return { erreurs, avertissements };
 }
 
+/**
+ * Le texte du fichier `relatif` sous `racine`, ou `''`. Le chemin résolu doit rester sous la racine : un chemin qui en sort
+ * (`../x`, un chemin absolu) n'est jamais lu. Seul un fichier ordinaire se lit, jamais un lien symbolique suivi.
+ */
+export function lireSousRacine(racine, relatif) {
+  const base = resolve(racine);
+  const chemin = resolve(base, relatif);
+  if (!chemin.startsWith(base + sep)) return '';
+  return existsSync(chemin) && lstatSync(chemin).isFile() ? readFileSync(chemin, 'utf8') : '';
+}
+
 // ── Ligne de commande ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const principal = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
@@ -568,10 +579,7 @@ if (principal) {
   }
   // Les chemins viennent de `git ls-files` : des fichiers suivis du dépôt. Seul un fichier ordinaire se lit, jamais un lien
   // symbolique suivi, qui ferait lire un fichier hors du dépôt.
-  const lire = (c) => {
-    const chemin = join(ROOT, c);
-    return existsSync(chemin) && lstatSync(chemin).isFile() ? readFileSync(chemin, 'utf8') : '';
-  };
+  const lire = (c) => lireSousRacine(ROOT, c);
   const suivis = liste(git('-c', 'core.quotePath=false', 'ls-files'));
   const doc = (motif) => suivis.filter((c) => motif.test(c));
   const regles = doc(/^docs\/metier\/regles\/[^/]+\/RULE_[^/]+\.md$/).filter((c) => identifiantDeLaRegle(basename(c)));

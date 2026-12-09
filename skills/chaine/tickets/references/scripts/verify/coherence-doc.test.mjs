@@ -20,6 +20,7 @@ const {
   ecartsTermes,
   ecartsUnePrUnTicket,
   grapheBloquants,
+  lireSousRacine,
   renvoiDeCas,
   termesDuGlossaire,
 } = await module('verify/coherence-doc.mjs');
@@ -229,4 +230,14 @@ test('la ligne de commande ne lit jamais une règle suivie par un lien symboliqu
   d.git('commit', '-q', '-m', 'docs: lien');
   const r = lancer();
   assert.doesNotMatch(r.stderr + r.stdout, /secret inconnu/, 'le contenu derrière le lien n’est jamais lu');
+});
+
+test('lireSousRacine : un chemin qui sort de la racine n\'est jamais lu', () => {
+  const d = depotJouet();
+  writeFileSync(join(d.travail, 'GLOSSARY.md'), 'dedans');
+  writeFileSync(join(dirname(d.travail), 'secret.md'), 'dehors');
+  assert.equal(lireSousRacine(d.travail, 'GLOSSARY.md'), 'dedans');
+  assert.equal(lireSousRacine(d.travail, '../secret.md'), '');
+  assert.equal(lireSousRacine(d.travail, join(dirname(d.travail), 'secret.md')), '');
+  assert.equal(lireSousRacine(d.travail, 'absent.md'), '');
 });
