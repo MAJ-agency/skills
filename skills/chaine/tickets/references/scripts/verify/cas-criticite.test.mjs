@@ -2,12 +2,12 @@
 // classeur de criticité est écrit dans la règle, ou écarté sous `extensions.casNonRetenus` avec sa raison.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { casRendus, dernieresSorties, ecarts, section } from './cas-criticite.mjs';
+import { casRendus, dernieresSorties, ecarts, fichierDeRegle, section } from './cas-criticite.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(ICI, 'cas-criticite.mjs');
@@ -71,6 +71,22 @@ test('la commande : --corps et --perimetre (le champ `corps` que perimetre.mjs �
     const p = jouer('--perimetre', 'perimetre.json');
     assert.equal(p.status, 0, p.stdout + p.stderr);
     assert.equal(jouer().status, 2);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+test('le fichier d’une règle : seul un identifiant à la forme d’une règle est cherché, et jamais à travers un lien symbolique', () => {
+  const racine = mkdtempSync(join(tmpdir(), 'cas-criticite-'));
+  try {
+    const dossier = join(racine, 'docs/metier/regles/all');
+    mkdirSync(dossier, { recursive: true });
+    writeFileSync(join(dossier, `${ID}.md`), '---\nid: x\n---\n');
+    writeFileSync(join(racine, 'secret.md'), 'secret\n');
+    symlinkSync(join(racine, 'secret.md'), join(dossier, 'RULE_ALL_FAC-99.md'));
+    assert.equal(fichierDeRegle(racine, ID), join(dossier, `${ID}.md`));
+    assert.equal(fichierDeRegle(racine, 'RULE_ALL_FAC-99'), null, 'un lien symbolique n’est jamais rendu');
+    for (const id of ['../secret', '', '..', 'a/b', '-x']) assert.equal(fichierDeRegle(racine, id), null, JSON.stringify(id));
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }

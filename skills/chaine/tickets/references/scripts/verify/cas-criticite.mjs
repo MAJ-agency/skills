@@ -76,8 +76,14 @@ export function casRendus(yaml) {
   return ids;
 }
 
-/** Le fichier d'une règle sous `docs/metier/regles/` : `<id>.md`, ou `<id>-<slug>.md` ; `null` sinon. */
+/**
+ * Le fichier d'une règle sous `docs/metier/regles/` : `<id>.md`, ou `<id>-<slug>.md` ; `null` sinon. L'identifiant vient du
+ * corps de la PR : il ne sert qu'à comparer des noms d'entrées, jamais à construire un chemin, et seul un identifiant à la
+ * forme d'une règle (lettres, chiffres, `_`, `-`, `.`) est cherché. Seul un fichier ordinaire est rendu, jamais un lien
+ * symbolique (qui ferait lire un fichier hors du dossier).
+ */
 export function fichierDeRegle(racine, id) {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(id)) return null;
   const dossier = join(racine, 'docs/metier/regles');
   if (!existsSync(dossier)) return null;
   const pile = [dossier];
@@ -86,7 +92,7 @@ export function fichierDeRegle(racine, id) {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const chemin = join(d, e.name);
       if (e.isDirectory()) pile.push(chemin);
-      else if (e.name === `${id}.md` || (e.name.startsWith(`${id}-`) && e.name.endsWith('.md'))) return chemin;
+      else if (e.isFile() && (e.name === `${id}.md` || (e.name.startsWith(`${id}-`) && e.name.endsWith('.md')))) return chemin;
     }
   }
   return null;
