@@ -2,6 +2,17 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.39.1 — 2026-12-09
+
+### Ce qui change
+
+- **Bancs de la veille sous macOS** (skill `fusionner`, `veille.test.mjs`). Cas vécu : dans un projet dont le hook pre-push joue les bancs de la chaîne, deux cas de `veille.test.mjs` échouaient sur un Mac, et chaque push qui touchait la chaîne restait rouge. « --etat : le fichier d'arrêt posé… » attendait un chemin parti de `os.tmpdir()` (`/var/folders/…`), alors que le script rend le chemin réel (`/private/var/folders/…`, `git rev-parse --path-format=absolute`) : le chemin attendu part désormais de `realpathSync`. « --etat lit l'état sous le verrou… » attendait une seule lecture de l'heure, alors que `heure_de` appelle `date -d` (GNU, refusé sous macOS) puis `date -r` (BSD) : le banc exige au moins une lecture, toutes verrou tenu. `veille.sh` ne change pas, la propriété vérifiée non plus.
+- **Ascendance documentaire sous macOS** (skill `sujet`, `sujet.sh`). La ligne `ASCENDANCE DOCUMENTAIRE` passait la liste des fichiers à `paste -sd ,` sans `-` ; le `paste` de macOS exige un fichier, la liste sortait vide, et trois bancs de `sujet-fusionner.test.mjs` échouaient. `paste -sd , -` lit l'entrée standard.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `veille.test.mjs` (`fusionner poser`) et `sujet.sh` (`sujet poser`), si la chaîne tourne sur des Mac.
+
 ## 9.41.0 — 2026-12-09
 
 Le quatrième changement prévu pour la 9.39.0, livré à part : la 9.39.0 a été fusionnée avant lui.
