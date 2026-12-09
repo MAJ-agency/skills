@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { ENV, depotJouet, module, script } from '../docs/depot-jouet.mjs';
@@ -212,4 +212,18 @@ test('la ligne de commande : seuls les fichiers que la branche change sont jugé
   assert.doesNotMatch(r.stderr, /RULE_ALL_CHF-4\.md:1 : fichier du diff/, 'la règle portée par Règles: est couverte');
   r = lancer('--base', 'origin/absente');
   assert.deepEqual([r.status, /rien n'est jugé/.test(r.stdout)], [0, true]);
+});
+
+test('la ligne de commande ne lit jamais une règle suivie par un lien symbolique : un fichier hors du dépôt ne se lit pas', () => {
+  const d = depotJouet({ fichiers: { 'GLOSSARY.md': GLOSSAIRE.texte } });
+  const lancer = (...args) => spawnSync(process.execPath, [script('verify/coherence-doc.mjs'), ...args], { cwd: d.travail, env: { ...ENV, PATH: d.bin, PROJET_RACINE: d.travail }, encoding: 'utf8' });
+  d.git('fetch', '-q', 'origin');
+  d.git('switch', '-q', '-c', 'feat/spec-all-chf-1-02-lien');
+  writeFileSync(join(d.travail, 'secret.md'), regle('Le **secret inconnu** est ailleurs.').texte.replace('RULE_ALL_CHF-3', 'RULE_ALL_CHF-5'));
+  mkdirSync(join(d.travail, 'docs/metier/regles/all'), { recursive: true });
+  symlinkSync('../../../../secret.md', join(d.travail, 'docs/metier/regles/all/RULE_ALL_CHF-5.md'));
+  d.git('add', '-A');
+  d.git('commit', '-q', '-m', 'docs: lien');
+  const r = lancer();
+  assert.doesNotMatch(r.stderr + r.stdout, /secret inconnu/, 'le contenu derrière le lien n’est jamais lu');
 });

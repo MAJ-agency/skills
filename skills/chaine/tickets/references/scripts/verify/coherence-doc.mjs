@@ -43,7 +43,7 @@
  * Sorties : 0 sans erreur (les avertissements s'écrivent) ; 1 une erreur ou plus ; 2 usage ou grammaire absente.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -566,7 +566,12 @@ if (principal) {
     console.log(`coherence-doc : base « ${base} » illisible (git fetch origin, ou --base <réf>) : rien n'est jugé`);
     process.exit(0);
   }
-  const lire = (c) => (existsSync(join(ROOT, c)) ? readFileSync(join(ROOT, c), 'utf8') : '');
+  // Les chemins viennent de `git ls-files` : des fichiers suivis du dépôt. Seul un fichier ordinaire se lit, jamais un lien
+  // symbolique suivi, qui ferait lire un fichier hors du dépôt.
+  const lire = (c) => {
+    const chemin = join(ROOT, c);
+    return existsSync(chemin) && lstatSync(chemin).isFile() ? readFileSync(chemin, 'utf8') : '';
+  };
   const suivis = liste(git('-c', 'core.quotePath=false', 'ls-files'));
   const doc = (motif) => suivis.filter((c) => motif.test(c));
   const regles = doc(/^docs\/metier\/regles\/[^/]+\/RULE_[^/]+\.md$/).filter((c) => identifiantDeLaRegle(basename(c)));
