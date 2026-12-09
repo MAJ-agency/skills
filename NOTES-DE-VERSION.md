@@ -13,6 +13,18 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - Reposer `veille.test.mjs` (`fusionner poser`) et `sujet.sh` (`sujet poser`), si la chaîne tourne sur des Mac.
 
+## 9.41.0 — 2026-12-09
+
+Le quatrième changement prévu pour la 9.39.0, livré à part : la 9.39.0 a été fusionnée avant lui.
+
+### Ce qui change
+
+- **Les cas rendus par le classeur de criticité, en CI** (skill `tickets`, `scripts/verify/cas-criticite.mjs`). Cas vécu dans un projet en régime 8 : le dernier bloquant d'une PR de documentation de plus de dix tours venait d'un cas rendu par le classeur, absent de la règle. Le script lit la section `## Criticité` du corps de la PR, et refuse chaque cas de la dernière sortie du classeur qui n'est ni dans `cases` de la règle, ni sous `extensions.casNonRetenus` (`[{ id, reason }]`, la clé libre du schéma d'Anchorpost, que la CLI accepte) avec sa raison. Le job `qualite` le joue sur toute PR, documentation seule comprise, sous les deux CI. `perimetre.mjs` y écrit le corps de la PR (`corps`). L'en-tête se lit par `casDeRegle` (`double-relecture.mjs`).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/verify/cas-criticite.mjs` (`tickets poser`), `scripts/ci/perimetre.mjs` et `scripts/chaine/double-relecture.mjs`, puis ajouter l'étape « Cas rendus par le classeur de criticité (PR) » au job `qualite` de la CI posée (`.circleci/config.yml` ou `.github/workflows/ci.yml`). Un cas rendu non retenu s'écrit sous `extensions.casNonRetenus` de la règle.
+
 ## 9.39.0 — 2026-12-08
 
 Cas vécu : une PR de documentation seule d'un projet en régime 8, d'une quarantaine de fichiers, a enchaîné plus de dix tours de relecture en une journée. Trois réglages coupent ces tours (décisions de l'architecte du 2026-12-08, au nom du produit).
