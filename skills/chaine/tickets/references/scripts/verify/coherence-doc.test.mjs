@@ -4,6 +4,9 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { ENV, depotJouet, module, script } from '../docs/depot-jouet.mjs';
+// La CI qui joue ces bancs nomme sa propre branche (`GITHUB_HEAD_REF` sous GitHub Actions, `CIRCLE_BRANCH` sous CircleCI) :
+// le script la lirait à la place de la branche du dépôt jouet. Le banc ne les transmet jamais.
+const SANS_BRANCHE_DE_CI = Object.fromEntries(Object.entries(ENV).filter(([k]) => k !== 'GITHUB_HEAD_REF' && k !== 'CIRCLE_BRANCH'));
 
 const {
   avertissementsGlossaire,
@@ -185,7 +188,7 @@ test('la ligne de commande : seuls les fichiers que la branche change sont jugé
   };
   const ancienne = regle('Une **notion inconnue** existe déjà.');
   const d = depotJouet({ fichiers: { 'GLOSSARY.md': GLOSSAIRE.texte, [REGLE]: ancienne.texte } });
-  const lancer = (...args) => spawnSync(process.execPath, [script('verify/coherence-doc.mjs'), ...args], { cwd: d.travail, env: { ...ENV, PATH: d.bin, PROJET_RACINE: d.travail }, encoding: 'utf8' });
+  const lancer = (...args) => spawnSync(process.execPath, [script('verify/coherence-doc.mjs'), ...args], { cwd: d.travail, env: { ...SANS_BRANCHE_DE_CI, PATH: d.bin, PROJET_RACINE: d.travail }, encoding: 'utf8' });
   d.git('fetch', '-q', 'origin');
   let r = lancer();
   assert.equal(r.status, 0, r.stderr);
@@ -216,7 +219,7 @@ test('la ligne de commande : seuls les fichiers que la branche change sont jugé
 
 test('la ligne de commande ne lit jamais une règle suivie par un lien symbolique : un fichier hors du dépôt ne se lit pas', () => {
   const d = depotJouet({ fichiers: { 'GLOSSARY.md': GLOSSAIRE.texte } });
-  const lancer = (...args) => spawnSync(process.execPath, [script('verify/coherence-doc.mjs'), ...args], { cwd: d.travail, env: { ...ENV, PATH: d.bin, PROJET_RACINE: d.travail }, encoding: 'utf8' });
+  const lancer = (...args) => spawnSync(process.execPath, [script('verify/coherence-doc.mjs'), ...args], { cwd: d.travail, env: { ...SANS_BRANCHE_DE_CI, PATH: d.bin, PROJET_RACINE: d.travail }, encoding: 'utf8' });
   d.git('fetch', '-q', 'origin');
   d.git('switch', '-q', '-c', 'feat/spec-all-chf-1-02-lien');
   writeFileSync(join(d.travail, 'secret.md'), regle('Le **secret inconnu** est ailleurs.').texte.replace('RULE_ALL_CHF-3', 'RULE_ALL_CHF-5'));
