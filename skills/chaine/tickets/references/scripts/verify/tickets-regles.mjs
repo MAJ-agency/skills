@@ -688,6 +688,16 @@ export function controlerTicket({
         erreurs.push({ ligne: r.ligne, message: 'Règles: — dit que le ticket ne réalise aucune règle : pas avec une autre ligne `Règles:` (une seule ligne)' });
     }
   }
+  // Une PR, un ticket (décision du produit du 2026-12-08) : un ticket ouvert ne réalise que les règles d'un seul groupe,
+  // un même couple `<CTX>_<TRI>` (`ALL_CHF`). Le contexte seul ne découpe rien dans un projet à contexte unique.
+  if (!/^(?:Fait\b|wontfix)/.test(status?.valeur ?? '')) {
+    const groupes = groupesDeRegles(regles.flatMap((r) => (r.valeur === '—' ? [] : reglesCitees(r.valeur).cites)));
+    if (groupes.length > 1)
+      erreurs.push({
+        ligne: regles[0].ligne,
+        message: `Règles: couvre ${groupes.length} groupes de règles (${groupes.join(', ')}) : un ticket ne réalise que les règles d'un même couple <CTX>_<TRI> ; découper en un ticket par groupe`,
+      });
+  }
   // `Prouve:` (K3) : les règles que le ticket prouve sans les réaliser ; jamais une règle de `Règles:`, qui garde le sens
   // de ce que la feature réalise (`P-34`) et seule fait descendre la criticité d'une feature.
   const prouve = [];
@@ -750,6 +760,20 @@ export function controlerTicket({
     for (const e of ecartsPreuvesDesSurfaces(lignes)) erreurs.push({ ligne: e.ligne, message: `ready-for-agent : ${e.message}` });
   }
   return { status: status?.valeur ?? null, type: type?.valeur ?? null, pret, erreurs, avertissements };
+}
+
+/**
+ * Les groupes de règles d'une liste d'identifiants : `RULE_ALL_CHF-3` → `ALL_CHF`, triés, sans doublon. Une règle de
+ * socle (`ALL`) rejoint le groupe du même trigramme dans un autre contexte : `RULE_NORD_LIC-5`, qui l'instancie
+ * (`instanceOf`), et `RULE_ALL_LIC-3` forment un seul groupe, `NORD_LIC`.
+ */
+export function groupesDeRegles(ids) {
+  const groupes = new Set(ids.map((id) => lireIdentifiant(id)).filter(Boolean).map((l) => `${l.contexte}_${l.trigramme}`));
+  for (const g of [...groupes]) {
+    const [ctx, tri] = g.split('_');
+    if (ctx === 'ALL' && [...groupes].some((h) => h !== g && h.endsWith(`_${tri}`))) groupes.delete(g);
+  }
+  return [...groupes].sort();
 }
 
 export const PHASES = ['1-grilling', '2-decoupage', '3-specs-en-fusion', '4-vague-<k>', '5-livraison', '6-nettoyage', 'fini'];

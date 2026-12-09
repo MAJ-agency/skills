@@ -212,6 +212,15 @@ jobs:
             f=/tmp/espace/ci/perimetre.json
             [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
             node scripts/verify/cas-criticite.mjs --perimetre /tmp/espace/ci/perimetre.json
+      # La cohérence de la documentation et « une PR, un ticket » (scripts/verify/coherence-doc.mjs, skill tickets), sur une
+      # PR seule, contre sa base ; la branche se lit dans CIRCLE_BRANCH. Même règle que GitHub Actions.
+      - run:
+          name: Cohérence de la documentation (PR)
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
+            [ -f scripts/verify/coherence-doc.mjs ] || { echo "coherence-doc.mjs absent (skill tickets d'avant 9.42.0) : contrôle sauté"; exit 0; }
+            node scripts/verify/coherence-doc.mjs --base "origin/$(jq -r .base "$f")" --pr
       # C1 de la relecture : les index générés à jour (scripts/ci/index-a-jour.sh), sur une PR seule, contre sa base lue
       # dans le périmètre (récupérée par `branches-de-base`) ; documentation seule comprise. Même règle que GitHub Actions.
       - run:

@@ -2,6 +2,30 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.42.0 — 2026-12-09
+
+### Ce qui change
+
+- **Contrôles de cohérence de la documentation** (skill `tickets`, `scripts/verify/coherence-doc.mjs`). Cas vécu dans un projet en régime 8 : sur une PR de documentation de quatre tours, 75 bloquants de relecture ont été classés, dont une cinquantaine qu'une machine prend avant la relecture. Le script les refuse sur les seuls fichiers que la branche change, à trois moments : avant le commit (hook pre-commit, sur l'index), avant le push (`check:tickets`) et en CI sur une PR. Erreurs :
+  - un terme en gras de l'énoncé d'une règle absent du glossaire ;
+  - un passage barré d'une règle encore écrit, non barré, dans une spec, un ticket, le glossaire ou une autre règle ;
+  - un cas (`RULE_…#cas`) d'une règle ni sur `Règles:` ni sur `Prouve:`, ou laissé à un ticket qui ne le cite pas ;
+  - un ticket cité hors de la chaîne `Blocked by:` ;
+  - la colonne « Bloqué par » d'une spec qui diffère des tickets ;
+  - une entrée du registre des questions qui n'est pas une question, ou tranchée sans réponse ; une question renvoyée au registre sans entrée ;
+  - une décision que la carte marque remplacée, encore citée par un ticket.
+
+  Avertissement : une entrée du glossaire liée à une règle modifiée et laissée telle quelle. Le contrôle des cas rendus par le classeur de criticité est dans la 9.39.0.
+- **Une PR, un ticket.** En CI, sur une PR, chaque fichier du diff est couvert par le ticket de la branche : `Fichiers:`, `Fichiers chauds:`, ses règles, sa spec, sa carte ; les index générés sont exclus. De la documentation non couverte est une erreur, du code un avertissement. Le gate `tickets` refuse un ticket ouvert dont `Règles:` couvre plus d'un groupe `<CTX>_<TRI>` ; une règle `ALL` rejoint le groupe de son trigramme.
+- Le gabarit de carte dit comment marquer une décision remplacée.
+- Spec et ticket : `docs/issues/coherence-de-la-documentation/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/verify/` (skill `tickets` : `coherence-doc.mjs` et `tickets-regles.mjs`), le script `check:tickets` de `package.json` (`node scripts/verify/coherence-doc.mjs` après `tickets.mjs`) et `docs/agents/gabarits/carte.map.md`.
+- Reposer le hook `.husky/pre-commit` (`socle-monorepo`) et l'étape « Cohérence de la documentation (PR) » de la CI (`.github/workflows/ci.yml` ou `.circleci/config.yml`).
+- Découper en un ticket par groupe un ticket ouvert qui réalise des règles de deux groupes.
+
 ## 9.41.1 — 2026-12-09
 
 Cas vécu dans un projet : une PR supprimait un index généré de 15 791 lignes et retirait sa déclaration de la liste des index ; la relecture double le relisait à chaque tour, de l'ordre de 50 à 95 $ par tour, avec des axes « non exécuté » quand les sous-agents n'arrivaient pas à le lire.
