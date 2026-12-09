@@ -1580,6 +1580,63 @@ test("le diff relu ne perd aucun fichier : ce que la PR déclare index généré
   assert.equal(readFileSync(join(p.brouillonsDe(m3), "attendus.txt"), "utf8"), "", "attendus.txt vide : aucun axe, seul C1 se joue");
 });
 
+test("un index à commande que la base déclare et que la PR supprime sort du diff relu, même retiré de la liste par la PR ; un index modifié et retiré de la liste, ou créé et ajouté à la liste par la PR, reste relu", { timeout: 180_000 }, () => {
+  const LISTE = "scripts/docs/index-generes.json";
+  const NEUF = "docs/index-neuf.md";
+  const p = projetJouet([INDEX_ADR]);
+  // 1. Supprimé et retiré de la liste : dispensé parce que supprimé, nommé à la sortie du geste.
+  p.git(p.auteur, "switch", "-q", "-c", "feat/spec-all-fac-1-03-index-supprime", "origin/sujet/facture");
+  p.git(p.auteur, "rm", "-q", "docs/adr/README.md");
+  p.ecrire(LISTE, JSON.stringify({ index: [] }));
+  p.ecrire(TOTAL, "export const total = () => 1;\n");
+  const sommet1 = p.commit("feat(facture): SPEC_ALL_FAC-1.03 l'index des ADR supprimé");
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  p.cloner();
+  const m1 = PR("30", "sujet/facture", "feat/spec-all-fac-1-03-index-supprime", sommet1);
+  const B1 = p.brouillonsDe(m1);
+  assert.equal(p.joue("etape2", m1).status, 0);
+  assert.equal(p.joue("liste", m1).status, 0);
+  assert.ok(listeDe(join(B1, "fichiers.txt")).includes("docs/adr/README.md"), "l'index supprimé est dans la liste de la PR");
+  const r1 = p.joue("diff", m1);
+  assert.equal(r1.status, 0, r1.sortie);
+  assert.deepEqual(listeDe(join(B1, "index-supprimes.txt")), ["docs/adr/README.md"], "l'index que la base déclare et que la PR supprime est dispensé");
+  assert.deepEqual(listeDe(join(B1, "dispenses.txt")), [], "la tête ne le déclare plus : il n'est pas dans dispenses.txt");
+  assert.ok(!listeDe(join(B1, "attendus.txt")).includes("docs/adr/README.md"), "l'index supprimé n'est pas attendu au diff relu");
+  assert.ok(!listeDe(join(B1, "relus.txt")).includes("docs/adr/README.md"), "l'index supprimé n'est pas relu");
+  assert.ok(listeDe(join(B1, "relus.txt")).includes(LISTE) && listeDe(join(B1, "relus.txt")).includes(TOTAL), "la liste des index et le code restent relus");
+  assert.match(r1.stdout, /^index générés supprimés par la PR, hors du diff relu : 1$/m);
+  assert.match(r1.stdout, /^docs\/adr\/README\.md$/m, "le geste nomme l'index supprimé");
+  // 2. Modifié et retiré de la liste : relu.
+  p.git(p.auteur, "switch", "-q", "-C", "feat/spec-all-fac-1-03-index-modifie", "origin/sujet/facture");
+  p.ecrire(LISTE, JSON.stringify({ index: [] }));
+  p.ecrire("docs/adr/README.md", "- ADR_ALL_ARC-1-socle.md\n- une ligne écrite à la main\n");
+  const sommet2 = p.commit("feat(facture): SPEC_ALL_FAC-1.03 l'index des ADR modifié");
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  const m2 = PR("31", "sujet/facture", "feat/spec-all-fac-1-03-index-modifie", sommet2);
+  const B2 = p.brouillonsDe(m2);
+  assert.equal(p.joue("etape2", m2).status, 0);
+  assert.equal(p.joue("liste", m2).status, 0);
+  const r2 = p.joue("diff", m2);
+  assert.equal(r2.status, 0, r2.sortie);
+  assert.deepEqual([listeDe(join(B2, "index-supprimes.txt")), listeDe(join(B2, "dispenses.txt"))], [[], []], "rien n'est dispensé");
+  assert.ok(listeDe(join(B2, "relus.txt")).includes("docs/adr/README.md"), "l'index modifié et retiré de la liste est relu");
+  assert.doesNotMatch(r2.stdout, /index générés supprimés/);
+  // 3. Créé et ajouté à la liste par la PR : la base ne le déclare pas, il est relu.
+  p.git(p.auteur, "switch", "-q", "-C", "feat/spec-all-fac-1-03-index-cree", "origin/sujet/facture");
+  p.ecrire(LISTE, JSON.stringify({ index: [INDEX_ADR, { chemin: NEUF, commande: "true" }] }));
+  p.ecrire(NEUF, "- un index neuf\n");
+  const sommet3 = p.commit("feat(facture): SPEC_ALL_FAC-1.03 un index créé");
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  const m3 = PR("32", "sujet/facture", "feat/spec-all-fac-1-03-index-cree", sommet3);
+  const B3 = p.brouillonsDe(m3);
+  assert.equal(p.joue("etape2", m3).status, 0);
+  assert.equal(p.joue("liste", m3).status, 0);
+  const r3 = p.joue("diff", m3);
+  assert.equal(r3.status, 0, r3.sortie);
+  assert.deepEqual([listeDe(join(B3, "index-supprimes.txt")), listeDe(join(B3, "dispenses.txt"))], [[], ["docs/adr/README.md"]], "l'index créé n'est pas dispensé : la base ne le déclare pas");
+  assert.ok(listeDe(join(B3, "relus.txt")).includes(NEUF), "l'index créé et ajouté à la liste par la PR est relu");
+});
+
 test("ce qu'une PR ne peut pas sortir du diff relu : des noms hostiles (accent, espace, apostrophe, guillemet, saut de ligne, -n, $(…)), un index déclaré par motif ou voisin d'un index à parenthèses, du code sous __snapshots__, un texte que .gitattributes dit binaire ; le lockfile, un .snap et un binaire sont toujours nommés ; un binaire sous un chemin sensible se voit, et un binaire qui n'est ni une image, ni une police, ni une archive est illisible", { timeout: 180_000 }, () => {
   const MOTIF = { chemin: "packages/contrats/src/generes/*.ts", commande: "true" };
   const PARENTHESES = { chemin: "apps/web/app/(admin)/index.ts", commande: "true" };
