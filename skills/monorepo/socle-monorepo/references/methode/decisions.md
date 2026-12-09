@@ -2,11 +2,11 @@
 
 Comment on écrit ce qui a été tranché. Trois artefacts, trois rôles distincts qu'il ne faut pas mélanger.
 
-| Artefact                           | Répond à                       | Ne contient jamais                               |
-| ---------------------------------- | ------------------------------ | ------------------------------------------------ |
-| [`GLOSSARY.md`](../../GLOSSARY.md) | **que veut dire ce mot ?**     | de détail d'implémentation, de spec, de décision |
-| [`docs/adr/`](../adr/)             | **pourquoi ce choix ?**        | de règle métier (elle va au registre)            |
-| `docs/metier/regles/`              | **que doit faire le métier ?** | de justification technique                       |
+| Artefact                           | Répond à                       | Ne contient jamais                        |
+| ---------------------------------- | ------------------------------ | ----------------------------------------- |
+| [`GLOSSARY.md`](../../GLOSSARY.md) | **que veut dire ce mot ?**     | de règle, de renvoi, de spec, de décision |
+| [`docs/adr/`](../adr/)             | **pourquoi ce choix ?**        | de règle métier (elle va au registre)     |
+| `docs/metier/regles/`              | **que doit faire le métier ?** | de justification technique                |
 
 ---
 
@@ -72,7 +72,7 @@ Format retenu : MADR simplifié. Le minimum viable d'une ADR est un paragraphe ;
 
 - **Nommage du fichier : `ADR_<CTX>_<TRI>-<n>-<slug>.md`** — le type `ADR`, le contexte (`ALL` pour une décision qui vaut partout), le trigramme du sujet, une séquence unique par type, contexte et trigramme. Règle complète et registre : [`nomenclature.md`](nomenclature.md). **Si le sujet n'a pas encore de trigramme, l'inscrire au registre avant de créer le fichier** — c'est une étape de la procédure, pas une exception. Une décision transverse porte le trigramme réservé `ARC` et vit à la racine de `docs/adr/` ; une décision rattachée à un sujet vit dans le sous-dossier de ce sujet. **`docs/adr/` n'a pas d'index** — le nom du fichier porte l'identité (`ADR_ALL_ARC-1`), lister le dossier suffit.
 - **Créer `docs/adr/` paresseusement** : à la première ADR, pas avant.
-- **Une ADR n'est jamais supprimée.** Elle est `dépréciée` ou `remplacée par`, avec sa raison.
+- **Une ADR n'est jamais supprimée.** Elle est `dépréciée` ou `remplacée par`, avec sa raison. Une décision qui en renverse ou en amende une autre suit [« Une décision qui en renverse une autre »](#une-décision-qui-en-renverse-une-autre).
 - Le re-grilling d'une ADR ajoute une section `## Amendements du grill (JJ/MM/AAAA)` — voir [grilling.md](grilling.md#re-griller-ce-qui-a-déjà-été-décidé).
 
 ---
@@ -101,6 +101,9 @@ _Éviter_ : utilisateur, compte, licencié
 
 - **Être tranchant.** Quand plusieurs mots existent pour le même concept, en choisir un et lister les autres sous `_Éviter_`.
 - **Définitions serrées.** Une à deux phrases maximum. Définir ce que la chose **est**, pas ce qu'elle fait.
+- **Des mots, jamais des règles.** Une entrée dit ce que le mot désigne, son nom en code, les mots à éviter, ce qu'il ne faut pas confondre avec lui. Jamais un énoncé de règle : ce qui bloque, compte, est refusé, est obligatoire ou permis, une condition, un calcul, un seuil, une valeur par défaut. Jamais un renvoi à une décision (`A-n`, `P-n`), à une règle (`RULE_…`), à une ADR ou à une spec. Une règle s'écrit **une seule fois**, dans son fichier de règle (registre ci-dessous) ; la spec et les tickets la citent par son identifiant sans la reformuler. Sinon, la règle vit en deux endroits, et le jour où une décision la renverse, la copie du glossaire continue de l'énoncer.
+- **Une PR qui touche le glossaire** retire les énoncés de règle et les renvois des entrées qu'elle touche : l'énoncé part dans le fichier de la règle (à créer s'il n'existe pas), le glossaire garde la définition.
+- **Le gate `glossaire`** (`scripts/verify/glossaire.mjs`, dans `pnpm check:contexte`) refuse, dans chaque `GLOSSARY.md`, hors préambule, hors section « Règles de tenue » et hors commentaires HTML, une ligne qui porte un identifiant de la nomenclature, une décision `A-<n>` ou `P-<n>`, ou un marqueur normatif de sa liste fermée (doit, obligatoire, interdit, jamais, toujours, bloque, refusé, seulement si, sauf si, par défaut, au plus…). Un projet existant gèle une fois ses entrées fautives dans `scripts/verify/glossaire-dette.json` (`--geler`) ; la dette ne grandit plus, et la CI de la chaîne refuse une entrée gelée que la PR touche (`--base`).
 - **Seulement les termes propres au contexte de ce projet.** Les concepts génériques de programmation (timeout, type d'erreur, patterns utilitaires) n'y ont pas leur place, même si le projet les emploie massivement. Le test avant d'ajouter un terme : _est-ce un concept propre à ce contexte, ou un concept général de programmation ?_ Seul le premier entre.
 - **Grouper sous des sous-titres** quand des grappes naturelles émergent. Si tout tient dans un domaine cohérent, une liste plate suffit.
 - **Mise à jour en ligne, pendant la session** — jamais en lot après coup.
@@ -129,6 +132,16 @@ Décision et alternatives écartées : `ADR_ALL_ARC-<N>` (le registre, un fichie
 - **Les champs propres à un projet** (une estimation, un chantier) vivent sous `extensions`, que le schéma laisse passer et qu'Anchorpost ignore.
 - Les questions non arbitrées vivent dans `docs/questions-ouvertes.md`, datées et sourcées. Une question dont la ligne `Bloque :` cite une règle la marque « a une question ouverte », sans toucher à ses statuts.
 - **Aucun annuaire écrit à la main.** La vue d'ensemble d'un registre est l'index généré `anchorpost/anchorpost.json`, qui porte pour chaque règle ses statuts, ses liens et les tests qui la prouvent.
+
+---
+
+## Une décision qui en renverse une autre
+
+Une décision qui renverse ou amende une décision antérieure (une ADR, une règle, une décision `A-n` ou `P-n` d'une carte) ne laisse aucune trace vivante de l'ancienne.
+
+1. **Avant le commit**, la session cherche dans `GLOSSARY.md` et dans tout `docs/` chaque endroit qui cite l'ancienne décision : par son identifiant (`git grep -n -w '<identifiant>' -- GLOSSARY.md docs/`) **et** par ses mots (les termes de son énoncé, la valeur ou le seuil qu'elle fixait).
+2. **Elle corrige tous ces endroits dans le même commit** que la décision nouvelle : une spec, un ticket ou une règle qui énonçait l'ancienne est réécrit ou cite la nouvelle ; une entrée du glossaire qui la portait n'en garde que la définition.
+3. **La recherche jouée va dans le corps de la PR** : chaque commande, telle que jouée, et ce qu'elle a trouvé (ou « aucune occurrence »), pour que le relecteur la rejoue.
 
 ---
 

@@ -2,6 +2,25 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.43.0 — 2026-12-09
+
+Décision du produit : dans les projets posés par ces skills, le glossaire ne définit que des mots. Cas vécu dans un projet : le glossaire portait des règles (ce qui bloque, un seuil, une valeur par défaut) et des renvois à des décisions ; une décision renversée y laissait l'ancienne règle vivante, qu'une session lisait comme un fait.
+
+### Ce qui change
+
+- **La consigne** (skill `socle-monorepo`, gabarit `GLOSSARY.md` et `docs/methode/decisions.md`). Une entrée dit ce que le mot désigne, son nom en code, les mots à éviter, ce qu'il ne faut pas confondre avec lui. Jamais un énoncé de règle, jamais un renvoi à une décision (`A-n`, `P-n`), à une règle, à une ADR ou à une spec : une règle s'écrit une seule fois, dans son fichier, et la spec et les tickets la citent par son identifiant. Une PR qui touche le glossaire retire les énoncés et les renvois des entrées qu'elle touche.
+- **Une décision qui en renverse ou en amende une autre** (`docs/methode/decisions.md`, nouvelle section ; skill `architecte`). Avant le commit, la session cherche dans `GLOSSARY.md` et tout `docs/` chaque endroit qui cite l'ancienne, par son identifiant et par ses mots, les corrige tous dans le même commit, et écrit la recherche jouée dans le corps de la PR.
+- **Le gate `glossaire`** (skill `socle-monorepo`, `scripts/verify/glossaire.mjs`, `glossaire-regles.mjs`, `glossaire-dette.json`, dans `check:contexte`). Il refuse, dans chaque `GLOSSARY.md` suivi, hors préambule, hors section « Règles de tenue » et hors commentaires HTML, une ligne qui porte un identifiant de la nomenclature, une décision `A-<n>` ou `P-<n>`, ou un marqueur normatif de sa liste fermée ; le message nomme la ligne et l'entrée, et dit la correction. Dette à exceptions décroissantes : la clé `entrees` s'écrit une fois (`--geler`), `--elaguer` retire les entrées éteintes.
+- **Une entrée gelée que la PR touche est refusée** (skill `socle-chaine-de-production`). Nouvelle étape « Glossaire, entrées touchées par la PR » du job `qualite`, sous les deux CI : `node scripts/verify/glossaire.mjs --base` contre la base de la PR.
+- **La relecture bloque** un énoncé de règle ou un renvoi dans une entrée du glossaire touchée par le diff : `D1` (skills `revue-de-ticket` et `relecture`), `U1` (axe Documentation simple), `M4` (axe Règles métier).
+- Spec et ticket : `docs/issues/glossaire-sans-regle/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/verify/glossaire.mjs`, `glossaire-regles.mjs` et `glossaire-dette.json` (`socle-monorepo`, qui exige `scripts/docs/identifiants.mjs`), ajouter `&& node scripts/verify/glossaire.mjs` au script `check:contexte` du `package.json`, et reposer `docs/methode/decisions.md` et la section « Règles de tenue » du `GLOSSARY.md`.
+- Un glossaire qui porte déjà des énoncés de règle ou des renvois : `node scripts/verify/glossaire.mjs --geler` une fois, puis chaque PR qui touche une entrée gelée la corrige.
+- Puis ajouter l'étape « Glossaire, entrées touchées par la PR » au job `qualite` de la CI posée (`.circleci/config.yml` ou `.github/workflows/ci.yml`), le script posé avant elle.
+
 ## 9.41.1 — 2026-12-09
 
 Cas vécu dans un projet : une PR supprimait un index généré de 15 791 lignes et retirait sa déclaration de la liste des index ; la relecture double le relisait à chaque tour, de l'ordre de 50 à 95 $ par tour, avec des axes « non exécuté » quand les sous-agents n'arrivaient pas à le lire.

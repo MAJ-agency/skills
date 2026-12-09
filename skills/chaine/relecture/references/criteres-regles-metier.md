@@ -61,7 +61,9 @@ M4  Vocabulaire — glossaire du projet, ADR sur la langue des identifiants. Un 
     avec son nom en code ; l'énoncé d'une règle emploie le terme du glossaire, jamais un mot que
     son entrée déconseille (« Ne pas dire », `_Avoid_`) ; une entrée du glossaire que le diff
     ajoute ou change ne contredit ni une autre entrée, ni l'énoncé d'une règle qui emploie le
-    terme ; un même terme n'a pas deux entrées.
+    terme ; un même terme n'a pas deux entrées. Une entrée du glossaire que le diff ajoute ou
+    change ne porte ni énoncé de règle ni renvoi à une décision, une règle, une ADR ou une spec
+    (le sens de `D1`) : l'énoncé va dans le fichier de la règle.
 M5  Périmètre — docs/agents/chaine-de-production.md § 5 (« Périmètre, règle 3 »). Seulement si la
     PR porte une déclaration de périmètre (l'entrée « Déclaration de périmètre »). Une décision,
     un fait ou une ADR que la déclaration ne nomme pas est un bloquant. Sa correction est le
