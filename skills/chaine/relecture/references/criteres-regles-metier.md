@@ -4,6 +4,10 @@ L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand el
 
 `M1` redit le critère `D8` de l'axe Documentation, mot pour mot (`scripts/relecture.test.mjs` le tient) : quand les deux axes sont joués sur la même PR et relèvent le même écart, le verdict n'en garde qu'un constat. `M5` est le critère de périmètre de l'axe, comme `D9` et `K7` le sont des deux autres ; `D1` à `D8` restent le bloc du régime 7, `D9` est propre au régime 8, et `M1` redit toujours `D8`. Les définitions de `M2` et de `M3` sont celles du skill `criticite` (son prompt, `criticite/references/prompt.md`). L'axe ne sait pas qui a écrit une ligne : là où un critère dit « un agent » ou « une personne », il lit qui la règle ou la section « Criticité » nomme, et la session, au tri, tient toute PR qu'elle relit pour celle d'un agent.
 
+Critères de complétude des cas : `M2`.
+
+La ligne ci-dessus, de cette forme exacte, est lue par la machine (`gestes.sh controle`) : un constat qui ne cite qu'un critère de complétude dit un cas ou une famille qui manque, pas un comportement faux. Après une décision de plafond finale ou le plafond d'office, il part sous « Relevés tardifs », même sur une règle haute (décision de l'architecte du 2026-12-08, P-79). Un critère de complétude ajouté à la grille s'ajoute à cette ligne.
+
 ```text
 M1  Criticité tracée — skill criticite. Seulement si l'index commis du projet, anchorpost/anchorpost.json,
     porte "schema": "3" : l'axe le lit dans l'index, jamais dans ce que dit la PR. Tout diff

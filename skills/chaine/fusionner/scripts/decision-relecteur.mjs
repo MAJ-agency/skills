@@ -100,6 +100,9 @@ export const PREFIXE_NOTE = 'Même contenu — ';
 export const TEXTE_PERIMETRE_ABSENT = 'Périmètre absent';
 export const PREFIXE_PERIMETRE = 'Périmètre — ';
 export const PREFIXE_DEPASSE = 'Périmètre dépassé — ';
+// Le refus d'une PR de documentation trop grande (`relecture.tailleDocumentation`, décision de l'architecte du 2026-12-08,
+// P-79) : `Taille dépassée — <k> fichiers, plafond <n>`, puis le découpage proposé.
+export const PREFIXE_TAILLE = 'Taille dépassée — ';
 export const CAUSE_PERIMETRE_MODIFIE = 'déclaration de périmètre modifiée après sa création';
 export const VERDICT_ILLISIBLE = 'verdict illisible'; // le champ `perimetre` d'un `distribuer` que le contrôle n'a pas joué
 
@@ -130,6 +133,7 @@ const TIRET = ' — ';
 const VALEUR = '(\\S(?:.*\\S)?)';
 const FORME_PERIMETRE = new RegExp(`^Périmètre — ${VALEUR}\nFichiers: ${VALEUR}\nDécisions: ${VALEUR}\nSujets: ${VALEUR}$`);
 const FORME_DEPASSE = new RegExp(`^Périmètre dépassé — ${VALEUR}$`);
+const FORME_TAILLE = /^Taille dépassée — ([1-9][0-9]*) fichiers, plafond ([1-9][0-9]*)$/;
 const FORME_SUITE = /^Suite — ([^\n]*\S[^\n]*) — ([^\n]*\S[^\n]*)$/;
 // Une liste de chemins séparés par « , » : chacun non vide, aucun motif à étoile ; `null` sinon.
 const chemins = (texte) => {
@@ -321,6 +325,13 @@ const MARQUES = [
     },
   },
   {
+    prefixe: 'Taille dépassée',
+    lire: (corps) => {
+      const m = FORME_TAILLE.exec(corps.split('\n')[0]);
+      return m && { tailles: { fichiers: Number(m[1]), plafond: Number(m[2]) } };
+    },
+  },
+  {
     prefixe: 'Suite — ',
     lire: (corps) => {
       const m = FORME_SUITE.exec(corps);
@@ -365,7 +376,7 @@ const TRACES_ILLISIBLES = [PREFIXE_TRACE, PREFIXE_NOTE];
  *   presque à la forme
  */
 export function lireMarques(commentaires, options = {}) {
-  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitrages: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], validations: [], demandesModifiees: [], ecarts: [], marquesEcartees: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], suites: [], presque: [], dernier: -1 };
+  const m = { verdicts: [], verdictsModifies: [], distributions: [], demandes: [], plafonds: [], decisions: [], finales: [], arbitrages: [], arbitragesEcartes: [], pannes: [], illisibles: [], notes: [], validations: [], demandesModifiees: [], ecarts: [], marquesEcartees: [], perimetres: [], perimetresAbsents: [], perimetresDepasses: [], tailles: [], suites: [], presque: [], dernier: -1 };
   const { retenus, ecartes } = retenir(commentaires);
   const presque = [];
   // Les verdicts d'un compte qui compte que rien ne rattache : `Tour:` ou `Session:` ne se lit pas.
@@ -892,13 +903,41 @@ export function decider(etat) {
     return enPanneDefinitive();
   }
 
+  // L'attente du tour précédent (décision de l'architecte du 2026-12-08, P-79) : la tête a changé pendant un tour qui
+  // attend encore un verdict (une session de sa dernière distribution sans verdict, échéance non passée, aucune
+  // attendue `morte` ou `plafond`). Aucun tour neuf ne part : le tour en cours s'achève, par son verdict ou son délai,
+  // puis le tour neuf part sur la tête du moment. Cas vécu : un push pendant un tour en lançait un autre aussitôt, et
+  // une PR de documentation a enchaîné plus de dix tours en une journée.
+  // `tours` lit « abandonné » un tour qui ne porte plus sur la tête, ni refusé ni validé : c'est justement ce tour qu'on
+  // attend. Un tour déjà refusé a son issue (le refus) : le tour neuf part sans attendre ses autres verdicts.
+  if (dernier !== null && !dernier.surLaTete && dernier.etat === 'abandonne') {
+    const attendues = dernier.sessions.filter((s) => dernier.verdicts[s] === undefined);
+    if (attendues.length > 0) {
+      const echeance = Math.min(...attendues.map((s) => depuis(dernier, s))) + delaiMs;
+      const finie = maintenant > echeance || attendues.some((s) => ['morte', 'plafond'].includes(propre(connues, s)));
+      if (!finie) return rien(6, 'attente-du-tour-precedent', { attendues, echeance });
+    }
+  }
+
   // Règle 6 — la tête n'a pas de tour : un tour neuf, sauf si le périmètre d'une PR de documentation le refuse.
   return perimetre({ etat, marques, lesTours, illisible, etiqueter, retirer, auxDeux, distribuer: () => distribuer(6, null) });
+}
+
+/**
+ * Le commentaire `Taille dépassée — <k> fichiers, plafond <n>`, puis le découpage proposé : une PR par groupe, un groupe
+ * par fichier de règle (avec les specs et les tickets dont la ligne `Règles:` la cite), le reste en un groupe à part.
+ * @param {{ groupe: string, fichiers: string[] }[]} decoupage
+ */
+export function ecrireTaille(fichiers, plafond, decoupage) {
+  const lignes = decoupage.map((g) => `- ${g.groupe} : ${g.fichiers.join(', ')}`);
+  return [`${PREFIXE_TAILLE}${fichiers} fichiers, plafond ${plafond}`, ...(lignes.length > 0 ? ['', 'Découpage proposé, une PR par groupe :', ...lignes] : [])].join('\n');
 }
 
 // La forme de la clé `perimetre`, quand l'appelant la donne.
 function verifierPerimetre(p) {
   if (p === undefined) return;
+  if (p.taille !== undefined && p.taille !== null && !(Number.isSafeInteger(p.taille) && p.taille >= 1)) refuser('perimetre.taille', 'un entier, 1 ou plus, ou null');
+  if (p.decoupage !== undefined && (!Array.isArray(p.decoupage) || p.decoupage.some((g) => typeof g?.groupe !== 'string' || !Array.isArray(g.fichiers)))) refuser('perimetre.decoupage', '[{ groupe, fichiers }]');
   const liste = (x) => Array.isArray(x) && x.every((f) => typeof f === 'string');
   if (!estObjet(p) || typeof p.documentation !== 'boolean' || !liste(p.fichiers)) refuser('perimetre', '{ documentation: booléen, fichiers: chemins, delta?: chemins ou « illisible », cause? }');
   if (p.delta !== undefined && p.delta !== ILLISIBLE && !liste(p.delta)) refuser('perimetre.delta', `des chemins, ou « ${ILLISIBLE} »`);
@@ -913,6 +952,14 @@ function verifierPerimetre(p) {
 function perimetre({ etat, marques, lesTours, illisible, etiqueter, retirer, auxDeux, distribuer }) {
   const p = etat.perimetre;
   if (p === undefined || !p.documentation || p.fichiers.length === 0) return distribuer();
+  // La taille d'abord (`relecture.tailleDocumentation`, P-79) : au-delà du plafond, aucun tour, et le découpage proposé.
+  // Rejoué : la marque plus récente que la dernière demande, le geste ne fait que tenir l'étiquette.
+  if (p.taille !== undefined && p.taille !== null && p.fichiers.length > p.taille) {
+    const texte = `PR ${etat.numero} : taille dépassée : ${p.fichiers.length} fichiers, plafond ${p.taille} : découper la PR, puis redemander la relecture`;
+    const derniere = marques.tailles.at(-1);
+    if (derniere !== undefined && derniere.rang > (marques.demandes.at(-1)?.rang ?? -1)) return etiqueter(6, 'à-reprendre', texte);
+    return { regle: 6, geste: 'perimetre', commentaire: ecrireTaille(p.fichiers.length, p.taille, p.decoupage ?? []), poser: 'à-reprendre', retirer: retirer('à-reprendre'), lignes: auxDeux(texte) };
+  }
   const declaration = marques.perimetres.at(-1);
   const premiere = marques.distributions[0];
   if (premiere !== undefined && !marques.perimetres.some((x) => x.rang < premiere.rang)) return distribuer();

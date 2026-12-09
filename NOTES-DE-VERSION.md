@@ -2,6 +2,23 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.39.0 — 2026-12-08
+
+Cas vécu : une PR de documentation seule d'un projet en régime 8, d'une quarantaine de fichiers, a enchaîné plus de dix tours de relecture en une journée. Trois réglages coupent ces tours (décisions de l'architecte du 2026-12-08, au nom du produit).
+
+### Ce qui change
+
+- **Aucun tour neuf tant que le tour précédent attend un verdict** (skill `relecteur`, `decision-relecteur.mjs`). Un push pendant un tour ne relance plus rien avant que ce tour s'achève, par son verdict, son délai ou une session hors service (raison `attente-du-tour-precedent`). Un tour déjà refusé a son issue : le tour neuf part sans attendre ses autres verdicts.
+- **Après le plafond, un cas manquant part en suite** (skill `relecture`). Après une décision de plafond finale ou le plafond d'office, un constat de l'axe Règles métier qui ne cite que des critères de complétude des cas part sous « Relevés tardifs », même sur une règle haute. La liste se lit dans la grille (ligne « Critères de complétude des cas : `M2`. »). La session écrit la décision dans `<brouillons>/plafond.txt`, et `gestes.sh controle` refuse le même bloquant admis `règle haute`.
+- **Refus d'une PR de documentation trop grande** (skills `relecteur` et `fusionner`). Nouvelle sous-clé facultative `relecture.tailleDocumentation`, `{ "fichiers": <n> }`, sans valeur par défaut : sans elle, pas de contrôle. Au-delà, le Relecteur ne distribue pas la PR, écrit `Taille dépassée — <k> fichiers, plafond <n>` avec un découpage proposé par règle (un groupe par fichier de règle, avec les specs et tickets qui la citent, le reste à part), et pose `à-reprendre`.
+- **Non livré : le contrôle des cas rendus par le classeur de criticité.** La clé décidée, `casNonRetenus`, est refusée par le schéma strict de la CLI Anchorpost (2.0.4) ; la décision est demandée au produit (`docs/issues/couper-les-tours/`).
+- Spec et tickets : `docs/issues/couper-les-tours/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de la chaîne (`fusionner poser` : `decision-relecteur.mjs`, `revue-exigee.mjs`), l'ADR de la relecture indépendante (point 15) et la méthode.
+- Pour limiter la taille d'une PR de documentation, poser `"tailleDocumentation": { "fichiers": <n> }` sous `relecture` dans `.claude/chaine.json`.
+
 ## 9.38.1 — 2026-12-08
 
 ### Ce qui change

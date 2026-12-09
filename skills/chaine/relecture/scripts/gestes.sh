@@ -1242,6 +1242,29 @@ if (forme > 0) {
   console.log(`${forme} bloquant(s) de forme (\`D7\`, ou \`S11\` sur un fichier de test) : la forme ne bloque à aucun tour ; sous « Pour la passe de forme », ou en doute (SKILL.md, étape 7, « La forme »)`);
   process.exit(1);
 }' "$f"
+  # Après une décision de plafond finale ou le plafond d'office (`<brouillons>/plafond.txt`, que la session écrit à l'étape
+  # 1), un cas manquant n'est pas un bloquant (décision de l'architecte du 2026-12-08, P-79) : un bloquant de l'axe Règles
+  # métier admis « règle haute » dont la cellule « Critère » ne cite que des critères de complétude est refusé ; il va
+  # sous « Relevés tardifs ». La liste des critères de complétude se lit dans la grille, jamais ici.
+  if [ -s "$B/plafond.txt" ]; then
+    node --input-type=module -e '
+import { readFileSync } from "node:fs";
+const grille = readFileSync(process.argv[2], "utf8").replace(/\r\n/g, "\n");
+const ligne = grille.split("\n").find((l) => /^Critères de complétude des cas : .+\.$/.test(l));
+if (ligne === undefined) { console.log("grille sans la ligne « Critères de complétude des cas : … » : le contrôle ne se joue pas"); process.exit(12); }
+const completude = [...ligne.matchAll(/`([A-Z][0-9]+)`/g)].map((m) => m[1]);
+const cites = (cellule) => [...cellule.matchAll(/(?<![A-Za-z0-9_-])([A-Z][0-9]+)(?![0-9A-Za-z_])/g)].map((m) => m[1]);
+const cas = readFileSync(process.argv[1], "utf8").replace(/\r\n/g, "\n").split("\n").filter((l) => l.startsWith("| bloquant | ")).filter((l) => {
+  const k = l.replace(/^\|/, "").replace(/(?<!\\)\|\s*$/, "").split(/(?<!\\)\|/).map((x) => x.trim());
+  if (k.length !== 6 || !/Règles métier/.test(k[1]) || !/; admis : règle haute\s*$/.test(k[5])) return false;
+  const c = cites(k[2]);
+  return c.length > 0 && c.every((x) => completude.includes(x));
+}).length;
+if (cas > 0) {
+  console.log(`${cas} bloquant(s) de complétude des cas (${completude.join(", ")}) admis « règle haute » après le plafond : un cas manquant part sous « Relevés tardifs » (SKILL.md, étape 7, « Après une décision de plafond finale »)`);
+  process.exit(1);
+}' "$f" "$KIT/references/criteres-regles-metier.md"
+  fi
   node --input-type=module -e 'import{readFileSync}from"node:fs";import{pathToFileURL}from"node:url";const m=await import(pathToFileURL(process.argv[2]).href);const{corpsLu,lireVerdict}=m;const c=corpsLu(readFileSync(process.argv[1],"utf8"));const v=lireVerdict(c);const d=!v?["marque absente en première ligne"]:v.illisible?v.defauts:v.verdict==="incomplet"&&v.bloquants>0?["incomplet avec des bloquants : un bloquant gardé donne refusé"]:[];const n=v&&typeof m.fichiersNommes==="function"?m.fichiersNommes(c).illisibles:0;if(n>0)d.push(`${n} ligne(s) du corps hors de leur forme : la cellule « Fichier et ligne » d’un bloquant, ou une puce « Écartés au tri » (verdict.md)`);if(v&&typeof m.lireCorrections==="function"){const k=m.lireCorrections(c);if(k.illisibles>0)d.push(k.illisibles===1?"une puce « Pour la passe de forme » hors de sa forme (verdict.md)":`${k.illisibles} puces « Pour la passe de forme » hors de leur forme (verdict.md)`);const p=k.corrections.length+k.illisibles;if(k.annonce!==null&&k.annonce!==p)d.push(`« Pour la passe de forme » : ${k.annonce} annoncé, ${p} puces`)}const j=c.split("\n").filter((l)=>l.startsWith("| bloquant | ")).filter((l)=>{const k=l.replace(/^\|/,"").replace(/(?<!\\)\|\s*$/,"").split(/(?<!\\)\|/).map((x)=>x.trim());return k.length!==6||!/^si le constat restait : (?!—)\S.*? ; test : \S/.test(k[5])}).length;if(j>0)d.push(`${j} bloquant(s) sans « si le constat restait : <…> ; test : <…> » dans la dernière cellule (verdict.md)`);const L=c.split("\n");const r=L.findIndex((l)=>/^Relevés tardifs : (?:0|[1-9][0-9]*)\.$/.test(l.trimEnd()));if(r>=0){let t=0,h=0;for(let i=r+1;i<L.length&&L[i].trim()!=="";i++){if(/^- \S/.test(L[i]))t++;else h++}const a=Number(L[r].trimEnd().slice("Relevés tardifs : ".length,-1));if(h>0)d.push(`${h} ligne(s) sous « Relevés tardifs » hors de la forme d’une puce (verdict.md)`);if(a!==t)d.push(`« Relevés tardifs » : ${a} annoncé, ${t} puces`);const b=L.filter((l)=>l.startsWith("| bloquant | ")).filter((l)=>!/; admis : (?:repris|modifiée|sécurité|règle haute)\s*(?<!\\)\|\s*$/.test(l)).length;if(b>0)d.push(`${b} bloquant(s) d’un tour borné sans « ; admis : repris | modifiée | sécurité | règle haute » à la fin de la dernière cellule (verdict.md)`)}if(d.length){console.log(d.join(" ; "));process.exit(1)}console.log(v.verdict,v.bloquants,v.tour,v.sommet,v.session,v.securite)' "$f" "$S/scripts/chaine/verdict.mjs"
 }
 
