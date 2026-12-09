@@ -1197,7 +1197,7 @@ fusionner() {
     # Dit une fois par delta : relu à chaque contrôle, le même delta ne se redit pas.
     [ "$(sed -n '2,$p' <<<"$lu")" != "$delta_doc" ] || return 0
     delta_doc=$(sed -n '2,$p' <<<"$lu")
-    echo "ASCENDANCE DOCUMENTAIRE : #$n en retard sur $base de la seule documentation ($(grep -c . <<<"$delta_doc") fichier(s) : $(paste -sd , <<<"$delta_doc" | sed 's/,/, /g')) : aucune mise à jour, la CI du sommet $(git rev-parse --short "$sommet") fait foi"
+    echo "ASCENDANCE DOCUMENTAIRE : #$n en retard sur $base de la seule documentation ($(grep -c . <<<"$delta_doc") fichier(s) : $(paste -sd , - <<<"$delta_doc" | sed 's/,/, /g')) : aucune mise à jour, la CI du sommet $(git rev-parse --short "$sommet") fait foi"
   }
   controler
   if [ "${verdict%%$'\n'*}" = retard ] && essayer_documentaire; then :
