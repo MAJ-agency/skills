@@ -492,6 +492,26 @@ export function enTeteDeRegle(contenu) {
   return { niveau, code, enVigueur: !HORS_VIGUEUR.includes(statut) };
 }
 
+/**
+ * Les cas d'un fichier de règle (`cases[].id`) et ses cas rendus non retenus (`extensions.casNonRetenus[] = { id,
+ * reason }`, décision de l'architecte du 2026-12-08, P-79), pour le contrôle `cas-criticite.mjs` du skill tickets : `{
+ * cas, casNonRetenus }`. Même lecteur que `enTeteDeRegle`, mêmes refus de forme (`Illisible`) ; une entrée sans `id` ou
+ * sans `reason` lisible vaut `null` à sa place, que le contrôle refuse. `casNonRetenus` vaut `null` quand la clé
+ * existe sans être une liste.
+ */
+export function casDeRegle(contenu) {
+  const m = EN_TETE.exec(contenu);
+  if (!m) illisible("ligne 1 : pas d'en-tête YAML (`---` en première ligne, sans rien devant, refermé par une ligne `---`)");
+  const [racine] = arbreDeLEnTete(m[1].split(/\r?\n/));
+  const texteDe = (x) => (estScalaire(x) ? x.texte : null);
+  const casLus = racine.get('cases');
+  const cas = Array.isArray(casLus) ? casLus.map((e) => (e instanceof Map ? texteDe(e.get('id')) : null)) : [];
+  const extensions = racine.get('extensions');
+  const lus = extensions instanceof Map ? extensions.get('casNonRetenus') : undefined;
+  const casNonRetenus = lus === undefined ? [] : Array.isArray(lus) ? lus.map((e) => (e instanceof Map ? { id: texteDe(e.get('id')), reason: texteDe(e.get('reason')) } : { id: null, reason: null })) : null;
+  return { cas, casNonRetenus };
+}
+
 // ── L'index Anchorpost ────────────────────────────────────────────────────────────────────────────────────────────
 /** Les règles d'un index au pivot 2 ou 3 : Map clé comparable → `{ cle, niveau, code, enVigueur }`. Autre chose : `Illisible`. */
 export function reglesDeLIndex(texte) {

@@ -23,7 +23,8 @@
 // Rouge, le script écrit quand même le JSON, puis sort en 1 : les autres jobs ne démarrent pas.
 // Aucune valeur `pipeline.event.github.*` n'est interpolée dans une commande (gate circleci-durcie).
 //
-// Écrit SORTIE : { evenement, pr, base, base_sha, tete_sha, de, a, hors, pret, code, doc, titre, notes[] }
+// Écrit SORTIE : { evenement, pr, base, base_sha, tete_sha, de, a, hors, pret, code, doc, titre, corps, notes[] }
+//   - corps : le corps de la PR vérifiée ('' sans PR ou sans corps), que lit scripts/verify/cas-criticite.mjs ;
 //   - code  : autre chose que de la documentation seule (`test-db`) ;
 //   - doc   : documentation seule (`pnpm check` en CHECK_DOC_SEULE=1 dans `qualite`), d'après la liste
 //             blanche de scripts/chemins-documentation.json ;
@@ -323,6 +324,7 @@ export async function executer({ env, git, chercher, attendre, chemins, jobs, de
       code: d.code,
       doc: d.doc,
       titre: v.pr !== null && (base === 'develop' || base.startsWith('sujet/')),
+      corps: typeof v.pr?.body === 'string' ? v.pr.body : '',
       ...lourds.drapeaux,
       notes: [v.note, d.note, lourds.note],
     },
@@ -405,7 +407,7 @@ export function executerActions({ env, git, evenement, chemins, jobs }) {
     code: 0,
     resultat: {
       evenement: 'pr', pr: numero, base, base_sha: fusion, tete_sha: tete, de: fusion, a: tete, hors: 'origin/develop',
-      pret: true, code: d.code, doc: d.doc, titre: base === 'develop' || base.startsWith('sujet/'), ...lourds.drapeaux,
+      pret: true, code: d.code, doc: d.doc, titre: base === 'develop' || base.startsWith('sujet/'), corps: typeof pr.body === 'string' ? pr.body : '', ...lourds.drapeaux,
       notes: [`PR #${numero} vers ${base}.`, d.note, lourds.note],
     },
   };
