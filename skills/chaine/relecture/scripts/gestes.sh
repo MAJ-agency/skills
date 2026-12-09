@@ -189,7 +189,7 @@ reformatees_du_plugin() {
 empreinte() {
   local f h e
   for f in session.txt pr.txt fichiers.txt attendus.txt relus.txt diff.patch binaires.txt illisibles.txt sensibles.txt \
-    binaires-sensibles.txt dispenses.txt copies.txt reformatees.txt hors.txt sans-ecart.txt ticket.txt titre.txt resolution.patch resolution.txt; do
+    binaires-sensibles.txt dispenses.txt index-supprimes.txt copies.txt reformatees.txt hors.txt sans-ecart.txt ticket.txt titre.txt resolution.patch resolution.txt; do
     if [ -f "$B/$f" ]; then h=$(git hash-object -- "$B/$f") || return 1; printf '%s %s\n' "$h" "$f"; else dire "absent $f"; fi
   done
   if [ -f "$B/delta.fait" ]; then h=$(git hash-object -- "$B/delta.fait") || return 1; printf '%s %s\n' "$h" delta.fait; fi
@@ -295,7 +295,7 @@ diff_relu() {
   cd "$S"
   [ -f "$B/liste.faite" ] || quitter 12 "liste des fichiers absente"
   rm -rf -- "$B/lots" "$B/diff.fait" "$B/delta.fait" "$B/delta"
-  rm -f -- "$B/diff.patch" "$B/copies.txt" "$B/reformatees.txt" "$B/stat.txt" "$B/attendus.txt" "$B/relus.txt" "$B/manquants.txt" "$B/binaires.txt" "$B/illisibles.txt" \
+  rm -f -- "$B/diff.patch" "$B/index-supprimes.txt" "$B/supprimes-pr.txt" "$B/hors-zones.txt" "$B/copies.txt" "$B/reformatees.txt" "$B/stat.txt" "$B/attendus.txt" "$B/relus.txt" "$B/manquants.txt" "$B/binaires.txt" "$B/illisibles.txt" \
     "$B/resolution.patch" "$B/resolution.txt" "$B/fusion.txt"
   # Aucun attribut git ne joue (l'arbre vide pour source), les chemins sans citation des accents, sans renommages.
   export GIT_ATTR_SOURCE=$ARBRE_VIDE
@@ -309,6 +309,13 @@ diff_relu() {
   (cd "$A" && bash -c '. "$1/scripts/chaine/github.sh" && index_json' _ "$S") > "$B/index-tete.json" || quitter 12 "liste des index de la tête illisible"
   jq -r "$L" < "$B/index-tete.json" | sort -u > "$B/index-tete.txt" || quitter 12 "liste des index de la tête illisible"
   comm -12 "$B/index-base.txt" "$B/index-tete.txt" | { filtrer -Fxv scripts/docs/index-generes.json; } | { filtrer .; } > "$B/dispenses.txt"
+  # Un index à commande que la base déclare et que la PR supprime sort aussi du diff relu, même si la tête ne le déclare
+  # plus : il n'y a rien à régénérer ni à relire. Cas vécu : un index de 15 791 lignes supprimé, relu à chaque tour. Un
+  # index que la PR modifie ou crée sans que la base le déclare reste relu.
+  git -C "$A" -c core.quotePath=false diff --name-only --no-renames --diff-filter=D "origin/$base...HEAD" > "$B/supprimes-pr.txt" ||
+    quitter 12 "liste des fichiers supprimés illisible"
+  sort -u "$B/supprimes-pr.txt" | comm -12 - "$B/index-base.txt" | comm -23 - "$B/dispenses.txt" |
+    { filtrer -Fxv scripts/docs/index-generes.json; } | { filtrer .; } > "$B/index-supprimes.txt"
   if [ ! -s "$B/fichiers.txt" ]; then
     : > "$B/attendus.txt"
     touch "$B/diff.fait"
@@ -318,7 +325,8 @@ diff_relu() {
   local zones s=0
   copies_du_plugin > "$B/copies.txt" || quitter 12 "empreintes du plugin illisibles : copies non reconnues"
   reformatees_du_plugin > "$B/reformatees.txt" || quitter 12 "copies du plugin illisibles : copies reformatées non reconnues"
-  mapfile -t zones < <(filtrer -Fxv -f "$B/copies.txt" "$B/fichiers.txt")
+  cat "$B/copies.txt" "$B/index-supprimes.txt" > "$B/hors-zones.txt"
+  mapfile -t zones < <(filtrer -Fxv -f "$B/hors-zones.txt" "$B/fichiers.txt")
   # Que des copies conformes : aucun diff à écrire, les listes qui suivent le disent.
   if [ "${#zones[@]}" -gt 0 ]; then
     (cd "$A" && REVUE_DIR="$B" bash "$S/scripts/chaine/diff-revue.sh" "origin/$base" "${zones[@]/#/:(literal)}") > "$B/diff-revue.out" 2> "$B/diff-revue.err" || s=$?
@@ -333,7 +341,7 @@ diff_relu() {
   git -C "$A" diff --name-only --no-renames "origin/$base...HEAD" > "$B/ecarts-cites.txt" || quitter 12 "liste des écarts illisible"
   sort -u "$B/ecarts-cites.txt" > "$B/ecarts.txt"
   git -C "$A" diff --name-only --no-renames -z "origin/$base...HEAD" > "$B/ecarts.z" || quitter 12 "liste des écarts illisible"
-  sort -u "$B/fichiers.txt" | comm -23 - "$B/dispenses.txt" | comm -23 - "$B/copies.txt" > "$B/a-relire.txt"
+  sort -u "$B/fichiers.txt" | comm -23 - "$B/dispenses.txt" | comm -23 - "$B/index-supprimes.txt" | comm -23 - "$B/copies.txt" > "$B/a-relire.txt"
   comm -23 "$B/a-relire.txt" "$B/ecarts.txt" > "$B/sans-ecart.txt"
   comm -12 "$B/a-relire.txt" "$B/ecarts.txt" > "$B/changes.txt"
   { filtrer -Ev '^pnpm-lock\.yaml$|\.snap$' "$B/changes.txt"; } > "$B/attendus.txt"
@@ -372,6 +380,7 @@ diff_relu() {
   touch "$B/diff.fait"
   [ -s "$B/attendus.txt" ] || [ -s "$B/resolution.txt" ] || dire "aucun axe"
   dire "diff relu : $(lignes "$B/relus.txt") fichiers, $(lignes "$B/diff.patch") lignes ; hors du diff : $(lignes "$B/hors.txt") ; sans écart : $(lignes "$B/sans-ecart.txt") ; binaires : $(lignes "$B/binaires.txt"), dont illisibles : $(lignes "$B/illisibles.txt")"
+  if [ -s "$B/index-supprimes.txt" ]; then dire "index générés supprimés par la PR, hors du diff relu : $(lignes "$B/index-supprimes.txt")" "$(cat "$B/index-supprimes.txt")"; fi
   if [ -s "$B/copies.txt" ]; then dire "copies conformes du plugin, hors du diff relu : $(lignes "$B/copies.txt")" "$(cat "$B/copies.txt")"; fi
   if [ -s "$B/reformatees.txt" ]; then
     dire "copies reformatées du plugin, relues : $(lignes "$B/reformatees.txt")" "$(cat "$B/reformatees.txt")" \
