@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.41.1 — 2026-12-09
+
+Cas vécu dans un projet : une PR supprimait un index généré de 15 791 lignes et retirait sa déclaration de la liste des index ; la relecture double le relisait à chaque tour, de l'ordre de 50 à 95 $ par tour, avec des axes « non exécuté » quand les sous-agents n'arrivaient pas à le lire.
+
+### Ce qui change
+
+- **Un index généré que la PR supprime sort du diff relu** (skill `relecture`, `gestes.sh diff`). Un fichier que la base déclare index à commande par un chemin littéral, et que la PR supprime, n'est plus relu, même quand la tête ne le déclare plus. Il va dans `index-supprimes.txt` ; le verdict le nomme sous « Hors du diff relu », « index généré supprimé ». Un index que la PR modifie, ou crée, sans que la base le déclare reste relu.
+- Spec et ticket : `docs/issues/relecture-index-supprimes/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : le skill se lit dans le plugin.
+
 ## 9.41.0 — 2026-12-09
 
 Le quatrième changement prévu pour la 9.39.0, livré à part : la 9.39.0 a été fusionnée avant lui.
