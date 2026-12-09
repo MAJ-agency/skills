@@ -10,6 +10,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -558,7 +559,9 @@ test("--etat : MORTE sans trace, VIVANTE pendant la veille, TERMINÉE avec sa li
 
 test("--etat : le fichier d'arrêt posé (boucle.sh --arreter) passe avant la fin écrite et avant une veille morte : VEILLE TERMINÉE, arrêt demandé, sortie 2", () => {
   const j = creerJouet([""]);
-  const arret = join(j.clone, ".git", "boucle-arret");
+  // Chemin réel : sous macOS, `os.tmpdir()` (/var/folders/…) est un lien vers /private/var/folders/…, et le script
+  // rend le chemin réel (`git rev-parse --path-format=absolute`).
+  const arret = join(realpathSync(j.clone), ".git", "boucle-arret");
   writeFileSync(fichierEtat(j), `lancee ${Math.floor(Date.now() / 1000)}\n`);
   let e = etatDe(j);
   assert.equal(e.status, 1, e.stdout + e.stderr);
@@ -805,7 +808,9 @@ test("--etat lit l'état sous le verrou de la veille : aucune veille ne l'écrit
   const e = spawnSync("bash", [join(j.dir, "veille.sh"), "--etat"], { cwd: j.clone, env: { ...sans, PATH: `${join(j.dir, "bin")}:${ENV.PATH ?? process.env.PATH}` }, encoding: "utf8" });
   assert.equal(e.status, 1, e.stdout + e.stderr);
   assert.match(e.stdout, /^VEILLE MORTE \(lancée à \d\d:\d\d, sans ligne finale\)/);
-  assert.deepEqual(readFileSync(note, "utf8").trim().split("\n"), ["tenu"], "l'heure de « lancee » se lit verrou tenu");
+  // Une lecture au moins, toutes verrou tenu : sous macOS, `heure_de` appelle `date -d` (GNU, refusé) puis `date -r` (BSD).
+  const lectures = readFileSync(note, "utf8").trim().split("\n");
+  assert.ok(lectures.length >= 1 && lectures.every((l) => l === "tenu"), `l'heure de « lancee » se lit verrou tenu : ${lectures.join(", ")}`);
 });
 
 test("régime 8 (clé `relecture` sur develop) : une PR qui passe en « CI en cours » relance la boucle une fois ; sans la clé, aucune relance", () => {

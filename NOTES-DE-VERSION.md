@@ -2,6 +2,16 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.39.1 — 2026-12-09
+
+### Ce qui change
+
+- **Bancs de la veille sous macOS** (skill `fusionner`, `veille.test.mjs`). Cas vécu : dans un projet dont le hook pre-push joue les bancs de la chaîne, deux cas de `veille.test.mjs` échouaient sur un Mac, et chaque push qui touchait la chaîne restait rouge. « --etat : le fichier d'arrêt posé… » attendait un chemin parti de `os.tmpdir()` (`/var/folders/…`), alors que le script rend le chemin réel (`/private/var/folders/…`, `git rev-parse --path-format=absolute`) : le chemin attendu part désormais de `realpathSync`. « --etat lit l'état sous le verrou… » attendait une seule lecture de l'heure, alors que `heure_de` appelle `date -d` (GNU, refusé sous macOS) puis `date -r` (BSD) : le banc exige au moins une lecture, toutes verrou tenu. `veille.sh` ne change pas, la propriété vérifiée non plus.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `veille.test.mjs` (`fusionner poser`), si les bancs de la chaîne se jouent sur des Mac.
+
 ## 9.39.0 — 2026-12-08
 
 Cas vécu : une PR de documentation seule d'un projet en régime 8, d'une quarantaine de fichiers, a enchaîné plus de dix tours de relecture en une journée. Trois réglages coupent ces tours (décisions de l'architecte du 2026-12-08, au nom du produit).
