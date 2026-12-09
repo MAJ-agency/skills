@@ -191,6 +191,11 @@ longueur=$(node -e 'console.log(String([...process.argv[1]].length))' "$titre (#
 [ "$(git rev-parse --is-shallow-repository)" = false ] || git_masque fetch -q --unshallow origin
 git_masque fetch -q origin develop "$tete"
 origine=$(git rev-parse "origin/$tete")
+# Sommet de la PR à l'arrivée du capitaine : le corps du squash se lit jusqu'à lui, jamais jusqu'à un sommet que le
+# capitaine a mis à jour. Une reprise (`origine=$sommet`, contrôle d'ascendance) y ramènerait les commits de develop
+# fusionnés entre-temps. Cas vécu dans un projet, le 2026-12-04 : deux PR entrées avec 635 et 652 lignes de messages,
+# refusées par commitlint au push sur develop.
+sommet_pr=$origine
 
 # Livraison de sujet : tête `sujet/<nom>`, ou livraison intermédiaire `livraison/<nom>-<AAAAMMJJ-HHMM>`, prouvée
 # par sa forme (`livraison_intermediaire` de github.sh, sur origin/sujet/<nom> rapatrié ici) : le nom de branche seul
@@ -526,7 +531,7 @@ if [ "$livraison_sujet" = 1 ]; then
   }
 else
   methode=squash
-  corps() { git log --no-merges --reverse --format='%B' "$depart..$origine"; }
+  corps() { git log --no-merges --reverse --format='%B' "$depart..$sommet_pr"; }
 fi
 refus_fusion=$(mktemp)
 reponse_fusion=$(mktemp) # retirés par la trappe du verrou

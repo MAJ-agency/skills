@@ -2,6 +2,17 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.39.2 — 2026-12-09
+
+### Ce qui change
+
+- **Le corps du squash ne reprend que les commits de la PR** (skill `fusionner`, `passer.sh`). Cas vécu dans un projet, le 2026-12-04 : develop a bougé pendant la CI de deux PR. Le capitaine a remis chaque branche à jour, puis a lu le corps du squash jusqu'à ce sommet mis à jour : il y a recopié les messages des commits de develop fusionnés entre-temps (635 et 652 lignes). commitlint les a refusées au push sur develop, et la livraison vers main est restée bloquée. Le corps se lit désormais jusqu'au sommet de la PR à l'arrivée du capitaine (`sommet_pr`), que les reprises ne déplacent pas.
+- Ticket : `docs/issues/corps-du-squash-sommet-pr/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de la chaîne (`fusionner poser` : `passer.sh`).
+
 ## 9.39.0 — 2026-12-08
 
 Cas vécu : une PR de documentation seule d'un projet en régime 8, d'une quarantaine de fichiers, a enchaîné plus de dix tours de relecture en une journée. Trois réglages coupent ces tours (décisions de l'architecte du 2026-12-08, au nom du produit).

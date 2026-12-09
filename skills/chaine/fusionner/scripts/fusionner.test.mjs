@@ -1702,6 +1702,21 @@ test("passer.sh : conflit mixte avec develop après la CI, seuls les fichiers ho
   assert.equal(fusionsDe(d, 41).length, 0, "aucun PUT");
 });
 
+// Cas vécu dans un projet, le 2026-12-04 : develop a bougé pendant la CI, et le corps du squash a repris les messages
+// des commits de develop ramenés par la première mise à jour (635 puis 652 lignes, refusées par commitlint au push sur
+// develop).
+test("cible qui bouge pendant la CI : le corps du squash ne reprend que les commits de la PR", () => {
+  const { d, origine } = cibleQuiBouge(1);
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /develop a bougé pendant la CI : nouvelle mise à jour \(1 sur 2\)/);
+  d.git("fetch", "-q", "origin");
+  assert.equal(
+    d.git("log", "-1", "--format=%B", "origin/develop"),
+    `docs(demo): b (#40)\n\n${d.git("log", "-1", "--format=%B", origine)}`,
+  );
+});
+
 test("cible qui bouge pendant la CI : mise à jour reprise, deux fois au plus", () => {
   const { d, origine, vers } = cibleQuiBouge(1);
   const r = d.lancer(script("passer.sh"), "40");
