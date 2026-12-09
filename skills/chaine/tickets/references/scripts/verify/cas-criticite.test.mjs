@@ -6,12 +6,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { casDeRegle } from '../../../../fusionner/scripts/double-relecture.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { casRendus, dernieresSorties, ecarts, section } from './cas-criticite.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(ICI, 'cas-criticite.mjs');
+// Le lecteur d'en-tête : posé dans un projet sous `scripts/chaine/`, à côté de `scripts/verify/` ; dans le plugin, chez `fusionner`.
+const LECTEUR = [join(ICI, '../chaine/double-relecture.mjs'), join(ICI, '../../../../fusionner/scripts/double-relecture.mjs')].find(existsSync);
+const { casDeRegle } = await import(pathToFileURL(LECTEUR).href);
 const ID = 'RULE_ALL_FAC-16';
 const sortie = (...ids) => ['```yaml', 'criticality:', '  level: high', '  by: agent', '  reason: "Une facture fausse."', 'cases:', ...ids.flatMap((i) => [`  - id: ${i}`, `    title: "Le cas ${i}"`, '    kind: edge', '    scope: business']), 'notApplicableFamilies: []', '```', '', 'Questions :', 'aucune'].join('\n');
 const corps = (...sorties) => ['Le résumé.', '', '## Criticité', '', `\`node ~/.claude/plugins/marketplaces/maj/skills/chaine/criticite/scripts/contexte-regle.mjs ${ID} > /tmp/x.md\``, '', ...sorties.flatMap((s, i) => [i === 0 ? '`maj-skills:classeur-de-criticite` :' : 'agent générique (repli) :', '', s, '']), '## Tests', '', '- rien'].join('\n');

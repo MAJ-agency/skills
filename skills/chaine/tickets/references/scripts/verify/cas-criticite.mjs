@@ -140,7 +140,8 @@ async function principal(argv) {
     return 2;
   }
   const racine = process.cwd();
-  const lecteur = [join(racine, 'scripts/chaine/double-relecture.mjs'), new URL('../../../../fusionner/scripts/double-relecture.mjs', import.meta.url).pathname].find(existsSync);
+  // Le lecteur posé dans le projet (à la racine lue, puis à côté de ce script, `scripts/chaine/`), puis celui du plugin.
+  const lecteur = [join(racine, 'scripts/chaine/double-relecture.mjs'), new URL('../chaine/double-relecture.mjs', import.meta.url).pathname, new URL('../../../../fusionner/scripts/double-relecture.mjs', import.meta.url).pathname].find(existsSync);
   if (!lecteur) {
     console.error('cas-criticite : scripts/chaine/double-relecture.mjs introuvable (skill fusionner) : les en-têtes de règle ne se lisent pas ; rejouer /maj-skills:fusionner poser');
     return 2;
