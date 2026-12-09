@@ -8,8 +8,8 @@
 #     (déclencheur « All pushes »), qui ne sait rien de la PR. Ouvrir une PR ou la sortir du brouillon
 #     ne crée AUCUN pipeline : seul un push, ou un déclenchement par l'API, en crée un. D'où la méthode (P-79) : la PR
 #     reste en brouillon jusqu'à sa validation, puis le capitaine la sort du brouillon ; le déclencheur « PR marked
-#     ready for review » du projet (organisation GitHub App) ou le workflow de relance relancer-circleci.yml
-#     (organisation OAuth) lance alors son pipeline (case « Relance CircleCI » de chaine-admin.md). « Only build pull
+#     ready for review » d'un pipeline GitHub App (les deux types d'organisation), ou en repli le workflow de relance
+#     relancer-circleci.yml, lance alors son pipeline (case « Relance CircleCI » de chaine-admin.md). « Only build pull
 #     requests » reste DÉCOCHÉ (sinon plus aucun workflow ne démarre).
 #   - Un job absent du pipeline ne publie AUCUN statut sur GitHub : un check exigé resterait en
 #     attente. Chaque job fait donc partie du pipeline ; il lit le périmètre (commande `sauter-si`) et
@@ -203,6 +203,15 @@ jobs:
             f=/tmp/espace/ci/perimetre.json
             [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
             node scripts/verify/criteres-diff.mjs --base "origin/$(jq -r .base "$f")"
+      # Les cas rendus par le classeur de criticité (scripts/verify/cas-criticite.mjs, skill tickets) : chacun écrit dans sa
+      # règle, ou écarté sous `extensions.casNonRetenus` avec sa raison. Le corps de la PR est lu dans le périmètre (`corps`),
+      # sur une PR seule, documentation seule comprise. Même règle que GitHub Actions.
+      - run:
+          name: Cas rendus par le classeur de criticité (PR)
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
+            node scripts/verify/cas-criticite.mjs --perimetre /tmp/espace/ci/perimetre.json
       # La cohérence de la documentation et « une PR, un ticket » (scripts/verify/coherence-doc.mjs, skill tickets), sur une
       # PR seule, contre sa base ; la branche se lit dans CIRCLE_BRANCH. Même règle que GitHub Actions.
       - run:
@@ -210,7 +219,7 @@ jobs:
           command: |
             f=/tmp/espace/ci/perimetre.json
             [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
-            [ -f scripts/verify/coherence-doc.mjs ] || { echo "coherence-doc.mjs absent (skill tickets d'avant 9.40.0) : contrôle sauté"; exit 0; }
+            [ -f scripts/verify/coherence-doc.mjs ] || { echo "coherence-doc.mjs absent (skill tickets d'avant 9.42.0) : contrôle sauté"; exit 0; }
             node scripts/verify/coherence-doc.mjs --base "origin/$(jq -r .base "$f")" --pr
       # C1 de la relecture : les index générés à jour (scripts/ci/index-a-jour.sh), sur une PR seule, contre sa base lue
       # dans le périmètre (récupérée par `branches-de-base`) ; documentation seule comprise. Même règle que GitHub Actions.

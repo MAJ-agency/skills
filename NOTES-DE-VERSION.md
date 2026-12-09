@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.40.0 — 2026-12-08
+## 9.42.0 — 2026-12-09
 
 ### Ce qui change
 
@@ -25,6 +25,48 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 - Reposer `scripts/verify/` (skill `tickets` : `coherence-doc.mjs` et `tickets-regles.mjs`), le script `check:tickets` de `package.json` (`node scripts/verify/coherence-doc.mjs` après `tickets.mjs`) et `docs/agents/gabarits/carte.map.md`.
 - Reposer le hook `.husky/pre-commit` (`socle-monorepo`) et l'étape « Cohérence de la documentation (PR) » de la CI (`.github/workflows/ci.yml` ou `.circleci/config.yml`).
 - Découper en un ticket par groupe un ticket ouvert qui réalise des règles de deux groupes.
+
+## 9.41.0 — 2026-12-09
+
+Le quatrième changement prévu pour la 9.39.0, livré à part : la 9.39.0 a été fusionnée avant lui.
+
+### Ce qui change
+
+- **Les cas rendus par le classeur de criticité, en CI** (skill `tickets`, `scripts/verify/cas-criticite.mjs`). Cas vécu dans un projet en régime 8 : le dernier bloquant d'une PR de documentation de plus de dix tours venait d'un cas rendu par le classeur, absent de la règle. Le script lit la section `## Criticité` du corps de la PR, et refuse chaque cas de la dernière sortie du classeur qui n'est ni dans `cases` de la règle, ni sous `extensions.casNonRetenus` (`[{ id, reason }]`, la clé libre du schéma d'Anchorpost, que la CLI accepte) avec sa raison. Le job `qualite` le joue sur toute PR, documentation seule comprise, sous les deux CI. `perimetre.mjs` y écrit le corps de la PR (`corps`). L'en-tête se lit par `casDeRegle` (`double-relecture.mjs`).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/verify/cas-criticite.mjs` (`tickets poser`), `scripts/ci/perimetre.mjs` et `scripts/chaine/double-relecture.mjs`, puis ajouter l'étape « Cas rendus par le classeur de criticité (PR) » au job `qualite` de la CI posée (`.circleci/config.yml` ou `.github/workflows/ci.yml`). Un cas rendu non retenu s'écrit sous `extensions.casNonRetenus` de la règle.
+
+## 9.39.0 — 2026-12-08
+
+Cas vécu : une PR de documentation seule d'un projet en régime 8, d'une quarantaine de fichiers, a enchaîné plus de dix tours de relecture en une journée. Trois réglages coupent ces tours (décisions de l'architecte du 2026-12-08, au nom du produit).
+
+### Ce qui change
+
+- **Aucun tour neuf tant que le tour précédent attend un verdict** (skill `relecteur`, `decision-relecteur.mjs`). Un push pendant un tour ne relance plus rien avant que ce tour s'achève, par son verdict, son délai ou une session hors service (raison `attente-du-tour-precedent`). Un tour déjà refusé a son issue : le tour neuf part sans attendre ses autres verdicts.
+- **Après le plafond, un cas manquant part en suite** (skill `relecture`). Après une décision de plafond finale ou le plafond d'office, un constat de l'axe Règles métier qui ne cite que des critères de complétude des cas part sous « Relevés tardifs », même sur une règle haute. La liste se lit dans la grille (ligne « Critères de complétude des cas : `M2`. »). La session écrit la décision dans `<brouillons>/plafond.txt`, et `gestes.sh controle` refuse le même bloquant admis `règle haute`.
+- **Refus d'une PR de documentation trop grande** (skills `relecteur` et `fusionner`). Nouvelle sous-clé facultative `relecture.tailleDocumentation`, `{ "fichiers": <n> }`, sans valeur par défaut : sans elle, pas de contrôle. Au-delà, le Relecteur ne distribue pas la PR, écrit `Taille dépassée — <k> fichiers, plafond <n>` avec un découpage proposé par règle (un groupe par fichier de règle, avec les specs et tickets qui la citent, le reste à part), et pose `à-reprendre`.
+- **Non livré : le contrôle des cas rendus par le classeur de criticité.** La clé décidée, `casNonRetenus`, est refusée par le schéma strict de la CLI Anchorpost (2.0.4) ; la décision est demandée au produit (`docs/issues/couper-les-tours/`).
+- Spec et tickets : `docs/issues/couper-les-tours/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de la chaîne (`fusionner poser` : `decision-relecteur.mjs`, `revue-exigee.mjs`), l'ADR de la relecture indépendante (point 15) et la méthode.
+- Pour limiter la taille d'une PR de documentation, poser `"tailleDocumentation": { "fichiers": <n> }` sous `relecture` dans `.claude/chaine.json`.
+
+## 9.38.1 — 2026-12-08
+
+### Ce qui change
+
+- **Index générés hors du diff propre du Relecteur** (skill `relecteur`, `relecteur.mjs`). Cas vécu dans un projet en régime 8 : une PR de documentation vers develop touchait une règle. Le hook pre-push exigeait un index généré à jour ; l'auteur l'a régénéré et commité, et le Relecteur a écrit « Périmètre dépassé » sur cet index. La PR ne pouvait plus passer. Le diff propre que lit le Relecteur ne compte plus les index générés que la base déclare par un chemin littéral avec une `commande` (`lireBase` de `revue-exigee.mjs`, la liste que `C1` et le capitaine régénèrent), vers develop comme vers un sujet. Un index déclaré sans `commande`, ou par un motif, reste au diff propre.
+- Ticket : `docs/issues/relecteur-index-generes/`.
+- **Relance CircleCI, recette de l'admin** (skill `socle-chaine-de-production`, `chaine-admin.md`, case 3 bis). Une organisation CircleCI de type OAuth peut aussi utiliser le déclencheur « PR marked ready for review » : un admin installe une fois l'application GitHub de CircleCI, puis crée un pipeline GitHub App à côté du pipeline OAuth, avec ce seul déclencheur (https://circleci.com/docs/guides/integration/using-the-circleci-github-app-in-an-oauth-org/). La recette propose d'abord ce déclencheur, pour les deux types d'organisation. Le workflow `relancer-circleci.yml` et son secret ne restent qu'en repli. Limites écrites : une option par déclencheur ; une PR de fourche ne déclenche rien ; une config qui lit `pipeline.event.github.*` filtre d'abord `pipeline.event.name == "pull_request"`, ce que fait le gabarit.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : le Relecteur joue son script depuis le plugin.
+- Reposer `docs/agents/chaine-admin.md` et l'ADR de la CI. Sous CircleCI, l'admin joue la case 3 bis de la recette : le déclencheur, ou le workflow en repli.
 
 ## 9.38.0 — 2026-12-08
 

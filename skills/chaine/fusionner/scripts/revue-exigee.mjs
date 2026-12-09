@@ -447,7 +447,8 @@ const DEPUIS = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?Z$/;
  * `{ modele: opus | sonnet, effort: low | medium | high | xhigh | max }` ; `documentationSimple`, facultatif, un
  * booléen (`relectureSimple`) ; `securityReview`, facultatif, `pr` ou `livraison` (`securityReviewExigee`) ; `double`,
  * facultatif, `sensibles` ou `criticite` (`MODES_DOUBLE`) ; `plafondTours`, facultatif, `{ documentation, code }`, chacun
- * un entier, 1 ou plus, aucune autre clé (`PLAFOND_TOURS` en donne les défauts) : leur forme seule, le capitaine ne
+ * un entier, 1 ou plus, aucune autre clé (`PLAFOND_TOURS` en donne les défauts) ; `tailleDocumentation`, facultatif,
+ * `{ fichiers }`, un entier, 1 ou plus, aucune autre clé, sans défaut : leur forme seule, le capitaine ne
  * s'en sert pas (`double-relecture.mjs` lit `double`, le Relecteur `plafondTours`). Une clé que le Relecteur ne lit pas, le
  * capitaine ne la lit pas non plus : la PR n'est alors ni relue, ni fusionnée.
  */
@@ -472,6 +473,10 @@ export function lireCleRelecture(texte) {
   const tours = r.plafondTours;
   const entier = (x) => x === undefined || (Number.isSafeInteger(x) && x >= 1);
   if (tours !== undefined && (tours === null || typeof tours !== 'object' || Array.isArray(tours) || Object.keys(tours).some((k) => !['documentation', 'code'].includes(k)) || !entier(tours.documentation) || !entier(tours.code))) return 'illisible';
+  // `tailleDocumentation`, facultatif, `{ fichiers }`, un entier, 1 ou plus, aucune autre clé ; sans elle, pas de contrôle
+  // de taille (décision de l'architecte du 2026-12-08, P-79 : aucune valeur par défaut).
+  const taille = r.tailleDocumentation;
+  if (taille !== undefined && (taille === null || typeof taille !== 'object' || Array.isArray(taille) || Object.keys(taille).some((k) => k !== 'fichiers') || !(Number.isSafeInteger(taille.fichiers) && taille.fichiers >= 1))) return 'illisible';
   return { depuis: Date.parse(r.depuis), documentationSimple: r.documentationSimple === true, securityReview: r.securityReview ?? 'pr' };
 }
 

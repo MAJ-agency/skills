@@ -1,6 +1,6 @@
 # Les contrôles de cohérence et leur branchement
 
-Status: Fait (plugin 9.40.0)
+Status: Fait (plugin 9.42.0)
 Type: task
 Blocked by: —
 Dépendances: aucune nouvelle

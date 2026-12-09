@@ -224,6 +224,10 @@ function contrat(base) {
   const tours = r.plafondTours;
   const entier = (x) => x === undefined || (Number.isSafeInteger(x) && x >= 1);
   if (tours !== undefined && (tours === null || typeof tours !== 'object' || Array.isArray(tours) || Object.keys(tours).some((k) => !['documentation', 'code'].includes(k)) || !entier(tours.documentation) || !entier(tours.code))) return 'illisible';
+  // `tailleDocumentation`, facultatif, `{ fichiers }`, un entier, 1 ou plus, aucune autre clé ; sans elle, pas de contrôle
+  // de taille (décision de l'architecte du 2026-12-08, P-79 : aucune valeur par défaut).
+  const taille = r.tailleDocumentation;
+  if (taille !== undefined && (taille === null || typeof taille !== 'object' || Array.isArray(taille) || Object.keys(taille).some((k) => k !== 'fichiers') || !(Number.isSafeInteger(taille.fichiers) && taille.fichiers >= 1))) return 'illisible';
   return {
     depuis: Date.parse(r.depuis),
     delai: r.delai ?? DEFAUTS.delai,
@@ -233,6 +237,7 @@ function contrat(base) {
     securityReview: r.securityReview ?? DEFAUTS.securityReview,
     double: r.double ?? DEFAUTS.double,
     plafondTours: { ...DEFAUTS.plafondTours, ...(tours ?? {}) },
+    tailleDocumentation: taille?.fichiers ?? null,
   };
 }
 
@@ -262,6 +267,15 @@ function liste(pr, json) {
   return { fichiers: (seconde ?? premiere ?? '').split('\n').filter(Boolean) };
 }
 
+// Les index générés dispensés de la base : `lireBase(origin/<base>).generes` (pour un sujet, ceux que develop déclare
+// aussi). Un revue-exigee.mjs posé d'avant, sans `lireBase`, ou une liste illisible : aucun (le diff propre reste entier).
+function indexDispenses({ revue: r }, base) {
+  if (typeof r.lireBase !== 'function') return [];
+  const b = r.lireBase(`origin/${base}`);
+  return Array.isArray(b?.generes) ? b.generes : [];
+}
+const sansIndex = (fichiers, generes) => (generes.length === 0 ? fichiers : fichiers.filter((f) => !generes.includes(f)));
+
 function sensible(fichiers, base) {
   if (fichiers.length === 0) return false;
   const r = jouer('node', [join(CHAINE, 'chemins-sensibles.mjs'), `origin/${base}`], { input: `${fichiers.join('\n')}\n` });
@@ -284,6 +298,28 @@ function exiges(fichiers, pr, simple = false) {
   const r = jouer('node', [join(CHAINE, 'double-relecture.mjs'), '--base', pr.base, '--tete', pr.tete, '--titre', pr.titre, '--branche', pr.branche, ...(simple ? ['--documentation-simple'] : [])], { input: fichiers.length ? `${fichiers.join('\n')}\n` : '' });
   sansOutil('double-relecture.mjs', r);
   return r.status === 0 ? 1 : r.status === 20 ? 2 : 'illisible';
+}
+
+// Le découpage proposé d'une PR de documentation trop grande : un groupe par fichier de règle du diff (son identifiant),
+// avec chaque spec ou ticket du diff dont la ligne `Règles:` le cite (au sommet), le premier cité l'emportant ; le
+// reste, « hors règle ». Un fichier qui ne se lit pas va au reste.
+const REGLE = /(?:^|\/)(RULE_[A-Z0-9]+_[A-Z0-9]+-[0-9]+)[^/]*\.md$/;
+function decoupage(pr, fichiers) {
+  const groupes = new Map();
+  const ajouter = (g, f) => groupes.set(g, [...(groupes.get(g) ?? []), f]);
+  const regles = new Set(fichiers.map((f) => REGLE.exec(f)?.[1]).filter(Boolean));
+  for (const f of fichiers) {
+    const id = REGLE.exec(f)?.[1];
+    if (id !== undefined) {
+      ajouter(id, f);
+      continue;
+    }
+    const lu = f.endsWith('.md') ? git('show', `${pr.tete}:${f}`) : { status: 1 };
+    const ligne = lu.status === 0 ? /^Règles:\s*(.+)$/m.exec(lu.stdout) : null;
+    const cite = ligne ? (ligne[1].match(/RULE_[A-Z0-9]+_[A-Z0-9]+-[0-9]+/g) ?? []).find((x) => regles.has(x)) : undefined;
+    ajouter(cite ?? 'hors règle', f);
+  }
+  return [...groupes.entries()].sort(([a], [b]) => (a === 'hors règle') - (b === 'hors règle') || a.localeCompare(b)).map(([groupe, fs]) => ({ groupe, fichiers: fs }));
 }
 
 // La relecture simple d'une PR de pure documentation (`relecture.documentationSimple`) : `relectureSimple` de
@@ -356,7 +392,11 @@ async function decision(json, sessions) {
   try {
     const lue = liste(pr, json);
     if (lue.cause !== undefined) return { ...tete, ...illisible(d, commentaires, commun, lue) };
-    const { fichiers } = lue;
+    // Les index générés que la base déclare (chemin littéral et `commande`, `lireBase` de revue-exigee.mjs, la liste que
+    // C1 et le capitaine régénèrent) sortent du diff propre, pour toute base : une PR de documentation qui régénère un
+    // index pour passer son hook pre-push ne dépasse pas son périmètre par lui (défaut relevé en exploitation).
+    const generes = indexDispenses(await modules(), pr.base);
+    const fichiers = sansIndex(lue.fichiers, generes);
     const faits = { sensible: sensible(fichiers, pr.base), exiges: exiges(fichiers, pr, simple(await modules(), cle, fichiers, pr)) };
     const memeContenu = {};
     // La raison de chaque calcul : la dernière ligne non vide de sa sortie d'erreur (la sortie standard est le mot du
@@ -369,7 +409,7 @@ async function decision(json, sessions) {
       memeContenu[s] = r.status === 0 ? true : r.status === 20 ? false : 'illisible';
       raisons[s] = (r.stderr ?? '').split('\n').map((l) => l.trim()).filter(Boolean).at(-1) ?? 'sans raison écrite';
     }
-    const perimetre = faitsDuPerimetre(await modules(), pr, json, fichiers, commentaires);
+    const perimetre = faitsDuPerimetre(await modules(), pr, json, fichiers, commentaires, generes, cle.tailleDocumentation ?? null);
     // Le plafond de tours par type de PR (`relecture.plafondTours`) : `documentation` quand le diff propre n'exige pas la
     // revue (la définition du périmètre), `code` sinon, et pour des scripts posés d'avant, sans les faits du périmètre.
     const plafond = perimetre?.documentation === true ? cle.plafondTours.documentation : cle.plafondTours.code;
@@ -392,9 +432,15 @@ async function decision(json, sessions) {
 // Les faits du périmètre (ticket perimetre-fige 2), ou `undefined` quand les scripts posés sont d'avant : `decider`
 // rend alors ce qu'il rendait. Le delta : les fichiers du diff propre de la tête ou du sommet du dernier tour distribué
 // dont le contenu diffère entre les deux sommets ; une fusion de la base dans la branche n'y entre pas.
-function faitsDuPerimetre({ decision: d, verdict: v, revue: r }, pr, json, fichiers, commentaires) {
+function faitsDuPerimetre({ decision: d, verdict: v, revue: r }, pr, json, fichiers, commentaires, generes = [], taille = null) {
   if (typeof v.fichiersNommes !== 'function' || typeof r.exigeRevue !== 'function' || typeof r.lireBase !== 'function') return undefined;
   const faits = { documentation: !r.exigeRevue(fichiers, r.lireBase(`origin/${pr.base}`)), fichiers };
+  // La taille (`relecture.tailleDocumentation`, P-79) : seulement quand la clé est posée ; au-delà, le découpage proposé.
+  // Une version de `decision-relecteur.mjs` d'avant, qui ne lit pas `taille`, ne la reçoit pas.
+  if (taille !== null && typeof d.ecrireTaille === 'function') {
+    faits.taille = taille;
+    if (faits.documentation && fichiers.length > taille) faits.decoupage = decoupage(pr, fichiers);
+  }
   const { distributions } = d.lireMarques(commentaires, { tolerant: true });
   if (distributions.length === 0 || !faits.documentation || fichiers.length === 0) return faits;
   // Le sommet du dernier tour distribué : la première distribution du plus grand numéro.
@@ -405,7 +451,7 @@ function faitsDuPerimetre({ decision: d, verdict: v, revue: r }, pr, json, fichi
   const change = git('-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', precedent, pr.tete);
   if (change.status !== 0) return { ...faits, delta: d.ILLISIBLE, cause: `git diff ${precedent} ${pr.tete} : ${derniere(change)}` };
   const cle = (f) => r.cheminLu?.(f) ?? f;
-  const propres = new Set([...fichiers, ...avant.fichiers].map(cle));
+  const propres = new Set([...fichiers, ...sansIndex(avant.fichiers, generes)].map(cle));
   return { ...faits, delta: change.stdout.split('\n').filter(Boolean).filter((f) => propres.has(cle(f))) };
 }
 
