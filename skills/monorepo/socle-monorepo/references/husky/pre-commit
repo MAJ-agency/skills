@@ -17,6 +17,10 @@ fi
 [ ! -f scripts/docs/index-fusion.mjs ] || node scripts/docs/index-fusion.mjs regenerer
 
 npx --no -- lint-staged || exit 1
+# Cohérence de la documentation (skill `tickets`, scripts/verify/coherence-doc.mjs) sur les fichiers indexés : un terme
+# hors du glossaire, un passage barré encore écrit ailleurs, un cas ou un ticket cité hors de sa place. Sans le script
+# (projet sans le skill), rien.
+[ ! -f scripts/verify/coherence-doc.mjs ] || node scripts/verify/coherence-doc.mjs --indexe || exit 1
 # Sous un `git worktree`, git exporte GIT_DIR et GIT_INDEX_FILE : les tests qui font un `git init`
 # jouet écriraient dans le dépôt réel. lint-staged, au-dessus, lit l'index du commit : il les garde.
 unset GIT_DIR GIT_INDEX_FILE
