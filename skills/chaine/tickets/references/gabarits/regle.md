@@ -31,7 +31,7 @@ sources:
 #   date: AAAA-MM-JJ
 #   by: <clé de roles>
 #   reason: "…"
-# extensions: {}   champs propres au projet, ignorés par Anchorpost
+# extensions: {}   champs propres au projet, ignorés par Anchorpost ; `extensions.casNonRetenus: [{ id, reason }]` : un cas rendu par le classeur de criticité que la session ne retient pas, avec sa raison (skill `criticite`, étape 4.3 ; contrôlé en CI par `scripts/verify/cas-criticite.mjs`)
 ---
 
 <!-- Une règle dit ce que le logiciel permet, exige, calcule ou refuse. Une fonctionnalité voulue (« Billetterie ») est une demande REQ ; une règle de l'organisation cliente sans rapport avec le logiciel est un document DOC. Le sigle {{TRI}} vient du registre (`docs/methode/nomenclature.md`) et a un seul sens dans tout le dépôt : préférer un domaine existant. -->

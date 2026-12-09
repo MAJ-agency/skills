@@ -49,7 +49,7 @@ Dans un dépôt dont la racine est posée (`pnpm-workspace.yaml` présent) et qu
 | `references/agents/triage-labels.md`      | `docs/agents/triage-labels.md`                |
 | `references/gabarits/*`                   | `docs/agents/gabarits/`                       |
 
-`scripts/docs/renvois.mjs` importe la grammaire du socle et `scripts/verify/tickets-regles.mjs`, posé par la ligne `references/scripts/verify/*` : sans la grammaire, il sort en 2 et la nomme.
+`scripts/docs/renvois.mjs` importe la grammaire du socle et `scripts/verify/tickets-regles.mjs`, posé par la ligne `references/scripts/verify/*` : sans la grammaire, il sort en 2 et la nomme. La même ligne pose `scripts/verify/cas-criticite.mjs` : la CI du socle de la chaîne le joue sur chaque PR (job `qualite`, documentation seule comprise) ; il refuse un cas rendu par la dernière sortie du classeur de criticité (section `## Criticité` du corps de la PR) qui n'est ni dans `cases` de la règle, ni sous `extensions.casNonRetenus` avec sa raison (décision de l'architecte du 2026-12-08). Il lit les en-têtes par `scripts/chaine/double-relecture.mjs` (skill `fusionner`).
 
 Puis `node scripts/docs/poses-du-plugin.mjs`, posé par la première ligne : il écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` (les dossiers de `scripts/` que les skills posent), sans rien toucher hors du bloc ; un second passage ne change rien. Prettier, lint-staged et ESLint ne reformatent alors jamais les scripts copiés. Sans lui, un `prettier --write` reformate les copies, qui ne sont plus identiques au plugin, et la relecture les relit en entier. Chaque skill qui pose des scripts sous `scripts/` le rejoue après sa copie.
 

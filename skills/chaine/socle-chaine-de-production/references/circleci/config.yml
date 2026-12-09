@@ -203,6 +203,15 @@ jobs:
             f=/tmp/espace/ci/perimetre.json
             [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
             node scripts/verify/criteres-diff.mjs --base "origin/$(jq -r .base "$f")"
+      # Les cas rendus par le classeur de criticité (scripts/verify/cas-criticite.mjs, skill tickets) : chacun écrit dans sa
+      # règle, ou écarté sous `extensions.casNonRetenus` avec sa raison. Le corps de la PR est lu dans le périmètre (`corps`),
+      # sur une PR seule, documentation seule comprise. Même règle que GitHub Actions.
+      - run:
+          name: Cas rendus par le classeur de criticité (PR)
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : contrôle sauté"; exit 0; }
+            node scripts/verify/cas-criticite.mjs --perimetre /tmp/espace/ci/perimetre.json
       # C1 de la relecture : les index générés à jour (scripts/ci/index-a-jour.sh), sur une PR seule, contre sa base lue
       # dans le périmètre (récupérée par `branches-de-base`) ; documentation seule comprise. Même règle que GitHub Actions.
       - run:
