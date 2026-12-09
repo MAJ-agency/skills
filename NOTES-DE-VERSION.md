@@ -2,6 +2,24 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.44.0 — 2026-12-09
+
+### Ce qui change
+
+- **Un interrupteur de la relecture indépendante** (décision du produit du 2026-12-09) : la sous-clé `relecture.mode` de `.claude/chaine.json`, `active` (le défaut, sans elle : rien ne change) ou `suspendue`. Une autre valeur rend la clé illisible. Le mode se lit sur la base de la PR, au moment du geste. Suspendue, une PR reste en régime 8 (gardes des fichiers sensibles, section de revue non exigée, sujets, ordre de la file), mais personne ne la relit :
+  - le capitaine (`revue-exigee.mjs`, donc `passer.sh`, `sujet.sh fusionner`, `boucle.sh`, `lot.sh`) fusionne une PR `à-fusionner` dès ses contrôles exigés verts, sans verdict (`régime 8 : relecture suspendue, verdict non exigé`) et sans lire ses commentaires ;
+  - la session qui livre joue les tests que demande la criticité des règles de son ticket et `pnpm check`, puis le pré-contrôle (`pre-controle.sh` : « poser `à-fusionner` », `fusion-bloquée` à retirer soi-même), et pose elle-même `à-fusionner` ; `sujet.sh demarrer` et `renvoyer.sh` le disent ; `revue-de-ticket` n'est plus exigée ;
+  - l'architecte ne lance ni Relecteur ni session de relecture et archive le Relecteur vivant ; le Relecteur rend chaque PR `hors-regime`, raison `relecture suspendue`, et s'arrête ; une session de relecture sort en 16 à l'étape 2 ;
+  - le check `PR titre` le note.
+- `github.sh` : `relecture_suspendue_sur <réf>`.
+- Gabarit du contrat : `"mode": "active"` ; `chaine-de-production.md` : « L'interrupteur de la relecture », et la commande pour basculer ; ADR « relecture indépendante » : point 16.
+- Spec et ticket : `docs/issues/relecture-suspendue/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de `fusionner` et de `sujet` (`scripts/chaine/`), `scripts/github/pr-titre.mjs` et `docs/agents/chaine-de-production.md` (`socle-chaine-de-production`), puis ajouter `"mode": "active"` sous `"depuis"` dans `.claude/chaine.json`. Des scripts d'avant ignorent la sous-clé et continuent d'exiger un verdict : reposer avant de suspendre.
+- Suspendre ou réactiver : une PR d'une ligne vers `develop`, `sed -i 's/"mode": "active"/"mode": "suspendue"/' .claude/chaine.json` (l'inverse pour réactiver).
+
 ## 9.42.0 — 2026-12-09
 
 ### Ce qui change

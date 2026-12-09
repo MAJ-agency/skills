@@ -236,7 +236,8 @@ async function principal() {
     const base = lireBase(`origin/${e.base}`);
     const lu = regimeDeLaPr({ base: e.base, ouverte: env.PR_OUVERTE });
     if (lu.illisible) echouer(3, `PR titre : le régime ne se lit pas (${lu.illisible}) : le check ne conclut pas`);
-    if (lu.regime === 8) notes.push('régime 8 : la relecture se lit dans le verdict de la session de relecture, pas dans la description (section de revue non exigée)');
+    if (lu.regime === 8 && lu.suspendue) notes.push('régime 8, relecture suspendue (`relecture.mode`) : aucun verdict exigé, section de revue non exigée ; la session pose `à-fusionner` après les tests que demande la criticité');
+    else if (lu.regime === 8) notes.push('régime 8 : la relecture se lit dans le verdict de la session de relecture, pas dans la description (section de revue non exigée)');
     for (const liste of fichiers)
       for (const m of motifsDuCapitaine({ corps: e.corps, titre: e.titre, fichiers: liste, base, regime: lu.regime })) if (!motifs.includes(m)) motifs.push(m);
   }

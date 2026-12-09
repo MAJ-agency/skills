@@ -76,6 +76,23 @@ test('PR vers develop : du code sans section de revue est refusé avec le motif 
   assert.match(r.stdout, CONFORME);
 });
 
+test('relecture.mode (décision du produit du 2026-12-09) : absent ou `active`, la note du régime 8 ; `suspendue`, la note de la relecture suspendue, du code sans section de revue reste conforme', () => {
+  for (const mode of [undefined, 'active', 'suspendue']) {
+    const d = depotJouet();
+    d.ecrire('.claude/chaine.json', `${JSON.stringify({ cheminsSensibles: ['apps/**'], relecture: { depuis: '2026-11-17T09:00:00Z', ...(mode ? { mode } : {}) } })}\n`);
+    d.commit('chore: contrat');
+    d.git('push', '-q', 'origin', 'HEAD:develop');
+    const sommet = d.branche('feat/x', 'origin/develop', { 'apps/x.ts': 'export const x = 1;\n' }, 'feat: x');
+    const r = check(d, { PR_TITRE: 'feat(demo): x', PR_BASE: 'develop', PR_TETE: 'feat/x', PR_SOMMET: sommet, PR_OUVERTE: '2026-11-17T11:00:00Z' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, CONFORME);
+    if (mode === 'suspendue') {
+      assert.match(r.stdout, /régime 8, relecture suspendue \(`relecture\.mode`\) : aucun verdict exigé/);
+      assert.doesNotMatch(r.stdout, /se lit dans le verdict/);
+    } else assert.match(r.stdout, /régime 8 : la relecture se lit dans le verdict/, String(mode));
+  }
+});
+
 test('régime 8 (lot 5a) : la base porte la clé `relecture` et la PR est ouverte après `depuis` : du code sans section de revue est conforme, le titre de code sur la documentation reste refusé ; ouverte avant, régime 7 ; clé mal formée ou date absente : 3', () => {
   const d = depotJouet();
   d.ecrire('.claude/chaine.json', `${JSON.stringify({ cheminsSensibles: ['apps/**'], relecture: { depuis: '2026-11-17T09:00:00Z' } })}\n`);

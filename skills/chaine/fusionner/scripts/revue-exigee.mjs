@@ -38,6 +38,9 @@
 // `--sans-verdict`, après les quatre options (le pré-contrôle de la session auteur, `pre-controle.sh`) : en régime 8, la
 // CLI juge tout ce qui précède le verdict, puis sort en 0 sur `régime 8 : pré-contrôle, verdict non lu (la relecture le
 // rendra)`, sans lire les commentaires. En régime 7, l'option ne change rien.
+// Relecture suspendue (`relecture.mode` à `suspendue` sur la base, décision du produit du 2026-12-09) : en régime 8, la
+// CLI juge tout ce qui précède le verdict, puis sort en 0 sur `régime 8 : relecture suspendue, verdict non exigé`, avec
+// ou sans `--sans-verdict`, sans lire les commentaires.
 // Sortie 21 : lecture illisible (clé `relecture` mal formée, date d'ouverture, commentaires, marque presque à la forme,
 // « double relecture exigée » ou « même contenu propre » illisibles) ; la cause sur la sortie standard. Le capitaine
 // saute alors la PR sans la renvoyer (A-113) : son auteur n'y peut rien. Sortie 2 : options mal formées. Sortie 3 : en
@@ -263,6 +266,14 @@ export const PLAFOND_TOURS = Object.freeze({ documentation: 2, code: 3 });
 export const SECURITY_REVIEW = Object.freeze(['pr', 'livraison']);
 
 /**
+ * Les valeurs de l'interrupteur `relecture.mode` (décision du produit du 2026-12-09) : `active` (le défaut, sans la
+ * sous-clé) ou `suspendue`. Suspendue, la PR reste en régime 8 (ses gardes, sa section de revue non exigée), mais aucun
+ * verdict n'est exigé : la session qui la livre joue les tests que demande la criticité, puis pose `à-fusionner` ; le
+ * Relecteur ne distribue rien, une session de relecture s'arrête. Une autre valeur rend la clé illisible.
+ */
+export const MODES_RELECTURE = Object.freeze(['active', 'suspendue']);
+
+/**
  * La ligne `/security-review: lancée` est-elle exigée dans le verdict d'une PR qui touche un chemin sensible
  * (`sensible`) ? Avec `relecture.securityReview` à `pr` (le défaut), oui, sur chaque PR. À `livraison`, une sous-PR de
  * sujet (base `sujet/<nom>`) en est dispensée : `/security-review` se lance une fois, sur la livraison du sujet (skill
@@ -441,7 +452,8 @@ const DEPUIS = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?Z$/;
  * La clé `relecture` d'un contrat `.claude/chaine.json`, son texte (`null` : pas de fichier) : `null` sans fichier ou
  * sans clé (régime 7), `'illisible'` pour une clé mal formée ou un JSON illisible, sinon `{ depuis, documentationSimple,
  * securityReview }`, `depuis` en millisecondes, `documentationSimple` un booléen (`false` sans le réglage),
- * `securityReview` `pr` ou `livraison` (`pr` sans le réglage).
+ * `securityReview` `pr` ou `livraison` (`pr` sans le réglage), et `suspendue: true` quand `mode` vaut `suspendue`, seulement
+ * alors (`MODES_RELECTURE`, `active` sans le réglage).
  * La forme est celle que le Relecteur lit (`contrat` de `relecteur.mjs`, A-179) : `depuis` en UTC, `Z`, avec ou sans
  * millisecondes, un instant qui existe ; `delai`, des minutes, un entier, 1 ou plus ; `ordinaire` et `sensible`,
  * `{ modele: opus | sonnet, effort: low | medium | high | xhigh | max }` ; `documentationSimple`, facultatif, un
@@ -449,7 +461,8 @@ const DEPUIS = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?Z$/;
  * facultatif, `sensibles` ou `criticite` (`MODES_DOUBLE`) ; `plafondTours`, facultatif, `{ documentation, code }`, chacun
  * un entier, 1 ou plus, aucune autre clé (`PLAFOND_TOURS` en donne les défauts) ; `tailleDocumentation`, facultatif,
  * `{ fichiers }`, un entier, 1 ou plus, aucune autre clé, sans défaut : leur forme seule, le capitaine ne
- * s'en sert pas (`double-relecture.mjs` lit `double`, le Relecteur `plafondTours`). Une clé que le Relecteur ne lit pas, le
+ * s'en sert pas (`double-relecture.mjs` lit `double`, le Relecteur `plafondTours`) ; `mode`, facultatif, `active` ou
+ * `suspendue` (`MODES_RELECTURE`). Une clé que le Relecteur ne lit pas, le
  * capitaine ne la lit pas non plus : la PR n'est alors ni relue, ni fusionnée.
  */
 export function lireCleRelecture(texte) {
@@ -470,6 +483,7 @@ export function lireCleRelecture(texte) {
   if (r.documentationSimple !== undefined && typeof r.documentationSimple !== 'boolean') return 'illisible';
   if (r.securityReview !== undefined && !SECURITY_REVIEW.includes(r.securityReview)) return 'illisible';
   if (r.double !== undefined && !MODES_DOUBLE.includes(r.double)) return 'illisible';
+  if (r.mode !== undefined && !MODES_RELECTURE.includes(r.mode)) return 'illisible';
   const tours = r.plafondTours;
   const entier = (x) => x === undefined || (Number.isSafeInteger(x) && x >= 1);
   if (tours !== undefined && (tours === null || typeof tours !== 'object' || Array.isArray(tours) || Object.keys(tours).some((k) => !['documentation', 'code'].includes(k)) || !entier(tours.documentation) || !entier(tours.code))) return 'illisible';
@@ -477,15 +491,16 @@ export function lireCleRelecture(texte) {
   // de taille (décision de l'architecte du 2026-12-08, P-79 : aucune valeur par défaut).
   const taille = r.tailleDocumentation;
   if (taille !== undefined && (taille === null || typeof taille !== 'object' || Array.isArray(taille) || Object.keys(taille).some((k) => k !== 'fichiers') || !(Number.isSafeInteger(taille.fichiers) && taille.fichiers >= 1))) return 'illisible';
-  return { depuis: Date.parse(r.depuis), documentationSimple: r.documentationSimple === true, securityReview: r.securityReview ?? 'pr' };
+  return { depuis: Date.parse(r.depuis), documentationSimple: r.documentationSimple === true, securityReview: r.securityReview ?? 'pr', ...(r.mode === 'suspendue' ? { suspendue: true } : {}) };
 }
 
 /**
  * Le régime d'une PR (A-97) : 8 quand sa base, `develop` ou `sujet/<nom>` et celle-là seule, porte la clé `relecture`
  * et que la PR a été ouverte strictement après `depuis` ; 7 sinon, une base hors de la chaîne comprise (comme le
  * Relecteur, qui ne la regarde pas). `base` : un nom de branche, ou `origin/<branche>` ; `ouverte` : le `created_at` de
- * la PR. Rend `{ regime: 7 }`, `{ regime: 8, documentationSimple, securityReview }` (les réglages de la clé), ou `{ illisible }`, sa cause : contrat qui ne se lit pas, clé mal formée, date
- * d'ouverture illisible. `lire(ref, chemin)` : comme pour `lireBase`.
+ * la PR. Rend `{ regime: 7 }`, `{ regime: 8, documentationSimple, securityReview }` (les réglages de la clé ; `suspendue:
+ * true` en plus quand `relecture.mode` vaut `suspendue`, et seulement alors : rien ne change pour un contrat sans `mode`),
+ * ou `{ illisible }`, sa cause : contrat qui ne se lit pas, clé mal formée, date d'ouverture illisible. `lire(ref, chemin)` : comme pour `lireBase`.
  */
 export function regimeDeLaPr({ base, ouverte }, lire = lireGit) {
   const nom = String(base ?? '').replace(/^origin\//, '');
@@ -501,7 +516,8 @@ export function regimeDeLaPr({ base, ouverte }, lire = lireGit) {
   if (cle === 'illisible') return { illisible: `clé relecture de origin/${nom}:.claude/chaine.json mal formée` };
   const t = Date.parse(ouverte ?? '');
   if (typeof ouverte !== 'string' || !Number.isFinite(t)) return { illisible: `date d'ouverture de la PR illisible (« ${ouverte ?? ''} »)` };
-  return t > cle.depuis ? { regime: 8, documentationSimple: cle.documentationSimple, securityReview: cle.securityReview } : { regime: 7 };
+  if (!(t > cle.depuis)) return { regime: 7 };
+  return { regime: 8, documentationSimple: cle.documentationSimple, securityReview: cle.securityReview, ...(cle.suspendue ? { suspendue: true } : {}) };
 }
 
 /**
@@ -649,6 +665,7 @@ if (estPointEntree()) {
   let regime = 7;
   let documentationSimple = false;
   let securityReview = 'pr';
+  let suspendue = false;
   if (options.ouverte !== undefined) {
     const lu = regimeDeLaPr({ base: process.argv[4] ?? '', ouverte: options.ouverte });
     if (lu.illisible) {
@@ -658,6 +675,7 @@ if (estPointEntree()) {
     regime = lu.regime;
     documentationSimple = lu.documentationSimple === true;
     securityReview = lu.securityReview ?? 'pr';
+    suspendue = lu.suspendue === true;
   }
   // Avec `--ouverte`, la première ligne dit le régime, sur une PR éligible comme sur un refus (le motif suit, en dernière ligne).
   const enTete = options.ouverte === undefined ? '' : `régime ${regime}\n`;
@@ -666,7 +684,11 @@ if (estPointEntree()) {
     process.stdout.write(`${enTete}${motif}\n`);
     process.exit(1);
   }
-  if (regime === 8 && sansVerdict) {
+  if (regime === 8 && suspendue) {
+    // Relecture suspendue (`relecture.mode`) : aucun verdict exigé, ni au pré-contrôle ni au passage ; les commentaires ne
+    // se lisent pas. Tout ce qui précède (titre, gardes jouées par qui appelle) reste.
+    process.stdout.write('régime 8 : relecture suspendue, verdict non exigé\n');
+  } else if (regime === 8 && sansVerdict) {
     process.stdout.write('régime 8 : pré-contrôle, verdict non lu (la relecture le rendra)\n');
   } else if (regime === 8) {
     let lu;

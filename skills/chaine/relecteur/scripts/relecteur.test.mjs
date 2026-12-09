@@ -119,6 +119,23 @@ test('la file : une PR en régime 8 seulement — clé sur la base et PR ouverte
   }
 });
 
+test('l’interrupteur `relecture.mode` (décision du produit du 2026-12-09) : absent ou `active`, la PR se distribue ; `suspendue`, `hors-regime` raison `relecture suspendue`, rien n’est écrit, la veille ne réveille personne ; une autre valeur, `contrat-illisible`', () => {
+  for (const [mode, attendu] of [[undefined, 'distribuer'], ['active', 'distribuer'], ['suspendue', 'hors-regime']]) {
+    const d = monter({ contrat: { ...CONTRAT, relecture: { ...CONTRAT.relecture, ...(mode ? { mode } : {}) } } });
+    pr(d);
+    const [g] = d.json(d.lancer('passe'));
+    assert.equal(g.geste, attendu, String(mode));
+    if (mode === 'suspendue') {
+      assert.equal(g.raison, 'relecture suspendue');
+      assert.deepEqual(d.journal(), [], 'rien n’est écrit sur GitHub');
+      assert.equal(d.lancer('veille', '--pause', '0', '--sondes', '1').stdout, 'VEILLE FINIE\nSOURDINES aucune\n', 'la veille ne réveille personne');
+    }
+  }
+  const m = monter({ contrat: { ...CONTRAT, relecture: { ...CONTRAT.relecture, mode: 'pause' } } });
+  pr(m);
+  assert.deepEqual(m.json(m.lancer('passe')).map((g) => g.geste), ['contrat-illisible']);
+});
+
 test('nominal : distribuer (r6), écrire la distribution après la session, attendre (r5), puis `à-fusionner` posée avant que `à-relire` parte, une ligne à l’auteur et au conducteur, et rien au passage suivant', () => {
   const d = monter();
   const sha = pr(d);
