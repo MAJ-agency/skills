@@ -304,7 +304,7 @@ test("les textes nomment la commande de la demande, la forme une fois à l'étap
 
 test("le gabarit du contrat porte la clé relecture, lue par le capitaine telle quelle ; la phrase des clés du socle les compte (A-100, A-108, A-128) ; décision du 2026-12-07 : `double` et `plafondTours` à leurs défauts", async () => {
   const gabarit = JSON.parse(lire(`${C}/socle-chaine-de-production/references/chaine.json`));
-  assert.deepEqual(gabarit.relecture, { depuis: "{{DEPUIS}}", delai: 120, ordinaire: { modele: "opus", effort: "medium" }, sensible: { modele: "opus", effort: "high" }, documentationSimple: true, securityReview: "pr", passeDeForme: 10, double: "sensibles", plafondTours: { documentation: 2, code: 3 } });
+  assert.deepEqual(gabarit.relecture, { depuis: "{{DEPUIS}}", mode: "active", delai: 120, ordinaire: { modele: "opus", effort: "medium" }, sensible: { modele: "opus", effort: "high" }, documentationSimple: true, securityReview: "pr", passeDeForme: 10, double: "sensibles", plafondTours: { documentation: 2, code: 3 } });
   assert.match(gabarit.$comment, /`relecture` : la relecture indépendante/);
   const { lireCleRelecture } = await import(pathToFileURL(join(RACINE, `${C}/fusionner/scripts/revue-exigee.mjs`)).href);
   const pose = JSON.stringify({ ...gabarit, relecture: { ...gabarit.relecture, depuis: "2026-11-22T08:00:00Z" } });

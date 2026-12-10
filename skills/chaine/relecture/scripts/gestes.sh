@@ -32,7 +32,8 @@
 # Sorties : 0 fait ; 1 un écart que la sous-commande mesure (non lus, vérification de C4, verdict hors forme) ;
 # 2 ticket introuvable (contexte) ; 4 forme d'une PR de mise à jour refusée (C2) ; 11 refs absentes (a-juger) ;
 # 12 non exécuté, la cause écrite ; 13 liste des index illisible (C1) ; 14 l'empreinte ou un état a changé, ou une
-# consigne est sur le disque : aucun axe ; 15 une commande d'index ou un contrôle en échec (C1, à juger). La dernière
+# consigne est sur le disque : aucun axe ; 15 une commande d'index ou un contrôle en échec (C1, à juger) ; 16 relecture
+# suspendue sur la base (`relecture.mode`, étape 2) : aucun tour. La dernière
 # ligne écrite est toujours « <sous-commande> : sortie <n> ». Une liste vide après un échec n'est jamais « rien » :
 # chaque commande dont la sortie décide est lue par son code, et un échec écrit sa cause et sort en erreur.
 set -euo pipefail
@@ -234,6 +235,11 @@ etape2() {
   if [ "$(git rev-parse --is-shallow-repository)" != false ]; then git fetch -q --unshallow origin || quitter 12 "fetch impossible : le clone reste superficiel"; fi
   git fetch -q origin '+refs/heads/develop:refs/remotes/origin/develop' || quitter 12 "fetch de develop impossible"
   git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" "+refs/heads/$tete:refs/remotes/origin/$tete" || quitter 12 "fetch de la base ou de la tête impossible"
+  # L'interrupteur de la relecture (`relecture.mode` du contrat de la base, relue à l'instant ; décision du produit du
+  # 2026-12-09) : suspendue, aucun tour ne se relit.
+  if git show "origin/$base:.claude/chaine.json" 2> /dev/null | jq -e 'type == "object" and (.relecture | type) == "object" and .relecture.mode == "suspendue"' > /dev/null 2>&1; then
+    quitter 16 "relecture suspendue sur origin/$base (\`relecture.mode\` de .claude/chaine.json) : aucun tour ne se relit ; le dire à qui a lancé la session, puis s'arrêter"
+  fi
   # Les scripts joués sont ceux de la base.
   git switch -q --detach "origin/$base" || quitter 12 "la base ne se place pas dans le dossier de la session"
   git cat-file -e "$sommet^{commit}" 2> /dev/null || quitter 12 "sommet introuvable : $sommet"

@@ -20,7 +20,9 @@
 // Le régime (lot 5a, A-97, A-107) : `regimeDeLaPr` de `revue-exigee.mjs`, sur la base et la date d'ouverture, comme le
 // capitaine. En régime 8, la section de revue et sa ligne `/security-review` ne sont plus exigées (le verdict de la
 // session de relecture les remplace, et le capitaine le juge à son passage) : le check rend les motifs du capitaine en
-// régime 8 (`motifsDuCapitaine`, `regime: 8`). La clé mal formée, ou PR_OUVERTE illisible quand elle est lue : 3.
+// régime 8 (`motifsDuCapitaine`, `regime: 8`) ; relecture suspendue (`relecture.mode`), plus de verdict : la section de
+// revue et sa ligne `/security-review` se jugent comme en régime 7 (`suspendue`). La clé mal formée, ou PR_OUVERTE
+// illisible quand elle est lue : 3.
 // Refs `origin/develop` et `origin/<base>` déjà là (`checkout` en `method: full`, puis `branches-de-base`) : aucun appel
 // réseau hors de la lecture des entrées sous CircleCI.
 //
@@ -236,9 +238,11 @@ async function principal() {
     const base = lireBase(`origin/${e.base}`);
     const lu = regimeDeLaPr({ base: e.base, ouverte: env.PR_OUVERTE });
     if (lu.illisible) echouer(3, `PR titre : le régime ne se lit pas (${lu.illisible}) : le check ne conclut pas`);
-    if (lu.regime === 8) notes.push('régime 8 : la relecture se lit dans le verdict de la session de relecture, pas dans la description (section de revue non exigée)');
+    if (lu.regime === 8 && lu.suspendue) notes.push('régime 8, relecture suspendue (`relecture.mode`) : aucun verdict exigé ; la section de revue de ticket se juge comme en régime 7 (exigée pour une PR de code) ; la session pose `à-fusionner` après sa revue de ticket, les tests que demande la criticité et `pnpm check`');
+    else if (lu.regime === 8) notes.push('régime 8 : la relecture se lit dans le verdict de la session de relecture, pas dans la description (section de revue non exigée)');
     for (const liste of fichiers)
-      for (const m of motifsDuCapitaine({ corps: e.corps, titre: e.titre, fichiers: liste, base, regime: lu.regime })) if (!motifs.includes(m)) motifs.push(m);
+      for (const m of motifsDuCapitaine({ corps: e.corps, titre: e.titre, fichiers: liste, base, regime: lu.regime, suspendue: lu.suspendue === true, securityReview: lu.securityReview, nomBase: e.base }))
+        if (!motifs.includes(m)) motifs.push(m);
   }
 
   for (const n of notes) process.stdout.write(`${n}\n`);
