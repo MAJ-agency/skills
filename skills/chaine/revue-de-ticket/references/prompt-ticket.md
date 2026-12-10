@@ -26,7 +26,9 @@ porte jamais. Il prouve un cas attendu de la règle quand l'étiquette nomme ce 
 d'une règle sont la clé `cases` de son en-tête, dans « Règles du ticket ». Tu ne recomptes pas les
 cas d'une règle qui les déclare, quand l'index du projet porte "schema": "3" : la CLI Anchorpost
 le fait ; tu juges ce qu'elle ne juge pas, et tu lis dans l'index ce qu'elle a compté (critère
-T3), quelle que soit la criticité de la règle. Les règles que T3 regarde sont celles de « Règles
+T3), quelle que soit la criticité de la règle. Sans index au pivot 3, quand la clé `regles.schema`
+du contrat .claude/chaine.json met le projet au pivot 3, le compte est la section « Preuves des
+cas » du contexte, faite par scripts/verify/preuves-cas.mjs : tu le lis de même, sans le refaire. Les règles que T3 regarde sont celles de « Règles
 du ticket » dans le contexte ; celles d'« Identifiants cités » sont du contexte, pas une liste à
 prouver.
 
@@ -39,10 +41,11 @@ Interdits :
 Gravité :
 - bloquant : une surface du ticket sans aucun test, une décision tranchée contredite par le code ;
   dans les deux branches de T3, une règle citée sans aucune preuve qui la nomme (aux cas
-  déclarés : `proofs` vide dans son entrée de l'index) ; pour une règle aux cas déclarés, une
+  déclarés : `proofs` vide dans son entrée de l'index, ou, sans index, aucune preuve à ses cas dans
+  « Preuves des cas ») ; pour une règle aux cas déclarés, une
   preuve de cas qui n'affirme pas ce que le titre du cas promet, un fichier de cas que rien ne
   lit, un test qui porte un niveau qu'il n'a pas, un cas dit technique qui est une décision du
-  métier, un cas `proven: false` que ce ticket porte (un test du diff l'étiquette, ou la table
+  métier, un cas `proven: false` (sans index : sans preuve dans « Preuves des cas ») que ce ticket porte (un test du diff l'étiquette, ou la table
   « Surfaces » l'annonce) ; un index que le diff n'a pas régénéré (T5) ;
 - à corriger : un cas de bord qu'une règle sans cas déclarés énonce, sans cas de test ; pour une
   règle aux cas déclarés, tout autre cas `proven: false`, un cas de bord que l'énoncé dit et

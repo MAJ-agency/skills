@@ -332,6 +332,51 @@ test("K3, gate : sans index ou d'un autre schéma que 3, rien ne change ; un ind
   assert.match(surfaces.stderr, /`## Surfaces` ne nomme pas le cas RULE_ALL_SOC-1#nominal/);
 });
 
+// Sans l'outil Anchorpost : au pivot 3 par la clé `regles.schema` du contrat, sans index, la criticité et les cas se lisent
+// dans l'en-tête de chaque règle (preuves-cas.mjs, lecteur de double-relecture.mjs), en observe ; une étiquette de test qui
+// vise un cas non déclaré est signalée.
+test("K3, gate : au pivot 3 par la clé du contrat, sans index, l'en-tête de la règle remplace l'index, en observe ; une étiquette vers un cas non déclaré est signalée", () => {
+  const premier = (...chemins) => readFileSync(chemins.map((c) => new URL(c, import.meta.url)).find((u) => existsSync(u)), 'utf8');
+  const OUTILS = {
+    'scripts/chaine/double-relecture.mjs': premier('../chaine/double-relecture.mjs', '../../../../fusionner/scripts/double-relecture.mjs'),
+    'scripts/docs/identifiants.mjs': premier('../docs/identifiants.mjs', '../../../../../monorepo/socle-monorepo/references/scripts/docs/identifiants.mjs'),
+  };
+  const CONTRAT = { '.claude/chaine.json': '{"regles":{"schema":3}}\n' };
+  const REGLES = {
+    'docs/metier/regles/all/RULE_ALL_SOC-1.md': '---\nid: RULE_ALL_SOC-1\ncriticality:\n  level: medium\n  by: agent\n  reason: "Une erreur se voit."\ncases:\n  - id: nominal\n    title: Le cas normal\n    kind: nominal\n    scope: business\n---\n',
+    'docs/metier/regles/all/RULE_ALL_SOC-2.md': '---\nid: RULE_ALL_SOC-2\n---\n',
+  };
+  const TEST = { 'apps/api/a.test.ts': "it('[RULE_ALL_SOC-1#nominal] le cas normal', () => {});\nit('[RULE_ALL_SOC-1#fantome] un cas inconnu', () => {});\n" };
+  const jouer = (fichiers, surfaces = '| nominal | [RULE_ALL_SOC-1#nominal] |\n') => lancer(depotJouet({ fichiers: { ...DETTE, ...REGLES, ...TEST, ...fichiers, [K3_TICKET]: K3_PRET(surfaces) } }));
+  const r = jouer({ ...OUTILS, ...CONTRAT });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /tickets : 3 avertissement\(s\) de la preuve suffisante \(observe : rien n'est refusé\) :/, r.stdout);
+  assert.ok(r.stdout.includes("SPEC_ALL_SOC-1-socle.01.issue.md:3 : ready-for-agent : preuve suffisante (observe) : RULE_ALL_SOC-2 n'a pas de criticité dans l'en-tête de la règle (« à classer »)"), r.stdout);
+  assert.match(r.stdout, /RULE_ALL_SOC-2 ne déclare aucun cas attendu dans l'en-tête de la règle/);
+  assert.match(r.stdout, /apps\/api\/a\.test\.ts : preuve suffisante \(observe\) : l'étiquette \[RULE_ALL_SOC-1#fantome\] de « \[RULE_ALL_SOC-1#fantome\] un cas inconnu » vise un cas que l'en-tête de la règle ne déclare pas/);
+  assert.doesNotMatch(r.stdout, /RULE_ALL_SOC-1 n'a pas de criticité/, "la criticité et le cas de RULE_ALL_SOC-1 se lisent dans son en-tête");
+  const surfaces = jouer({ ...OUTILS, ...CONTRAT }, '| nominal | à écrire |\n');
+  assert.equal(surfaces.status, 0, 'observe : rien n\'est refusé');
+  assert.match(surfaces.stdout, /`## Surfaces` ne nomme pas le cas RULE_ALL_SOC-1#nominal/);
+  // Sans la clé du contrat ni index, rien ne se juge ; avec un index au pivot 3, l'index fait foi.
+  const sans = jouer(OUTILS);
+  assert.equal(sans.status, 0, sans.stderr);
+  assert.doesNotMatch(sans.stdout, /avertissement/);
+  const index = jouer({ ...OUTILS, ...CONTRAT, ...k3Index('3', 'observe') });
+  assert.match(index.stdout, /RULE_ALL_SOC-2 n'a pas de criticité dans l'index/);
+  assert.doesNotMatch(index.stdout, /fantome/, "avec un index, les étiquettes sont le travail de la CLI");
+  // Un contrat illisible : sortie 1 ; le lecteur d'en-tête absent : sortie 2.
+  const casse = jouer({ ...OUTILS, '.claude/chaine.json': '{"regles":{"schema":"trois"}}\n' });
+  assert.equal(casse.status, 1);
+  assert.match(casse.stderr, /tickets : \.claude\/chaine\.json : `regles\.schema` illisible/);
+  // Posé dans un projet, le lecteur est à côté du gate (scripts/chaine/) : son absence ne se joue que dans le plugin.
+  if (!existsSync(new URL('../chaine/double-relecture.mjs', import.meta.url))) {
+    const sansLecteur = jouer({ ...CONTRAT, 'scripts/docs/identifiants.mjs': OUTILS['scripts/docs/identifiants.mjs'] });
+    assert.equal(sansLecteur.status, 2);
+    assert.match(sansLecteur.stderr, /double-relecture\.mjs introuvable/);
+  }
+});
+
 test("K3, gate : un index présent qui n'est pas du JSON fait sortir le gate en erreur, la cause dite, au lieu de cesser de juger", () => {
   const r = k3Lancer({ 'anchorpost/anchorpost.json': '{ cassé' });
   assert.equal(r.status, 1);

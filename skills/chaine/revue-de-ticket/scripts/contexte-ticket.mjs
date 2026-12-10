@@ -13,7 +13,10 @@
  *      compris (c'est là que se lit si une règle déclare ses cas, clé `cases`) ; puis la ligne
  *      `Prouve:`, les règles que le ticket prouve sans les réaliser, rendues de même : `T3` relit
  *      leurs preuves aussi ;
- *   4. « Identifiants cités » : le reste du corps et la ligne de spec (règles, ADR, specs, tickets,
+ *   4. « Preuves des cas », seulement quand le projet est au pivot 3 par la clé `regles.schema` de
+ *      `.claude/chaine.json` sans index Anchorpost au pivot 3 : le compte de `scripts/verify/preuves-cas.mjs`
+ *      (skill tickets) pour les règles du ticket, en JSON ;
+ *   5. « Identifiants cités » : le reste du corps et la ligne de spec (règles, ADR, specs, tickets,
  *      design, guides, demandes).
  * Chaque identifiant est marqué trouvé ou introuvable, avec le chemin cherché.
  *
@@ -37,6 +40,7 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   dossierDuContexte,
   estArchive,
@@ -294,6 +298,48 @@ if (ligneProuve) {
       "",
     );
   rendreLigne(reglesProuvees, "Prouve", "règle prouvée par le ticket, sans la réaliser");
+}
+// Sans l'outil Anchorpost (pivot 3 lu dans la clé `regles.schema` du contrat, aucun index au pivot 3), le compte des
+// preuves de chaque cas déclaré, que l'index portait, vient de `scripts/verify/preuves-cas.mjs` (skill tickets) : `T3`,
+// branche « cas déclarés », (d), le lit ici. Avec un index, ou hors du pivot 3, rien n'est rendu : l'axe lit l'index.
+// Le script à côté de celui-ci (`scripts/verify/` du dossier qui le lance : en relecture, celui de la base, jamais celui
+// de l'arbre relu), puis celui du plugin.
+const PREUVES_CAS = [
+  new URL("../verify/preuves-cas.mjs", import.meta.url).pathname,
+  new URL("../../tickets/references/scripts/verify/preuves-cas.mjs", import.meta.url).pathname,
+].find(existsSync);
+const reglesARendre = reglesDuTicket.filter((code) => lireIdentifiant(code).type === "RULE" && !lireTicket(code));
+if (reglesARendre.length > 0) {
+  let section = null;
+  try {
+    if (!PREUVES_CAS) {
+      const contrat = join(ROOT, ".claude/chaine.json");
+      const cle = existsSync(contrat) && JSON.parse(lire(contrat))?.regles?.schema !== undefined;
+      if (cle && !existsSync(join(ROOT, "anchorpost/anchorpost.json")))
+        section = ["- illisible : scripts/verify/preuves-cas.mjs introuvable (skill tickets) : le compte des preuves des cas manque ; rejouer /maj-skills:tickets poser"];
+    } else {
+      const { rapport } = await import(pathToFileURL(PREUVES_CAS).href);
+      const compte = await rapport(ROOT);
+      if (compte.source === "en-têtes") {
+        const garder = new Set(reglesARendre);
+        const rendu = {
+          source: compte.source,
+          regles: compte.regles.filter((r) => garder.has(r.regle)),
+          etiquettesSansCas: compte.etiquettesSansCas.filter((e) => garder.has(e.etiquette.split("#")[0])),
+        };
+        section = [
+          "Compte de `scripts/verify/preuves-cas.mjs` pour les règles du ticket (pivot 3 lu dans `.claude/chaine.json`, aucun index Anchorpost) : pour chaque cas déclaré dans l'en-tête de la règle, les tests qui portent son étiquette `[RULE_…#<cas>]` ; une liste vide, aucune preuve ; `etiquettesSansCas`, les étiquettes qui visent un cas non déclaré.",
+          "",
+          "```json",
+          JSON.stringify(rendu, null, 2),
+          "```",
+        ];
+      }
+    }
+  } catch (e) {
+    section = [`- illisible : ${e.message}`];
+  }
+  if (section) out.push("## Preuves des cas", "", ...section, "");
 }
 out.push("## Identifiants cités", "");
 if (cites.length === 0) out.push("(aucun)", "");

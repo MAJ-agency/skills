@@ -16,8 +16,17 @@ Décision du produit : on garde la criticité et tout le format ; seul l'outil A
 - Le gabarit de `.claude/chaine.json` porte `"regles": { "schema": 3 }`, documentée dans son `$comment`.
 - Le skill `anchorpost` dit, dans ce qu'il ne fait pas, qu'un projet qui retire l'outil pose cette clé.
 
-Hors du périmètre : ce qui lit le contenu de l'index et non son seul pivot reste lié à Anchorpost (la branche « cas déclarés » de `T3`, qui lit ce que la CLI a compté ; la preuve suffisante du gate `tickets` ; le niveau lu à l'index par `double-relecture.mjs`). Sans index, ces lectures prennent leur repli existant.
+Deuxième décision du produit, le 2026-12-10 : la revue de ticket reste la garde des PR de code, donc la vérification des preuves cas par cas doit fonctionner sans la CLI.
+
+- `scripts/verify/preuves-cas.mjs` (skill `tickets`) remplace le comptage de la CLI quand le projet est au pivot 3 par la clé du contrat et n'a pas d'index au pivot 3 : les cas de l'en-tête de chaque règle (lus par `casDeRegle` de `double-relecture.mjs`, sans bibliothèque YAML), les tests qui portent l'étiquette `[RULE_…#cas]`, rendus en JSON avec chemin et titre, et les étiquettes qui visent un cas non déclaré. Avec un index au pivot 3, l'index reste lu.
+- La branche « cas déclarés » de `T3` (relecture et revue de ticket) lit ce compte dans la section « Preuves des cas » du contexte (`contexte-ticket.mjs`) : un cas sans preuve est un écart, une étiquette vers un cas non déclaré aussi. Le niveau d'un test (`P1`, `P2`) n'est compté par aucune machine : l'axe le juge sur le test.
+- La preuve suffisante du gate `tickets` lit la criticité et les cas dans l'en-tête de chaque règle, toujours en `observe`, et signale les étiquettes vers un cas non déclaré.
+- `double-relecture.mjs` lisait déjà le niveau dans l'en-tête quand il n'y a pas d'index : rien n'y change.
+- `M2` et le gabarit de règle ne supposent plus la fiche ni l'index.
+
+Hors du périmètre : le niveau des preuves et `level-too-low`, les preuves rangées dans un fichier de cas (`cas/*.json`), et le gate `preuves` de `socle-tests`, relais de `anchorpost compare`, qui ne fait rien sans index.
 
 ## Tickets
 
 1. [Lire le pivot des règles dans le contrat](issues/1-pivot-dans-le-contrat.issue.md)
+2. [Compter les preuves des cas sans la CLI](issues/2-preuves-des-cas-sans-la-cli.issue.md)

@@ -2,6 +2,25 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.49.0 — 2026-12-10
+
+Décision du produit : la revue de ticket reste la garde des PR de code, donc la vérification des preuves cas par cas doit fonctionner sans l'outil Anchorpost. Complète 9.45.0, qui lisait déjà le pivot des règles dans le contrat (`regles.schema` de `.claude/chaine.json`).
+
+### Ce qui change
+
+- **Les preuves des cas se comptent sans la CLI** (skill `tickets`, `scripts/verify/preuves-cas.mjs`). Au pivot 3 par la clé du contrat, sans index, le script lit les cas de l'en-tête de chaque règle et cherche les tests qui portent l'étiquette `[RULE_…#cas]`. Il rend en JSON, pour chaque cas, ses preuves (chemin et titre), et les étiquettes qui visent un cas non déclaré. Avec un index au pivot 3, l'index reste lu.
+  - `T3`, branche « cas déclarés » : le contexte de l'axe Ticket (`contexte-ticket.mjs`) porte ce compte sous « Preuves des cas ». Un cas sans preuve est un écart ; une étiquette vers un cas non déclaré aussi. Le niveau d'un test (`P1`, `P2`) n'est compté par aucune machine : l'axe le juge sur le test.
+  - Gate `tickets`, preuve suffisante : la criticité et les cas se lisent dans l'en-tête de chaque règle, toujours en `observe` ; les étiquettes vers un cas non déclaré sont signalées.
+  - `double-relecture.mjs` lisait déjà le niveau dans l'en-tête sans index : inchangé.
+  - `M2` et le gabarit de règle ne supposent plus la fiche ni l'index.
+- Reste lié à Anchorpost : le niveau des preuves et `level-too-low`, les preuves d'un fichier `cas/*.json`, le gate `preuves` de `socle-tests`.
+- Spec et ticket : `docs/issues/criticite-sans-anchorpost/` (ticket 2).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/verify/` (`tickets poser` : `preuves-cas.mjs`, `tickets.mjs`, `tickets-regles.mjs`) et `scripts/chaine/contexte-ticket.mjs` (`revue-de-ticket poser`), et le gabarit `docs/agents/gabarits/regle.md`.
+- Un projet suivi par Anchorpost : rien ; l'index reste lu.
+
 ## 9.45.0 — 2026-12-09
 
 Décision du produit : un projet peut retirer l'outil Anchorpost (sa CLI, son paquet, son dossier `anchorpost/` et son index) et garder la criticité et le format strict des règles métier (`criticality: { level, by, reason }`, `cases`, `notApplicableFamilies`). Jusqu'ici, sans index Anchorpost au pivot 3, le skill `criticite` s'arrêtait et la règle restait « à classer ».
