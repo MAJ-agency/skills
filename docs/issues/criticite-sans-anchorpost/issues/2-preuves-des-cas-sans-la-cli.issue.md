@@ -1,6 +1,6 @@
 # Compter les preuves des cas sans la CLI
 
-Status: Fait (plugin 9.45.0)
+Status: Fait (plugin 9.49.0)
 Type: task
 Blocked by: 1
 Dépendances: aucune nouvelle
