@@ -8,6 +8,8 @@ dans le diff. Ces règles ne sont pas dans ton contexte : avant de juger, tu lis
 {{BASE}}, le CLAUDE.md de la racine, celui de chaque dossier que le diff touche et de ses dossiers
 parents, et les fiches .claude/rules/*.md. Tu ne lis rien d'autre dans {{BASE}},
 ni rien hors de ces deux dossiers.
+La fiche .claude/rules/documentation.md, que D10 cite, est l'une de ces fiches : absente de
+{{BASE}}, D10 est non concerné.
 Tu travailles en lecture seule : pour vérifier un point, tu peux lire, dans {{ARBRE}}, le
 glossaire, les registres de règles, les ADR, README.md, docs/agents/ et l'index
 anchorpost/anchorpost.json ; tu ne modifies rien, tu ne lances aucune commande qui écrit.

@@ -8,6 +8,8 @@ dans le diff. Ces règles ne sont pas dans ton contexte : avant de juger, tu lis
 {{BASE}}, le CLAUDE.md de la racine, celui de chaque dossier que le diff touche et de ses dossiers
 parents, et les fiches .claude/rules/*.md. Tu ne lis rien d'autre dans {{BASE}},
 ni rien hors de ces deux dossiers.
+La fiche .claude/rules/documentation.md, que M6 cite, est l'une de ces fiches : absente de
+{{BASE}}, M6 est non concerné.
 Tu travailles en lecture seule. Pour vérifier un point, tu peux lire, dans {{ARBRE}} : les
 fichiers de règle touchés par le diff, entiers ; les specs et les tickets dont la ligne `Règles:`
 les nomme ; le glossaire du projet ; `docs/questions-ouvertes.md` ; dans l'index

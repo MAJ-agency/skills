@@ -2,6 +2,8 @@
 
 Le relecteur reçoit le **diff**, et la section `## Criticité` du corps de la PR quand elle existe, et lit la documentation du dépôt. Il ne rend que des écarts rattachés à l'un de ces critères. Les chemins sont des rôles : le glossaire du projet (`GLOSSARY.md`, ou `CONTEXT.md`), le registre de règles (`docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md`), les ADR (`docs/adr/` ou `docs/architecture/adr/`).
 
+`D9` est réservé au critère de périmètre du régime 8 (skill `relecture`) : la redite porte le numéro `D10` dans les deux régimes.
+
 ```text
 D1  Glossaire — ADR_ALL_ARC-4 / langue des identifiants. Un terme du domaine nouveau dans le code (entité,
     value object, table, champ de contrat) a son entrée au glossaire avec son nom en code ; un
@@ -43,4 +45,13 @@ D8  Criticité — skill criticite. Seulement si l'index commis du projet, ancho
     `docs/questions-ouvertes.md` du diff, avec la règle sur sa ligne `Bloque :` ; listée dans la
     section seule, sans entrée au registre, elle est à corriger ; une famille sans cas, sans « sans
     objet » et sans question reste bloquante.
+D10 Redite — fiche .claude/rules/documentation.md. Seulement si le dépôt porte cette
+    fiche ; sans elle, le critère est non concerné. La fiche donne à chaque information un seul
+    endroit, et partout ailleurs une citation par son identifiant. Écart bloquant : une
+    information que le diff écrit à un second endroit et qui contredit sa source ; l'énoncé d'une
+    règle métier recopié hors de son fichier (dans une spec, un ticket, une carte, le glossaire ou
+    une autre règle), même fidèle ; une citation (règle, cas, spec, ticket, ADR, décision) que le
+    diff écrit, ou dont il change la source, et qui ne dit plus vrai. Toute autre redite, qui dit
+    la même chose que sa source sans recopier une règle, est à corriger, avec la citation qui la
+    remplacerait.
 ```

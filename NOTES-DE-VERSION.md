@@ -2,6 +2,24 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.46.0 — 2026-12-10
+
+Cas vécu dans un projet : une même règle métier, redite dans des specs, des tickets, des cartes et le glossaire, divergeait à chaque décision, et les relectures de documentation enchaînaient les tours sur des redites et des citations périmées. Décision du produit : une information à un seul endroit, partout ailleurs une citation, tenue par une fiche du projet et un skill commun à tous les projets.
+
+### Ce qui change
+
+- **Nouveau skill `documenter`** (`skills/chaine/documenter/`). Une entrée unique, en mots libres : `/maj-skills:documenter <ce que je veux écrire>` (« une spec pour l'export », « amender la règle RULE_ALL_LIC-3 », « une ADR sur la file de messages », « un ticket pour … »). Le produit l'appelle lui-même ; toute session le charge avant d'écrire de la documentation, sous-agent rédacteur compris ; il se lance de lui-même (pas de `disable-model-invocation`). Sept étapes obligatoires : lire la fiche du projet ; classer la demande d'après sa table, en une ligne qui dit ce qui va être écrit et où ; passer par ce qui fait autorité pour chaque type (skill `tickets` pour une spec ou un ticket, format d'ADR de `docs/methode/decisions.md`, glossaire, `docs/questions-ouvertes.md`, gabarits de carte) ; les trois questions, information par information, recherches réellement jouées ; la procédure « quand une décision change » ; les contrôles ; les recherches jouées dans le message de commit. Une section « Règle métier » : le gabarit de règle, `candidate` à la naissance, chaque spec et ticket qui la citent retrouvés par `grep` et corrigés, le skill `criticite` à toute création et tout changement d'énoncé, la décision dans la carte, `regles.schema` du contrat sans index Anchorpost si la clé existe. Le skill cite la fiche, il ne la recopie jamais.
+- **La fiche `.claude/rules/documentation.md`**, posée par `socle-monorepo` à côté de `tests.md` et `dependances.md`, chargée par chemin (`docs/**`, `GLOSSARY.md`, tout `CLAUDE.md` et `README.md`, `.claude/rules/**`, `.claude/skills/**`) : la loi, la table « quelle information va où » (la convention par défaut du skill `tickets`), comment citer, les trois questions, quand une décision change, le glossaire, les interdits, les contrôles, et « Ce qui la fait tenir ». Elle est au projet après la pose : il adapte la table à sa structure ; une différence se garde dans le projet, jamais dans le plugin. Le gabarit de `CLAUDE.md` la nomme, et fait charger le skill avant toute documentation ; `maj-skills:documenter` entre dans la liste du gate `references-agent`.
+- **L'architecte** charge `documenter` avant toute documentation qu'il écrit, et le message de chaque sous-agent qu'il lance pour rédiger lui dit de le charger.
+- **Critère « Redite »** des axes de documentation, contre la fiche du projet lue sur la base : `D10` de l'axe Documentation (skills `relecture` et `revue-de-ticket`, même numéro, `D9` restant le périmètre du régime 8), redit mot pour mot par `K8` (Tickets), `M6` (Règles métier) et `U8` (Documentation simple). Bloquant : une redite qui contredit sa source, l'énoncé d'une règle recopié hors de son fichier, une citation qui ne dit plus vrai ; toute autre redite est un doute (à corriger en régime 7) ; non concerné si la base n'a pas la fiche. Les prompts disent que la fiche est l'une des fiches lues d'abord.
+
+### Ce qu'un projet fait pour en profiter
+
+- Poser `.claude/rules/documentation.md` depuis le gabarit (`skills/monorepo/socle-monorepo/references/racine/.claude/rules/documentation.md`), puis adapter sa table à la structure du projet, dans une PR de documentation.
+- Ajouter `maj-skills:documenter` à la liste `skills-plugins` de `scripts/verify/references-agent-integrees.json`, s'il a ce gate.
+- Dans son `CLAUDE.md`, faire charger le skill `maj-skills:documenter` avant toute écriture de documentation, et nommer la fiche dans la ligne `.claude/rules/`.
+- Rien d'autre : le skill et les critères de relecture se lisent dans le plugin.
+
 ## 9.42.0 — 2026-12-09
 
 ### Ce qui change

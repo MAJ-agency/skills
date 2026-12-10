@@ -117,8 +117,8 @@ test("ce que le skill cite existe : chaque référence liée, chaque fichier de 
   assert.match(lire(`${CHAINE}/fusionner/scripts/decision-relecteur.mjs`), /^ {4}const compter = \(v\) =>/m, "decision-relecteur.mjs a la fonction compter");
   // Le périmètre figé (ticket 3) : les trois cas limites neufs, et les comptes des listes de critères.
   exigerDans(`${REFERENCES}/cas-limites.md`, CAS_LIMITES_PERIMETRE);
-  exigerDans(`${REFERENCES}/CONTENU.md`, ["D1 à D9", "K1 à K7", "M1 à M5", "U1 à U7"]);
-  for (const ancien of ["(D1 à D8)", "(K1 à K6)", "(M1 à M4)"]) assert.ok(!contenu.includes(ancien), `CONTENU.md ne dit plus « ${ancien} »`);
+  exigerDans(`${REFERENCES}/CONTENU.md`, ["D1 à D10", "K1 à K8", "M1 à M6", "U1 à U8"]);
+  for (const ancien of ["(D1 à D8)", "(K1 à K6)", "(M1 à M4)", "D1 à D9 ;", "(K1 à K7)", "(M1 à M5)", "(U1 à U7)"]) assert.ok(!contenu.includes(ancien), `CONTENU.md ne dit plus « ${ancien} »`);
 });
 
 test("poser : le skill ne pose aucun script, son script se lance depuis son dossier, et chaque source que son étape 0 nomme existe chez le skill voisin", () => {
@@ -184,6 +184,11 @@ const RECRITS_DOCUMENTATION = [
   ["reste bloquante.", "est un écart aussi."],
   ["D5  Fiches et README — CLAUDE.md, README.md, .claude/rules/.", "D5  Fiches et README — CLAUDE.md et .claude/rules/ (sur la base, avec ce que le diff y change), README.md."],
 ];
+// La redite (`D10`) : la fiche se lit sur la base, et une redite qui ne bloque pas est un doute, faute de « à corriger ».
+const RECRITS_REDITE = [
+  ["fiche .claude/rules/documentation.md. Seulement si le dépôt porte", "fiche .claude/rules/documentation.md de la base. Seulement si la base porte"],
+  ["est à corriger, avec", "est un doute, rendu avec"],
+];
 const recrire = (texte, recrits) => recrits.reduce((t, [avant, apres]) => t.split(avant).join(apres), texte);
 const blocDesCriteres = (chemin) => {
   const trouves = blocs(lire(chemin), "text");
@@ -193,14 +198,27 @@ const blocDesCriteres = (chemin) => {
 const identifiants = (bloc) => lignes(bloc).map((l) => l.match(/^([A-Z][0-9]+) {1,2}\S/)?.[1]).filter(Boolean);
 const suite = (lettre, n) => Array.from({ length: n }, (_, i) => `${lettre}${i + 1}`);
 
-test("les critères repris du régime 7 ne perdent rien : T1 à T9 et D1 à D8 mot pour mot, aux réécritures nommées près ; M1 est D8 ; D9 est propre au régime 8", () => {
-  // `D9` (le périmètre, ticket 3 du périmètre figé) n'est pas au régime 7 : la comparaison s'arrête avant lui.
+test("les critères repris du régime 7 ne perdent rien : T1 à T9, D1 à D8 et D10 mot pour mot, aux réécritures nommées près ; M1 est D8 ; D9 est propre au régime 8", () => {
+  // `D9` (le périmètre, ticket 3 du périmètre figé) n'est pas au régime 7 : la comparaison s'arrête avant lui. `D10` (la
+  // redite) est aux deux régimes, sous le même numéro : comparé à part, après `D9`.
   const avantD9 = (bloc) => (bloc.search(/^D9 {2}/m) === -1 ? bloc : bloc.slice(0, bloc.search(/^D9 {2}/m)));
+  const avantD10 = (bloc) => (bloc.search(/^D10 /m) === -1 ? bloc : bloc.slice(0, bloc.search(/^D10 /m)));
+  const depuisD10 = (bloc) => bloc.slice(bloc.search(/^D10 /m));
   for (const [nom, recrits] of [["criteres-ticket.md", RECRITS_TICKET], ["criteres-documentation.md", RECRITS_DOCUMENTATION]]) {
     const ancien = blocDesCriteres(`${CHAINE}/revue-de-ticket/references/${nom}`);
     for (const [avant] of recrits) assert.ok(ancien.includes(avant), `${nom} du régime 7 ne porte plus « ${avant.replace(/\s+/g, " ")} » : réécriture à reprendre`);
     assert.doesNotMatch(ancien, /^D9 {2}/m, `${nom} du régime 7 : pas de D9`);
-    assert.equal(avantD9(blocDesCriteres(`${REFERENCES}/${nom}`)), recrire(ancien, recrits), `${REFERENCES}/${nom} : le bloc du régime 7, réécritures appliquées`);
+    assert.equal(avantD10(avantD9(blocDesCriteres(`${REFERENCES}/${nom}`))), recrire(avantD10(ancien), recrits), `${REFERENCES}/${nom} : le bloc du régime 7, réécritures appliquées`);
+  }
+  // La redite : `D10` du régime 7, aux réécritures de la documentation et à celles de la redite près ; `K8`, `M6` et `U8`
+  // le redisent mot pour mot, leur identifiant près.
+  const redite7 = blocDesCriteres(`${CHAINE}/revue-de-ticket/references/criteres-documentation.md`);
+  for (const [avant] of RECRITS_REDITE) assert.ok(depuisD10(redite7).includes(avant), `D10 du régime 7 ne porte plus « ${avant} » : réécriture à reprendre`);
+  const d10 = depuisD10(blocDesCriteres(`${REFERENCES}/criteres-documentation.md`));
+  assert.equal(d10, recrire(depuisD10(redite7), [...RECRITS_DOCUMENTATION, ...RECRITS_REDITE]), "D10 du régime 8 : celui du régime 7, réécritures appliquées");
+  for (const [nom, id] of [["criteres-tickets.md", "K8  "], ["criteres-regles-metier.md", "M6  "], ["criteres-documentation-simple.md", "U8  "]]) {
+    const bloc = blocDesCriteres(`${REFERENCES}/${nom}`);
+    assert.equal(bloc.slice(bloc.search(new RegExp(`^${id}Redite`, "m"))), d10.replace(/^D10 /, id), `${nom} : ${id.trim()} redit D10, mot pour mot`);
   }
   assert.match(blocDesCriteres(`${REFERENCES}/criteres-documentation.md`), /^D9 {2}Périmètre — /m, "D9 est dans le bloc du régime 8");
   const d8 = (bloc) => plat(avantD9(bloc).slice(bloc.search(/^D8 {2}/m))).replace(/^D8 Criticité — /, "");
@@ -208,8 +226,8 @@ test("les critères repris du régime 7 ne perdent rien : T1 à T9 et D1 à D8 m
   assert.equal(m1(blocDesCriteres(`${REFERENCES}/criteres-regles-metier.md`)).trim(), d8(blocDesCriteres(`${REFERENCES}/criteres-documentation.md`)).trim(), "M1 redit D8, mot pour mot");
 });
 
-test("chaque liste de critères est fermée et numérotée sans trou : T1 à T9, D1 à D9, K1 à K7, M1 à M5, C1 à C4, U1 à U7", () => {
-  for (const [nom, lettre, n] of [["criteres-ticket.md", "T", 9], ["criteres-documentation.md", "D", 9], ["criteres-tickets.md", "K", 7], ["criteres-regles-metier.md", "M", 5], ["criteres-session.md", "C", 4], ["criteres-documentation-simple.md", "U", 7]]) {
+test("chaque liste de critères est fermée et numérotée sans trou : T1 à T9, D1 à D10, K1 à K8, M1 à M6, C1 à C4, U1 à U8", () => {
+  for (const [nom, lettre, n] of [["criteres-ticket.md", "T", 9], ["criteres-documentation.md", "D", 10], ["criteres-tickets.md", "K", 8], ["criteres-regles-metier.md", "M", 6], ["criteres-session.md", "C", 4], ["criteres-documentation-simple.md", "U", 8]]) {
     assert.deepEqual(identifiants(blocDesCriteres(`${REFERENCES}/${nom}`)), suite(lettre, n), nom);
     assert.match(lire(`${REFERENCES}/${nom}`), /\(liste fermée\)/, `${nom} : son titre dit « liste fermée »`);
   }
@@ -1379,7 +1397,7 @@ test("cout-relecture 2 : les textes de l'axe Documentation simple — gestes, SK
     "Les trois derniers sont neufs : l'axe Tickets relit des tickets, une spec ou une carte ; l'axe Règles métier relit une règle, sa criticité et le glossaire, sans lire le code ; l'axe Documentation simple relit seul une PR de pure documentation en relecture simple, à la place des trois axes de documentation, et ne bloque que ce qui ferait coder un agent de travers, une validation écrite par un agent ou un écart au périmètre déclaré.",
     "`criteres-session.md`, `criteres-documentation-simple.md`",
     "Six listes fermées.",
-    "`criteres-documentation-simple.md` (U1 à U7) : l'axe unique d'une PR de pure documentation en relecture simple — la contradiction, la décision manquante, la preuve sans sa surface, la règle haute, la validation, le périmètre, et la forme, jamais bloquante.",
+    "`criteres-documentation-simple.md` (U1 à U8) : l'axe unique d'une PR de pure documentation en relecture simple — la contradiction, la décision manquante, la preuve sans sa surface, la règle haute, la validation, le périmètre, la forme, jamais bloquante, et la redite.",
     "`D9`, `K7`, `M5` et `U6` jugent ce qu'une PR de documentation écrit hors de sa déclaration de périmètre, et ne jouent que si elle en porte une.",
   ]);
   for (const ancien of ["cinq prompts", "dans les cinq", "Les deux derniers sont neufs", "Cinq listes fermées"]) assert.ok(!lire(`${REFERENCES}/CONTENU.md`).includes(ancien), `CONTENU.md ne dit plus « ${ancien} »`);
@@ -1404,7 +1422,7 @@ test("cout-relecture 2 : les textes de l'axe Documentation simple — gestes, SK
   // Les critères : l'introduction, les sept critères, et les trois clauses de U6 lues dans leurs listes sources.
   const CRITERES_SIMPLE = `${REFERENCES}/criteres-documentation-simple.md`;
   exigerDans(CRITERES_SIMPLE, [
-    "L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand elle existe, et la déclaration de périmètre de la PR (le commentaire `Périmètre — …`) quand elle existe (pour `U6` seul), et lit la documentation du dépôt dans l'arbre à part, les fiches (`CLAUDE.md`, `.claude/rules/`) sur la base, dans le dossier de la session. Il ne se joue que sur une PR de pure documentation en relecture simple, à la place des axes Documentation, Tickets et Règles métier. Il ne rend que des écarts rattachés à l'un de ces critères. Un écart à `U1` à `U6` est un constat **bloquant** ; un constat `U7` est toujours un **doute** ; ce que le dépôt ne permet pas de trancher est un **doute**. Les chemins sont des rôles : le glossaire du projet (`GLOSSARY.md`, ou `CONTEXT.md`), le registre de règles (`docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md`), les ADR (`docs/adr/` ou `docs/architecture/adr/`).",
+    "L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand elle existe, et la déclaration de périmètre de la PR (le commentaire `Périmètre — …`) quand elle existe (pour `U6` seul), et lit la documentation du dépôt dans l'arbre à part, les fiches (`CLAUDE.md`, `.claude/rules/`) sur la base, dans le dossier de la session. Il ne se joue que sur une PR de pure documentation en relecture simple, à la place des axes Documentation, Tickets et Règles métier. Il ne rend que des écarts rattachés à l'un de ces critères. Un écart à `U1` à `U6` est un constat **bloquant** ; un constat `U7` est toujours un **doute** ; `U8`, qui redit `D10` de l'axe Documentation mot pour mot, dit lui-même lesquels de ses constats bloquent ; ce que le dépôt ne permet pas de trancher est un **doute**. Les chemins sont des rôles : le glossaire du projet (`GLOSSARY.md`, ou `CONTEXT.md`), le registre de règles (`docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md`), les ADR (`docs/adr/` ou `docs/architecture/adr/`).",
     "U1  Contradiction — docs/agents/issue-tracker.md, docs/methode/decisions.md. Ce que le diff écrit contredit un autre texte du dépôt (spec, ticket, règle, ADR, glossaire, méthode), ou deux textes du diff se contredisent. Écart : les deux passages, chacun cité par son fichier et sa ligne.",
     "U2  Décision manquante — docs/agents/chaine-de-production.md § 3 (« Décisions »), docs/methode/decisions.md. Un ticket ou une spec du diff laisse ouvert un choix qu'un agent devrait trancher en codant (le sens de `K3`) ; une décision structurante que le diff écrit sans ADR ni décision du registre qui la couvre (le sens de `D3`).",
     "U3  Preuve sans sa surface — docs/agents/chaine-de-production.md § 3 (« Surfaces »). Une surface qu'un ticket ou une spec du diff nomme sans preuve, ou une preuve (un banc, une commande) qui n'exerce pas la surface qu'elle prétend prouver (le sens de `K5`).",

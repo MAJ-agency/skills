@@ -1,6 +1,6 @@
 # Critères de l'axe Documentation simple (liste fermée)
 
-L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand elle existe, et la déclaration de périmètre de la PR (le commentaire `Périmètre — …`) quand elle existe (pour `U6` seul), et lit la documentation du dépôt dans l'arbre à part, les fiches (`CLAUDE.md`, `.claude/rules/`) sur la base, dans le dossier de la session. Il ne se joue que sur une PR de pure documentation en relecture simple, à la place des axes Documentation, Tickets et Règles métier. Il ne rend que des écarts rattachés à l'un de ces critères. Un écart à `U1` à `U6` est un constat **bloquant** ; un constat `U7` est toujours un **doute** ; ce que le dépôt ne permet pas de trancher est un **doute**. Les chemins sont des rôles : le glossaire du projet (`GLOSSARY.md`, ou `CONTEXT.md`), le registre de règles (`docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md`), les ADR (`docs/adr/` ou `docs/architecture/adr/`).
+L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand elle existe, et la déclaration de périmètre de la PR (le commentaire `Périmètre — …`) quand elle existe (pour `U6` seul), et lit la documentation du dépôt dans l'arbre à part, les fiches (`CLAUDE.md`, `.claude/rules/`) sur la base, dans le dossier de la session. Il ne se joue que sur une PR de pure documentation en relecture simple, à la place des axes Documentation, Tickets et Règles métier. Il ne rend que des écarts rattachés à l'un de ces critères. Un écart à `U1` à `U6` est un constat **bloquant** ; un constat `U7` est toujours un **doute** ; `U8`, qui redit `D10` de l'axe Documentation mot pour mot, dit lui-même lesquels de ses constats bloquent ; ce que le dépôt ne permet pas de trancher est un **doute**. Les chemins sont des rôles : le glossaire du projet (`GLOSSARY.md`, ou `CONTEXT.md`), le registre de règles (`docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md`), les ADR (`docs/adr/` ou `docs/architecture/adr/`).
 
 ```text
 U1  Contradiction — docs/agents/issue-tracker.md, docs/methode/decisions.md. Ce que le diff écrit
@@ -43,4 +43,13 @@ U7  Forme — skill passe-de-forme. Un défaut de pure rédaction, qui ne change
     coderait à partir du texte ni la preuve. Jamais bloquant : toujours un doute, rendu avec sa
     correction mot pour mot, à l'une des deux formes remplacer `<ancien>` par `<nouveau>` ou ajouter
     après `<ancre>` la ligne `<nouvelle>`.
+U8  Redite — fiche .claude/rules/documentation.md de la base. Seulement si la base porte cette
+    fiche ; sans elle, le critère est non concerné. La fiche donne à chaque information un seul
+    endroit, et partout ailleurs une citation par son identifiant. Écart : une
+    information que le diff écrit à un second endroit et qui contredit sa source ; l'énoncé d'une
+    règle métier recopié hors de son fichier (dans une spec, un ticket, une carte, le glossaire ou
+    une autre règle), même fidèle ; une citation (règle, cas, spec, ticket, ADR, décision) que le
+    diff écrit, ou dont il change la source, et qui ne dit plus vrai. Toute autre redite, qui dit
+    la même chose que sa source sans recopier une règle, est un doute, rendu avec la citation qui la
+    remplacerait.
 ```
