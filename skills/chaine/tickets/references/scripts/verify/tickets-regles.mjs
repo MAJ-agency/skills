@@ -554,11 +554,13 @@ export function ecartsRegles(valeur, { contexte, regleExiste, nom = 'Règles' })
  * `suffisance` : `null` quand l'index n'est pas au pivot 3 (absent, ou d'un autre `schema`) : rien n'est jugé ; sinon
  * `{ mode, regle(id) }`, `mode` valant `observe` ou `enforce` (`project.sufficiency` de l'index), `regle(id)` rendant
  * `{ criticite, cas, close }` lus dans l'index (`criticite` : le niveau, ou `null` pour « à classer » ; `cas` : leurs
- * identifiants ; `close` : rejetée ou obsolète), ou `null` pour une règle absente de l'index.
+ * identifiants ; `close` : rejetée ou obsolète), ou `null` pour une règle absente de l'index. `lieu` (facultatif, « l'index »
+ * par défaut) dit où ils se lisent : « l'en-tête de la règle » quand le projet est au pivot 3 par son contrat, sans index.
  * Rend les messages, sans dire s'ils refusent : c'est `controlerTicket` qui les range selon le mode.
  */
 export function ecartsSuffisance({ ids, surfaces, suffisance }) {
   if (!suffisance) return [];
+  const lieu = suffisance.lieu ?? "l'index";
   const ecarts = [];
   const nommes = new Set((surfaces ?? []).join('\n').match(new RegExp(`${REGLE}#[a-z0-9]+(?:-[a-z0-9]+)*`, 'g')) ?? []);
   for (const id of ids) {
@@ -568,8 +570,8 @@ export function ecartsSuffisance({ ids, surfaces, suffisance }) {
       continue;
     }
     if (r.close) continue;
-    if (!r.criticite) ecarts.push(`${id} n'a pas de criticité dans l'index (« à classer ») : la classer par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
-    if (r.cas.length === 0) ecarts.push(`${id} ne déclare aucun cas attendu dans l'index : les écrire par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
+    if (!r.criticite) ecarts.push(`${id} n'a pas de criticité dans ${lieu} (« à classer ») : la classer par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
+    if (r.cas.length === 0) ecarts.push(`${id} ne déclare aucun cas attendu dans ${lieu} : les écrire par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
     for (const c of r.cas)
       if (!nommes.has(`${id}#${c}`)) ecarts.push(`\`## Surfaces\` ne nomme pas le cas ${id}#${c} : une ligne par cas attendu des règles citées, avec la preuve qui le portera, ou le ticket qui la portera`);
   }

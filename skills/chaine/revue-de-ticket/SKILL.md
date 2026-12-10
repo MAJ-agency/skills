@@ -12,7 +12,7 @@ Le `code-review` de Matt Pocock relit « standards » et « spec » en deux sous
 
 ## Étape 0 — poser (une fois par dépôt, `poser`)
 
-`scripts/contexte-ticket.mjs` et son test → `scripts/chaine/` (ils lisent `scripts/docs/identifiants.mjs`, posé par `socle-monorepo`). Le skill `revue-adversariale` est posé (`scripts/chaine/diff-revue.sh` et `chemins-sensibles.mjs`, fichier de critères). Puis `docs/agents/issue-tracker.md` § Livrer et `docs/agents/chaine-de-production.md` § 5 nomment cette revue (les gabarits ≥ 3.2 la nomment déjà).
+`scripts/contexte-ticket.mjs` et son test → `scripts/chaine/` (ils lisent `scripts/docs/identifiants.mjs`, posé par `socle-monorepo`, et, pour un projet au pivot 3 par la clé `regles.schema` de son contrat sans index Anchorpost, `scripts/verify/preuves-cas.mjs`, posé par `tickets`). Le skill `revue-adversariale` est posé (`scripts/chaine/diff-revue.sh` et `chemins-sensibles.mjs`, fichier de critères). Puis `docs/agents/issue-tracker.md` § Livrer et `docs/agents/chaine-de-production.md` § 5 nomment cette revue (les gabarits ≥ 3.2 la nomment déjà).
 
 Après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien.
 

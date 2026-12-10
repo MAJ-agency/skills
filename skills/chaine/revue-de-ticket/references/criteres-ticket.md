@@ -1,6 +1,6 @@
 # Critères de l'axe Ticket (liste fermée)
 
-Le relecteur reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>` : le ticket, sa ligne de spec, ses règles — les lignes `Règles:` et `Prouve:` et chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit dans l'index commis du projet, `anchorpost/anchorpost.json`, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket. Il ne rend que des écarts rattachés à l'un de ces critères.
+Le relecteur reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>` : le ticket, sa ligne de spec, ses règles — les lignes `Règles:` et `Prouve:` et chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit dans l'index commis du projet, `anchorpost/anchorpost.json`, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; sans index au pivot 3, le pivot dans la clé `regles.schema` du contrat `.claude/chaine.json`, et le compte des preuves des cas dans la section « Preuves des cas » du contexte (`scripts/verify/preuves-cas.mjs`). Il ne rend que des écarts rattachés à l'un de ces critères.
 
 ```text
 T1  Surfaces prouvées — ticket § « Surfaces ». Chaque ligne de la table surface → test a son test
@@ -13,10 +13,12 @@ T3  Règles citées et leurs preuves — registre de règles, `.claude/rules/tes
     règles sont celles des lignes `Règles:` et `Prouve:` du ticket (« Règles du ticket » du contexte ;
     `Prouve:` nomme celles qu'il prouve sans les réaliser ; à défaut de ces lignes, chaque règle que le
     ticket cite). Deux branches, choisies règle par règle, quelle que soit la criticité de la règle.
-    Branche « cas déclarés » — seulement si l'index commis du projet, anchorpost/anchorpost.json,
-    porte "schema": "3" (le relecteur lit ce champ dans l'index, jamais dans ce que disent le
-    ticket ou la PR) et si l'en-tête de la règle, rendu dans « Règles du ticket », déclare au
-    moins un cas sous `cases`. Le relecteur ne recompte pas les cas, la CLI Anchorpost le fait :
+    Branche « cas déclarés » — seulement si le projet est au pivot 3, par son index commis,
+    anchorpost/anchorpost.json, qui porte "schema": "3", ou, sans index au pivot 3, par la clé
+    regles.schema de son contrat .claude/chaine.json, qui vaut 3 (le relecteur lit ces champs dans
+    l'index ou le contrat, jamais dans ce que disent le ticket ou la PR) et si l'en-tête de la
+    règle, rendu dans « Règles du ticket », déclare au moins un cas sous `cases`.
+    Le relecteur ne recompte pas les cas, la CLI Anchorpost le fait :
     elle écrit `proven: false` sur chaque cas déclaré qui n'a pas sa preuve au niveau exigé. Il
     vérifie ce que la machine ne juge pas, (a) à (c), sur chaque test du diff qui porte
     l'étiquette d'un cas de la règle (`[RULE_ALL_FAC-3#montant-nul]` : l'identifiant de la règle,
@@ -58,12 +60,22 @@ T3  Règles citées et leurs preuves — registre de règles, `.claude/rules/tes
         se régénère, et l'axe Ticket seul se rejoue. Ses signes : une de ces règles absente de
         `rules` ; un test étiqueté du diff dont le titre manque aux `proofs` de la règle ; des
         `id` de cas qui diffèrent entre l'en-tête de la règle et son entrée.
+    Sans index au pivot 3 — la clé regles.schema du contrat .claude/chaine.json met le projet
+    au pivot 3 (skill criticite, étape 1) et aucun index n'est au schéma "3" —, la branche vaut
+    de même, et le compte que (d) lit est la section « Preuves des cas » du contexte, faite par
+    scripts/verify/preuves-cas.mjs (skill tickets) : pour chaque cas déclaré dans l'en-tête de la
+    règle, les tests qui portent son étiquette, chemin et titre. (b) lit `criticality.level` dans
+    l'en-tête de la règle, et le niveau d'un test se juge sur le test lui-même : aucune machine
+    ne le compte. (d) : un cas dont la liste de preuves est vide est un écart (`no-proof`), aux
+    mêmes cinq conditions près ; une entrée de `etiquettesSansCas` qui vise une de ces règles (une
+    étiquette vers un cas que l'en-tête ne déclare pas) est un écart. Rien n'est à régénérer :
+    les signes d'un index ancien ne s'y appliquent pas, et le relecteur ne refait pas le compte.
     Un cas de bord que l'énoncé de la règle dit et qu'aucun cas de `cases` ne porte est un écart,
     et qu'une famille soit dite sans objet n'y change rien : le cas se dit, la session ne l'écrit
     pas elle-même ; son test, étiqueté de la règle sans nom de cas, est dû dans le diff.
     Un test qui porte un identifiant de règle, avec ou sans cas, qu'il ne prouve pas est un écart.
-    Branche « sans cas déclarés » — toute autre règle : index absent ou d'un autre schéma, ou
-    en-tête sans aucun cas sous `cases`. La règle a au moins un test qui porte son identifiant
+    Branche « sans cas déclarés » — toute autre règle : projet hors du pivot 3 (ni index au
+    schéma "3", ni clé regles.schema qui vaut 3), ou en-tête sans aucun cas sous `cases`. La règle a au moins un test qui porte son identifiant
     entre crochets en tête du nom (`[RULE_ALL_FAC-3]`), ou sur le `describe` qui le contient ;
     les cas de bord que la règle énonce (limite, zéro, dépassement, chevauchement, passage à
     minuit, montant nul ou négatif, doublon) ont chacun un cas ; un test qui porte un identifiant
