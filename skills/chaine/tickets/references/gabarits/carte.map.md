@@ -23,6 +23,8 @@ Gel:
 
 - A-1 — {{décision}} `[terme]` s'il fixe un terme du glossaire
 
+<!-- Une décision ne s'efface pas : remplacée, elle se barre (`- ~~A-2 — …~~`) ou le dit (`- A-2 — … (remplacée par A-5)`), et la nouvelle peut l'écrire (`- A-5 — remplace A-2 : …`). Un ticket qui cite encore une décision remplacée est refusé par `check:tickets` (coherence-doc.mjs). -->
+
 ## Fog
 
 - {{ce qui reste flou}}

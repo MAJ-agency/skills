@@ -124,6 +124,6 @@ test('chaque skill qui pose des scripts sous scripts/ joue poses-du-plugin.mjs �
   assert.ok(skills.size >= 9, [...skills].join(', '));
   const muets = [...skills].filter((s) => !lire(`${s}/SKILL.md`).includes('node scripts/docs/poses-du-plugin.mjs'));
   assert.deepEqual(muets, [], 'ces skills posent des scripts sans écrire le bloc socle:poses-du-plugin');
-  assert.match(lire('skills/chaine/tickets/SKILL.md'), /node scripts\/verify\/tickets\.mjs && node scripts\/docs\/poses-du-plugin\.mjs --check && node --test/, 'check:tickets vérifie le bloc');
+  assert.match(lire('skills/chaine/tickets/SKILL.md'), /node scripts\/verify\/tickets\.mjs && node scripts\/verify\/coherence-doc\.mjs && node scripts\/docs\/poses-du-plugin\.mjs --check && node --test/, 'check:tickets vérifie le bloc');
   assert.doesNotMatch(lire('skills/chaine/socle-chaine-de-production/SKILL.md'), /un projet posé sans ce bloc l'ajoute/);
 });
