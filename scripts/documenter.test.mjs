@@ -1,4 +1,4 @@
-// Banc du skill `documenter` (9.46.0) : un skill commun à tous les projets, qui applique la fiche du projet
+// Banc du skill `documenter` (9.47.0) : un skill commun à tous les projets, qui applique la fiche du projet
 // `.claude/rules/documentation.md` sans la recopier ; la fiche, posée par le socle monorepo, chargée par chemin ; les
 // listes qui la nomment ; l'architecte qui charge le skill ; le critère « Redite » des relectures (son texte est tenu par
 // `relecture.test.mjs`, ici seulement sa présence là où un projet la lit).
@@ -63,7 +63,7 @@ test("la procédure : sept étapes numérotées, dans l'ordre, et le mode règle
     "`/maj-skills:documenter amender la règle RULE_ALL_LIC-3 : <ce qui change>`",
     "`/maj-skills:documenter une règle nouvelle : <ce qu'elle exige>`",
     "d'après le gabarit de règle du skill `tickets` (`docs/agents/gabarits/regle.md` du projet)",
-    "**Sans index Anchorpost au pivot 3**, et si `.claude/chaine.json` déclare la clé `regles.schema`, l'en-tête suit ce schéma",
+    "**Le format de l'en-tête suit le pivot des règles**, lu comme le skill `criticite` le lit (étape 1 : la clé `regles.schema` de `.claude/chaine.json`, sinon l'index Anchorpost)",
     "Une règle nouvelle naît `candidate`.",
     "`grep -rn \"<RULE_…>\" docs GLOSSARY.md`",
     "le skill `criticite` se lance sur la règle, comme il le demande, avant tout code",
@@ -123,7 +123,7 @@ test("la fiche est posée par le socle et nommée là où un projet la cherche ;
   exiger("skills/monorepo/socle-monorepo/references/racine/CLAUDE.md", [
     "`documentation.md` pour toute documentation",
     "**Avant d'écrire la moindre ligne de documentation, charger le skill `maj-skills:documenter`**",
-    "`documenter` ≥ 9.46",
+    "`documenter` ≥ 9.47",
   ]);
   exiger("skills/monorepo/socle-monorepo/references/racine/README.md", ["(tests.md, dependances.md, documentation.md)"]);
   const integrees = JSON.parse(lire("skills/monorepo/socle-monorepo/references/scripts/verify/references-agent-integrees.json"))["skills-plugins"];

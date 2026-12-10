@@ -8,7 +8,7 @@ Une entrée unique, en mots libres (`/maj-skills:documenter <ce que je veux écr
 
 Sept étapes obligatoires : lire la fiche du projet ; classer la demande d'après sa table (une ligne qui dit ce qui va être écrit et où) ; passer par ce qui fait autorité pour chaque type (le skill `tickets` pour une spec ou un ticket, `docs/methode/decisions.md` pour une ADR, la fiche et `GLOSSARY.md` pour le glossaire, `docs/questions-ouvertes.md`, les gabarits de carte) ; les trois questions, information par information, recherches réellement jouées ; la procédure « quand une décision change » ; les contrôles ; les recherches écrites dans le message de commit, que la relecture lit.
 
-Une section « Règle métier » ajoute les gestes propres à une règle : le gabarit de règle du skill `tickets` (ou `regles.schema` du contrat sans index Anchorpost, si la clé existe), `candidate` à la naissance, la recherche de chaque spec, ticket et carte qui la citent, le skill `criticite` à toute création et tout changement d'énoncé, la décision dans la carte.
+Une section « Règle métier » ajoute les gestes propres à une règle : le gabarit de règle du skill `tickets`, son en-tête selon le pivot des règles que lit le skill `criticite` (la clé `regles.schema` du contrat, sinon l'index Anchorpost), `candidate` à la naissance, la recherche de chaque spec, ticket et carte qui la citent, le skill `criticite` à toute création et tout changement d'énoncé, la décision dans la carte.
 
 **Le skill cite la fiche, il ne la recopie jamais** : les règles sont au projet, qui les adapte à sa structure ; le skill n'en porte que l'ordre. Une différence de convention se garde dans la fiche du projet, jamais dans le plugin.
 
