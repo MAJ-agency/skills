@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.44.0 — 2026-12-09
+## 9.48.0 — 2026-12-10
 
 ### Ce qui change
 
@@ -19,6 +19,23 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - Reposer les scripts de `fusionner` et de `sujet` (`scripts/chaine/`), `scripts/github/pr-titre.mjs` et `docs/agents/chaine-de-production.md` (`socle-chaine-de-production`), puis ajouter `"mode": "active"` sous `"depuis"` dans `.claude/chaine.json`. Des scripts d'avant ignorent la sous-clé et continuent d'exiger un verdict : reposer avant de suspendre.
 - Suspendre ou réactiver : une PR d'une ligne vers `develop`, `sed -i 's/"mode": "active"/"mode": "suspendue"/' .claude/chaine.json` (l'inverse pour réactiver).
+
+## 9.45.0 — 2026-12-09
+
+Décision du produit : un projet peut retirer l'outil Anchorpost (sa CLI, son paquet, son dossier `anchorpost/` et son index) et garder la criticité et le format strict des règles métier (`criticality: { level, by, reason }`, `cases`, `notApplicableFamilies`). Jusqu'ici, sans index Anchorpost au pivot 3, le skill `criticite` s'arrêtait et la règle restait « à classer ».
+
+### Ce qui change
+
+- **Le pivot des règles se lit dans le contrat** (skill `criticite`, étape 1, `scripts/pivot-regles.mjs`). Ordre : la clé `regles.schema` de `.claude/chaine.json` si elle est présente, qui décide seule ; sinon le champ `schema` de l'index `anchorpost/anchorpost.json` s'il existe ; sinon le projet n'est pas au pivot 3. Un contrat ou un index illisible, ou un `regles.schema` qui n'est pas un entier, arrête le skill.
+- **Les critères qui ne se jouaient qu'avec l'index au pivot 3 suivent la même lecture** : `D8` (relecture et revue de ticket), `M1` à `M3`, `U4`, `U5`. En relecture, la clé se lit sur la base, dans le dossier de la session, comme les fiches. L'architecte, le conducteur et le skill `tickets` disent la même condition.
+- **Gabarit de `.claude/chaine.json`** (`socle-chaine-de-production`) : `"regles": { "schema": 3 }`, documentée dans son `$comment`.
+- Ce qui lit le contenu de l'index, et non son seul pivot, reste lié à Anchorpost : la branche « cas déclarés » de `T3`, la preuve suffisante du gate `tickets`, le niveau lu par `double-relecture.mjs`.
+- Spec et ticket : `docs/issues/criticite-sans-anchorpost/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet qui retire Anchorpost, ou qui n'en a jamais eu et écrit ses règles au format strict : ajouter `"regles": { "schema": 3 }` à `.claude/chaine.json`, par une PR relue (le contrat est un chemin sensible).
+- Un projet suivi par Anchorpost : rien ; l'index reste lu tant que le contrat ne porte pas la clé.
 
 ## 9.42.0 — 2026-12-09
 

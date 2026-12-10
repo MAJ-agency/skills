@@ -1,6 +1,6 @@
 # Critères de l'axe Documentation simple (liste fermée)
 
-L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand elle existe, et la déclaration de périmètre de la PR (le commentaire `Périmètre — …`) quand elle existe (pour `U6` seul), et lit la documentation du dépôt dans l'arbre à part, les fiches (`CLAUDE.md`, `.claude/rules/`) sur la base, dans le dossier de la session. Il ne se joue que sur une PR de pure documentation en relecture simple, à la place des axes Documentation, Tickets et Règles métier. Il ne rend que des écarts rattachés à l'un de ces critères. Un écart à `U1` à `U6` est un constat **bloquant** ; un constat `U7` est toujours un **doute** ; ce que le dépôt ne permet pas de trancher est un **doute**. Les chemins sont des rôles : le glossaire du projet (`GLOSSARY.md`, ou `CONTEXT.md`), le registre de règles (`docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md`), les ADR (`docs/adr/` ou `docs/architecture/adr/`).
+L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand elle existe, et la déclaration de périmètre de la PR (le commentaire `Périmètre — …`) quand elle existe (pour `U6` seul), et lit la documentation du dépôt dans l'arbre à part, les fiches (`CLAUDE.md`, `.claude/rules/`) et la clé `regles` du contrat `.claude/chaine.json` sur la base, dans le dossier de la session. Il ne se joue que sur une PR de pure documentation en relecture simple, à la place des axes Documentation, Tickets et Règles métier. Il ne rend que des écarts rattachés à l'un de ces critères. Un écart à `U1` à `U6` est un constat **bloquant** ; un constat `U7` est toujours un **doute** ; ce que le dépôt ne permet pas de trancher est un **doute**. Les chemins sont des rôles : le glossaire du projet (`GLOSSARY.md`, ou `CONTEXT.md`), le registre de règles (`docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md`), les ADR (`docs/adr/` ou `docs/architecture/adr/`).
 
 ```text
 U1  Contradiction — docs/agents/issue-tracker.md, docs/methode/decisions.md. Ce que le diff écrit
@@ -13,18 +13,18 @@ U2  Décision manquante — docs/agents/chaine-de-production.md § 3 (« Décisi
 U3  Preuve sans sa surface — docs/agents/chaine-de-production.md § 3 (« Surfaces »). Une surface
     qu'un ticket ou une spec du diff nomme sans preuve, ou une preuve (un banc, une commande) qui
     n'exerce pas la surface qu'elle prétend prouver (le sens de `K5`).
-U4  Règle haute — skill criticite. Seulement si l'index commis du projet,
-    anchorpost/anchorpost.json, porte "schema": "3" : l'axe le lit dans l'index, jamais dans ce que
-    dit la PR. Un écart à une règle de criticité haute : son énoncé contredit, un de ses cas perdu,
+U4  Règle haute — skill criticite. Seulement si le projet est au pivot 3 (skill criticite, étape 1) :
+    la clé regles.schema du contrat .claude/chaine.json de la base vaut 3, ou, sans cette clé,
+    l'index commis anchorpost/anchorpost.json porte "schema": "3" ; l'axe le lit dans le contrat
+    ou l'index, jamais dans ce que dit la PR. Un écart à une règle de criticité haute : son énoncé contredit, un de ses cas perdu,
     ou un geste sur sa criticité (règle créée ou réénoncée, `criticality`, `cases`,
     `notApplicableFamilies` écrits ou changés, règle retirée d'une ligne `Règles:`) sans sa trace
     dans la section « Criticité » de la PR (le sens de `M1` à `M4`, pour les seules règles hautes).
     Le niveau se lit dans l'arbre à part, au fichier de la règle et à son entrée de l'index
-    anchorpost/anchorpost.json, et dans les lignes `criticality` que le diff retire ; le plus haut
+    anchorpost/anchorpost.json s'il existe, et dans les lignes `criticality` que le diff retire ; le plus haut
     l'emporte. Dans le doute, haute : un niveau qui ne se lit pas, ou une règle qui n'en porte
     aucun.
-U5  Validation — skill criticite. Seulement si l'index commis du projet, anchorpost/anchorpost.json,
-    porte "schema": "3" : l'axe le lit dans l'index, jamais dans ce que dit la PR. Quelle que soit
+U5  Validation — skill criticite. Seulement si le projet est au pivot 3 (le sens de U4). Quelle que soit
     la criticité de la règle : dans la PR d'un agent, un `by` de criticité autre que `agent` (le
     sens de `D8` et de `M1`) ; une validation `validated` (`validation.status`) écrite ou changée
     sans sa `date`, ou avec un `by` absent ou qui vaut `agent` (le sens de `M3`) : seule une

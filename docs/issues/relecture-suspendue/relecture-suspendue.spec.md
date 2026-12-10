@@ -1,6 +1,6 @@
 # L'interrupteur de la relecture indépendante
 
-État : décisions du produit du 2026-12-09 et du 2026-12-10, transmises par l'architecte. Part de `main` (9.42.0) ; version 9.44.0 (une autre PR ouverte prend 9.43.0).
+État : décisions du produit du 2026-12-09 et du 2026-12-10, transmises par l'architecte. Part de `main` (9.42.0), main (9.45.0) fusionné ensuite ; version 9.48.0 (9.46.0 et 9.47.0 sont prises par deux autres PR ouvertes).
 
 ## Le problème
 

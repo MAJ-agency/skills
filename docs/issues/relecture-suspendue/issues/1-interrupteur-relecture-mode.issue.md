@@ -1,6 +1,6 @@
 # L'interrupteur `relecture.mode`
 
-Status: Fait (plugin 9.44.0)
+Status: Fait (plugin 9.48.0)
 Type: task
 Blocked by: —
 Dépendances: aucune nouvelle
