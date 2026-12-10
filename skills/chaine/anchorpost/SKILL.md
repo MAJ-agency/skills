@@ -134,6 +134,7 @@ L'espace Anchorpost se crée ensuite par un admin, dans l'application, en relian
 - **Aucune règle métier, aucune validation.** Il pose la mécanique ; les règles viennent du grilling, `validated` vient d'un humain.
 - **Aucune convention nouvelle.** Le standard est celui du socle. Un dépôt qui ne le suit pas se migre, il ne se configure pas.
 - **Rien côté Anchorpost.** Il ne crée pas d'espace, n'appelle pas le service : la CLI est hors ligne.
+- **Pas de retrait de l'outil.** Un projet qui retire Anchorpost (la CLI, le paquet, le dossier `anchorpost/` et son index) mais garde le format strict des règles et le skill `criticite` pose `"regles": { "schema": 3 }` dans son contrat `.claude/chaine.json` (gabarit de `socle-chaine-de-production`) : le skill `criticite` et les critères de relecture lisent le pivot 3 là d'abord, l'index ensuite.
 - **Pas de refonte d'un dépôt existant au-delà de `migrate`.** Les gates et scripts propres à un projet qui lisaient l'ancienne forme se réécrivent dans la spec de refonte de ce projet.
 
 ## Anti-patterns

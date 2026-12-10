@@ -1,6 +1,6 @@
 # Le gate du glossaire et la consigne
 
-Status: Fait (plugin 9.43.0)
+Status: Fait (plugin 9.46.0)
 Type: task
 Blocked by: —
 Dépendances: aucune nouvelle

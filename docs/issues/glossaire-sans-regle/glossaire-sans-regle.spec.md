@@ -1,6 +1,6 @@
 # Le glossaire ne définit que des mots
 
-État : décision du produit du 2026-12-09, transmise par l'architecte. Part de `main` (9.41.1). Livrée en 9.43.0 (une autre PR ouverte prend la 9.42.0).
+État : décision du produit du 2026-12-09, transmise par l'architecte. Part de `main` (9.41.1). Livrée en 9.46.0.
 
 ## Le problème
 

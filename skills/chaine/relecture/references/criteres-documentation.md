@@ -35,8 +35,10 @@ D6  Ticket et spec — docs/agents/issue-tracker.md. Le ticket et la spec reflè
     docs/questions-ouvertes.md si une a surgi.
 D7  Commentaires de code — ADR_ALL_ARC-4. Un commentaire dit le pourquoi, en français ; un commentaire qui
     paraphrase le code, ou un TODO sans ticket, est un écart de forme : jamais bloquant, à aucun tour.
-D8  Criticité — skill criticite. Seulement si l'index commis du projet, anchorpost/anchorpost.json,
-    porte "schema": "3" : l'axe le lit dans l'index, jamais dans ce que dit la PR. Tout diff
+D8  Criticité — skill criticite. Seulement si le projet est au pivot 3 (skill criticite, étape 1) :
+    la clé regles.schema du contrat .claude/chaine.json de la base vaut 3, ou, sans cette clé,
+    l'index commis anchorpost/anchorpost.json porte "schema": "3" ; l'axe le lit dans le contrat
+    ou l'index, jamais dans ce que dit la PR. Tout diff
     qui crée un fichier de règle ou change son énoncé, qui écrit ou change criticality, cases ou
     notApplicableFamilies dans un fichier de règle, ou qui retire une règle d'une ligne `Règles:`
     (spec ou ticket), a sa section « Criticité » dans la description de la PR : pour chaque règle,

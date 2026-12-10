@@ -1,6 +1,6 @@
 ---
 name: criticite
-description: Fixe la criticité d'une règle métier, à utiliser à toute création d'un fichier de règle et à tout changement de son énoncé, avant tout code, quelle que soit la session, et pour classer une règle « à classer ». Un sous-agent en contexte vierge, dont le message est fabriqué par le script du skill à partir du seul identifiant de la règle (l'énoncé, les specs qui la portent, les définitions du standard, rien d'autre), rend le niveau et sa raison, les cas attendus et une réponse ou une question pour chacune des dix familles ; jamais « basse » sans raison écrite, le niveau supérieur dans le doute, `by` vaut `agent`, un agent ne baisse jamais un niveau. La session écrit le niveau rendu ou un plus haut dans le fichier de la règle, et la commande jouée et chaque sortie brute dans la section « Criticité » de sa PR. Sans index Anchorpost au pivot 3, le skill le dit et s'arrête.
+description: Fixe la criticité d'une règle métier, à utiliser à toute création d'un fichier de règle et à tout changement de son énoncé, avant tout code, quelle que soit la session, et pour classer une règle « à classer ». Un sous-agent en contexte vierge, dont le message est fabriqué par le script du skill à partir du seul identifiant de la règle (l'énoncé, les specs qui la portent, les définitions du standard, rien d'autre), rend le niveau et sa raison, les cas attendus et une réponse ou une question pour chacune des dix familles ; jamais « basse » sans raison écrite, le niveau supérieur dans le doute, `by` vaut `agent`, un agent ne baisse jamais un niveau. La session écrit le niveau rendu ou un plus haut dans le fichier de la règle, et la commande jouée et chaque sortie brute dans la section « Criticité » de sa PR. Hors du pivot 3 (la clé `regles.schema` du contrat `.claude/chaine.json`, sinon l'index Anchorpost), le skill le dit et s'arrête.
 argument-hint: '<RULE_…> [<RULE_…>…]'
 ---
 
@@ -16,17 +16,17 @@ Une règle est **classée** quand `criticality`, `cases` et `notApplicableFamili
 - **Sur une règle « à classer »** (aucune criticité) : de même, par la session qui reprend la règle ; et à la repose du projet au pivot 3, sur chaque règle sans criticité.
 - **Sur une règle déjà classée** : étape 5.
 - **Le sous-agent est lancé par la session elle-même** : un sous-agent ne lance pas de sous-agent. Une session qui fait rédiger la règle par un sous-agent lance ce skill une fois le fichier écrit.
-- **Une règle que la session écrit et ne classe pas est un écart**, dès que l'index est au pivot 3 : la relecture de la PR le relève (axe « Règles métier », critère `D8`), bloquant ; en relecture simple, le critère `U4` (axe Documentation simple) le relève de même ; en régime 7, la revue de ticket.
+- **Une règle que la session écrit et ne classe pas est un écart**, dès que le projet est au pivot 3 (étape 1) : la relecture de la PR le relève (axe « Règles métier », critère `D8`), bloquant ; en relecture simple, le critère `U4` (axe Documentation simple) le relève de même ; en régime 7, la revue de ticket.
 
-## Étape 1 — L'index du projet est-il au pivot 3 ?
+## Étape 1 — Le projet est-il au pivot 3 ?
 
-Le schéma strict des règles ne porte `criticality` sous la forme `{ level, by, reason }`, `cases` et `notApplicableFamilies` qu'au pivot 3 (CLI Anchorpost 2.0.0). La forme nue (`criticality: high`) est celle d'avant, qu'on n'écrit plus. La session lit le champ `schema` de l'index commis, depuis la racine du projet :
+Le schéma strict des règles ne porte `criticality` sous la forme `{ level, by, reason }`, `cases` et `notApplicableFamilies` qu'au pivot 3 (introduit par la CLI Anchorpost 2.0.0). La forme nue (`criticality: high`) est celle d'avant, qu'on n'écrit plus. Le pivot se lit, dans cet ordre : la clé `regles.schema` du contrat `.claude/chaine.json` (gabarit du skill `socle-chaine-de-production`) si elle est présente, qui décide seule ; sinon le champ `schema` de l'index Anchorpost commis, `anchorpost/anchorpost.json`, s'il existe ; sinon le projet n'est pas au pivot 3. Un projet qui retire l'outil Anchorpost (sa CLI, son paquet, son dossier `anchorpost/`) garde le format strict des règles et ce skill en posant `"regles": { "schema": 3 }` dans son contrat. La session lance le script du skill, depuis la racine du projet :
 
 ```bash
-node -e 'const f=require("fs"),p="anchorpost/anchorpost.json";console.log(f.existsSync(p)?JSON.parse(f.readFileSync(p,"utf8")).schema:"absent")'
+node <dossier du skill>/scripts/pivot-regles.mjs
 ```
 
-**Seul l'index compte.** S'il ne rend pas `3`, le skill le dit en une phrase (« l'index du projet n'est pas au pivot 3 : la règle reste « à classer » ») et s'arrête : aucun sous-agent, rien dans la PR, rien dans le fichier. La règle s'écrit quand même `candidate`, à l'étape de la spec ; son classement viendra à la repose du projet au pivot 3, qui lance ce skill sur chaque règle sans criticité.
+Il écrit la valeur lue (`3`, `2`…) ou `absent` sur la sortie standard, et où il l'a lue sur la sortie d'erreur ; un contrat ou un index illisible, ou un `regles.schema` qui n'est pas un entier, le fait sortir en 2 : la session s'arrête et le dit. **Seule cette lecture compte**, jamais ce que dit une PR ou un ticket. S'il ne rend pas `3`, le skill le dit en une phrase (« le projet n'est pas au pivot 3 : la règle reste « à classer » ») et s'arrête : aucun sous-agent, rien dans la PR, rien dans le fichier. La règle s'écrit quand même `candidate`, à l'étape de la spec ; son classement viendra à la repose du projet au pivot 3, qui lance ce skill sur chaque règle sans criticité.
 
 ## Étape 2 — Ce que reçoit le sous-agent
 
@@ -76,7 +76,7 @@ Outil **Agent**, agent `maj-skills:classeur-de-criticite` (paramètre `subagent_
      - { family: volume, reason: "Un espace n'a qu'une poignée d'invitations en cours." }
    ```
 
-   Puis la commande d'index du projet, celle que nomme `scripts/docs/index-generes.json`, et le gate Anchorpost du projet.
+   Puis la commande d'index du projet, celle que nomme `scripts/docs/index-generes.json`, et le gate Anchorpost du projet, quand le projet les a (un projet sans Anchorpost n'a ni l'un ni l'autre).
 
 ## Étape 5 — Relancé sur une règle déjà classée
 
@@ -94,7 +94,7 @@ Le sous-agent ne voit pas le niveau déjà écrit (étape 2) ; la session compar
 - Écrire `by:` autre que `agent` : un agent écrit toujours `by: agent`, quel que soit son rôle ; le nom d'une personne est le geste de cette personne, par sa PR.
 - Retirer un cas rendu, changer son `kind` ou son `scope`, changer le sens de son titre, ou ajouter un « sans objet », sans la raison dans la section `## Criticité`.
 - Retirer une règle d'une ligne `Règles:` pour baisser sa criticité.
-- Lancer un sous-agent, écrire une criticité ou une section `## Criticité` quand l'index du projet n'est pas au pivot 3 ; écrire la forme nue `criticality: high`.
+- Lancer un sous-agent, écrire une criticité ou une section `## Criticité` quand le projet n'est pas au pivot 3 (étape 1) ; écrire la forme nue `criticality: high`.
 - Écrire `validated` : seul un humain l'écrit.
 - Écrire un cas que ni l'énoncé ni la spec ne portent, pour répondre à une famille : une situation non tranchée est une question, pas un cas.
 - Combler une famille en question par un « sans objet » ou par un cas, pour faire passer le gate.
