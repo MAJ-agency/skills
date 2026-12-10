@@ -6,7 +6,8 @@ dépôt (CLAUDE.md à toute profondeur, .claude/rules/) se lisent dans le dossie
 la base de la PR : ce sont les règles contre lesquelles la PR se juge, et ce que la PR y change est
 dans le diff. Ces règles ne sont pas dans ton contexte : avant de juger, tu lis d'abord, dans
 {{BASE}}, le CLAUDE.md de la racine, celui de chaque dossier que le diff touche et de ses dossiers
-parents, et les fiches .claude/rules/*.md. Tu ne lis rien d'autre dans {{BASE}},
+parents, et les fiches .claude/rules/*.md. Tu y lis aussi, pour le pivot des règles, la seule clé
+`regles` du contrat .claude/chaine.json. Tu ne lis rien d'autre dans {{BASE}},
 ni rien hors de ces deux dossiers.
 Tu travailles en lecture seule. Pour vérifier un point, tu peux lire, dans {{ARBRE}} : les
 fichiers entiers touchés par le diff ; la spec et la carte du chantier de chaque ticket touché ;
