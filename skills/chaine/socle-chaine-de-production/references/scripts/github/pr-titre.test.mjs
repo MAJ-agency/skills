@@ -76,7 +76,8 @@ test('PR vers develop : du code sans section de revue est refusé avec le motif 
   assert.match(r.stdout, CONFORME);
 });
 
-test('relecture.mode (décision du produit du 2026-12-09) : absent ou `active`, la note du régime 8 ; `suspendue`, la note de la relecture suspendue, du code sans section de revue reste conforme', () => {
+test('relecture.mode (décisions du produit du 2026-12-09 et du 2026-12-10) : absent ou `active`, la note du régime 8 et du code sans section conforme ; `suspendue`, la note de la relecture suspendue, du code sans section de revue de ticket refusé, avec sa section (et sa ligne `/security-review` sur un chemin sensible) conforme, de la pure documentation sans section conforme', () => {
+  const SECTION = '## Revue de ticket\n\n- `/security-review` : lancée\n';
   for (const mode of [undefined, 'active', 'suspendue']) {
     const d = depotJouet();
     d.ecrire('.claude/chaine.json', `${JSON.stringify({ cheminsSensibles: ['apps/**'], relecture: { depuis: '2026-11-17T09:00:00Z', ...(mode ? { mode } : {}) } })}\n`);
@@ -84,12 +85,26 @@ test('relecture.mode (décision du produit du 2026-12-09) : absent ou `active`, 
     d.git('push', '-q', 'origin', 'HEAD:develop');
     const sommet = d.branche('feat/x', 'origin/develop', { 'apps/x.ts': 'export const x = 1;\n' }, 'feat: x');
     const r = check(d, { PR_TITRE: 'feat(demo): x', PR_BASE: 'develop', PR_TETE: 'feat/x', PR_SOMMET: sommet, PR_OUVERTE: '2026-11-17T11:00:00Z' });
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, CONFORME);
     if (mode === 'suspendue') {
+      assert.equal(r.status, 1, r.stdout + r.stderr);
       assert.match(r.stdout, /régime 8, relecture suspendue \(`relecture\.mode`\) : aucun verdict exigé/);
       assert.doesNotMatch(r.stdout, /se lit dans le verdict/);
-    } else assert.match(r.stdout, /régime 8 : la relecture se lit dans le verdict/, String(mode));
+      assert.match(r.stderr, /sans section « Revue de ticket »/);
+      const avec = check(d, { PR_TITRE: 'feat(demo): x', PR_CORPS: SECTION, PR_BASE: 'develop', PR_TETE: 'feat/x', PR_SOMMET: sommet, PR_OUVERTE: '2026-11-17T11:00:00Z' });
+      assert.equal(avec.status, 0, avec.stdout + avec.stderr);
+      assert.match(avec.stdout, CONFORME);
+      const sansSecurite = check(d, { PR_TITRE: 'feat(demo): x', PR_CORPS: '## Revue de ticket\n\nrien\n', PR_BASE: 'develop', PR_TETE: 'feat/x', PR_SOMMET: sommet, PR_OUVERTE: '2026-11-17T11:00:00Z' });
+      assert.equal(sansSecurite.status, 1, sansSecurite.stdout + sansSecurite.stderr);
+      assert.match(sansSecurite.stderr, /security-review/);
+      const doc = d.branche('docs/y', 'origin/develop', { 'docs/y.md': '# y\n' }, 'docs: y');
+      const rd = check(d, { PR_TITRE: 'docs: y', PR_BASE: 'develop', PR_TETE: 'docs/y', PR_SOMMET: doc, PR_OUVERTE: '2026-11-17T11:00:00Z' });
+      assert.equal(rd.status, 0, rd.stdout + rd.stderr);
+      assert.match(rd.stdout, CONFORME);
+    } else {
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, CONFORME);
+      assert.match(r.stdout, /régime 8 : la relecture se lit dans le verdict/, String(mode));
+    }
   }
 });
 

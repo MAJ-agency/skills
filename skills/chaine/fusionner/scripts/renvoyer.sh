@@ -6,7 +6,8 @@
 # `À relire` intacte de la PR, ou une ligne « aucune demande À relire intacte » / « demande illisible » qui renvoie au
 # conducteur du chantier, sinon à son lanceur. La suite que le commentaire donne suit le régime
 # de la PR (A-97) : en régime 8, corriger puis redemander la relecture (`à-relire`), jamais `à-fusionner` ; relecture
-# suspendue (`relecture.mode`), corriger puis remettre `à-fusionner`, comme en régime 7.
+# suspendue (`relecture.mode`), corriger, rejouer la revue de ticket d'une PR de code, puis remettre `à-fusionner`, comme
+# en régime 7.
 #
 # Usage : bash scripts/chaine/renvoyer.sh <numéro> <cause>
 # =============================================================================
@@ -36,12 +37,12 @@ if [ "$cle" = 0 ] && pr=$(pr_json "$N" 2>/dev/null); then
   # en régime 8, son renvoi lui dit de demander sa relecture, jamais de remettre `à-fusionner`.
   case $base in develop | sujet/*) ;; *) base=develop ;; esac
   regime=$(regime_de_la_pr "$base" "$(jq -r '.created_at // ""' <<<"$pr")" 2>/dev/null) || regime=7
-  # Relecture suspendue sur la base (`relecture.mode`, décision du produit du 2026-12-09) : aucune demande de relecture,
+  # Relecture suspendue sur la base (`relecture.mode`, décisions du produit du 2026-12-09 et du 2026-12-10) : aucune demande de relecture,
   # l'auteur remet lui-même `à-fusionner`, comme en régime 7 ; les sessions à prévenir restent lues comme en régime 8.
   [ "$regime" != 8 ] || ! relecture_suspendue_sur "origin/$base" || suspendue=1
 fi
 if [ "$suspendue" = 1 ]; then
-  suite="Corriger, rejouer les tests que demande la criticité des règles du ticket et \`pnpm check\`, puis retirer \`fusion-bloquée\` et remettre \`à-fusionner\` (relecture suspendue : \`relecture.mode\` de \`.claude/chaine.json\`, aucune demande de relecture). Avant de remettre le label, \`bash scripts/chaine/pre-controle.sh $N\` doit sortir en 0 (il refuse tant que \`fusion-bloquée\` est posé). Retrait du label, la route en clair (encodée, le hook d'agent la refuse) : \`gh api -X DELETE 'repos/{owner}/{repo}/issues/$N/labels/fusion-bloquée'\`."
+  suite="Corriger, rejouer la revue de ticket (skill revue-de-ticket, PR de code : sa section reste exigée dans la description), les tests que demande la criticité des règles du ticket et \`pnpm check\`, puis retirer \`fusion-bloquée\` et remettre \`à-fusionner\` (relecture suspendue : \`relecture.mode\` de \`.claude/chaine.json\`, aucune demande de relecture). Avant de remettre le label, \`bash scripts/chaine/pre-controle.sh $N\` doit sortir en 0 (il refuse tant que \`fusion-bloquée\` est posé). Retrait du label, la route en clair (encodée, le hook d'agent la refuse) : \`gh api -X DELETE 'repos/{owner}/{repo}/issues/$N/labels/fusion-bloquée'\`."
 elif [ "$regime" = 8 ]; then
   suite="Corriger, puis redemander la relecture : $DEMANDE_DE_RELECTURE ; puis l'étiquette \`à-relire\`, sans retirer \`fusion-bloquée\` ; jamais \`à-fusionner\`, que le Relecteur pose sur un verdict validé (relecture indépendante, régime 8). Avant la demande, \`bash scripts/chaine/pre-controle.sh $N\` doit sortir en 0."
 else

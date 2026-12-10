@@ -485,9 +485,10 @@ refuser_si_gele() {
 # quand la base porte la clé `relecture` : la PR qui part maintenant sera en régime 8.
 # Relecture suspendue (`relecture.mode` de la base) : poser `à-fusionner` soi-même, sans demande.
 demande_de_relecture() {
-  # Relecture suspendue sur la base (`relecture.mode`, décision du produit du 2026-12-09) : aucune demande de relecture.
+  # Relecture suspendue sur la base (`relecture.mode`, décisions du produit du 2026-12-09 et du 2026-12-10) : aucune
+  # demande de relecture ; la revue de ticket d'une PR de code reste exigée (sa section dans la description).
   if relecture_suspendue_sur "origin/$1"; then
-    echo "régime 8, relecture suspendue (relecture.mode de .claude/chaine.json sur $1) : aucune demande de relecture, aucune ligne « À relire » ; jouer les tests que demande la criticité des règles du ticket et pnpm check, puis le pré-contrôle (bash scripts/chaine/pre-controle.sh <n>),"
+    echo "régime 8, relecture suspendue (relecture.mode de .claude/chaine.json sur $1) : aucune demande de relecture, aucune ligne « À relire » ; jouer la revue de ticket (skill revue-de-ticket, exigée pour une PR de code : sa section dans la description), les tests que demande la criticité des règles du ticket et pnpm check, puis le pré-contrôle (bash scripts/chaine/pre-controle.sh <n>),"
     echo "puis poser soi-même l'étiquette à-fusionner : le capitaine fusionne la PR dans $1 quand ses contrôles exigés sont verts."
     return 0
   fi

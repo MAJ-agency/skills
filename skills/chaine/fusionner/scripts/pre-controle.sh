@@ -72,8 +72,9 @@ case "$regime" in
   *) finir 7 "régime illisible sur origin/$base_du_regime (clé \`relecture\` de .claude/chaine.json mal formée, ou date d'ouverture) : le capitaine la sauterait sans renvoi ; le dire au conducteur" ;;
 esac
 
-# La relecture suspendue (`relecture.mode` de la même base, décision du produit du 2026-12-09) : en régime 8, aucune
-# demande de relecture ; la session pose elle-même `à-fusionner`, comme en régime 7.
+# La relecture suspendue (`relecture.mode` de la même base, décisions du produit du 2026-12-09 et du 2026-12-10) : en
+# régime 8, aucune demande de relecture ; la section de revue de ticket se juge comme en régime 7 (`revue-exigee.mjs`) ;
+# la session pose elle-même `à-fusionner`, comme en régime 7.
 suspendue=0
 [ "$regime" != 8 ] || ! relecture_suspendue_sur "origin/$base_du_regime" || suspendue=1
 
@@ -114,7 +115,7 @@ printf '%s\n' "$sortie" | sed '$d' | masquer_url
 motif=$(printf '%s\n' "$sortie" | tail -n 1 | sed "s/^\[#$N\] //" | masquer_url)
 suite=$([ "$regime" = 8 ] && [ "$suspendue" = 0 ] && echo "demander la relecture (la ligne de \`node scripts/chaine/demande.mjs\`, puis \`à-relire\`)" || echo "poser \`à-fusionner\`")
 dit_regime="régime $regime"
-[ "$suspendue" = 0 ] || dit_regime="régime 8, relecture suspendue (aucune demande de relecture ; les tests que demande la criticité des règles du ticket joués)"
+[ "$suspendue" = 0 ] || dit_regime="régime 8, relecture suspendue (aucune demande de relecture ; la revue de ticket d'une PR de code, les tests que demande la criticité des règles du ticket et \`pnpm check\` joués)"
 case $statut in
   0) finir 0 "vert, $dit_regime : $suite. ($motif)" ;;
   4) finir 4 "le capitaine la renverrait : $motif" ;;

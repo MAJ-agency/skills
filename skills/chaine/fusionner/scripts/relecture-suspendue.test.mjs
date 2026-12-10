@@ -1,8 +1,10 @@
-// Banc de l'interrupteur de la relecture indépendante (`relecture.mode` de `.claude/chaine.json`, décision du produit du
-// 2026-12-09) : `active` (le défaut, sans la sous-clé) ou `suspendue`. Suspendue, une PR reste en régime 8 (ses gardes,
-// sa section de revue non exigée), mais le capitaine la fusionne sans verdict, la session pose elle-même `à-fusionner`
-// (pré-contrôle, renvoi, `sujet.sh demarrer`), et rien ne lit les commentaires. Chaque geste lit le mode sur la base de
-// la PR, au moment où il se fait. Trois cas à chaque script : mode absent, `active`, `suspendue`. Aucun réseau.
+// Banc de l'interrupteur de la relecture indépendante (`relecture.mode` de `.claude/chaine.json`, décisions du produit
+// du 2026-12-09 et du 2026-12-10) : `active` (le défaut, sans la sous-clé) ou `suspendue`. Suspendue, une PR reste en
+// régime 8 (ses gardes), mais le capitaine la fusionne sans verdict ; sa section « Revue de ticket » se juge comme en
+// régime 7 : exigée pour une PR de code, une PR de pure documentation en est dispensée ; la session pose elle-même
+// `à-fusionner` (pré-contrôle, renvoi, `sujet.sh demarrer`), et rien ne lit les commentaires. Chaque geste lit le mode
+// sur la base de la PR, au moment où il se fait. Trois cas à chaque script : mode absent, `active`, `suspendue`.
+// Aucun réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -27,6 +29,8 @@ const CLE = {
 };
 const contratDe = (mode) => ({ cheminsSensibles: ["scripts/agent/**"], relecture: CLE[mode] });
 const dernier = (r) => r.stdout.trim().split("\n").at(-1);
+// La section de revue de ticket d'une PR de code, avec sa ligne `/security-review` (exigée sur un chemin sensible).
+const SECTION = "## Revue de ticket\n\n- `/security-review` : lancée\n";
 const DOUBLE_RELECTURE = readFileSync(scriptDe("fusionner", "double-relecture.mjs"), "utf8");
 
 function monter(mode, fichiers = {}) {
@@ -40,14 +44,14 @@ function monter(mode, fichiers = {}) {
   d.git("fetch", "-q", "origin");
   return d;
 }
-// La PR 30 vers develop : du code, sans section de revue ni aucun commentaire (aucun verdict).
-function versDevelop(d, { labels = ["à-fusionner"], fichiers = { "scripts/x.sh": "echo x\n" } } = {}) {
+// La PR 30 vers develop : du code, sans aucun commentaire (aucun verdict) ; `body`, sa description (vide par défaut).
+function versDevelop(d, { labels = ["à-fusionner"], fichiers = { "scripts/x.sh": "echo x\n" }, body = "", title = "feat(x): x" } = {}) {
   const sha = d.branche("feat/a", "origin/develop", fichiers);
   d.git("switch", "-q", "--detach", "origin/develop");
   d.github({
     exiges: ["qualite"],
     checks: { "*": { qualite: "SUCCESS" } },
-    pulls: [{ number: 30, title: "feat(x): x", head: "feat/a", base: "develop", labels, commentaires: [] }],
+    pulls: [{ number: 30, title, body, head: "feat/a", base: "develop", labels, commentaires: [] }],
   });
   return sha;
 }
@@ -68,29 +72,52 @@ test("lireCleRelecture et regimeDeLaPr : `mode` absent ou `active`, rien ne chan
   assert.match(regime({ depuis: DEPUIS, mode: "pause" }).illisible, /clé relecture de origin\/develop:\.claude\/chaine\.json mal formée/);
 });
 
-test("revue-exigee.mjs (CLI) : relecture suspendue, sortie 0 sur « régime 8 : relecture suspendue, verdict non exigé », avec ou sans `--sans-verdict`, sans lire les commentaires ; `active` et absent exigent le verdict", () => {
+test("revue-exigee.mjs (CLI) : relecture suspendue, une PR de code avec sa section de revue sort en 0 sur « régime 8 : relecture suspendue, verdict non exigé (…) », avec ou sans `--sans-verdict`, sans lire les commentaires ; sans section, refusée ; de pure documentation sans section, acceptée ; `active` et absent exigent le verdict, pas la section", () => {
+  const OK = "régime 8 : relecture suspendue, verdict non exigé (section de revue jugée comme en régime 7)\n";
   for (const mode of ["absent", "active", "suspendue"]) {
     const d = monter(mode);
     const sha = d.git("rev-parse", "origin/develop");
     // Un fichier de commentaires absent : la CLI qui le lirait le dirait illisible (sortie 21).
     const options = ["--ouverte", "2026-11-17T10:00:00Z", "--tete", sha, "--branche", "feat/x", "--commentaires", join(d.racine, "absent.json")];
-    const cli = (...plus) => spawnSync("node", [scriptDe("fusionner", "revue-exigee.mjs"), "", "feat(demo): x", "origin/develop", ...options, ...plus], { cwd: d.travail, env: d.env, input: "apps/a.ts\n", encoding: "utf8" });
-    const passage = cli();
-    const pre = cli("--sans-verdict");
+    const cli = (corps, fichiers, ...plus) => spawnSync("node", [scriptDe("fusionner", "revue-exigee.mjs"), corps, fichiers.startsWith("docs/") ? "docs: a" : "feat(demo): x", "origin/develop", ...options, ...plus], { cwd: d.travail, env: d.env, input: fichiers, encoding: "utf8" });
+    const passage = cli(SECTION, "apps/a.ts\n");
+    const pre = cli(SECTION, "apps/a.ts\n", "--sans-verdict");
+    const sansSection = cli("", "apps/a.ts\n");
+    const preSansSection = cli("", "apps/a.ts\n", "--sans-verdict");
+    const documentation = cli("", "docs/a.md\n");
     if (mode === "suspendue") {
-      assert.deepEqual([passage.status, passage.stdout], [0, "régime 8 : relecture suspendue, verdict non exigé\n"], passage.stdout + passage.stderr);
-      assert.deepEqual([pre.status, pre.stdout], [0, "régime 8 : relecture suspendue, verdict non exigé\n"]);
+      assert.deepEqual([passage.status, passage.stdout], [0, OK], passage.stdout + passage.stderr);
+      assert.deepEqual([pre.status, pre.stdout], [0, OK]);
+      for (const r of [sansSection, preSansSection]) {
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.match(r.stdout, /^régime 8\nsans section « Revue de ticket » ni « Revue adversariale » dans la description alors que la PR touche du code/);
+      }
+      assert.deepEqual([documentation.status, documentation.stdout], [0, OK], "PR de pure documentation : dispensée de la section");
     } else {
       assert.equal(passage.status, 21, `${mode} : le verdict se lit, les commentaires aussi : ${passage.stdout}`);
+      assert.equal(sansSection.status, 21, `${mode} : la section ne se lit pas en régime 8, le verdict si : ${sansSection.stdout}`);
       assert.deepEqual([pre.status, pre.stdout], [0, "régime 8 : pré-contrôle, verdict non lu (la relecture le rendra)\n"], mode);
+      assert.deepEqual([preSansSection.status, preSansSection.stdout], [0, "régime 8 : pré-contrôle, verdict non lu (la relecture le rendra)\n"], mode);
     }
   }
 });
 
-test("passer.sh : relecture suspendue, une PR de code sans verdict ni section de revue est fusionnée ; mode absent ou `active`, renvoyée faute de verdict", () => {
+test("motifsDuCapitaine : relecture suspendue, les motifs du régime 7 (section de revue, ligne `/security-review` sur un chemin sensible, dispensée pour une sous-PR à `securityReview: livraison`) ; régime 8 actif, le titre seul", () => {
+  const base = { ...revueExigee.SANS_BASE, sensibles: ["apps/**"] };
+  const motifs = (o) => revueExigee.motifsDuCapitaine({ titre: "feat(x): x", fichiers: ["apps/a.ts"], base, regime: 8, ...o });
+  assert.deepEqual(motifs({ corps: "" }), [], "régime 8 actif : ni section ni ligne");
+  assert.match(motifs({ corps: "", suspendue: true })[0], /sans section « Revue de ticket »/);
+  assert.match(motifs({ corps: "## Revue de ticket\n", suspendue: true, nomBase: "origin/develop" })[0], /security-review/);
+  assert.deepEqual(motifs({ corps: SECTION, suspendue: true, nomBase: "origin/develop" }), []);
+  assert.deepEqual(motifs({ corps: "## Revue de ticket\n", suspendue: true, securityReview: "livraison", nomBase: "origin/sujet/lot" }), [], "sous-PR à `livraison` : la ligne attend la livraison");
+  assert.match(motifs({ corps: "## Revue de ticket\n", suspendue: true, securityReview: "livraison", nomBase: "origin/develop" })[0], /security-review/, "vers develop, la ligne reste");
+  assert.deepEqual(revueExigee.motifsDuCapitaine({ corps: "", titre: "docs: a", fichiers: ["docs/a.md"], base, regime: 8, suspendue: true }), [], "pure documentation : dispensée");
+});
+
+test("passer.sh : relecture suspendue, une PR de code sans verdict, avec sa section de revue de ticket, est fusionnée ; sans section, renvoyée ; de pure documentation sans section, fusionnée ; mode absent ou `active`, renvoyée faute de verdict", () => {
   for (const mode of ["absent", "active", "suspendue"]) {
     const d = monter(mode);
-    versDevelop(d);
+    versDevelop(d, { body: SECTION });
     const r = d.lancer(PASSER, "30");
     if (mode === "suspendue") {
       assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -101,6 +128,17 @@ test("passer.sh : relecture suspendue, une PR de code sans verdict ni section de
       assert.match(dernier(r), /aucun tour de relecture validé pour le contenu de ce sommet/, mode);
     }
   }
+  const sansSection = monter("suspendue");
+  versDevelop(sansSection);
+  const r = sansSection.lancer(PASSER, "30");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(dernier(r), /sans section « Revue de ticket » ni « Revue adversariale »/);
+  assert.equal(sansSection.etat().pulls[0].merged_at ?? null, null);
+  const documentation = monter("suspendue");
+  versDevelop(documentation, { fichiers: { "docs/a.md": "a\n" }, title: "docs(a): a" });
+  const rd = documentation.lancer(PASSER, "30");
+  assert.equal(rd.status, 0, rd.stdout + rd.stderr);
+  assert.match(rd.stdout, /FUSIONNÉE/);
 });
 
 test("passer.sh : relecture suspendue, les autres conditions restent : sans `à-fusionner`, la PR n'entre pas ; un chemin sensible hors de la ligne `Sensibles:` est renvoyé", () => {
@@ -109,7 +147,7 @@ test("passer.sh : relecture suspendue, les autres conditions restent : sans `à-
   assert.notEqual(sans.lancer(PASSER, "30").status, 0);
   assert.deepEqual(sans.etat().pulls[0].merged_at ?? null, null);
   const sensible = monter("suspendue");
-  versDevelop(sensible, { fichiers: { "scripts/agent/garde.mjs": "export {};\n" } });
+  versDevelop(sensible, { fichiers: { "scripts/agent/garde.mjs": "export {};\n" }, body: SECTION });
   const r = sensible.lancer(PASSER, "30");
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(dernier(r), /chemin sensible/);
@@ -157,15 +195,15 @@ test("boucle.sh : relecture suspendue, une PR `à-fusionner` sans verdict entre 
   assert.ok(d.etat().pulls[0].merged_at, "la PR est entrée sans verdict");
 });
 
-test("pre-controle.sh : relecture suspendue, vert dit « poser `à-fusionner` » et `fusion-bloquée` se retire soi-même ; `active` ou absent, demander la relecture", () => {
+test("pre-controle.sh : relecture suspendue, vert dit « poser `à-fusionner` » et `fusion-bloquée` se retire soi-même ; une PR de code sans section de revue de ticket, à corriger ; `active` ou absent, demander la relecture", () => {
   for (const mode of ["absent", "active", "suspendue"]) {
     const d = monter(mode);
     delete d.env.CAPITAINE_ID;
-    versDevelop(d, { labels: [], fichiers: { "apps/a.ts": "export const a = 1;\n" } });
+    versDevelop(d, { labels: [], fichiers: { "apps/a.ts": "export const a = 1;\n" }, body: SECTION });
     const r = d.lancer(PRE, "30");
     assert.equal(r.status, 0, `${mode} : ${r.stdout}${r.stderr}`);
     if (mode === "suspendue") {
-      assert.match(dernier(r), /^pré-contrôle #30 : vert, régime 8, relecture suspendue \(aucune demande de relecture ; .*\) : poser `à-fusionner`\./);
+      assert.match(dernier(r), /^pré-contrôle #30 : vert, régime 8, relecture suspendue \(aucune demande de relecture ; la revue de ticket d'une PR de code, .*\) : poser `à-fusionner`\./);
       assert.doesNotMatch(r.stdout, /demander la relecture/);
     } else assert.match(dernier(r), /^pré-contrôle #30 : vert, régime 8 : demander la relecture/, mode);
     assert.deepEqual(d.journal(), [], "le pré-contrôle ne fait que lire");
@@ -176,10 +214,17 @@ test("pre-controle.sh : relecture suspendue, vert dit « poser `à-fusionner` »
       assert.equal(b.status, 4, b.stdout + b.stderr);
       assert.match(dernier(b), /label fusion-bloquée/);
     } else assert.equal(b.status, 0, `${mode} : ${b.stdout}${b.stderr}`);
+    // Sans section de revue de ticket : suspendue, le capitaine la renverrait ; en régime 8 actif, la section ne se lit pas.
+    d.github({ pulls: d.etat().pulls.map((p) => ({ ...p, labels: [], body: "" })) });
+    const s = d.lancer(PRE, "30");
+    if (mode === "suspendue") {
+      assert.equal(s.status, 4, s.stdout + s.stderr);
+      assert.match(dernier(s), /le capitaine la renverrait : sans section « Revue de ticket »/);
+    } else assert.equal(s.status, 0, `${mode} : ${s.stdout}${s.stderr}`);
   }
 });
 
-test("renvoyer.sh : relecture suspendue, corriger, jouer les tests de la criticité, puis remettre `à-fusionner`, sans demande de relecture ; `active` ou absent, redemander la relecture", () => {
+test("renvoyer.sh : relecture suspendue, corriger, rejouer la revue de ticket et les tests de la criticité, puis remettre `à-fusionner`, sans demande de relecture ; `active` ou absent, redemander la relecture", () => {
   for (const mode of ["absent", "active", "suspendue"]) {
     const d = monter(mode);
     d.branche("feat/a", "origin/develop", { "docs/a.md": "a\n" });
@@ -188,7 +233,7 @@ test("renvoyer.sh : relecture suspendue, corriger, jouer les tests de la critici
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const c = d.etat().pulls[0].commentaires.at(-1);
     if (mode === "suspendue") {
-      assert.match(c, /Corriger, rejouer les tests que demande la criticité des règles du ticket et `pnpm check`, puis retirer `fusion-bloquée` et remettre `à-fusionner` \(relecture suspendue/);
+      assert.match(c, /Corriger, rejouer la revue de ticket \(skill revue-de-ticket, PR de code : sa section reste exigée dans la description\), les tests que demande la criticité des règles du ticket et `pnpm check`, puis retirer `fusion-bloquée` et remettre `à-fusionner` \(relecture suspendue/);
       assert.doesNotMatch(c, /à-relire|demande\.mjs/);
     } else assert.match(c, /Corriger, puis redemander la relecture/, mode);
     assert.deepEqual(d.etat().pulls[0].labels, ["fusion-bloquée"]);
@@ -208,7 +253,7 @@ test("sujet.sh demarrer : relecture suspendue sur la base, aucune demande de rel
     const r = d.lancer(SUJET, "demarrer", "SPEC_ALL_DEM-1.01");
     assert.equal(r.status, 0, r.stdout + r.stderr);
     if (mode === "suspendue") {
-      assert.match(r.stdout, /régime 8, relecture suspendue \(relecture\.mode de \.claude\/chaine\.json sur sujet\/demo\) : aucune demande de relecture, aucune ligne « À relire »/);
+      assert.match(r.stdout, /régime 8, relecture suspendue \(relecture\.mode de \.claude\/chaine\.json sur sujet\/demo\) : aucune demande de relecture, aucune ligne « À relire » ; jouer la revue de ticket \(skill revue-de-ticket, exigée pour une PR de code/);
       assert.match(r.stdout, /puis poser soi-même l'étiquette à-fusionner : le capitaine fusionne la PR dans sujet\/demo/);
       assert.doesNotMatch(r.stdout, /demande\.mjs|à-relire/);
     } else assert.match(r.stdout, /régime 8 : relecture indépendante ;/, mode);
