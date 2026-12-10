@@ -6,6 +6,9 @@ L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand el
 U1  Contradiction — docs/agents/issue-tracker.md, docs/methode/decisions.md. Ce que le diff écrit
     contredit un autre texte du dépôt (spec, ticket, règle, ADR, glossaire, méthode), ou deux textes
     du diff se contredisent. Écart : les deux passages, chacun cité par son fichier et sa ligne.
+    Écart aussi, contre docs/methode/decisions.md § GLOSSARY.md : une entrée du glossaire que le
+    diff ajoute ou change et qui porte un énoncé de règle ou un renvoi à une décision, une règle,
+    une ADR ou une spec (le sens de `D1`).
 U2  Décision manquante — docs/agents/chaine-de-production.md § 3 (« Décisions »),
     docs/methode/decisions.md. Un ticket ou une spec du diff laisse ouvert un choix qu'un agent
     devrait trancher en codant (le sens de `K3`) ; une décision structurante que le diff écrit sans

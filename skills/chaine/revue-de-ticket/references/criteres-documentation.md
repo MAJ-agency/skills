@@ -8,6 +8,13 @@ D1  Glossaire — ADR_ALL_ARC-4 / langue des identifiants. Un terme du domaine n
     identifiant qui ne correspond à aucune entrée est un écart. La CI refuse déjà un type exporté ajouté
     au domaine sans entrée, et un nom en code en double (scripts/verify/criteres-diff.mjs) ; la
     relecture juge le reste, et la raison d'une dispense « hors glossaire ».
+    Une entrée du glossaire que le diff ajoute ou change ne dit que ce que le mot désigne, son
+    nom en code, les mots à éviter et ce qu'il ne faut pas confondre avec lui
+    (docs/methode/decisions.md § GLOSSARY.md) : un énoncé de règle (ce qui bloque, compte, est
+    refusé, obligatoire ou permis, une condition, un calcul, un seuil, une valeur par défaut) ou un
+    renvoi (décision A-n ou P-n, règle RULE_…, ADR, spec) dans une telle entrée est un écart, même
+    quand le gate glossaire (scripts/verify/glossaire.mjs) le laisse passer ; sa correction déplace
+    l'énoncé dans le fichier de la règle, le glossaire ne garde que la définition.
 D2  Registre de règles — docs/methode/decisions.md. Une règle métier nouvelle ou précisée par le
     code est au registre, avec sa source et son statut ; une règle écrite seulement dans un
     commentaire ou un test est un écart.
