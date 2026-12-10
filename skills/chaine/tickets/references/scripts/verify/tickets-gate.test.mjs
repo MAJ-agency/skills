@@ -369,9 +369,12 @@ test("K3, gate : au pivot 3 par la clé du contrat, sans index, l'en-tête de la
   const casse = jouer({ ...OUTILS, '.claude/chaine.json': '{"regles":{"schema":"trois"}}\n' });
   assert.equal(casse.status, 1);
   assert.match(casse.stderr, /tickets : \.claude\/chaine\.json : `regles\.schema` illisible/);
-  const sansLecteur = jouer({ ...CONTRAT, 'scripts/docs/identifiants.mjs': OUTILS['scripts/docs/identifiants.mjs'] });
-  assert.equal(sansLecteur.status, 2);
-  assert.match(sansLecteur.stderr, /double-relecture\.mjs introuvable/);
+  // Posé dans un projet, le lecteur est à côté du gate (scripts/chaine/) : son absence ne se joue que dans le plugin.
+  if (!existsSync(new URL('../chaine/double-relecture.mjs', import.meta.url))) {
+    const sansLecteur = jouer({ ...CONTRAT, 'scripts/docs/identifiants.mjs': OUTILS['scripts/docs/identifiants.mjs'] });
+    assert.equal(sansLecteur.status, 2);
+    assert.match(sansLecteur.stderr, /double-relecture\.mjs introuvable/);
+  }
 });
 
 test("K3, gate : un index présent qui n'est pas du JSON fait sortir le gate en erreur, la cause dite, au lieu de cesser de juger", () => {

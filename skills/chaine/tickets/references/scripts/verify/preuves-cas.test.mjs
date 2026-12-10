@@ -8,15 +8,15 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { compter, sourceDesCas, titresEtiquetes } from './preuves-cas.mjs';
+import { ENV } from '../docs/depot-jouet.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./preuves-cas.mjs', import.meta.url));
 const DOSSIERS = [];
 after(() => {
   for (const d of DOSSIERS) rmSync(d, { recursive: true, force: true });
 });
-// Sans les GIT_* hérités : sous un hook git, ils viseraient le vrai dépôt.
-const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-const git = (racine, ...args) => execFileSync('git', args, { cwd: racine, env: { ...ENV, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }, encoding: 'utf8' });
+// L'environnement des bancs (sans les GIT_* hérités, qui sous un hook git viseraient le vrai dépôt).
+const git = (racine, ...args) => execFileSync('git', args, { cwd: racine, env: ENV, encoding: 'utf8' });
 /** Un projet jouet suivi par git : chaque fichier, chemin depuis la racine ; un objet s'écrit en JSON. */
 function projet(fichiers) {
   const racine = mkdtempSync(join(tmpdir(), 'preuves-cas-'));
