@@ -1,6 +1,7 @@
 /**
  * Règles pures du contrôle `documentation` (lues par documentation.mjs, testées par documentation.test.mjs) : ce qui se
- * vérifie mécaniquement de la fiche `.claude/rules/documentation.md` du dépôt. Aucune entrée-sortie ici.
+ * vérifie mécaniquement de la fiche `.claude/rules/documentation.md` du dépôt. Aucune entrée-sortie ici, hors
+ * `lireSousRacine`, la lecture bornée à la racine du dépôt.
  *
  * Rien de propre à un dépôt n'est recopié ici : les mots interdits, les chemins de la documentation, le motif des
  * fichiers de règle et ce qui sort du contrôle des redites se lisent dans la fiche.
@@ -17,6 +18,21 @@
  *    document des `paths:` de la fiche. Les mots se comparent normalisés (casse, ponctuation, espaces) ; un passage
  *    entre « » d'une règle, ou en commentaire HTML, n'en fait pas partie.
  */
+
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+
+/**
+ * Le texte du fichier `relatif` sous `racine`, ou `null`. Le chemin résolu doit rester sous la racine : un chemin qui en
+ * sort (`../x`, un chemin absolu) n'est jamais lu. Seul un fichier ordinaire se lit, jamais un lien symbolique suivi. La
+ * seule entrée-sortie de ce module, que le contrôle emploie pour toute lecture.
+ */
+export function lireSousRacine(racine, relatif) {
+  const base = resolve(racine);
+  const chemin = resolve(base, String(relatif));
+  if (!chemin.startsWith(base + sep)) return null;
+  return existsSync(chemin) && lstatSync(chemin).isFile() ? readFileSync(chemin, 'utf8') : null;
+}
 
 /** Nombre de mots consécutifs à partir duquel une suite commune est une redite. */
 export const SEUIL = 12;

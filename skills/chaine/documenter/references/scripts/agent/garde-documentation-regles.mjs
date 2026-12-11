@@ -6,7 +6,8 @@
  * `.claude/rules/documentation.md`, lus à chaque appel. Sans fiche, ou sans `paths:` lisibles, rien n'est gardé : le
  * hook ne vaut que dans un dépôt qui a posé sa fiche.
  */
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 
 /** La fiche dont les `paths:` disent ce qui est de la documentation. */
 export const FICHE = '.claude/rules/documentation.md';
@@ -14,6 +15,24 @@ export const FICHE = '.claude/rules/documentation.md';
 export const SKILLS = ['maj-skills:documenter', 'documenter'];
 /** La consigne, en une ligne. */
 export const CONSIGNE = 'charge le skill maj-skills:documenter (outil Skill), lis la fiche et suis-le, puis recommence';
+
+/**
+ * Un chemin que le hook accepte de lire : absolu, déjà normalisé (aucun `..`), et soit une transcription `.jsonl`, soit
+ * la fiche `.claude/rules/documentation.md` d'un dépôt. Les transcriptions vivent hors du dépôt (sous le dossier de
+ * Claude Code) : la borne est la forme du fichier, pas une racine.
+ */
+export function lectureAdmise(chemin) {
+  if (typeof chemin !== 'string' || chemin === '' || chemin.includes('\0') || !isAbsolute(chemin)) return false;
+  if (normalize(chemin) !== chemin || chemin.split(/[\\/]/).includes('..')) return false;
+  return chemin.endsWith('.jsonl') || chemin.endsWith(`${sep}${FICHE.split('/').join(sep)}`);
+}
+
+/** Lit un chemin admis (`lectureAdmise`), fichier ordinaire seulement, jamais un lien symbolique suivi ; lève sinon. */
+export function lireAdmis(chemin) {
+  if (!lectureAdmise(chemin)) throw new Error(`lecture refusée : ${chemin}`);
+  if (!existsSync(chemin) || !lstatSync(chemin).isFile()) throw new Error(`pas un fichier ordinaire : ${chemin}`);
+  return readFileSync(chemin, 'utf8');
+}
 
 /** Les motifs `paths:` de l'en-tête d'une fiche, ou `null` s'ils ne se lisent pas. */
 export function motifsDeFiche(texte) {
@@ -87,11 +106,13 @@ export function skillCharge(transcription, noms = SKILLS) {
 export function transcriptions(entree) {
   const t = [];
   const chaine = (v) => typeof v === 'string' && v !== '';
+  // Un identifiant qui sert à bâtir un chemin n'a ni barre oblique ni `..` : sinon il n'en bâtit aucun.
+  const identifiant = (v) => chaine(v) && /^[A-Za-z0-9_-]+$/.test(v);
   if (chaine(entree?.transcript_path)) t.push(entree.transcript_path);
   if (chaine(entree?.agent_transcript_path)) t.push(entree.agent_transcript_path);
-  else if (chaine(entree?.agent_id) && chaine(entree?.transcript_path)) {
+  else if (identifiant(entree?.agent_id) && chaine(entree?.transcript_path)) {
     const session = chaine(entree.session_id) ? entree.session_id : entree.transcript_path.split(/[\\/]/).pop().replace(/\.jsonl$/, '');
-    t.push(join(dirname(entree.transcript_path), session, 'subagents', `agent-${entree.agent_id}.jsonl`));
+    if (identifiant(session)) t.push(join(dirname(entree.transcript_path), session, 'subagents', `agent-${entree.agent_id}.jsonl`));
   }
   return [...new Set(t)];
 }

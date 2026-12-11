@@ -3,11 +3,11 @@
 // lancé sur un dépôt jouet. Banc autonome : posé dans un projet sous `scripts/agent/`, il n'a besoin de rien d'autre.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { CONSIGNE, decisionDocumentation, estDocumentation, motifsDeFiche, SKILLS, skillCharge, transcriptions } from './garde-documentation-regles.mjs';
+import { CONSIGNE, decisionDocumentation, estDocumentation, lectureAdmise, lireAdmis, motifsDeFiche, SKILLS, skillCharge, transcriptions } from './garde-documentation-regles.mjs';
 
 // Une fiche de même forme que celle qu'un dépôt pose depuis le gabarit du skill documenter.
 const FICHE = `---
@@ -70,6 +70,18 @@ test('dans un sous-agent, sa propre transcription s’ajoute à celle de la sess
   assert.deepEqual(transcriptions({ ...base, agent_id: 'a9' }), ['/p/projet/s1.jsonl', '/p/projet/s1/subagents/agent-a9.jsonl']);
   assert.deepEqual(transcriptions({ transcript_path: '/p/projet/s2.jsonl', agent_id: 'a9' }), ['/p/projet/s2.jsonl', '/p/projet/s2/subagents/agent-a9.jsonl']);
   assert.deepEqual(transcriptions({ ...base, agent_id: 'a9', agent_transcript_path: '/t/a.jsonl' }), ['/p/projet/s1.jsonl', '/t/a.jsonl']);
+});
+
+test('sous-agent : un agent_id ou un session_id qui sortirait du dossier ne bâtit aucun chemin', () => {
+  assert.deepEqual(transcriptions({ transcript_path: '/p/s1.jsonl', session_id: 's1', agent_id: '../../etc/passwd' }), ['/p/s1.jsonl']);
+  assert.deepEqual(transcriptions({ transcript_path: '/p/s1.jsonl', session_id: '../x', agent_id: 'a9' }), ['/p/s1.jsonl']);
+  assert.deepEqual(transcriptions({ transcript_path: '/p/s1.jsonl', session_id: 's1', agent_id: 'a/b' }), ['/p/s1.jsonl']);
+});
+
+test('lecture admise : une transcription .jsonl ou la fiche, en chemin absolu normalisé ; rien d’autre', () => {
+  for (const c of ['/home/u/.claude/projects/p/s1.jsonl', '/depot/.claude/rules/documentation.md']) assert.equal(lectureAdmise(c), true, c);
+  for (const c of ['/etc/passwd', 'relatif/s.jsonl', '/p/../etc/s.jsonl', '/p/./s.jsonl', '/p//s.jsonl', '/depot/.claude/rules/autre.md', '/depot/documentation.md', '', null, '/p/s.jsonl\0x'])
+    assert.equal(lectureAdmise(c), false, String(c));
 });
 
 // Une décision sur un système de fichiers en mémoire.
@@ -170,6 +182,27 @@ function lancer(entreeHook, { casse = false, fiche = FICHE } = {}) {
   return { code: r.status, stderr: r.stderr };
 }
 const hook = (fichier, transcription) => (racine) => ({ tool_name: 'Write', cwd: racine, transcript_path: join(racine, transcription), tool_input: { file_path: join(racine, fichier), content: 'x' } });
+
+test('lireAdmis lit une transcription, refuse un autre fichier et ne suit jamais un lien symbolique', () => {
+  const d = mkdtempSync(join(tmpdir(), 'garde-documentation-lire-'));
+  DOSSIERS.push(d);
+  writeFileSync(join(d, 's.jsonl'), AVEC_PLUGIN);
+  writeFileSync(join(d, 'secret.txt'), 'secret');
+  symlinkSync(join(d, 'secret.txt'), join(d, 'lien.jsonl'));
+  assert.equal(lireAdmis(join(d, 's.jsonl')), AVEC_PLUGIN);
+  assert.throws(() => lireAdmis(join(d, 'secret.txt')), /lecture refusée/);
+  assert.throws(() => lireAdmis(join(d, 'lien.jsonl')), /pas un fichier ordinaire/);
+  assert.throws(() => lireAdmis(`${d}/../${d.split('/').pop()}/s.jsonl`), /lecture refusée/);
+});
+
+test('le hook refuse quand la transcription annoncée n’est pas une transcription (un autre fichier, un lien)', () => {
+  // Le chemin est bâti par concaténation : `join` normaliserait le `..`.
+  for (const transcription of ['/.claude/rules/../../avec.jsonl', '/.claude/rules/documentation.md.txt', '/.git/config']) {
+    const r = lancer((racine) => ({ tool_name: 'Write', cwd: racine, transcript_path: `${racine}${transcription}`, tool_input: { file_path: join(racine, 'docs/a.md'), content: 'x' } }));
+    assert.equal(r.code, 2, transcription);
+    assert.match(r.stderr, /illisible/);
+  }
+});
 
 test('le hook sort en 0 quand le skill est chargé', () => {
   const r = lancer(hook('docs/a.md', 'avec.jsonl'));

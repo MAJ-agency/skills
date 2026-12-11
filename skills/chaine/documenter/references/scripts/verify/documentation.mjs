@@ -23,7 +23,7 @@
  * Racine : le dépôt qui contient scripts/ ; `PROJET_RACINE` la remplace (tests).
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   cleDette,
@@ -31,6 +31,7 @@ import {
   ecartsDuGlossaire,
   entreesTouchees,
   indexRegles,
+  lireSousRacine,
   lignesTouchees,
   marqueNonRemplie,
   message,
@@ -46,14 +47,15 @@ const FICHE = '.claude/rules/documentation.md';
 const DETTE = join(ROOT, 'scripts/verify/glossaire-dette.json');
 const args = process.argv.slice(2);
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-const lire = (f) => readFileSync(join(ROOT, f), 'utf8');
+// Toute lecture passe par `lireSousRacine` : un chemin qui sort du dépôt, ou un lien symbolique, n'est jamais lu.
+const lire = (f) => lireSousRacine(ROOT, f) ?? '';
 const echouer = (texte) => {
   console.error(`documentation : ${texte}`);
   process.exit(1);
 };
 
 // La fiche : tout ce que le contrôle juge s'y lit.
-if (!existsSync(join(ROOT, FICHE))) echouer(`${FICHE} absente ; la poser depuis le gabarit du skill documenter (skills/chaine/documenter/references/documentation.md du plugin), remplie pour le dépôt.`);
+if (lireSousRacine(ROOT, FICHE) === null) echouer(`${FICHE} absente ; la poser depuis le gabarit du skill documenter (skills/chaine/documenter/references/documentation.md du plugin), remplie pour le dépôt.`);
 const fiche = lire(FICHE);
 const interdits = motsInterdits(fiche);
 if (!interdits) echouer(`${FICHE} : la ligne « Interdit dans une entrée : « … », … » de la section « ## Le glossaire » ne se lit pas ; le contrôle y lit les mots interdits.`);
@@ -70,7 +72,8 @@ const suivis = git('ls-files', '-z').split('\0').filter(Boolean);
 const glossaires = suivis.filter((f) => f === 'GLOSSARY.md' || f.endsWith('/GLOSSARY.md'));
 const textes = new Map(glossaires.map((f) => [f, lire(f)]));
 const ecarts = glossaires.flatMap((f) => ecartsDuGlossaire(textes.get(f), interdits).map((e) => ({ fichier: f, ...e, cle: cleDette(f, e.entree) })));
-const dette = existsSync(DETTE) ? JSON.parse(readFileSync(DETTE, 'utf8')) : {};
+const texteDette = lireSousRacine(ROOT, 'scripts/verify/glossaire-dette.json');
+const dette = texteDette ? JSON.parse(texteDette) : {};
 const actives = new Set(ecarts.map((e) => e.cle));
 
 if (args.includes('--geler')) {
@@ -121,7 +124,7 @@ const erreurs = refuses.map((e) => message(e.fichier, e) + (geles.has(e.cle) ? '
 const fichiersRegles = suivis.filter((f) => correspond(f, regles));
 const index = indexRegles(fichiersRegles.map((chemin) => ({ chemin, texte: lire(chemin) })));
 const estRegle = new Set(fichiersRegles);
-const documents = suivis.filter((f) => f.endsWith('.md') && !estRegle.has(f) && correspond(f, chemins) && !correspond(f, horsRedites) && existsSync(join(ROOT, f)));
+const documents = suivis.filter((f) => f.endsWith('.md') && !estRegle.has(f) && correspond(f, chemins) && !correspond(f, horsRedites) && lireSousRacine(ROOT, f) !== null);
 for (const f of documents) erreurs.push(...redites(f, lire(f), index));
 
 if (erreurs.length > 0) {

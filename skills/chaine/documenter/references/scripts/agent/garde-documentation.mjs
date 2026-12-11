@@ -33,7 +33,7 @@ process.on('exit', (code) => {
 let regles;
 try {
   regles = await import('./garde-documentation-regles.mjs');
-  if (typeof regles.decisionDocumentation !== 'function') throw new Error('export decisionDocumentation absent');
+  if (typeof regles.decisionDocumentation !== 'function' || typeof regles.lireAdmis !== 'function') throw new Error('export decisionDocumentation ou lireAdmis absent');
 } catch (e) {
   refuser(`scripts/agent/garde-documentation-regles.mjs ne se charge pas (${cause(e)}) : refusé, la garde ne s'ouvre jamais sur un fichier cassé ; le reposer depuis le plugin (skill documenter)`);
 }
@@ -45,6 +45,8 @@ try {
   entree = null;
 }
 const racineProjet = process.env.CLAUDE_PROJECT_DIR ?? new URL('../..', import.meta.url).pathname;
-const refus = regles.decisionDocumentation(entree, { lire: (chemin) => readFileSync(chemin, 'utf8'), existe: existsSync, racineProjet });
+// Toute lecture passe par `lireAdmis` : une transcription `.jsonl` ou la fiche, en chemin absolu normalisé, fichier
+// ordinaire seulement ; un autre chemin lève, et la décision le compte comme illisible.
+const refus = regles.decisionDocumentation(entree, { lire: regles.lireAdmis, existe: existsSync, racineProjet });
 if (refus) refuser(refus);
 process.exit(0);

@@ -4,7 +4,7 @@
 // le gabarit de fiche du skill `documenter` et le gabarit de glossaire de `socle-monorepo`.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -12,6 +12,7 @@ import {
   ecartsDuGlossaire,
   entreesTouchees,
   indexRegles,
+  lireSousRacine,
   lignesJugees,
   lignesTouchees,
   marqueurs,
@@ -77,6 +78,21 @@ test('fiche : le motif des fichiers de règle et ce qui sort du contrôle des re
 
 // Que le gabarit de fiche du skill porte cette liste, sans un mot de plus ni de moins : `scripts/documenter.test.mjs`
 // du plugin (le gabarit n'est pas posé dans un projet).
+
+test('lecture : un chemin qui sort de la racine (`../x`, absolu) ou un lien symbolique n’est jamais lu', () => {
+  const d = mkdtempSync(join(tmpdir(), 'documentation-lire-'));
+  DOSSIERS.push(d);
+  mkdirSync(join(d, 'depot/docs'), { recursive: true });
+  writeFileSync(join(d, 'depot/docs/a.md'), 'dedans');
+  writeFileSync(join(d, 'dehors.md'), 'dehors');
+  symlinkSync(join(d, 'dehors.md'), join(d, 'depot/docs/lien.md'));
+  const racine = join(d, 'depot');
+  assert.equal(lireSousRacine(racine, 'docs/a.md'), 'dedans');
+  assert.equal(lireSousRacine(racine, '../dehors.md'), null);
+  assert.equal(lireSousRacine(racine, join(d, 'dehors.md')), null);
+  assert.equal(lireSousRacine(racine, 'docs/lien.md'), null);
+  assert.equal(lireSousRacine(racine, 'docs/absent.md'), null);
+});
 
 // ── Le glossaire (chaque cas de l'ancien glossaire.test.mjs) ──
 
