@@ -1,6 +1,6 @@
 # `documenter` complet : gabarit de fiche, hook de garde, contrôle, procédure de nettoyage, branchements
 
-Status: en cours
+Status: Fait
 Type: task
 Blocked by: —
 Dépendances: aucune nouvelle

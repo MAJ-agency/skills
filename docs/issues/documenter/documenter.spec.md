@@ -1,6 +1,6 @@
 # Le skill `documenter` et ce qui le fait respecter
 
-Status: en cours
+Status: Fait
 Type: task
 
 ## Le problème
