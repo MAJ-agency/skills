@@ -1,4 +1,4 @@
-// Banc du skill `documenter` (9.47.0) : un skill commun à tous les projets, qui applique la fiche du projet
+// Banc du skill `documenter` (9.49.0) : un skill commun à tous les projets, qui applique la fiche du projet
 // `.claude/rules/documentation.md` sans la recopier ; la fiche, posée par le socle monorepo, chargée par chemin ; les
 // listes qui la nomment ; l'architecte qui charge le skill ; le critère « Redite » des relectures (son texte est tenu par
 // `relecture.test.mjs`, ici seulement sa présence là où un projet la lit).

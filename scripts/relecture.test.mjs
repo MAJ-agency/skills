@@ -913,6 +913,30 @@ function projetJouet(indexDeLaBase = [INDEX_ADR]) {
 const fin = (r) => r.stdout.trim().split("\n").at(-1);
 const PR = (n, base, tete, sommet) => ({ n, k: "1", base, tete, sommet });
 
+test("étape 2 : l'interrupteur `relecture.mode` de la base (décision du produit du 2026-12-09) — absent ou `active`, l'étape se fait ; `suspendue`, sortie 16, aucun arbre, la cause dite", { timeout: 180_000 }, () => {
+  for (const mode of [undefined, "active", "suspendue"]) {
+    const p = projetJouet();
+    p.git(p.auteur, "switch", "-q", "sujet/facture");
+    p.ecrire(".claude/chaine.json", JSON.stringify({ cheminsSensibles: ["apps/api/src/auth/"], relecture: { depuis: "2026-11-17T09:00:00Z", ...(mode ? { mode } : {}) } }));
+    p.commit("chore: le contrat");
+    p.git(p.auteur, "push", "-q", "origin", "sujet/facture");
+    p.git(p.auteur, "switch", "-q", "-c", "docs/note");
+    p.ecrire("docs/note.md", "note\n");
+    const sommet = p.commit("docs: une note");
+    p.git(p.auteur, "push", "-q", "origin", "HEAD");
+    p.cloner();
+    const r = p.joue("etape2", PR("12", "sujet/facture", "docs/note", sommet));
+    if (mode === "suspendue") {
+      assert.equal(r.status, 16, r.sortie);
+      assert.deepEqual(r.stdout.trim().split("\n").slice(-2), ["relecture suspendue sur origin/sujet/facture (`relecture.mode` de .claude/chaine.json) : aucun tour ne se relit ; le dire à qui a lancé la session, puis s'arrêter", "etape2 : sortie 16"]);
+      assert.equal(existsSync(r.arbre), false, "aucun arbre à part");
+    } else {
+      assert.equal(r.status, 0, `${mode} : ${r.sortie}`);
+      assert.match(r.stdout, /^étape 2 : faite$/m);
+    }
+  }
+});
+
 test("lecteur des commandes du skill : entrées piégées", () => {
   assert.deepEqual(commandes("a\n```bash\nx\n```\n- b\n\n  ```bash\n  y\n  z\n  ```\n```text\nw\n```\n"), ["x\n", "y\nz\n"]);
   assert.deepEqual(commandes("```bash\nx\n```"), ["x\n"], "dernière ligne sans fin de ligne");
