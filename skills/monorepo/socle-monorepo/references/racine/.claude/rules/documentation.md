@@ -12,12 +12,12 @@ paths:
 
 Cette fiche s'applique à toute écriture de documentation, avant le premier mot écrit, quelle que soit la session. Claude Code la charge dès qu'un fichier de ses chemins est lu ou modifié ; la relecture juge la documentation contre elle. Le skill `maj-skills:documenter` dit dans quel ordre l'appliquer.
 
-**Elle est au projet.** Posée par le socle avec la convention par défaut (celle du skill `maj-skills:tickets`), elle s'adapte à la structure du projet : une ligne de la table qui nomme un endroit que le projet range ailleurs se corrige ici. Une différence se garde dans le projet, jamais dans le plugin.
+**Elle est au dépôt.** Tirée du gabarit du skill `documenter` du plugin `maj-skills`, ses marques remplies pour la structure du dépôt, elle est ensuite à lui : une ligne qui nomme un endroit que le dépôt range ailleurs se corrige ici. Une différence se garde dans le dépôt, jamais dans le plugin.
 
 ## La loi
 
 1. **Chaque information a exactement un endroit**, donné par la table ci-dessous. Partout ailleurs, on la **cite par son identifiant**, sans la reformuler, sans la résumer, sans « c'est-à-dire ».
-2. **Une citation n'est jamais une paraphrase.** « (`RULE_ALL_LIC-3`) » est une citation. « Une licence expirée est refusée (`RULE_ALL_LIC-3`) » est une redite : interdite hors du fichier de la règle.
+2. **Une citation n'est jamais une paraphrase.** « (`RULE_NORD_LIC-4`) » est une citation. « Une licence expirée est refusée (`RULE_NORD_LIC-4`) » est une redite : interdite hors du fichier de la règle.
 3. **Les sources brutes** (`docs/sources/`) ne se modifient jamais et ne font jamais autorité : un document les cite pour dire d'où vient une information, jamais à la place de l'écrire chez lui.
 4. **Une information sans endroit prévu** ne s'écrit pas « en attendant » dans un document voisin : on crée le document qui lui revient (règle candidate, question ouverte, ticket, ADR) et on le cite.
 
@@ -37,7 +37,11 @@ Cette fiche s'applique à toute écriture de documentation, avant le premier mot
 | Démarrer, se repérer, quelle fiche fait autorité sur quoi                                                                      | `README.md` (pour un humain), `CLAUDE.md` (pour un agent), chaque fiche de `.claude/rules/` pour son sujet                                           | le contenu d'une règle, d'une ADR ou d'une méthode : seulement un renvoi                               |
 | L'apparence d'un écran                                                                                                         | la planche, là où le projet range ses maquettes (`docs/design/<…>`)                                                                                  | règle métier                                                                                           |
 
-Une décision écrite dans une carte dit **ce qu'elle tranche en une phrase et où c'est écrit** : « P-12 — 2026-01-15. Une licence expirée se renouvelle sans nouvelle pièce. Écrit dans `RULE_ALL_LIC-3`, `SPEC_ALL_LIC-1`. » Le détail ne s'y recopie pas. Une décision vit dans une seule carte : celle du programme pour le produit et l'architecte, celle du chantier pour une décision du conducteur ; l'autre la cite.
+Fichiers de règle : `docs/metier/regles/**/RULE_*.md`.
+
+Hors du contrôle des redites : `docs/sources/**`, `docs/agents/gabarits/**`.
+
+Une décision écrite dans une carte dit **ce qu'elle tranche en une phrase et où c'est écrit** : « P-12 — 2026-01-15. Une licence expirée se renouvelle sans nouvelle pièce. Écrit dans `RULE_NORD_LIC-4`, `SPEC_ALL_SOC-1`. » Le détail ne s'y recopie pas. Une décision vit dans une seule carte ; l'autre la cite.
 
 Dans un fichier de règle, le titre nomme la règle, le corps l'énonce une fois, chaque cas dit un comportement observable. Le corps peut citer la décision d'où vient la règle (« décision A-23 ») : c'est une citation, pas une redite.
 
@@ -46,13 +50,13 @@ Dans un fichier de règle, le titre nomme la règle, le corps l'énonce une fois
 La grammaire des identifiants est celle de `docs/methode/nomenclature.md`. Les formes :
 
 ```text
-une règle             RULE_ALL_LIC-3
-un cas d'une règle    RULE_ALL_LIC-3#lien-expire
-un terme              le mot lui-même, tel qu'il est écrit dans GLOSSARY.md
-une spec, un ticket   SPEC_ALL_LIC-1, SPEC_ALL_LIC-1.04
+une règle             RULE_NORD_LIC-4
+un cas d'une règle    RULE_NORD_LIC-4#lien-expire
+un terme              le mot lui-même, tel qu'il est écrit dans le glossaire
+une spec, un ticket   SPEC_ALL_SOC-1, SPEC_ALL_SOC-1.04
 une ADR               ADR_ALL_ARC-1
 une décision          P-12, A-4
-une source brute      son chemin sous docs/sources/
+une source brute      son chemin sous le dossier des sources brutes
 ```
 
 Un identifiant cité existe : le vérifier par `grep -rn "<identifiant>" docs GLOSSARY.md` avant de l'écrire.
@@ -68,26 +72,31 @@ Un identifiant cité existe : le vérifier par `grep -rn "<identifiant>" docs GL
 Avant le commit :
 
 1. Écrire le nouveau contenu à son seul endroit (table ci-dessus).
-2. Chercher **chaque** endroit qui citait ou reformulait l'ancienne : par identifiant (`grep -rn "A-4\|RULE_ALL_LIC-3" docs GLOSSARY.md`) et par ses mots (`grep -rniE "<mots de l'ancien énoncé>" docs GLOSSARY.md`).
+2. Chercher **chaque** endroit qui citait ou reformulait l'ancienne : par identifiant (`grep -rn "A-4\|RULE_NORD_LIC-4" docs GLOSSARY.md`) et par ses mots (`grep -rniE "<mots de l'ancien énoncé>" docs GLOSSARY.md`).
 3. Corriger chaque endroit trouvé dans le même commit : une redite se remplace par une citation, une citation devenue fausse se met à jour, une phrase périmée se supprime. Un passage d'une règle qui ne vaut plus se barre dans son fichier, avec la date et la source.
-4. Écrire la décision dans sa carte, une ligne, avec la liste des fichiers changés ; une décision remplacée se barre ou le dit (« remplacée par A-9 »), jamais ne s'efface.
-5. Mettre les commandes de recherche jouées dans le message du commit.
+4. Écrire la décision à son endroit (table ci-dessus), une ligne, avec la liste des fichiers changés ; une décision remplacée se barre ou le dit (« remplacée par A-9 »), jamais ne s'efface.
+5. Mettre les commandes de recherche jouées dans le message du commit, sous une ligne « Recherches jouées : ».
 
 ## Le glossaire
 
-Le format d'une entrée et ses règles de tenue sont en tête de `GLOSSARY.md`. Une entrée définit ce qu'une chose **est**. Interdit dans une entrée : « doit », « jamais », « toujours », « bloque », « refusé », « obligatoire », « seulement si », « sauf si », un nombre de seuil, un identifiant `RULE_`, `ADR_`, `SPEC_`, `A-n`, `P-n`. Une phrase qui dit ce que fait ou refuse le logiciel est une règle : elle part dans le fichier de la règle, l'entrée garde la définition.
+Le format d'une entrée et ses règles de tenue sont en tête du glossaire. Une entrée définit ce qu'une chose **est** : ce que le mot désigne, son nom en code, les mots à éviter, ce qu'il ne faut pas confondre avec lui.
+
+Interdit dans une entrée : « doit », « doivent », « devra », « devront », « obligatoire », « obligatoires », « obligatoirement », « interdit », « interdite », « interdits », « interdites », « interdiction », « autorisé », « autorisée », « autorisés », « autorisées », « est permis », « est permise », « sont permis », « sont permises », « ne peut », « ne peuvent », « jamais », « toujours », « bloque », « bloquent », « bloquant », « bloquante », « bloquants », « bloquantes », « refus », « refuse », « refusent », « refusé », « refusée », « refusés », « refusées », « seulement si », « uniquement si », « sauf si », « à condition que », « à condition de », « au moins », « au plus », « au minimum », « au maximum », « par défaut ».
+
+Ni un nombre de seuil, ni un renvoi : un identifiant `RULE_`, `ADR_`, `SPEC_` (ou d'un autre type de la nomenclature), une décision `A-n` ou `P-n`. Une phrase qui dit ce que fait ou refuse le logiciel est une règle : elle part dans le fichier de la règle, l'entrée garde la définition.
 
 ## Ce qu'on ne fait jamais
 
 - Recopier un énoncé de règle dans une spec, un ticket, une carte, le glossaire ou une autre règle.
 - Écrire une décision à deux endroits.
 - Garder une phrase dont on sait qu'elle est périmée.
-- Modifier un fichier sous `docs/sources/`, un index généré ou une migration livrée.
+- Modifier une source brute, un index généré ou une migration livrée.
 - Écrire une donnée réelle d'un client ou d'une personne : seulement des données fictives.
 - Écrire un secret, un identifiant de session ou de modèle.
 
 ## Contrôles avant le commit
 
+- `pnpm check:contexte` : le contrôle `scripts/verify/documentation.mjs` (glossaire et redites), avec le budget de contexte et les références des agents.
 - `pnpm check:tickets`, si le projet l'a (en-têtes, `Blocked by:`, ticket prêt, cohérence de la documentation).
 - Les index générés que le projet déclare, régénérés par leur commande, jamais édités.
 - `graphify update .`, si le projet a son graphe.
@@ -95,5 +104,6 @@ Le format d'une entrée et ses règles de tenue sont en tête de `GLOSSARY.md`. 
 ## Ce qui la fait tenir
 
 - Le skill `maj-skills:documenter`, chargé avant toute écriture de documentation, par toute session et par tout sous-agent qui rédige : il applique cette fiche dans l'ordre et fait écrire les recherches jouées dans le commit.
+- Le hook `scripts/agent/garde-documentation.mjs` : il refuse d'écrire un fichier des `paths:` de cette fiche, qu'il lit dans son en-tête, tant que la session n'a pas chargé le skill.
+- Le contrôle `scripts/verify/documentation.mjs` : il lit ici la ligne « Interdit dans une entrée », les `paths:`, la ligne « Fichiers de règle » et la ligne « Hors du contrôle des redites » ; changer l'une d'elles change ce qu'il refuse. Il refuse une entrée du glossaire qui porte un mot interdit ou un renvoi, et toute suite d'au moins 12 mots du corps d'une règle recopiée dans un autre document.
 - La relecture d'une PR : son critère « Redite » juge chaque information écrite à deux endroits et chaque citation qui ne dit plus vrai, contre cette fiche.
-- Les gardes machine que le projet ajoute (hook, gate) se nomment ici.

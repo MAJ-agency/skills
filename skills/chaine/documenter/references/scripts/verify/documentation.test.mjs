@@ -1,0 +1,329 @@
+// Le contrôle `documentation` : le glossaire (mots interdits lus dans la fiche, renvois, dette reprise du gate
+// `glossaire`) et les redites d'un énoncé de règle. Règles pures, puis le contrôle lancé sur un dépôt jouet. Banc
+// autonome : posé dans un projet sous `scripts/verify/`, il n'a besoin de rien d'autre ; dans le plugin, il lit aussi
+// le gabarit de fiche du skill `documenter` et le gabarit de glossaire de `socle-monorepo`.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import {
+  ecartsDuGlossaire,
+  entreesTouchees,
+  indexRegles,
+  lignesJugees,
+  lignesTouchees,
+  marqueurs,
+  message,
+  motifsHorsRedites,
+  motifsRegles,
+  motsInterdits,
+  redites,
+  renvois,
+  SEUIL,
+} from './documentation-regles.mjs';
+
+// La liste fermée du gate `glossaire` qu'il remplace : elle passe dans la fiche, ligne « Interdit dans une entrée ».
+const ANCIENS = [
+  'doit', 'doivent', 'devra', 'devront', 'obligatoire', 'obligatoires', 'obligatoirement',
+  'interdit', 'interdite', 'interdits', 'interdites', 'interdiction', 'autorisé', 'autorisée', 'autorisés', 'autorisées',
+  'est permis', 'est permise', 'sont permis', 'sont permises', 'ne peut', 'ne peuvent', 'jamais', 'toujours',
+  'bloque', 'bloquent', 'bloquant', 'bloquante', 'bloquants', 'bloquantes',
+  'refus', 'refuse', 'refusent', 'refusé', 'refusée', 'refusés', 'refusées',
+  'seulement si', 'uniquement si', 'sauf si', 'à condition que', 'à condition de', 'au moins', 'au plus', 'au minimum', 'au maximum',
+  'par défaut',
+];
+
+/** Une fiche de même forme que celle qu'un dépôt tire du gabarit. */
+const fiche = ({ interdits = ANCIENS, regles = 'docs/metier/regles/**/RULE_*.md', glossaire = true } = {}) => `---
+paths:
+  - "docs/**"
+  - "GLOSSARY.md"
+  - "**/README.md"
+---
+
+# Documenter : une information, un seul endroit
+
+## Quelle information va où
+
+Fichiers de règle : \`${regles}\`.
+
+Hors du contrôle des redites : \`docs/sources/**\`.
+${glossaire ? `\n## Le glossaire\n\nInterdit dans une entrée : ${interdits.map((m) => `« ${m} »`).join(', ')}.\n\nNi un renvoi : un identifiant \`RULE_\`, une décision \`A-n\`.\n` : ''}
+## Ce qu'on ne fait jamais
+
+- Recopier un énoncé.
+`;
+const ICI = dirname(new URL(import.meta.url).pathname);
+
+// ── La fiche ──
+
+test('fiche : les mots interdits se lisent entre « » sur la ligne « Interdit dans une entrée » ; ligne ou section absente : null', () => {
+  assert.deepEqual(motsInterdits(fiche()), ANCIENS);
+  assert.deepEqual(motsInterdits(fiche({ interdits: ['doit', 'sauf si'] })), ['doit', 'sauf si']);
+  assert.equal(motsInterdits(fiche({ glossaire: false })), null);
+  assert.equal(motsInterdits('## Le glossaire\n\nUne entrée définit un mot.\n'), null);
+  assert.equal(motsInterdits('## Autre\n\nInterdit dans une entrée : « doit ».\n'), null, 'hors de la section « Le glossaire »');
+  assert.equal(new Set(ANCIENS).size, ANCIENS.length, 'aucun mot en double');
+});
+
+test('fiche : le motif des fichiers de règle et ce qui sort du contrôle des redites', () => {
+  assert.deepEqual(motifsRegles(fiche()), ['docs/metier/regles/**/RULE_*.md']);
+  assert.equal(motifsRegles('# Fiche\n'), null);
+  assert.deepEqual(motifsHorsRedites(fiche()), ['docs/sources/**']);
+  assert.deepEqual(motifsHorsRedites('# Fiche\n'), []);
+});
+
+const GABARIT_FICHE = join(ICI, '../../documentation.md');
+test('fiche : le gabarit du skill documenter porte la liste fermée du gate glossaire, sans un mot de plus ni de moins', { skip: !existsSync(GABARIT_FICHE) && 'posé dans un projet : le gabarit est dans le plugin' }, () => {
+  assert.deepEqual(motsInterdits(readFileSync(GABARIT_FICHE, 'utf8')), ANCIENS);
+});
+
+// ── Le glossaire (chaque cas de l'ancien glossaire.test.mjs) ──
+
+const GLOSSAIRE = `# Contexte
+
+Ce que le contexte est. Le préambule n'est jamais jugé : RULE_ALL_LIC-2, A-3.
+
+## Règles de tenue
+
+- Une entrée ne porte jamais un énoncé de règle, ni un renvoi (\`ADR_ALL_ARC-4\`, P-9) : la tenue n'est pas jugée.
+
+### Sous-titre de la tenue
+
+- Toujours en ligne.
+
+## Langage
+
+<!-- Format :
+**code_name** — terme : doit être tranchant, RULE_ALL_X-1.
+-->
+
+**licence** — licence :
+Le titre annuel délivré à une personne.
+_Éviter_ : carte, permis
+
+**holder** — titulaire :
+La personne qui doit être majeure (RULE_ALL_LIC-2).
+
+**season** — saison :
+Une période d'activité, d'un an au plus, voir A-12.
+
+| Terme | Nom en code |
+| ----- | ----------- |
+| **club** | Structure qui refuse un dossier incomplet |
+`;
+
+test('glossaire : le préambule, la section « Règles de tenue » (sous-titres compris) et les commentaires HTML ne sont pas jugés', () => {
+  const jugees = lignesJugees(GLOSSAIRE);
+  assert.ok(jugees.every((l) => l.ligne >= 13), 'rien avant « ## Langage »');
+  assert.ok(!jugees.some((l) => /code_name/.test(l.texte)), 'le commentaire HTML est retiré');
+  assert.deepEqual(jugees[0], { ligne: 13, texte: '## Langage', entree: '§ Langage' });
+});
+
+test('glossaire : entrée avec identifiant, avec décision, avec mot interdit, par entrée et avec leur ligne ; une définition seule passe', () => {
+  const e = ecartsDuGlossaire(GLOSSAIRE, ANCIENS);
+  assert.deepEqual(
+    e.map(({ ligne, entree, nature, trouves }) => [ligne, entree, nature, trouves.join(',')]),
+    [
+      [24, 'holder', 'renvoi', 'RULE_ALL_LIC-2'],
+      [24, 'holder', 'règle', 'doit'],
+      [27, 'season', 'renvoi', 'A-12'],
+      [27, 'season', 'règle', 'au plus'],
+      [31, 'club', 'règle', 'refuse'],
+    ],
+  );
+  assert.ok(!e.some((x) => x.entree === 'licence'), 'une définition, « Éviter » compris (« permis » est un nom), passe');
+  assert.deepEqual(ecartsDuGlossaire('# G\n\n## Langage\n\n**licence** — licence :\nLe titre annuel.\n', ANCIENS), [], 'un glossaire propre passe');
+});
+
+test('glossaire : les mots interdits sont ceux de la fiche, rien d’autre', () => {
+  const e = ecartsDuGlossaire(GLOSSAIRE, ['majeure']);
+  assert.deepEqual(e.filter((x) => x.nature === 'règle').map((x) => [x.entree, x.trouves.join(',')]), [['holder', 'majeure']]);
+});
+
+test('renvois : les types de la nomenclature, A-<n> et P-<n> ; pas un trigramme ni un mot composé', () => {
+  assert.deepEqual(renvois('voir SPEC_ALL_SOC-1, ADR_NORD_ARC-3, DOC_ALL_X-2, P-79 et A-1.'), ['SPEC_ALL_SOC-1', 'ADR_NORD_ARC-3', 'DOC_ALL_X-2', 'P-79', 'A-1']);
+  assert.deepEqual(renvois('ARC-4, LIC-05, SPA-3, Wi-Fi, type-A-1, AP-2, A-b'), []);
+});
+
+test('marqueurs : comparés entiers, sans casse, accents et apostrophe typographique compris', () => {
+  assert.deepEqual(marqueurs('Il DOIT être fourni, sauf  si absent ; Par défaut vide.', ANCIENS), ['doit', 'sauf si', 'par défaut']);
+  assert.deepEqual(marqueurs('Une demande refusée ; un dossier bloquant ; à condition qu’il paie.', ANCIENS), ['bloquant', 'refusée']);
+  assert.deepEqual(marqueurs('Le doigté, les refusniks, toujoursx, déjà, interdits', ANCIENS), ['interdits']);
+  assert.deepEqual(marqueurs('Un permis, une adhésion, la date de début.', ANCIENS), []);
+});
+
+test('glossaire : fin de ligne CRLF, même lecture ; la dernière ligne sans fin de ligne est jugée', () => {
+  const crlf = '# T\r\n\r\n## Langage\r\n\r\n**a** — a :\r\nCe qui doit être.';
+  assert.deepEqual(ecartsDuGlossaire(crlf, ANCIENS).map((e) => [e.ligne, e.entree, e.nature]), [[6, 'a', 'règle']]);
+});
+
+test('message : la ligne, l’entrée, ce qui est trouvé et la correction, en français', () => {
+  const [renvoi, regle] = ecartsDuGlossaire(GLOSSAIRE, ANCIENS);
+  assert.equal(message('GLOSSARY.md', regle), "GLOSSARY.md:24 — entrée « holder » : énoncé de règle (« doit »). Déplacer l'énoncé dans le fichier de la règle, le glossaire ne garde que la définition.");
+  assert.match(message('GLOSSARY.md', renvoi), /renvoi « RULE_ALL_LIC-2 »\. Retirer le renvoi : le glossaire ne cite ni décision, ni règle, ni ADR, ni spec/);
+});
+
+test('lignes touchées par un diff, et les entrées qu’elles touchent', () => {
+  const diff = ['diff --git a/GLOSSARY.md b/GLOSSARY.md', '--- a/GLOSSARY.md', '+++ b/GLOSSARY.md', '@@ -23,0 +24,1 @@', '+La personne', '@@ -40 +41,0 @@', '-x'].join('\n');
+  const t = lignesTouchees(diff);
+  assert.deepEqual([...t.get('GLOSSARY.md')], [24]);
+  assert.deepEqual([...entreesTouchees(GLOSSAIRE, t.get('GLOSSARY.md'))], ['holder']);
+});
+
+// ── Les redites ──
+
+const REGLE = `---
+id: RULE_NORD_LIC-4
+title: Licence expirée
+---
+
+Une licence dont la date de fin est passée ne permet plus de s'inscrire à une compétition de la saison en cours.
+Le libellé affiché est « Votre licence a expiré, renouvelez-la avant de vous inscrire à une compétition ».
+<!-- Une note de rédaction qui ne fait pas partie de l'énoncé et que personne ne cite ailleurs dans le dépôt. -->
+`;
+const INDEX = indexRegles([{ chemin: 'docs/metier/regles/nord/RULE_NORD_LIC-4.md', texte: REGLE }]);
+const ENONCE = "Une licence dont la date de fin est passée ne permet plus de s'inscrire à une compétition de la saison en cours.";
+const mots12 = 'une licence dont la date de fin est passée ne permet plus';
+
+test('redite : une suite de 12 mots du corps d’une règle est refusée, avec les deux fichiers et leurs lignes', () => {
+  assert.equal(SEUIL, 12);
+  const e = redites('docs/features/x/SPEC.md', `# Spec\n\n${mots12} de rien.\n`, INDEX);
+  assert.deepEqual(e, ["docs/features/x/SPEC.md:3 : recopie l'énoncé de docs/metier/regles/nord/RULE_NORD_LIC-4.md:6 (12 mots ou plus) ; citer la règle par son identifiant à la place."]);
+  assert.equal(redites('a.md', ENONCE, INDEX).length, 1, 'un passage recopié ne compte qu’une fois');
+});
+
+test('redite : une suite de 11 mots passe', () => {
+  assert.deepEqual(redites('a.md', 'une licence dont la date de fin est passée ne permet', INDEX), []);
+});
+
+test('redite : la casse, la ponctuation et les espaces ne la cachent pas', () => {
+  const deguisee = "UNE   licence, dont la date de fin — est passée ; ne permet\nplus de S’inscrire à une compétition.";
+  assert.equal(redites('a.md', deguisee, INDEX).length, 1);
+});
+
+test('redite : une citation par identifiant passe, cas compris', () => {
+  assert.deepEqual(redites('a.md', 'Une licence expirée bloque l’inscription : voir `RULE_NORD_LIC-4#licence-expiree`.', INDEX), []);
+  assert.deepEqual(redites('a.md', '(`RULE_NORD_LIC-4`)', INDEX), []);
+});
+
+test('redite : un passage entre « » ou en commentaire HTML dans la règle n’est pas son énoncé', () => {
+  assert.deepEqual(redites('a.md', 'Votre licence a expiré, renouvelez-la avant de vous inscrire à une compétition.', INDEX), []);
+  assert.deepEqual(redites('a.md', "Une note de rédaction qui ne fait pas partie de l'énoncé et que personne ne cite.", INDEX), []);
+});
+
+// ── Le contrôle, sur un dépôt jouet : la fiche lue, la dette gelée une fois, élaguée, et `--base` ──
+const DOSSIERS = [];
+after(() => {
+  for (const d of DOSSIERS) rmSync(d, { recursive: true, force: true });
+});
+const env = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_AUTHOR_NAME: 'banc',
+  GIT_AUTHOR_EMAIL: 'banc@exemple.invalid',
+  GIT_COMMITTER_NAME: 'banc',
+  GIT_COMMITTER_EMAIL: 'banc@exemple.invalid',
+};
+delete env.PROJET_RACINE;
+function jouet({ glossaire = '', laFiche = fiche(), fichiers = {} } = {}) {
+  const racine = mkdtempSync(join(tmpdir(), 'documentation-'));
+  DOSSIERS.push(racine);
+  const git = (...a) => execFileSync('git', a, { cwd: racine, env, encoding: 'utf8' });
+  git('init', '-q', '-b', 'main');
+  mkdirSync(join(racine, 'scripts/verify'), { recursive: true });
+  for (const f of ['documentation.mjs', 'documentation-regles.mjs', 'glossaire-dette.json']) writeFileSync(join(racine, 'scripts/verify', f), readFileSync(join(ICI, f)));
+  const tout = { 'GLOSSARY.md': glossaire, ...(laFiche === null ? {} : { '.claude/rules/documentation.md': laFiche }), ...fichiers };
+  for (const [f, t] of Object.entries(tout)) {
+    mkdirSync(dirname(join(racine, f)), { recursive: true });
+    writeFileSync(join(racine, f), t);
+  }
+  git('add', '-A');
+  git('commit', '-q', '-m', 'départ');
+  return { racine, git };
+}
+const controle = (racine, ...a) => spawnSync(process.execPath, [join(racine, 'scripts/verify/documentation.mjs'), ...a], { env: { ...env, PROJET_RACINE: racine }, encoding: 'utf8' });
+const lireDette = (racine) => JSON.parse(readFileSync(join(racine, 'scripts/verify/glossaire-dette.json'), 'utf8'));
+
+// Le gabarit de glossaire du socle dans le plugin ; posé dans un projet, un extrait de même forme le remplace.
+const GABARIT_GLOSSAIRE = join(ICI, '../../../../../monorepo/socle-monorepo/references/racine/GLOSSARY.md');
+const EXTRAIT = '# Projet\n\n> Se construit au grilling.\n\n## Règles de tenue\n\n- Jamais un énoncé de règle, jamais un renvoi (`ADR_ALL_ARC-4`, `A-n`, `RULE_…`).\n\n## Langage\n\n<!-- Format :\n**code_name** — terme français :\n-->\n\n_À remplir pendant le grilling._\n';
+test('contrôle : le glossaire posé par le socle passe', () => {
+  const { racine } = jouet({ glossaire: existsSync(GABARIT_GLOSSAIRE) ? readFileSync(GABARIT_GLOSSAIRE, 'utf8') : EXTRAIT });
+  const r = controle(racine);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /documentation : OK — 1 glossaire\(s\), 0 entrée\(s\) gelée\(s\) ; 0 règle\(s\), 1 document\(s\) sans redite/);
+});
+
+test('contrôle : fiche absente, ligne « Interdit » absente, motif de règle absent ou marque non remplie : échoue en le disant', () => {
+  const cas = [
+    [null, /documentation\.md absente/],
+    [fiche({ glossaire: false }), /la ligne « Interdit dans une entrée : « … », … » de la section « ## Le glossaire » ne se lit pas/],
+    [fiche().replace(/^Fichiers de règle.*$/m, ''), /« Fichiers de règle : `<motif>` » ne se lit pas/],
+    [fiche({ regles: '{{le motif des fichiers de règle}}' }), /une marque \{\{…\}\} n'est pas remplie/],
+  ];
+  for (const [laFiche, attendu] of cas) {
+    const r = controle(jouet({ laFiche }).racine);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, attendu);
+  }
+});
+
+test('contrôle : une redite dans un document des paths: est refusée ; une règle, un document hors paths: ou hors du contrôle passent', () => {
+  const fichiers = {
+    'docs/metier/regles/nord/RULE_NORD_LIC-4.md': REGLE,
+    'docs/metier/regles/nord/RULE_NORD_LIC-5.md': `---\nid: RULE_NORD_LIC-5\n---\n\n${ENONCE}\n`,
+    'docs/sources/compte-rendu.md': ENONCE,
+    'apps/api/notes.md': ENONCE,
+    'docs/features/x/SPEC_ALL_SOC-1-x.spec.md': `# Spec\n\nRègles : \`RULE_NORD_LIC-4#licence-expiree\`.\n`,
+  };
+  const propre = controle(jouet({ fichiers }).racine);
+  assert.equal(propre.status, 0, propre.stderr);
+  assert.match(propre.stdout, /2 règle\(s\), 2 document\(s\) sans redite/);
+  const r = controle(jouet({ fichiers: { ...fichiers, 'README.md': `# Projet\n\n${ENONCE}\n` } }).racine);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /README\.md:3 : recopie l'énoncé de docs\/metier\/regles\/nord\/RULE_NORD_LIC-4\.md:6 \(12 mots ou plus\)/);
+});
+
+test('contrôle : dette reprise — écart nommé ; gelé une seule fois ; une entrée gelée touchée par la PR est refusée sous --base ; élaguée une fois corrigée', () => {
+  const { racine, git } = jouet({ glossaire: GLOSSAIRE });
+  const r1 = controle(racine);
+  assert.equal(r1.status, 1);
+  assert.match(r1.stderr, /GLOSSARY\.md:24 — entrée « holder » : énoncé de règle \(« doit »\)\. Déplacer l'énoncé dans le fichier de la règle/);
+  assert.equal(controle(racine, '--geler').status, 0);
+  assert.deepEqual(lireDette(racine).entrees, ['GLOSSARY.md#club', 'GLOSSARY.md#holder', 'GLOSSARY.md#season']);
+  assert.match(lireDette(racine).$comment, /contrôle documentation/);
+  assert.equal(controle(racine, '--geler').status, 2, 'la dette ne se gèle qu’une fois');
+  assert.equal(controle(racine).status, 0);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'dette');
+  git('switch', '-q', '-c', 'pr');
+  // La PR touche l'entrée « season » sans en retirer le renvoi : la dette ne la couvre plus.
+  writeFileSync(join(racine, 'GLOSSARY.md'), GLOSSAIRE.replace("Une période d'activité", "Une période d'activité sportive"));
+  git('commit', '-q', '-am', 'touche season');
+  const r2 = controle(racine, '--base', 'main');
+  assert.equal(r2.status, 1);
+  assert.match(r2.stderr, /entrée « season » : renvoi « A-12 ».*touchée par la PR : la dette ne la couvre plus/);
+  assert.doesNotMatch(r2.stderr, /holder|club/);
+  assert.equal(controle(racine).status, 0, 'sans --base, la dette couvre encore l’entrée');
+  assert.equal(controle(racine, '--base', 'inconnue').status, 2);
+  assert.equal(controle(racine, '--base').status, 2);
+  // La PR corrige « season » : passe, et l'entrée s'éteint.
+  writeFileSync(join(racine, 'GLOSSARY.md'), GLOSSAIRE.replace(", d'un an au plus, voir A-12.", '.'));
+  git('commit', '-q', '-am', 'corrige season');
+  assert.equal(controle(racine, '--base', 'main').status, 0);
+  assert.match(controle(racine).stdout, /2 entrée\(s\) gelée\(s\) ; 1 entrée\(s\) éteinte\(s\), à retirer par --elaguer/);
+  assert.equal(controle(racine, '--elaguer').status, 0);
+  assert.deepEqual(lireDette(racine).entrees, ['GLOSSARY.md#club', 'GLOSSARY.md#holder']);
+});
+
+test('contrôle : une dette déjà gelée par le gate glossaire se lit telle quelle', () => {
+  const { racine } = jouet({ glossaire: GLOSSAIRE });
+  writeFileSync(join(racine, 'scripts/verify/glossaire-dette.json'), `${JSON.stringify({ $comment: 'ancienne', entrees: ['GLOSSARY.md#club', 'GLOSSARY.md#holder', 'GLOSSARY.md#season'] }, null, 2)}\n`);
+  const r = controle(racine);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /3 entrée\(s\) gelée\(s\)/);
+});

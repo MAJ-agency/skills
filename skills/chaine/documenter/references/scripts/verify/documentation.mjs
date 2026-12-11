@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+/**
+ * Contrôle `documentation` : ce qui se vérifie mécaniquement de la fiche `.claude/rules/documentation.md` du dépôt.
+ * Posé par le plugin maj-skills (skill `documenter`, gabarit `references/scripts/verify/`) ; il remplace le gate
+ * `glossaire` de `socle-monorepo`, dont il reprend la dette.
+ *
+ * Pourquoi. Une information a un seul endroit. Deux écarts se voient sans lire le sens : une entrée du glossaire qui
+ * porte une règle ou un renvoi, et un énoncé de règle recopié hors de son fichier.
+ *
+ * Règles (logique pure dans documentation-regles.mjs) :
+ *   1. dans chaque `GLOSSARY.md` suivi par git, aucune entrée ne porte un identifiant de la nomenclature, une décision
+ *      `P-<n>` ou `A-<n>`, ni un mot interdit que la fiche liste (ligne « Interdit dans une entrée », lue ici) ;
+ *   2. aucune suite d'au moins 12 mots du corps d'un fichier de règle (la ligne « Fichiers de règle : » de la fiche)
+ *      n'apparaît dans un autre document `.md` suivi des `paths:` de la fiche, hors de ce que sa ligne « Hors du
+ *      contrôle des redites : » écarte.
+ *
+ * Dette du glossaire : `glossaire-dette.json` (celle du gate `glossaire`, reprise telle quelle), à exceptions
+ * décroissantes. Sa clé `entrees` (`<fichier>#<entrée>`) s'écrit une seule fois, par `--geler` ; `--elaguer` retire les
+ * entrées éteintes. `--base <réf>` (CI, sur une PR) : une entrée gelée que le diff touche n'est plus couverte.
+ *
+ * Usage : node scripts/verify/documentation.mjs [--base <réf>] [--elaguer | --geler]
+ * Sorties : 0 conforme · 1 écart(s), chacun nommé, ou fiche illisible · 2 argument ou base illisible, dette déjà gelée.
+ * Racine : le dépôt qui contient scripts/ ; `PROJET_RACINE` la remplace (tests).
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  cleDette,
+  correspond,
+  ecartsDuGlossaire,
+  entreesTouchees,
+  indexRegles,
+  lignesTouchees,
+  marqueNonRemplie,
+  message,
+  motifsDeFiche,
+  motifsHorsRedites,
+  motifsRegles,
+  motsInterdits,
+  redites,
+} from './documentation-regles.mjs';
+
+const ROOT = process.env.PROJET_RACINE ?? new URL('../..', import.meta.url).pathname;
+const FICHE = '.claude/rules/documentation.md';
+const DETTE = join(ROOT, 'scripts/verify/glossaire-dette.json');
+const args = process.argv.slice(2);
+const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+const lire = (f) => readFileSync(join(ROOT, f), 'utf8');
+const echouer = (texte) => {
+  console.error(`documentation : ${texte}`);
+  process.exit(1);
+};
+
+// La fiche : tout ce que le contrôle juge s'y lit.
+if (!existsSync(join(ROOT, FICHE))) echouer(`${FICHE} absente ; la poser depuis le gabarit du skill documenter (skills/chaine/documenter/references/documentation.md du plugin), remplie pour le dépôt.`);
+const fiche = lire(FICHE);
+const interdits = motsInterdits(fiche);
+if (!interdits) echouer(`${FICHE} : la ligne « Interdit dans une entrée : « … », … » de la section « ## Le glossaire » ne se lit pas ; le contrôle y lit les mots interdits.`);
+const chemins = motifsDeFiche(fiche);
+if (!chemins) echouer(`${FICHE} : les paths: de l'en-tête ne se lisent pas ; le contrôle y lit les documents à juger.`);
+const regles = motifsRegles(fiche);
+if (!regles || regles.length === 0) echouer(`${FICHE} : la ligne « Fichiers de règle : \`<motif>\` » ne se lit pas ; le contrôle y lit où vivent les règles.`);
+const horsRedites = motifsHorsRedites(fiche);
+if (marqueNonRemplie([...chemins, ...regles, ...horsRedites])) echouer(`${FICHE} : une marque {{…}} n'est pas remplie (paths:, « Fichiers de règle : » ou « Hors du contrôle des redites : ») ; la remplir pour le dépôt.`);
+
+const suivis = git('ls-files', '-z').split('\0').filter(Boolean);
+
+// 1. Le glossaire.
+const glossaires = suivis.filter((f) => f === 'GLOSSARY.md' || f.endsWith('/GLOSSARY.md'));
+const textes = new Map(glossaires.map((f) => [f, lire(f)]));
+const ecarts = glossaires.flatMap((f) => ecartsDuGlossaire(textes.get(f), interdits).map((e) => ({ fichier: f, ...e, cle: cleDette(f, e.entree) })));
+const dette = existsSync(DETTE) ? JSON.parse(readFileSync(DETTE, 'utf8')) : {};
+const actives = new Set(ecarts.map((e) => e.cle));
+
+if (args.includes('--geler')) {
+  if (Array.isArray(dette.entrees)) {
+    console.error("documentation : la dette du glossaire est déjà gelée (clé `entrees` présente dans glossaire-dette.json) ; elle ne grandit jamais. Déplacer l'énoncé dans le fichier de la règle.");
+    process.exit(2);
+  }
+  dette.entrees = [...actives].sort();
+  writeFileSync(DETTE, `${JSON.stringify(dette, null, 2)}\n`);
+  console.log(`documentation : dette du glossaire gelée — ${dette.entrees.length} entrée(s)`);
+  process.exit(0);
+}
+const geles = new Set(dette.entrees ?? []);
+const eteintes = [...geles].filter((c) => !actives.has(c));
+if (args.includes('--elaguer')) {
+  if (Array.isArray(dette.entrees)) dette.entrees = dette.entrees.filter((c) => actives.has(c));
+  writeFileSync(DETTE, `${JSON.stringify(dette, null, 2)}\n`);
+  console.log(`documentation : dette du glossaire élaguée — ${(dette.entrees ?? []).length} entrée(s) restent gelées`);
+  process.exit(0);
+}
+
+// `--base` : les entrées que le diff touche sortent de la dette.
+const touchees = new Set();
+const i = args.indexOf('--base');
+if (i !== -1) {
+  const base = args[i + 1];
+  if (!base || base.startsWith('--')) {
+    console.error('documentation : --base sans valeur');
+    process.exit(2);
+  }
+  let diff;
+  try {
+    const depart = git('merge-base', base, 'HEAD').trim();
+    diff = glossaires.length > 0 ? git('diff', '--unified=0', '--no-color', '--no-ext-diff', depart, 'HEAD', '--', ...glossaires) : '';
+  } catch (e) {
+    console.error(`documentation : base « ${base} » illisible (${String(e.message).split('\n')[0]}) : git fetch origin <base>, ou --base <réf>`);
+    process.exit(2);
+  }
+  for (const [f, lignes] of lignesTouchees(diff)) {
+    if (!textes.has(f)) continue;
+    for (const entree of entreesTouchees(textes.get(f), lignes)) touchees.add(cleDette(f, entree));
+  }
+}
+const refuses = ecarts.filter((e) => !geles.has(e.cle) || touchees.has(e.cle));
+const erreurs = refuses.map((e) => message(e.fichier, e) + (geles.has(e.cle) ? ' (entrée gelée, touchée par la PR : la dette ne la couvre plus)' : ''));
+
+// 2. Les redites d'un énoncé de règle.
+const fichiersRegles = suivis.filter((f) => correspond(f, regles));
+const index = indexRegles(fichiersRegles.map((chemin) => ({ chemin, texte: lire(chemin) })));
+const estRegle = new Set(fichiersRegles);
+const documents = suivis.filter((f) => f.endsWith('.md') && !estRegle.has(f) && correspond(f, chemins) && !correspond(f, horsRedites) && existsSync(join(ROOT, f)));
+for (const f of documents) erreurs.push(...redites(f, lire(f), index));
+
+if (erreurs.length > 0) {
+  console.error(`documentation : ${erreurs.length} écart(s) — une information, un seul endroit (${FICHE}) :`);
+  for (const e of erreurs) console.error(`  ${e}`);
+  process.exit(1);
+}
+const elaguer = eteintes.length > 0 ? ` ; ${eteintes.length} entrée(s) éteinte(s), à retirer par --elaguer` : '';
+console.log(
+  `documentation : OK — ${glossaires.length} glossaire(s), ${[...geles].filter((c) => actives.has(c)).length} entrée(s) gelée(s)${elaguer} ; ${fichiersRegles.length} règle(s), ${documents.length} document(s) sans redite`,
+);

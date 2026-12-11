@@ -1,9 +1,11 @@
 // Banc du skill `documenter` (9.49.0) : un skill commun à tous les projets, qui applique la fiche du projet
-// `.claude/rules/documentation.md` sans la recopier ; la fiche, posée par le socle monorepo, chargée par chemin ; les
-// listes qui la nomment ; l'architecte qui charge le skill ; le critère « Redite » des relectures (son texte est tenu par
-// `relecture.test.mjs`, ici seulement sa présence là où un projet la lit).
+// `.claude/rules/documentation.md` sans la recopier ; le gabarit de la fiche, et la fiche que le socle monorepo en tire,
+// chargée par chemin ; le hook, le contrôle et la procédure de consolidation ; les listes qui la nomment ; les
+// branchements (socles, architecte, relectures) ; le critère « Redite » des relectures (son texte est tenu par
+// `relecture.test.mjs`, ici seulement sa présence là où un projet la lit). Le hook et le contrôle ont leurs bancs, sous
+// `skills/chaine/documenter/references/scripts/`.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -17,6 +19,19 @@ const exiger = (chemin, phrases) => {
 };
 const SKILL = "skills/chaine/documenter";
 const FICHE = "skills/monorepo/socle-monorepo/references/racine/.claude/rules/documentation.md";
+const GABARIT = "skills/chaine/documenter/references/documentation.md";
+const SECTIONS = [
+  "La loi",
+  "Quelle information va où",
+  "Comment citer",
+  "Avant d'écrire : les trois questions",
+  "Quand une décision change, en renverse ou en amende une autre",
+  "Le glossaire",
+  "Ce qu'on ne fait jamais",
+  "Contrôles avant le commit",
+  "Ce qui la fait tenir",
+];
+const lignes = (t) => t.replace(/\n$/, "").split("\n").length;
 const titres = (texte) => [...texte.matchAll(/^#{1,6} (.+)$/gm)].map((m) => m[1].trim());
 
 test("le skill se lance de lui-même, par une entrée libre, et sa description dit ses usages", () => {
@@ -65,7 +80,7 @@ test("la procédure : sept étapes numérotées, dans l'ordre, et le mode règle
     "d'après le gabarit de règle du skill `tickets` (`docs/agents/gabarits/regle.md` du projet)",
     "**Le format de l'en-tête suit le pivot des règles**, lu comme le skill `criticite` le lit (étape 1 : la clé `regles.schema` de `.claude/chaine.json`, sinon l'index Anchorpost)",
     "Une règle nouvelle naît `candidate`.",
-    "`grep -rn \"<RULE_…>\" docs GLOSSARY.md`",
+    "par l'identifiant de la règle **et** par les mots de son énoncé",
     "le skill `criticite` se lance sur la règle, comme il le demande, avant tout code",
     "va dans la carte du programme, ou du chantier, si le projet en a une",
     "## Pour un sous-agent qui rédige",
@@ -86,35 +101,153 @@ test("le skill cite la fiche du projet et ne recopie jamais ses règles ; chaque
     assert.ok(!skill.includes(recopie), `le skill recopie la fiche : « ${recopie} »`);
 });
 
-test("le gabarit de la fiche : chargé par chemin, la loi, la table, les citations, le glossaire, les interdits, ce qui la fait tenir", () => {
+test("la fiche du socle : chargée par chemin, ses sections, remplie pour l'arborescence du socle, sans marque restante", () => {
   const fiche = lire(FICHE);
   const entete = fiche.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
   const chemins = [...entete.matchAll(/^ {2}- "([^"]+)"$/gm)].map((m) => m[1]);
   assert.deepEqual(chemins, ["docs/**", "GLOSSARY.md", "**/CLAUDE.md", "**/README.md", ".claude/rules/**", ".claude/skills/**"]);
-  assert.ok(fiche.replace(/\n$/, "").split("\n").length <= 200, "la fiche tient dans le budget de 200 lignes du socle");
-  for (const t of [
-    "La loi",
-    "Quelle information va où",
-    "Comment citer",
-    "Avant d'écrire : les trois questions",
-    "Quand une décision change, en renverse ou en amende une autre",
-    "Le glossaire",
-    "Ce qu'on ne fait jamais",
-    "Contrôles avant le commit",
-    "Ce qui la fait tenir",
-  ])
-    assert.ok(titres(fiche).includes(t), `la fiche : section « ${t} »`);
+  assert.ok(lignes(fiche) <= 200, "la fiche tient dans le budget de 200 lignes du socle");
+  assert.doesNotMatch(fiche, /\{\{/, "aucune marque {{…}} restante dans la fiche posée");
   exiger(FICHE, [
-    "**Elle est au projet.** Posée par le socle avec la convention par défaut (celle du skill `maj-skills:tickets`), elle s'adapte à la structure du projet",
-    "Une différence se garde dans le projet, jamais dans le plugin.",
+    "**Elle est au dépôt.** Tirée du gabarit du skill `documenter` du plugin `maj-skills`",
+    "Une différence se garde dans le dépôt, jamais dans le plugin.",
     "Le skill `maj-skills:documenter`, chargé avant toute écriture de documentation",
     "`docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md`",
     "`docs/features/<feature>/<ctx>/SPEC_<CTX>_<TRI>-<n>-<slug>.spec.md`",
     "`docs/programmes/<nom>.programme.md`",
     "`docs/questions-ouvertes.md`",
+    "Fichiers de règle : `docs/metier/regles/**/RULE_*.md`.",
+    "Hors du contrôle des redites : `docs/sources/**`, `docs/agents/gabarits/**`.",
+    "- `pnpm check:contexte` : le contrôle `scripts/verify/documentation.mjs`",
   ]);
   // Générique : ni projet, ni personne, ni décision d'un projet client.
   assert.doesNotMatch(fiche, /\bP-9[0-9]\b|\bP-10[0-9]\b/, "aucune décision d'un projet client");
+});
+
+test("le gabarit de la fiche : ses sections communes, ses paths: et ses marques {{…}} explicites, son budget", () => {
+  const gabarit = lire(GABARIT);
+  assert.deepEqual(titres(gabarit).slice(1), SECTIONS, "les sections communes, dans l'ordre, et aucune autre");
+  assert.ok(lignes(gabarit) <= 200, "le gabarit tient sous 200 lignes");
+  const entete = gabarit.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
+  assert.match(entete, /^paths:\n {2}\{\{[^}]+\}\}$/, "les paths: sont une marque à remplir");
+  const marques = [...gabarit.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]);
+  for (const m of ["le motif des fichiers de règle", "les dossiers de la documentation", "le fichier de la règle", "le glossaire"])
+    assert.ok(marques.includes(m), `marque « {{${m}}} »`);
+  assert.ok(marques.some((m) => m.startsWith("les commandes de contrôle du dépôt")), "les commandes de contrôle sont une marque");
+  assert.ok(marques.some((m) => m.startsWith("les chemins de la documentation")), "les paths: sont une marque");
+  // La table : la colonne « Son seul endroit » porte les marques, sauf la ligne commune des points d'entrée.
+  const table = gabarit.split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| Information") && !l.startsWith("| ---"));
+  assert.ok(table.length >= 10);
+  for (const l of table.filter((x) => !x.includes("`README.md`"))) assert.match(l.split(" | ")[1], /^\{\{[^}]+\}\}$/, `ligne de table sans marque : ${l}`);
+  exiger(GABARIT, ["Interdit dans une entrée : « doit »,", "Fichiers de règle : `{{le motif des fichiers de règle}}`.", "Hors du contrôle des redites :", "`scripts/agent/garde-documentation.mjs`", "`scripts/verify/documentation.mjs`"]);
+  // Les exemples sont inventés.
+  assert.doesNotMatch(gabarit, /\bP-9[0-9]\b|\bP-10[0-9]\b/);
+});
+
+// La fiche que pose le socle est le gabarit, chaque marque remplie : mêmes sections, aucune en plus, et chaque texte
+// hors marque identique, aux blancs et à l'alignement des tables près (le projet la passe à Prettier). Une même marque
+// répétée est remplie partout de la même façon.
+test("parité : la fiche posée par socle-monorepo est tirée du gabarit, chaque marque remplie ou gardée", () => {
+  const gabarit = lire(GABARIT);
+  const fiche = lire(FICHE);
+  assert.deepEqual(titres(fiche), titres(gabarit), "mêmes sections, aucune en plus");
+  const norme = (t) => t.replace(/-{3,}/g, "---").replace(/\s+/g, " ").trim();
+  const echapper = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const vues = new Map();
+  let motif = "";
+  let dernier = 0;
+  const g = norme(gabarit);
+  for (const m of g.matchAll(/\{\{([^}]+)\}\}/g)) {
+    motif += echapper(g.slice(dernier, m.index));
+    if (vues.has(m[1])) motif += `\\k<m${vues.get(m[1])}>`;
+    else {
+      vues.set(m[1], vues.size);
+      motif += `(?<m${vues.size - 1}>.+?)`;
+    }
+    dernier = m.index + m[0].length;
+  }
+  motif += echapper(g.slice(dernier));
+  assert.ok(vues.size >= 15, `${vues.size} marques distinctes lues`);
+  assert.ok(new RegExp(`^${motif}$`, "s").test(norme(fiche)), "la fiche du socle diffère du gabarit hors de ses marques");
+});
+
+test("le skill tient sous 200 lignes, cite le gabarit, le hook, le contrôle et la consolidation, sans recopier une règle", () => {
+  const skill = lire(`${SKILL}/SKILL.md`);
+  assert.ok(lignes(skill) <= 200, `${lignes(skill)} lignes`);
+  exiger(`${SKILL}/SKILL.md`, [
+    "[`references/documentation.md`](references/documentation.md)",
+    "[`references/consolidation.md`](references/consolidation.md)",
+    "**Le hook** `scripts/agent/garde-documentation.mjs`",
+    "sous `maj-skills:documenter` ou sous `documenter` (un skill local)",
+    "**Le contrôle** `scripts/verify/documentation.mjs`",
+    "## Poser dans un dépôt",
+    '"command": "node \\"$CLAUDE_PROJECT_DIR\\"/scripts/agent/garde-documentation.mjs", "timeout": 30, "onFailure": "block"',
+  ]);
+  // Une règle de la fiche n'est jamais recopiée dans le skill : aucune ligne de la fiche du socle n'y figure.
+  const plats = plat(skill);
+  for (const l of lire(FICHE).split("\n").filter((x) => x.length > 60 && !x.startsWith("|")))
+    assert.ok(!plats.includes(plat(l)), `le skill recopie la fiche : « ${l.slice(0, 80)}… »`);
+  for (const recopie of ["recherche par identifiant et par ses mots", "chaque endroit trouvé corrigé dans le même commit"])
+    assert.ok(!skill.includes(recopie), `le skill recopie la fiche : « ${recopie} »`);
+});
+
+test("la consolidation : gel ou prévenance, la branche, les zones, l'état brut, les huit catégories, le commit, avant la PR", () => {
+  const C = `${SKILL}/references/consolidation.md`;
+  exiger(C, [
+    "**Demander au produit** le gel des écritures de documentation et la suspension de la relecture",
+    "**Sans gel**, prévenir chaque conducteur dont une branche ouverte touche la documentation",
+    "Une branche `docs/consolidation-<date>`",
+    "**tenue par l'architecte seul**",
+    "**le glossaire**, **les ADR**, **chaque feature**",
+    "**`docs/agents/`**, **les index générés**, **`CLAUDE.md`**",
+    "Une zone, un commit poussé",
+    "un commit « (état brut) »",
+    "`Recherches jouées :`, puis chaque commande `grep` lancée",
+    "les index générés régénérés, avec leur commande",
+    "**Le contrôle complet**",
+    "**Le pré-contrôle**",
+  ]);
+  const categories = [...lire(C).matchAll(/^(\d)\. \*\*([^*]+)\*\*/gm)].map((m) => m[2]);
+  for (const c of ["Décision à deux endroits", "Phrase périmée", "Énoncé de règle recopié", "Glossaire", "Règle ou ADR rendue fausse", "Outil retiré encore cité", "Décision orale hors du dépôt", "Tables des specs"])
+    assert.ok(categories.includes(c), `catégorie « ${c} »`);
+});
+
+test("branchements : socle-monorepo pose la fiche, le hook dans settings.json et le contrôle dans check:contexte", () => {
+  const settings = JSON.parse(lire("skills/monorepo/socle-monorepo/references/racine/.claude/settings.json"));
+  assert.deepEqual(settings.hooks.PreToolUse, [
+    { matcher: "Edit|Write|MultiEdit|NotebookEdit", hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR"/scripts/agent/garde-documentation.mjs', timeout: 30, onFailure: "block" }] },
+  ]);
+  const pkg = JSON.parse(lire("skills/monorepo/socle-monorepo/references/racine/package.json"));
+  assert.match(pkg.scripts["check:contexte"], /&& node scripts\/verify\/documentation\.mjs$/);
+  assert.doesNotMatch(pkg.scripts["check:contexte"], /glossaire/);
+  exiger("skills/monorepo/socle-monorepo/references/TABLE-RACINE.md", [
+    "tirée du gabarit du skill `documenter` (`skills/chaine/documenter/references/documentation.md`)",
+    "| `skills/chaine/documenter/references/scripts/verify/*` (du plugin) | `scripts/verify/`",
+    "| `skills/chaine/documenter/references/scripts/agent/*` (du plugin) | `scripts/agent/`",
+  ]);
+  exiger("skills/monorepo/socle-monorepo/SKILL.md", ["`node scripts/verify/documentation.mjs --geler`"]);
+  for (const f of ["glossaire.mjs", "glossaire-regles.mjs", "glossaire.test.mjs", "glossaire-dette.json"])
+    assert.ok(!existsSync(join(RACINE, "skills/monorepo/socle-monorepo/references/scripts/verify", f)), `${f} retiré de socle-monorepo`);
+  for (const f of ["agent/garde-documentation.mjs", "agent/garde-documentation-regles.mjs", "agent/garde-documentation.test.mjs", "verify/documentation.mjs", "verify/documentation-regles.mjs", "verify/documentation.test.mjs", "verify/glossaire-dette.json"])
+    assert.ok(existsSync(join(RACINE, SKILL, "references/scripts", f)), `${f} dans le skill documenter`);
+});
+
+test("branchements : socle-chaine-de-production, la CI, l'architecte § 8, la revue de ticket et les relectures", () => {
+  exiger("skills/chaine/socle-chaine-de-production/SKILL.md", [
+    "4 ter. **La documentation**",
+    "vérifier qu'ils y sont, et que la fusion du fragment de hooks a gardé l'entrée de `garde-documentation`",
+    "(`node scripts/verify/documentation.mjs --base`)",
+  ]);
+  for (const ci of ["skills/chaine/socle-chaine-de-production/references/ci/ci.yml", "skills/chaine/socle-chaine-de-production/references/circleci/config.yml"]) {
+    exiger(ci, ['node scripts/verify/documentation.mjs --base "origin/$(jq -r .base "$f")"']);
+    assert.doesNotMatch(lire(ci), /glossaire\.mjs/);
+  }
+  const architecte = lire("skills/chaine/architecte/SKILL.md");
+  const s8 = architecte.slice(architecte.indexOf("## 8. La repose d'un dépôt au régime 8"), architecte.indexOf("## Ne jamais"));
+  assert.ok(plat(s8).includes(plat("**La repose de la documentation**, indépendante du régime")), "§ 8 : la repose de la documentation");
+  assert.ok(s8.includes("`references/consolidation.md`"), "§ 8 renvoie à la consolidation");
+  for (const f of ["skills/chaine/relecture/references/criteres-documentation.md", "skills/chaine/revue-de-ticket/references/criteres-documentation.md"])
+    exiger(f, ["le contrôle documentation (scripts/verify/documentation.mjs)"]);
 });
 
 test("la fiche est posée par le socle et nommée là où un projet la cherche ; le skill est dans toutes les listes", () => {
@@ -123,7 +256,7 @@ test("la fiche est posée par le socle et nommée là où un projet la cherche ;
   exiger("skills/monorepo/socle-monorepo/references/racine/CLAUDE.md", [
     "`documentation.md` pour toute documentation",
     "**Avant d'écrire la moindre ligne de documentation, charger le skill `maj-skills:documenter`**",
-    "`documenter` ≥ 9.47",
+    "`documenter` ≥ 9.49",
   ]);
   exiger("skills/monorepo/socle-monorepo/references/racine/README.md", ["(tests.md, dependances.md, documentation.md)"]);
   const integrees = JSON.parse(lire("skills/monorepo/socle-monorepo/references/scripts/verify/references-agent-integrees.json"))["skills-plugins"];

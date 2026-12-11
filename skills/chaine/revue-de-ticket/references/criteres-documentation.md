@@ -15,7 +15,7 @@ D1  Glossaire — ADR_ALL_ARC-4 / langue des identifiants. Un terme du domaine n
     (docs/methode/decisions.md § GLOSSARY.md) : un énoncé de règle (ce qui bloque, compte, est
     refusé, obligatoire ou permis, une condition, un calcul, un seuil, une valeur par défaut) ou un
     renvoi (décision A-n ou P-n, règle RULE_…, ADR, spec) dans une telle entrée est un écart, même
-    quand le gate glossaire (scripts/verify/glossaire.mjs) le laisse passer ; sa correction déplace
+    quand le contrôle documentation (scripts/verify/documentation.mjs) le laisse passer ; sa correction déplace
     l'énoncé dans le fichier de la règle, le glossaire ne garde que la définition.
 D2  Registre de règles — docs/methode/decisions.md. Une règle métier nouvelle ou précisée par le
     code est au registre, avec sa source et son statut ; une règle écrite seulement dans un

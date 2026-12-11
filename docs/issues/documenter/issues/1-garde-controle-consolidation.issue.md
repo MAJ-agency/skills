@@ -44,3 +44,11 @@ Le modèle est le premier projet, déjà équipé de tout ce qui suit ; la sessi
 - `npm test` complet ; `node scripts/attribution.mjs` sans trouvaille.
 
 ## Comments
+
+- 2026-12-11, session du ticket — choix non tranchés par le ticket, décidés prudemment :
+  - **Marques du gabarit** : au-delà de la table, des `paths:` et des commandes, trois lignes en marques aussi, parce que le contrôle les lit : « Fichiers de règle : `{{…}}` » (le chemin des fichiers de règle que le ticket demande en marque), « Hors du contrôle des redites : {{…}} » (les sources brutes et les gabarits, qui reprennent un texte sans le redire ; sans elle, le gabarit de règle du skill `tickets` et une source brute citée par une règle seraient refusés), et la nomenclature, le dossier des sources brutes, les dossiers des recherches. La parité est tenue par le texte : la fiche du socle est le gabarit, chaque marque remplie, aux blancs et à l'alignement des tables près (le projet la passe à Prettier).
+  - **Le contrôle garde tout du gate `glossaire`**, pas seulement ce que le ticket nomme : la frontière (préambule, « Règles de tenue », commentaires HTML, lignes de tableau), les six types de la nomenclature (le gate en lisait la liste dans `identifiants.mjs` ; le contrôle la porte, pour se poser sans lui), `--geler`, `--elaguer` et `--base`, la sortie 2. Sinon un cas de l'ancien banc perdait son équivalent.
+  - **Les redites ne se gèlent pas** : la dette reprise est celle du glossaire seul. Un dépôt existant passe par la consolidation avant d'ajouter le contrôle à sa commande de contrôle (dit dans le skill, l'architecte § 8 et la consolidation).
+  - **Le hook laisse passer sans fiche, ou sans `paths:` lisibles** (le ticket le dit), là où le modèle refusait sur la racine du projet ; il refuse toujours une entrée ou une transcription illisible, et un module cassé.
+  - **Le hook est posé par `socle-monorepo`** (son `.claude/settings.json` le branche, ses scripts vont sous `scripts/agent/`), pour qu'un dépôt sans la chaîne l'ait aussi ; `socle-chaine-de-production` (étape 4 ter) vérifie qu'il est là après la fusion de son fragment de hooks, ou le pose sur une racine d'avant 9.49.0.
+  - **Version** : 9.49.0, le numéro libre suivant de `main` (9.48.0).
