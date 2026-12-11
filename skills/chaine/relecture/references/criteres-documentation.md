@@ -4,6 +4,8 @@ L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand el
 
 `D1` à `D8` sont le bloc du régime 7 ; `D9` est propre au régime 8 : il juge le périmètre qu'une PR de documentation déclare, que le régime 7 ne connaît pas, et ne s'ajoute pas au bloc du skill `revue-de-ticket`. `D1` à `D8` sont celui du skill `revue-de-ticket` (régime 7), mot pour mot, à cinq réécritures près, que `scripts/relecture.test.mjs` tient : le sous-agent s'y nomme « l'axe », les trois endroits de `D8` qui rangeaient un écart sous une gravité disent « un écart », puisqu'un écart est toujours bloquant, et `D5` lit les fiches (`CLAUDE.md`, `.claude/rules/`) sur la base, avec ce que le diff y change : l'arbre à part ne les porte pas. `D8` dit « dans la PR d'un agent » : l'axe ne sait pas qui a écrit la PR, et la session, au tri, tient toute PR qu'elle relit pour celle d'un agent.
 
+`D10` (la redite, contre la fiche `.claude/rules/documentation.md` de la base) est le critère du même numéro du skill `revue-de-ticket`, aux réécritures que `scripts/relecture.test.mjs` nomme : la fiche et sa présence se lisent sur la base, « écart bloquant » devient « écart », et une redite qui ne contredit rien ni ne recopie une règle, faute de la troisième gravité du régime 7, est un doute ; elle ne bloque pas. `K8`, `M6` et `U8` le redisent mot pour mot dans les trois autres axes de documentation : quand deux axes relèvent la même redite, le verdict n'en garde qu'un constat.
+
 ```text
 D1  Glossaire — ADR_ALL_ARC-4 / langue des identifiants. Un terme du domaine nouveau dans le code (entité,
     value object, table, champ de contrat) a son entrée au glossaire avec son nom en code ; un
@@ -15,7 +17,7 @@ D1  Glossaire — ADR_ALL_ARC-4 / langue des identifiants. Un terme du domaine n
     (docs/methode/decisions.md § GLOSSARY.md) : un énoncé de règle (ce qui bloque, compte, est
     refusé, obligatoire ou permis, une condition, un calcul, un seuil, une valeur par défaut) ou un
     renvoi (décision A-n ou P-n, règle RULE_…, ADR, spec) dans une telle entrée est un écart, même
-    quand le gate glossaire (scripts/verify/glossaire.mjs) le laisse passer ; sa correction déplace
+    quand le contrôle documentation (scripts/verify/documentation.mjs) le laisse passer ; sa correction déplace
     l'énoncé dans le fichier de la règle, le glossaire ne garde que la définition.
 D2  Registre de règles — docs/methode/decisions.md. Une règle métier nouvelle ou précisée par le
     code est au registre, avec sa source et son statut ; une règle écrite seulement dans un
@@ -60,4 +62,13 @@ D9  Périmètre — docs/agents/chaine-de-production.md § 5 (« Périmètre, r�
     retrait, jamais l'ajout de ce qui manque autour. Écart : une ADR que le diff crée, ou une
     décision qu'il écrit (au registre, dans une ADR, un README ou la méthode), dont l'identifiant
     est absent de la ligne `Décisions:` de la déclaration.
+D10 Redite — fiche .claude/rules/documentation.md de la base. Seulement si la base porte cette
+    fiche ; sans elle, le critère est non concerné. La fiche donne à chaque information un seul
+    endroit, et partout ailleurs une citation par son identifiant. Écart : une
+    information que le diff écrit à un second endroit et qui contredit sa source ; l'énoncé d'une
+    règle métier recopié hors de son fichier (dans une spec, un ticket, une carte, le glossaire ou
+    une autre règle), même fidèle ; une citation (règle, cas, spec, ticket, ADR, décision) que le
+    diff écrit, ou dont il change la source, et qui ne dit plus vrai. Toute autre redite, qui dit
+    la même chose que sa source sans recopier une règle, est un doute, rendu avec la citation qui la
+    remplacerait.
 ```

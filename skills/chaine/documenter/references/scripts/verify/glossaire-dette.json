@@ -1,0 +1,3 @@
+{
+  "$comment": "Dette gelée du glossaire, lue par le contrôle documentation (scripts/verify/documentation.mjs, qui remplace le gate glossaire et reprend ce fichier tel quel) : les entrées (`<fichier>#<entrée>`) d'un glossaire qui portaient un énoncé de règle ou un renvoi à l'arrivée du contrôle. La clé `entrees` s'écrit une seule fois, par --geler, et n'existe pas avant ; elle ne reçoit jamais d'entrée nouvelle ; --elaguer retire les entrées éteintes. Une PR qui touche une entrée gelée la corrige (--base en CI)."
+}

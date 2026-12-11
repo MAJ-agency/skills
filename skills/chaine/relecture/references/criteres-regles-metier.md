@@ -4,6 +4,8 @@ L'axe reçoit le **diff**, la section `## Criticité` du corps de la PR quand el
 
 `M1` redit le critère `D8` de l'axe Documentation, mot pour mot (`scripts/relecture.test.mjs` le tient) : quand les deux axes sont joués sur la même PR et relèvent le même écart, le verdict n'en garde qu'un constat. `M5` est le critère de périmètre de l'axe, comme `D9` et `K7` le sont des deux autres ; `D1` à `D8` restent le bloc du régime 7, `D9` est propre au régime 8, et `M1` redit toujours `D8`. Les définitions de `M2` et de `M3` sont celles du skill `criticite` (son prompt, `criticite/references/prompt.md`). L'axe ne sait pas qui a écrit une ligne : là où un critère dit « un agent » ou « une personne », il lit qui la règle ou la section « Criticité » nomme, et la session, au tri, tient toute PR qu'elle relit pour celle d'un agent.
 
+`M6` redit `D10` de l'axe Documentation, mot pour mot (`scripts/relecture.test.mjs` le tient) : une redite qui ne contredit rien ni ne recopie une règle y est un doute, et quand deux axes relèvent la même redite, le verdict n'en garde qu'un constat.
+
 Critères de complétude des cas : `M2`.
 
 La ligne ci-dessus, de cette forme exacte, est lue par la machine (`gestes.sh controle`) : un constat qui ne cite qu'un critère de complétude dit un cas ou une famille qui manque, pas un comportement faux. Après une décision de plafond finale ou le plafond d'office, il part sous « Relevés tardifs », même sur une règle haute (décision de l'architecte du 2026-12-08, P-79). Un critère de complétude ajouté à la grille s'ajoute à cette ligne.
@@ -72,4 +74,13 @@ M5  Périmètre — docs/agents/chaine-de-production.md § 5 (« Périmètre, r�
     retrait, jamais l'ajout de ce qui manque autour. Écart : une règle métier que le diff crée ou
     réénonce, ou une décision de criticité qu'il écrit (un niveau, une validation), absente de la
     ligne `Décisions:` de la déclaration.
+M6  Redite — fiche .claude/rules/documentation.md de la base. Seulement si la base porte cette
+    fiche ; sans elle, le critère est non concerné. La fiche donne à chaque information un seul
+    endroit, et partout ailleurs une citation par son identifiant. Écart : une
+    information que le diff écrit à un second endroit et qui contredit sa source ; l'énoncé d'une
+    règle métier recopié hors de son fichier (dans une spec, un ticket, une carte, le glossaire ou
+    une autre règle), même fidèle ; une citation (règle, cas, spec, ticket, ADR, décision) que le
+    diff écrit, ou dont il change la source, et qui ne dit plus vrai. Toute autre redite, qui dit
+    la même chose que sa source sans recopier une règle, est un doute, rendu avec la citation qui la
+    remplacerait.
 ```

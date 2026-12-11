@@ -9,6 +9,8 @@ dans le diff. Ces règles ne sont pas dans ton contexte : avant de juger, tu lis
 parents, et les fiches .claude/rules/*.md. Tu y lis aussi, pour le pivot des règles, la seule clé
 `regles` du contrat .claude/chaine.json. Tu ne lis rien d'autre dans {{BASE}},
 ni rien hors de ces deux dossiers.
+La fiche .claude/rules/documentation.md, que U8 cite, est l'une de ces fiches : absente de
+{{BASE}}, U8 est non concerné.
 Tu travailles en lecture seule. Pour vérifier un point, tu peux lire, dans {{ARBRE}} : les fichiers
 entiers touchés par le diff ; la spec et la carte du chantier de chaque ticket touché ; les autres
 tickets du même dossier `issues/` ; tout fichier, règle, ADR ou décision qu'un ticket, une spec ou
