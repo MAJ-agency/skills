@@ -171,6 +171,21 @@ test("parité : la fiche posée par socle-monorepo est tirée du gabarit, chaque
   assert.ok(new RegExp(`^${motif}$`, "s").test(norme(fiche)), "la fiche du socle diffère du gabarit hors de ses marques");
 });
 
+test("le gabarit de la fiche porte, ligne « Interdit dans une entrée », la liste fermée de l'ancien gate glossaire", async () => {
+  const { motsInterdits } = await import(join(RACINE, SKILL, "references/scripts/verify/documentation-regles.mjs"));
+  const anciens = [
+    "doit", "doivent", "devra", "devront", "obligatoire", "obligatoires", "obligatoirement",
+    "interdit", "interdite", "interdits", "interdites", "interdiction", "autorisé", "autorisée", "autorisés", "autorisées",
+    "est permis", "est permise", "sont permis", "sont permises", "ne peut", "ne peuvent", "jamais", "toujours",
+    "bloque", "bloquent", "bloquant", "bloquante", "bloquants", "bloquantes",
+    "refus", "refuse", "refusent", "refusé", "refusée", "refusés", "refusées",
+    "seulement si", "uniquement si", "sauf si", "à condition que", "à condition de", "au moins", "au plus", "au minimum", "au maximum",
+    "par défaut",
+  ];
+  assert.deepEqual(motsInterdits(lire(GABARIT)), anciens);
+  assert.deepEqual(motsInterdits(lire(FICHE)), anciens, "la fiche du socle aussi");
+});
+
 test("le skill tient sous 200 lignes, cite le gabarit, le hook, le contrôle et la consolidation, sans recopier une règle", () => {
   const skill = lire(`${SKILL}/SKILL.md`);
   assert.ok(lignes(skill) <= 200, `${lignes(skill)} lignes`);

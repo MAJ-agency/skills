@@ -75,10 +75,8 @@ test('fiche : le motif des fichiers de règle et ce qui sort du contrôle des re
   assert.deepEqual(motifsHorsRedites('# Fiche\n'), []);
 });
 
-const GABARIT_FICHE = join(ICI, '../../documentation.md');
-test('fiche : le gabarit du skill documenter porte la liste fermée du gate glossaire, sans un mot de plus ni de moins', { skip: !existsSync(GABARIT_FICHE) && 'posé dans un projet : le gabarit est dans le plugin' }, () => {
-  assert.deepEqual(motsInterdits(readFileSync(GABARIT_FICHE, 'utf8')), ANCIENS);
-});
+// Que le gabarit de fiche du skill porte cette liste, sans un mot de plus ni de moins : `scripts/documenter.test.mjs`
+// du plugin (le gabarit n'est pas posé dans un projet).
 
 // ── Le glossaire (chaque cas de l'ancien glossaire.test.mjs) ──
 
