@@ -2,6 +2,21 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.50.0 — 2026-12-12
+
+Cas vécu dans un projet : après sa consolidation, le contrôle `documentation` relevait encore plus de 2 600 écarts, dont plus de 2 500 redites d'énoncés de règle dans des comptes rendus, des registres et des analyses. Rien ne pouvait les geler : le contrôle restait hors de la commande de contrôle, et de nouvelles redites pouvaient entrer sans que rien ne les refuse.
+
+### Ce qui change
+
+- **Les redites se gèlent, une fois, avec le glossaire** (contrôle `documentation`, `skills/chaine/documenter/references/scripts/verify/`). `--geler` écrit, dans `glossaire-dette.json`, la clé `redites` à côté de `entrees` : un nombre par couple `<document>#<fichier de la règle>`, stable quand les lignes bougent. Chaque clé ne s'écrit qu'une fois ; une dette du glossaire déjà gelée reste telle quelle et seules les redites se gèlent.
+- **Une redite de plus est refusée** : au-delà du nombre gelé pour son couple, et toujours quand la PR touche sa ligne (`--base`, message « redite gelée, touchée par la PR : la dette ne la couvre plus »). `--elaguer` abaisse les nombres jusqu'aux redites encore présentes.
+- **La consolidation** (`references/consolidation.md`, « Avant la PR ») : une consolidation déjà fusionnée qui laisse trop d'écarts pour une seule PR les gèle, sur décision du produit, par une PR à part qui fait aussi entrer le contrôle dans la commande de contrôle.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `documentation.mjs` et `documentation-regles.mjs` (avec leur test) sous `scripts/verify/`, garder son `glossaire-dette.json`, puis, sur décision du produit, `node scripts/verify/documentation.mjs --geler` une fois et ajouter le contrôle à la commande de contrôle (`--base <base de la PR>` en CI).
+- Spec et ticket : `docs/issues/documenter/` (ticket 2).
+
 ## 9.49.0 — 2026-12-11
 
 Cas vécu dans un projet : une même règle métier, redite dans des specs, des tickets, des cartes et le glossaire, divergeait à chaque décision, et les relectures de documentation enchaînaient les tours sur des redites et des citations périmées. Décision du produit : une information à un seul endroit, partout ailleurs une citation, tenue par une fiche du projet et un skill commun à tous les projets.

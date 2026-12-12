@@ -53,7 +53,7 @@ Index régénérés : aucun.
 
 ## 5. Avant la PR
 
-1. **Le contrôle complet** du dépôt (sa commande de contrôle, `scripts/verify/documentation.mjs` compris, sans `--geler` ni dette nouvelle) passe. C'est ici que le contrôle entre dans la commande de contrôle, s'il n'y était pas encore.
+1. **Le contrôle complet** du dépôt (sa commande de contrôle, `scripts/verify/documentation.mjs` compris, sans `--geler` ni dette nouvelle) passe. C'est ici que le contrôle entre dans la commande de contrôle, s'il n'y était pas encore. Une consolidation déjà fusionnée qui laisse des écarts trop nombreux pour une seule PR : sur décision du produit, une PR à part les gèle une fois (`node scripts/verify/documentation.mjs --geler`, glossaire et redites) et fait entrer le contrôle dans la commande de contrôle ; la dette ne fait ensuite que décroître.
 2. **Les index générés**, régénérés par leur commande ; aucun n'est édité à la main.
 3. **Le pré-contrôle** de la chaîne, si le dépôt l'a (`pre-controle.sh`), avant de demander la relecture ou de poser `à-fusionner`.
 

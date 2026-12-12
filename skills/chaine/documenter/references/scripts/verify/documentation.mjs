@@ -14,9 +14,11 @@
  *      n'apparaît dans un autre document `.md` suivi des `paths:` de la fiche, hors de ce que sa ligne « Hors du
  *      contrôle des redites : » écarte.
  *
- * Dette du glossaire : `glossaire-dette.json` (celle du gate `glossaire`, reprise telle quelle), à exceptions
- * décroissantes. Sa clé `entrees` (`<fichier>#<entrée>`) s'écrit une seule fois, par `--geler` ; `--elaguer` retire les
- * entrées éteintes. `--base <réf>` (CI, sur une PR) : une entrée gelée que le diff touche n'est plus couverte.
+ * Dette : `glossaire-dette.json` (celle du gate `glossaire`, reprise telle quelle), à exceptions décroissantes. Clé
+ * `entrees` (`<fichier>#<entrée>`) pour le glossaire ; clé `redites` (`<document>#<fichier de la règle>` → nombre) pour
+ * les redites qu'une consolidation laisse, sur décision du produit. Chaque clé s'écrit une seule fois, par `--geler` ;
+ * `--elaguer` retire les entrées éteintes et abaisse les nombres. `--base <réf>` (CI, sur une PR) : une entrée gelée,
+ * ou une redite gelée sur une ligne, que le diff touche n'est plus couverte ; une redite au-delà du nombre gelé est refusée.
  *
  * Usage : node scripts/verify/documentation.mjs [--base <réf>] [--elaguer | --geler]
  * Sorties : 0 conforme · 1 écart(s), chacun nommé, ou fiche illisible · 2 argument ou base illisible, dette déjà gelée.
@@ -28,6 +30,8 @@ import { join } from 'node:path';
 import {
   cleDette,
   correspond,
+  decompte,
+  ecartsDeRedites,
   ecartsDuGlossaire,
   entreesTouchees,
   indexRegles,
@@ -39,7 +43,7 @@ import {
   motifsHorsRedites,
   motifsRegles,
   motsInterdits,
-  redites,
+  reditesRefusees,
 } from './documentation-regles.mjs';
 
 const ROOT = process.env.PROJET_RACINE ?? new URL('../..', import.meta.url).pathname;
@@ -76,27 +80,50 @@ const texteDette = lireSousRacine(ROOT, 'scripts/verify/glossaire-dette.json');
 const dette = texteDette ? JSON.parse(texteDette) : {};
 const actives = new Set(ecarts.map((e) => e.cle));
 
+// 2. Les redites d'un énoncé de règle.
+const fichiersRegles = suivis.filter((f) => correspond(f, regles));
+const index = indexRegles(fichiersRegles.map((chemin) => ({ chemin, texte: lire(chemin) })));
+const estRegle = new Set(fichiersRegles);
+const documents = suivis.filter((f) => f.endsWith('.md') && !estRegle.has(f) && correspond(f, chemins) && !correspond(f, horsRedites) && lireSousRacine(ROOT, f) !== null);
+const ecartsRedites = documents.flatMap((f) => ecartsDeRedites(f, lire(f), index).map((e) => ({ fichier: f, ...e })));
+const actuelles = decompte(ecartsRedites);
+const gelees = dette.redites && typeof dette.redites === 'object' ? dette.redites : null;
+
+const ecrireDette = () => writeFileSync(DETTE, `${JSON.stringify(dette, null, 2)}\n`);
 if (args.includes('--geler')) {
-  if (Array.isArray(dette.entrees)) {
-    console.error("documentation : la dette du glossaire est déjà gelée (clé `entrees` présente dans glossaire-dette.json) ; elle ne grandit jamais. Déplacer l'énoncé dans le fichier de la règle.");
+  // Chaque part se gèle une seule fois : le glossaire (`entrees`) et les redites (`redites`).
+  if (Array.isArray(dette.entrees) && gelees) {
+    console.error("documentation : la dette est déjà gelée (clés `entrees` et `redites` présentes dans glossaire-dette.json) ; elle ne grandit jamais. Déplacer l'énoncé dans le fichier de la règle, ou citer la règle par son identifiant.");
     process.exit(2);
   }
-  dette.entrees = [...actives].sort();
-  writeFileSync(DETTE, `${JSON.stringify(dette, null, 2)}\n`);
-  console.log(`documentation : dette du glossaire gelée — ${dette.entrees.length} entrée(s)`);
+  const gele = [];
+  if (!Array.isArray(dette.entrees)) {
+    dette.entrees = [...actives].sort();
+    gele.push(`${dette.entrees.length} entrée(s) du glossaire`);
+  }
+  if (!gelees) {
+    dette.redites = actuelles;
+    gele.push(`${ecartsRedites.length} redite(s) dans ${Object.keys(actuelles).length} couple(s) document-règle`);
+  }
+  ecrireDette();
+  console.log(`documentation : dette gelée — ${gele.join(' ; ')}`);
   process.exit(0);
 }
 const geles = new Set(dette.entrees ?? []);
 const eteintes = [...geles].filter((c) => !actives.has(c));
+const reditesEteintes = gelees ? Object.entries(gelees).reduce((n, [c, k]) => n + Math.max(0, k - (actuelles[c] ?? 0)), 0) : 0;
 if (args.includes('--elaguer')) {
   if (Array.isArray(dette.entrees)) dette.entrees = dette.entrees.filter((c) => actives.has(c));
-  writeFileSync(DETTE, `${JSON.stringify(dette, null, 2)}\n`);
-  console.log(`documentation : dette du glossaire élaguée — ${(dette.entrees ?? []).length} entrée(s) restent gelées`);
+  if (gelees) dette.redites = Object.fromEntries(Object.entries(gelees).map(([c, k]) => [c, Math.min(k, actuelles[c] ?? 0)]).filter(([, k]) => k > 0));
+  ecrireDette();
+  const restes = dette.redites ? Object.values(dette.redites).reduce((n, k) => n + k, 0) : 0;
+  console.log(`documentation : dette élaguée — ${(dette.entrees ?? []).length} entrée(s) et ${restes} redite(s) restent gelées`);
   process.exit(0);
 }
 
-// `--base` : les entrées que le diff touche sortent de la dette.
+// `--base` : les entrées et les lignes que le diff touche sortent de la dette.
 const touchees = new Set();
+let lignesDuDiff = new Map();
 const i = args.indexOf('--base');
 if (i !== -1) {
   const base = args[i + 1];
@@ -107,25 +134,20 @@ if (i !== -1) {
   let diff;
   try {
     const depart = git('merge-base', base, 'HEAD').trim();
-    diff = glossaires.length > 0 ? git('diff', '--unified=0', '--no-color', '--no-ext-diff', depart, 'HEAD', '--', ...glossaires) : '';
+    diff = git('diff', '--unified=0', '--no-color', '--no-ext-diff', '--no-renames', depart, 'HEAD');
   } catch (e) {
     console.error(`documentation : base « ${base} » illisible (${String(e.message).split('\n')[0]}) : git fetch origin <base>, ou --base <réf>`);
     process.exit(2);
   }
-  for (const [f, lignes] of lignesTouchees(diff)) {
+  lignesDuDiff = lignesTouchees(diff);
+  for (const [f, lignes] of lignesDuDiff) {
     if (!textes.has(f)) continue;
     for (const entree of entreesTouchees(textes.get(f), lignes)) touchees.add(cleDette(f, entree));
   }
 }
 const refuses = ecarts.filter((e) => !geles.has(e.cle) || touchees.has(e.cle));
 const erreurs = refuses.map((e) => message(e.fichier, e) + (geles.has(e.cle) ? ' (entrée gelée, touchée par la PR : la dette ne la couvre plus)' : ''));
-
-// 2. Les redites d'un énoncé de règle.
-const fichiersRegles = suivis.filter((f) => correspond(f, regles));
-const index = indexRegles(fichiersRegles.map((chemin) => ({ chemin, texte: lire(chemin) })));
-const estRegle = new Set(fichiersRegles);
-const documents = suivis.filter((f) => f.endsWith('.md') && !estRegle.has(f) && correspond(f, chemins) && !correspond(f, horsRedites) && lireSousRacine(ROOT, f) !== null);
-for (const f of documents) erreurs.push(...redites(f, lire(f), index));
+erreurs.push(...reditesRefusees(ecartsRedites, gelees, (e) => lignesDuDiff.get(e.fichier)?.has(e.ligne) ?? false));
 
 if (erreurs.length > 0) {
   console.error(`documentation : ${erreurs.length} écart(s) — une information, un seul endroit (${FICHE}) :`);
@@ -133,6 +155,9 @@ if (erreurs.length > 0) {
   process.exit(1);
 }
 const elaguer = eteintes.length > 0 ? ` ; ${eteintes.length} entrée(s) éteinte(s), à retirer par --elaguer` : '';
+const couvertes = ecartsRedites.length;
+const horsDette = couvertes > 0 ? ` hors ${couvertes} redite(s) gelée(s)` : '';
+const reditesAElaguer = reditesEteintes > 0 ? ` ; ${reditesEteintes} redite(s) éteinte(s), à retirer par --elaguer` : '';
 console.log(
-  `documentation : OK — ${glossaires.length} glossaire(s), ${[...geles].filter((c) => actives.has(c)).length} entrée(s) gelée(s)${elaguer} ; ${fichiersRegles.length} règle(s), ${documents.length} document(s) sans redite`,
+  `documentation : OK — ${glossaires.length} glossaire(s), ${[...geles].filter((c) => actives.has(c)).length} entrée(s) gelée(s)${elaguer} ; ${fichiersRegles.length} règle(s), ${documents.length} document(s) sans redite${horsDette}${reditesAElaguer}`,
 );
