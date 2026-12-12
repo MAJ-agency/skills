@@ -252,7 +252,10 @@ function jouet({ glossaire = '', laFiche = fiche(), fichiers = {} } = {}) {
   const git = (...a) => execFileSync('git', a, { cwd: racine, env, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   mkdirSync(join(racine, 'scripts/verify'), { recursive: true });
-  for (const f of ['documentation.mjs', 'documentation-regles.mjs', 'glossaire-dette.json']) writeFileSync(join(racine, 'scripts/verify', f), readFileSync(join(ICI, f)));
+  for (const f of ['documentation.mjs', 'documentation-regles.mjs']) writeFileSync(join(racine, 'scripts/verify', f), readFileSync(join(ICI, f)));
+  // La dette du jouet part vierge, jamais de celle du projet, gelée chez lui : seul son commentaire est repris.
+  const { $comment } = JSON.parse(readFileSync(join(ICI, 'glossaire-dette.json'), 'utf8'));
+  writeFileSync(join(racine, 'scripts/verify/glossaire-dette.json'), `${JSON.stringify({ $comment }, null, 2)}\n`);
   const tout = { 'GLOSSARY.md': glossaire, ...(laFiche === null ? {} : { '.claude/rules/documentation.md': laFiche }), ...fichiers };
   for (const [f, t] of Object.entries(tout)) {
     mkdirSync(dirname(join(racine, f)), { recursive: true });
