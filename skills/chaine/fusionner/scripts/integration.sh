@@ -69,13 +69,13 @@ additif() { # <chemin> : vrai si un motif `additifs` le couvre (`**` et `*` trav
   done < <(contrat | jq -r '.integration.additifs // [] | .[] | strings')
   return 1
 }
-# Une marque de passage vivante (posée depuis moins de 90 minutes, pas terminée) : la PR est chez un capitaine.
+# Une marque de passage vivante d'un autre capitaine, jugée par le filtre même de `prendre_passage` (FILTRE_PASSAGE de
+# github.sh : auteurs du dépôt seulement, epoch rafraîchi, 90 minutes) : la PR est chez un capitaine.
 passage_de() {
-  lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate | jq -rs '[.[][]
-    | select(.body | test("<!-- capitaine:passage [A-Za-z0-9_-]+"))
-    | select(.body | contains("<!-- capitaine:fin -->") | not)
-    | select((now - (.created_at | fromdateiso8601)) < 5400)] | last
-    | if . == null then "" else "chez le capitaine \(.body | capture("capitaine:passage (?<c>[A-Za-z0-9_-]+)").c) depuis \(.created_at)" end'
+  local lus
+  lus=$(lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate) || return 1
+  jq -rs --arg moi "$CAPITAINE_ID" --argjson mien 9007199254740991 --arg cree "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    "$FILTRE_PASSAGE | .tenu // \"\" | if . == \"\" then \"\" else \"chez le capitaine \\(.)\" end" <<<"$lus"
 }
 membres_de() { # <L> : « numéro sommet tête » par ligne, lus dans le corps de la PR d'intégration
   pr_json "$1" | jq -r --arg m "$MARQUE_MEMBRES" '.body // "" | capture("<!-- " + $m + " (?<l>[^>]*) -->").l | split(" ")[]
@@ -114,10 +114,11 @@ if [ "$commande" = sortir ]; then
     [ -n "$n" ] || continue
     rouvrir "$n" || { log "#$n : réouverture refusée, à rouvrir à la main"; continue; }
     if [ "$n" = "$N" ]; then
-      bash "$INTEGRATION_OUTILS/renvoyer.sh" "$n" "sortie de l'intégration #$L : $motif" </dev/null
+      bash "$INTEGRATION_OUTILS/renvoyer.sh" "$n" "sortie de l'intégration #$L : $motif" </dev/null ||
+        log "#$n : renvoi en échec (cause ci-dessus) : la renvoyer à la main (renvoyer.sh $n …)"
       log "PRÉVENIR #$n (branche $tete) : renvoyée, $motif"
     else
-      poser_label "$n" à-fusionner || true
+      poser_label "$n" à-fusionner || log "#$n : à-fusionner non rendu, à poser à la main"
       commenter "$n" "Intégration #$L fermée (fautive : #$N). Cette PR retourne dans la file, \`à-fusionner\` rendu ; rien à faire de votre côté." || true
       log "PRÉVENIR #$n (branche $tete) : intégration #$L fermée sans elle en cause, la PR retourne dans la file ; ne toujours pas pousser"
     fi
@@ -167,6 +168,8 @@ migrations_develop='[]'
 [ -z "$dossier_migrations" ] ||
   migrations_develop=$(git ls-tree -r --name-only origin/develop -- "$dossier_migrations" | jq -Rsc 'split("\n") | map(select(. != ""))')
 
+# L'état de CI de chaque candidate, relu ici (file.sh, sur le sommet courant) : jamais celui que la boucle a vu.
+etats=$(bash "$INTEGRATION_OUTILS/file.sh" 2>/dev/null) || sortir 5 "file illisible"
 TETE=() SOMMET=() TITRE=() # tableaux indexés par numéro de PR (bash 3 de macOS : pas de tableau associatif)
 candidates='[]'
 ecartees_fourche=''
@@ -182,8 +185,9 @@ for n in "$@"; do
   mig='[]'
   [ -z "$dossier_migrations" ] ||
     mig=$(git diff --name-only --diff-filter=A "origin/develop...$sha" -- "$dossier_migrations" | jq -Rsc 'split("\n") | map(select(. != ""))')
-  candidates=$(jq -c --argjson a "$candidates" --argjson n "$n" --arg base "$base" --arg tete "$tete" --arg passage "$passage" \
-    --argjson mig "$mig" '$a + [{numero: $n, base: $base, tete: $tete, ci: "prête", passage: (if $passage == "" then null else $passage end),
+  ci=$(awk -F '\t' -v n="$n" '$1 == n { print $2 }' <<<"$etats")
+  candidates=$(jq -c --argjson a "$candidates" --argjson n "$n" --arg ci "${ci:-absente}" --arg base "$base" --arg tete "$tete" --arg passage "$passage" \
+    --argjson mig "$mig" '$a + [{numero: $n, base: $base, tete: $tete, ci: $ci, passage: (if $passage == "" then null else $passage end),
       sousPr: ($base | startswith("sujet/")), livraison: ($tete | startswith("sujet/")), migrations: $mig}]' <<<'null')
 done
 etude=$(jq -nc --argjson s "$SEUIL" --argjson c "$candidates" --argjson m "$migrations_develop" \

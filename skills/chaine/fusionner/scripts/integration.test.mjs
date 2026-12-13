@@ -70,7 +70,8 @@ test("CRLF : les marqueurs se lisent, les fins de ligne restent", () => {
 });
 
 test("huit signes ne sont pas un marqueur ; un conflit sans fin ne se résout pas", () => {
-  assert.equal(resoudre("a\n========\nb"), "a\n========\nb");
+  for (const faux of ["========", "<<<<<<<<", "||||||||", ">>>>>>>>", "<<<<<<<x", ">>>>>>>x"])
+    assert.equal(resoudre(`a\n${faux}\nb`), `a\n${faux}\nb`);
   assert.equal(resoudre(["<<<<<<< HEAD", "a", "||||||| base", "=======", "b"].join("\n")), null);
 });
 
