@@ -18,7 +18,8 @@
 //   section  : { prs: [{numero, titre, sommet}], depot }  →  le Markdown
 //   fautive  : { chemins: [..], prs: [{numero, fichiers: [..]}] }  →  { fautive: n|null, scores: [{numero, score}] }
 // =============================================================================
-import { readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { relative, resolve, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Le numéro d'une migration : les chiffres en tête du nom de fichier (0244-…, 202612121030-…), ou null. */
@@ -131,6 +132,21 @@ export function fautive({ chemins = [], prs = [] }) {
   return { fautive: seule ? premier.numero : null, scores };
 }
 
+/** Le chemin absolu d'un fichier ordinaire (pas un lien) sous `racine`, ou null. */
+export function cheminSur(fichier, racine = process.cwd()) {
+  if (typeof fichier !== "string" || fichier === "") return null;
+  const absolu = resolve(racine, fichier);
+  let reel;
+  try {
+    if (!lstatSync(absolu).isFile()) return null;
+    reel = realpathSync(absolu);
+  } catch {
+    return null;
+  }
+  const rel = relative(realpathSync(racine), reel);
+  return rel && !rel.startsWith("..") && !isAbsolute(rel) ? reel : null;
+}
+
 function main([commande, fichier]) {
   const lireEntree = () => JSON.parse(readFileSync(0, "utf8"));
   switch (commande) {
@@ -138,9 +154,13 @@ function main([commande, fichier]) {
     case "section": return void process.stdout.write(section(lireEntree()) + "\n");
     case "fautive": return void process.stdout.write(JSON.stringify(fautive(lireEntree())) + "\n");
     case "resoudre": {
-      const resolu = resoudre(readFileSync(fichier, "utf8"));
+      // Le chemin vient d'une PR (un fichier en conflit) : seul un fichier ordinaire sous le dossier courant se lit et
+      // se réécrit, jamais un lien symbolique ni un chemin qui sort du dépôt.
+      const sur = cheminSur(fichier);
+      if (!sur) { process.stderr.write(`resoudre : « ${fichier} » n'est pas un fichier ordinaire du dépôt\n`); process.exit(1); }
+      const resolu = resoudre(readFileSync(sur, "utf8"));
       if (resolu === null) process.exit(1);
-      writeFileSync(fichier, resolu);
+      writeFileSync(sur, resolu);
       return;
     }
     default:

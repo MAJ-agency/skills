@@ -2,11 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { choisir, resoudre, section, fautive, numeroMigration } from "./integration.mjs";
+import { cheminSur, choisir, resoudre, section, fautive, numeroMigration } from "./integration.mjs";
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const pr = (numero, autres = {}) => ({ numero, base: "develop", ci: "prête", migrations: [], ...autres });
@@ -90,16 +90,30 @@ test("CLI : resoudre réécrit le fichier, sortie 1 sans le toucher s'il n'est p
   const d = mkdtempSync(join(tmpdir(), "integration-"));
   const f = join(d, "migrate.ts");
   writeFileSync(f, conflit(["  m1,"], [], ["  m2,"]));
-  execFileSync("node", [join(ICI, "integration.mjs"), "resoudre", f]);
+  execFileSync("node", [join(ICI, "integration.mjs"), "resoudre", "migrate.ts"], { cwd: d });
   assert.equal(readFileSync(f, "utf8"), "avant\n  m1,\n  m2,\naprès");
   const g = join(d, "autre.ts");
   const brut = conflit(["x = 2"], ["x = 1"], ["x = 3"]);
   writeFileSync(g, brut);
-  assert.throws(() => execFileSync("node", [join(ICI, "integration.mjs"), "resoudre", g], { stdio: "ignore" }));
+  assert.throws(() => execFileSync("node", [join(ICI, "integration.mjs"), "resoudre", "autre.ts"], { cwd: d, stdio: "ignore" }));
   assert.equal(readFileSync(g, "utf8"), brut);
 });
 
 test("CLI : choisir lit le JSON sur l'entrée", () => {
   const sortie = execFileSync("node", [join(ICI, "integration.mjs"), "choisir"], { input: JSON.stringify({ seuil: 1, candidates: [pr(1), pr(2)] }) });
   assert.deepEqual(JSON.parse(sortie), { reunies: [1, 2], ecartees: [], assez: true });
+});
+
+test("resoudre ne suit ni un lien symbolique ni un chemin hors du dépôt", () => {
+  const dehors = mkdtempSync(join(tmpdir(), "dehors-"));
+  const cible = join(dehors, "secret.ts");
+  const brut = conflit(["  m1,"], [], ["  m2,"]);
+  writeFileSync(cible, brut);
+  const d = mkdtempSync(join(tmpdir(), "depot-"));
+  symlinkSync(cible, join(d, "lien.ts"));
+  assert.equal(cheminSur("lien.ts", d), null);
+  assert.equal(cheminSur("../" + cible, d), null);
+  assert.equal(cheminSur("absent.ts", d), null);
+  assert.throws(() => execFileSync("node", [join(ICI, "integration.mjs"), "resoudre", "lien.ts"], { cwd: d, stdio: "ignore" }));
+  assert.equal(readFileSync(cible, "utf8"), brut);
 });
