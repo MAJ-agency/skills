@@ -79,7 +79,14 @@ passage_de() {
 }
 membres_de() { # <L> : « numéro sommet tête » par ligne, lus dans le corps de la PR d'intégration
   pr_json "$1" | jq -r --arg m "$MARQUE_MEMBRES" '.body // "" | capture("<!-- " + $m + " (?<l>[^>]*) -->").l | split(" ")[]
-    | select(. != "") | split(":") | "\(.[0]) \(.[1]) \(.[2:] | join(":"))"'
+    | select(. != "") | split(":") | "\(.[0]) \(.[1]) \(.[2:] | join(":"))"' |
+    # Le corps d'une PR s'écrit par tout compte en écriture : chaque champ passe un motif fermé, sinon rien n'est lu
+    # (une valeur `--upload-pack=…` passée à git fetch exécuterait du code chez le capitaine).
+    while read -r n sha tete; do
+      [[ "$n" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ && "$tete" =~ ^[A-Za-z0-9._/-]+$ && "$tete" != -* && "$tete" != *..* ]] || {
+        echo "intégration #$1 : marque des membres mal formée (« $n $sha $tete ») : rien n'est lu" >&2; return 1; }
+      printf '%s %s %s\n' "$n" "$sha" "$tete"
+    done
 }
 fermer() { gh api -X PATCH "$DEPOT/pulls/$1" -f state=closed >/dev/null; }
 rouvrir() { gh api -X PATCH "$DEPOT/pulls/$1" -f state=open >/dev/null; }
@@ -97,6 +104,7 @@ git_masque fetch -q origin '+refs/heads/develop:refs/remotes/origin/develop' || 
 # ── sortir : la fautive quitte l'intégration, les autres retournent dans la file ─────────────────────────────────
 if [ "$commande" = sortir ]; then
   L=${1:?intégration} N=${2:?PR fautive}
+  [[ "$L" =~ ^[0-9]+$ && "$N" =~ ^[0-9]+$ ]] || sortir 64 "sortir <L> <n> <motif> : deux numéros de PR"
   shift 2
   motif=${*:?motif}
   membres=$(membres_de "$L") || sortir 5 "intégration #$L illisible"
@@ -120,6 +128,7 @@ fi
 # ── rouge : trouver la fautive sur les annotations des checks rouges ────────────────────────────────────────────
 if [ "$commande" = rouge ]; then
   L=${1:?intégration}
+  [[ "$L" =~ ^[0-9]+$ ]] || sortir 64 "rouge <L> : un numéro de PR"
   sommet=$(pr_sommet "$L") || sortir 5 "intégration #$L illisible"
   membres=$(membres_de "$L") || sortir 5 "intégration #$L illisible"
   rouges=$(lire_github "$DEPOT/commits/$sommet/check-runs?per_page=100" | jq -r '.check_runs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"') ||
@@ -132,7 +141,7 @@ if [ "$commande" = rouge ]; then
   prs='[]'
   while read -r n sha _; do
     [ -n "$n" ] || continue
-    git_masque fetch -q origin "$sha" 2>/dev/null || true
+    git_masque fetch -q origin -- "$sha" 2>/dev/null || true
     prs=$(jq -c --argjson a "$prs" --argjson n "$n" '$a + [{numero: $n, fichiers: .}]' \
       < <(git diff --name-only "origin/develop...$sha" 2>/dev/null | jq -Rsc 'split("\n") | map(select(. != ""))'))
   done <<<"$membres"
@@ -143,7 +152,7 @@ if [ "$commande" = rouge ]; then
     log "ROUGE #$L ($checks) : fautive indéterminée (scores $(jq -c .scores <<<"$verdict")) : lire les journaux, puis integration.sh sortir $L <n> <motif>"
     exit 8
   fi
-  exec bash "$0" sortir "$L" "$f" "CI rouge de l'intégration #$L ($checks), fichiers désignés : $(jq -r 'join(", ")' <<<"$chemins")"
+  exec bash "$INTEGRATION_OUTILS/integration.sh" sortir "$L" "$f" "CI rouge de l'intégration #$L ($checks), fichiers désignés : $(jq -r 'join(", ")' <<<"$chemins")"
 fi
 
 # ── reunir ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -218,11 +227,24 @@ regenerer_index || { nettoyer; sortir 3 "régénération des index en échec"; }
 git diff --cached --quiet || jouer_ou_dire "git commit -q -m 'chore: régénère les index de l'\''intégration'" ||
   { nettoyer; sortir 3 "commit des index refusé"; }
 
-# Dernière relecture avant d'écrire : une PR entrée en passage entre-temps (ou qui a bougé) n'est pas réunie.
+# Verrou du passage (`prendre_passage`, celui de passer.sh) sur chaque PR entrée, avant toute écriture : ni un autre
+# capitaine ni passer.sh ne la prend pendant la réunion ; tenue ailleurs, ou sommet bougé, rien n'est écrit (reprise).
+VERROUS=()
+lacher_verrous() {
+  local v
+  for v in ${VERROUS[@]+"${VERROUS[@]}"}; do
+    PASSAGE_PR=${v%%:*} PASSAGE_COMMENTAIRE=${v#*:} PASSAGE_ANCIENS='' PASSAGE_POSE_LANCEE=''
+    finir_passage || true
+  done
+  VERROUS=()
+}
+trap 'lacher_verrous' EXIT
 for n in "${entrees[@]}"; do
-  p=$(passage_de "$n") || { nettoyer; sortir 5 "commentaires de #$n illisibles"; }
+  prendre_passage "$n" && rc=0 || rc=$?
+  [ "$rc" = 0 ] || { nettoyer; sortir 5 "#$n : verrou du passage non pris (${PASSAGE_MOTIF:-sortie $rc}) : reprise"; }
+  VERROUS+=("$n:$PASSAGE_COMMENTAIRE")
   s=$(pr_sommet "$n") || { nettoyer; sortir 5 "#$n illisible"; }
-  if [ -n "$p" ] || [ "$s" != "${SOMMET[$n]}" ]; then nettoyer; sortir 5 "#$n a bougé pendant la construction (${p:-sommet changé}) : reprise"; fi
+  [ "$s" = "${SOMMET[$n]}" ] || { nettoyer; sortir 5 "#$n a bougé pendant la construction : reprise"; }
 done
 
 BRANCHE="integration/$(date -u +%Y%m%d-%H%M)"

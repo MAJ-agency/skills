@@ -65,15 +65,16 @@ export function choisir({ seuil = 3, candidates = [], migrationsDevelop = [] }) 
   return { reunies, ecartees, assez: reunies.length > seuil };
 }
 
-const OUVRE = /^<{7}( |$)/;
-const BASE = /^\|{7}( |$)/;
-const SEPARE = /^={7}$/;
-const FERME = /^>{7}( |$)/;
+// Une fin de ligne CRLF ne cache pas un marqueur ; huit signes ou plus ne sont pas un marqueur.
+const OUVRE = /^<{7}( .*)?\r?$/;
+const BASE = /^\|{7}( .*)?\r?$/;
+const SEPARE = /^={7}\r?$/;
+const FERME = /^>{7}( .*)?\r?$/;
 
 /**
  * Résout un texte en conflit (marqueurs diff3, `merge.conflictStyle=diff3`). Additif : la base est un préfixe des deux
  * côtés (chacun ajoute à la fin) — sans base, deux ajouts au même endroit. Résolu : base, ajouts de « nous », ajouts de
- * « eux » (une ligne identique des deux côtés n'est gardée qu'une fois). Retour : le texte, ou null si un morceau ne
+ * « eux » (un ajout identique des deux côtés n'est gardé qu'une fois ; jamais une ligne retirée d'un ajout). Retour : le texte, ou null si un morceau ne
  * l'est pas (ou si les marqueurs ne sont pas diff3 : sans base, on ne sait pas juger).
  */
 export function resoudre(texte) {
@@ -96,13 +97,19 @@ export function resoudre(texte) {
     const suffixe = (l) => base.every((b, k) => l[l.length - base.length + k] === b);
     if (prefixe(nous) && prefixe(eux)) {
       const ajoutsNous = nous.slice(base.length);
-      sortie.push(...base, ...ajoutsNous, ...eux.slice(base.length).filter((l) => !ajoutsNous.includes(l)));
+      sortie.push(...base, ...deuxCotes(ajoutsNous, eux.slice(base.length)));
     } else if (suffixe(nous) && suffixe(eux)) {
       const ajoutsNous = nous.slice(0, nous.length - base.length);
-      sortie.push(...ajoutsNous, ...eux.slice(0, eux.length - base.length).filter((l) => !ajoutsNous.includes(l)), ...base);
+      sortie.push(...deuxCotes(ajoutsNous, eux.slice(0, eux.length - base.length)), ...base);
     } else return null;
   }
   return sortie.join("\n");
+}
+
+/** Les deux ajouts gardés en entier ; un ajout identique des deux côtés, une seule fois. */
+function deuxCotes(nous, eux) {
+  const identiques = nous.length === eux.length && nous.every((l, k) => l === eux[k]);
+  return identiques ? nous : [...nous, ...eux];
 }
 
 /** La section de revue de la PR d'intégration : un renvoi par PR réunie, à la section de revue de sa propre PR. */

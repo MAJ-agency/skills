@@ -55,9 +55,23 @@ test("deux ajouts au même endroit (liste des migrations) : les deux côtés gar
   assert.equal(resoudre(conflit(["  m0245,"], [], ["  m0246,"])), "avant\n  m0245,\n  m0246,\naprès");
 });
 
-test("deux ajouts après la même base (modules) : base, nous, eux ; une ligne commune une fois", () => {
-  const t = conflit(["  A,", "  B,", "  Commun,"], ["  A,"], ["  A,", "  C,", "  Commun,"]);
-  assert.equal(resoudre(t), "avant\n  A,\n  B,\n  Commun,\n  C,\naprès");
+test("deux ajouts après la même base (modules) : base, nous, eux, chacun entier", () => {
+  const t = conflit(["  A,", "  { b: 1", "  },"], ["  A,"], ["  A,", "  { c: 1", "  },"]);
+  assert.equal(resoudre(t), "avant\n  A,\n  { b: 1\n  },\n  { c: 1\n  },\naprès");
+});
+
+test("un ajout identique des deux côtés est gardé une fois", () => {
+  assert.equal(resoudre(conflit(["  m2,"], [], ["  m2,"])), "avant\n  m2,\naprès");
+});
+
+test("CRLF : les marqueurs se lisent, les fins de ligne restent", () => {
+  const t = conflit(["  m1,\r"], [], ["  m2,\r"]).replace(/^(<{7}.*|\|{7}.*|={7}|>{7}.*)$/gm, "$1\r");
+  assert.equal(resoudre(t), "avant\n  m1,\r\n  m2,\r\naprès");
+});
+
+test("huit signes ne sont pas un marqueur ; un conflit sans fin ne se résout pas", () => {
+  assert.equal(resoudre("a\n========\nb"), "a\n========\nb");
+  assert.equal(resoudre(["<<<<<<< HEAD", "a", "||||||| base", "=======", "b"].join("\n")), null);
 });
 
 test("ajouts avant la même base : gardés avant elle", () => {
