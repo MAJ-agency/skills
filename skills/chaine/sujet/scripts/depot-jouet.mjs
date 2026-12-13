@@ -120,6 +120,8 @@ const CHAINE = [
     'revue-exigee.mjs',
     'migrations-ordre.mjs',
     'lot.sh',
+    'integration.sh',
+    'integration.mjs',
   ].map((n) => ['fusionner', n]),
   ['revue-adversariale', 'diff-revue.sh'],
   ['revue-de-ticket', 'contexte-ticket.mjs'],

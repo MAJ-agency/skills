@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.51.0 — 2026-12-13
+
+Cas vécu dans un projet : le capitaine réunissait à la main les PR prêtes en une PR d'intégration (#786, #822), une CI d'environ une heure pour toutes ; pendant la construction de #822, #770, déjà en passage, est entrée seule malgré le retrait de son étiquette et a mis l'intégration en conflit.
+
+### Ce qui change
+
+- **Intégration automatique** (skill `fusionner`, « Intégration ») : `scripts/integration.sh` et `scripts/integration.mjs`. Au-delà de `seuil` PR prêtes vers develop, la boucle les réunit dans une PR d'intégration : PR rouge, en passage, en conflit non additif ou à migration de numéro en collision écartée ; un `merge --no-ff` par PR ; conflits additifs déclarés (`additifs`) résolus en gardant les deux côtés, index régénérés ; section « Revue adversariale » qui renvoie à chaque PR ; PR réunies fermées, sans `à-fusionner`, commentées, et une ligne `PRÉVENIR` pour leur session. Intégration rouge : la fautive désignée par les annotations est sortie et renvoyée, les autres reviennent dans la file.
+- `boucle.sh` : le déclencheur avant les lots, et une PR `integration/…` rouge jamais renvoyée au capitaine (`integration.sh rouge`).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts (`fusionner poser`), puis ajouter à `.claude/chaine.json` de develop `"integration": { "seuil": 3, "additifs": [ … ] }` (la liste des migrations, les modules). La CI doit construire les PR depuis `integration/**`, et aucun ruleset ne doit interdire au compte du capitaine de créer ces branches.
+
 ## 9.50.0 — 2026-12-12
 
 Cas vécu dans un projet : après sa consolidation, le contrôle `documentation` relevait encore plus de 2 600 écarts, dont plus de 2 500 redites d'énoncés de règle dans des comptes rendus, des registres et des analyses. Rien ne pouvait les geler : le contrôle restait hors de la commande de contrôle, et de nouvelles redites pouvaient entrer sans que rien ne les refuse.
