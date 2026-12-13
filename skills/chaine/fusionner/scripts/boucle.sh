@@ -360,6 +360,10 @@ traiter_rouges() {
     done <<<"$runs"
     if [ "$relance" = 1 ]; then
       echo "[#$n] RELANCE des jobs rouges ($checks)"
+    elif jq -e '.head.ref | startswith("integration/")' <<<"$pr" >/dev/null 2>&1 && [ -f "$outils/integration.sh" ]; then
+      # PR d'intégration (integration.sh) : jamais renvoyée au capitaine lui-même ; la fautive en sort, renvoyée à sa
+      # session, et les autres retournent dans la file. Fautive indéterminée (sortie 8) : l'agent capitaine juge.
+      bash "$outils/integration.sh" rouge "$n" </dev/null || echo "[#$n] intégration rouge : fautive à désigner (integration.sh sortir $n <pr> <motif>)"
     else
       bash "$outils/renvoyer.sh" "$n" "CI rouge sur le sommet de la PR, aussi à la relance : $checks"
     fi
@@ -797,6 +801,28 @@ while :; do
     # (retour 1) passe d'abord, au tour suivant ; les sujets restants sont repris quand la file sera de nouveau vide.
     rafraichir_sujets && break
     continue
+  fi
+  # Intégration (skill fusionner, « Intégration » ; integration.sh) : la clé `integration` sur origin/develop, et plus
+  # de `seuil` PR « prête » vers develop (ni sautées, ni mises de côté) : elles sont réunies dans UNE PR d'intégration,
+  # qui passe ensuite comme une PR. Sortie 7 : pas d'intégration, la boucle continue (lot ou PR seule). Un
+  # integration.sh absent de develop : rien.
+  if [ -f "$outils/integration.sh" ] && seuil=$(bash "$outils/integration.sh" --seuil 2>/dev/null) && [ "${seuil:-0}" -ge 1 ]; then
+    pretes=$(printf '%s\n' "$liste" | awk -F '\t' -v s="$sautees$attente_fusion" '$2 == "prête" && index(s, " " $1 " ") == 0 { printf "%s ", $1 }')
+    if [ "$(wc -w <<<"$pretes")" -gt "$seuil" ]; then
+      verifier_arret
+      verifier_echeance
+      echo "[intégration] DÉBUT $(date +%H:%M) : candidates $pretes"
+      # shellcheck disable=SC2086
+      bash "$outils/integration.sh" reunir $pretes </dev/null 2>&1 | tee "$sortie"
+      rc=${PIPESTATUS[0]}
+      echo "[intégration] sortie=$rc $(date +%H:%M)"
+      case "$rc" in
+        0) continue ;;
+        7) ;;
+        5) mettre_en_pause "[intégration] PAUSE" "(sortie 5)" "$sortie"; continue ;;
+        *) echo "[intégration] en échec (sortie $rc) : les PR passent comme avant à ce tour" ;;
+      esac
+    fi
   fi
   # Lots (skill fusionner, « Lots » ; lot.sh) : la clé `lots` sur origin/develop, et la PR suivante « prête » (CI verte
   # sur son sommet) : elle et les « prête » qui la suivent sont proposées à lot.sh, qui en fait passer plusieurs sur une
