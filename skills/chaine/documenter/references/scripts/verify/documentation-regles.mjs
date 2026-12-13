@@ -301,7 +301,11 @@ export function indexRegles(regles, seuil = SEUIL) {
 }
 
 /** Redites d'un document : une erreur par passage recopié (suite maximale de fenêtres trouvées dans l'index). */
-export function redites(chemin, texte, index, seuil = SEUIL) {
+/**
+ * Les redites d'un document : un écart par passage recopié, avec sa ligne, la règle d'où il vient et sa clé de dette
+ * (`<document>#<fichier de la règle>`, stable quand les lignes bougent).
+ */
+export function ecartsDeRedites(chemin, texte, index, seuil = SEUIL) {
   const m = mots(texte);
   const ecarts = [];
   let finPassage = -1;
@@ -309,8 +313,42 @@ export function redites(chemin, texte, index, seuil = SEUIL) {
     const source = index.get(m.slice(i, i + seuil).map((x) => x.mot).join(' '));
     if (!source) continue;
     if (i > finPassage)
-      ecarts.push(`${chemin}:${m[i].ligne} : recopie l'énoncé de ${source.chemin}:${source.ligne} (${seuil} mots ou plus) ; citer la règle par son identifiant à la place.`);
+      ecarts.push({
+        ligne: m[i].ligne,
+        cle: cleDette(chemin, source.chemin),
+        texte: `${chemin}:${m[i].ligne} : recopie l'énoncé de ${source.chemin}:${source.ligne} (${seuil} mots ou plus) ; citer la règle par son identifiant à la place.`,
+      });
     finPassage = i + seuil - 1;
   }
   return ecarts;
+}
+
+/** Les redites d'un document, en messages. */
+export const redites = (chemin, texte, index, seuil = SEUIL) => ecartsDeRedites(chemin, texte, index, seuil).map((e) => e.texte);
+
+/**
+ * Les redites refusées, la dette lue : par clé, une redite d'une ligne que la PR touche est toujours refusée ; les
+ * autres sont couvertes jusqu'au nombre gelé pour leur clé, et refusées au-delà.
+ */
+export function reditesRefusees(ecarts, gelees, touchees) {
+  const restes = new Map(Object.entries(gelees ?? {}));
+  const refusees = [];
+  for (const e of ecarts) {
+    if (touchees(e)) {
+      if (restes.has(e.cle)) refusees.push(`${e.texte} (redite gelée, touchée par la PR : la dette ne la couvre plus)`);
+      else refusees.push(e.texte);
+      continue;
+    }
+    const reste = restes.get(e.cle) ?? 0;
+    if (reste > 0) restes.set(e.cle, reste - 1);
+    else refusees.push(e.texte);
+  }
+  return refusees;
+}
+
+/** Le décompte des redites par clé, tel que la dette le gèle. */
+export function decompte(ecarts) {
+  const n = {};
+  for (const e of ecarts) n[e.cle] = (n[e.cle] ?? 0) + 1;
+  return Object.fromEntries(Object.entries(n).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }

@@ -20,7 +20,10 @@ import {
   motifsHorsRedites,
   motifsRegles,
   motsInterdits,
+  decompte,
+  ecartsDeRedites,
   redites,
+  reditesRefusees,
   renvois,
   SEUIL,
 } from './documentation-regles.mjs';
@@ -249,7 +252,10 @@ function jouet({ glossaire = '', laFiche = fiche(), fichiers = {} } = {}) {
   const git = (...a) => execFileSync('git', a, { cwd: racine, env, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   mkdirSync(join(racine, 'scripts/verify'), { recursive: true });
-  for (const f of ['documentation.mjs', 'documentation-regles.mjs', 'glossaire-dette.json']) writeFileSync(join(racine, 'scripts/verify', f), readFileSync(join(ICI, f)));
+  for (const f of ['documentation.mjs', 'documentation-regles.mjs']) writeFileSync(join(racine, 'scripts/verify', f), readFileSync(join(ICI, f)));
+  // La dette du jouet part vierge, jamais de celle du projet, gelée chez lui : seul son commentaire est repris.
+  const { $comment } = JSON.parse(readFileSync(join(ICI, 'glossaire-dette.json'), 'utf8'));
+  writeFileSync(join(racine, 'scripts/verify/glossaire-dette.json'), `${JSON.stringify({ $comment }, null, 2)}\n`);
   const tout = { 'GLOSSARY.md': glossaire, ...(laFiche === null ? {} : { '.claude/rules/documentation.md': laFiche }), ...fichiers };
   for (const [f, t] of Object.entries(tout)) {
     mkdirSync(dirname(join(racine, f)), { recursive: true });
@@ -340,4 +346,69 @@ test('contrôle : une dette déjà gelée par le gate glossaire se lit telle que
   const r = controle(racine);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /3 entrée\(s\) gelée\(s\)/);
+});
+
+// ── La dette des redites : gelée par couple document-règle, décroissante, levée sur les lignes que la PR touche ──
+test('redite : la clé de dette est le couple document-règle, stable quand les lignes bougent', () => {
+  const e = ecartsDeRedites('docs/a.md', `# A\n\n${ENONCE}\n\n${ENONCE}\n`, INDEX);
+  assert.deepEqual(e.map((x) => [x.ligne, x.cle]), [[3, 'docs/a.md#docs/metier/regles/nord/RULE_NORD_LIC-4.md'], [5, 'docs/a.md#docs/metier/regles/nord/RULE_NORD_LIC-4.md']]);
+  assert.deepEqual(decompte(e), { 'docs/a.md#docs/metier/regles/nord/RULE_NORD_LIC-4.md': 2 });
+  const decale = ecartsDeRedites('docs/a.md', `# A\n\nUne ligne ajoutée.\n\n${ENONCE}\n\n${ENONCE}\n`, INDEX);
+  assert.deepEqual(reditesRefusees(decale, decompte(e), () => false), [], 'des lignes décalées restent couvertes');
+});
+
+test('redite : couverte jusqu’au nombre gelé, refusée au-delà et sur une ligne que la PR touche', () => {
+  const e = ecartsDeRedites('docs/a.md', `${ENONCE}\n\n${ENONCE}\n`, INDEX);
+  const cle = e[0].cle;
+  assert.equal(reditesRefusees(e, { [cle]: 1 }, () => false).length, 1, 'une redite de plus que la dette est refusée');
+  assert.deepEqual(reditesRefusees(e, { [cle]: 2 }, () => false), []);
+  const touchee = reditesRefusees(e, { [cle]: 2 }, (x) => x.ligne === 3);
+  assert.equal(touchee.length, 1);
+  assert.match(touchee[0], /docs\/a\.md:3 .*redite gelée, touchée par la PR : la dette ne la couvre plus/);
+  assert.equal(reditesRefusees(e, null, () => false).length, 2, 'sans dette, tout est refusé');
+});
+
+test('contrôle : redites gelées une seule fois avec le glossaire ; une de plus est refusée ; touchée sous --base, refusée ; élaguée une fois corrigée', () => {
+  const regle = { 'docs/metier/regles/nord/RULE_NORD_LIC-4.md': REGLE };
+  const { racine, git } = jouet({ glossaire: GLOSSAIRE, fichiers: { ...regle, 'README.md': `# Projet\n\n${ENONCE}\n\nAutre.\n\n${ENONCE}\n` } });
+  assert.equal(controle(racine).status, 1);
+  const g = controle(racine, '--geler');
+  assert.equal(g.status, 0, g.stderr);
+  assert.match(g.stdout, /dette gelée — 3 entrée\(s\) du glossaire ; 2 redite\(s\) dans 1 couple\(s\) document-règle/);
+  assert.deepEqual(lireDette(racine).redites, { 'README.md#docs/metier/regles/nord/RULE_NORD_LIC-4.md': 2 });
+  assert.equal(controle(racine, '--geler').status, 2, 'la dette ne se gèle qu’une fois');
+  const ok = controle(racine);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /sans redite hors 2 redite\(s\) gelée\(s\)/);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'dette');
+  git('switch', '-q', '-c', 'pr');
+  // Une redite de plus dans le même document : au-delà de la dette.
+  writeFileSync(join(racine, 'README.md'), `# Projet\n\n${ENONCE}\n\nAutre.\n\n${ENONCE}\n\n${ENONCE}\n`);
+  assert.equal(controle(racine).status, 1);
+  // La PR réécrit la ligne 3 en gardant la redite : touchée, elle n'est plus couverte.
+  writeFileSync(join(racine, 'README.md'), `# Projet\n\nAinsi : ${ENONCE}\n\nAutre.\n\n${ENONCE}\n`);
+  git('commit', '-q', '-am', 'touche la redite');
+  const r = controle(racine, '--base', 'main');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /README\.md:3 : recopie l'énoncé .*redite gelée, touchée par la PR/);
+  assert.doesNotMatch(r.stderr, /README\.md:7/);
+  assert.equal(controle(racine).status, 0, 'sans --base, la dette couvre encore la redite');
+  // La PR corrige la ligne 3 : passe, une redite s'éteint, --elaguer la retire.
+  writeFileSync(join(racine, 'README.md'), '# Projet\n\nVoir `RULE_NORD_LIC-4`.\n\nAutre.\n\n' + ENONCE + '\n');
+  git('commit', '-q', '-am', 'corrige');
+  assert.equal(controle(racine, '--base', 'main').status, 0);
+  assert.match(controle(racine).stdout, /1 redite\(s\) éteinte\(s\), à retirer par --elaguer/);
+  assert.equal(controle(racine, '--elaguer').status, 0);
+  assert.deepEqual(lireDette(racine).redites, { 'README.md#docs/metier/regles/nord/RULE_NORD_LIC-4.md': 1 });
+});
+
+test('contrôle : une dette du glossaire déjà gelée sans redites gèle les redites seules', () => {
+  const { racine } = jouet({ glossaire: GLOSSAIRE, fichiers: { 'docs/metier/regles/nord/RULE_NORD_LIC-4.md': REGLE, 'README.md': `${ENONCE}\n` } });
+  writeFileSync(join(racine, 'scripts/verify/glossaire-dette.json'), `${JSON.stringify({ $comment: 'ancienne', entrees: ['GLOSSARY.md#club'] }, null, 2)}\n`);
+  const g = controle(racine, '--geler');
+  assert.equal(g.status, 0, g.stderr);
+  assert.doesNotMatch(g.stdout, /entrée\(s\) du glossaire/);
+  assert.deepEqual(lireDette(racine).entrees, ['GLOSSARY.md#club'], 'la dette du glossaire ne grandit pas');
+  assert.equal(Object.keys(lireDette(racine).redites).length, 1);
 });
