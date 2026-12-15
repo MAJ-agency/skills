@@ -37,7 +37,7 @@ Chaque geste est une commande de `node scripts/chaine/corrections-de-forme.mjs` 
 
 ## La marque
 
-Un commentaire d'une PR source dont la **première ligne** est seule `Forme — passe #<p>` (`<p>` un entier, sans zéro de tête) ou `Forme — passe sans PR`, rien avant ; des lignes peuvent suivre. Lue après `corpsLu` (`verdict.mjs` : forme NFC, fins de ligne ramenées à `\n`, blancs de bord retirés, pied de page des sessions cloud retiré), blancs de bord retirés, la première ligne est exactement l'une des deux formes. Le commentaire vient d'un compte `OWNER`, `MEMBER` ou `COLLABORATOR` et n'a jamais été modifié : la session l'écrit sous son compte, sans jamais le modifier ensuite.
+Un commentaire d'une PR source dont la **première ligne** est seule `Forme — passe #<p>` (`<p>` un entier, sans zéro de tête) ou `Forme — passe sans PR`, rien avant ; des lignes peuvent suivre. Lue après `corpsLu` (`verdict.mjs` : forme NFC, fins de ligne ramenées à `\n`, blancs de bord retirés, pied de page des sessions cloud retiré), blancs de bord retirés, la première ligne est exactement l'une des deux formes. Le commentaire vient d'un compte `OWNER`, `MEMBER` ou `COLLABORATOR` et n'a jamais été modifié : la session l'écrit sous son compte, sans jamais le modifier ensuite. Une marque ne compte que si elle suit le dernier verdict de la PR source ; une marque `Forme — passe #<p>` dont la PR `<p>` est fermée sans fusion, ou introuvable, ne ferme rien (`corrections-de-forme.mjs`).
 
 ## Hors chantier
 

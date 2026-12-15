@@ -9,8 +9,8 @@ Les trois specs écrites par le grilling vivent ici en attendant d'être dépos�
 ## Où
 
 - `../anchorpost-cli-et-pivot-v2.spec.md` → `MAJ-agency/anchorpost`, `docs/features/anchorpost/` (le nom suit la nomenclature du dépôt au moment du dépôt ; après sa migration, `all/SPEC_ALL_ANC-4-cli-et-pivot-v2.spec.md`). **Fait** : `ANC-4-cli-et-pivot-v2.spec.md`, PR anchorpost #27. Son ticket `.12` amende `ANC-6`, `ANC-13`, `ANC-14`, `ANC-19` et tranche la première question ouverte.
-- `../refonte-le deuxième projet.spec.md` → le deuxième projet, `docs/features/platform/all/` ; **bloquée par la publication du paquet** (spec Anchorpost, tickets .01 à .10).
-- `../refonte-le premier projet.spec.md` → le premier projet, `docs/features/programme/all/` ; même blocage.
+- `refonte-le deuxième projet.spec.md` → le deuxième projet, `docs/features/platform/all/`. Supprimée de ce dépôt le 2026-11-14 (commentaire de ce jour).
+- `refonte-le premier projet.spec.md` → le premier projet, `docs/features/programme/all/`. Supprimée de ce dépôt le 2026-11-14 (commentaire de ce jour).
 
 ## Décisions
 

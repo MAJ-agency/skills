@@ -4,13 +4,13 @@ Les skills socles posent un projet neuf avec des outils à jour et une CI qui to
 
 ## Fiche
 
-Phase: suivi — chantier 1 livré (#201, #200) ; chantier 2 : tickets 1, 2 et 4 livrés (#198, #204, #211, 9.3.2), ticket 3 en attente de la PR #182 (hors programme) ; tickets 5 et 6 (les deux CI, P-3) écrits, relus une fois ; ticket hors chantier `relecture-c4` livré (#210, 9.3.1)
+Phase: suivi — chantier 1 livré (#201, #200) ; chantier 2 : tickets 1, 2, 4 et 5 livrés (#198, #204, #211, #224) ; tickets 3 et 6 ouverts (PR #226 du ticket 6 fermée sans fusion le 2026-12-06 ; ticket 3 réécrit sur `main` par #271, après la fermeture sans fusion de #182) ; ticket hors chantier `relecture-c4` livré (#210, 9.3.1)
 Responsable: le responsable du produit
-Architecte: architecte socles-a-jour du 2026-11-29 (lancée le 2026-11-29 par l'architecte du programme du troisième projet, architecte du troisième projet du 2026-11-29, par qui passent les questions au produit ; mode « Auto » ; dépôts `skills`, le troisième projet et `anchorpost` en lecture)
+Architecte: aucune en vie au 2026-12-02 (journal) ; la dernière : architecte socles-a-jour du 2026-11-29 (lancée le 2026-11-29 par l'architecte du programme du troisième projet, mode « Auto »)
 Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
 Dépôts: `MAJ-agency/skills` (les sept skills socles, leurs gabarits, scripts et tests) ; lus comme modèles, sans écriture : le troisième projet (develop), `MAJ-agency/anchorpost` (PR #434) ; le deuxième projet non attaché (l'ajout a été refusé à cette session le 2026-11-29).
 Source: le prompt de lancement de cette session (2026-11-29), résumé dans `## Source` — entrée brute, ni spec ni décision.
-Capitaines: `skills` : capitaine skills du 2026-11-29 (lancé le 2026-11-29, procédure d'un dépôt sans la chaîne, entière dans son prompt) ; précédent, archivé : capitaine skills du 2026-11-28
+Capitaines: `skills` : le dernier lancé, capitaine skills du 2026-12-02 (journal) ; précédents, archivés : capitaine skills du 2026-11-29, capitaine skills du 2026-11-28
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -28,14 +28,14 @@ Les deux en parallèle (P-1).
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
 | 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #201, `2240dea`, 8.12.0) ; ticket 2 (fiche Anchorpost, A-30) fusionné (PR #200, `3c4a347`, 9.0.1) ; chantier livré |
 | 3   | Relecture : verdict après `/security-review` (hors chantier, A-39) | `skills` | — (ticket seul) | — | l'architecte | fusionné (PR #210, 9.3.1) |
-| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 fusionné (PR #204, `e40f745`, 9.1.0) ; ticket 3 (relance ou renvoi du capitaine, A-32) attend le sort de #182 |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 fusionné (PR #204, `e40f745`, 9.1.0) ; ticket 4 fusionné (PR #211, 9.3.2) ; ticket 5 fusionné (PR #224) ; ticket 3 ouvert, réécrit sur `main` par #271 (A-53), #182 fermée sans fusion le 2026-12-06 ; ticket 6 ouvert, PR #226 fermée sans fusion le 2026-12-06 |
 
 ## Decisions-so-far
 
 Décisions du produit :
 
 - P-1 — (2026-11-29, avant l'ouverture) Option A : deux chantiers en parallèle, « Versions des socles » sur Sonnet, « CI CircleCI » sur Opus. Une version qui ne passe pas reste, avec sa raison écrite. Toute dépendance optionnelle qu'un outil exige est déclarée explicitement.
-- P-3 — (2026-12-02) « je veux pouvoir demain repasser sur GitHub sans m'embêter, sans faire de changement », puis « oui » à « garde-t-on les deux CI dans le plugin ? ». Le socle pose CircleCI et GitHub Actions ; un projet passe de l'une à l'autre par des réglages (spec CI amendée, A-40 à A-47, tickets CI 5 et 6). Question posée par l'architecte « définitions d'agents », faute d'architecte de ce programme en vie.
+- P-3 — (2026-12-02) « je veux pouvoir demain repasser sur GitHub sans m'embêter, sans faire de changement », puis « oui » à « garde-t-on les deux CI dans le plugin ? ». Le socle pose CircleCI et GitHub Actions ; un projet passe de l'une à l'autre par des réglages (spec CI amendée, A-40 à A-47, tickets CI 5 et 6). Question posée par l'architecte « définitions d'agents », faute d'architecte de ce programme en vie. Dépassée par la 9.7.0 (#230, lot D du programme `chaine-aikido`) : le socle ne pose plus qu'une CI, choisie à la pose ; aucune décision du produit écrite dans une carte ne la remplace nommément.
 - P-2 — (2026-11-29) Les deux specs sont validées : « oui », lancer les deux chantiers. Le produit a aussi accepté qu'un ticket du programme du troisième projet corrige le défaut des brouillons (D1) dans le troisième projet ; c'est l'architecte du troisième projet qui l'ouvre.
 
 Décisions de l'architecte :
@@ -55,10 +55,10 @@ Décisions de l'architecte :
 
 ## Fog
 
-- _(tranché, A-32)_ La PR #182 (hors programme, ouverte, sans label, 9.1.0) relance les workflows CircleCI rouges avec un jeton `CIRCLECI_TOKEN` ; le ticket CI 3 attend qu'elle soit fusionnée ou fermée. Au 2026-11-29 18 h UTC : ouverte, en conflit avec `main`, portée par son auteur ; sa question 6 au produit (« sans jeton : laisser la PR rouge dans la file, ou la renvoyer ? ») est celle que A-32 tranche (renvoyer).
+- _(tranché, A-32)_ La PR #182 (hors programme, ouverte, sans label, 9.1.0) relance les workflows CircleCI rouges avec un jeton `CIRCLECI_TOKEN` ; le ticket CI 3 attend qu'elle soit fusionnée ou fermée. Au 2026-11-29 18 h UTC : ouverte, en conflit avec `main`, portée par son auteur ; sa question 6 au produit (« sans jeton : laisser la PR rouge dans la file, ou la renvoyer ? ») est celle que A-32 tranche (renvoyer). #182 fermée sans fusion le 2026-12-06 (A-53).
 - Le job `mutation` sous CircleCI ne signale plus une baisse de score (A-33) tant qu'aucun jeton CircleCI n'est posé.
 
-- La CI du dépôt `skills` (GitHub Actions) a encore tourné le 2026-11-28 (PR #195 : bancs, CodeQL verts) : elle ne bloque pas ce programme ; à surveiller.
+- _(levé)_ La CI du dépôt `skills` (GitHub Actions) tourne : jobs parallèles depuis #231 (2026-12-04).
 - `test-db` du troisième projet est vert en 22 s sur sa PR #8 : a-t-il vraiment tourné ? (relevé CircleCI, non vérifié).
 - Le deuxième projet n'est pas lisible par cette session : ce que son `.circleci/config.yml` et ADR_ALL_ARC-89 apportent de plus que le troisième projet reste à confirmer.
 

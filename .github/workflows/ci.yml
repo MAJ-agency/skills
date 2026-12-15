@@ -2,7 +2,8 @@
 # `pnpm test` joue tout d'un coup, en local ; ici, `scripts/bancs.mjs` en joue des groupes, dont il vérifie qu'ils
 # couvrent exactement les mêmes fichiers (banc `bancs.test.mjs`) :
 #   - rapides : tous les bancs sauf ceux de pose, en deux tranches ;
-#   - poses et references : les bancs qui posent un vrai projet, sautés sur une PR de documentation seule.
+#   - poses et references : les bancs qui posent un vrai projet, sautés sur une PR de documentation seule ;
+#   - documentation : le contrôle de la documentation contre la fiche `.claude/rules/documentation.md`.
 # Le job `bancs` rassemble leurs résultats : c'est son nom qu'un administrateur rend obligatoire dans la protection
 # de main. Il est rouge dès qu'un groupe échoue ou est annulé, et dès que `perimetre` n'a pas conclu.
 # Ni `packageManager` ni `.nvmrc` dans ce dépôt : les versions de Node et de pnpm sont données ici.
@@ -76,8 +77,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/bancs.mjs jouer references
 
+  documentation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - env:
+          BASE: ${{ github.base_ref }}
+        run: node scripts/verify/documentation.mjs --base "origin/$BASE"
+
   bancs:
-    needs: [perimetre, rapides, poses, references]
+    needs: [perimetre, rapides, poses, references, documentation]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -86,9 +98,10 @@ jobs:
           RAPIDES: ${{ needs.rapides.result }}
           POSES: ${{ needs.poses.result }}
           REFERENCES: ${{ needs.references.result }}
+          DOCUMENTATION: ${{ needs.documentation.result }}
         run: |
-          echo "perimetre=$PERIMETRE rapides=$RAPIDES poses=$POSES references=$REFERENCES"
-          [ "$PERIMETRE" = success ] && [ "$RAPIDES" = success ] || exit 1
+          echo "perimetre=$PERIMETRE rapides=$RAPIDES poses=$POSES references=$REFERENCES documentation=$DOCUMENTATION"
+          [ "$PERIMETRE" = success ] && [ "$RAPIDES" = success ] && [ "$DOCUMENTATION" = success ] || exit 1
           for r in "$POSES" "$REFERENCES"; do
             [ "$r" = success ] || [ "$r" = skipped ] || exit 1
           done

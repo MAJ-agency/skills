@@ -1,6 +1,6 @@
 # Les huit contournements trouvés à la relecture du ticket 35 entrent au banc de la garde de commandes comme refus attendus
 
-Status: ready-for-agent
+Status: Fait — PR #218
 Type: task
 Modèle: sonnet — un test à recopier mot pour mot à la fin d'un banc, sans aucun changement de la garde ; le test a été joué vert sur une copie de `main` et rouge sur une garde neutralisée. La règle est `A-283` : la garde garde le refus. Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Label: contre-revue

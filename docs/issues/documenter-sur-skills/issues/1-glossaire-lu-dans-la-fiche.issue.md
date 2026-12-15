@@ -1,6 +1,6 @@
 # Le contrôle `documentation` lit le nom du glossaire dans la fiche du dépôt
 
-Status: ready-for-agent
+Status: Fait — PR #308
 Type: task
 Modèle: sonnet — une ligne de plus lue dans la fiche, avec sa valeur par défaut, et les bancs qui la prouvent ; la décision est prise (A-9).
 Blocked by: —

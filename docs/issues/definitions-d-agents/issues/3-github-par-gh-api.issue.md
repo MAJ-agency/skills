@@ -1,6 +1,6 @@
 # Le capitaine d'un dépôt sans la chaîne et l'architecte joignent GitHub par `gh api` en REST, sans les outils GitHub MCP (correctif)
 
-Status: ready-for-agent
+Status: Fait — PR #223
 Type: task
 Modèle: sonnet — une procédure écrite à reprendre appel par appel, ses bancs à remplacer par leurs équivalents (jamais assouplis), deux paragraphes de l'architecte ; les décisions sont prises ici.
 Blocked by: —
