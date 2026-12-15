@@ -136,6 +136,9 @@ skills/
     socle-monorepo/
       SKILL.md         le processus, en huit étapes
       references/      racine, hooks, méthode, ADR transverses, tickets transverses
+    socle-tests/
+      SKILL.md         vérifier le terrain, les questions, poser, vérifier, l'historique
+      references/      scripts des gates et leurs bancs, gabarits, ADR, jobs CircleCI et GitHub Actions, fragments de racine
   packages/
     socle-contrats/
       SKILL.md         le processus, en trois étapes
@@ -159,6 +162,9 @@ skills/
     tickets/
       SKILL.md         la convention, poser, au quotidien, migrer
       references/      scripts (docs/, verify/) et leurs tests, tracker, labels de triage, gabarits
+    anchorpost/
+      SKILL.md         exiger le socle, la CLI, la structure, le manifeste, l'index et son gate, la fiche d'écriture, la recette, l'ADR, le pivot 3
+      references/      manifeste, fiche d'écriture, ADR, scripts, fragments
     criticite/
       SKILL.md         quand, l'index au pivot 3, le message du sous-agent, tracer, retenir ou corriger, relancer
       scripts/         contexte-regle.mjs (le message du sous-agent) et son banc
@@ -167,6 +173,10 @@ skills/
       SKILL.md         poser, quand, le diff, les chemins sensibles, le sous-agent, trier, corriger
       scripts/         diff-revue.sh, chemins-sensibles.mjs
       references/      critères du socle, prompt exact, section de PR
+    revue-de-ticket/
+      SKILL.md         poser, quand, trois sous-agents, trier, corriger, la section de PR, le ticket seul avant le code
+      scripts/         contexte-ticket.mjs et son banc
+      references/      critères et prompts des trois axes et du ticket seul, section de PR
     relecture/
       SKILL.md         poser, qui le joue, la distribution, l'arbre à part, le diff relu, les axes, les contrôles de la session, trier, le verdict
       scripts/         gestes.sh, les gestes de la session de relecture, lancé depuis le dossier du skill
