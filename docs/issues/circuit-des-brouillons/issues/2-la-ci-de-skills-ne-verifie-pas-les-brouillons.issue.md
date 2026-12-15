@@ -19,7 +19,7 @@ Les décisions sont dans la spec, A-1 à A-4 ; elles ne se recopient pas ici. Ce
 
 1. **Les déclencheurs (A-2).** Dans `.github/workflows/ci.yml`, sous `on.pull_request`, la ligne `types: [opened, synchronize, reopened, ready_for_review]`, écrite juste après la ligne `branches: ['main']`, qui ne change pas et reste la première sous `pull_request:` (le lecteur `surPrVersMain` de `scripts/depot.test.mjs` l'y cherche).
 2. **La garde de brouillon (A-1, A-3).** Les jobs sont les clés écrites directement sous `jobs:`, avec deux espaces d'indentation. Chacun, sauf `bancs`, porte au niveau du job la ligne `if: github.event.pull_request.draft == false`. `poses` et `references` ont déjà un `if:` : leur ligne devient `if: github.event.pull_request.draft == false && needs.perimetre.outputs.lourds == 'true'`.
-3. **`bancs` sur un brouillon (A-1).** Le job garde `if: always()` et tourne toujours. Son étape reçoit `BROUILLON: ${{ github.event.pull_request.draft }}` dans son `env:` : aucune expression dans un `run:` (test « aucun workflow n'écrit d'expression dans un `run:` » de `scripts/depot.test.mjs`). Le script lit `BROUILLON` avant tout le reste :
+3. **`bancs` sur un brouillon (A-1).** Le job garde `if: always()` et tourne toujours. Son étape reçoit `BROUILLON: ${{ github.event.pull_request.draft }}` dans son `env:` : aucune expression dans un `run:` (test « aucun workflow n'écrit d'expression dans un `run:` » de `scripts/depot.test.mjs`). Le script lit `BROUILLON` avant tout le reste ; chaque ligne qu'il écrit va sur la sortie standard, comme la ligne `perimetre=…` d'aujourd'hui :
    - `true` : il écrit la ligne « brouillon : rien n'est vérifié ; la CI tourne à la sortie du brouillon », puis sort en erreur ;
    - `false` : il applique la règle d'aujourd'hui (point 4) ;
    - toute autre valeur, vide comprise : il écrit la ligne « brouillon : valeur inconnue : <valeur lue> », puis sort en erreur.
@@ -67,3 +67,5 @@ Après la sortie du brouillon, la session ne pousse plus rien : un push relancer
 - Le gabarit des projets, `skills/chaine/socle-chaine-de-production/references/ci/ci.yml` : il garde B1.
 
 ## Comments
+
+2026-12-15 — Relu seul avant le code, par quatre relectures neuves (critères A1 à A4) : chaque écart bloquant corrigé, le dernier doute levé (la sortie des lignes du script).
