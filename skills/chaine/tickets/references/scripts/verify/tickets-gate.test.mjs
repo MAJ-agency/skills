@@ -393,8 +393,9 @@ const N_TICKET = (lignes) =>
   `# x\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_SOC-1\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n| Surface | Preuve |\n| --- | --- |\n${lignes.join('\n')}\n\n## Vérification\n\n- d\n`;
 const N_CONTRAT = (preuves) => ({ '.claude/chaine.json': `${JSON.stringify({ regles: { schema: 3, ...(preuves ? { preuves } : {}) } })}\n` });
 const N_BIEN = ['| RULE_ALL_SOC-1#nominal | `apps/api/src/a.spec.ts` « [RULE_ALL_SOC-1#nominal] émet » — nominal, niveau exigé : tout niveau |', '| RULE_ALL_SOC-1#refus | `apps/api/test/a.spec.ts` « [RULE_ALL_SOC-1#refus] refuse » — refusal, niveau exigé : P1 ou P2 |'];
-const nJouer = (lignes, { preuves = null, fichiers = {}, gate = SCRIPT, crlf = false } = {}) => {
-  const ticket = crlf ? N_TICKET(lignes).replace(/\n/g, '\r\n') : N_TICKET(lignes);
+const nJouer = (lignes, { preuves = null, fichiers = {}, gate = SCRIPT, crlf = false, surfacesEnDernier = false } = {}) => {
+  const texte = surfacesEnDernier ? N_TICKET(lignes).replace('\n\n## Vérification\n\n- d\n', '').replace('## Surfaces', '## Vérification\n\n- d\n\n## Surfaces') : N_TICKET(lignes);
+  const ticket = crlf ? texte.replace(/\n/g, '\r\n') : texte;
   const d = depotJouet({ fichiers: { ...DETTE, ...N_OUTILS, ...N_CONTRAT(preuves), 'docs/metier/regles/all/RULE_ALL_SOC-1.md': N_REGLE, ...fichiers, [K3_TICKET]: ticket } });
   return spawnSync(process.execPath, [gate, ...[]], { cwd: d.travail, env: { ...ENV, PATH: d.bin, PROJET_RACINE: d.travail }, encoding: 'utf8' });
 };
@@ -441,11 +442,23 @@ test('K3 sans index, niveau prévu : les lignes rendues par --exigences, chemin 
   assert.match(sansFichier.stderr, /la ligne de RULE_ALL_SOC-1#refus ne nomme aucun fichier de test prévu/);
   const sansTest = nJouer([N_BIEN[0], '| RULE_ALL_SOC-1#refus | sans test : prouvé par .02 |'], { preuves: 'enforce' });
   assert.equal(sansTest.status, 0, sansTest.stderr);
-  // Un ticket aux fins de ligne CRLF, sa dernière ligne de tableau sans fin de ligne avant la section suivante : même jugement.
+  // Un ticket aux fins de ligne CRLF : même jugement.
   const crlf = nJouer(bas, { preuves: 'enforce', crlf: true });
   assert.equal(crlf.status, 1);
   assert.ok(crlf.stderr.includes('le fichier prévu apps/api/src/x.spec.ts est P0 ; RULE_ALL_SOC-1#refus exige P1 ou P2'), crlf.stderr);
   assert.doesNotMatch(crlf.stderr, /RULE_ALL_SOC-1#nominal/, 'la ligne de nominal se lit en CRLF');
+  // `sans test :` ne dispense du fichier prévu que suivi de `prouvé par` : une autre raison est un écart, en LF comme en CRLF.
+  for (const crlfAussi of [false, true]) {
+    const autre = nJouer([N_BIEN[0], '| RULE_ALL_SOC-1#refus | sans test : laissé à .02 |'], { preuves: 'enforce', crlf: crlfAussi });
+    assert.equal(autre.status, 1, `crlf ${crlfAussi}`);
+    assert.match(autre.stderr, /la ligne de RULE_ALL_SOC-1#refus ne nomme aucun fichier de test prévu/);
+    const prouvee = nJouer([N_BIEN[0], '| RULE_ALL_SOC-1#refus | sans test : prouvé par .02 |'], { preuves: 'enforce', crlf: crlfAussi });
+    assert.equal(prouvee.status, 0, `crlf ${crlfAussi} : ${prouvee.stderr}`);
+  }
+  // `## Surfaces` en dernière section, sa dernière ligne de tableau sans fin de ligne : le fichier prévu se juge encore.
+  const finSansFinDeLigne = nJouer(bas, { preuves: 'enforce', surfacesEnDernier: true });
+  assert.equal(finSansFinDeLigne.status, 1);
+  assert.ok(finSansFinDeLigne.stderr.includes('le fichier prévu apps/api/src/x.spec.ts est P0 ; RULE_ALL_SOC-1#refus exige P1 ou P2'), finSansFinDeLigne.stderr);
   const manque = nJouer([N_BIEN[0]], { preuves: 'enforce' });
   assert.equal(manque.status, 1);
   assert.match(manque.stderr, /`## Surfaces` ne nomme pas le cas RULE_ALL_SOC-1#refus/);
