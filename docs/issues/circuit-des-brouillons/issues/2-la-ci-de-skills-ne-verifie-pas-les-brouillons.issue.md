@@ -1,6 +1,6 @@
 # La CI de `skills` ne vérifie pas les brouillons
 
-Status: ready-for-agent
+Status: Fait — PR #313
 Type: task
 Modèle: sonnet
 Blocked by: —
@@ -69,3 +69,5 @@ Après la sortie du brouillon, la session ne pousse plus rien : un push relancer
 ## Comments
 
 2026-12-15 — Relu seul avant le code, par quatre relectures neuves (critères A1 à A4) : chaque écart bloquant corrigé, le dernier doute levé (la sortie des lignes du script).
+
+2026-12-15 — Run du brouillon de la PR #313 (https://github.com/MAJ-agency/skills/actions/runs/49637806868) : `bancs` en échec en 3 secondes, avec la ligne « brouillon : rien n'est vérifié ; la CI tourne à la sortie du brouillon » ; `perimetre`, `rapides`, `poses`, `references` et `documentation` sautés (0 s). Durée du run : 8 secondes.
