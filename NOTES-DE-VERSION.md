@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.53.1 — 2026-12-15
+
+Deux règles de la chaîne n'étaient écrites que dans le glossaire de ce dépôt et dans le code. Elles entrent dans le skill qui les applique.
+
+### Ce qui change
+
+- **`relecteur`** : sur une PR qui exige deux relectures, seul le `validé` d'un avis double compte ; un autre `validé` est remplacé (`decision-relecteur.mjs`).
+- **`passe-de-forme`** : une marque ne compte que si elle suit le dernier verdict de la PR source ; une marque dont la PR est fermée sans fusion, ou introuvable, ne ferme rien (`corrections-de-forme.mjs`).
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : le code appliquait déjà ces deux règles ; seul le texte des skills les dit.
+
 ## 9.53.0 — 2026-12-15
 
 Le contrôle `documentation` ne jugeait que les fichiers nommés `GLOSSARY.md`. Un dépôt dont le glossaire porte un autre nom, comme `CONTEXT.md`, n'avait aucun glossaire contrôlé, sans que rien ne le dise.
