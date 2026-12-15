@@ -56,7 +56,7 @@
 //     l'a écrite. Sorties : 0 · 2 une des deux grilles mal formée (rien n'est écrit).
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const CONTRAT = '.claude/chaine.json';
@@ -94,9 +94,35 @@ const nomAffiche = (chemin, racine = process.cwd()) => {
   return r && !r.startsWith('..') && !isAbsolute(r) ? r : chemin;
 };
 
+/**
+ * Le chemin absolu d'un fichier à lire, vérifié avant toute lecture : un fichier ordinaire (jamais un lien symbolique,
+ * jamais un dossier), dont le chemin réel est sous `racine` (ou sous `ailleurs`, un dossier admis en plus, pour la
+ * grille du plugin). Les chemins lus viennent de `git ls-files`, du contrat ou de la ligne de commande : un lien suivi
+ * par git, ou un `..`, ne fait jamais lire un fichier hors du projet. Lève `Illisible` sinon.
+ */
+export function cheminSur(racine, chemin, { ailleurs = null } = {}) {
+  const absolu = isAbsolute(chemin) ? chemin : join(racine, chemin);
+  let etat;
+  try {
+    etat = lstatSync(absolu);
+  } catch (e) {
+    throw new Illisible(`${chemin} illisible : ${e.code ?? e.message}`);
+  }
+  if (!etat.isFile()) throw new Illisible(`${chemin} : ni un fichier ordinaire (lien symbolique ou dossier) : il n'est pas lu`);
+  const reel = realpathSync(absolu);
+  const sous = (dossier) => {
+    const base = realpathSync(dossier);
+    return reel === base || reel.startsWith(base.endsWith(sep) ? base : base + sep);
+  };
+  if (!sous(racine) && !(ailleurs && sous(ailleurs))) throw new Illisible(`${chemin} : hors du projet : il n'est pas lu`);
+  return reel;
+}
+/** Le texte d'un fichier, après `cheminSur`. */
+export const lireSur = (racine, chemin, options) => readFileSync(cheminSur(racine, chemin, options), 'utf8');
+
 function lireJson(racine, chemin) {
   try {
-    return JSON.parse(readFileSync(join(racine, chemin), 'utf8'));
+    return JSON.parse(lireSur(racine, chemin));
   } catch (e) {
     throw new Illisible(`${chemin} illisible : ${e.message.split('\n')[0]}`);
   }
@@ -192,7 +218,7 @@ export function lireGrille(chemin = GRILLE, racine = process.cwd()) {
   const nom = nomAffiche(chemin, racine);
   let g;
   try {
-    g = JSON.parse(readFileSync(chemin, 'utf8'));
+    g = JSON.parse(lireSur(racine, chemin, { ailleurs: dirname(chemin) }));
   } catch (e) {
     throw new Illisible(`${nom} : JSON illisible (${e.message.split('\n')[0]})`);
   }
@@ -479,7 +505,7 @@ export const ligneDeComparaison = (e) => `${e.cas} — script : ${e.script} ; in
 /** Les motifs `proofs[]` du manifeste Anchorpost, pour le seul diagnostic de la comparaison ; illisible : aucun. */
 function motifsDuManifeste(racine) {
   try {
-    const m = JSON.parse(readFileSync(join(racine, MANIFESTE), 'utf8'));
+    const m = JSON.parse(lireSur(racine, MANIFESTE));
     return (Array.isArray(m?.proofs) ? m.proofs : []).map((p) => p?.pattern).filter((p) => typeof p === 'string' && p !== '');
   } catch {
     return [];
@@ -499,7 +525,7 @@ async function reglesLues(racine, fichiers, seules = null) {
   for (const [id, fichier] of fichiers) {
     let r;
     try {
-      r = regleSelonLEnTete(readFileSync(join(racine, fichier), 'utf8'), lecteur);
+      r = regleSelonLEnTete(lireSur(racine, fichier), lecteur);
     } catch (e) {
       throw new Illisible(`${fichier} : en-tête illisible (${e.message})`);
     }
@@ -523,7 +549,7 @@ export async function rapport(racine, seule = null, { grille: donnee, seules: do
   if (seule !== null && !parId.has(seule)) throw new Illisible(`${seule} : règle introuvable sous ${REGLES}/<ctx>/${seule}.md`);
   const seules = seule !== null ? new Set([seule]) : donnees;
   const regles = await reglesLues(racine, parId, seules);
-  const tests = fichiersDeTest(racine, grille, fichiers).map((chemin) => ({ chemin, texte: readFileSync(join(racine, chemin), 'utf8') }));
+  const tests = fichiersDeTest(racine, grille, fichiers).map((chemin) => ({ chemin, texte: lireSur(racine, chemin) }));
   const { conditionnels, ...compte } = compter({ regles, tests, grille, seules });
   if (source !== 'index') return { source, ...compte };
   const index = lireJson(racine, INDEX);
@@ -554,7 +580,7 @@ export const ligneDExigence = (regle, cas, genre, niveaux) => `| ${regle}#${cas}
 export async function exigences(racine, fichier, { grille: donnee } = {}) {
   let texte;
   try {
-    texte = readFileSync(isAbsolute(fichier) ? fichier : join(racine, fichier), 'utf8');
+    texte = lireSur(racine, fichier);
   } catch (e) {
     throw new Illisible(`${fichier} : ticket illisible (${e.code ?? e.message})`);
   }
@@ -642,7 +668,7 @@ export async function controle(racine, { base = null, grille: donnee } = {}) {
   }
   const fichiers = fichiersDuDepot(racine);
   const parId = fichiersDesRegles(racine, fichiers);
-  const lireTexte = (c) => (existsSync(join(racine, c)) ? readFileSync(join(racine, c), 'utf8') : null);
+  const lireTexte = (c) => (existsSync(join(racine, c)) ? lireSur(racine, c) : null);
   const tests = new Set(fichiersDeTest(racine, grille, fichiers));
   const changes = fichiersChanges(racine, sha).filter((c) => !c.endsWith('.issue.md') || existsSync(join(racine, c)));
   const touchees = reglesTouchees({ changes, parId, tests: changes.filter((c) => tests.has(c)), lireTexte });
@@ -689,7 +715,7 @@ export function reposerGrille(racine, source) {
   if (!plugin) throw new Illisible(`${source} : grille du plugin introuvable`);
   const cible = join(racine, GRILLE_DU_PROJET);
   const projet = lireGrille(cible, racine);
-  const texteDuPlugin = readFileSync(isAbsolute(source) ? source : join(racine, source), 'utf8');
+  const texteDuPlugin = lireSur(racine, source, { ailleurs: dirname(isAbsolute(source) ? source : join(racine, source)) });
   let texte;
   if (!projet || JSON.stringify(projet.cheminsDuProjet) === JSON.stringify(plugin.cheminsDuProjet)) texte = texteDuPlugin;
   else {
@@ -698,7 +724,7 @@ export function reposerGrille(racine, source) {
     texte = `${JSON.stringify(brut, null, 2)}\n`;
   }
   mkdirSync(dirname(cible), { recursive: true });
-  if (!existsSync(cible) || readFileSync(cible, 'utf8') !== texte) writeFileSync(cible, texte);
+  if (!existsSync(cible) || lireSur(racine, GRILLE_DU_PROJET) !== texte) writeFileSync(cible, texte);
   return GRILLE_DU_PROJET;
 }
 

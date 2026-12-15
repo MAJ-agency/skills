@@ -3,12 +3,12 @@
 // avec un index et `--reposer-grille`.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { compter, lireGrille, reglesDuTicket, sourceDesCas, titresEtiquetes } from './preuves-cas.mjs';
+import { cheminSur, compter, Illisible, lireGrille, reglesDuTicket, sourceDesCas, titresEtiquetes } from './preuves-cas.mjs';
 import { ENV } from '../docs/depot-jouet.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./preuves-cas.mjs', import.meta.url));
@@ -502,3 +502,24 @@ test('la comparaison : une cause par test, la première vraie de la liste ; aucu
   // L'avertissement de --controle nomme le cas, les deux résultats et la cause.
   assert.match(comparaison({ tests: P0(), casIndex: { proven: true, proofs: [{ file: 'src/a.spec.ts' }] }, manifeste: ['src/**'] }).controle, /comparaison avec l'index \(avertissement\) : RULE_ALL_FAC-3#nominal — script : level-too-low \(P0\) ; index : prouvé — fichier rangé par un motif `proofs\[\]`/);
 });
+
+// ── La garde des lectures ─────────────────────────────────────────────────────────────────────────────────────────
+test("cheminSur : un fichier ordinaire du projet se lit ; un lien symbolique, un dossier, un chemin hors du projet ne se lisent pas ; un test étiqueté derrière un lien symbolique ne compte pas", () => {
+  const dehors = temporaire('dehors-');
+  writeFileSync(join(dehors, 'secret.spec.ts'), `it('[${ID}#nominal] dehors', () => {});\n`);
+  const racine = projet({ ...AU_CONTRAT(), [FICHIER_REGLE]: REGLE, 'apps/api/test/a.spec.ts': `it('[${ID}#montant-nul] dedans', () => {});\n` });
+  symlinkSync(join(dehors, 'secret.spec.ts'), join(racine, 'apps/api/test/lien.spec.ts'));
+  symlinkSync(dehors, join(racine, 'apps/api/test/dossier-lie'));
+  git(racine, 'add', '-A');
+  assert.ok(cheminSur(racine, 'apps/api/test/a.spec.ts').endsWith('a.spec.ts'));
+  for (const chemin of ['apps/api/test/lien.spec.ts', 'apps/api/test/dossier-lie', '../' + dehors.split('/').pop() + '/secret.spec.ts', join(dehors, 'secret.spec.ts')])
+    assert.throws(() => cheminSur(racine, chemin), Illisible, chemin);
+  const sortie = JSON.parse(lancer(racine).stdout);
+  assert.deepEqual(sortie.regles[0].cas.map((c) => [c.id, c.preuves.map((p) => p.chemin)]), [['nominal', []], ['montant-nul', ['apps/api/test/a.spec.ts']]]);
+  // Un ticket hors du projet n'est pas lu par --exigences.
+  writeFileSync(join(dehors, 't.issue.md'), `# t\n\nRègles: ${ID}\n`);
+  const r = lancer(racine, '--exigences', join(dehors, 't.issue.md'));
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /ticket illisible/);
+});
+

@@ -365,7 +365,7 @@ if (!preuvesCas) {
       const lues = new Map();
       for (const [id, f] of fichiersDesRegles)
         try {
-          const r = preuvesCas.regleSelonLEnTete(readFileSync(join(ROOT, f), 'utf8'), lecteur);
+          const r = preuvesCas.regleSelonLEnTete(preuvesCas.lireSur(ROOT, f), lecteur);
           // Un cas sans genre, ou d'un genre hors des quatre : un en-tête mal formé (décisions 7 et 18), comme pour
           // preuves-cas.mjs ; le schéma de la CLI refuse aussi ces en-têtes.
           if (avecGenres)
@@ -380,7 +380,7 @@ if (!preuvesCas) {
         }
       suffisance = { mode, lieu: "l'en-tête de la règle", regle: (id) => lues.get(id) ?? null, ...(avecGenres && niveaux ? { niveaux } : {}) };
       for (const chemin of preuvesCas.fichiersDeTest(ROOT, grille, ls('*')))
-        for (const { titre, etiquettes, mort } of preuvesCas.titresEtiquetes(readFileSync(join(ROOT, chemin), 'utf8'))) {
+        for (const { titre, etiquettes, mort } of preuvesCas.titresEtiquetes(preuvesCas.lireSur(ROOT, chemin))) {
           if (mort) continue;
           for (const { regle, cas } of etiquettes) {
             if (cas === null) continue;

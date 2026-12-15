@@ -406,6 +406,10 @@ test("« Preuves des cas » : sans preuves-cas.mjs, la ligne « absent » ; sans
   const sansScript = jouerPreuves(AU_3, ["scripts/verify/preuves-cas.mjs", "scripts/verify/preuves-grille.json"]).r;
   assert.equal(sansScript.status, 0, sansScript.stderr);
   assert.ok(sansScript.stdout.includes("- absent : `scripts/verify/preuves-cas.mjs` n'est pas posé (projet non reposé) ; l'axe prend la branche simplifiée de `T3`."), sansScript.stdout);
+  // Sans le script, un contrat mal formé reste une pièce mal formée : sortie 2.
+  const contratCasse = jouerPreuves({ ".claude/chaine.json": "{ cassé" }, ["scripts/verify/preuves-cas.mjs", "scripts/verify/preuves-grille.json"]).r;
+  assert.equal(contratCasse.status, 2, contratCasse.stdout);
+  assert.match(contratCasse.stderr, /contexte-ticket : \.claude\/chaine\.json illisible/);
   const sansGrille = jouerPreuves(AU_3, ["scripts/verify/preuves-grille.json"]).r;
   assert.equal(sansGrille.status, 0, sansGrille.stderr);
   assert.match(sansGrille.stdout, /- absent : scripts\/verify\/preuves-grille\.json absente .*--reposer-grille/);

@@ -318,13 +318,18 @@ if (reglesARendre.length > 0) {
   const auPivot3 = () => {
     const contrat = join(ROOT, ".claude/chaine.json");
     const index = join(ROOT, "anchorpost/anchorpost.json");
-    try {
-      const cle = existsSync(contrat) ? JSON.parse(lire(contrat))?.regles?.schema : undefined;
-      if (cle !== undefined) return String(cle) === "3";
-      return existsSync(index) && String(JSON.parse(lire(index))?.schema) === "3";
-    } catch {
-      return false;
-    }
+    // Un contrat ou un index mal formés sont des pièces mal formées : sortie 2, même sans le script des preuves.
+    const lireJson = (chemin, nom) => {
+      try {
+        return JSON.parse(lire(chemin));
+      } catch (e) {
+        console.error(`contexte-ticket : ${nom} illisible : ${e.message.split("\n")[0]}`);
+        process.exit(2);
+      }
+    };
+    const cle = existsSync(contrat) ? lireJson(contrat, ".claude/chaine.json")?.regles?.schema : undefined;
+    if (cle !== undefined) return String(cle) === "3";
+    return existsSync(index) && String(lireJson(index, "anchorpost/anchorpost.json")?.schema) === "3";
   };
   if (!PREUVES_CAS) {
     if (auPivot3())
