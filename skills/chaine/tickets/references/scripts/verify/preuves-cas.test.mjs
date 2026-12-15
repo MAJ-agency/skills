@@ -13,7 +13,8 @@ import { ENV } from '../docs/depot-jouet.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./preuves-cas.mjs', import.meta.url));
 const GRILLE_PLUGIN = fileURLToPath(new URL('./preuves-grille.json', import.meta.url));
-const LECTEUR = fileURLToPath(new URL('../../../../fusionner/scripts/double-relecture.mjs', import.meta.url));
+// Le lecteur d'en-tête : posé à côté (`scripts/chaine/`) dans un projet, dans le skill fusionner dans le plugin.
+const LECTEUR = ['../chaine/double-relecture.mjs', '../../../../fusionner/scripts/double-relecture.mjs'].map((c) => fileURLToPath(new URL(c, import.meta.url))).find((c) => existsSync(c));
 const GRILLE = lireGrille(GRILLE_PLUGIN);
 const DOSSIERS = [];
 after(() => {
@@ -243,7 +244,7 @@ test('avec un index au pivot 3, le compte se fait aussi : source index, cas comp
     assert.equal(r.status, 0, `${quoi} : ${r.stderr}`);
     const sortie = JSON.parse(r.stdout);
     assert.equal(sortie.source, source, quoi);
-    if (source === 'hors-pivot') assert.deepEqual(sortie.regles, [], quoi);
+    assert.equal(sortie.regles.length === 0, source === 'hors-pivot', quoi);
   }
 });
 
