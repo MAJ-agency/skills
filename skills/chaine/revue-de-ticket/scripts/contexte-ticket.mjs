@@ -355,7 +355,6 @@ if (reglesARendre.length > 0) {
       if (preuvesCas.Absente && e instanceof preuvesCas.Absente) {
         if (auPivot3()) section = [`- absent : ${e.message} ; l'axe prend la branche simplifiée de \`T3\`.`];
       } else if ((preuvesCas.Illisible && e instanceof preuvesCas.Illisible) || /preuves-grille\.json/.test(e.message)) {
-        // Une pièce mal formée (grille, contrat, index, en-tête ou genre d'un cas d'une règle du ticket) : sortie 2.
         console.error(`contexte-ticket : ${e.message}`);
         process.exit(2);
       } else section = [`- illisible : ${e.message}`];

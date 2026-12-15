@@ -189,11 +189,11 @@ Le réglage d'un projet (`lots` du contrat, lu sur develop, désactivé par déf
 _Avoid_: train, merge queue, batch
 
 **Niveau exigé**:
-Le niveau de preuve (`P0`, `P1` ou `P2`) qu'un cas attendu d'une règle doit atteindre pour être prouvé, calculé d'après la criticité de la règle et le genre du cas, jamais écrit à la main. Le niveau d'une preuve se lit sur le chemin de son fichier de test. En code : la grille `preuves-grille.json` (clés `grille`, `chemins`, `cheminsDuProjet` ; `aClasser` pour une règle sans criticité, lue comme basse) et `preuves-cas.mjs` (`--exigences`, `--controle`), skill `tickets`.
+Le niveau de preuve (`P0`, `P1` ou `P2`) qu'un cas attendu d'une règle doit atteindre pour être prouvé. En code : la grille `preuves-grille.json` et `preuves-cas.mjs --exigences`, skill `tickets`.
 _Avoid_: niveau requis écrit dans la règle, nombre de tests
 
 **Mode des preuves**:
-Le réglage d'un projet (`regles.preuves` du contrat, `observe` par défaut) qui dit si un cas sans preuve, un niveau trop bas ou un fichier de test prévu d'un niveau refusé avertit (`observe`) ou refuse (`enforce`), sans index Anchorpost ; avec un index au pivot 3, l'index décide. Lu par `preuves-cas.mjs --controle` et le gate `tickets`.
+Le réglage d'un projet qui dit si un écart dans les preuves des cas avertit ou refuse, sans index Anchorpost. En code : `regles.preuves` du contrat (`observe`, `enforce`), lu par `preuves-cas.mjs` (`modeDesPreuves`).
 _Avoid_: mode strict, sufficiency (le réglage de l'index)
 
 **Verrou du passage**:

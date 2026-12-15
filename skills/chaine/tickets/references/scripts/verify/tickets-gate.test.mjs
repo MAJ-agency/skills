@@ -368,7 +368,7 @@ test("K3, gate : au pivot 3 par la clé du contrat, sans index, l'en-tête de la
   const index = jouer({ ...OUTILS, ...CONTRAT, ...k3Index('3', 'observe') });
   assert.match(index.stdout, /RULE_ALL_SOC-2 n'a pas de criticité dans l'index/);
   assert.doesNotMatch(index.stdout, /fantome/, "avec un index, les étiquettes sont le travail de la CLI");
-  // Un contrat illisible : sortie 1 ; le lecteur d'en-tête absent : sortie 2.
+  // Un contrat mal formé est une pièce mal formée (décision 18 du ticket 3) : sortie 2 ; le lecteur d'en-tête absent : sortie 2.
   const casse = jouer({ ...OUTILS, '.claude/chaine.json': '{"regles":{"schema":"trois"}}\n' });
   assert.equal(casse.status, 2);
   assert.match(casse.stderr, /tickets : \.claude\/chaine\.json : `regles\.schema` illisible/);
