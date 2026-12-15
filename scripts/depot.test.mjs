@@ -146,10 +146,10 @@ test("aucun workflow n'utilise que des actions épinglées par empreinte", () =>
 
 // Les groupes de `scripts/bancs.mjs` couvrent exactement les bancs de `pnpm test` (banc `bancs.test.mjs`) : le workflow
 // joue chaque groupe, et le job `bancs`, exigé sur main, rassemble leurs résultats.
-test("le workflow de contrôle se lance sur toute PR vers main, dont la sortie du brouillon, et joue tous les groupes de bancs", () => {
+test("le workflow de contrôle se lance sur toute PR vers main et joue tous les groupes de bancs", () => {
   const w = workflow();
   assert.ok(surPrVersMain(w), `${CI} : déclencheur pull_request vers main attendu`);
-  assert.ok(aLigne(w, /^ {4}types: \[opened, synchronize, reopened, ready_for_review\]$/), `${CI} : types: attendu, la sortie du brouillon lance la CI (spec circuit-des-brouillons, A-2)`);
+  assert.ok(!aLigne(w, /^\s+types:/), `${CI} : pas de filtre types: (spec circuit-des-brouillons, A-5 : le dernier push d'une PR se fait hors brouillon)`);
   assert.ok(!aLigne(w, /^\s+push:/), `${CI} : pas de déclencheur push`);
   assert.ok(commande(w, "pnpm install --frozen-lockfile"), `${CI} : installation figée attendue`);
   assert.ok(aLigne(w, /^\s+run: node scripts\/bancs\.mjs jouer rapides --tranche "\$TRANCHE\/2"$/), `${CI} : groupe rapides en deux tranches attendu`);
@@ -263,7 +263,7 @@ test("ci.yml : bancs est rouge sur un brouillon ou une valeur inconnue, et incha
   assert.notEqual(script, "", `${CI} : script du job bancs introuvable`);
   const brouillon = jouerBancs(script, ETATS({ BROUILLON: "true" }));
   assert.notEqual(brouillon.code, 0);
-  assert.match(brouillon.sortie, /^brouillon : rien n'est vérifié ; la CI tourne à la sortie du brouillon$/m);
+  assert.match(brouillon.sortie, /^brouillon : rien n'est vérifié ; la CI tourne au premier push hors brouillon$/m);
   const oui = jouerBancs(script, ETATS({ BROUILLON: "oui" }));
   assert.notEqual(oui.code, 0);
   assert.match(oui.sortie, /^brouillon : valeur inconnue : oui$/m);
