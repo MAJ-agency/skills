@@ -1,0 +1,57 @@
+# La CI de `skills` ne vérifie pas les brouillons
+
+Status: ready-for-agent
+Type: task
+Modèle: sonnet
+Blocked by: —
+Dépendances: aucune nouvelle
+Fichiers chauds: `.github/workflows/ci.yml`, le banc (`scripts/depot.test.mjs`, `scripts/bancs.test.mjs` ou un banc neuf sous `scripts/`), `docs/issues/circuit-des-brouillons/issues/2-la-ci-de-skills-ne-verifie-pas-les-brouillons.issue.md`
+
+Spec : [`../circuit-des-brouillons.spec.md`](../circuit-des-brouillons.spec.md) (faits 8 à 10, A-1 à A-4 ; B1 de `P-79` pour l'écart que A-1 assume).
+
+## Le besoin
+
+Une PR de `skills` en brouillon joue toute la CI à chaque push, et personne ne lit ce résultat (faits 8 à 10). Ce ticket arrête ces jobs sur un brouillon, et fait tourner la CI complète à la sortie du brouillon.
+
+## Ce qui est à faire
+
+Les décisions sont dans la spec, A-1 à A-4 ; elles ne se recopient pas ici. Ce qui suit les applique.
+
+1. **Les déclencheurs (A-2).** Dans `.github/workflows/ci.yml`, sous `on.pull_request`, la ligne `types: [opened, synchronize, reopened, ready_for_review]`. La ligne `branches: ['main']` ne change pas.
+2. **La garde de brouillon (A-1, A-3).** Chaque job que `bancs` rassemble (`perimetre`, `rapides`, `poses`, `references`, `documentation`) ne vérifie rien sur un brouillon. La session choisit la forme : condition de job ou condition d'étape (A-3).
+3. **`bancs` sur un brouillon (A-1).** Le job tourne toujours. Sur un brouillon, il écrit la ligne « brouillon : rien n'est vérifié ; la CI tourne à la sortie du brouillon », puis échoue. L'état de brouillon se lit dans l'événement (`github.event.pull_request.draft`) et passe par `env:` : aucune expression dans un `run:` (test « aucun workflow n'écrit d'expression dans un `run:` » de `scripts/depot.test.mjs`).
+4. **Hors brouillon, rien ne change (A-3).** Les jobs, leurs commandes et la règle de `bancs` restent ceux d'aujourd'hui. Le test « le workflow de contrôle se lance sur toute PR vers main et joue tous les groupes de bancs » de `scripts/depot.test.mjs` lit des lignes exactes de `ci.yml` (`needs:` de `bancs`, sa ligne de contrôle) : il reste vert, ou suit la nouvelle forme sans rien perdre de ce qu'il vérifie.
+5. **L'en-tête de `ci.yml`.** Le commentaire de tête dit la garde de brouillon, la ligne `types:`, et cite A-1 et A-2 de la spec `circuit-des-brouillons` pour l'écart avec le gabarit des projets.
+6. **Le banc.** Voir « Preuves attendues ».
+
+## Preuves attendues
+
+| Surface | Preuve |
+| --- | --- |
+| A-2, les types | un banc lit `.github/workflows/ci.yml` et trouve, sous `on.pull_request`, `types: [opened, synchronize, reopened, ready_for_review]` |
+| A-1, la garde | le même banc lit dans le fichier les jobs que `bancs` rassemble, et vérifie que chacun porte la garde de brouillon ; un job ajouté sans garde le rougit |
+| A-1, `bancs` rouge | le banc extrait le script du job `bancs` et le joue sous `bash`, avec l'environnement d'un brouillon : sortie non nulle, la ligne de A-1 écrite |
+| A-3, hors brouillon | le même script, joué avec l'environnement d'une PR hors brouillon : vert pour `perimetre`, `rapides` et `documentation` à `success` et `poses`, `references` à `success` ou `skipped` ; rouge pour toute autre valeur de chacun |
+| non-régression | `pnpm test` vert, dont `scripts/depot.test.mjs` et `scripts/bancs.test.mjs` |
+| la CI réelle | sous `## Comments`, la preuve réelle (« Livraison », points 1 et 2) |
+
+Le banc vit dans `scripts/` (par exemple dans `scripts/depot.test.mjs`, à côté des lecteurs du workflow, ou dans un banc neuf). Un banc neuf `scripts/*.test.mjs` entre de lui-même dans le groupe `rapides` de `scripts/bancs.mjs` : `bancs.test.mjs` le vérifie. Le banc ne prend aucune dépendance : pas de lecteur YAML, comme les lecteurs de `depot.test.mjs`.
+
+## Livraison
+
+Ce dépôt n'a pas la chaîne : la PR va vers `main`, et son capitaine suit la « Procédure d'un dépôt sans la chaîne » (`skills/chaine/architecte/references/lancement.md`). Un événement `pull_request` lit le workflow dans la PR elle-même : la PR du ticket joue sa propre `ci.yml`.
+
+1. La session ouvre sa PR en brouillon, avec le code et le banc. Elle attend la fin du run. Attendu : seul `bancs` tourne, rouge, en quelques secondes, avec la ligne de A-1 ; les autres jobs ne vérifient rien.
+2. La session sort la PR du brouillon (outil GitHub MCP `update_pull_request`, `draft: false`), une fois le premier run fini : un run encore en cours serait annulé par la `concurrency` du workflow. Attendu : un run neuf, lancé par `ready_for_review`, sur le même sommet ; CI complète ; `bancs` vert.
+3. Sous `## Comments`, la session note les deux runs : leur lien ou leur identifiant, la conclusion de chaque job, et la durée du run du brouillon. Puis `Status: Fait — PR #<n>`, et push.
+4. Sur le sommet final, la session écrit un commentaire dont le corps est la seule ligne `à-fusionner au sommet <sha>` (le sha complet), puis pose le label `à-fusionner`. Tout compte rendu va dans un commentaire séparé, écrit avant.
+
+**Pas de version du plugin, pas de note de version.** `.claude-plugin/plugin.json` ne livre que ses listes `skills` et `agents` : ni `.github/workflows/`, ni `scripts/` du dépôt n'y sont. Le point 4 de « Ajouter un skill » du `README.md` demande un bump pour un changement du contenu du plugin. La PR #309 (`4ffcf52`), qui ne touchait que des scripts et la configuration du dépôt, n'en a pris aucun. `NOTES-DE-VERSION.md` et `.claude-plugin/plugin.json` ne changent pas.
+
+## Hors périmètre
+
+- CodeQL et Aikido (A-4).
+- `.github/workflows/attribution.yml` : un autre workflow, que ce ticket ne touche pas.
+- Le gabarit des projets, `skills/chaine/socle-chaine-de-production/references/ci/ci.yml` : il garde B1.
+
+## Comments

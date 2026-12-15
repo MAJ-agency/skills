@@ -23,7 +23,7 @@ Trois faits relevés sur les deux premiers chantiers d'Anchorpost. Les plafonds 
 - `A-10` — **Les renvois se comptent sur la PR elle-même** : chaque commentaire de `renvoyer.sh` porte une marque invisible, le script compte les marques existantes. Au plafond, il dit que la PR attend un humain, `file.sh` la montre dans l'état « humain », et aucun label nouveau n'est créé (un label demande un administrateur).
 - `A-11` — **Le gel est une ligne `Gel:` dans la fiche de la carte, lue sur `origin/sujet/<nom>`.** Non vide (date et raison), le chantier est gelé. Elle se pose par `sujet.sh geler <nom> "<raison>"` ou à la main dans l'éditeur de GitHub ; `sujet.sh degeler <nom>` la vide. Raison du choix : la carte est déjà l'état du chantier que toute session lit, et un label GitHub ne s'attache pas à une branche.
 - `A-12` — **« Fille » reste le mot** pour la session d'un ticket : c'est le mot vivant du produit et celui du code (`fillesParVague`, rôle `fille` du registre des coûts).
-- `A-13` — **Le contrôle automatique de `skills` est un seul workflow** : installer, puis `pnpm test`, sur toute PR vers `main`. Le rendre obligatoire est un réglage GitHub, à faire par un administrateur.
+- `A-13` — **Le contrôle automatique de `skills` est un seul workflow** : installer, puis `pnpm test`, sur toute PR vers `main`. Le rendre obligatoire est un réglage GitHub, à faire par un administrateur. Amendée le 2026-12-15 par A-1 et A-2 de la spec [`circuit-des-brouillons`](../circuit-des-brouillons/circuit-des-brouillons.spec.md), pour les PR en brouillon.
 
 ## Les lots, et où ils se branchent
 
