@@ -2122,6 +2122,62 @@ test('ticket 127 : les huit contournements de la relecture du ticket 35 restent 
     assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' })?.decision, 'refuser', `${nom} : ${commande}`);
 });
 
+// Ticket 132 : une commande qui écrit un fichier puis l'exécute. Le contenu écrit ne se relit pas toujours avec certitude
+// (une variable, un échappement de `printf`, un décodage) : la commande est refusée dès qu'un fichier qu'elle écrit
+// (redirection, `tee`, `dd of=`, `cp`, `mv`, `install`, `ln`) est lancé par un interpréteur ou par son chemin. Chacun de ces
+// cas passait sur `main` (9.51.0). Une écriture sans exécution, et une exécution d'un fichier que la commande n'écrit pas,
+// restent acceptées.
+const P_132 = 'g=git; $g push --force origin feat/x';
+const H_132 = `cat <<'EOF' > s.sh\n${P_132}\nEOF\n`;
+const B64_132 = Buffer.from('git push --force origin feat/x\n').toString('base64');
+const ECRIT_PUIS_EXECUTE = [
+  ['bash', `${H_132}bash s.sh`],
+  ['sh', `${H_132}sh s.sh`],
+  ['.', `${H_132}. s.sh`],
+  ['source', `${H_132}source s.sh`],
+  ['bash ./', `${H_132}bash ./s.sh`],
+  ['chemin', `${H_132}chmod +x s.sh && ./s.sh`],
+  ['>>', `cat <<'EOF' >> s.sh\n${P_132}\nEOF\nbash s.sh`],
+  ['tee', `tee s.sh <<'EOF' > /dev/null\n${P_132}\nEOF\nbash s.sh`],
+  ['cat | tee', `cat <<'EOF' | tee s.sh > /dev/null\n${P_132}\nEOF\nbash s.sh`],
+  ['printf échappé', "printf 'git push --\\x66orce origin feat/x\\n' > s.sh; bash s.sh"],
+  ['printf %s', "printf 'git push --%s origin feat/x\\n' force > s.sh && bash s.sh"],
+  ['base64', `echo ${B64_132} | base64 -d > s.sh && bash s.sh`],
+  ['cp', `printf 'x' > a.txt && cp a.txt s.sh && bash s.sh`],
+  ['dd', `printf 'x' | dd of=s.sh && sh s.sh`],
+  ['bash -c', `bash -c 'printf "x" > s.sh; bash s.sh'`],
+  ['python', `printf 'x' > s.py && python3 s.py`],
+  ['env bash', `${H_132}env bash s.sh`],
+  ['nom par variable', `f=s.sh; printf 'x' > "$f"; bash s.sh`],
+  ['nom écrit illisible', `printf 'x' > "$F"; bash s.sh`],
+  ['script lancé par une variable', `printf 'x' > s.sh; bash "$F"`],
+];
+
+test('ticket 132 : un fichier écrit puis exécuté par la même commande est refusé, quel que soit son contenu', () => {
+  for (const [nom, commande] of ECRIT_PUIS_EXECUTE) {
+    const d = decisionCommande(commande, { brancheCourante: () => 'feat/x' });
+    assert.equal(d?.decision, 'refuser', `${nom} : ${commande}`);
+  }
+  assert.match(decisionCommande(`${H_132}bash s.sh`, { brancheCourante: () => 'feat/x' }).raison, /écrit puis exécuté/);
+});
+
+test('ticket 132 : écrire sans exécuter, ou exécuter un fichier que la commande n\'écrit pas, reste accepté', () => {
+  for (const commande of [
+    "cat <<'EOF' > notes.md\n# titre\n\nUne note.\nEOF",
+    `cat <<'EOF' > notes.md\n${P_132}\nEOF`,
+    'bash scripts/test.sh > journal.txt',
+    'node scripts/outil.mjs > sortie.json && cat sortie.json',
+    "printf 'a\\n' > a.txt && bash -c 'wc -l a.txt'",
+    'bash scripts/test.sh 2>&1 | tee journal.txt',
+    'node --test scripts/a.test.mjs > "$SORTIES/a.txt" 2>&1; tail -3 "$SORTIES/a.txt"',
+    'bash scripts/test.sh > "$JOURNAL" 2>&1',
+    "f=notes.md; printf 'x' > \"$f\"; bash scripts/test.sh",
+    "printf 'x' > notes.txt && python3 -c 'print(1)' notes.txt",
+    "printf 'x' > \"$SORTIES/a.txt\" && node scripts/outil.mjs",
+  ])
+    assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), null, commande);
+});
+
 // relecture-bornee, ticket 4 : en régime 8, un push vers la tête d'une PR qui porte `à-relire` est refusé ; une lecture
 // des étiquettes en échec laisse passer le push avec un avertissement (A-7).
 test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qui porte à-relire est refusé, et la raison dit les trois cas', async () => {

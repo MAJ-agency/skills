@@ -5,7 +5,8 @@
 // projet neuf rougit ici.
 // `pnpm` n'est pas joué : il basculerait vers le `packageManager` du gabarit. Deux tests de plus (ticket 126) : les lignes
 // insérées aux cinq zones qui ferment une table restent dans leur table, hors de portée de Prettier ; `trancher` ; aucun
-// repère `{{…}}` éclaté par Prettier dans un fichier posé.
+// repère `{{…}}` éclaté par Prettier dans un fichier posé. Un de plus (ticket 132) : les fragments des services insérés
+// aux trois zones collées à une liste passent Prettier.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -244,6 +245,48 @@ test(`aucun repère {{…}} éclaté par Prettier dans les fichiers posés${anch
       .filter(([, , l]) => /\{ \{[^{}\n]*\} \}/.test(l))
       .map(([f, n, l]) => `${f}:${n} ${l.trim()}`);
     assert.deepEqual(eclates, [], 'repères éclatés en « { { … } } »');
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+// Ticket 132 (A-280) : les trois zones collées à une liste (`socle:lire-ensuite` et `socle:regles-transverses` du
+// `README.md`, `socle:tests-commandes` de `.claude/rules/tests.md`). Les fragments réels des trois services y sont insérés
+// par le geste des skills (`inserer`), dans l'ordre de leurs numéros, puis Prettier juge les deux fichiers. Aucun service
+// ne livre de fragment pour `socle:tests-commandes` : le test y insère la commande que `socle-monorepo/SKILL.md` décrit
+// (`pnpm --filter … test:db`), écrite comme une puce de la liste.
+const SERVICES = ['backend/socle-nest-hexagonal', 'frontend/socle-web-next', 'mobile/socle-mobile-expo'];
+const ZONES_DE_LISTE = [
+  ['README.md', 'socle:lire-ensuite', 'readme-lire-ensuite.md'],
+  ['README.md', 'socle:regles-transverses', 'readme-regles-transverses.md'],
+];
+test('les fragments des services insérés aux trois zones collées à une liste passent format:check', async () => {
+  const racine = mkdtempSync(join(tmpdir(), 'socle-pose-listes-'));
+  try {
+    const projet = join(racine, 'projet');
+    const dossier = join(racine, 'fragments');
+    mkdirSync(projet);
+    mkdirSync(dossier);
+    poserLaChaineSeule(projet);
+    for (const service of SERVICES)
+      for (const [fichier, zone, fragment] of ZONES_DE_LISTE)
+        inserer(projet, fichier, `<!-- ${zone} -->`, join(RACINE, 'skills', service, 'references/fragments'), fragment);
+    const commande = '- `pnpm --filter @essai/essai-api test:db` : les suites `*.db.spec.ts`, avec une base réelle.';
+    writeFileSync(join(dossier, 'tests-commandes.md'), `${commande}\n`);
+    inserer(projet, '.claude/rules/tests.md', '<!-- socle:tests-commandes -->', dossier, 'tests-commandes.md');
+
+    // Chaque ligne insérée reste un élément de sa liste : collée à l'élément qui la précède, sans ligne vide.
+    const readme = readFileSync(join(projet, 'README.md'), 'utf8');
+    assert.match(readme, /^2\. .+\n3\. .+apps\/api\/CLAUDE\.md.+\n4\. .+apps\/web\/CLAUDE\.md.+\n5\. .+apps\/mobile\/CLAUDE\.md.+\n<!-- socle:lire-ensuite -->$/m, 'README.md : la liste « Puis lire » coupée');
+    const tests = readFileSync(join(projet, '.claude/rules/tests.md'), 'utf8');
+    assert.ok(tests.includes(`pnpm check:gates\` : les gates propres à chaque brique, chacune expose le sien.\n${commande}\n<!-- socle:tests-commandes -->`), '.claude/rules/tests.md : la commande insérée hors de la liste');
+
+    const env = { ...environnementDeBanc(), TMPDIR: join(racine, 'tmp') };
+    mkdirSync(env.TMPDIR);
+    delete env.NODE_PATH;
+    const r = await jouerEnGroupe([join(RACINE, 'node_modules/prettier/bin/prettier.cjs'), '--check', 'README.md', '.claude/rules/tests.md'], { cwd: projet, env, borne: BORNE });
+    assert.equal(r.tue, false, 'prettier : borne atteinte');
+    assert.equal(r.status, 0, `prettier --check : sortie ${r.status}\n${r.stdout}\n${r.stderr}`);
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
