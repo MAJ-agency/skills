@@ -28,7 +28,7 @@ const steps = [
   [
     "check:contexte",
     "pnpm check:contexte",
-    "ce que lisent les agents est faux ou trop long : CLAUDE.md ou une règle au-delà de 200 lignes, une règle sans paths:, une référence (chemin, commande, skill, section) qui n'existe pas. Le message nomme le fichier et la ligne.",
+    "ce que lisent les agents est faux ou trop long : CLAUDE.md ou une règle au-delà de 200 lignes, une règle sans paths:, une référence (chemin, commande, skill, section) qui n'existe pas, un énoncé de règle ou un renvoi dans une entrée du glossaire. Le message nomme le fichier et la ligne.",
   ],
   [
     "typecheck",

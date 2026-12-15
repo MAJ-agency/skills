@@ -2,25 +2,91 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.49.0 — 2026-12-10
+## 9.51.0 — 2026-12-13
 
-Décision du produit : la revue de ticket reste la garde des PR de code, donc la vérification des preuves cas par cas doit fonctionner sans l'outil Anchorpost. Complète 9.45.0, qui lisait déjà le pivot des règles dans le contrat (`regles.schema` de `.claude/chaine.json`).
+Cas vécu dans un projet : le capitaine réunissait à la main les PR prêtes en une PR d'intégration (#786, #822), une CI d'environ une heure pour toutes ; pendant la construction de #822, #770, déjà en passage, est entrée seule malgré le retrait de son étiquette et a mis l'intégration en conflit.
 
 ### Ce qui change
 
-- **Les preuves des cas se comptent sans la CLI** (skill `tickets`, `scripts/verify/preuves-cas.mjs`). Au pivot 3 par la clé du contrat, sans index, le script lit les cas de l'en-tête de chaque règle et cherche les tests qui portent l'étiquette `[RULE_…#cas]`. Il rend en JSON, pour chaque cas, ses preuves (chemin et titre), et les étiquettes qui visent un cas non déclaré. Avec un index au pivot 3, l'index reste lu.
-  - `T3`, branche « cas déclarés » : le contexte de l'axe Ticket (`contexte-ticket.mjs`) porte ce compte sous « Preuves des cas ». Un cas sans preuve est un écart ; une étiquette vers un cas non déclaré aussi. Le niveau d'un test (`P1`, `P2`) n'est compté par aucune machine : l'axe le juge sur le test.
-  - Gate `tickets`, preuve suffisante : la criticité et les cas se lisent dans l'en-tête de chaque règle, toujours en `observe` ; les étiquettes vers un cas non déclaré sont signalées.
-  - `double-relecture.mjs` lisait déjà le niveau dans l'en-tête sans index : inchangé.
-  - `M2` et le gabarit de règle ne supposent plus la fiche ni l'index.
-- Reste lié à Anchorpost : le niveau des preuves et `level-too-low`, les preuves d'un fichier `cas/*.json`, le gate `preuves` de `socle-tests`.
-- Spec et ticket : `docs/issues/criticite-sans-anchorpost/` (ticket 2).
+- **Intégration automatique** (skill `fusionner`, « Intégration ») : `scripts/integration.sh` et `scripts/integration.mjs`. Au-delà de `seuil` PR prêtes vers develop, la boucle les réunit dans une PR d'intégration : PR rouge, en passage, en conflit non additif ou à migration de numéro en collision écartée ; un `merge --no-ff` par PR ; conflits additifs déclarés (`additifs`) résolus en gardant les deux côtés, index régénérés ; section « Revue adversariale » qui renvoie à chaque PR ; PR réunies fermées, sans `à-fusionner`, commentées, et une ligne `PRÉVENIR` pour leur session. Intégration rouge : la fautive désignée par les annotations est sortie et renvoyée, les autres reviennent dans la file.
+- `boucle.sh` : le déclencheur avant les lots, et une PR `integration/…` rouge jamais renvoyée au capitaine (`integration.sh rouge`).
 
 ### Ce qu'un projet fait pour en profiter
 
-- Reposer `scripts/verify/` (`tickets poser` : `preuves-cas.mjs`, `tickets.mjs`, `tickets-regles.mjs`) et `scripts/chaine/contexte-ticket.mjs` (`revue-de-ticket poser`), et le gabarit `docs/agents/gabarits/regle.md`.
-- Un projet suivi par Anchorpost : rien ; l'index reste lu.
+- Reposer les scripts (`fusionner poser`), puis ajouter à `.claude/chaine.json` de develop `"integration": { "seuil": 3, "additifs": [ … ] }` (la liste des migrations, les modules). La CI doit construire les PR depuis `integration/**`, et aucun ruleset ne doit interdire au compte du capitaine de créer ces branches.
 
+## 9.50.0 — 2026-12-12
+
+Cas vécu dans un projet : après sa consolidation, le contrôle `documentation` relevait encore plus de 2 600 écarts, dont plus de 2 500 redites d'énoncés de règle dans des comptes rendus, des registres et des analyses. Rien ne pouvait les geler : le contrôle restait hors de la commande de contrôle, et de nouvelles redites pouvaient entrer sans que rien ne les refuse.
+
+### Ce qui change
+
+- **Les redites se gèlent, une fois, avec le glossaire** (contrôle `documentation`, `skills/chaine/documenter/references/scripts/verify/`). `--geler` écrit, dans `glossaire-dette.json`, la clé `redites` à côté de `entrees` : un nombre par couple `<document>#<fichier de la règle>`, stable quand les lignes bougent. Chaque clé ne s'écrit qu'une fois ; une dette du glossaire déjà gelée reste telle quelle et seules les redites se gèlent.
+- **Une redite de plus est refusée** : au-delà du nombre gelé pour son couple, et toujours quand la PR touche sa ligne (`--base`, message « redite gelée, touchée par la PR : la dette ne la couvre plus »). `--elaguer` abaisse les nombres jusqu'aux redites encore présentes.
+- **La consolidation** (`references/consolidation.md`, « Avant la PR ») : une consolidation déjà fusionnée qui laisse trop d'écarts pour une seule PR les gèle, sur décision du produit, par une PR à part qui fait aussi entrer le contrôle dans la commande de contrôle.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `documentation.mjs` et `documentation-regles.mjs` (avec leur test) sous `scripts/verify/`, garder son `glossaire-dette.json`, puis, sur décision du produit, `node scripts/verify/documentation.mjs --geler` une fois et ajouter le contrôle à la commande de contrôle (`--base <base de la PR>` en CI).
+- Spec et ticket : `docs/issues/documenter/` (ticket 2).
+
+## 9.49.0 — 2026-12-11
+
+Cas vécu dans un projet : une même règle métier, redite dans des specs, des tickets, des cartes et le glossaire, divergeait à chaque décision, et les relectures de documentation enchaînaient les tours sur des redites et des citations périmées. Décision du produit : une information à un seul endroit, partout ailleurs une citation, tenue par une fiche du projet et un skill commun à tous les projets.
+
+### Ce qui change
+
+- **Nouveau skill `documenter`** (`skills/chaine/documenter/`). Une entrée unique, en mots libres : `/maj-skills:documenter <ce que je veux écrire>` (« une spec pour l'export », « amender la règle RULE_ALL_LIC-3 », « une ADR sur la file de messages », « un ticket pour … »). Le produit l'appelle lui-même ; toute session le charge avant d'écrire de la documentation, sous-agent rédacteur compris ; il se lance de lui-même (pas de `disable-model-invocation`). Sept étapes obligatoires : lire la fiche du projet ; classer la demande d'après sa table, en une ligne qui dit ce qui va être écrit et où ; passer par ce qui fait autorité pour chaque type (skill `tickets` pour une spec ou un ticket, format d'ADR de `docs/methode/decisions.md`, glossaire, `docs/questions-ouvertes.md`, gabarits de carte) ; les trois questions, information par information, recherches réellement jouées ; la procédure « quand une décision change » ; les contrôles ; les recherches jouées dans le message de commit. Une section « Règle métier » : le gabarit de règle, `candidate` à la naissance, chaque spec et ticket qui la citent retrouvés par `grep` et corrigés, le skill `criticite` à toute création et tout changement d'énoncé, la décision dans la carte ; le format de l'en-tête suit le pivot des règles, lu comme le skill `criticite` le lit (la clé `regles.schema` du contrat, sinon l'index Anchorpost). Le skill cite la fiche, il ne la recopie jamais.
+- **Le gabarit de la fiche** `skills/chaine/documenter/references/documentation.md`, source unique de la fiche `.claude/rules/documentation.md` de tout dépôt, chargée par chemin : la loi, la table « quelle information va où », comment citer, les trois questions, quand une décision change, le glossaire (sa ligne « Interdit dans une entrée » porte la liste fermée de l'ancien gate `glossaire`), les interdits, les contrôles, et « Ce qui la fait tenir ». Les `paths:`, la colonne « Son seul endroit », la ligne « Fichiers de règle », la ligne « Hors du contrôle des redites », la nomenclature, les dossiers des recherches et les commandes de contrôle sont des marques `{{…}}`, remplies par chaque dépôt. `socle-monorepo` pose la fiche qui en est tirée, remplie pour l'arborescence du socle, à côté de `tests.md` et `dependances.md` ; la parité est tenue par un banc. Elle est au dépôt après la pose. Le gabarit de `CLAUDE.md` la nomme, et fait charger le skill avant toute documentation ; `maj-skills:documenter` entre dans la liste du gate `references-agent`.
+- **Le hook `garde-documentation`** (`references/scripts/agent/`, posé sous `scripts/agent/`, branché par le `.claude/settings.json` du socle sur `Edit|Write|MultiEdit|NotebookEdit`, `"onFailure": "block"`) : il refuse d'écrire un fichier des `paths:` de la fiche tant que la transcription de la session, ou du sous-agent, ne porte pas un appel de l'outil `Skill` à `maj-skills:documenter` ou à `documenter` (un skill local). Fiche absente ou sans `paths:` : il laisse passer.
+- **Le contrôle `documentation`** (`references/scripts/verify/`, posé sous `scripts/verify/`, dans `check:contexte`) **remplace le gate `glossaire`** de `socle-monorepo` (`glossaire.mjs`, `glossaire-regles.mjs` et leur banc retirés) : même frontière, mêmes renvois, sa dette `glossaire-dette.json` reprise telle quelle (`--geler`, `--elaguer`, `--base`), mais les mots interdits se lisent dans la fiche (ligne ou section absente : il échoue). Il y ajoute la redite : aucune suite de 12 mots du corps d'un fichier de règle dans un autre document des `paths:`, aux mots normalisés près ; une suite plus courte, ou une citation par identifiant, passe. L'étape « Glossaire, entrées touchées par la PR » des deux CI de `socle-chaine-de-production` le joue sous `--base`.
+- **La consolidation** (`references/consolidation.md`) : la mise en conformité de toute la documentation d'un dépôt existant, par l'architecte, dans une branche `docs/consolidation-<date>` tenue par lui seul, zone par zone, avec les huit catégories d'écart, le commit « (état brut) » et « Recherches jouées : ».
+- **L'architecte** charge `documenter` avant toute documentation qu'il écrit, et le message de chaque sous-agent qu'il lance pour rédiger lui dit de le charger. Son § 8 dit la repose de la documentation dans un dépôt existant, indépendante du régime : la fiche, le hook et le contrôle, puis la consolidation. `socle-chaine-de-production` (étape 4 ter) vérifie qu'ils sont posés, ou les pose sur une racine d'avant 9.49.0.
+- **Critère « Redite »** des axes de documentation, contre la fiche du projet lue sur la base : `D10` de l'axe Documentation (skills `relecture` et `revue-de-ticket`, même numéro, `D9` restant le périmètre du régime 8), redit mot pour mot par `K8` (Tickets), `M6` (Règles métier) et `U8` (Documentation simple). Bloquant : une redite qui contredit sa source, l'énoncé d'une règle recopié hors de son fichier, une citation qui ne dit plus vrai ; toute autre redite est un doute (à corriger en régime 7) ; non concerné si la base n'a pas la fiche. Les prompts disent que la fiche est l'une des fiches lues d'abord.
+
+### Ce qu'un projet fait pour en profiter
+
+- Poser la fiche, le hook et le contrôle comme le dit la section « Poser dans un dépôt » du skill `documenter` : `.claude/rules/documentation.md` tirée du gabarit, chaque marque remplie ; `scripts/agent/garde-documentation*.mjs` et leur branchement dans `.claude/settings.json` ; `scripts/verify/documentation*.mjs` à la place de `glossaire.mjs`, `glossaire-regles.mjs` et `glossaire.test.mjs` (la dette `glossaire-dette.json` gardée telle quelle), dans `check:contexte` et dans l'étape « Glossaire, entrées touchées par la PR » de la CI (`node scripts/verify/documentation.mjs --base …`).
+- Une documentation existante qui porte des redites : la consolidation (`references/consolidation.md`) d'abord ; le contrôle n'entre dans `check:contexte` qu'avec elle.
+- Ajouter `maj-skills:documenter` à la liste `skills-plugins` de `scripts/verify/references-agent-integrees.json`, s'il a ce gate, et, dans son `CLAUDE.md`, faire charger le skill avant toute écriture de documentation.
+- Spec et ticket : `docs/issues/documenter/`.
+
+## 9.48.0 — 2026-12-10
+
+### Ce qui change
+
+- **Un interrupteur de la relecture indépendante** (décisions du produit du 2026-12-09 et du 2026-12-10) : la sous-clé `relecture.mode` de `.claude/chaine.json`, `active` (le défaut, sans elle : rien ne change) ou `suspendue`. Une autre valeur rend la clé illisible. Le mode se lit sur la base de la PR, au moment du geste. Suspendue, une PR reste en régime 8 (gardes des fichiers sensibles, sujets, ordre de la file), mais personne ne la relit : le mode retire la session de relecture indépendante, le verdict et le Relecteur, rien d'autre :
+  - le capitaine (`revue-exigee.mjs`, donc `passer.sh`, `sujet.sh fusionner`, `boucle.sh`, `lot.sh`) fusionne une PR `à-fusionner` dès ses contrôles exigés verts, sans verdict (`régime 8 : relecture suspendue, verdict non exigé (…)`) et sans lire ses commentaires ; il contrôle, comme en régime 7, la section de revue de ticket d'une PR de code et sa ligne `/security-review` sur un chemin sensible (`motifsDuCapitaine`, option `suspendue`) ; une PR de pure documentation en est dispensée ;
+  - la session qui livre joue sa revue de ticket (skill `revue-de-ticket`, exigée pour toute PR de code), les tests que demande la criticité des règles de son ticket et `pnpm check`, puis le pré-contrôle (`pre-controle.sh` : « poser `à-fusionner` », `fusion-bloquée` à retirer soi-même, une PR de code sans section refusée), et pose elle-même `à-fusionner` ; `sujet.sh demarrer` et `renvoyer.sh` le disent ;
+  - l'architecte ne lance ni Relecteur ni session de relecture et archive le Relecteur vivant ; le Relecteur rend chaque PR `hors-regime`, raison `relecture suspendue`, et s'arrête ; une session de relecture sort en 16 à l'étape 2 ;
+  - le check `PR titre` le note, et juge la section de revue comme le capitaine.
+- `github.sh` : `relecture_suspendue_sur <réf>`.
+- Gabarit du contrat : `"mode": "active"` ; `chaine-de-production.md` : « L'interrupteur de la relecture », et la commande pour basculer ; ADR « relecture indépendante » : point 16.
+- Spec et ticket : `docs/issues/relecture-suspendue/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de `fusionner` et de `sujet` (`scripts/chaine/`), `scripts/github/pr-titre.mjs` et `docs/agents/chaine-de-production.md` (`socle-chaine-de-production`), puis ajouter `"mode": "active"` sous `"depuis"` dans `.claude/chaine.json`. Des scripts d'avant ignorent la sous-clé et continuent d'exiger un verdict : reposer avant de suspendre.
+- Suspendre ou réactiver : une PR d'une ligne vers `develop`, `sed -i 's/"mode": "active"/"mode": "suspendue"/' .claude/chaine.json` (l'inverse pour réactiver).
+
+## 9.46.0 — 2026-12-09
+
+Décision du produit : dans les projets posés par ces skills, le glossaire ne définit que des mots. Cas vécu dans un projet : le glossaire portait des règles (ce qui bloque, un seuil, une valeur par défaut) et des renvois à des décisions ; une décision renversée y laissait l'ancienne règle vivante, qu'une session lisait comme un fait.
+
+### Ce qui change
+
+- **La consigne** (skill `socle-monorepo`, gabarit `GLOSSARY.md` et `docs/methode/decisions.md`). Une entrée dit ce que le mot désigne, son nom en code, les mots à éviter, ce qu'il ne faut pas confondre avec lui. Jamais un énoncé de règle, jamais un renvoi à une décision (`A-n`, `P-n`), à une règle, à une ADR ou à une spec : une règle s'écrit une seule fois, dans son fichier, et la spec et les tickets la citent par son identifiant. Une PR qui touche le glossaire retire les énoncés et les renvois des entrées qu'elle touche.
+- **Une décision qui en renverse ou en amende une autre** (`docs/methode/decisions.md`, nouvelle section ; skill `architecte`). Avant le commit, la session cherche dans `GLOSSARY.md` et tout `docs/` chaque endroit qui cite l'ancienne, par son identifiant et par ses mots, les corrige tous dans le même commit, et écrit la recherche jouée dans le corps de la PR.
+- **Le gate `glossaire`** (skill `socle-monorepo`, `scripts/verify/glossaire.mjs`, `glossaire-regles.mjs`, `glossaire-dette.json`, dans `check:contexte`). Il refuse, dans chaque `GLOSSARY.md` suivi, hors préambule, hors section « Règles de tenue » et hors commentaires HTML, une ligne qui porte un identifiant de la nomenclature, une décision `A-<n>` ou `P-<n>`, ou un marqueur normatif de sa liste fermée ; le message nomme la ligne et l'entrée, et dit la correction. Dette à exceptions décroissantes : la clé `entrees` s'écrit une fois (`--geler`), `--elaguer` retire les entrées éteintes.
+- **Une entrée gelée que la PR touche est refusée** (skill `socle-chaine-de-production`). Nouvelle étape « Glossaire, entrées touchées par la PR » du job `qualite`, sous les deux CI : `node scripts/verify/glossaire.mjs --base` contre la base de la PR.
+- **La relecture bloque** un énoncé de règle ou un renvoi dans une entrée du glossaire touchée par le diff : `D1` (skills `revue-de-ticket` et `relecture`), `U1` (axe Documentation simple), `M4` (axe Règles métier).
+- Spec et ticket : `docs/issues/glossaire-sans-regle/`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/verify/glossaire.mjs`, `glossaire-regles.mjs` et `glossaire-dette.json` (`socle-monorepo`, qui exige `scripts/docs/identifiants.mjs`), ajouter `&& node scripts/verify/glossaire.mjs` au script `check:contexte` du `package.json`, et reposer `docs/methode/decisions.md` et la section « Règles de tenue » du `GLOSSARY.md`.
+- Un glossaire qui porte déjà des énoncés de règle ou des renvois : `node scripts/verify/glossaire.mjs --geler` une fois, puis chaque PR qui touche une entrée gelée la corrige.
+- Puis ajouter l'étape « Glossaire, entrées touchées par la PR » au job `qualite` de la CI posée (`.circleci/config.yml` ou `.github/workflows/ci.yml`), le script posé avant elle.
 ## 9.45.0 — 2026-12-09
 
 Décision du produit : un projet peut retirer l'outil Anchorpost (sa CLI, son paquet, son dossier `anchorpost/` et son index) et garder la criticité et le format strict des règles métier (`criticality: { level, by, reason }`, `cases`, `notApplicableFamilies`). Jusqu'ici, sans index Anchorpost au pivot 3, le skill `criticite` s'arrêtait et la règle restait « à classer ».

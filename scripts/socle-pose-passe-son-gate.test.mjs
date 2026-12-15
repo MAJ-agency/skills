@@ -112,6 +112,18 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
 
     const contexte = await jouer('check:contexte', scripts['check:contexte']);
     assert.equal(contexte.status, 0, `check:contexte : ${dire(contexte)}`);
+    // La documentation (skill `documenter`) : le contrôle est dans `check:contexte`, le hook est branché dans
+    // `.claude/settings.json`, et `settings-json` accepte le fichier posé, hook compris.
+    assert.match(scripts['check:contexte'], /node scripts\/verify\/documentation\.mjs/, 'le contrôle documentation dans check:contexte');
+    assert.match(`${contexte.stdout}`, /documentation : OK — /, dire(contexte));
+    const settings = JSON.parse(readFileSync(join(projet, '.claude/settings.json'), 'utf8'));
+    assert.ok(
+      (settings.hooks?.PreToolUse ?? []).some((g) => g.matcher === 'Edit|Write|MultiEdit|NotebookEdit' && g.hooks.some((h) => h.command === 'node "$CLAUDE_PROJECT_DIR"/scripts/agent/garde-documentation.mjs' && h.onFailure === 'block')),
+      'le hook garde-documentation branché dans .claude/settings.json',
+    );
+    assert.ok(existsSync(join(projet, 'scripts/agent/garde-documentation.mjs')) && existsSync(join(projet, '.claude/rules/documentation.md')), 'le hook et la fiche posés');
+    const reglages = await jouer('check:settings', scripts['check:settings']);
+    assert.equal(reglages.status, 0, `check:settings : ${dire(reglages)}`);
 
     // La seule CI posée (étape 6), et rien de l'autre : ni son fichier, ni son gate, ni son script.
     if (ci === 'circleci') {

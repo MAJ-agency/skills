@@ -324,6 +324,9 @@ export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci'
   poserDossier(join(M, 'methode'), 'docs/methode');
   poserDossier(join(M, 'scripts/verify'), 'scripts/verify');
   poserDossier(join(M, 'scripts/docs'), 'scripts/docs');
+  // La fiche (ci-dessus, `racine/.claude/rules/`), le contrôle et le hook de la documentation, tirés du skill `documenter`.
+  poserDossier(join(S, 'documenter/references/scripts/verify'), 'scripts/verify');
+  poserDossier(join(S, 'documenter/references/scripts/agent'), 'scripts/agent');
   poser(join(M, 'adr/ADR_ALL_ARC-1-identifiants-types-et-contextes.md'), 'docs/adr/ADR_ALL_ARC-1-identifiants-types-et-contextes.md');
   poser(join(M, 'adr/ADR_ALL_ARC-4-langue-des-identifiants-de-code.md'), 'docs/adr/ADR_ALL_ARC-4-langue-des-identifiants-de-code.md');
   poser(join(M, 'adr/ADR_ALL_ARC-N-registre-un-fichier-par-regle.md'), `docs/adr/ADR_ALL_ARC-${ADR.REGISTRE}-registre-un-fichier-par-regle.md`, { n: ADR.REGISTRE });

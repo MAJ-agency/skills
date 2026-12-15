@@ -48,7 +48,8 @@
 //     forme sort en 2, la cause dite.
 //
 // `passe` écrit une ligne JSON par PR ouverte : `{ pr, base, tete, branche, regle, geste, …, faits }`, `geste` valant
-// `hors-regime` (régime 7, ou base hors de la chaîne), `contrat-illisible` (la clé `relecture` mal formée), `pause`
+// `hors-regime` (régime 7, base hors de la chaîne, ou relecture suspendue sur la base : `relecture.mode` à `suspendue`,
+// raison `relecture suspendue`), `contrat-illisible` (la clé `relecture` mal formée), `pause`
 // (des commentaires que la décision ne lit pas), ou le geste de `decider`. `faits` : `sensible`, `exiges`, le couple
 // `modele`/`effort` de la session à créer (A-128 : `relecture.sensible` quand le diff touche un chemin sensible ou
 // que deux verdicts sont exigés, `relecture.ordinaire` sinon), et `auteur`, `conducteur`, lus sur la dernière demande
@@ -221,6 +222,9 @@ function contrat(base) {
   if (r.documentationSimple !== undefined && typeof r.documentationSimple !== 'boolean') return 'illisible';
   if (r.securityReview !== undefined && !['pr', 'livraison'].includes(r.securityReview)) return 'illisible';
   if (r.double !== undefined && !MODES_DOUBLE.includes(r.double)) return 'illisible';
+  // `mode`, l'interrupteur de la relecture indépendante (décision du produit du 2026-12-09) : `active` (le défaut) ou
+  // `suspendue` ; une autre valeur rend la clé illisible, comme chez le capitaine (`MODES_RELECTURE`).
+  if (r.mode !== undefined && !['active', 'suspendue'].includes(r.mode)) return 'illisible';
   const tours = r.plafondTours;
   const entier = (x) => x === undefined || (Number.isSafeInteger(x) && x >= 1);
   if (tours !== undefined && (tours === null || typeof tours !== 'object' || Array.isArray(tours) || Object.keys(tours).some((k) => !['documentation', 'code'].includes(k)) || !entier(tours.documentation) || !entier(tours.code))) return 'illisible';
@@ -238,6 +242,7 @@ function contrat(base) {
     double: r.double ?? DEFAUTS.double,
     plafondTours: { ...DEFAUTS.plafondTours, ...(tours ?? {}) },
     tailleDocumentation: taille?.fichiers ?? null,
+    suspendue: r.mode === 'suspendue',
   };
 }
 
@@ -383,6 +388,9 @@ async function decision(json, sessions) {
   const cle = contrat(pr.base);
   if (cle === 'illisible') return { ...tete, regle: null, geste: 'contrat-illisible', raison: `clé relecture de origin/${pr.base}:.claude/chaine.json mal formée` };
   if (cle === null || !(Date.parse(json.created_at) > cle.depuis)) return { ...tete, regle: null, geste: 'hors-regime', raison: 'régime 7' };
+  // Relecture suspendue sur la base (`relecture.mode`) : rien à distribuer, aucun commentaire lu ; la session qui livre
+  // pose `à-fusionner` elle-même, le capitaine fusionne sans verdict.
+  if (cle.suspendue) return { ...tete, regle: null, geste: 'hors-regime', raison: 'relecture suspendue' };
   const etiquettes = (json.labels ?? []).map((l) => l.name);
   const commun = { numero: pr.n, etiquettes, branche: pr.branche, tete: pr.tete, maintenant: horloge(), delaiMs: cle.delai * 60_000, sessions };
   // La file d'abord : hors d'elle, aucun commentaire n'est lu.

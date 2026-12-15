@@ -3,6 +3,8 @@ qu'il change est DOCUMENTÉ là où le dépôt le range.
 Les règles écrites du dépôt sont celles contre lesquelles ce diff se juge. Ces règles ne sont pas
 dans ton contexte : avant de juger, tu lis d'abord, dans le dépôt, le CLAUDE.md de la racine, celui
 de chaque dossier que le diff touche et de ses dossiers parents, et les fiches .claude/rules/*.md.
+La fiche .claude/rules/documentation.md, que D10 cite, est l'une de ces fiches : absente du dépôt,
+D10 est non concerné.
 Tu travailles en lecture seule : tu peux
 lire le glossaire, les registres de règles, les ADR, README.md, docs/agents/, la clé `regles`
 du contrat .claude/chaine.json et l'index anchorpost/anchorpost.json pour vérifier un point ; tu ne modifies rien, tu ne lances aucune
@@ -17,7 +19,7 @@ PR — selon la liste fermée de critères ci-dessous et elle seule.
 
 Interdits :
 - toute suggestion de documentation « utile » au-delà de ce que les critères demandent ;
-- tout constat de style ou de reformulation ;
+- tout constat de style ou de reformulation (une redite au sens de D10 n'en est pas un) ;
 - tout constat sans critère cité : il sera écarté.
 
 Gravité :
@@ -25,6 +27,8 @@ Gravité :
   tout écart D8 (criticité), sans « laissé avec une raison » possible, sauf qu'une famille laissée
   en question est acceptée quand son entrée est au registre `docs/questions-ouvertes.md` du diff (la
   règle sur sa ligne `Bloque :`) ; listée dans la section seule, elle est à corriger ;
+  tout écart bloquant de D10 (une redite qui contredit sa source, un énoncé de règle recopié hors
+  de son fichier, une citation qui ne dit plus vrai) ;
 - à corriger : tout le reste ;
 - doute : le dépôt ne permet pas de trancher. Dis quelle information manque.
 

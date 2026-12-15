@@ -4,6 +4,8 @@ L'axe reçoit le **diff**, et la déclaration de périmètre de la PR (le commen
 
 Le gate `tickets` juge déjà la présence des lignes et des sections ; ces critères jugent ce qu'il ne lit pas : leur contenu.
 
+`K8` redit `D10` de l'axe Documentation, mot pour mot (`scripts/relecture.test.mjs` le tient) : une redite qui ne contredit rien ni ne recopie une règle y est un doute, et quand deux axes relèvent la même redite, le verdict n'en garde qu'un constat. `K2` juge la paraphrase de la spec par le ticket ; `K8`, toute information écrite à deux endroits contre la fiche du projet.
+
 ```text
 K1  Format prêt pour agent — docs/agents/chaine-de-production.md § 3, gate tickets. Un ticket
     `Status: ready-for-agent` se réalise par une session neuve sans exploration large ni
@@ -52,4 +54,13 @@ K7  Périmètre — docs/agents/chaine-de-production.md § 5 (« Périmètre, r�
     retrait, jamais l'ajout de ce qui manque autour. Écart : une décision ou un fait nouveau
     qu'un ticket, une spec ou une carte du diff énonce, et que ni la ligne `Décisions:` ni la
     ligne `Sujets:` de la déclaration ne nomment.
+K8  Redite — fiche .claude/rules/documentation.md de la base. Seulement si la base porte cette
+    fiche ; sans elle, le critère est non concerné. La fiche donne à chaque information un seul
+    endroit, et partout ailleurs une citation par son identifiant. Écart : une
+    information que le diff écrit à un second endroit et qui contredit sa source ; l'énoncé d'une
+    règle métier recopié hors de son fichier (dans une spec, un ticket, une carte, le glossaire ou
+    une autre règle), même fidèle ; une citation (règle, cas, spec, ticket, ADR, décision) que le
+    diff écrit, ou dont il change la source, et qui ne dit plus vrai. Toute autre redite, qui dit
+    la même chose que sa source sans recopier une règle, est un doute, rendu avec la citation qui la
+    remplacerait.
 ```

@@ -22,7 +22,8 @@
 # sommet jugé est celui de la PR sur GitHub : un commit non poussé n'est pas vu.
 #
 # Sorties (la dernière ligne, `pré-contrôle #<n> : …`, dit la suite) :
-#   0  éligible : poser `à-fusionner` (régime 7) ou demander la relecture (régime 8)
+#   0  éligible : poser `à-fusionner` (régime 7, ou régime 8 à relecture suspendue : `relecture.mode`) ou demander la
+#      relecture (régime 8)
 #   4  à corriger avant le label : le motif du capitaine, puis `correction :` quand le motif ne la porte pas
 #   7  le capitaine la sauterait sans renvoi (PR fermée, empilée sur une parente ouverte, sujet gelé, lecture
 #      illisible) : rien à corriger côté PR, le label attendrait ; la dernière ligne dit quoi attendre
@@ -71,9 +72,15 @@ case "$regime" in
   *) finir 7 "régime illisible sur origin/$base_du_regime (clé \`relecture\` de .claude/chaine.json mal formée, ou date d'ouverture) : le capitaine la sauterait sans renvoi ; le dire au conducteur" ;;
 esac
 
-# `fusion-bloquée` : en régime 7, la session le retire elle-même après correction, avant de remettre `à-fusionner` ; en
-# régime 8, le Relecteur le retire en posant `à-fusionner`, et la session ne le touche pas.
-if [ "$regime" = 7 ]; then
+# La relecture suspendue (`relecture.mode` de la même base, décisions du produit du 2026-12-09 et du 2026-12-10) : en
+# régime 8, aucune demande de relecture ; la section de revue de ticket se juge comme en régime 7 (`revue-exigee.mjs`) ;
+# la session pose elle-même `à-fusionner`, comme en régime 7.
+suspendue=0
+[ "$regime" != 8 ] || ! relecture_suspendue_sur "origin/$base_du_regime" || suspendue=1
+
+# `fusion-bloquée` : en régime 7, ou relecture suspendue, la session le retire elle-même après correction, avant de
+# remettre `à-fusionner` ; en régime 8, le Relecteur le retire en posant `à-fusionner`, et la session ne le touche pas.
+if [ "$regime" = 7 ] || [ "$suspendue" = 1 ]; then
   case "$labels" in
     *,fusion-bloquée,*) finir 4 "label fusion-bloquée : le capitaine la saute (« label fusion-bloquée »). correction : une fois le renvoi corrigé, le retirer : $RETRAIT_BLOQUEE ; puis rejouer le pré-contrôle" ;;
   esac
@@ -106,9 +113,11 @@ fi
 printf '%s\n' "$sortie" | sed '$d' | masquer_url
 # Le motif : la dernière ligne, sans le préfixe `[#<n>] ` de passer.sh (sujet.sh écrit déjà `#<n> …`).
 motif=$(printf '%s\n' "$sortie" | tail -n 1 | sed "s/^\[#$N\] //" | masquer_url)
-suite=$([ "$regime" = 8 ] && echo "demander la relecture (la ligne de \`node scripts/chaine/demande.mjs\`, puis \`à-relire\`)" || echo "poser \`à-fusionner\`")
+suite=$([ "$regime" = 8 ] && [ "$suspendue" = 0 ] && echo "demander la relecture (la ligne de \`node scripts/chaine/demande.mjs\`, puis \`à-relire\`)" || echo "poser \`à-fusionner\`")
+dit_regime="régime $regime"
+[ "$suspendue" = 0 ] || dit_regime="régime 8, relecture suspendue (aucune demande de relecture ; la revue de ticket d'une PR de code, les tests que demande la criticité des règles du ticket et \`pnpm check\` joués)"
 case $statut in
-  0) finir 0 "vert, régime $regime : $suite. ($motif)" ;;
+  0) finir 0 "vert, $dit_regime : $suite. ($motif)" ;;
   4) finir 4 "le capitaine la renverrait : $motif" ;;
   7)
     case "$motif" in

@@ -77,7 +77,7 @@ docs/                    TOUTE la documentation, triée par thème (l'arbre comp
   questions-ouvertes.md  les questions non tranchées, datées et sourcées
 
 .husky/                  hooks git partagés par l'équipe
-.claude/rules/           fiches transverses chargées par chemin (tests.md, dependances.md)
+.claude/rules/           fiches transverses chargées par chemin (tests.md, dependances.md, documentation.md)
 ```
 
 <!-- socle:ou-vit-quoi -->

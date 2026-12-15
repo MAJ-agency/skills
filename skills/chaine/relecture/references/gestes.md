@@ -17,6 +17,7 @@
 | 13 | la liste des index ne se lit pas (`C1`) |
 | 14 | l'empreinte ou un état a changé, ou une consigne de la PR est sur le disque : aucun axe ne se joue |
 | 15 | une commande d'index ou un contrôle a échoué (`C1`) : `c1/regeneration.log` dit lequel, la session juge |
+| 16 | la relecture est suspendue sur la base (`relecture.mode` à `suspendue`, `etape2`) : aucun tour, la session le dit à qui l'a lancée et s'arrête |
 
 ## `etape2 '<brouillons>' '<base>' '<tête>' '<sommet>'`
 

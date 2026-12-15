@@ -703,6 +703,15 @@ cle_relecture_sur() {
   git show "$1:.claude/chaine.json" 2>/dev/null | jq -e 'type == "object" and has("relecture")' >/dev/null 2>&1
 }
 
+# L'interrupteur de la relecture indépendante (`relecture.mode` du contrat d'une réf, décision du produit du 2026-12-09) :
+# sortie 0 quand il vaut `suspendue`, 1 sinon (`active`, absent, pas de clé, pas de contrat, contrat illisible). Lu sur
+# la base de la PR au moment du geste, jamais de mémoire. Pour les messages et les renvois : la fusion se juge par
+# `revue_du_capitaine`, dont la CLI lit le même réglage (`regimeDeLaPr`, une valeur hors de `active` et `suspendue` y rend
+# la clé illisible).
+relecture_suspendue_sur() {
+  git show "$1:.claude/chaine.json" 2>/dev/null | jq -e 'type == "object" and (.relecture | type) == "object" and .relecture.mode == "suspendue"' >/dev/null 2>&1
+}
+
 # La demande de relecture d'un auteur, en régime 8, pour les messages qui la font écrire (`renvoyer.sh`, `sujet.sh
 # demarrer`) : la forme exacte que lit le Relecteur (`FORME_DEMANDE` de decision-relecteur.mjs) ne vit que dans
 # `demande.mjs`, qui la fabrique ; le message nomme la commande, jamais la forme. Un commentaire qui commence par
@@ -832,7 +841,10 @@ revue_du_capitaine() {
     # la garde des fichiers sensibles, qui lit toutes les refs `origin/sujet/*`.
     git_masque fetch -q --prune origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/sujet/*:refs/remotes/origin/sujet/*' ||
       { echo "origin illisible à la relecture de develop et des sujets (revue du capitaine)" >&2; return 5; }
-    [ ${#sans_verdict[@]} = 1 ] || brut=$(lire_github "$DEPOT/issues/$(jq -r .number <<<"$pr")/comments?per_page=100" --paginate) || return 5
+    # Relecture suspendue (`relecture.mode`, lu sur la base relue à l'instant) : la CLI n'exige aucun verdict, les
+    # commentaires ne se lisent pas. Elle relit le même réglage : `--sans-verdict` n'est jamais passé sur une base active.
+    relecture_suspendue_sur "origin/$base" ||
+      [ ${#sans_verdict[@]} = 1 ] || brut=$(lire_github "$DEPOT/issues/$(jq -r .number <<<"$pr")/comments?per_page=100" --paginate) || return 5
   fi
   commentaires=$(mktemp)
   # Des pages concaténées (lire_github --paginate) : un seul tableau, ou rien.
