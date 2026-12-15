@@ -55,9 +55,16 @@
  *      défaut), sans changer la sortie ; sans index au pivot 3 (absent, ou d'un autre schéma) : rien. Un index présent qui
  *      n'est pas du JSON : sortie 1, la cause dite, quel que soit le pivot ou le régime, `--elaguer` et `--geler-*` compris ;
  *      sans index au pivot 3 mais au pivot 3 par la clé `regles.schema` de `.claude/chaine.json` (un projet qui a retiré
- *      l'outil Anchorpost) : la même règle, la criticité et les cas lus dans l'en-tête de chaque règle par
- *      `preuves-cas.mjs`, toujours en `observe`, et chaque étiquette de test `[RULE_…#cas]` qui vise un cas non déclaré
- *      signalée ; un contrat illisible : sortie 1 ;
+ *      l'outil Anchorpost) : la même règle, la criticité, les cas et leurs genres lus dans l'en-tête de chaque règle par
+ *      `preuves-cas.mjs`, au mode `regles.preuves` du contrat (`observe` par défaut, `enforce` refuse ; une autre valeur :
+ *      sortie 2), et chaque étiquette de test `[RULE_…#cas]` qui vise un cas non déclaré signalée ; un contrat illisible :
+ *      sortie 1. Avec la grille `preuves-grille.json` posée à côté de `preuves-cas.mjs` (avec ou sans index), le niveau
+ *      du fichier prévu de chaque cas se juge aussi : le premier chemin entre accents graves de la colonne « Preuve » de
+ *      sa ligne ; un niveau que la grille refuse pour le genre du cas et la criticité de la règle, un fichier qu'aucun
+ *      motif ne range, une ligne sans fichier prévu ni `sans test : prouvé par <ticket>` sont des écarts. Une grille mal
+ *      formée : sortie 2. Une pièce absente ou trop ancienne (`preuves-cas.mjs`, la grille, un lecteur d'en-tête qui ne
+ *      rend pas les genres) : la part qu'elle porte n'est pas jugée, une ligne d'avertissement la nomme avec la commande
+ *      de repose, la sortie ne change pas ;
  *  17. un ticket `ready-for-agent` (hors dette) dit le test qui prouve chaque comportement attendu : chaque ligne du tableau
  *      de `## Surfaces` nomme dans sa colonne « Preuve » un fichier de test entre accents graves ou le titre exact d'un test
  *      entre « » ou "", ou porte `sans test : <raison>`, l'exception écrite (vérifié à la main, ou prouvé par un autre
@@ -276,43 +283,106 @@ if (existsSync(INDEX_ANCHORPOST)) {
 }
 
 // Sans index au pivot 3, la clé `regles.schema` du contrat peut mettre le projet au pivot 3 (un projet qui a retiré
-// l'outil Anchorpost) : la criticité et les cas se lisent alors dans l'en-tête de chaque règle, par `preuves-cas.mjs`, en
-// `observe` (aucun index ne dit `enforce`) ; les étiquettes de test qui visent un cas non déclaré sont signalées.
+// l'outil Anchorpost) : la criticité, les cas et leurs genres se lisent alors dans l'en-tête de chaque règle, par
+// `preuves-cas.mjs`, au mode `regles.preuves` du contrat (`observe` par défaut) ; les étiquettes de test qui visent un
+// cas non déclaré sont signalées. Avec la grille posée (`preuves-grille.json`, à côté de `preuves-cas.mjs`), le niveau
+// du fichier prévu de chaque cas se juge aussi, avec ou sans index. Une pièce absente ou trop ancienne n'arrête rien :
+// une ligne la nomme, avec la commande de repose ; une pièce mal formée (grille, contrat) : sortie 2.
 const etiquettesSansCas = [];
-if (!suffisance) {
-  const preuvesCas = await import('./preuves-cas.mjs');
-  let source;
+const piecesManquantes = [];
+const PREUVES_CAS = new URL('./preuves-cas.mjs', import.meta.url);
+const REPOSE_TICKETS = 'rejouer /maj-skills:tickets poser (étape 1 : scripts/verify/, puis --reposer-grille)';
+const REPOSE_FUSIONNER = 'rejouer /maj-skills:fusionner poser (scripts/chaine/double-relecture.mjs)';
+const preuvesCas = existsSync(PREUVES_CAS) ? await import(PREUVES_CAS.href) : null;
+if (!preuvesCas) {
+  let auContrat = false;
   try {
-    source = preuvesCas.sourceDesCas(ROOT);
-  } catch (e) {
-    console.error(`tickets : ${e.message} : le pivot des règles ne se lit pas (skill criticite, étape 1)`);
-    process.exit(1);
+    const schema = JSON.parse(readFileSync(join(ROOT, '.claude/chaine.json'), 'utf8'))?.regles?.schema;
+    auContrat = String(schema) === '3';
+  } catch {
+    // Sans contrat lisible, rien à dire ici : la règle 14 et les autres gates le jugent.
   }
-  if (source === 'en-têtes') {
-    let lecteur;
-    try {
-      lecteur = await preuvesCas.lecteurDEnTete(ROOT);
-    } catch (e) {
-      console.error(`tickets : ${e.message}`);
-      process.exit(2);
+  if (auContrat && !suffisance) piecesManquantes.push(`scripts/verify/preuves-cas.mjs absent : la preuve suffisante n'est pas jugée sans index ; ${REPOSE_TICKETS}`);
+} else {
+  let grille = null;
+  try {
+    grille = preuvesCas.lireGrille(preuvesCas.GRILLE, ROOT);
+  } catch (e) {
+    console.error(`tickets : ${e.message}`);
+    process.exit(2);
+  }
+  if (!grille) piecesManquantes.push(`scripts/verify/preuves-grille.json absente : le niveau des fichiers prévus n'est pas jugé ; ${REPOSE_TICKETS}`);
+  const niveaux = grille && {
+    duChemin: (chemin) => preuvesCas.niveauDuChemin(chemin, grille),
+    acceptes: (criticite, genre) => (preuvesCas.GENRES.includes(genre) ? preuvesCas.niveauxAcceptes(grille, criticite, genre) : preuvesCas.NIVEAUX),
+    enMots: preuvesCas.niveauxEnMots,
+  };
+  if (suffisance) {
+    // Avec un index au pivot 3 : le K3 de l'index, et le niveau prévu, les genres lus dans l'index.
+    if (niveaux) {
+      const lue = suffisance.regle;
+      const parCle = new Map((JSON.parse(readFileSync(INDEX_ANCHORPOST, 'utf8')).rules ?? []).filter((r) => typeof r?.key === 'string').map((r) => [r.key, r]));
+      suffisance = {
+        ...suffisance,
+        niveaux,
+        regle: (id) => {
+          const r = lue(id);
+          if (!r) return r;
+          const kinds = new Map((Array.isArray(parCle.get(id)?.cases) ? parCle.get(id).cases : []).map((c) => [c?.id, c?.kind]));
+          return { ...r, genres: r.cas.map((c) => kinds.get(c) ?? null) };
+        },
+      };
     }
-    const lues = new Map();
-    for (const [id, f] of fichiersDesRegles)
+  } else {
+    let source;
+    let mode;
+    try {
+      source = preuvesCas.sourceDesCas(ROOT);
+    } catch (e) {
+      console.error(`tickets : ${e.message} : le pivot des règles ne se lit pas (skill criticite, étape 1)`);
+      process.exit(1);
+    }
+    if (source === 'en-têtes') {
       try {
-        lues.set(id, { fichier: f, ...preuvesCas.regleSelonLEnTete(readFileSync(join(ROOT, f), 'utf8'), lecteur) });
-      } catch {
-        // Un en-tête illisible se lit « à classer, sans cas » ; en régime 8, la règle 18 le refuse en plus.
-        lues.set(id, { fichier: f, criticite: null, cas: [], close: false });
+        mode = preuvesCas.modeDesPreuves(ROOT);
+      } catch (e) {
+        console.error(`tickets : ${e.message}`);
+        process.exit(2);
       }
-    suffisance = { mode: 'observe', lieu: "l'en-tête de la règle", regle: (id) => lues.get(id) ?? null };
-    const tests = preuvesCas.fichiersDeTest(ROOT).map((chemin) => ({ chemin, texte: readFileSync(join(ROOT, chemin), 'utf8') }));
-    for (const e of preuvesCas.compter({ regles: lues, tests }).etiquettesSansCas)
-      etiquettesSansCas.push(`${e.chemin} : preuve suffisante (observe) : l'étiquette [${e.etiquette}] de « ${e.titre} » vise un ${e.raison === 'règle absente du registre' ? 'cas d\'une règle absente du registre' : "cas que l'en-tête de la règle ne déclare pas"}`);
+      let lecteur;
+      try {
+        lecteur = await preuvesCas.lecteurDEnTete(ROOT);
+      } catch (e) {
+        console.error(`tickets : ${e.message}`);
+        process.exit(2);
+      }
+      const avecGenres = typeof preuvesCas.lecteurAvecGenres === 'function' && preuvesCas.lecteurAvecGenres(lecteur);
+      if (!avecGenres && grille) piecesManquantes.push(`scripts/chaine/double-relecture.mjs ne rend pas le genre des cas : le niveau des fichiers prévus n'est pas jugé ; ${REPOSE_FUSIONNER}`);
+      const lues = new Map();
+      for (const [id, f] of fichiersDesRegles)
+        try {
+          lues.set(id, { fichier: f, ...preuvesCas.regleSelonLEnTete(readFileSync(join(ROOT, f), 'utf8'), lecteur) });
+        } catch {
+          // Un en-tête illisible se lit « à classer, sans cas » ; en régime 8, la règle 18 le refuse en plus.
+          lues.set(id, { fichier: f, criticite: null, cas: [], genres: [], close: false });
+        }
+      suffisance = { mode, lieu: "l'en-tête de la règle", regle: (id) => lues.get(id) ?? null, ...(avecGenres && niveaux ? { niveaux } : {}) };
+      for (const chemin of preuvesCas.fichiersDeTest(ROOT, grille, ls('*')))
+        for (const { titre, etiquettes, mort } of preuvesCas.titresEtiquetes(readFileSync(join(ROOT, chemin), 'utf8'))) {
+          if (mort) continue;
+          for (const { regle, cas } of etiquettes) {
+            if (cas === null) continue;
+            const r = lues.get(regle);
+            if (r && r.cas.includes(cas)) continue;
+            etiquettesSansCas.push(`${chemin} : preuve suffisante (${mode}) : l'étiquette [${regle}#${cas}] de « ${titre} » vise un ${r ? "cas que l'en-tête de la règle ne déclare pas" : "cas d'une règle absente du registre"}`);
+          }
+        }
+    }
   }
 }
 
 const erreurs = [...entetesIllisibles];
-const avertissements = [...etiquettesSansCas];
+const avertissements = [...piecesManquantes, ...etiquettesSansCas];
 // Les fiches que les skills lisent : celles du skill `tickets`, pas celles d'origine de Matt Pocock.
 const fiche = (nom) => (existsSync(join(ROOT, 'docs/agents', nom)) ? readFileSync(join(ROOT, 'docs/agents', nom), 'utf8') : null);
 erreurs.push(...ecartsFiches({ issueTracker: fiche('issue-tracker.md'), triageLabels: fiche('triage-labels.md') }));

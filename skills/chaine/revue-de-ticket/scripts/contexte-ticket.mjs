@@ -13,9 +13,11 @@
  *      compris (c'est là que se lit si une règle déclare ses cas, clé `cases`) ; puis la ligne
  *      `Prouve:`, les règles que le ticket prouve sans les réaliser, rendues de même : `T3` relit
  *      leurs preuves aussi ;
- *   4. « Preuves des cas », seulement quand le projet est au pivot 3 par la clé `regles.schema` de
- *      `.claude/chaine.json` sans index Anchorpost au pivot 3 : le compte de `scripts/verify/preuves-cas.mjs`
- *      (skill tickets) pour les règles du ticket, en JSON ;
+ *   4. « Preuves des cas », seulement quand le projet est au pivot 3 : le compte de
+ *      `scripts/verify/preuves-cas.mjs` (skill tickets) pour les règles du ticket, en JSON (genre, niveaux
+ *      acceptés, preuves et leur niveau, `prouve`, `manque`) ; avec un index au pivot 3, les écarts de la
+ *      comparaison, pour information ; sans le script, la grille ou un lecteur d'en-tête qui rend les genres,
+ *      une ligne « absent » ;
  *   5. « Identifiants cités » : le reste du corps et la ligne de spec (règles, ADR, specs, tickets,
  *      design, guides, demandes).
  * Chaque identifiant est marqué trouvé ou introuvable, avec le chemin cherché.
@@ -36,7 +38,7 @@
  *
  * Usage : node scripts/chaine/contexte-ticket.mjs <SPEC_ALL_SOC-1.03> [> <scratchpad>/revue/contexte.md]
  * Racine : le dépôt qui contient scripts/ ; `PROJET_RACINE` la remplace (tests).
- * Sorties : 0 · 2 usage ou ticket introuvable.
+ * Sorties : 0 · 2 usage, ticket introuvable ou grille des preuves mal formée.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
@@ -299,11 +301,12 @@ if (ligneProuve) {
     );
   rendreLigne(reglesProuvees, "Prouve", "règle prouvée par le ticket, sans la réaliser");
 }
-// Sans l'outil Anchorpost (pivot 3 lu dans la clé `regles.schema` du contrat, aucun index au pivot 3), le compte des
-// preuves de chaque cas déclaré, que l'index portait, vient de `scripts/verify/preuves-cas.mjs` (skill tickets) : `T3`,
-// branche « cas déclarés », (d), le lit ici. Avec un index, ou hors du pivot 3, rien n'est rendu : l'axe lit l'index.
-// Le script à côté de celui-ci (`scripts/verify/` du dossier qui le lance : en relecture, celui de la base, jamais celui
-// de l'arbre relu), puis celui du plugin.
+// « Preuves des cas » (T3, branche « cas déclarés », (d)) : au pivot 3, le compte de `scripts/verify/preuves-cas.mjs`
+// (skill tickets) pour les règles du ticket : genre, niveaux acceptés, preuves et leur niveau, `prouve` et `manque` de
+// chaque cas. Avec un index au pivot 3, les écarts de la comparaison sont donnés pour information : c'est l'index que
+// (d) lit. Le script à côté de celui-ci (`scripts/verify/` du dossier qui le lance : en relecture, celui de la base,
+// jamais celui de l'arbre relu), puis celui du plugin ; la grille est celle posée à côté du script. Une pièce absente
+// (script, grille, lecteur sans `genres`) : une ligne, sortie 0. Une grille mal formée : sortie 2.
 const PREUVES_CAS = [
   new URL("../verify/preuves-cas.mjs", import.meta.url).pathname,
   new URL("../../tickets/references/scripts/verify/preuves-cas.mjs", import.meta.url).pathname,
@@ -311,33 +314,50 @@ const PREUVES_CAS = [
 const reglesARendre = reglesDuTicket.filter((code) => lireIdentifiant(code).type === "RULE" && !lireTicket(code));
 if (reglesARendre.length > 0) {
   let section = null;
-  try {
-    if (!PREUVES_CAS) {
-      const contrat = join(ROOT, ".claude/chaine.json");
-      const cle = existsSync(contrat) && JSON.parse(lire(contrat))?.regles?.schema !== undefined;
-      if (cle && !existsSync(join(ROOT, "anchorpost/anchorpost.json")))
-        section = ["- illisible : scripts/verify/preuves-cas.mjs introuvable (skill tickets) : le compte des preuves des cas manque ; rejouer /maj-skills:tickets poser"];
-    } else {
-      const { rapport } = await import(pathToFileURL(PREUVES_CAS).href);
-      const compte = await rapport(ROOT);
-      if (compte.source === "en-têtes") {
-        const garder = new Set(reglesARendre);
+  const auPivot3 = () => {
+    const contrat = join(ROOT, ".claude/chaine.json");
+    const index = join(ROOT, "anchorpost/anchorpost.json");
+    try {
+      const cle = existsSync(contrat) ? JSON.parse(lire(contrat))?.regles?.schema : undefined;
+      if (cle !== undefined) return String(cle) === "3";
+      return existsSync(index) && String(JSON.parse(lire(index))?.schema) === "3";
+    } catch {
+      return false;
+    }
+  };
+  if (!PREUVES_CAS) {
+    if (auPivot3())
+      section = ["- absent : `scripts/verify/preuves-cas.mjs` n'est pas posé (projet non reposé) ; l'axe prend la branche simplifiée de `T3`. Reposer : /maj-skills:tickets poser (étape 1)."];
+  } else {
+    const preuvesCas = await import(pathToFileURL(PREUVES_CAS).href);
+    try {
+      const compte = await preuvesCas.rapport(ROOT, null, { seules: new Set(reglesARendre) });
+      if (compte.source !== "hors-pivot") {
         const rendu = {
           source: compte.source,
-          regles: compte.regles.filter((r) => garder.has(r.regle)),
-          etiquettesSansCas: compte.etiquettesSansCas.filter((e) => garder.has(e.etiquette.split("#")[0])),
+          regles: compte.regles,
+          etiquettesSansCas: compte.etiquettesSansCas,
+          horsTable: compte.horsTable,
+          ...(compte.comparaison ? { comparaison: compte.comparaison } : {}),
         };
         section = [
-          "Compte de `scripts/verify/preuves-cas.mjs` pour les règles du ticket (pivot 3 lu dans `.claude/chaine.json`, aucun index Anchorpost) : pour chaque cas déclaré dans l'en-tête de la règle, les tests qui portent son étiquette `[RULE_…#<cas>]` ; une liste vide, aucune preuve ; `etiquettesSansCas`, les étiquettes qui visent un cas non déclaré.",
+          compte.source === "index"
+            ? "Compte de `scripts/verify/preuves-cas.mjs` pour les règles du ticket, donné pour information : un index Anchorpost au pivot 3 existe, c'est lui que `T3` (d) lit ; `comparaison` liste les cas où le script et l'index diffèrent, avec la cause probable."
+            : "Compte de `scripts/verify/preuves-cas.mjs` pour les règles du ticket (pivot 3, aucun index Anchorpost) : pour chaque cas déclaré, son genre, les niveaux acceptés (`niveaux`), les tests qui portent son étiquette `[RULE_…#<cas>]` avec le niveau de leur chemin, `prouve`, et `manque` (`no-proof` ou `level-too-low`) quand il ne l'est pas ; `etiquettesSansCas`, les étiquettes qui visent un cas non déclaré ; `horsTable`, les tests étiquetés qu'aucun motif de la grille ne range.",
           "",
           "```json",
           JSON.stringify(rendu, null, 2),
           "```",
         ];
       }
+    } catch (e) {
+      if (preuvesCas.Absente && e instanceof preuvesCas.Absente) {
+        if (auPivot3()) section = [`- absent : ${e.message} ; l'axe prend la branche simplifiée de \`T3\`.`];
+      } else if (/preuves-grille\.json/.test(e.message)) {
+        console.error(`contexte-ticket : ${e.message}`);
+        process.exit(2);
+      } else section = [`- illisible : ${e.message}`];
     }
-  } catch (e) {
-    section = [`- illisible : ${e.message}`];
   }
   if (section) out.push("## Preuves des cas", "", ...section, "");
 }

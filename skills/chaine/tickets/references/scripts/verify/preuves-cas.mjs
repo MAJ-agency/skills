@@ -370,9 +370,10 @@ function verifierGenres(fichier, r) {
 /**
  * Le compte, sans entrée ni sortie : `regles` est une Map identifiant → `{ fichier, criticite, close, cas, genres }` ;
  * `tests` une liste `{ chemin, texte }` ; `grille`, la grille lue ; `seule`, l'identifiant d'une règle à rendre seule,
- * ou `null`. Rend `{ regles, etiquettesSansCas, horsTable, conditionnels }`.
+ * ou `seules`, l'ensemble des règles à rendre (`null` : toutes). Les étiquettes rendues sont celles de ces règles.
+ * Rend `{ regles, etiquettesSansCas, horsTable, conditionnels }`.
  */
-export function compter({ regles, tests, grille, seule = null }) {
+export function compter({ regles, tests, grille, seule = null, seules = seule === null ? null : new Set([seule]) }) {
   const preuves = new Map();
   const conditionnels = new Map();
   for (const [id, r] of regles) preuves.set(id, new Map(r.cas.map((c) => [c, []])));
@@ -381,7 +382,7 @@ export function compter({ regles, tests, grille, seule = null }) {
   for (const { chemin, texte } of tests) {
     const niveau = niveauDuChemin(chemin, grille);
     for (const { titre, etiquettes, mort, conditionnel } of titresEtiquetes(texte)) {
-      const vues = etiquettes.filter(({ regle, cas }) => cas !== null && (seule === null || regle === seule));
+      const vues = etiquettes.filter(({ regle, cas }) => cas !== null && (seules === null || seules.has(regle)));
       if (vues.length === 0) continue;
       if (conditionnel) for (const { regle, cas } of vues) conditionnels.set(`${regle}#${cas}`, [...(conditionnels.get(`${regle}#${cas}`) ?? []), chemin]);
       if (mort) continue;
@@ -398,7 +399,7 @@ export function compter({ regles, tests, grille, seule = null }) {
     }
   }
   const rendues = [...regles]
-    .filter(([id]) => seule === null || id === seule)
+    .filter(([id]) => seules === null || seules.has(id))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, r]) => ({
       regle: id,
@@ -465,32 +466,32 @@ function motifsDuManifeste(racine) {
 
 // ── Le rapport ────────────────────────────────────────────────────────────────────────────────────────────────────
 /**
- * Les règles lues dans les en-têtes (Map identifiant → `{ fichier, criticite, cas, genres, close }`), avec le lecteur.
- * Lève `Illisible` sur un en-tête illisible ou un genre de cas illisible, `Absente` sur un lecteur sans `genres`.
+ * Les règles lues dans les en-têtes (Map identifiant → `{ fichier, criticite, cas, genres, close }`).
+ * Lève `Illisible` sur un en-tête illisible, ou un genre de cas illisible dans une règle de `seules` (toutes si `null`),
+ * `Absente` sur un lecteur absent ou sans `genres`.
  */
-async function reglesLues(racine, fichiers, seule) {
+async function reglesLues(racine, fichiers, seules = null) {
   const lecteur = await lecteurDEnTete(racine);
   if (!lecteurAvecGenres(lecteur)) throw new Absente(SANS_GENRES);
   const regles = new Map();
   for (const [id, fichier] of fichiers) {
-    if (seule !== null && id !== seule) continue;
     let r;
     try {
       r = regleSelonLEnTete(readFileSync(join(racine, fichier), 'utf8'), lecteur);
     } catch (e) {
       throw new Illisible(`${fichier} : en-tête illisible (${e.message})`);
     }
-    verifierGenres(fichier, r);
+    if (seules === null || seules.has(id)) verifierGenres(fichier, r);
     regles.set(id, { fichier, ...r });
   }
   return regles;
 }
 
 /**
- * Le rapport entier pour le projet de `racine` (et la seule règle `seule`, si elle est donnée). `grille` : la grille
- * lue (par défaut celle posée à côté de ce script) ; absente, `Absente`.
+ * Le rapport entier pour le projet de `racine` (et la seule règle `seule`, si elle est donnée, ou les règles de
+ * l'ensemble `seules`). `grille` : la grille lue (par défaut celle posée à côté de ce script) ; absente, `Absente`.
  */
-export async function rapport(racine, seule = null, { grille: donnee } = {}) {
+export async function rapport(racine, seule = null, { grille: donnee, seules: donnees = null } = {}) {
   const source = sourceDesCas(racine);
   if (source === 'hors-pivot') return { source, regles: [], etiquettesSansCas: [], horsTable: [] };
   const grille = donnee ?? lireGrille(GRILLE, racine);
@@ -498,9 +499,10 @@ export async function rapport(racine, seule = null, { grille: donnee } = {}) {
   const fichiers = fichiersDuDepot(racine);
   const parId = fichiersDesRegles(racine, fichiers);
   if (seule !== null && !parId.has(seule)) throw new Illisible(`${seule} : règle introuvable sous ${REGLES}/<ctx>/${seule}.md`);
-  const regles = await reglesLues(racine, parId, seule);
+  const seules = seule !== null ? new Set([seule]) : donnees;
+  const regles = await reglesLues(racine, parId, seules);
   const tests = fichiersDeTest(racine, grille, fichiers).map((chemin) => ({ chemin, texte: readFileSync(join(racine, chemin), 'utf8') }));
-  const { conditionnels, ...compte } = compter({ regles, tests, grille, seule });
+  const { conditionnels, ...compte } = compter({ regles, tests, grille, seules });
   if (source !== 'index') return { source, ...compte };
   const index = lireJson(racine, INDEX);
   return { source, ...compte, comparaison: comparer({ compte, index, grille, motifsDuManifeste: motifsDuManifeste(racine), conditionnels }) };
@@ -543,7 +545,7 @@ export async function exigences(racine, fichier, { grille: donnee } = {}) {
   for (const id of ids) if (!parId.has(id)) throw new Illisible(`${id} : règle introuvable sous ${REGLES}/<ctx>/${id}.md`);
   let regles;
   try {
-    regles = await reglesLues(racine, new Map(ids.map((id) => [id, parId.get(id)])), null);
+    regles = await reglesLues(racine, new Map(ids.map((id) => [id, parId.get(id)])));
   } catch (e) {
     throw e instanceof Illisible ? e : new Illisible(e.message);
   }
@@ -616,19 +618,19 @@ export async function controle(racine, { base = null, grille: donnee } = {}) {
     if (base !== null) throw new Illisible(`base ${base} illisible : git ne la lit pas`);
     return { lignes: [`base ${BASE_PAR_DEFAUT} illisible : contrôle sauté`], refus: false };
   }
-  let compte;
-  try {
-    compte = await rapport(racine, null, { grille });
-  } catch (e) {
-    if (e instanceof Absente) return { lignes: [`${e.message} : contrôle des preuves sauté`], refus: false };
-    throw e;
-  }
   const fichiers = fichiersDuDepot(racine);
   const parId = fichiersDesRegles(racine, fichiers);
   const lireTexte = (c) => (existsSync(join(racine, c)) ? readFileSync(join(racine, c), 'utf8') : null);
   const tests = new Set(fichiersDeTest(racine, grille, fichiers));
   const changes = fichiersChanges(racine, sha).filter((c) => !c.endsWith('.issue.md') || existsSync(join(racine, c)));
   const touchees = reglesTouchees({ changes, parId, tests: changes.filter((c) => tests.has(c)), lireTexte });
+  let compte;
+  try {
+    compte = await rapport(racine, null, { grille, seules: touchees });
+  } catch (e) {
+    if (e instanceof Absente) return { lignes: [`${e.message} : contrôle des preuves sauté`], refus: false };
+    throw e;
+  }
   const juge = (id) => touchees.has(id);
   const lignes = [];
   let ecartsQuiRefusent = 0;

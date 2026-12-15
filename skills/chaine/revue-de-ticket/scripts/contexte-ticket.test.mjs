@@ -349,47 +349,86 @@ test("une règle de la ligne Prouve: est rendue sous « Règles du ticket », ap
   assert.doesNotMatch(corpsSeul.stdout, /règle prouvée par le ticket/, "une ligne Prouve: du corps n'est pas la ligne de l'en-tête");
 });
 
-// Sans l'outil Anchorpost : au pivot 3 par la clé `regles.schema` du contrat, sans index, le contexte porte le compte des
-// preuves de chaque cas déclaré (scripts/verify/preuves-cas.mjs), que T3, branche « cas déclarés », (d), lit.
-test("au pivot 3 par la clé du contrat, sans index : « Preuves des cas » rend le compte de preuves-cas.mjs pour les règles du ticket ; avec un index, ou sans la clé, rien", () => {
-  const premier = (...chemins) => chemins.map((c) => join(ICI, c)).find(existsSync);
-  const outils = {
-    "scripts/verify/preuves-cas.mjs": readFileSync(premier("../verify/preuves-cas.mjs", "../../tickets/references/scripts/verify/preuves-cas.mjs"), "utf8"),
-    "scripts/chaine/double-relecture.mjs": readFileSync(premier("double-relecture.mjs", "../../fusionner/scripts/double-relecture.mjs"), "utf8"),
-  };
-  const regle = "---\nid: RULE_ALL_LIC-3\ntitle: Une licence par saison\ncases:\n  - id: nominal\n    title: Une première licence est délivrée\n    kind: nominal\n    scope: business\n  - id: seconde\n    title: Une seconde licence est refusée\n    kind: refusal\n    scope: business\n---\n\nUne licence par saison.\n";
-  const fichiers = (extra) => ({
-    ...outils,
-    [TICKET]: "# Couche licence\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_LIC-3\n",
-    "docs/metier/regles/all/RULE_ALL_LIC-3.md": regle,
-    "docs/metier/regles/all/RULE_ALL_LIC-4.md": "---\nid: RULE_ALL_LIC-4\ncases:\n  - id: autre\n---\n",
-    "apps/api/licence.spec.ts": "it('[RULE_ALL_LIC-3#nominal] délivre une première licence', () => {});\nit('[RULE_ALL_LIC-3#fantome] un cas inconnu', () => {});\nit('[RULE_ALL_LIC-4#ailleurs] une autre règle', () => {});\n",
-    ...extra,
-  });
-  const jouer = (extra) => {
-    const racine = depot(fichiers(extra));
-    spawnSync("git", ["init", "-q"], { cwd: racine });
-    spawnSync("git", ["add", "-A"], { cwd: racine });
-    return lancer(racine, "SPEC_ALL_SOC-1.03");
-  };
-  const r = jouer({ ".claude/chaine.json": '{"regles":{"schema":3}}\n' });
+// « Preuves des cas » : au pivot 3, le compte de scripts/verify/preuves-cas.mjs (genres, niveaux, `prouve`, `manque`)
+// pour les seules règles du ticket, que T3, branche « cas déclarés », (d), lit sans index ; avec un index, la
+// comparaison pour information ; une pièce absente, une ligne ; une grille mal formée, sortie 2.
+const premierOutil = (...chemins) => chemins.map((c) => join(ICI, c)).find(existsSync);
+const OUTILS_PREUVES = {
+  "scripts/verify/preuves-cas.mjs": readFileSync(premierOutil("../verify/preuves-cas.mjs", "../../tickets/references/scripts/verify/preuves-cas.mjs"), "utf8"),
+  "scripts/verify/preuves-grille.json": readFileSync(premierOutil("../verify/preuves-grille.json", "../../tickets/references/scripts/verify/preuves-grille.json"), "utf8"),
+  "scripts/chaine/double-relecture.mjs": readFileSync(premierOutil("double-relecture.mjs", "../../fusionner/scripts/double-relecture.mjs"), "utf8"),
+};
+const REGLE_CAS = "---\nid: RULE_ALL_LIC-3\ntitle: Une licence par saison\ncriticality:\n  level: medium\n  by: agent\n  reason: \"Une licence en trop se voit.\"\ncases:\n  - id: nominal\n    title: Une première licence est délivrée\n    kind: nominal\n    scope: business\n  - id: seconde\n    title: Une seconde licence est refusée\n    kind: refusal\n    scope: business\n---\n\nUne licence par saison.\n";
+const fichiersPreuves = (extra) => ({
+  ...OUTILS_PREUVES,
+  [TICKET]: "# Couche licence\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_LIC-3\n",
+  "docs/metier/regles/all/RULE_ALL_LIC-3.md": REGLE_CAS,
+  // Un cas sans genre dans une règle hors du ticket ne gêne pas le compte des règles du ticket.
+  "docs/metier/regles/all/RULE_ALL_LIC-4.md": "---\nid: RULE_ALL_LIC-4\ncases:\n  - id: autre\n---\n",
+  "apps/api/licence.spec.ts": "it('[RULE_ALL_LIC-3#nominal] délivre une première licence', () => {});\nit('[RULE_ALL_LIC-3#seconde] refuse une seconde licence', () => {});\nit('[RULE_ALL_LIC-3#fantome] un cas inconnu', () => {});\nit('[RULE_ALL_LIC-4#ailleurs] une autre règle', () => {});\n",
+  ...extra,
+});
+const AU_3 = { ".claude/chaine.json": '{"regles":{"schema":3}}\n' };
+const jouerPreuves = (extra, sans = []) => {
+  const fichiers = fichiersPreuves(extra);
+  for (const s of sans) delete fichiers[s];
+  const racine = depot(fichiers);
+  spawnSync("git", ["init", "-q"], { cwd: racine });
+  spawnSync("git", ["add", "-A"], { cwd: racine });
+  return { racine, r: lancer(racine, "SPEC_ALL_SOC-1.03") };
+};
+const jsonDesPreuves = (o) => JSON.parse(/## Preuves des cas[\s\S]*?```json\n([\s\S]*?)\n```/.exec(o)[1]);
+
+test("« Preuves des cas » porte genres, niveaux, prouve et manque pour les seules règles du ticket ; avec un index, la comparaison ; hors du pivot 3, rien", () => {
+  const { r } = jouerPreuves(AU_3);
   assert.equal(r.status, 0, r.stderr);
   const o = r.stdout;
   assert.ok(o.indexOf("## Preuves des cas") > o.indexOf("### RULE_ALL_LIC-3 (règle du ticket)") && o.indexOf("## Preuves des cas") < o.indexOf("## Identifiants cités"), o);
-  const json = JSON.parse(/## Preuves des cas[\s\S]*?```json\n([\s\S]*?)\n```/.exec(o)[1]);
+  const json = jsonDesPreuves(o);
   assert.equal(json.source, "en-têtes");
   assert.deepEqual(json.regles.map((x) => x.regle), ["RULE_ALL_LIC-3"], "les seules règles du ticket");
   assert.deepEqual(json.regles[0].cas, [
-    { id: "nominal", preuves: [{ chemin: "apps/api/licence.spec.ts", titre: "[RULE_ALL_LIC-3#nominal] délivre une première licence" }] },
-    { id: "seconde", preuves: [] },
+    { id: "nominal", genre: "nominal", niveaux: ["P0", "P1", "P2"], preuves: [{ chemin: "apps/api/licence.spec.ts", titre: "[RULE_ALL_LIC-3#nominal] délivre une première licence", niveau: "P0" }], prouve: true },
+    { id: "seconde", genre: "refusal", niveaux: ["P1", "P2"], preuves: [{ chemin: "apps/api/licence.spec.ts", titre: "[RULE_ALL_LIC-3#seconde] refuse une seconde licence", niveau: "P0" }], prouve: false, manque: { raison: "level-too-low", niveaux: ["P1", "P2"] } },
   ]);
   assert.deepEqual(json.etiquettesSansCas.map((e) => e.etiquette), ["RULE_ALL_LIC-3#fantome"]);
-  for (const [quoi, extra] of [
-    ["sans la clé", {}],
-    ["avec un index au pivot 3", { ".claude/chaine.json": '{"regles":{"schema":3}}\n', "anchorpost/anchorpost.json": '{"schema":"3","rules":[]}\n' }],
-  ]) {
-    const s = jouer(extra);
-    assert.equal(s.status, 0, `${quoi} : ${s.stderr}`);
-    assert.doesNotMatch(s.stdout, /## Preuves des cas/, quoi);
-  }
+  const index = { schema: "3", rules: [{ key: "RULE_ALL_LIC-3", cases: [{ id: "nominal", proven: true, proofs: [{ file: "apps/api/licence.spec.ts" }] }, { id: "seconde", proven: true, proofs: [{ file: "apps/api/licence.spec.ts" }] }] }] };
+  const avecIndex = jouerPreuves({ ...AU_3, "anchorpost/anchorpost.json": JSON.stringify(index) }).r;
+  assert.equal(avecIndex.status, 0, avecIndex.stderr);
+  assert.match(avecIndex.stdout, /donné pour information/);
+  assert.deepEqual(jsonDesPreuves(avecIndex.stdout).comparaison.map((e) => [e.cas, e.script, e.index]), [["RULE_ALL_LIC-3#seconde", "level-too-low (P0)", "prouvé"]]);
+  const hors = jouerPreuves({}).r;
+  assert.equal(hors.status, 0, hors.stderr);
+  assert.doesNotMatch(hors.stdout, /## Preuves des cas/);
+});
+
+test("« Preuves des cas » : sans preuves-cas.mjs, la ligne « absent » ; sans la grille ou avec un lecteur sans genres, la pièce et la repose nommées, sortie 0 ; une grille mal formée, sortie 2", () => {
+  const sansScript = jouerPreuves(AU_3, ["scripts/verify/preuves-cas.mjs", "scripts/verify/preuves-grille.json"]).r;
+  assert.equal(sansScript.status, 0, sansScript.stderr);
+  assert.ok(sansScript.stdout.includes("- absent : `scripts/verify/preuves-cas.mjs` n'est pas posé (projet non reposé) ; l'axe prend la branche simplifiée de `T3`."), sansScript.stdout);
+  const sansGrille = jouerPreuves(AU_3, ["scripts/verify/preuves-grille.json"]).r;
+  assert.equal(sansGrille.status, 0, sansGrille.stderr);
+  assert.match(sansGrille.stdout, /- absent : scripts\/verify\/preuves-grille\.json absente .*--reposer-grille/);
+  const ancien = OUTILS_PREUVES["scripts/chaine/double-relecture.mjs"].replace("return { cas, genres, casNonRetenus };", "return { cas, casNonRetenus };");
+  const sansGenres = jouerPreuves({ ...AU_3, "scripts/chaine/double-relecture.mjs": ancien }).r;
+  assert.equal(sansGenres.status, 0, sansGenres.stderr);
+  assert.match(sansGenres.stdout, /- absent : scripts\/chaine\/double-relecture\.mjs ne rend pas le genre des cas .*fusionner poser/);
+  const malFormee = jouerPreuves({ ...AU_3, "scripts/verify/preuves-grille.json": '{"reference":{}}' }).r;
+  assert.equal(malFormee.status, 2);
+  assert.match(malFormee.stderr, /scripts\/verify\/preuves-grille\.json : grille absent/);
+});
+
+test("« Preuves des cas » : la grille lue à côté du script, jamais celle de l'arbre relu", () => {
+  const grille = (niveau) => {
+    const g = JSON.parse(OUTILS_PREUVES["scripts/verify/preuves-grille.json"]);
+    g.cheminsDuProjet = [{ motif: "src/**", niveau }];
+    return JSON.stringify(g);
+  };
+  // Le dossier qui lance : sa grille range src/** en P2. L'arbre relu : la sienne le range en P0.
+  const lanceur = depot({ ...OUTILS_PREUVES, "scripts/verify/preuves-grille.json": grille("P2") });
+  const { racine: relu } = jouerPreuves({ ...AU_3, "scripts/verify/preuves-grille.json": grille("P0"), "src/licence.spec.ts": "it('[RULE_ALL_LIC-3#seconde] refuse', () => {});\n" });
+  const r = spawnSync(process.execPath, [join(lanceur, "scripts/chaine/contexte-ticket.mjs"), "SPEC_ALL_SOC-1.03"], { cwd: relu, env: { ...process.env, PROJET_RACINE: relu }, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const seconde = jsonDesPreuves(r.stdout).regles[0].cas.find((c) => c.id === "seconde");
+  assert.deepEqual(seconde.preuves.find((p) => p.chemin === "src/licence.spec.ts").niveau, "P2");
 });
