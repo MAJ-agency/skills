@@ -81,6 +81,8 @@ Avant le commit :
 
 Le format d'une entrée et ses règles de tenue sont en tête du glossaire. Une entrée définit ce qu'une chose **est** : ce que le mot désigne, son nom en code, les mots à éviter, ce qu'il ne faut pas confondre avec lui.
 
+Glossaire : `GLOSSARY.md`.
+
 Interdit dans une entrée : « doit », « doivent », « devra », « devront », « obligatoire », « obligatoires », « obligatoirement », « interdit », « interdite », « interdits », « interdites », « interdiction », « autorisé », « autorisée », « autorisés », « autorisées », « est permis », « est permise », « sont permis », « sont permises », « ne peut », « ne peuvent », « jamais », « toujours », « bloque », « bloquent », « bloquant », « bloquante », « bloquants », « bloquantes », « refus », « refuse », « refusent », « refusé », « refusée », « refusés », « refusées », « seulement si », « uniquement si », « sauf si », « à condition que », « à condition de », « au moins », « au plus », « au minimum », « au maximum », « par défaut ».
 
 Ni un nombre de seuil, ni un renvoi : un identifiant `RULE_`, `ADR_`, `SPEC_` (ou d'un autre type de la nomenclature), une décision `A-n` ou `P-n`. Une phrase qui dit ce que fait ou refuse le logiciel est une règle : elle part dans le fichier de la règle, l'entrée garde la définition.

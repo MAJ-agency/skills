@@ -90,7 +90,7 @@ test("second avis — les ADR, la méthode, le chantier, le glossaire et le cont
   exiger(`${CHAINE}/chantier/SKILL.md`, [["deux relectures (la seconde au même sommet quand la première valide)", ": deux sessions de relecture."]]);
   exiger("CONTEXT.md", [
     [
-      "Une distribution d'une PR à une session de relecture, complétée au même sommet d'une seconde quand la PR exige deux relectures et que la première valide, numérotée, et les verdicts qui y répondent ; il finit validé, refusé ou abandonné.",
+      "Une distribution d'une PR à une session de relecture, complétée au même sommet d'une seconde quand la PR exige deux relectures et que la première valide, numérotée, et les verdicts qui y répondent ; il finit validé, abandonné, ou sur un verdict qui rend la PR à son auteur.",
       "Une distribution d'une PR à une ou deux sessions de relecture",
     ],
   ]);

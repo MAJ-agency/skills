@@ -10,14 +10,14 @@ Architecte: architecte perimetre-fige du 2026-11-30 (reprise ouverte par le prod
 Objectif: une règle du régime 8, écrite dans les skills et vérifiée par des bancs et par un essai réel — périmètre déclaré, corrections limitées aux constats du verdict, fait nouveau renvoyé en suite, décision de plafond écrite par l'architecte.
 Dépôts: `MAJ-agency/skills` (skills `relecture`, `relecteur`, `fusionner`, `architecte`, `chantier`, `socle-chaine-de-production`, glossaire `CONTEXT.md`) ; `MAJ-agency/essai-relecture-8` (l'essai réel) ; les projets reçoivent la règle par la mise à jour du plugin et la repose des scripts.
 Source: le prompt d'ouverture de cette session (2026-11-27), résumé dans `## Source` — entrée brute, ni spec ni décision.
-Capitaines: `skills` : capitaine skills du 2026-11-28 (lancé le 2026-11-28 par l'architecte de « gouverner nos boucles », procédure d'un dépôt sans la chaîne) ; précédent, archivé : capitaine skills du 2026-11-27
+Capitaines: `skills` : aucun de ce programme ; précédents, archivés : capitaine skills du 2026-11-28 (lancé par l'architecte de « gouverner nos boucles »), capitaine skills du 2026-11-27
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Chantiers
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Périmètre figé | `skills`, puis `essai-relecture-8` pour l'essai | [`perimetre-fige.spec.md`](../issues/perimetre-fige/perimetre-fige.spec.md) | sans carte de chantier (A-7) | l'architecte (A-7) | spec validée le 2026-11-27 ; PR #165 fusionnée le 2026-11-27 ; ticket 1 fusionné (#172, 8.6.0) ; tickets 1 et 2 fusionnés (#172 8.6.0, #173 8.8.0) ; fini : tickets 1 à 3 fusionnés (#172, #173, #188) ; ticket 4 retiré (P-5) ; ticket 5 fusionné (#208, 9.2.0, P-6) |
+| 1   | Périmètre figé | `skills`, puis `essai-relecture-8` pour l'essai | [`perimetre-fige.spec.md`](../issues/perimetre-fige/perimetre-fige.spec.md) | sans carte de chantier (A-7) | l'architecte (A-7) | fini : tickets 1, 2, 3 et 5 fusionnés (#172 8.6.0, #173 8.8.0, #188 8.10.0, #208 9.2.0) ; ticket 4 retiré (P-5) ; preuve réelle au `## Fog` |
 
 ## Decisions-so-far
 
@@ -27,12 +27,8 @@ Décisions du produit :
 - P-2 — (2026-11-27) `Q-1` : aux tours 2 et 3 d'une PR de documentation, un constat nouveau sur un texte que l'auteur n'a pas touché ne bloque plus (spec, règle 5). Sa réponse à « doit-il encore bloquer la PR ? » : « ok non ».
 - P-3 — (2026-11-27) `Q-2` : les constats « écartés au tri » ne sont pas transmis au tour suivant ; un constat faux qui revient se traite en clarifiant le texte (A-9). Le produit a lu cette conclusion et n'a rien objecté ; sa réponse « ok non » la couvre.
 
-Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec (`## Décisions de conception`) ; A-16 à A-19, prises après la fusion de la spec, y sont reportées par cette branche :
+Décisions de l'architecte : A-1 à A-19, écrites avec leur raison dans la spec (`## Décisions de conception`) ; A-20 et A-21, ci-dessous.
 
-- A-16 — (2026-11-27) L'entrée `**Suite**:` du glossaire (`CONTEXT.md`, § « Relecture indépendante ») est écrite par le ticket 3, qui porte le tri « renvoyé en suite » ; elle se donne dans la ligne de situation de son prompt. Raison : la revue de ticket du ticket 1 a relevé que la marque `Suite — <objet> — <ticket ou PR>` n'a pas d'entrée au glossaire ; le ticket 2 n'ajoute que « PR de documentation » et « Périmètre ».
-- A-17 — (2026-11-27) Le ticket 2 part de `main` après la fusion de la PR #170 du programme « gouverner nos boucles », relue à la source. Ordre d'entrée convenu : #169, #172, #170, #171. Raison : #170 modifie en profondeur `decision-relecteur.mjs`, `relecteur.mjs`, `relecteur/SKILL.md`, les deux `CONTENU.md`, l'étape 5 de `chaine-de-production.md` et `scripts/relecteur.test.mjs`, que le ticket 2 touche ; partir après elle évite de les recouper.
-- A-18 — (2026-11-28) L'ADR de la relecture indépendante (point 2) est amendée d'une phrase par le ticket 3, donnée dans la ligne de situation de son prompt : le Relecteur pose aussi `à-reprendre` sur un périmètre absent ou dépassé, sans session de relecture (A-2). Raison : la session du ticket 2 l'a relevé ; l'ADR n'est pas dans le périmètre du ticket 2.
-- A-19 — (2026-11-28) Les tickets 2 et 3 montent la version mineure, non la majeure. Raison : comme pour 8.4.0 à 8.7.0, un projet qui ne repose pas ses scripts ne voit rien changer, et un projet qui les repose le fait par une PR qu'il relit.
 - P-4 — (2026-11-28) PR #175 au plafond de trois renvois sans défaut de contenu : fermée, et le même travail rouvert dans une PR neuve sur la même branche, remise à jour avec `main`. Réponse du produit à la recommandation : « oui ok ».
 - P-5 — (2026-11-28) Le ticket 4 (essai réel sur `essai-relecture-8`) est retiré, `wontfix`. Raison : il demanderait une configuration CircleCI du dépôt d'essai, et les bancs des tickets 2 et 3 tiennent la mécanique ; la preuve se prend sur la première PR de documentation d'un projet en régime 8. Réponse du produit à la recommandation : « oui ok ».
 - P-6 — (2026-11-29) Une erreur de forme de l'ordre de fusion ne fait plus avancer une PR vers le plafond, et le capitaine en dit la vraie cause : ticket 5. Réponse du produit à la proposition : « ok ».

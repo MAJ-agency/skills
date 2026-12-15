@@ -2,6 +2,48 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.53.1 — 2026-12-15
+
+Deux règles de la chaîne n'étaient écrites que dans le glossaire de ce dépôt et dans le code. Elles entrent dans le skill qui les applique.
+
+### Ce qui change
+
+- **`relecteur`** : sur une PR qui exige deux relectures, seul le `validé` d'un avis double compte ; un autre `validé` est remplacé (`decision-relecteur.mjs`).
+- **`passe-de-forme`** : une marque ne compte que si elle suit le dernier verdict de la PR source ; une marque dont la PR est fermée sans fusion, ou introuvable, ne ferme rien (`corrections-de-forme.mjs`).
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : le code appliquait déjà ces deux règles ; seul le texte des skills les dit.
+
+## 9.53.0 — 2026-12-15
+
+Le contrôle `documentation` ne jugeait que les fichiers nommés `GLOSSARY.md`. Un dépôt dont le glossaire porte un autre nom, comme `CONTEXT.md`, n'avait aucun glossaire contrôlé, sans que rien ne le dise.
+
+### Ce qui change
+
+- **Le glossaire se nomme dans la fiche** : la section « Le glossaire » du gabarit porte une ligne `Glossaire : `<fichier>`.` ; le contrôle `documentation` lit un ou plusieurs chemins entre accents graves et juge ces fichiers. Sans la ligne, il juge `GLOSSARY.md` et `*/GLOSSARY.md`, comme avant : une fiche déjà posée ne change pas de sens. La ligne sans chemin lisible, une marque `{{…}}` non remplie ou un chemin qui n'existe pas font échouer le contrôle, avec le chemin.
+- Le skill `documenter` dit « en tête du glossaire » et non plus « en tête de `GLOSSARY.md` ».
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien, s'il a `GLOSSARY.md`.
+- Sinon, ajouter à la section « Le glossaire » de sa fiche la ligne `Glossaire : `<son fichier>`.`, puis reposer `documentation.mjs` et `documentation-regles.mjs` (avec leur test) sous `scripts/verify/`.
+
+## 9.52.0 — 2026-12-15
+
+Trois défauts du plugin, relevés par le programme « gouverner nos boucles » (ticket 132).
+
+### Ce qui change
+
+- **Zones d'insertion collées à une liste** (`socle-monorepo`, décision `A-280`). Dans le `README.md` et le `.claude/rules/tests.md` posés, les listes qui portent `<!-- socle:lire-ensuite -->`, `<!-- socle:regles-transverses -->` et `<!-- socle:tests-commandes -->` se tiennent entre `<!-- prettier-ignore-start -->` et `<!-- prettier-ignore-end -->`, leur marqueur collé au dernier élément qui le précède. Les fragments des services insérés à ces zones restent des éléments de leur liste, et `format:check` accepte les deux fichiers. Le garde de pose le prouve avec les fragments de `socle-nest-hexagonal`, `socle-web-next` et `socle-mobile-expo`.
+- **Garde de commandes** (`regles.mjs`, `decisionCommande`) : une commande qui écrit un fichier (redirection, `tee`, `dd of=`, `cp`, `mv`, `install`, `ln`) puis le lance (`bash`, `sh`, `.`, `source`, un interpréteur, son chemin) est refusée, quel que soit le contenu écrit. Avant, un contenu que la garde ne relit pas avec certitude passait : une variable (`g=git; $g push --force …`), un échappement de `printf`, un décodage `base64 -d`. Une écriture sans exécution reste acceptée, et les redirections d'une commande ne comptent pas contre le script qu'elle lance elle-même (`bash test.sh > "$JOURNAL"`). Aucun refus existant ne tombe.
+- **Contrôle `attribution`** du dépôt `skills` : une ligne `Claude-Session:` précédée d'un caractère de format invisible (U+200B, U+200C, U+200D, U+2060, U+FEFF) est repérée comme les autres.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/agent/regles.mjs` depuis `socle-chaine-de-production`.
+- Un projet déjà posé dont `format:check` refuse le `README.md` ou `.claude/rules/tests.md` après l'ajout d'un service peut entourer à la main les trois listes, comme les gabarits le font désormais.
+
 ## 9.51.0 — 2026-12-13
 
 Cas vécu dans un projet : le capitaine réunissait à la main les PR prêtes en une PR d'intégration (#786, #822), une CI d'environ une heure pour toutes ; pendant la construction de #822, #770, déjà en passage, est entrée seule malgré le retrait de son étiquette et a mis l'intégration en conflit.

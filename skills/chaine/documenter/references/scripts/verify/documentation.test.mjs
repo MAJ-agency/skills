@@ -11,6 +11,7 @@ import { after, test } from 'node:test';
 import {
   ecartsDuGlossaire,
   entreesTouchees,
+  fichiersGlossaire,
   indexRegles,
   lireSousRacine,
   lignesJugees,
@@ -40,7 +41,7 @@ const ANCIENS = [
 ];
 
 /** Une fiche de même forme que celle qu'un dépôt tire du gabarit. */
-const fiche = ({ interdits = ANCIENS, regles = 'docs/metier/regles/**/RULE_*.md', glossaire = true } = {}) => `---
+const fiche = ({ interdits = ANCIENS, regles = 'docs/metier/regles/**/RULE_*.md', glossaire = true, nomme = null } = {}) => `---
 paths:
   - "docs/**"
   - "GLOSSARY.md"
@@ -54,7 +55,7 @@ paths:
 Fichiers de règle : \`${regles}\`.
 
 Hors du contrôle des redites : \`docs/sources/**\`.
-${glossaire ? `\n## Le glossaire\n\nInterdit dans une entrée : ${interdits.map((m) => `« ${m} »`).join(', ')}.\n\nNi un renvoi : un identifiant \`RULE_\`, une décision \`A-n\`.\n` : ''}
+${glossaire ? `\n## Le glossaire\n\n${nomme === null ? '' : `Glossaire : ${nomme}\n\n`}Interdit dans une entrée : ${interdits.map((m) => `« ${m} »`).join(', ')}.\n\nNi un renvoi : un identifiant \`RULE_\`, une décision \`A-n\`.\n` : ''}
 ## Ce qu'on ne fait jamais
 
 - Recopier un énoncé.
@@ -284,6 +285,45 @@ test('contrôle : fiche absente, ligne « Interdit » absente, motif de règle a
     [fiche({ glossaire: false }), /la ligne « Interdit dans une entrée : « … », … » de la section « ## Le glossaire » ne se lit pas/],
     [fiche().replace(/^Fichiers de règle.*$/m, ''), /« Fichiers de règle : `<motif>` » ne se lit pas/],
     [fiche({ regles: '{{le motif des fichiers de règle}}' }), /une marque \{\{…\}\} n'est pas remplie/],
+  ];
+  for (const [laFiche, attendu] of cas) {
+    const r = controle(jouet({ laFiche }).racine);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, attendu);
+  }
+});
+
+const ENTREE_FAUTIVE = '# Projet\n\n## Langage\n\n**holder** — titulaire : la personne qui doit renouveler.\n';
+
+test('fiche : la ligne « Glossaire : » donne un ou plusieurs chemins ; ligne absente : null', () => {
+  assert.equal(fichiersGlossaire(fiche()), null);
+  assert.deepEqual(fichiersGlossaire(fiche({ nomme: '`CONTEXT.md`.' })), ['CONTEXT.md']);
+  assert.deepEqual(fichiersGlossaire(fiche({ nomme: '`CONTEXT.md`, `docs/LANGAGE.md`.' })), ['CONTEXT.md', 'docs/LANGAGE.md']);
+  assert.deepEqual(fichiersGlossaire(fiche({ nomme: 'aucun.' })), []);
+});
+
+test('contrôle : sans ligne « Glossaire : », chaque GLOSSARY.md est jugé comme avant', () => {
+  const r = controle(jouet({ glossaire: ENTREE_FAUTIVE }).racine);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /GLOSSARY\.md:\d+ — entrée « holder » : énoncé de règle \(« doit »\)/);
+});
+
+test('contrôle : un glossaire nommé « CONTEXT.md » est jugé, et GLOSSARY.md n\'est plus cherché', () => {
+  const nomme = jouet({ glossaire: '', laFiche: fiche({ nomme: '`CONTEXT.md`.' }), fichiers: { 'CONTEXT.md': ENTREE_FAUTIVE } });
+  const r = controle(nomme.racine);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /CONTEXT\.md:\d+ — entrée « holder » : énoncé de règle \(« doit »\)/);
+  const propre = jouet({ glossaire: ENTREE_FAUTIVE, laFiche: fiche({ nomme: '`CONTEXT.md`.' }), fichiers: { 'CONTEXT.md': '# Projet\n\n## Langage\n\n**holder** — titulaire.\n' } });
+  const ok = controle(propre.racine);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /1 glossaire\(s\)/);
+});
+
+test('contrôle : ligne « Glossaire : » avec une marque non remplie, sans chemin, ou vers un fichier absent : échoue en le disant', () => {
+  const cas = [
+    [fiche({ nomme: '`{{le fichier du glossaire}}`.' }), /une marque \{\{…\}\} n'est pas remplie/],
+    [fiche({ nomme: 'aucun.' }), /la ligne « Glossaire : `<fichier>` » .* ne porte aucun chemin lisible/],
+    [fiche({ nomme: '`docs/ABSENT.md`.' }), /le glossaire « docs\/ABSENT\.md », nommé par la ligne « Glossaire : », n'existe pas/],
   ];
   for (const [laFiche, attendu] of cas) {
     const r = controle(jouet({ laFiche }).racine);

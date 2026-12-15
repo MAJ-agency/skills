@@ -1,6 +1,6 @@
 # Standard de documentation — ce qu'un dépôt doit respecter pour qu'Anchorpost le lise
 
-> Brief d'entrée du **second grilling**, écrit le 2026-11-09 à la fin du premier (session de pose d'Anchorpost). À griller avec `/mattpocock-skills:grill-with-docs`, dans une session sur ce dépôt, avec le deuxième projet, le premier projet et Anchorpost attachés pour vérifier les faits. Rien ici n'est tranché sauf la section « Déjà décidé ».
+> Brief d'entrée du **second grilling**, écrit le 2026-11-09 à la fin du premier (session de pose d'Anchorpost). À griller avec `/mattpocock-skills:grill-with-docs`, dans une session sur ce dépôt, avec le deuxième projet, le premier projet et Anchorpost attachés pour vérifier les faits. Le grilling a eu lieu le 2026-11-10 : ses décisions sont sous « Décisions du second grilling ».
 
 ## Objet
 
@@ -108,5 +108,4 @@ Décisions de l'humain (MOA), sauf mention « défaut » : un choix technique tr
 
 ## À savoir avant de commencer
 
-- Deux correctifs de gabarits sont en attente dans ce dépôt (cartes de tâche proposées le 2026-11-09, corrigés localement dans Anchorpost) : `coverage-diff` refuse le premier push d'un dépôt neuf (distant vide) ; le barrel de `socle-contrats` doit ré-exporter avec l'extension `.ts` (Node charge les sources en direct), avec `allowImportingTsExtensions` (paquets, web) et `rewriteRelativeImportExtensions` (API).
 - Graphify ne sert pas de source : extraction non déterministe, graphe non versionné, absent des sessions cloud. Au mieux un assistant pour proposer des liens candidats.
