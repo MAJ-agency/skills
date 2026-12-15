@@ -1,10 +1,12 @@
 # Circuit des brouillons : une sous-PR ne passe la CI complète qu'une fois
 
-État : décisions du produit du 2026-12-08, prises par l'architecte au nom du produit (`P-79`). Part de `main` (9.37.0).
+État : décisions du produit du 2026-12-08, prises par l'architecte au nom du produit (`P-79`). Part de `main` (9.37.0). Décisions de l'architecte A-1 à A-5 du 2026-12-15, pour le ticket 2.
 
 ## Le problème
 
 Dans un projet en régime 8, une sous-PR passe la CI complète plusieurs fois : à sa sortie du brouillon, par la session qui l'a écrite, avant même sa relecture ; puis à chaque mise à jour avec son sujet ; puis encore au passage du capitaine. Les tours de relecture refusés en ajoutent. Le produit veut qu'une sous-PR ne passe la CI complète qu'une fois, juste avant sa fusion.
+
+Le dépôt `skills` lui-même paie une CI complète sur ses PR en brouillon, sans que personne ne lise ce résultat (faits 8 à 10, ticket 2).
 
 ## Faits établis
 
@@ -17,6 +19,12 @@ Relevé du 2026-12-08 sur `main` (9.37.0).
 5. **Sous CircleCI (organisation OAuth), la sortie du brouillon ne crée aucun pipeline** : seul un push, ou un déclenchement par l'API, en crée un.
 6. **Le repli A-38** (GitHub refuse la sortie du brouillon : fermer la PR, en rouvrir une hors brouillon) crée une PR neuve, sans les distributions, les verdicts ni la déclaration de périmètre de l'ancienne.
 7. **Le Relecteur relit déjà les brouillons** : `relecteur.mjs` liste toutes les PR ouvertes, et `decision-relecteur.mjs` ne lit pas `draft`.
+
+Relevé du 2026-12-15 sur `main` (9.53.1), pour la CI du dépôt `skills`.
+
+8. **La CI de `skills` vérifie tout sur un brouillon.** Le workflow `CI` (`.github/workflows/ci.yml`) se déclenche sur `pull_request` vers `main`, sans ligne `types:`. GitHub prend alors ses types par défaut : `opened`, `synchronize`, `reopened`. Chaque push sur un brouillon joue tous les jobs ; la sortie du brouillon n'en lance aucun.
+9. **Ce que coûte un brouillon.** Le 2026-12-15, une PR de carte de programme restée en brouillon a lancé huit CI : 79 minutes de jobs, sur 141 pour tout le dépôt depuis la veille. Un push coûte environ 18 minutes de jobs sur une PR de documentation, environ 35 sur une PR de code.
+10. **Le capitaine de `skills` ne lit pas ce vert.** Il suit la « Procédure d'un dépôt sans la chaîne » (`skills/chaine/architecte/references/lancement.md` l. 59) : il ignore un brouillon ; il lit les contrôles par `check-runs`, ~~le dernier run de chaque nom~~ tous les check-runs du sommet, ceux de chaque run de workflow (barré le 2026-12-15 : sur `MAJ-agency/skills#313`, le sommet portait deux `bancs`, l'échec d'un run de brouillon et le succès du run suivant ; `check-runs` rend les deux, même avec `filter=latest`, car chaque run est une suite distincte) ; il tient `success`, `neutral` et `skipped` pour verts. Il ne date pas les checks par la sortie du brouillon, à la différence du capitaine du skill `fusionner` (« Un vert du brouillon n'est jamais lu », plus bas).
 
 ## Les décisions (`P-79`)
 
@@ -42,6 +50,15 @@ Relevé du 2026-12-08 sur `main` (9.37.0).
 - **La passe de forme** reste hors brouillon : rien ne change pour elle.
 - **Le coût** : une lecture des événements de la PR de plus, pour chaque PR étiquetée, à chaque lecture de la file ; accepté par l'architecte.
 
+La CI du dépôt `skills` (ticket 2), décisions de l'architecte du 2026-12-15 :
+
+- **A-1 — Sur un brouillon, la CI de `skills` ne vérifie rien, et `bancs` est rouge.** Aucun job de bancs ne tourne : ni `perimetre`, ni `rapides`, ni `poses`, ni `references`, ni `documentation`, ni un job ajouté plus tard à `ci.yml`. Le job `bancs`, le check exigé par la protection de `main`, échoue avec la ligne « brouillon : rien n'est vérifié ; la CI tourne au premier push hors brouillon ». Raison : le capitaine de `skills` tient `skipped` pour vert et lit tous les check-runs du sommet (fait 10). Un vert de brouillon serait lu comme une preuve ; un rouge ne l'est jamais. ~~et le run lancé à la sortie du brouillon le remplace comme dernier run~~ (barré le 2026-12-15, fait 10 : le rouge reste lu ; A-5 garde le sommet fusionné de tout run de brouillon). C'est un écart volontaire avec B1 (vert sans rien vérifier) : B1 tient parce que le capitaine du skill `fusionner` ignore les checks d'avant la sortie du brouillon ; celui de `skills` ne le fait pas.
+- ~~**A-2 — La sortie du brouillon lance la CI complète.** `on.pull_request.types` porte `[opened, synchronize, reopened, ready_for_review]`. Raison : sans `ready_for_review`, la sortie du brouillon ne lance rien (fait 8), et le rouge de A-1 resterait le dernier run du sommet.~~ Remplacée par A-5 le 2026-12-15 : le run de la sortie du brouillon tourne sur un sommet qui porte déjà le rouge de A-1, et le capitaine lit les deux (fait 10).
+- **A-3 — Les jobs se sautent par une condition de job.** Chaque job de `ci.yml` sauf `bancs` porte un `if:` de job qui exige `github.event.pull_request.draft == false` ; un job qui a déjà un `if:` y ajoute cette condition. ~~La façon de sauter les jobs revient à la session : condition de job ou condition d'étape.~~ (barré le 2026-12-15, après la relecture du ticket 2 : une forme laissée libre, un banc ne peut pas la reconnaître). Une contrainte : sur une PR hors brouillon, le comportement et le coût de la CI ne changent pas. `bancs` y reste vert seulement si `perimetre`, `rapides` et `documentation` ont réussi, et si `poses` et `references` ont réussi ou ont été sautés par la règle de la documentation seule (`scripts/bancs.mjs`). Raison : seul `bancs` est exigé, et il tourne sur toute PR ; un job sauté n'y compte que par le résultat que `bancs` lit ; un job sauté au niveau du job ne démarre aucune machine, et un brouillon ne coûte que le job `bancs`. La forme de B1 (`if:` d'étape, jamais de job) vaut pour le gabarit des projets, dont chaque job est un check exigé.
+- **A-4 — CodeQL et Aikido restent hors du ticket.** Ce sont des applications GitHub, hors de `ci.yml`. Raison : aucun fichier du dépôt ne règle leur déclenchement.
+- **A-5 — Le dernier push d'une PR se fait hors brouillon.** `ci.yml` garde les types par défaut de `pull_request`, sans ligne `types:` : la sortie du brouillon ne lance rien (fait 8). Une PR en brouillon sort du brouillon, puis pousse son dernier commit : sa ligne `Status: Fait — PR #<n>`, ou la mise à jour avec `main`. Ce push lance la CI complète sur un sommet qu'aucun run de brouillon n'a touché. Raison : le capitaine lit tous les check-runs du sommet (fait 10) ; un sommet qui a porté un run de brouillon garde le rouge de A-1. Fichiers changés : cette spec, le ticket 2, `plafonds-gel-et-roles.spec.md` (A-13).
+
 ## Tickets
 
 1. [Le capitaine sort les brouillons validés](issues/1-le-capitaine-sort-les-brouillons-valides.issue.md)
+2. [La CI de `skills` ne vérifie pas les brouillons](issues/2-la-ci-de-skills-ne-verifie-pas-les-brouillons.issue.md)
