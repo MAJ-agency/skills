@@ -22,11 +22,12 @@ Les décisions sont dans la spec, A-1 à A-4 ; elles ne se recopient pas ici. Ce
 3. **`bancs` sur un brouillon (A-1).** Le job garde `if: always()` et tourne toujours. Son étape reçoit `BROUILLON: ${{ github.event.pull_request.draft }}` dans son `env:` : aucune expression dans un `run:` (test « aucun workflow n'écrit d'expression dans un `run:` » de `scripts/depot.test.mjs`). Le script lit `BROUILLON` avant tout le reste :
    - `true` : il écrit la ligne « brouillon : rien n'est vérifié ; la CI tourne à la sortie du brouillon », puis sort en erreur ;
    - `false` : il applique la règle d'aujourd'hui (point 4) ;
-   - toute autre valeur, vide comprise : il écrit une ligne qui nomme la valeur lue, puis sort en erreur.
+   - toute autre valeur, vide comprise : il écrit la ligne « brouillon : valeur inconnue : <valeur lue> », puis sort en erreur.
+
+   Les lignes du script d'aujourd'hui restent telles quelles, après ce test de `BROUILLON`, dont la ligne de contrôle `[ "$PERIMETRE" = success ] && [ "$RAPIDES" = success ] && [ "$DOCUMENTATION" = success ] || exit 1`.
 4. **Hors brouillon, rien ne change (A-3).** Les commandes des jobs et la règle de `bancs` restent celles d'aujourd'hui. Dans le test « le workflow de contrôle se lance sur toute PR vers main et joue tous les groupes de bancs » de `scripts/depot.test.mjs` :
    - l'assertion `!aLigne(w, /^\s+types:/)` (« pas de filtre types: ») est remplacée par l'assertion de la ligne `types:` exacte du point 1 ; le titre du test et son message peuvent changer en conséquence ;
-   - l'assertion de la ligne de contrôle de `bancs` (`[ "$PERIMETRE" = success ] && …`) suit la nouvelle forme du script, si elle change, et vérifie toujours que `perimetre`, `rapides` et `documentation` doivent être à `success` ;
-   - les autres assertions restent.
+   - les autres assertions restent, dont celle de la ligne de contrôle de `bancs` (point 3).
 5. **L'en-tête de `ci.yml`.** Le commentaire de tête dit la garde de brouillon, la ligne `types:`, et cite A-1 et A-2 de la spec `circuit-des-brouillons` pour l'écart avec le gabarit des projets.
 6. **Le banc.** Voir « Preuves attendues ».
 
@@ -35,9 +36,9 @@ Les décisions sont dans la spec, A-1 à A-4 ; elles ne se recopient pas ici. Ce
 | Surface | Preuve |
 | --- | --- |
 | A-2, les types | un banc lit `.github/workflows/ci.yml` et trouve, sous `on.pull_request`, `types: [opened, synchronize, reopened, ready_for_review]` |
-| A-1, la garde | le même banc liste les clés écrites directement sous `jobs:` et vérifie que chacune, sauf `bancs`, porte au niveau du job un `if:` qui commence par `github.event.pull_request.draft == false` ; un job ajouté sans cette condition le rougit |
+| A-1, la garde | le même banc liste les clés écrites directement sous `jobs:` et vérifie la ligne `if:` de niveau job de chacune, à l'exact : `if: github.event.pull_request.draft == false && needs.perimetre.outputs.lourds == 'true'` pour `poses` et `references`, `if: always()` pour `bancs`, `if: github.event.pull_request.draft == false` pour toutes les autres ; un job ajouté sans cette ligne le rougit |
 | A-1, `bancs` rouge | le banc extrait le script du job `bancs` et le joue sous `bash` avec `BROUILLON=true` : sortie non nulle, la ligne de A-1 écrite |
-| `bancs`, valeur inconnue | le même script, joué avec `BROUILLON` vide : sortie non nulle |
+| `bancs`, valeur inconnue | le même script, joué avec `BROUILLON=oui` puis avec `BROUILLON` vide : sortie non nulle, et la ligne « brouillon : valeur inconnue : oui » écrite pour la première |
 | A-3, hors brouillon | le même script, joué avec `BROUILLON=false` : vert pour `perimetre`, `rapides` et `documentation` à `success` et `poses`, `references` à `success` ou `skipped` ; rouge pour toute autre valeur de chacun |
 | non-régression | `pnpm test` vert, dont `scripts/depot.test.mjs` et `scripts/bancs.test.mjs` |
 | l'en-tête de `ci.yml` (point 5) | sans test : un commentaire ne s'exécute pas ; la revue de la PR le lit |
