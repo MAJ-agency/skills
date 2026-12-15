@@ -117,6 +117,16 @@ test("titresEtiquetes : l'étiquette se lit partout dans le titre, sous it, test
   assert.deepEqual(titresEtiquetes("describe('[RULE_NORD_LIC-12#lien-expire] invitations', () => {})")[0].etiquettes, [{ regle: 'RULE_NORD_LIC-12', cas: 'lien-expire' }]);
   assert.deepEqual(titresEtiquetes("it('[pas une règle] x')"), []);
   assert.deepEqual(titresEtiquetes(`// it('[${ID}#nominal] commenté')`), []);
+  // Le titre seul sur sa ligne, l'appel ouvert à la ligne d'avant (la forme que Prettier rend pour un titre long), sous
+  // `it(` comme sous un `it.each([…])(` écrit sur plusieurs lignes ; un appel qui n'est pas un test ne compte pas.
+  const long = ['  it.each([', '    ["a", 1],', '  ])(', `    "[${ID}#nominal] un titre long (%s)",`, '    () => {},', '  );', '  it.skip(', `    '[${ID}#montant-nul] mort',`, '  () => {});', '  journal(', `    "[${ID}#nominal] pas un test",`, '  );'].join('\n');
+  assert.deepEqual(
+    titresEtiquetes(long).map((l) => [l.titre, l.mort]),
+    [
+      [`[${ID}#nominal] un titre long (%s)`, false],
+      [`[${ID}#montant-nul] mort`, true],
+    ],
+  );
 });
 
 test("le niveau et le verdict de chaque cas : level-too-low avec les niveaux acceptés, no-proof, prouvé au niveau ; à classer lu comme basse ; une règle rejetée rendue sans écart", () => {

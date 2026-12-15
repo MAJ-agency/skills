@@ -18,7 +18,8 @@
 //   - les cas déclarés dans l'en-tête du fichier de la règle (`cases[].id` et `cases[].kind`), lus par `casDeRegle` du
 //     calcul de la double relecture (`scripts/chaine/double-relecture.mjs`, skill fusionner), sans bibliothèque YAML ;
 //   - les tests dont le titre porte l'étiquette `[RULE_…#<cas>]`, n'importe où dans le titre (`it`, `test`, `describe`… ;
-//     une étiquette sur un `describe` vaut pour ses tests, la preuve rendue porte le titre du `describe`), dans les
+//     une étiquette sur un `describe` vaut pour ses tests, la preuve rendue porte le titre du `describe` ; le titre peut
+//     être seul sur la ligne qui suit l'appel, comme Prettier l'écrit pour un titre long), dans les
 //     fichiers de test suivis par git, et non suivis non ignorés ; un test mort ne prouve rien ;
 //   - le niveau de chaque preuve, par son chemin ; un cas est prouvé quand une preuve au moins est d'un niveau accepté,
 //     sinon il lui manque `no-proof` ou `level-too-low`, avec les niveaux acceptés ;
@@ -276,25 +277,46 @@ const commentee = (l) => /^\s*(?:\/\/|\/?\*)/.test(l);
 export function titresEtiquetes(texte) {
   const lignes = texte.split('\n');
   const rendus = [];
+  /** L'état de l'appel de la ligne `i` (nom, modificateurs, suite de la ligne), et des blocs qui l'englobent. */
+  const etatEnglobe = (i, nom, mods, suite) => {
+    let { mort, conditionnel } = etatDeLAppel(nom, mods, suite);
+    let niveau = indentation(lignes[i]);
+    for (let j = i - 1; j >= 0 && niveau > 0; j--) {
+      if (lignes[j].trim() === '' || commentee(lignes[j]) || indentation(lignes[j]) >= niveau) continue;
+      niveau = indentation(lignes[j]);
+      const bloc = APPEL_SANS_TITRE.exec(lignes[j]);
+      if (!bloc) continue;
+      const e = etatDeLAppel(bloc[1], bloc[2], lignes[j].slice(bloc.index));
+      mort ||= e.mort;
+      conditionnel ||= e.conditionnel;
+    }
+    return { mort, conditionnel };
+  };
+  const rendre = (titre, etat) => {
+    const etiquettes = [...titre.matchAll(ETIQUETTE)].map((e) => ({ regle: e[1], cas: e[2] ?? null }));
+    if (etiquettes.length > 0) rendus.push({ titre, etiquettes, ...etat });
+  };
   for (let i = 0; i < lignes.length; i++) {
     if (commentee(lignes[i])) continue;
-    for (const m of lignes[i].matchAll(APPEL)) {
-      const titre = m[4];
-      const etiquettes = [...titre.matchAll(ETIQUETTE)].map((e) => ({ regle: e[1], cas: e[2] ?? null }));
-      if (etiquettes.length === 0) continue;
-      let { mort, conditionnel } = etatDeLAppel(m[1], m[2], lignes[i].slice(m.index));
-      let niveau = indentation(lignes[i]);
-      for (let j = i - 1; j >= 0 && niveau > 0; j--) {
-        if (lignes[j].trim() === '' || commentee(lignes[j]) || indentation(lignes[j]) >= niveau) continue;
-        niveau = indentation(lignes[j]);
-        const bloc = APPEL_SANS_TITRE.exec(lignes[j]);
-        if (!bloc) continue;
-        const e = etatDeLAppel(bloc[1], bloc[2], lignes[j].slice(bloc.index));
-        mort ||= e.mort;
-        conditionnel ||= e.conditionnel;
+    for (const m of lignes[i].matchAll(APPEL)) rendre(m[4], etatEnglobe(i, m[1], m[2], lignes[i].slice(m.index)));
+    // Le titre seul sur sa ligne, l'appel ouvert à la ligne d'avant (`it(`, ou `it.each([…])(` sur plusieurs lignes) :
+    // la forme que Prettier rend pour un titre long.
+    const seul = /^\s*(['"`])((?:\\.|(?!\1)[^\\\n])*)\1\s*,?\s*$/.exec(lignes[i]);
+    if (!seul) continue;
+    let p = i - 1;
+    while (p >= 0 && lignes[p].trim() === '') p--;
+    if (p < 0 || !/\(\s*$/.test(lignes[p])) continue;
+    let appel = null;
+    for (let k = p; k >= 0 && k >= p - 200; k--) {
+      if (k < p && indentation(lignes[k]) !== indentation(lignes[p])) continue;
+      const a = new RegExp(`^\\s*${APPEL_SANS_TITRE.source.replace(/^\\b/, '')}`).exec(lignes[k]);
+      if (a) {
+        appel = { k, a };
+        break;
       }
-      rendus.push({ titre, etiquettes, mort, conditionnel });
+      if (k < p) break;
     }
+    if (appel) rendre(seul[2], etatEnglobe(appel.k, appel.a[1], appel.a[2], lignes[appel.k].slice(appel.a.index)));
   }
   return rendus;
 }
