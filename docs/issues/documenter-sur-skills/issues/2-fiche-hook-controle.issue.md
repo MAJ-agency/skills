@@ -1,6 +1,6 @@
 # La fiche de documentation, le hook et le contrôle posés dans le dépôt `skills`
 
-Status: ready-for-agent
+Status: Fait — PR #309
 Type: task
 Modèle: sonnet — une fiche à remplir d'après des décisions prises, des scripts à copier tels quels, un branchement de hook, un fichier neuf ; aucun choix de conception.
 Blocked by: 1
@@ -35,6 +35,7 @@ Après le ticket 1, le dépôt `skills` n'a toujours ni fiche `.claude/rules/doc
 - `CLAUDE.md` : une section « Documentation » d'une ligne, qui renvoie à la fiche. La ligne `Status:` du ticket 1 passe à « Fait — PR #308 ».
 - Essai du hook (deux transcriptions dans le scratchpad), sur `Write` de `docs/x.md` : sans appel au skill, code 2 ; avec la ligne `Skill` de `maj-skills:documenter`, code 0. Le hook, une fois branché, a aussi refusé une première écriture de `CLAUDE.md` faite sans le skill.
 - Bancs des scripts copiés et banc d'égalité : 70 tests, 70 réussis.
+- `pnpm test` en entier : 2263 tests, 2257 réussis, 6 échecs dans des bancs de pose et de relecture. Rejoués seuls, `references-posees` (régime 8, `tests-creux.test.mjs`) et « copies-reformatees 1 » échouent aussi sur `origin/main` ; « chaîne seule » sous circleci réussit seul ; trois échecs n'ont pas été rejoués seuls. Aucun banc n'a été sauté ni assoupli.
 - Sortie de `node scripts/verify/documentation.mjs` (code 1, 26 écarts, tous dans `CONTEXT.md` : c'est l'entrée du ticket 3 ; la partie « redites » rend zéro) :
 
 ```text
