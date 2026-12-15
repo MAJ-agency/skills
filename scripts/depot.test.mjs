@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
 import { nomsDeProjets } from "./noms-de-projets.mjs";
@@ -146,10 +146,10 @@ test("aucun workflow n'utilise que des actions épinglées par empreinte", () =>
 
 // Les groupes de `scripts/bancs.mjs` couvrent exactement les bancs de `pnpm test` (banc `bancs.test.mjs`) : le workflow
 // joue chaque groupe, et le job `bancs`, exigé sur main, rassemble leurs résultats.
-test("le workflow de contrôle se lance sur toute PR vers main et joue tous les groupes de bancs", () => {
+test("le workflow de contrôle se lance sur toute PR vers main, dont la sortie du brouillon, et joue tous les groupes de bancs", () => {
   const w = workflow();
   assert.ok(surPrVersMain(w), `${CI} : déclencheur pull_request vers main attendu`);
-  assert.ok(!aLigne(w, /^\s+types:/), `${CI} : pas de filtre types: (brouillons compris)`);
+  assert.ok(aLigne(w, /^ {4}types: \[opened, synchronize, reopened, ready_for_review\]$/), `${CI} : types: attendu, la sortie du brouillon lance la CI (spec circuit-des-brouillons, A-2)`);
   assert.ok(!aLigne(w, /^\s+push:/), `${CI} : pas de déclencheur push`);
   assert.ok(commande(w, "pnpm install --frozen-lockfile"), `${CI} : installation figée attendue`);
   assert.ok(aLigne(w, /^\s+run: node scripts\/bancs\.mjs jouer rapides --tranche "\$TRANCHE\/2"$/), `${CI} : groupe rapides en deux tranches attendu`);
@@ -205,6 +205,82 @@ test("lecteur sousCle : entrées piégées", () => {
   assert.deepEqual(sousCle("concurrency:\r\n  group: g\r\n  cancel-in-progress: false", "concurrency"), ["group: g", "cancel-in-progress: false"], "CRLF, dernière ligne sans fin");
   assert.deepEqual(sousCle("concurrency:\n  group: g\n    x: y\njobs:\n  group: h", "concurrency"), ["group: g"], "plus indenté ou après la clé suivante : pas pris");
   assert.equal(sousCle("on: push", "on"), null, "variante voisine : on: sur une ligne");
+});
+
+// Brouillon (spec circuit-des-brouillons, A-1 à A-3) : chaque job saute par une condition de job, sauf `bancs`, qui
+// tourne toujours et est rouge sur un brouillon.
+const SANS_BROUILLON = "if: github.event.pull_request.draft == false";
+const SI_LOURDS = `${SANS_BROUILLON} && needs.perimetre.outputs.lourds == 'true'`;
+// Les lignes d'un job : de sa clé jusqu'à la clé suivante.
+const blocJob = (w, nom) => {
+  const l = lignes(w);
+  const debut = l.findIndex((x) => x.trimEnd() === `  ${nom}:`);
+  if (debut < 0) return [];
+  const fin = l.findIndex((x, i) => i > debut && /^ {2}\S/.test(x) && !/^ {2}#/.test(x));
+  return l.slice(debut + 1, fin < 0 ? undefined : fin);
+};
+const ifDuJob = (w, nom) => blocJob(w, nom).filter((x) => /^ {4}if:/.test(x)).map((x) => x.trim());
+// Le script du `run: |` du job : ses lignes, sans l'indentation du bloc.
+const scriptDuJob = (w, nom) => {
+  const b = blocJob(w, nom);
+  const i = b.findIndex((x) => /^\s+run: \|\s*$/.test(x));
+  if (i < 0) return "";
+  const ind = indentation(b[i]) + 2;
+  const corps = [];
+  for (const x of b.slice(i + 1)) {
+    if (x.trim() !== "" && indentation(x) < ind) break;
+    corps.push(x.slice(ind));
+  }
+  return corps.join("\n");
+};
+const jouerBancs = (script, env) => {
+  const r = spawnSync("bash", ["-c", script], { env: { PATH: process.env.PATH, ...env }, encoding: "utf8" });
+  return { code: r.status, sortie: r.stdout };
+};
+const ETATS = (o) => ({ PERIMETRE: "success", RAPIDES: "success", POSES: "success", REFERENCES: "success", DOCUMENTATION: "success", ...o });
+
+test("lecteurs de la garde de brouillon : entrées piégées", () => {
+  const w = "jobs:\r\n  a:\r\n    if: x\r\n    steps:\r\n      - if: y\r\n  b:\r\n    run: z\r\n";
+  assert.deepEqual(ifDuJob(w, "a"), ["if: x"], "CRLF, if: d'étape non pris");
+  assert.deepEqual(ifDuJob(w, "b"), []);
+  assert.deepEqual(ifDuJob(w, "absent"), []);
+  assert.equal(scriptDuJob("  j:\n    steps:\n      - env:\n          A: 1\n        run: |\n          echo a\n\n          echo b\n      - run: c\n", "j"), "echo a\n\necho b");
+});
+
+test("ci.yml : chaque job saute sur un brouillon, sauf bancs (A-1, A-3)", () => {
+  const w = workflow();
+  const jobs = sousCle(w, "jobs").map((x) => x.replace(/:$/, ""));
+  assert.ok(jobs.includes("bancs"), `${CI} : job bancs attendu`);
+  for (const j of jobs) {
+    const attendu = j === "bancs" ? "if: always()" : ["poses", "references"].includes(j) ? SI_LOURDS : SANS_BROUILLON;
+    assert.deepEqual(ifDuJob(w, j), [attendu], `${CI} : le job ${j} porte la ligne « ${attendu} » au niveau du job`);
+  }
+  assert.ok(aLigne(w, /^\s+BROUILLON: \$\{\{ github\.event\.pull_request\.draft \}\}$/) && blocJob(w, "bancs").some((x) => /^\s+BROUILLON: \$\{\{ github\.event\.pull_request\.draft \}\}$/.test(x)), `${CI} : bancs lit l'état de brouillon`);
+});
+
+test("ci.yml : bancs est rouge sur un brouillon ou une valeur inconnue, et inchangé hors brouillon (A-1, A-3)", () => {
+  const script = scriptDuJob(workflow(), "bancs");
+  assert.notEqual(script, "", `${CI} : script du job bancs introuvable`);
+  const brouillon = jouerBancs(script, ETATS({ BROUILLON: "true" }));
+  assert.notEqual(brouillon.code, 0);
+  assert.match(brouillon.sortie, /^brouillon : rien n'est vérifié ; la CI tourne à la sortie du brouillon$/m);
+  const oui = jouerBancs(script, ETATS({ BROUILLON: "oui" }));
+  assert.notEqual(oui.code, 0);
+  assert.match(oui.sortie, /^brouillon : valeur inconnue : oui$/m);
+  const vide = jouerBancs(script, ETATS({ BROUILLON: "" }));
+  assert.notEqual(vide.code, 0);
+  assert.match(vide.sortie, /^brouillon : valeur inconnue : $/m);
+  const nu = jouerBancs(script, { PERIMETRE: "success", RAPIDES: "success", POSES: "success", REFERENCES: "success", DOCUMENTATION: "success" });
+  assert.notEqual(nu.code, 0, "BROUILLON absent : rouge");
+  const hors = (o) => jouerBancs(script, ETATS({ BROUILLON: "false", ...o })).code;
+  assert.equal(hors({}), 0);
+  assert.equal(hors({ POSES: "skipped", REFERENCES: "skipped" }), 0);
+  for (const j of ["PERIMETRE", "RAPIDES", "DOCUMENTATION"]) {
+    for (const v of ["failure", "cancelled", "skipped"]) assert.notEqual(hors({ [j]: v }), 0, `${j}=${v}`);
+  }
+  for (const j of ["POSES", "REFERENCES"]) {
+    for (const v of ["failure", "cancelled"]) assert.notEqual(hors({ [j]: v }), 0, `${j}=${v}`);
+  }
 });
 
 // La carte d'un programme : son gabarit porte les sections de la carte de chantier qu'elle partage,
