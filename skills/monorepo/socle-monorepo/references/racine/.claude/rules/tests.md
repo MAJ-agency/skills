@@ -78,8 +78,9 @@ Une fonction pure qui porte un invariant métier chiffré — montants, quantit�
 
 ## Commandes
 
+<!-- prettier-ignore-start -->
 - `pnpm check` : build, lint, typecheck, cycles, toutes briques — ne joue aucun test.
 - `pnpm check:commit` : typecheck et tests sans infra, joué au pre-commit.
 - `pnpm check:gates` : les gates propres à chaque brique, chacune expose le sien.
-
 <!-- socle:tests-commandes -->
+<!-- prettier-ignore-end -->
