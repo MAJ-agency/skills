@@ -116,6 +116,7 @@ test("la fiche du socle : chargée par chemin, ses sections, remplie pour l'arbo
     "`docs/features/<feature>/<ctx>/SPEC_<CTX>_<TRI>-<n>-<slug>.spec.md`",
     "`docs/programmes/<nom>.programme.md`",
     "`docs/questions-ouvertes.md`",
+    "Glossaire : `GLOSSARY.md`.",
     "Fichiers de règle : `docs/metier/regles/**/RULE_*.md`.",
     "Hors du contrôle des redites : `docs/sources/**`, `docs/agents/gabarits/**`.",
     "- `pnpm check:contexte` : le contrôle `scripts/verify/documentation.mjs`",
@@ -131,7 +132,7 @@ test("le gabarit de la fiche : ses sections communes, ses paths: et ses marques 
   const entete = gabarit.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
   assert.match(entete, /^paths:\n {2}\{\{[^}]+\}\}$/, "les paths: sont une marque à remplir");
   const marques = [...gabarit.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]);
-  for (const m of ["le motif des fichiers de règle", "les dossiers de la documentation", "le fichier de la règle", "le glossaire"])
+  for (const m of ["le motif des fichiers de règle", "les dossiers de la documentation", "le fichier de la règle", "le glossaire", "le fichier du glossaire"])
     assert.ok(marques.includes(m), `marque « {{${m}}} »`);
   assert.ok(marques.some((m) => m.startsWith("les commandes de contrôle du dépôt")), "les commandes de contrôle sont une marque");
   assert.ok(marques.some((m) => m.startsWith("les chemins de la documentation")), "les paths: sont une marque");
@@ -139,7 +140,7 @@ test("le gabarit de la fiche : ses sections communes, ses paths: et ses marques 
   const table = gabarit.split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| Information") && !l.startsWith("| ---"));
   assert.ok(table.length >= 10);
   for (const l of table.filter((x) => !x.includes("`README.md`"))) assert.match(l.split(" | ")[1], /^\{\{[^}]+\}\}$/, `ligne de table sans marque : ${l}`);
-  exiger(GABARIT, ["Interdit dans une entrée : « doit »,", "Fichiers de règle : `{{le motif des fichiers de règle}}`.", "Hors du contrôle des redites :", "`scripts/agent/garde-documentation.mjs`", "`scripts/verify/documentation.mjs`"]);
+  exiger(GABARIT, ["Glossaire : `{{le fichier du glossaire}}`.", "Interdit dans une entrée : « doit »,", "Fichiers de règle : `{{le motif des fichiers de règle}}`.", "Hors du contrôle des redites :", "`scripts/agent/garde-documentation.mjs`", "`scripts/verify/documentation.mjs`"]);
   // Les exemples sont inventés.
   assert.doesNotMatch(gabarit, /\bP-9[0-9]\b|\bP-10[0-9]\b/);
 });
