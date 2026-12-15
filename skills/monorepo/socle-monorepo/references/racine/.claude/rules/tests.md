@@ -34,7 +34,7 @@ Le critère de séparation est **le besoin d'infrastructure**, pas la couche : u
 
 ## Ce qu'une règle doit prouver, selon sa criticité
 
-Projet suivi par Anchorpost, index au pivot 3 (la règle des déclarations par niveau du standard d'Anchorpost) : jamais un nombre de tests ; un cas attendu est prouvé quand une preuve au moins porte son étiquette **au niveau qu'exige la criticité de la règle**.
+Projet au pivot 3 (la clé `regles.schema` du contrat `.claude/chaine.json`, sinon l'index Anchorpost ; la règle des déclarations par niveau du standard d'Anchorpost) : jamais un nombre de tests ; un cas attendu est prouvé quand une preuve au moins porte son étiquette **au niveau qu'exige la criticité de la règle**.
 
 | Criticité de la règle | Cas normal (`nominal`) | Cas limite (`edge`) | Entrée invalide ou refus (`invalid`, `refusal`) |
 | --------------------- | ---------------------- | ------------------- | ----------------------------------------------- |
@@ -42,7 +42,9 @@ Projet suivi par Anchorpost, index au pivot 3 (la règle des déclarations par n
 | moyenne               | une preuve             | une preuve          | une preuve P1 ou P2                             |
 | haute                 | une preuve P2          | une preuve          | une preuve P1 ou P2                             |
 
-P1 est la frontière de l'API (`apps/api/test/**`), P2 le bout en bout (`tests/**`, `e2e/**`, `*.e2e-cli.spec.ts`). Une règle est « prouvée » quand elle déclare un cas normal, que chacun de ses cas est prouvé et, moyenne ou haute, que chacune des dix familles de cas limites a sa réponse ; « partielle » quand elle a une preuve sans l'être (un cas sans preuve, aucun cas déclaré, pas de cas normal, une famille sans réponse). Une règle moyenne ou haute répond aux dix familles (un cas, un « sans objet » motivé, ou une question ouverte, qui la laisse partielle) : c'est le skill `criticite` qui les écrit, avant le code. Le gate `preuves` (`scripts/verify/preuves.mjs`, pre-push et fin de tour, posé par le skill `socle-tests`) joue `anchorpost compare` contre ce sur quoi le travail sera fusionné : il dit les cas sans preuve et les niveaux qui manquent sur les règles que le diff touche, en avertissement tant que le projet est en `observe`, en refus en `enforce`.
+Les valeurs font foi dans `scripts/verify/preuves-grille.json` (skill `tickets`) ; cette table les redit.
+
+P1 est la frontière de l'API (`apps/api/test/**`), P2 le bout en bout (`tests/**`, `e2e/**`, `*.e2e-cli.spec.ts`). Une règle est « prouvée » quand elle déclare un cas normal, que chacun de ses cas est prouvé et, moyenne ou haute, que chacune des dix familles de cas limites a sa réponse ; « partielle » quand elle a une preuve sans l'être (un cas sans preuve, aucun cas déclaré, pas de cas normal, une famille sans réponse). Une règle moyenne ou haute répond aux dix familles (un cas, un « sans objet » motivé, ou une question ouverte, qui la laisse partielle) : c'est le skill `criticite` qui les écrit, avant le code. Le gate `preuves` (`scripts/verify/preuves.mjs`, pre-push et fin de tour, posé par le skill `socle-tests`) joue `anchorpost compare` contre ce sur quoi le travail sera fusionné : il dit les cas sans preuve et les niveaux qui manquent sur les règles que le diff touche, en avertissement tant que le projet est en `observe`, en refus en `enforce`. Sans index, `scripts/verify/preuves-cas.mjs --controle` (skill `tickets`) dit les cas sans preuve et les niveaux trop bas, en `observe` ou en `enforce` selon `regles.preuves` du contrat.
 
 ## Le jour et l'heure
 

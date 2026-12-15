@@ -1,6 +1,6 @@
 # Le niveau exigé de chaque cas : calculé, porté par le ticket, vérifié sans Anchorpost
 
-Status: ready-for-agent
+Status: Fait — PR #300
 Type: task
 Modèle: opus — un script de comptage qui gagne le niveau, une grille en données copiée dans chaque projet et reposée sans perdre les réglages du projet, le gate `tickets`, le contexte de la revue, le critère `T3` en double exemplaire, les consignes de l'architecte et du conducteur, et un repli pour les projets non reposés ; le tout sur une branche en conflit avec `main`, à fusionner sans rebase.
 Blocked by: 1 (le ticket 2 n'est pas sur `main` : il se livre dans la même PR que celui-ci, voir « Ce que la session porte »)
@@ -167,3 +167,12 @@ Chaque décision est tranchée ; la session ne les rouvre pas. Un doute qui rest
 ## Comments
 
 - 2026-12-15 — Relu seul avant le code : trois passages (maj-skills:axe-de-relecture, Sonnet) ; constats du troisième corrigés, lancement décidé par le produit
+- 2026-12-15 — Choix non tranchés par le ticket, décidés prudemment par la session :
+  - `--exigences` : un ticket dont les lignes `Règles:` et `Prouve:` ne citent aucune règle est « illisible » (sortie 2), comme un ticket sans ces lignes.
+  - `--controle` ne vérifie le genre des cas que pour les règles qu'il juge : un en-tête mal formé hors du diff ne bloque pas le push de tous ; le compte sans option, lui, vérifie toutes les règles. Le contexte de la revue ne vérifie que les règles du ticket.
+  - `--controle` compare l'arbre de travail au point de départ commun de la base et de `HEAD` (`git merge-base`), pour ne pas juger ce que la base a reçu depuis ; sans ancêtre commun, la base elle-même.
+  - `horsTable` ne liste que les tests vivants ; un fichier de recette n'est ni lu ni listé.
+  - Gate : une étiquette sans cas reste un avertissement, même en `enforce` (la décision 19 ne la range pas parmi les refus) ; `--controle` la refuse en `enforce` (décision 17).
+  - Contexte de la revue : avec un index au pivot 3, « Preuves des cas » est désormais rendue, pour information (décision 22) ; elle ne l'était pas au ticket 2.
+  - `--reposer-grille` recopie le texte du plugin tel quel quand `cheminsDuProjet` du projet est celui du plugin, et sinon réécrit le JSON avec la clé du projet ; un second passage ne change rien.
+  - La grille porte `$comment` en liste de phrases, une par clé.

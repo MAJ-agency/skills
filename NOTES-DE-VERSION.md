@@ -2,6 +2,31 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.52.0 — 2026-12-15
+
+Décisions du produit du 2026-12-10 et du 2026-12-15 : la revue de ticket reste la garde des PR de code, et sans l'outil Anchorpost la chaîne tient de bout en bout. Le skill `criticite` pose la criticité et les cas, inchangé ; chaque cas reçoit un niveau exigé calculé par une grille ; le conducteur le reporte dans le ticket ; un contrôle par une machine et la revue vérifient que chaque test existe au bon niveau. Avec un index Anchorpost, le compte se compare à l'index, qui reste la référence pour la MOA.
+
+### Ce qui change
+
+- **Les preuves des cas se comptent sans la CLI** (skill `tickets`, `scripts/verify/preuves-cas.mjs`). Au pivot 3, le script lit les cas et leur genre dans l'en-tête de chaque règle, cherche les tests qui portent l'étiquette `[RULE_…#cas]` (partout dans le titre, sur un test ou sur un `describe`) et écarte les tests morts (`skip`, `todo`, `skipIf`, `runIf`, `xit`…). Il rend en JSON, pour chaque cas, ses preuves, leur niveau, `prouve` et `manque` (`no-proof` ou `level-too-low`), les étiquettes qui visent un cas non déclaré et les tests étiquetés qu'aucun motif ne range.
+- **La grille en données** : `scripts/verify/preuves-grille.json`, les niveaux acceptés par criticité et par genre de cas, et la table des chemins de test. Ses valeurs sont celles de la CLI Anchorpost 2.0.4, à l'identique. Un projet n'y règle que `cheminsDuProjet`. La fiche des tests du socle la redit et renvoie au fichier.
+- **`--exigences <ticket>`** rend, pour chaque cas des règles du ticket, la ligne de `## Surfaces` avec son niveau exigé ; le conducteur y met le fichier de test prévu et le titre du test (`chantier` § 3, point 2, et `architecte` § 5).
+- **`--controle`**, joué par `check:tickets`, juge les règles que touche le diff : les cas sans preuve, les niveaux trop bas, les étiquettes sans cas. Le mode se lit dans la clé `regles.preuves` du contrat : `observe` (le défaut) avertit, `enforce` refuse. Le gabarit du contrat porte `"regles": { "schema": 3, "preuves": "observe" }`.
+- **La comparaison avec l'index** : avec un index au pivot 3, chaque écart entre le compte du script et l'index est un avertissement qui nomme le cas, les deux résultats et la cause probable ; `--controle` ne refuse alors jamais.
+- **Le gate `tickets`** juge le niveau du fichier prévu de chaque cas (le premier chemin entre accents graves de la colonne « Preuve »), avec ou sans index, au mode `regles.preuves` sans index.
+- **`T3` sans index** lit le niveau dans la section « Preuves des cas » du contexte : `no-proof` et `level-too-low` sont des écarts ; l'axe juge ce que le chemin ne dit pas. Le pivot se lit dans le contrat d'abord, puis dans l'index.
+- `casDeRegle` (`double-relecture.mjs`, skill `fusionner`) rend aussi le genre des cas. `M2` et le gabarit de règle ne supposent plus la fiche ni l'index.
+- Reste lié à Anchorpost : les preuves d'un fichier `cas/*.json`, les parcours Maestro, le gate `preuves` de `socle-tests`.
+- Spec et tickets : `docs/issues/criticite-sans-anchorpost/` (tickets 2 et 3).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `tickets` (étape 1) : copier `scripts/verify/`, sans écraser `preuves-grille.json` si le projet l'a déjà, puis `node scripts/verify/preuves-cas.mjs --reposer-grille <grille du plugin>` ; ajouter `node scripts/verify/preuves-cas.mjs --controle` à `check:tickets`, après `coherence-doc.mjs` ; reprendre le gabarit de ticket.
+- Reposer `fusionner` (`scripts/chaine/double-relecture.mjs`) et `revue-de-ticket` (`scripts/chaine/contexte-ticket.mjs`), et le gabarit `docs/agents/gabarits/regle.md`.
+- Un projet au pivot 3 sans index peut écrire `regles.preuves` dans `.claude/chaine.json` ; passer à `enforce` est une décision du produit.
+- Un projet suivi par Anchorpost : rien d'obligatoire ; la comparaison avertit sans bloquer.
+- Un projet qui ne repose pas garde son comportement : chaque consigne neuve dit son repli (l'index, ou la grille de la fiche des tests du projet).
+
 ## 9.51.0 — 2026-12-13
 
 Cas vécu dans un projet : le capitaine réunissait à la main les PR prêtes en une PR d'intégration (#786, #822), une CI d'environ une heure pour toutes ; pendant la construction de #822, #770, déjà en passage, est entrée seule malgré le retrait de son étiquette et a mis l'intégration en conflit.

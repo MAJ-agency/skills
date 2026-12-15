@@ -3557,3 +3557,12 @@ test("relecture-bornee, ticket 3 : la session, les gestes, le gabarit, les cas l
   // La cause « base commune illisible » ne se construit pas sans réécrire l'histoire : elle se tient par son texte, dans le script.
   assert.ok(lire(SCRIPT).includes('quitter 0 "repli : base commune illisible"'), "gestes.sh écrit la cause « base commune illisible »");
 });
+
+// Ticket 3 de criticite-sans-anchorpost : le prompt de l'axe Ticket de la relecture lit le niveau sans index, et son repli.
+test("le prompt de l'axe Ticket de la relecture : le pivot lu dans le contrat d'abord, le niveau sans index, la branche simplifiée d'un projet non reposé", () => {
+  exigerDans(`${REFERENCES}/prompt-ticket.md`, [
+    "quand le projet est au pivot 3 : la clé `regles.schema` du contrat .claude/chaine.json décide seule si elle est présente, sinon le champ \"schema\" de l'index.",
+    "pour chaque cas, son genre, les niveaux acceptés, ses preuves et leur niveau lu sur le chemin, `prouve` et `manque` (`no-proof` ou `level-too-low`)",
+    "Si cette section dit « absent » (projet non reposé) et qu'aucun index n'est au pivot 3, tu prends la branche simplifiée de T3",
+  ]);
+});

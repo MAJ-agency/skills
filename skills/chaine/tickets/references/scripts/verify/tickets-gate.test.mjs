@@ -294,6 +294,8 @@ const avecPreuve = (surfaces) => `| Surface | Cas | Preuve |\n| --- | --- | --- 
 const K3_PRET = (surfaces) =>
   `# x\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_SOC-1\nProuve: RULE_ALL_SOC-2\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n${avecPreuve(surfaces)}\n## Vérification\n\n- d\n`;
 const K3_REGLES = { 'docs/metier/regles/all/RULE_ALL_SOC-1.md': '---\nid: RULE_ALL_SOC-1\n---\n', 'docs/metier/regles/all/RULE_ALL_SOC-2.md': '---\nid: RULE_ALL_SOC-2\n---\n' };
+// La criticité d'une entrée de l'index, écrite par une fonction : un texte du plugin ne montre jamais la forme en ligne.
+const niveauDIndex = (level) => ({ level });
 const k3Niveau = { level: 'medium', origin: 'declared' };
 const k3Index = (schema, sufficiency) => ({
   'anchorpost/anchorpost.json': `${JSON.stringify({
@@ -454,7 +456,7 @@ test('K3 sans index, niveau prévu : grille mal formée et regles.preuves illisi
   const ligne = [N_BIEN[0], '| RULE_ALL_SOC-1#refus | `src/a.spec.ts` |'];
   const aCote = nJouer(ligne, { preuves: 'enforce', gate: await nPose(nGrille((g) => (g.cheminsDuProjet = [{ motif: 'src/**', niveau: 'P2' }]))), fichiers: { 'scripts/verify/preuves-grille.json': JSON.stringify(nGrille((g) => (g.cheminsDuProjet = [{ motif: 'src/**', niveau: 'P0' }]))) } });
   assert.equal(aCote.status, 0, aCote.stderr);
-  const index = { 'anchorpost/anchorpost.json': `${JSON.stringify({ schema: '3', project: { name: 'p', sufficiency: 'enforce' }, rules: [{ key: 'RULE_ALL_SOC-1', criticality: { level: 'high' }, cases: [{ id: 'nominal', kind: 'nominal' }, { id: 'refus', kind: 'refusal' }] }] })}\n` };
+  const index = { 'anchorpost/anchorpost.json': `${JSON.stringify({ schema: '3', project: { name: 'p', sufficiency: 'enforce' }, rules: [{ key: 'RULE_ALL_SOC-1', criticality: niveauDIndex('high'), cases: [{ id: 'nominal', kind: 'nominal' }, { id: 'refus', kind: 'refusal' }] }] })}\n` };
   const avecIndex = nJouer(N_BIEN, { fichiers: index });
   assert.equal(avecIndex.status, 1, avecIndex.stdout);
   assert.ok(avecIndex.stderr.includes('preuve suffisante (enforce) : le fichier prévu apps/api/src/a.spec.ts est P0 ; RULE_ALL_SOC-1#nominal exige P2'), avecIndex.stderr);

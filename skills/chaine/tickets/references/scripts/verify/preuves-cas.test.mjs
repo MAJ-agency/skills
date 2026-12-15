@@ -69,6 +69,8 @@ const grilleAvec = (changer) => {
   return g;
 };
 
+// La criticité d'une entrée de l'index, écrite par une fonction : un texte du plugin ne montre jamais la forme en ligne.
+const niveauDIndex = (level) => ({ level });
 const ID = 'RULE_ALL_FAC-3';
 const VOISINE = 'RULE_ALL_FAC-4';
 /** Un fichier de règle : `cas` `[id, genre]` (un genre `null` : pas de `kind`). */
@@ -209,7 +211,7 @@ test('le genre lu dans l\'en-tête : un cas sans kind ou d\'un genre inconnu ref
 });
 
 test('avec un index au pivot 3, le compte se fait aussi : source index, cas comptés, comparaison ; hors du pivot 3, rien', () => {
-  const index = { schema: '3', rules: [{ key: ID, criticality: { level: 'medium' }, cases: [{ id: 'nominal', proven: true, proofs: [{ file: 'apps/api/test/facture.spec.ts' }] }, { id: 'montant-nul', proven: true, proofs: [{ file: 'apps/api/test/facture.spec.ts' }] }] }] };
+  const index = { schema: '3', rules: [{ key: ID, criticality: niveauDIndex('medium'), cases: [{ id: 'nominal', proven: true, proofs: [{ file: 'apps/api/test/facture.spec.ts' }] }, { id: 'montant-nul', proven: true, proofs: [{ file: 'apps/api/test/facture.spec.ts' }] }] }] };
   const avec = JSON.parse(lancer(projet({ ...PROJET, ...AU_CONTRAT(), 'anchorpost/anchorpost.json': index })).stdout);
   assert.equal(avec.source, 'index');
   assert.deepEqual(avec.regles[0].cas.map((c) => [c.id, c.prouve]), [['nominal', true], ['montant-nul', true]]);
@@ -353,7 +355,7 @@ test('--exigences, sortie 2 : grille absente, ticket illisible, règle introuvab
     assert.equal(r.status, 2, fichier);
     assert.match(r.stderr, attendu);
   }
-  const indexee = projet({ [FICHIER_REGLE]: regle(ID, { criticite: 'low' }), [TICKET]: ticket(ID), 'anchorpost/anchorpost.json': { schema: '3', rules: [{ key: ID, criticality: { level: 'high' }, cases: [] }] } });
+  const indexee = projet({ [FICHIER_REGLE]: regle(ID, { criticite: 'low' }), [TICKET]: ticket(ID), 'anchorpost/anchorpost.json': { schema: '3', rules: [{ key: ID, criticality: niveauDIndex('high'), cases: [] }] } });
   const r = lancer(indexee, '--exigences', TICKET);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /nominal, niveau exigé : P2/);
