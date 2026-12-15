@@ -4,7 +4,7 @@ Un projet au pivot 3 sans Anchorpost sait, pour chaque cas d'une règle, quel te
 
 ## Fiche
 
-Phase: suivi — chantier 1 : ticket 3 de `criticite-sans-anchorpost` écrit, deux passages de relecture seule, en `needs-triage` ; un troisième passage attend la décision du produit
+Phase: suivi — chantier 1 : ticket 3 relu trois fois, `ready-for-agent`, session lancée le 2026-12-15
 Responsable: le responsable du produit
 Architecte: architecte preuves-sans-anchorpost du 2026-12-15 (mode « Auto » ; dépôts `skills`, `anchorpost` en lecture, le projet suivi par Anchorpost en lecture)
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
@@ -36,6 +36,8 @@ Décisions du produit :
 
 - P-1 — 2026-12-15, prompt de lancement. Sans Anchorpost, la chaîne tient de bout en bout : le skill `criticite` pose criticité et cas, inchangé ; chaque cas reçoit un niveau exigé calculé (criticité de la règle, genre du cas), jamais écrit à la main ; le conducteur le reporte dans le ticket ; un contrôle et la revue vérifient. Avec un index, le script compare son compte à l'index et signale chaque écart. Aux chantiers 1 et 2, le dépôt `anchorpost` n'est pas touché ; une seule grille partout, celle des skills, viendra au chantier 3. La repose dans le projet suivi par Anchorpost se propose, elle ne se fait pas d'office. Écrit dans cette carte ; le ticket 3 l'écrit dans la spec.
 
+- P-2 — 2026-12-15. Ticket 3 : un troisième passage de relecture seule, puis le lancement, même avec des constats, une fois ceux-ci corrigés. Écrit dans `## Comments` du ticket 3.
+
 Décisions de l'architecte :
 
 - A-1 — La clé du contrat est `regles.preuves`, valeurs `observe` (défaut, avertit) et `enforce` (refuse). Raison : c'est la forme que propose le prompt, elle se place à côté de `regles.schema` et reprend les deux mots de l'exigence de preuves d'Anchorpost.
@@ -54,8 +56,9 @@ Décisions de l'architecte :
 
 <!-- La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> », jamais son identifiant ; on la retrouve par `list_sessions` et ses étiquettes. Une session qui en suit une autre du même libellé le même jour ajoute un rang, « architecte <programme> du <date> (2) ». -->
 
-| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
-| ---- | ------ | ------- | ------ | ------------ | ------ |
+| Rôle   | Ticket                        | Session                                          | Modèle | Contexte max | Coût $ |
+| ------ | ----------------------------- | ------------------------------------------------ | ------ | ------------ | ------ |
+| ticket | `criticite-sans-anchorpost` 3 | ticket criticite-sans-anchorpost 3 du 2026-12-15 | Opus   | —            | —      |
 
 ## Passation
 
@@ -65,4 +68,5 @@ Aucune.
 
 - 2026-12-15 — Programme ouvert. Plugin 9.51.0 (marketplace à jour). PR #300 relevée : brouillon, en conflit avec `main`, sommet `ec2aca0`.
 - 2026-12-15 — Ticket 3 écrit et spec amendée (sous-agent). Premier passage de relecture seule : sept bloquants, un doute, corrigés. Second passage : six bloquants nouveaux, corrigés ; le ticket repasse `needs-triage`, comme la procédure le veut, et un troisième passage attend le produit.
+- 2026-12-15 — Le produit choisit un troisième passage, puis le lancement (P-2). Troisième passage : cinq bloquants et un doute, corrigés ; ticket `ready-for-agent`. Session du ticket 3 lancée, sur la branche de la PR #300.
 - 2026-12-15 — Le banc « copies-reformatees 1 » échoue aussi sur `main`, hors de ce programme ; noté pour la session du ticket.
