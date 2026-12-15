@@ -63,6 +63,19 @@ export function motsInterdits(fiche) {
   return mots.length > 0 ? mots : null;
 }
 
+/**
+ * Les fichiers du glossaire que la fiche nomme : les chemins entre accents graves de la ligne « Glossaire : » de la
+ * section « Le glossaire ». `null` si la ligne manque (le contrôle juge alors `GLOSSARY.md`, comme avant cette ligne) ;
+ * une liste vide si la ligne ne porte aucun chemin lisible.
+ */
+export function fichiersGlossaire(fiche) {
+  const ligne = section(fiche, 'Le glossaire')
+    ?.split('\n')
+    .find((l) => /^Glossaire :/.test(l));
+  if (ligne === undefined) return null;
+  return [...ligne.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+}
+
 /** Les motifs `paths:` de l'en-tête de la fiche, ou `null`. */
 export function motifsDeFiche(fiche) {
   const entete = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(String(fiche))?.[1];

@@ -8,7 +8,7 @@
  * porte une règle ou un renvoi, et un énoncé de règle recopié hors de son fichier.
  *
  * Règles (logique pure dans documentation-regles.mjs) :
- *   1. dans chaque `GLOSSARY.md` suivi par git, aucune entrée ne porte un identifiant de la nomenclature, une décision
+ *   1. dans chaque fichier du glossaire (la ligne « Glossaire : » de la fiche ; sans elle, chaque `GLOSSARY.md`) suivi par git, aucune entrée ne porte un identifiant de la nomenclature, une décision
  *      `P-<n>` ou `A-<n>`, ni un mot interdit que la fiche liste (ligne « Interdit dans une entrée », lue ici) ;
  *   2. aucune suite d'au moins 12 mots du corps d'un fichier de règle (la ligne « Fichiers de règle : » de la fiche)
  *      n'apparaît dans un autre document `.md` suivi des `paths:` de la fiche, hors de ce que sa ligne « Hors du
@@ -34,6 +34,7 @@ import {
   ecartsDeRedites,
   ecartsDuGlossaire,
   entreesTouchees,
+  fichiersGlossaire,
   indexRegles,
   lireSousRacine,
   lignesTouchees,
@@ -68,12 +69,16 @@ if (!chemins) echouer(`${FICHE} : les paths: de l'en-tête ne se lisent pas ; le
 const regles = motifsRegles(fiche);
 if (!regles || regles.length === 0) echouer(`${FICHE} : la ligne « Fichiers de règle : \`<motif>\` » ne se lit pas ; le contrôle y lit où vivent les règles.`);
 const horsRedites = motifsHorsRedites(fiche);
-if (marqueNonRemplie([...chemins, ...regles, ...horsRedites])) echouer(`${FICHE} : une marque {{…}} n'est pas remplie (paths:, « Fichiers de règle : » ou « Hors du contrôle des redites : ») ; la remplir pour le dépôt.`);
+const nommes = fichiersGlossaire(fiche);
+if (nommes && nommes.length === 0) echouer(`${FICHE} : la ligne « Glossaire : \`<fichier>\` » de la section « ## Le glossaire » ne porte aucun chemin lisible ; le contrôle y lit le ou les fichiers du glossaire.`);
+if (marqueNonRemplie([...chemins, ...regles, ...horsRedites, ...(nommes ?? [])])) echouer(`${FICHE} : une marque {{…}} n'est pas remplie (paths:, « Fichiers de règle : », « Hors du contrôle des redites : » ou « Glossaire : ») ; la remplir pour le dépôt.`);
 
 const suivis = git('ls-files', '-z').split('\0').filter(Boolean);
 
 // 1. Le glossaire.
-const glossaires = suivis.filter((f) => f === 'GLOSSARY.md' || f.endsWith('/GLOSSARY.md'));
+const absents = (nommes ?? []).filter((f) => !suivis.includes(f));
+if (absents.length > 0) echouer(`${FICHE} : le glossaire « ${absents.join(' », « ')} », nommé par la ligne « Glossaire : », n'existe pas (ou n'est pas suivi par git) ; corriger le chemin dans la fiche.`);
+const glossaires = nommes ? suivis.filter((f) => nommes.includes(f)) : suivis.filter((f) => f === 'GLOSSARY.md' || f.endsWith('/GLOSSARY.md'));
 const textes = new Map(glossaires.map((f) => [f, lire(f)]));
 const ecarts = glossaires.flatMap((f) => ecartsDuGlossaire(textes.get(f), interdits).map((e) => ({ fichier: f, ...e, cle: cleDette(f, e.entree) })));
 const texteDette = lireSousRacine(ROOT, 'scripts/verify/glossaire-dette.json');

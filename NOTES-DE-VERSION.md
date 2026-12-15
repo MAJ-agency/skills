@@ -2,6 +2,20 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.52.0 — 2026-12-15
+
+Le contrôle `documentation` ne jugeait que les fichiers nommés `GLOSSARY.md`. Un dépôt dont le glossaire porte un autre nom, comme `CONTEXT.md`, n'avait aucun glossaire contrôlé, sans que rien ne le dise.
+
+### Ce qui change
+
+- **Le glossaire se nomme dans la fiche** : la section « Le glossaire » du gabarit porte une ligne `Glossaire : `<fichier>`.` ; le contrôle `documentation` lit un ou plusieurs chemins entre accents graves et juge ces fichiers. Sans la ligne, il juge `GLOSSARY.md` et `*/GLOSSARY.md`, comme avant : une fiche déjà posée ne change pas de sens. La ligne sans chemin lisible, une marque `{{…}}` non remplie ou un chemin qui n'existe pas font échouer le contrôle, avec le chemin.
+- Le skill `documenter` dit « en tête du glossaire » et non plus « en tête de `GLOSSARY.md` ».
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien, s'il a `GLOSSARY.md`.
+- Sinon, ajouter à la section « Le glossaire » de sa fiche la ligne `Glossaire : `<son fichier>`.`, puis reposer `documentation.mjs` et `documentation-regles.mjs` (avec leur test) sous `scripts/verify/`.
+
 ## 9.51.0 — 2026-12-13
 
 Cas vécu dans un projet : le capitaine réunissait à la main les PR prêtes en une PR d'intégration (#786, #822), une CI d'environ une heure pour toutes ; pendant la construction de #822, #770, déjà en passage, est entrée seule malgré le retrait de son étiquette et a mis l'intégration en conflit.
