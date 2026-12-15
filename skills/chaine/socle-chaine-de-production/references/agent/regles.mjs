@@ -278,6 +278,8 @@ const RAISON_PUSH_GARDEE =
   "pousser sur develop, main ou la branche par défaut, sous quelque graphie que ce soit (refs/heads/develop, heads/main, majuscules) : jamais directement, une PR passe par le capitaine de fusion.";
 const RAISON_PUSH_FORCE =
   "push forcé (--force, --force-with-lease, --force-if-includes, -f, refspec +…) : jamais, sur aucune branche, la sienne comprise (il réécrit un historique publié). Une branche à reprendre se refait : branche neuve, `git cherry-pick`, nouvelle PR.";
+const RAISON_ECRIT_PUIS_EXECUTE =
+  "fichier écrit puis exécuté par la même commande (redirection, tee, dd of=, cp, mv, install ou ln, puis bash, sh, ., source, un interpréteur ou son chemin) : la garde ne relit pas avec certitude ce qui est écrit (variable, échappement, décodage), elle refuse. Lance les commandes elles-mêmes, sans passer par un script écrit pour l'occasion.";
 const RAISON_PUSH_ILLISIBLE =
   "git push dont la destination ne se lit pas (variable, substitution, motif, --all, --mirror) : elle pourrait viser un sujet. Écris le refspec en clair ; pour la carte : `bash scripts/chaine/sujet.sh carte <nom>`.";
 
@@ -2832,6 +2834,96 @@ function uneFois(f) {
   };
 }
 
+/** Les interpréteurs qui lancent un fichier donné en argument (ticket 132). */
+const INTERPRETES = new Set([...VERS_UN_SHELL, 'python', 'python2', 'python3', 'node', 'deno', 'bun', 'perl', 'ruby', 'php', 'lua', 'osascript', 'busybox']);
+/** Les options d'un interpréteur qui lui donnent son code en texte, non par un fichier : `bash -c`, `node -e`, `python -m`. */
+const CODE_EN_TEXTE = /^-(?:[a-zA-Z]*c[a-zA-Z]*|e|p|m|-eval|-print|-command)$/;
+/** Les opérateurs de redirection qui écrivent dans leur cible. */
+const REDIRECTIONS_ECRITES = new Set(['>', '>>', '>|', '<>', '&>', '&>>', '>&']);
+/**
+ * Le nom de base d'un chemin lu (`./a/s.sh` → `s.sh`), ou `null` quand il ne se lit pas avec certitude. Un mot à
+ * expansion se lit quand ce qui suit sa dernière expansion porte un `/` suivi d'un nom littéral sans motif
+ * (`"$DIR/s.sh"` → `s.sh`), ou quand il n'est qu'un paramètre affecté une seule fois dans la commande à une valeur
+ * littérale (`f=s.sh; … "$f"`). Sinon `null` : il peut nommer n'importe quel fichier.
+ */
+function fichierLu(mot, affectes) {
+  if (!mot) return null;
+  if (!mot.expansion) return nomDeBase(mot.valeur.replace(/\/+$/, '')) || null;
+  const queue = mot.queue ?? '';
+  const k = queue.lastIndexOf('/');
+  if (k >= 0 && k < queue.length - 1 && !/[*?[\]]/.test(queue.slice(k + 1))) return queue.slice(k + 1);
+  const nom = parametreSeul(mot.brut);
+  const valeurs = nom ? affectes.get(nom) : null;
+  return valeurs && valeurs.length === 1 && valeurs[0] ? nomDeBase(valeurs[0].replace(/\/+$/, '')) || null : null;
+}
+
+/**
+ * Ticket 132 : vrai si la commande écrit un fichier puis le lance, où que soient l'écriture et l'exécution (corps de
+ * here-doc lu comme des commandes, `bash -c`, substitution comprise). Un fichier écrit : la cible d'une redirection qui
+ * écrit, un argument de `tee`, la valeur de `dd of=`, la destination de `cp`, `mv`, `install` ou `ln`. Un fichier
+ * exécuté : le programme donné par un chemin, ou un argument d'un interpréteur (`INTERPRETES`) lancé sans code en texte.
+ * Les noms se comparent par leur nom de base ; un nom qui ne se lit pas (`fichierLu`) vaut n'importe quel nom. Les
+ * redirections d'une commande ne comptent pas contre le fichier qu'elle lance elle-même. Le contenu écrit n'est pas relu : une variable, un échappement de `printf` ou un décodage le rendent incertain.
+ */
+export function ecritPuisExecute(lu) {
+  const INCONNU = Symbol('inconnu');
+  // Les valeurs littérales affectées dans la commande, comme `lire` les recueille (`f=s.sh`, `export f=s.sh`).
+  const affectes = new Map();
+  for (const cmd of lu.commandes ?? VIDE) {
+    const exportees = cmd.mots.length && ['export', 'readonly', 'declare', 'typeset', 'local'].includes(cmd.mots[0].valeur) ? cmd.mots.slice(1) : [];
+    for (const m of [...cmd.affectations.map((a) => a.mot), ...exportees]) {
+      const egal = m.valeur.indexOf('=');
+      if (egal < 1) continue;
+      const nom = m.valeur.slice(0, m.valeur[egal - 1] === '+' ? egal - 1 : egal);
+      // Une valeur à expansion ou un ajout (`+=`) rend le paramètre incertain : deux valeurs, jamais résolu.
+      const valeur = m.expansion || m.valeur[egal - 1] === '+' ? '' : m.valeur.slice(egal + 1);
+      affectes.set(nom, [...(affectes.get(nom) ?? []), valeur]);
+    }
+  }
+  const nommer = (mot) => fichierLu(mot, affectes) ?? INCONNU;
+  // Par commande simple : ce qu'écrivent ses redirections, ce qu'écrivent ses arguments, ce qu'elle lance.
+  const lues = [];
+  for (const cmd of lu.commandes ?? VIDE) {
+    const redirige = [];
+    const ecrit = [];
+    const lance = [];
+    for (const r of cmd.redirections) {
+      if (!REDIRECTIONS_ECRITES.has(r.operateur)) continue;
+      if (r.operateur === '>&' && !r.cible.expansion && /^(?:\d+|-)$/.test(r.cible.valeur)) continue;
+      redirige.push(nommer(r.cible));
+    }
+    const { mots } = cmd;
+    const k = programme(mots).k;
+    const w = mots[k];
+    if (w) {
+      const nom = w.expansion ? null : nomDeBase(w.valeur);
+      const args = mots.slice(k + 1);
+      const operandes = args.filter((m) => m.expansion || !m.valeur.startsWith('-'));
+      if (nom === 'tee') for (const m of operandes) ecrit.push(nommer(m));
+      else if (nom === 'dd') {
+        for (const m of args) if (m.expansion ? (m.prefixe ?? '').startsWith('of=') : m.valeur.startsWith('of=')) ecrit.push(m.expansion ? INCONNU : nomDeBase(m.valeur.slice(3)) || INCONNU);
+      } else if (['cp', 'mv', 'install', 'ln'].includes(nom)) {
+        if (args.some((m) => !m.expansion && (m.valeur === '-t' || m.valeur.startsWith('--target-directory')))) ecrit.push(INCONNU);
+        else if (operandes.length >= 2) ecrit.push(nommer(operandes[operandes.length - 1]));
+      }
+      if (w.expansion || (w.valeur.includes('/') && !['git', 'gh'].includes(nom))) lance.push(nommer(w));
+      if (nom !== null && INTERPRETES.has(nom) && !args.some((m) => !m.expansion && CODE_EN_TEXTE.test(m.valeur))) for (const m of operandes) lance.push(nommer(m));
+    }
+    lues.push({ redirige, ecrit, lance });
+  }
+  // Les redirections d'une commande ne changent pas le fichier qu'elle lance (`bash s.sh > "$JOURNAL"`) : elles ne
+  // comptent que contre les autres commandes.
+  for (const b of lues) {
+    if (b.lance.length === 0) continue;
+    const ecrits = new Set(b.ecrit);
+    for (const a of lues) if (a !== b) for (const f of [...a.redirige, ...a.ecrit]) ecrits.add(f);
+    if (ecrits.size === 0) continue;
+    if (ecrits.has(INCONNU) || b.lance.includes(INCONNU)) return true;
+    for (const f of b.lance) if (ecrits.has(f)) return true;
+  }
+  return false;
+}
+
 /** La décision du lecteur par jetons seul (ticket 33), sur une lecture de `lireCommande`. */
 function decisionDuLecteur(
   lu,
@@ -2848,6 +2940,8 @@ function decisionDuLecteur(
     if (!/npm|yarn|git/i.test(code)) continue;
     for (const [motif, raison] of COMMANDES_INTERDITES) if (motif.test(code)) return { decision: 'refuser', raison };
   }
+  // Ticket 132 : un fichier que la commande écrit puis lance.
+  if (ecritPuisExecute(lu)) return { decision: 'refuser', raison: RAISON_ECRIT_PUIS_EXECUTE };
   // Les appels de git (ticket 17) : hooks sautés, argument illisible, ref de suivi fabriquée, puis ce que git
   // lancera comme une commande (`git rebase -x …`, `-c core.pager=…`), relu comme une commande de la session.
   const git = lireGit(lu, commande);

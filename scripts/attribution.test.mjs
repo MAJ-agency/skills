@@ -25,6 +25,14 @@ test("lignesDAttribution : la ligne, sa casse, ses blancs de tête ; pas Co-Auth
   assert.deepEqual(lignesDAttribution(null), []);
 });
 
+test("lignesDAttribution : des caractères de format invisibles en tête de ligne ne cachent pas la ligne (ticket 132)", () => {
+  for (const invisible of ["\u200B", "\u200C", "\u200D", "\u2060", "\uFEFF"]) {
+    assert.deepEqual(lignesDAttribution(`fix: x\n\n${invisible}${LIGNE}`), [3], `U+${invisible.codePointAt(0).toString(16).toUpperCase()}`);
+    assert.deepEqual(lignesDAttribution(`fix: x\n ${invisible} ${invisible}${LIGNE}`), [2]);
+  }
+  assert.deepEqual(lignesDAttribution("\u200Bla ligne `Claude-Session:` est omise"), []);
+});
+
 function jouet(messageDeBranche, corps) {
   const d = mkdtempSync(join(tmpdir(), "attribution-"));
   const g = (...a) => execFileSync("git", a, { cwd: d, env: ENV, encoding: "utf8" }).trim();

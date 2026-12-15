@@ -128,10 +128,11 @@ pnpm check
 
 ### Puis lire, dans cet ordre
 
+<!-- prettier-ignore-start -->
 1. Ce fichier — tu y es.
 2. [`docs/features/socle/all/issues/`](docs/features/socle/all/issues/) — ce qui reste à faire et à trancher.
-
 <!-- socle:lire-ensuite -->
+<!-- prettier-ignore-end -->
 
 ## Les règles à suivre
 
@@ -148,13 +149,13 @@ pnpm check
 
 Quelques règles transverses, pour ne pas avoir à les chercher :
 
+<!-- prettier-ignore-start -->
 - **Les identifiants de code sont en anglais, généralistes ; la prose est en {{LANGUE}}** — commentaires, commits (conventional commits), documentation, textes d'interface (`ADR_ALL_ARC-4`). `GLOSSARY.md` donne le nom en code de chaque terme métier. Exceptions assumées : les règles impératives des services (`apps/<service>/CLAUDE.md`, leurs guidelines) et `packages/CLAUDE.md` restent en anglais, pour rester diffables avec leur gabarit d'origine.
-
 <!-- socle:regles-transverses -->
-
 - **Tout ce qui se cite porte un identifiant `<TYPE>_<CTX>_<TRI>-<n>`** (`RULE_ALL_LIC-3`, `SPEC_ALL_SOC-1`, `ADR_ALL_ARC-1`) et se cite par cet identifiant, jamais par son chemin. Si le sujet n'a pas de trigramme, **on l'inscrit au registre avant de créer le fichier**.
 - **Aucun invariant critique ne dépend d'un relecteur** : chacun est un test bloquant en CI.
 - **Rien n'est « validé » sans un geste humain.** Ni skill, ni agent n'écrit ce statut.
+<!-- prettier-ignore-end -->
 
 ## Ce fichier doit rester vrai
 
