@@ -4,7 +4,7 @@ Un projet au pivot 3 sans Anchorpost sait, pour chaque cas d'une règle, quel te
 
 ## Fiche
 
-Phase: suivi — chantier 1 : ticket 3 de `criticite-sans-anchorpost` à écrire (reprise de la PR #300)
+Phase: suivi — chantier 1 : ticket 3 de `criticite-sans-anchorpost` écrit, deux passages de relecture seule, en `needs-triage` ; un troisième passage attend la décision du produit
 Responsable: le responsable du produit
 Architecte: architecte preuves-sans-anchorpost du 2026-12-15 (mode « Auto » ; dépôts `skills`, `anchorpost` en lecture, le projet suivi par Anchorpost en lecture)
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
@@ -41,6 +41,7 @@ Décisions de l'architecte :
 - A-1 — La clé du contrat est `regles.preuves`, valeurs `observe` (défaut, avertit) et `enforce` (refuse). Raison : c'est la forme que propose le prompt, elle se place à côté de `regles.schema` et reprend les deux mots de l'exigence de preuves d'Anchorpost.
 - A-2 — Le chantier 1 tient en un ticket hors chantier (ticket 3 de `criticite-sans-anchorpost`), sans conducteur : l'architecte en tient la place. Raison : un seul ticket, qui reprend une PR existante ; un conducteur n'ajouterait qu'un relais.
 - A-3 — Le ticket 3 reprend la branche de la PR #300 : mise à jour avec `main` par un merge, version renumérotée. Raison : le prompt le demande, et la branche porte déjà le comptage et ses bancs.
+- A-4 — Les choix techniques du ticket 3 (forme du fichier de grille, repose, sorties des commandes, portée du contrôle, causes de la comparaison) sont tranchés dans ses décisions. Écrit dans `docs/issues/criticite-sans-anchorpost/issues/3-niveau-exige-des-cas.issue.md` et dans la spec. Raison : un choix technique se tranche dans le ticket qui le code, pas dans la carte.
 
 ## Fog
 
@@ -63,3 +64,5 @@ Aucune.
 ## Journal
 
 - 2026-12-15 — Programme ouvert. Plugin 9.51.0 (marketplace à jour). PR #300 relevée : brouillon, en conflit avec `main`, sommet `ec2aca0`.
+- 2026-12-15 — Ticket 3 écrit et spec amendée (sous-agent). Premier passage de relecture seule : sept bloquants, un doute, corrigés. Second passage : six bloquants nouveaux, corrigés ; le ticket repasse `needs-triage`, comme la procédure le veut, et un troisième passage attend le produit.
+- 2026-12-15 — Le banc « copies-reformatees 1 » échoue aussi sur `main`, hors de ce programme ; noté pour la session du ticket.
