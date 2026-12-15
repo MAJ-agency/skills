@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.52.0 — 2026-12-15
+## 9.53.0 — 2026-12-15
 
 Décisions du produit du 2026-12-10 et du 2026-12-15 : la revue de ticket reste la garde des PR de code, et sans l'outil Anchorpost la chaîne tient de bout en bout. Le skill `criticite` pose la criticité et les cas, inchangé ; chaque cas reçoit un niveau exigé calculé par une grille ; le conducteur le reporte dans le ticket ; un contrôle par une machine et la revue vérifient que chaque test existe au bon niveau. Avec un index Anchorpost, le compte se compare à l'index, qui reste la référence pour la MOA.
 
@@ -26,6 +26,21 @@ Décisions du produit du 2026-12-10 et du 2026-12-15 : la revue de ticket reste 
 - Un projet au pivot 3 sans index peut écrire `regles.preuves` dans `.claude/chaine.json` ; passer à `enforce` est une décision du produit.
 - Un projet suivi par Anchorpost : rien d'obligatoire ; la comparaison avertit sans bloquer.
 - Un projet qui ne repose pas garde son comportement : chaque consigne neuve dit son repli (l'index, ou la grille de la fiche des tests du projet).
+
+## 9.52.0 — 2026-12-15
+
+Trois défauts du plugin, relevés par le programme « gouverner nos boucles » (ticket 132).
+
+### Ce qui change
+
+- **Zones d'insertion collées à une liste** (`socle-monorepo`, décision `A-280`). Dans le `README.md` et le `.claude/rules/tests.md` posés, les listes qui portent `<!-- socle:lire-ensuite -->`, `<!-- socle:regles-transverses -->` et `<!-- socle:tests-commandes -->` se tiennent entre `<!-- prettier-ignore-start -->` et `<!-- prettier-ignore-end -->`, leur marqueur collé au dernier élément qui le précède. Les fragments des services insérés à ces zones restent des éléments de leur liste, et `format:check` accepte les deux fichiers. Le garde de pose le prouve avec les fragments de `socle-nest-hexagonal`, `socle-web-next` et `socle-mobile-expo`.
+- **Garde de commandes** (`regles.mjs`, `decisionCommande`) : une commande qui écrit un fichier (redirection, `tee`, `dd of=`, `cp`, `mv`, `install`, `ln`) puis le lance (`bash`, `sh`, `.`, `source`, un interpréteur, son chemin) est refusée, quel que soit le contenu écrit. Avant, un contenu que la garde ne relit pas avec certitude passait : une variable (`g=git; $g push --force …`), un échappement de `printf`, un décodage `base64 -d`. Une écriture sans exécution reste acceptée, et les redirections d'une commande ne comptent pas contre le script qu'elle lance elle-même (`bash test.sh > "$JOURNAL"`). Aucun refus existant ne tombe.
+- **Contrôle `attribution`** du dépôt `skills` : une ligne `Claude-Session:` précédée d'un caractère de format invisible (U+200B, U+200C, U+200D, U+2060, U+FEFF) est repérée comme les autres.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/agent/regles.mjs` depuis `socle-chaine-de-production`.
+- Un projet déjà posé dont `format:check` refuse le `README.md` ou `.claude/rules/tests.md` après l'ajout d'un service peut entourer à la main les trois listes, comme les gabarits le font désormais.
 
 ## 9.51.0 — 2026-12-13
 

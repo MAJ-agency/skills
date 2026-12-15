@@ -7,11 +7,13 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** Les numéros (dès 1) des lignes d'un texte qui commencent par `Claude-Session:`, casse et blancs de tête ignorés. */
+/** Les numéros (dès 1) des lignes d'un texte qui commencent par `Claude-Session:`, casse et blancs de tête ignorés. Les
+ *  caractères de format invisibles (U+200B, U+200C, U+200D, U+2060, U+FEFF) comptent comme des blancs en tête de ligne
+ *  (ticket 132) : ils ne cachent pas la ligne au contrôle. */
 export function lignesDAttribution(texte) {
   return String(texte ?? "")
     .split(/\r?\n/)
-    .flatMap((ligne, i) => (/^\s*claude-session\s*:/i.test(ligne) ? [i + 1] : []));
+    .flatMap((ligne, i) => (/^[\s​-‍⁠﻿]*claude-session\s*:/i.test(ligne) ? [i + 1] : []));
 }
 
 /** Les commits de `plage` dont le message porte la ligne : `[{ sha, lignes }]`. */
