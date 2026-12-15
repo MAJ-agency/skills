@@ -17,7 +17,7 @@ Une PR de `skills` en brouillon joue toute la CI à chaque push, et personne ne 
 
 Les décisions sont dans la spec, A-1 à A-4 ; elles ne se recopient pas ici. Ce qui suit les applique.
 
-1. **Les déclencheurs (A-2).** Dans `.github/workflows/ci.yml`, sous `on.pull_request`, la ligne `types: [opened, synchronize, reopened, ready_for_review]`. La ligne `branches: ['main']` ne change pas.
+1. **Les déclencheurs (A-2).** Dans `.github/workflows/ci.yml`, sous `on.pull_request`, la ligne `types: [opened, synchronize, reopened, ready_for_review]`, écrite juste après la ligne `branches: ['main']`, qui ne change pas et reste la première sous `pull_request:` (le lecteur `surPrVersMain` de `scripts/depot.test.mjs` l'y cherche).
 2. **La garde de brouillon (A-1, A-3).** Les jobs sont les clés écrites directement sous `jobs:`, avec deux espaces d'indentation. Chacun, sauf `bancs`, porte au niveau du job la ligne `if: github.event.pull_request.draft == false`. `poses` et `references` ont déjà un `if:` : leur ligne devient `if: github.event.pull_request.draft == false && needs.perimetre.outputs.lourds == 'true'`.
 3. **`bancs` sur un brouillon (A-1).** Le job garde `if: always()` et tourne toujours. Son étape reçoit `BROUILLON: ${{ github.event.pull_request.draft }}` dans son `env:` : aucune expression dans un `run:` (test « aucun workflow n'écrit d'expression dans un `run:` » de `scripts/depot.test.mjs`). Le script lit `BROUILLON` avant tout le reste :
    - `true` : il écrit la ligne « brouillon : rien n'est vérifié ; la CI tourne à la sortie du brouillon », puis sort en erreur ;
@@ -37,6 +37,7 @@ Les décisions sont dans la spec, A-1 à A-4 ; elles ne se recopient pas ici. Ce
 | --- | --- |
 | A-2, les types | un banc lit `.github/workflows/ci.yml` et trouve, sous `on.pull_request`, `types: [opened, synchronize, reopened, ready_for_review]` |
 | A-1, la garde | le même banc liste les clés écrites directement sous `jobs:` et vérifie la ligne `if:` de niveau job de chacune, à l'exact : `if: github.event.pull_request.draft == false && needs.perimetre.outputs.lourds == 'true'` pour `poses` et `references`, `if: always()` pour `bancs`, `if: github.event.pull_request.draft == false` pour toutes les autres ; un job ajouté sans cette ligne le rougit |
+| A-1, l'état de brouillon | le même banc trouve, dans le job `bancs`, la ligne exacte `BROUILLON: ${{ github.event.pull_request.draft }}` |
 | A-1, `bancs` rouge | le banc extrait le script du job `bancs` et le joue sous `bash` avec `BROUILLON=true` : sortie non nulle, la ligne de A-1 écrite |
 | `bancs`, valeur inconnue | le même script, joué avec `BROUILLON=oui` puis avec `BROUILLON` vide : sortie non nulle, et la ligne « brouillon : valeur inconnue : oui » écrite pour la première |
 | A-3, hors brouillon | le même script, joué avec `BROUILLON=false` : vert pour `perimetre`, `rapides` et `documentation` à `success` et `poses`, `references` à `success` ou `skipped` ; rouge pour toute autre valeur de chacun |
