@@ -365,7 +365,14 @@ if (!preuvesCas) {
       const lues = new Map();
       for (const [id, f] of fichiersDesRegles)
         try {
-          lues.set(id, { fichier: f, ...preuvesCas.regleSelonLEnTete(readFileSync(join(ROOT, f), 'utf8'), lecteur) });
+          const r = preuvesCas.regleSelonLEnTete(readFileSync(join(ROOT, f), 'utf8'), lecteur);
+          // Un cas sans genre, ou d'un genre hors des quatre : un en-tête mal formé (décisions 7 et 18), comme pour
+          // preuves-cas.mjs ; le schéma de la CLI refuse aussi ces en-têtes.
+          if (avecGenres)
+            r.cas.forEach((c, i) => {
+              if (!preuvesCas.GENRES.includes(r.genres[i])) throw new Error(`le cas ${c} ${r.genres[i] == null ? "n'a pas de genre (`kind`)" : `a un genre illisible (${JSON.stringify(r.genres[i])})`} : attendu nominal, edge, invalid ou refusal`);
+            });
+          lues.set(id, { fichier: f, ...r });
         } catch (e) {
           // Un en-tête mal formé est une pièce mal formée : sortie 2, le fichier et la cause nommés.
           console.error(`tickets : ${f} : en-tête illisible (${e.message}) : la criticité et les cas de la règle ne se lisent pas`);

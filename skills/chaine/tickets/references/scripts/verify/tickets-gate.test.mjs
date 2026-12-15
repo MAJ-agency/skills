@@ -468,6 +468,15 @@ test('K3 sans index, niveau prévu : grille mal formée et regles.preuves illisi
   const malFormee = nJouer(N_BIEN, { gate: await nPose(nGrille((g) => delete g.grille.medium.refusal)) });
   assert.equal(malFormee.status, 2);
   assert.match(malFormee.stderr, /preuves-grille\.json : grille\.medium\.refusal absent/);
+  // Un cas sans genre, ou d'un genre hors des quatre : en-tête mal formé, sortie 2, la règle, le cas et la valeur nommés.
+  for (const [regle, attendu] of [
+    [N_REGLE.replace('kind: refusal, ', ''), /RULE_ALL_SOC-1\.md : en-tête illisible \(le cas refus n'a pas de genre/],
+    [N_REGLE.replace('kind: refusal', 'kind: refus'), /RULE_ALL_SOC-1\.md : en-tête illisible \(le cas refus a un genre illisible \("refus"\)/],
+  ]) {
+    const r = nJouer(N_BIEN, { fichiers: { 'docs/metier/regles/all/RULE_ALL_SOC-1.md': regle } });
+    assert.equal(r.status, 2, r.stdout);
+    assert.match(r.stderr, attendu);
+  }
   const preuves = nJouer(N_BIEN, { preuves: 'strict' });
   assert.equal(preuves.status, 2);
   assert.match(preuves.stderr, /\.claude\/chaine\.json : regles\.preuves illisible \("strict"\)/);
