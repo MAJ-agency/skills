@@ -1,6 +1,6 @@
 # Le dépôt `skills` s'applique le skill `documenter` — spec
 
-Programme : « définitions d'agents », suite décidée par le produit le 2026-12-15 : « Il faudrait déjà que MAJ SKILLS s'applique toutes ces règles et consignes à lui-même ». État : décisions de l'architecte prises (A-1 à A-11), relues une fois par un agent neuf ; une question au produit sur le gel (Q-1).
+Programme : « définitions d'agents », suite décidée par le produit le 2026-12-15 : « Il faudrait déjà que MAJ SKILLS s'applique toutes ces règles et consignes à lui-même ». État : décisions de l'architecte prises (A-1 à A-11), relues une fois par un agent neuf ; la question au produit sur le gel tranchée (P-1).
 
 ## Le problème
 
@@ -39,7 +39,8 @@ Le skill `documenter` (PR #299, 9.49.0 ; PR #301, 9.50.0) pose dans chaque proje
 
 ## Question au produit
 
-- **Q-1 — Le gel.** La consolidation touche presque toute la documentation de `skills`, pendant une durée de l'ordre d'une journée de sessions. Pendant ce temps, une autre session qui écrit dans `docs/` se met en conflit avec elle. Recommandation : geler les écritures de documentation dans `skills` le temps de la consolidation, en prévenant les architectes en activité. Sans gel, chacun se met à jour après la fusion. Ce dépôt n'a pas de relecture indépendante à suspendre (pas de `.claude/chaine.json`).
+- **P-1 — 2026-12-15, le produit : « lance un capitaine et gèle la documentation ».** Q-1 tranchée : gel des écritures de documentation dans `skills`, annoncé aux architectes en activité le jour même, levé à la fusion de la PR du ticket 3. Les PR de documentation déjà ouvertes finissent ; une PR qui touche la documentation et n'est pas de ce chantier attend la levée. Écrit dans cette spec, tickets 2 et 3.
+- _(tranchée, P-1)_ **Q-1 — Le gel.** La consolidation touche presque toute la documentation de `skills`, pendant une durée de l'ordre d'une journée de sessions. Pendant ce temps, une autre session qui écrit dans `docs/` se met en conflit avec elle. Recommandation : geler les écritures de documentation dans `skills` le temps de la consolidation, en prévenant les architectes en activité. Sans gel, chacun se met à jour après la fusion. Ce dépôt n'a pas de relecture indépendante à suspendre (pas de `.claude/chaine.json`).
 
 ## Les tickets, dans l'ordre
 
