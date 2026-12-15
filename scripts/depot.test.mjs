@@ -156,7 +156,12 @@ test("le workflow de contrôle se lance sur toute PR vers main et joue tous les 
   assert.ok(aLigne(w, /^\s+tranche: \[1, 2\]$/), `${CI} : les deux tranches du groupe rapides attendues`);
   for (const g of ["poses", "references"]) assert.ok(commande(w, `node scripts/bancs.mjs jouer ${g}`), `${CI} : groupe ${g} attendu`);
   assert.ok(aLigne(w, /^ {2}bancs:$/), `${CI} : job bancs attendu (le check exigé sur main)`);
-  assert.ok(aLigne(w, /^\s+needs: \[perimetre, rapides, poses, references\]$/), `${CI} : bancs rassemble perimetre et les trois groupes`);
+  assert.ok(aLigne(w, /^\s+needs: \[perimetre, rapides, poses, references, documentation\]$/), `${CI} : bancs rassemble perimetre, les trois groupes et le contrôle de la documentation`);
+  // Le contrôle de la documentation (spec documenter-sur-skills, A-5) : un job à part, l'historique entier, la base de la PR.
+  assert.ok(aLigne(w, /^ {2}documentation:$/), `${CI} : job documentation attendu`);
+  assert.ok(aLigne(w, /^\s+run: node scripts\/verify\/documentation\.mjs --base "origin\/\$BASE"$/), `${CI} : le contrôle de la documentation joué contre la base de la PR`);
+  assert.ok(aLigne(w, /^\s+DOCUMENTATION: \$\{\{ needs\.documentation\.result \}\}$/), `${CI} : bancs lit le résultat du job documentation`);
+  assert.ok(aLigne(w, /^\s+\[ "\$PERIMETRE" = success \] && \[ "\$RAPIDES" = success \] && \[ "\$DOCUMENTATION" = success \] \|\| exit 1$/), `${CI} : bancs rouge si le contrôle de la documentation échoue`);
 });
 
 // `sousCle` : lecteur des clés directement sous une clé de premier niveau d'un workflow (`on:`, `permissions:`).
@@ -1660,7 +1665,7 @@ test("CODEOWNERS n'est plus nommé que là où le plugin dit qu'il est retiré",
   const combien = NOMBRES[poses.length - 1];
   exiger(`${SOCLE_CHAINE}/SKILL.md`, [`la méthode docs/agents/chaine-de-production.md et ${combien.toLowerCase()} ADR`, `\`node scripts/docs/next-id.mjs ADR ALL ARC\` ${combien.toLowerCase()} fois, de suite`, ...poses.map((f) => `${f}\``)]);
   exiger(`${REF}/CONTENU.md`, [`${combien} gabarits, numérotés à l'installation`]);
-  exiger("README.md", [`dont une seule est active (un vert prouve une vérification), la méthode et ${combien.toLowerCase()} ADR |`, `labels, CI, méthode, ${combien.toLowerCase()} ADR, fragments, liste admin`]);
+  exiger("README.md", [`la CI choisie à la pose, CircleCI ou GitHub Actions (un vert prouve une vérification), la méthode et ${combien.toLowerCase()} ADR |`, `labels, CI, méthode, ${combien.toLowerCase()} ADR, fragments, liste admin`]);
 });
 
 test("le socle retire CODEOWNERS d'un projet déjà posé : le fichier seulement s'il porte l'en-tête du générateur, l'ADR marquée retirée, la règle de GitHub jamais cochée", () => {

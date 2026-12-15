@@ -34,9 +34,7 @@ Relevé du 2026-12-06 sur `main` (9.16.0). Les chemins sont relatifs à `skills/
 
 ## Ce que le produit a décidé (2026-12-06, P-17)
 
-1. Un script vérifie que les fichiers, les lignes et les identifiants cités dans un ticket ou une spec existent sur la branche.
-2. Il se joue avant la relecture.
-3. Raison : les renvois faux sont une cause fréquente de refus (`K4`), et une machine les trouve en quelques secondes ; un tour refusé pour eux coûte un tour entier.
+La décision est P-17, écrite dans `## Decisions-so-far` de la carte [`chaine-aikido`](../../programmes/chaine-aikido.programme.md).
 
 ## Ce qui change, vu par le produit
 
@@ -227,7 +225,7 @@ Adoptées par l'architecte le 2026-12-06 ; ses choix sur les points qui n'étaie
 
 ## Tickets
 
-Les fichiers de tickets sont à créer au découpage, sous `issues/` de ce dossier.
+Le fichier du ticket 2 est à créer au découpage, sous `issues/` de ce dossier.
 
 | Ticket | Objet                                                                                                     | Modèle | Bloqué par |
 | ------ | --------------------------------------------------------------------------------------------------------- | ------ | ---------- |

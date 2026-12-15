@@ -567,7 +567,8 @@ test("le plugin connaît le skill : plugin.json, la ligne et l'arbre du README, 
     const definition = (contexte[i + 1] ?? "").trim();
     assert.ok(definition.length > 20 && !/^(_Avoid_|\*\*)/.test(definition), `CONTEXT.md : « ${terme} » a sa définition sur la ligne qui suit`);
   }
-  exigerDans("CONTEXT.md", ["Un commentaire `Suite — <objet> — <ticket ou PR>`", "renvoyé en suite", "### Relecture indépendante", "_Avoid_: « relecteur » pour autre chose", "_Avoid_: défaut, « à corriger », mineur", "_Avoid_: aller-retour", "_Avoid_: propriétaire"]);
+  // Le classement « renvoyé en suite » au tri est une règle de la relecture : exigé dans son SKILL.md (test « les règles de suite »).
+  exigerDans("CONTEXT.md", ["Un commentaire `Suite — <objet> — <ticket ou PR>` où l'auteur d'une PR de documentation cite le ticket ou la PR qui reçoit ce qu'il retire ou ce qu'un constat révèle hors de son périmètre.", "### Relecture indépendante", "_Avoid_: « relecteur » pour autre chose", "_Avoid_: défaut, « à corriger », mineur", "_Avoid_: aller-retour", "_Avoid_: propriétaire"]);
 });
 
 // Les règles de suite : ce que devient le verdict après chaque échec, ce que reçoit un axe, ce que la session
@@ -1483,7 +1484,12 @@ test("cout-relecture 2 : les textes de l'axe Documentation simple — gestes, SK
   ]);
   exigerDans("CONTEXT.md", [
     "La relecture d'une PR de pure documentation quand le contrat le règle : une session au couple `ordinaire` et un seul axe, Documentation simple, sauf deux verdicts exigés.",
-    "seul un constat de sécurité, de l'axe Règles métier sur une règle haute ou du critère `U4` de l'axe Documentation simple bloque encore",
+    "**Décision de plafond finale**: La décision de plafond qui clôt le fond d'une PR pour toute sa suite.",
+  ]);
+  // Ce qui bloque encore après la décision finale, et le sort des autres constats : la règle vit dans la relecture.
+  exigerDans(`${SKILL}/SKILL.md`, [
+    "Un constat n'est plus bloquant, même sur une ligne modifiée depuis le tour précédent ou repris d'un bloquant non levé, sauf s'il est **de sécurité** ou s'il vient de **l'axe Règles métier sur une règle de criticité haute**, ou du critère `U4` de l'axe Documentation simple",
+    "Tout autre constat juste est ramené à un doute, listé sous « Relevés tardifs », sans la commande `depuis` (la décision suffit) ; comme à tout tour borné, le verdict peut être `validé` avec ces doutes, que l'auteur recopie en suite dans la section `## Comments` de son ticket, sans nouveau tour.",
   ]);
   const contexte = lire("CONTEXT.md").split(/\r?\n/);
   const iSimple = contexte.indexOf("**Relecture simple**:");
@@ -3163,7 +3169,8 @@ test("relecture-bornee, ticket 1 : chaque bloquant porte sa justification ; le t
   exigerDans(`${SKILL}/SKILL.md`, ["- **Sans justification** : un bloquant porte sa justification, ce qui serait différent si le constat restait : ce qu'un agent coderait autrement à partir du texte relu, ce que le code ferait de faux, ou la preuve qui manquerait, en une phrase qui nomme le code, le test ou la décision en cause. Un constat que son axe rend bloquant sans elle, ou dont la session, relisant le code, ne peut écrire aucune, n'est pas bloquant : avec une correction à l'une des deux formes de la rubrique, il va sous « Pour la passe de forme » ; sinon il reste au tableau, en doute. « Moins clair », « par cohérence » ou « pour la lisibilité » ne sont pas des justifications. Exception : un constat de sécurité (au sens d'« Après une décision de plafond finale », plus bas), un constat de l'axe Règles métier sur une règle de criticité haute ou un constat `U4` reste bloquant, et la session écrit elle-même sa justification (« la faille <…> resterait », « la règle <identifiant> serait enfreinte : <…> »)."]);
   exigerDans(`${REFERENCES}/gestes.md`, ["Elle refuse aussi un bloquant dont la dernière cellule ne porte pas `si le constat restait : <…> ; test : <…>` : ce contrôle est dans le script du skill, il ne dépend pas du `verdict.mjs` de la base."]);
   exigerDans(`${REFERENCES}/cas-limites.md`, ["| 8 | `controle` sort en 1 : un bloquant sans justification | écrire sa justification, ou le ramener à un doute ou à la passe de forme (étape 7, « Sans justification »), puis rejouer `controle` | jamais publié sans elle |"]);
-  exigerDans("CONTEXT.md", ["; un bloquant dit ce qui serait différent s'il restait (ce qu'un agent coderait autrement, ce que le code ferait de faux, la preuve qui manquerait) : sans cette justification, il n'est pas bloquant, sauf un constat de sécurité ou sur une règle haute"]);
+  // La justification d'un bloquant et son exception (sécurité, règle haute) sont une règle : exigées dans SKILL.md, étape 7, « Sans justification », plus haut.
+  exigerDans("CONTEXT.md", ["**Constat**: Ce qu'un axe relève. Deux gravités : l'écart à un critère écrit, qui arrête la validation de la PR et se corrige ou se conteste ; et le doute, une question, qui ne l'arrête pas."]);
   exigerDans("skills/chaine/socle-chaine-de-production/references/adr/ADR_ALL_ARC-N-relecture-independante.md", [", chacun avec sa justification (ce qui serait différent s'il restait ; sans elle, il n'est pas bloquant, sauf un constat de sécurité ou sur une règle haute),", "Raison : un constat de forme ne relance pas un tour (décision du produit du 2026-12-05)."]);
   exigerDans("skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md", ["**bloquants** (un écart à un critère écrit, avec sa justification : ce qui serait différent s'il restait ; il se corrige, avec son test, ou se conteste)", "Un doute n'oblige à rien. Un bloquant sans justification n'existe pas : la commande de contrôle de la session de relecture le refuse ; sa justification dit ce que la correction doit changer."]);
 });
@@ -3189,9 +3196,11 @@ test("relecture-bornee, ticket 2 : au premier plafond, le Relecteur pose le rég
     "Trois tours refusés : au premier plafond, le régime restreint d'office (`Plafond — régime restreint — …`) : la fille corrige ce qui bloque encore, recopie le reste en suite dans `## Comments` de son ticket, et redemande la relecture ; au second, le plafond que l'architecte décide (sans programme, le conducteur ou le produit) ; la fille attend la décision,",
   ]);
   exigerDans("CONTEXT.md", [
-    "**Plafond d'office**: Le premier plafond d'une PR, que le Relecteur pose seul au troisième tour refusé : il vaut décision de plafond finale, et personne n'a rien à décider. Marque : `Plafond — régime restreint — tour <k> — sommet <sha>`. Le second plafond reste une décision de plafond. _Avoid_: plafond automatique, arrêt automatique",
+    "**Plafond d'office**: Le premier plafond d'une PR, que le Relecteur pose seul, sans décision de personne ; il vaut décision de plafond finale. Marque : `Plafond — régime restreint — tour <k> — sommet <sha>`. À ne pas confondre avec le second plafond, qui est une décision de plafond. _Avoid_: plafond automatique, arrêt automatique",
     "Ce que décide l'architecte au second plafond d'une PR (le premier est un plafond d'office).",
   ]);
+  // Le nombre de tours refusés qui fait un plafond est une règle du Relecteur : exigé dans son SKILL.md.
+  exigerDans("skills/chaine/relecteur/SKILL.md", ["Le plafond de tours est de 3 pour une PR de code, de 2 pour une PR de documentation (`relecture.plafondTours`)."]);
 });
 
 test("relecture-bornee, ticket 3 : delta, joué comme la session le joue, écrit le diff des seuls fichiers de la PR changés depuis le sommet du tour précédent, sans toucher au diff entier ; le delta vide, les replis du geste, une base fusionnée ailleurs, les lots du delta, lus, l'empreinte, liste rejouée et les sorties 12", { timeout: 300_000 }, () => {
@@ -3553,7 +3562,14 @@ test("relecture-bornee, ticket 3 : la session, les gestes, le gabarit, les cas l
   ]);
   exigerDans(`${REFERENCES}/CONTENU.md`, ["à partir du deuxième tour, le delta depuis le sommet du tour précédent, ses replis"]);
   exigerDans("skills/chaine/socle-chaine-de-production/references/adr/ADR_ALL_ARC-N-relecture-independante.md", ["À partir du deuxième tour, les axes de la session neuve ne relisent que le diff depuis le sommet du tour précédent, et la session vérifie elle-même les bloquants du verdict précédent ; tout ce qui ne se compare pas à ce sommet (push forcé, base fusionnée sur un fichier de la PR, PR de mise à jour, axe non joué, axes ou base changés, périmètre déclaré depuis) se relit en entier, et une PR qui exige deux relectures (point 13 : chemin sensible, migration, `Relecture: double`, descente d'une règle haute, en-tête de règle illisible ; la criticité haute en plus au réglage `criticite`) se relit en entier à chaque tour, par chacune de ses deux sessions (décisions du produit et de l'architecte du 2026-12-05 et du 2026-12-06)."]);
-  exigerDans("CONTEXT.md", ["**Delta d'un tour**: Ce que relisent les axes d'un tour qui suit un tour refusé : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff ; la session vérifie elle-même les bloquants du verdict refusé. Dans les cas où une partie de la PR ne se compare pas à ce sommet, et pour une PR qui exige deux relectures, le diff entier. Quand le sommet ne diffère du sommet relu que par des fusions de la base, après un tour refusé ou validé : la résolution de chaque fusion et les fichiers dont le diff propre a changé, jamais ce que la base apporte. _Avoid_: diff incrémental, relecture partielle"]);
+  exigerDans("CONTEXT.md", ["**Delta d'un tour**: Ce que relisent les axes d'un tour qui suit un tour rendu à l'auteur : les fichiers de la PR changés depuis le sommet de ce tour, et leur diff. Quand le sommet ne diffère du sommet relu que par des fusions de la base : la résolution de chaque fusion et les fichiers dont le diff propre a changé, sans ce que la base apporte. _Avoid_: diff incrémental, relecture partielle"]);
+  // Les règles du delta vivent dans SKILL.md, étape 4 bis et étape 7 : la vérification des bloquants d'avant, le diff
+  // entier pour ce qui ne se compare pas et pour deux relectures (exigés plus haut), et le geste après un tour validé,
+  // qui ne met au delta ni ce que la base apporte ni la PR entière.
+  exigerDans(`${SKILL}/SKILL.md`, [
+    "**Après un tour validé** (étape 7, « Le dernier tour validé »), plus récent que le tour précédent ou sans tour précédent, elle joue le même geste sur le sommet de la première distribution de ce tour validé, suivi du mot `fusion` : le geste n'écrit un delta que si le nouveau sommet ne diffère de ce sommet que par des fusions de la base",
+    "et ne met au delta ni ce que la base apporte ni la PR entière",
+  ]);
   // La cause « base commune illisible » ne se construit pas sans réécrire l'histoire : elle se tient par son texte, dans le script.
   assert.ok(lire(SCRIPT).includes('quitter 0 "repli : base commune illisible"'), "gestes.sh écrit la cause « base commune illisible »");
 });

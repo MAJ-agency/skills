@@ -112,7 +112,7 @@ A-1 et A-2 sont dans la carte du programme.
   - `blocked-by.test.mjs` joue la table contre le module, dans `pnpm check:tickets` des projets ;
   - un banc de parité propre au dépôt `skills`, sous `scripts/`, jamais posé, écrit chaque cas dans un dépôt jouet et compare la lecture du module à `readTickets` de la CLI `@maj-agency/anchorpost`, dépendance de développement épinglée.
   Raison : le banc du projet ne dépend de rien ; seul le dépôt `skills` a la CLI.
-- **A-13 — Version : la mineure suivante de celle de `main` au moment de la livraison** (9.24.0 attendue si aucune autre PR ne la prend avant), avec sa note dans `NOTES-DE-VERSION.md`. Ce qu'un projet fait : mettre à jour le plugin, reposer les scripts du skill `tickets` (`/maj-skills:tickets poser`) et `scripts/chaine/sujet.sh` (skill `sujet`, `poser`), puis jouer `pnpm check:tickets`. Raison : un projet qui ne repose pas ne voit rien changer ; la mesure ne prévoit aucun rouge.
+- **A-13 — Version : la mineure suivante de celle de `main` au moment de la livraison**, avec sa note dans `NOTES-DE-VERSION.md`. Ce qu'un projet fait : mettre à jour le plugin, reposer les scripts du skill `tickets` (`/maj-skills:tickets poser`) et `scripts/chaine/sujet.sh` (skill `sujet`, `poser`), puis jouer `pnpm check:tickets`. Raison : un projet qui ne repose pas ne voit rien changer ; la mesure ne prévoit aucun rouge.
 
 ## Le ticket
 

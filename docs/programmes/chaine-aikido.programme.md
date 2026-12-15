@@ -4,13 +4,13 @@ Ce programme rend la chaîne de production moins chère et plus rapide. Il suit 
 
 ## Fiche
 
-Phase: suivi — lots D, A et C livrés (#230, #231 ; #233 à #235, #243 ; #240, #245 : plugin 9.12.0), puis 9.12.1 à 9.12.3 (#247, #244, #249) ; lot B et T2 livrés (#253 à #255, #260 : 9.16.0) ; P-16, second avis, livré (#266, #268 : 9.22.0) ; P-17, ticket 1 du contrôle des renvois livré (#267, 9.19.0), ticket 2 à écrire ; `main` en 9.23.0 le 2026-12-06 ; T5 attend la mesure du troisième projet sur cette version
+Phase: suivi — chantiers 1 à 6 livrés, chantier 7 à moitié (`## Chantiers`) ; reste le ticket 2 du contrôle des renvois, à écrire, et T5, qui attendent la mesure du troisième projet (`## Passation`, points 2 et 3) ; aucune session du programme en vie depuis le 2026-12-06 ; `main` en 9.53.0 le 2026-12-15
 Responsable: le responsable du produit
 Architecte: architecte chaine-aikido du 2026-12-05 (session ouverte par le produit depuis l'application, mode « Auto », dépôts `skills` et `anchorpost`), arrêtée le 2026-12-06 à la demande du produit, limite hebdomadaire du compte atteinte ; précédente : architecte chaine-aikido du 2026-12-04
 Objectif: réduire le coût en jetons et en minutes de CI de la chaîne, et son délai de livraison, sans baisser ce qu'un vert prouve.
 Dépôts: `MAJ-agency/skills` (le plugin). Les projets ne reçoivent les changements que par une repose du plugin, faite par leur propre architecte ou leur propre ticket.
 Source: l'analyse « chaîne et Aikido » du 2026-12-04 et les mesures CircleCI du même jour, tenues hors du dépôt (elles nomment des projets clients). Leur plan d'action est résumé dans `## Source`. C'est une entrée brute, ni une spec ni une décision.
-Capitaines: `skills` : aucun en vie ; le 2026-12-06 après 15 h UTC, le produit fusionne lui-même les PR ordonnées par l'architecte ; précédents, archivés : capitaine skills du 2026-12-04, capitaine skills du 2026-12-05 (2) à (4), capitaine skills du 2026-12-06 (5)
+Capitaines: `skills` : aucun du programme en vie depuis le 2026-12-06 ; précédents, archivés : capitaine skills du 2026-12-04, capitaine skills du 2026-12-05 (2) à (4), capitaine skills du 2026-12-06 (5)
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -21,12 +21,12 @@ Le plan d'action de l'analyse, réduit à ce qui touche le plugin :
 - **Lot B, empêcher la forme de relancer des tours.**
   - Chaque bloquant porte une justification : ce qu'un agent coderait différemment.
   - Plafond automatique au troisième refus.
-  - Proposé, non décidé.
-- **Lot C, réduire le coût d'un tour.** Proposé, non décidé :
-  - T1, valeurs par défaut du gabarit ;
-  - T2, à partir du deuxième tour, ne relire que le delta ;
-  - T3, un seul axe pour une PR de documentation ;
-  - T5, cadrer par vague.
+  - Décidé : P-14.
+- **Lot C, réduire le coût d'un tour.**
+  - T1, valeurs par défaut du gabarit ; décidé : P-7 ;
+  - T2, à partir du deuxième tour, ne relire que le delta ; décidé : P-14 ;
+  - T3, un seul axe pour une PR de documentation ; décidé : P-7 ;
+  - T5, cadrer par vague ; non décidé (`## Fog`).
 - **Lot D, la CI.** Choix de la CI à la pose et drapeaux par job. Livré (#230).
 - **Mesure de la CI** (action 16). Faite le 2026-12-04, en lecture seule. Constats :
   - le deuxième projet porte 99 % des crédits ;
@@ -52,7 +52,7 @@ Pas de conducteur : des tickets hors chantier, lancés par l'architecte (A-1).
 | 4   | Lot C : coût de la relecture   | `skills` | `docs/issues/cout-relecture/` | l'architecte | ticket 1 fusionné (#240, 9.11.0), ticket 4 de `passe-de-forme` fusionné (#243, 9.11.1), ticket 2 fusionné (#245, 9.12.0) ; **chantier livré** |
 | 5   | Lot B et T2 : relecture bornée | `skills` | `docs/issues/relecture-bornee/` | l'architecte | livré : spec (#251), ticket 1 (#253, 9.13.0), ticket 2 (#254, 9.14.0), ticket 3 (#255, 9.15.0), ticket 4 (#260, 9.16.0) |
 | 6   | P-16 : second avis             | `skills` | `docs/issues/second-avis/`    | l'architecte | livré : spec et tickets (#263, #264), ticket 1 (#266, 9.20.0), ticket 2 (#268, 9.22.0) |
-| 7   | P-17 : contrôle des renvois    | `skills` | `docs/issues/controle-des-renvois/` | l'architecte | spec et ticket 1 (#263, #264) ; ticket 1 fusionné (#267, 9.19.0) ; ticket 2 à écrire (geste `gestes.sh renvois`, sortie lue par l'axe Tickets sous K4) |
+| 7   | P-17 : contrôle des renvois    | `skills` | `docs/issues/controle-des-renvois/` | l'architecte | spec et ticket 1 (#263, #264) ; ticket 1 fusionné (#267, 9.19.0) ; ticket 2 à écrire (geste `gestes.sh renvois`, sortie lue par l'axe Tickets sous K4), après la mesure du troisième projet (`## Passation`, point 3) |
 
 ## Decisions-so-far
 
@@ -63,6 +63,7 @@ Décisions du produit :
   - Trois gardes : corrections des verdicts seulement, documentation seulement, aucun changement de sens.
   - Le conducteur la déclenche en fin de vague au-delà d'un seuil, toujours avant la livraison, et à la demande avant une recette.
   - Relecture légère de sa PR.
+  - Spec : `docs/issues/passe-de-forme/passe-de-forme.spec.md`.
 - P-2 — (2026-12-04) La règle « dans le doute, le défaut bloque » est gardée.
 - P-3 — (2026-12-04) La mutation reste hebdomadaire. Ses survivants donneront plus tard des tickets automatiques (`## Fog`).
 - P-4 — (2026-12-04) Retour du troisième projet et d'`anchorpost` sur GitHub Actions. Les réglages d'administrateur sont faits par le produit. La config CircleCI est retirée du troisième projet.
@@ -70,18 +71,21 @@ Décisions du produit :
 - P-7 — (2026-12-05) T1 et T3 validés.
   - T1 : le gabarit `chaine.json` pose `documentationSimple: true` et le couple `sensible` à Opus en effort élevé. `securityReview: "livraison"` ne s'y pose pas d'office : il suppose Aikido branché, et la documentation dit quand basculer.
   - T3 : avec `documentationSimple`, une PR de pure documentation a un seul axe, qui ne bloque que ce qui ferait coder un agent de travers (contradiction, décision manquante, preuve qui ne teste pas sa surface, écart à une règle haute). La forme va à la passe de forme.
+  - Spec : `docs/issues/cout-relecture/cout-relecture.spec.md`.
 - P-8 — (2026-12-05) Passe de forme, Q-1 et Q-4.
   - Q-1 : réponse B. Le conducteur lance la passe due avant de proposer au produit une livraison à la main ; le produit peut lui dire de la sauter, et la carte du chantier le note. Une consigne du conducteur, pas un verrou de `sujet.sh livrer`, pour que la parole du produit suffise.
   - Q-4 : réponse A, la vague suivante attend la fusion de la passe (déjà livré).
+  - Écrit dans `docs/issues/passe-de-forme/passe-de-forme.spec.md` et `docs/issues/passe-de-forme/issues/4-passe-avant-livraison-a-la-main.issue.md`.
 - P-9 — (2026-12-05) Pas de liste privée de mots pour le dépôt public : « on va pas maintenir une liste comme ça. la règle est simplement qu'on ne parle pas de projet clients ni de personne dans ce repo ». La couche 2 du banc (workflow « Dépôt public », secret `DEPOT_PUBLIC_MOTS`, ticket 125 de `gouverner-nos-boucles`) est retirée ; la couche 1 (`pnpm test`) et la règle d'écriture restent. Ticket 129 de `gouverner-nos-boucles`.
 - P-10 — (2026-12-05) Aikido Code Quality à l'essai sur les PR : commentaires « High and above », aucun échec de check. Non bloquant, on regarde ce qu'il trouve (l'analyse recommandait de garder nos axes et nos gates).
 - P-11 — (2026-12-05) Aikido Deep Review non activé sur les PR : le produit le lance à la main, de temps en temps.
 - P-12 — (2026-12-05) Aikido branché sur les dépôts de l'organisation, `skills` compris : échec de gate à « High and above », analyses de dépendances, SAST, IaC et secrets. Le check `Aikido Security: check code` devient exigé (`develop` et `main`) après environ une semaine d'observation ; aucun check existant n'est retiré avant. Ensuite seulement, `secret-detection` du deuxième projet sort au nettoyage (P-5), et `relecture.securityReview` passe à `livraison` dans les projets.
 - P-13 — (2026-12-05) Réponse A : le troisième projet, en régime 8, reçoit la nouvelle version dès la fusion de T3, en mise à jour simple. `anchorpost` et le quatrième projet, en régime 7, passent au régime 8 plus tard, une fois la relecture allégée vue sur quelques PR du troisième projet. Raison : mesurer le gain avant de payer deux bascules.
-- P-14 — (2026-12-05) Lancer le lot B (arrêt de la relecture au troisième refus, chaque bloquant justifié par ce qu'un agent coderait autrement) et T2 (à partir du deuxième tour, ne relire que le delta). Raison : la mesure du 2026-12-05 dans le troisième projet, 732 $ de relecture pour 22 PR entre 18 h 40 et 22 h UTC, dont la moitié sur quatre PR refusées surtout pour la forme (une PR à 167 $ sur six tours). T5 attend le résultat de ces deux-là.
+- P-14 — (2026-12-05) Lancer le lot B (arrêt de la relecture au troisième refus, chaque bloquant justifié par ce qu'un agent coderait autrement) et T2 (à partir du deuxième tour, ne relire que le delta). Raison : la mesure du 2026-12-05 dans le troisième projet, 732 $ de relecture pour 22 PR entre 18 h 40 et 22 h UTC, dont la moitié sur quatre PR refusées surtout pour la forme (une PR à 167 $ sur six tours). T5 attend le résultat de ces deux-là. Spec : `docs/issues/relecture-bornee/relecture-bornee.spec.md`. Amendée par P-18 (plafond de la documentation).
 - P-15 — (2026-12-06) Le troisième projet garde `relecture.securityReview: livraison` avant qu'Aikido soit exigé. Raison : la sécurité reste bloquante à la livraison, et `/security-review` ne tourne plus à chaque tour de relecture, ce qui baisse le coût mesuré le 2026-12-05. L'écart noté le 2026-12-05 est levé.
-- P-16 — (2026-12-06) Second avis à la validation : une PR qui exige deux relectures n'en reçoit plus qu'une par tour ; la seconde session n'est lancée qu'au même sommet, quand la première valide. Un refus de la première renvoie la PR à l'auteur sans attendre de second verdict. Raison : mesure du troisième projet du 2026-12-06, 79 tours à deux verdicts, dont 11 seulement où une session valide et l'autre refuse ; dans les autres refus, le second verdict n'apporte rien. Spec : `docs/issues/second-avis/second-avis.spec.md`.
+- P-16 — (2026-12-06) Second avis à la validation : une PR qui exige deux relectures n'en reçoit plus qu'une par tour ; la seconde session n'est lancée qu'au même sommet, quand la première valide. Un refus de la première renvoie la PR à l'auteur sans attendre de second verdict. Raison : mesure du troisième projet du 2026-12-06, 79 tours à deux verdicts, dont 11 seulement où une session valide et l'autre refuse ; dans les autres refus, le second verdict n'apporte rien. Spec : `docs/issues/second-avis/second-avis.spec.md`. Amendée par P-18 (ce qui exige deux relectures).
 - P-17 — (2026-12-06) Contrôle des renvois : un script vérifie que les fichiers, les lignes et les identifiants cités dans un ticket ou une spec existent sur la branche, avant la relecture. Raison : les renvois faux (critère K4) sont une cause fréquente de refus mesurée chez le troisième projet, et une machine les trouve en quelques secondes. Spec : `docs/issues/controle-des-renvois/controle-des-renvois.spec.md`.
+- P-18 — (2026-12-07) Relecture allégée, trois décisions : une seule relecture, deux pour un chemin sensible ; un plafond de deux tours pour une PR de documentation ; la forme ne relance aucun tour. Amende P-14 et P-16. Écrit dans `skills/chaine/relecture/SKILL.md`, `skills/chaine/relecteur/SKILL.md` et `skills/chaine/fusionner/scripts/double-relecture.mjs`, par MAJ-agency/skills#279 (9.29.0), dont le message de commit est la seule trace écrite ; reportée ici à la consolidation du 2026-12-15.
 - P-6 — (2026-12-04, mandat) « continuer tout le travail autant que tu peux jusqu'à demain […] ouvre-toi un capitaine et go ».
 
 Décisions de l'architecte :
@@ -97,8 +101,9 @@ Décisions de l'architecte :
 
 - _(tranché, P-7)_ T1 et T3.
 - _(tranché, P-14)_ Lot B et T2 lancés ; T5 attend leur résultat.
+- Le ticket 2 du contrôle des renvois (P-17) est-il encore utile ? Depuis P-18, un renvoi de ligne faux va à la passe de forme et ne relance plus de tour ; un identifiant faux reste refusé sous `K4`. Question au produit, relevée à la consolidation du 2026-12-15.
 - Tickets automatiques pour les survivants de mutation (P-3). Plus tard, sans date. Ils vivent dans `socle-tests`.
-- Le hook d'agent des dépendances (scripts d'agent du socle `socle-chaine-de-production`) prend l'intersection des lignes `Dépendances:` des copies d'un ticket sur tous les sujets : une copie sans cette ligne sur un second sujet fait refuser une dépendance accordée sur le sujet déclaré. Remonté par le troisième projet le 2026-12-05, contourné chez lui. Ticket 131 de `gouverner-nos-boucles`, hors programme mais lancé par l'architecte : lire le sujet déclaré, sinon l'union des copies.
+- _(tranché, A-4 ; livré par #249)_ Le hook d'agent des dépendances (scripts d'agent du socle `socle-chaine-de-production`) prend l'intersection des lignes `Dépendances:` des copies d'un ticket sur tous les sujets : une copie sans cette ligne sur un second sujet fait refuser une dépendance accordée sur le sujet déclaré. Remonté par le troisième projet le 2026-12-05, contourné chez lui. Ticket 131 de `gouverner-nos-boucles`, hors programme mais lancé par l'architecte : lire le sujet déclaré, sinon l'union des copies.
 - _(tranché, P-15)_ Le troisième projet pose `relecture.securityReview: livraison` dans sa repose (sa PR #62, ses A-75 et P-79). P-12 ne le prévoit qu'après qu'Aikido est exigé, et P-5 lie à ce moment le retrait de `secret-detection`. Écart porté au produit le 2026-12-05 ; le produit le valide le 2026-12-06.
 - Second avis : un tour double redevenu simple, dont la règle 5 remplace la seconde session sans la mention (`r1, r3 (remplace r2)`), se lit ensuite comme un tour d'avant ; si la PR redevient double, ce `validé` compte comme avis double. Cas voisin de la limite tolérée de A-14, noté à la contre-relecture de #268, sans ticket.
 - Repose des scripts posés : rien ne fait vérifier à l'architecte d'un projet que ses scripts `scripts/chaine/` suivent la version du plugin ; il repose sur demande. Ticket possible pour le skill `architecte`, non décidé.

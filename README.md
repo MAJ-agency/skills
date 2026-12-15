@@ -78,7 +78,7 @@ Invocation : `/maj-skills:socle-mobile-expo`. Suppose la racine et les contrats 
 
 | Skill                                                                             | Ce qu'il fait                                                                                                                                                                                                                                                   |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`socle-chaine-de-production`](skills/chaine/socle-chaine-de-production/SKILL.md) | Pose ce que supposent les skills de la chaîne : `develop` intègre et `main` livre, les neuf labels, les hooks d'agent, le contrat `.claude/chaine.json`, les index générés, les deux CI, CircleCI et GitHub Actions, dont une seule est active (un vert prouve une vérification), la méthode et cinq ADR |
+| [`socle-chaine-de-production`](skills/chaine/socle-chaine-de-production/SKILL.md) | Pose ce que supposent les skills de la chaîne : `develop` intègre et `main` livre, les neuf labels, les hooks d'agent, le contrat `.claude/chaine.json`, les index générés, la CI choisie à la pose, CircleCI ou GitHub Actions (un vert prouve une vérification), la méthode et cinq ADR |
 | [`tickets`](skills/chaine/tickets/SKILL.md)                                       | La convention des specs et tickets (`SPEC_ALL_SOC-1`, `SPEC_ALL_SOC-1.03`), les scripts qui la lisent (numéro suivant, ticket libre, vagues, avancement, archivage, renvois, gate) et la migration d'un dépôt                                                            |
 | [`anchorpost`](skills/chaine/anchorpost/SKILL.md)                                 | Branche un dépôt sur Anchorpost, le site qui montre à la MOA les règles, les preuves, les défauts et les demandes lus dans la documentation : la CLI (≥ 2.0.3), le manifeste au schéma 3, l'index généré et son gate, la fiche d'écriture (criticité, cas attendus, `compare`), la recette de l'administrateur, le passage au pivot 3 |
 | [`criticite`](skills/chaine/criticite/SKILL.md)                                   | La criticité d'une règle à sa création ou au changement de son énoncé, avant tout code : un sous-agent vierge, dont le message est fabriqué par un script, rend le niveau et sa raison, les cas attendus et les dix familles ; jamais « basse » sans raison, le niveau supérieur dans le doute, un agent écrit `by: agent` et ne baisse jamais un niveau ; la commande et chaque sortie brute dans la PR ; sans index au pivot 3, il s'arrête |
@@ -136,6 +136,9 @@ skills/
     socle-monorepo/
       SKILL.md         le processus, en huit étapes
       references/      racine, hooks, méthode, ADR transverses, tickets transverses
+    socle-tests/
+      SKILL.md         vérifier le terrain, les questions, poser, vérifier, l'historique
+      references/      scripts des gates et leurs bancs, gabarits, ADR, jobs CircleCI et GitHub Actions, fragments de racine
   packages/
     socle-contrats/
       SKILL.md         le processus, en trois étapes
@@ -159,6 +162,9 @@ skills/
     tickets/
       SKILL.md         la convention, poser, au quotidien, migrer
       references/      scripts (docs/, verify/) et leurs tests, tracker, labels de triage, gabarits
+    anchorpost/
+      SKILL.md         exiger le socle, la CLI, la structure, le manifeste, l'index et son gate, la fiche d'écriture, la recette, l'ADR, le pivot 3
+      references/      manifeste, fiche d'écriture, ADR, scripts, fragments
     criticite/
       SKILL.md         quand, l'index au pivot 3, le message du sous-agent, tracer, retenir ou corriger, relancer
       scripts/         contexte-regle.mjs (le message du sous-agent) et son banc
@@ -167,6 +173,10 @@ skills/
       SKILL.md         poser, quand, le diff, les chemins sensibles, le sous-agent, trier, corriger
       scripts/         diff-revue.sh, chemins-sensibles.mjs
       references/      critères du socle, prompt exact, section de PR
+    revue-de-ticket/
+      SKILL.md         poser, quand, trois sous-agents, trier, corriger, la section de PR, le ticket seul avant le code
+      scripts/         contexte-ticket.mjs et son banc
+      references/      critères et prompts des trois axes et du ticket seul, section de PR
     relecture/
       SKILL.md         poser, qui le joue, la distribution, l'arbre à part, le diff relu, les axes, les contrôles de la session, trier, le verdict
       scripts/         gestes.sh, les gestes de la session de relecture, lancé depuis le dossier du skill
