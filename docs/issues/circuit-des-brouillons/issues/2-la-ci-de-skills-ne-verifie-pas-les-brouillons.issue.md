@@ -1,6 +1,6 @@
 # La CI de `skills` ne vérifie pas les brouillons
 
-Status: en cours — PR #313
+Status: Fait — PR #313
 Type: task
 Modèle: sonnet
 Blocked by: —
@@ -73,3 +73,5 @@ Le dernier push se fait hors brouillon (A-5), et c'est le seul push qui joue la 
 2026-12-15 — Run du brouillon de la PR #313 (https://github.com/MAJ-agency/skills/actions/runs/49637806868) : `bancs` en échec en 3 secondes, avec la ligne « brouillon : rien n'est vérifié ; la CI tourne à la sortie du brouillon » ; `perimetre`, `rapides`, `poses`, `references` et `documentation` sautés (0 s). Durée du run : 8 secondes.
 
 2026-12-15 — Architecte : le sommet 4059994 de la PR #313 portait deux `bancs`, l'échec du run de brouillon et le succès du run de la sortie du brouillon ; le capitaine lit les deux (fait 10 corrigé). A-2 est remplacée par A-5 : plus de ligne `types:`, le dernier push se fait hors brouillon. Points 1, 3, 4, 5, « Preuves attendues » et « Livraison » mis à jour ; la PR, déjà hors brouillon, applique les points 3 et 4 de « Livraison ».
+
+2026-12-15 — Run du brouillon après A-5, sommet `ff6f86f` (https://github.com/MAJ-agency/skills/actions/runs/49652625751) : `bancs` en échec avec la ligne « brouillon : rien n'est vérifié ; la CI tourne au premier push hors brouillon » ; `perimetre`, `rapides`, `poses`, `references` et `documentation` sautés.
