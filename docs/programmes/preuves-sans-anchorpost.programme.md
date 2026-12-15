@@ -10,7 +10,7 @@ Architecte: architecte preuves-sans-anchorpost du 2026-12-15 (mode « Auto » ; 
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
 Dépôts: `MAJ-agency/skills` (chantier 1) ; le projet client sans Anchorpost (chantier 2, attaché à son tour) ; le projet suivi par Anchorpost (repose facultative) ; `MAJ-agency/anchorpost` (lu au chantier 1, écrit au chantier 3 seulement).
 Source: le prompt de lancement du produit (2026-12-15), résumé dans `## Source` — entrée brute, ni spec ni décision.
-Capitaines: `skills` : à relever au lancement de la session du ticket 3
+Capitaines: `skills` : « skills — Capitaine de fusion », lancé le 2026-12-15 à 13 h 46 UTC par l'architecte « définitions d'agents »
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -69,4 +69,5 @@ Aucune.
 - 2026-12-15 — Programme ouvert. Plugin 9.51.0 (marketplace à jour). PR #300 relevée : brouillon, en conflit avec `main`, sommet `ec2aca0`.
 - 2026-12-15 — Ticket 3 écrit et spec amendée (sous-agent). Premier passage de relecture seule : sept bloquants, un doute, corrigés. Second passage : six bloquants nouveaux, corrigés ; le ticket repasse `needs-triage`, comme la procédure le veut, et un troisième passage attend le produit.
 - 2026-12-15 — Le produit choisit un troisième passage, puis le lancement (P-2). Troisième passage : cinq bloquants et un doute, corrigés ; ticket `ready-for-agent`. Session du ticket 3 lancée, sur la branche de la PR #300.
+- 2026-12-15 — Le produit gèle la documentation de `skills` jusqu'à la consolidation (P-1 de `docs/issues/documenter-sur-skills/`, PR #306). Les PR déjà ouvertes finissent : #300 et #303 n'attendent pas. Un capitaine de `skills` est en vie ; la session du ticket 3 est prévenue.
 - 2026-12-15 — Le banc « copies-reformatees 1 » échoue aussi sur `main`, hors de ce programme ; noté pour la session du ticket.
