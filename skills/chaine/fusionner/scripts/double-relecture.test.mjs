@@ -27,6 +27,7 @@ import {
   NON_EXIGEE,
   SORTIES,
   TICKET_INTROUVABLE,
+  casDeRegle,
   cheminDuDiff,
   doubleRelecture,
   enTeteDeRegle,
@@ -1919,4 +1920,30 @@ test("un dépôt nu trouvé sans --git-dir : le lecteur lit si, et seulement si,
   // raison dit.
   limite('m8 b21 : explicit, GIT_DIR donné', { globale: SB('explicit'), env: { GIT_DIR: '.' } }, [/^# illisible : pas dans un dépôt git que git admet : fatal: cannot use bare repository/, /sans GIT_DIR, que ce calcul écarte/, /git admet avec GIT_DIR, ce refus est plus strict que git/]);
   assert.deepEqual(fautes, []);
+});
+
+test('casDeRegle rend `genres`, le `kind` de chaque cas dans l\'ordre de `cas` ; sans `kind`, `null` ; `cas` et `casNonRetenus` inchangés', () => {
+  const texte = [
+    '---',
+    'id: RULE_ALL_FAC-16',
+    'criticality: high',
+    'cases:',
+    '  - id: nominal',
+    '    title: Une facture est émise',
+    '    kind: nominal',
+    '    scope: business',
+    '  - { id: montant-nul, title: Un montant nul est refusé, kind: refusal, scope: business }',
+    '  - { id: sans-genre, title: Un cas sans genre, scope: business }',
+    'extensions:',
+    '  casNonRetenus:',
+    '    - { id: arrondi, reason: hors du métier }',
+    '---',
+    '',
+  ].join('\n');
+  assert.deepEqual(casDeRegle(texte), {
+    cas: ['nominal', 'montant-nul', 'sans-genre'],
+    genres: ['nominal', 'refusal', null],
+    casNonRetenus: [{ id: 'arrondi', reason: 'hors du métier' }],
+  });
+  assert.deepEqual(casDeRegle('---\nid: RULE_ALL_FAC-16\n---\n').genres, []);
 });

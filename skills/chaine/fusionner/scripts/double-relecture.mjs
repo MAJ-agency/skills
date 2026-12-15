@@ -497,7 +497,8 @@ export function enTeteDeRegle(contenu) {
  * reason }`, décision de l'architecte du 2026-12-08, P-79), pour le contrôle `cas-criticite.mjs` du skill tickets : `{
  * cas, casNonRetenus }`. Même lecteur que `enTeteDeRegle`, mêmes refus de forme (`Illisible`) ; une entrée sans `id` ou
  * sans `reason` lisible vaut `null` à sa place, que le contrôle refuse. `casNonRetenus` vaut `null` quand la clé
- * existe sans être une liste.
+ * existe sans être une liste. `genres` : le `kind` de chaque cas, dans l'ordre de `cas` (`null` sans `kind` lisible),
+ * pour le niveau exigé que compte `preuves-cas.mjs` du skill tickets.
  */
 export function casDeRegle(contenu) {
   const m = EN_TETE.exec(contenu);
@@ -506,10 +507,13 @@ export function casDeRegle(contenu) {
   const texteDe = (x) => (estScalaire(x) ? x.texte : null);
   const casLus = racine.get('cases');
   const cas = Array.isArray(casLus) ? casLus.map((e) => (e instanceof Map ? texteDe(e.get('id')) : null)) : [];
+  // Le genre de chaque cas (`kind`), dans l'ordre de `cas` ; `null` quand l'entrée n'en porte pas de lisible (le compte
+  // des preuves, skill tickets, le refuse).
+  const genres = Array.isArray(casLus) ? casLus.map((e) => (e instanceof Map ? texteDe(e.get('kind')) : null)) : [];
   const extensions = racine.get('extensions');
   const lus = extensions instanceof Map ? extensions.get('casNonRetenus') : undefined;
   const casNonRetenus = lus === undefined ? [] : Array.isArray(lus) ? lus.map((e) => (e instanceof Map ? { id: texteDe(e.get('id')), reason: texteDe(e.get('reason')) } : { id: null, reason: null })) : null;
-  return { cas, casNonRetenus };
+  return { cas, genres, casNonRetenus };
 }
 
 // ── L'index Anchorpost ────────────────────────────────────────────────────────────────────────────────────────────
