@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.53.0 — 2026-12-15
+## 9.54.0 — 2026-12-15
 
 Décisions du produit du 2026-12-10 et du 2026-12-15 : la revue de ticket reste la garde des PR de code, et sans l'outil Anchorpost la chaîne tient de bout en bout. Le skill `criticite` pose la criticité et les cas, inchangé ; chaque cas reçoit un niveau exigé calculé par une grille ; le conducteur le reporte dans le ticket ; un contrôle par une machine et la revue vérifient que chaque test existe au bon niveau. Avec un index Anchorpost, le compte se compare à l'index, qui reste la référence pour la MOA.
 
@@ -26,6 +26,20 @@ Décisions du produit du 2026-12-10 et du 2026-12-15 : la revue de ticket reste 
 - Un projet au pivot 3 sans index peut écrire `regles.preuves` dans `.claude/chaine.json` ; passer à `enforce` est une décision du produit.
 - Un projet suivi par Anchorpost : rien d'obligatoire ; la comparaison avertit sans bloquer.
 - Un projet qui ne repose pas garde son comportement : chaque consigne neuve dit son repli (l'index, ou la grille de la fiche des tests du projet).
+
+## 9.53.0 — 2026-12-15
+
+Le contrôle `documentation` ne jugeait que les fichiers nommés `GLOSSARY.md`. Un dépôt dont le glossaire porte un autre nom, comme `CONTEXT.md`, n'avait aucun glossaire contrôlé, sans que rien ne le dise.
+
+### Ce qui change
+
+- **Le glossaire se nomme dans la fiche** : la section « Le glossaire » du gabarit porte une ligne `Glossaire : `<fichier>`.` ; le contrôle `documentation` lit un ou plusieurs chemins entre accents graves et juge ces fichiers. Sans la ligne, il juge `GLOSSARY.md` et `*/GLOSSARY.md`, comme avant : une fiche déjà posée ne change pas de sens. La ligne sans chemin lisible, une marque `{{…}}` non remplie ou un chemin qui n'existe pas font échouer le contrôle, avec le chemin.
+- Le skill `documenter` dit « en tête du glossaire » et non plus « en tête de `GLOSSARY.md` ».
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien, s'il a `GLOSSARY.md`.
+- Sinon, ajouter à la section « Le glossaire » de sa fiche la ligne `Glossaire : `<son fichier>`.`, puis reposer `documentation.mjs` et `documentation-regles.mjs` (avec leur test) sous `scripts/verify/`.
 
 ## 9.52.0 — 2026-12-15
 
