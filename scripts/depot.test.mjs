@@ -156,7 +156,12 @@ test("le workflow de contrôle se lance sur toute PR vers main et joue tous les 
   assert.ok(aLigne(w, /^\s+tranche: \[1, 2\]$/), `${CI} : les deux tranches du groupe rapides attendues`);
   for (const g of ["poses", "references"]) assert.ok(commande(w, `node scripts/bancs.mjs jouer ${g}`), `${CI} : groupe ${g} attendu`);
   assert.ok(aLigne(w, /^ {2}bancs:$/), `${CI} : job bancs attendu (le check exigé sur main)`);
-  assert.ok(aLigne(w, /^\s+needs: \[perimetre, rapides, poses, references\]$/), `${CI} : bancs rassemble perimetre et les trois groupes`);
+  assert.ok(aLigne(w, /^\s+needs: \[perimetre, rapides, poses, references, documentation\]$/), `${CI} : bancs rassemble perimetre, les trois groupes et le contrôle de la documentation`);
+  // Le contrôle de la documentation (spec documenter-sur-skills, A-5) : un job à part, l'historique entier, la base de la PR.
+  assert.ok(aLigne(w, /^ {2}documentation:$/), `${CI} : job documentation attendu`);
+  assert.ok(aLigne(w, /^\s+run: node scripts\/verify\/documentation\.mjs --base "origin\/\$BASE"$/), `${CI} : le contrôle de la documentation joué contre la base de la PR`);
+  assert.ok(aLigne(w, /^\s+DOCUMENTATION: \$\{\{ needs\.documentation\.result \}\}$/), `${CI} : bancs lit le résultat du job documentation`);
+  assert.ok(aLigne(w, /^\s+\[ "\$PERIMETRE" = success \] && \[ "\$RAPIDES" = success \] && \[ "\$DOCUMENTATION" = success \] \|\| exit 1$/), `${CI} : bancs rouge si le contrôle de la documentation échoue`);
 });
 
 // `sousCle` : lecteur des clés directement sous une clé de premier niveau d'un workflow (`on:`, `permissions:`).
