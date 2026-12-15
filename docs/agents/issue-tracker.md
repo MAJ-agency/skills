@@ -7,7 +7,7 @@ Issues and specs for this repo live as markdown files under `docs/issues/` in th
 - One feature per directory: `docs/issues/<feature-slug>/`
 - The spec is `docs/issues/<feature-slug>/<feature-slug>.spec.md` (suffix `.spec.md`: the file is recognisable out of context and trivial to find with `**/*.spec.md`)
 - Implementation issues are one file per ticket at `docs/issues/<feature-slug>/issues/<N>-<slug>.issue.md`, numbered from `1` with no leading zero, in dependency order (blockers first), never a single combined tickets file
-- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
+- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings); a ticket whose work is merged reads `Status: Fait — PR #<n>`, the PR that delivered it
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
 ## Public repository: what a file never names
