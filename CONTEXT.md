@@ -109,8 +109,12 @@ Le commentaire qui ferme le compte des corrections de forme d'une PR source : sa
 _Avoid_: étiquette de passe
 
 **Étiquette**:
-Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, `fusion-bloquée`.
+Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, `fusion-bloquée`. Ne pas confondre avec l'étiquette de cas.
 _Avoid_: label, dans la prose du régime 8
+
+**Étiquette de cas**:
+La marque `[RULE_…#<cas>]` dans le titre d'un test, qui dit le cas attendu d'une règle que ce test prouve ; sans `#<cas>`, elle nomme la règle seule. En code : `ETIQUETTE` et `etiquettesSansCas` (`preuves-cas.mjs`, skill `tickets`), les étiquettes qui visent un cas que l'en-tête de la règle ne déclare pas.
+_Avoid_: tag, label
 
 **Auteur**:
 La session qui a écrit la PR.
@@ -183,6 +187,14 @@ _Avoid_: dispense de CI, exception documentaire
 **Lot**:
 Le réglage d'un projet (`lots` du contrat, lu sur develop, désactivé par défaut) sous lequel le capitaine fusionne plusieurs PR prêtes vers develop dans une branche `lot/…`, attend une seule CI sur son sommet et le fait entrer par un commit de merge dont l'arbre est l'arbre testé ; rouge, ses PR deviennent suspectes et repassent par dichotomie.
 _Avoid_: train, merge queue, batch
+
+**Niveau exigé**:
+Le niveau de preuve (`P0`, `P1` ou `P2`) qu'un cas attendu d'une règle doit atteindre pour être prouvé, calculé d'après la criticité de la règle et le genre du cas, jamais écrit à la main. Le niveau d'une preuve se lit sur le chemin de son fichier de test. En code : la grille `preuves-grille.json` (clés `grille`, `chemins`, `cheminsDuProjet` ; `aClasser` pour une règle sans criticité, lue comme basse) et `preuves-cas.mjs` (`--exigences`, `--controle`), skill `tickets`.
+_Avoid_: niveau requis écrit dans la règle, nombre de tests
+
+**Mode des preuves**:
+Le réglage d'un projet (`regles.preuves` du contrat, `observe` par défaut) qui dit si un cas sans preuve, un niveau trop bas ou un fichier de test prévu d'un niveau refusé avertit (`observe`) ou refuse (`enforce`), sans index Anchorpost ; avec un index au pivot 3, l'index décide. Lu par `preuves-cas.mjs --controle` et le gate `tickets`.
+_Avoid_: mode strict, sufficiency (le réglage de l'index)
 
 **Verrou du passage**:
 Le commentaire marqué `<!-- capitaine:passage <id> <epoch> -->` qu'un capitaine pose sur une PR au début de son passage et termine à sa sortie, TERM et INT compris, même pendant sa pose ou sa relecture : un autre capitaine saute la PR tant qu'il vit (90 minutes depuis sa date, le plus tard de l'epoch de la marque, réécrit à chaque rafraîchissement, et de sa création : au moins 90 minutes depuis sa pose ; un epoch en avance de plus de 5 minutes sur le lecteur est ignoré tant qu'il le reste, puis compte, donc une marque posée par une horloge en avance peut revivre jusqu'à son epoch + 90 minutes ; jamais de gel). Il évite le travail en double, la règle d'ascendance garde la sûreté. En code : `prendre_passage`, `rafraichir_passage`, `finir_passage` (`github.sh`), signés par `CAPITAINE_ID`.

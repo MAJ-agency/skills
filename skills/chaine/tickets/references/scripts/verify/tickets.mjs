@@ -57,11 +57,13 @@
  *      sans index au pivot 3 mais au pivot 3 par la clé `regles.schema` de `.claude/chaine.json` (un projet qui a retiré
  *      l'outil Anchorpost) : la même règle, la criticité, les cas et leurs genres lus dans l'en-tête de chaque règle par
  *      `preuves-cas.mjs`, au mode `regles.preuves` du contrat (`observe` par défaut, `enforce` refuse ; une autre valeur :
- *      sortie 2), et chaque étiquette de test `[RULE_…#cas]` qui vise un cas non déclaré signalée ; un contrat illisible :
- *      sortie 1. Avec la grille `preuves-grille.json` posée à côté de `preuves-cas.mjs` (avec ou sans index), le niveau
+ *      sortie 2), et chaque étiquette de test `[RULE_…#cas]` qui vise un cas non déclaré signalée ; un contrat ou un
+ *      en-tête de règle illisibles : sortie 2 ; `scripts/chaine/double-relecture.mjs` absent ou d'avant la lecture des
+ *      cas : sortie 2. Avec la grille `preuves-grille.json` posée à côté de `preuves-cas.mjs` (avec ou sans index), le niveau
  *      du fichier prévu de chaque cas se juge aussi : le premier chemin entre accents graves de la colonne « Preuve » de
  *      sa ligne ; un niveau que la grille refuse pour le genre du cas et la criticité de la règle, un fichier qu'aucun
- *      motif ne range, une ligne sans fichier prévu ni `sans test : prouvé par <ticket>` sont des écarts. Une grille mal
+ *      motif ne range, une ligne sans fichier prévu ni `sans test : prouvé par <ticket>` sont des écarts (une autre raison
+ *      après `sans test :` ne dispense pas du fichier prévu). Une grille mal
  *      formée : sortie 2. Une pièce absente ou trop ancienne (`preuves-cas.mjs`, la grille, un lecteur d'en-tête qui ne
  *      rend pas les genres) : la part qu'elle porte n'est pas jugée, une ligne d'avertissement la nomme avec la commande
  *      de repose, la sortie ne change pas ;
@@ -286,8 +288,10 @@ if (existsSync(INDEX_ANCHORPOST)) {
 // l'outil Anchorpost) : la criticité, les cas et leurs genres se lisent alors dans l'en-tête de chaque règle, par
 // `preuves-cas.mjs`, au mode `regles.preuves` du contrat (`observe` par défaut) ; les étiquettes de test qui visent un
 // cas non déclaré sont signalées. Avec la grille posée (`preuves-grille.json`, à côté de `preuves-cas.mjs`), le niveau
-// du fichier prévu de chaque cas se juge aussi, avec ou sans index. Une pièce absente ou trop ancienne n'arrête rien :
-// une ligne la nomme, avec la commande de repose ; une pièce mal formée (grille, contrat) : sortie 2.
+// du fichier prévu de chaque cas se juge aussi, avec ou sans index. Une pièce absente ou trop ancienne (`preuves-cas.mjs`,
+// la grille, un lecteur d'en-tête sans `genres`) n'arrête rien : une ligne la nomme, avec la commande de repose ; une
+// pièce mal formée (grille, contrat, en-tête de règle) : sortie 2. Le lecteur d'en-tête lui-même absent, ou d'avant la
+// lecture des cas : sortie 2, comme au ticket 2 (sans lui, ni la criticité ni les cas ne se lisent).
 const etiquettesSansCas = [];
 const piecesManquantes = [];
 const PREUVES_CAS = new URL('./preuves-cas.mjs', import.meta.url);
@@ -340,7 +344,7 @@ if (!preuvesCas) {
       source = preuvesCas.sourceDesCas(ROOT);
     } catch (e) {
       console.error(`tickets : ${e.message} : le pivot des règles ne se lit pas (skill criticite, étape 1)`);
-      process.exit(1);
+      process.exit(2);
     }
     if (source === 'en-têtes') {
       try {
@@ -362,9 +366,10 @@ if (!preuvesCas) {
       for (const [id, f] of fichiersDesRegles)
         try {
           lues.set(id, { fichier: f, ...preuvesCas.regleSelonLEnTete(readFileSync(join(ROOT, f), 'utf8'), lecteur) });
-        } catch {
-          // Un en-tête illisible se lit « à classer, sans cas » ; en régime 8, la règle 18 le refuse en plus.
-          lues.set(id, { fichier: f, criticite: null, cas: [], genres: [], close: false });
+        } catch (e) {
+          // Un en-tête mal formé est une pièce mal formée : sortie 2, le fichier et la cause nommés.
+          console.error(`tickets : ${f} : en-tête illisible (${e.message}) : la criticité et les cas de la règle ne se lisent pas`);
+          process.exit(2);
         }
       suffisance = { mode, lieu: "l'en-tête de la règle", regle: (id) => lues.get(id) ?? null, ...(avecGenres && niveaux ? { niveaux } : {}) };
       for (const chemin of preuvesCas.fichiersDeTest(ROOT, grille, ls('*')))

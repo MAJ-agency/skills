@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { compter, lireGrille, sourceDesCas, titresEtiquetes } from './preuves-cas.mjs';
+import { compter, lireGrille, reglesDuTicket, sourceDesCas, titresEtiquetes } from './preuves-cas.mjs';
 import { ENV } from '../docs/depot-jouet.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./preuves-cas.mjs', import.meta.url));
@@ -117,6 +117,12 @@ test("titresEtiquetes : l'étiquette se lit partout dans le titre, sous it, test
   assert.deepEqual(titresEtiquetes("describe('[RULE_NORD_LIC-12#lien-expire] invitations', () => {})")[0].etiquettes, [{ regle: 'RULE_NORD_LIC-12', cas: 'lien-expire' }]);
   assert.deepEqual(titresEtiquetes("it('[pas une règle] x')"), []);
   assert.deepEqual(titresEtiquetes(`// it('[${ID}#nominal] commenté')`), []);
+  // Un fichier aux fins de ligne CRLF se lit comme le même en LF, titre seul sur sa ligne compris ; une dernière ligne
+  // sans fin de ligne aussi.
+  const lf = [`describe.skip('bloc', () => {`, `  it('[${ID}#nominal] mort', () => {});`, '});', 'it(', `  "[${ID}#montant-nul] long",`, '  () => {},', ');', `it('[${ID}#nominal] dernier', () => {})`].join('\n');
+  assert.deepEqual(titresEtiquetes(lf.replace(/\n/g, '\r\n')), titresEtiquetes(lf));
+  assert.deepEqual(titresEtiquetes(lf).map((l) => [l.titre, l.mort]), [[`[${ID}#nominal] mort`, true], [`[${ID}#montant-nul] long`, false], [`[${ID}#nominal] dernier`, false]]);
+  assert.deepEqual(reglesDuTicket(`# x\r\nRègles: ${ID}\r\nProuve: ${VOISINE}`), [ID, VOISINE]);
   // Le titre seul sur sa ligne, l'appel ouvert à la ligne d'avant (la forme que Prettier rend pour un titre long), sous
   // `it(` comme sous un `it.each([…])(` écrit sur plusieurs lignes ; un appel qui n'est pas un test ne compte pas.
   const long = ['  it.each([', '    ["a", 1],', '  ])(', `    "[${ID}#nominal] un titre long (%s)",`, '    () => {},', '  );', '  it.skip(', `    '[${ID}#montant-nul] mort',`, '  () => {});', '  journal(', `    "[${ID}#nominal] pas un test",`, '  );'].join('\n');
@@ -172,9 +178,10 @@ test("l'étiquette et le test mort : au milieu du titre, sur un describe ; chaqu
     `test('[${ID}#nominal] t', { todo: 'plus tard' }, () => {});`,
   ];
   for (const l of morts) assert.equal(prouvePar(`${l}\n`).prouve, false, l);
-  const blocs = ['xdescribe(', 'describe.skip(', 'describe.todo(', 'describe.fixme(', 'describe.skipIf(x)(', 'describe.runIf(x)('];
+  const blocs = ['xdescribe(', 'describe.skip(', 'describe.todo(', 'describe.fixme(', 'describe.fail(', 'describe.fails(', 'describe.skipIf(x)(', 'describe.runIf(x)('];
   for (const b of blocs) assert.equal(prouvePar(`${b}'bloc', () => {\n  it('[${ID}#nominal] t', () => {});\n});\n`).prouve, false, b);
   assert.equal(prouvePar(`describe('bloc', { skip: true }, () => {\n  it('[${ID}#nominal] t', () => {});\n});\n`).prouve, false, 'describe { skip }');
+  assert.equal(prouvePar(`describe('bloc', { todo: true }, () => {\n  it('[${ID}#nominal] t', () => {});\n});\n`).prouve, false, 'describe { todo }');
   assert.equal(prouvePar(`it('[${ID}#nominal] t', () => {});\n`, 'src/recette.facture.spec.ts').prouve, false, 'fichier de recette');
   assert.equal(prouvePar(`it('[${ID}#nominal] t', () => {});\n`, 'src/facture.recette.spec.ts').prouve, false, 'fichier .recette.');
 });

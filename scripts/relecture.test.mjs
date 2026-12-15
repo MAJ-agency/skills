@@ -176,6 +176,9 @@ const RECRITS_TICKET = [
   // Les fiches se lisent sur la base : l'arbre à part ne porte aucun fichier de `.claude/` (A-147, A-150).
   ["`.claude/rules/tests.md` § Règles", "`.claude/rules/tests.md` de la base § Règles"],
   ["        `.claude/rules/tests.md` : un calcul pur", "        `.claude/rules/tests.md` de la base : un calcul pur"],
+  // Le contrat aussi se lit sur la base (ticket 3 de criticite-sans-anchorpost, décision 20).
+  ["    contrat .claude/chaine.json décide seule", "    contrat .claude/chaine.json de la base décide seule"],
+  ["    .claude/chaine.json (skill criticite, étape 1)", "    .claude/chaine.json de la base (skill criticite, étape 1)"],
 ];
 const RECRITS_DOCUMENTATION = [
   ["le relecteur", "l'axe"],

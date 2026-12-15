@@ -8,7 +8,8 @@ touchés par le diff, les tests, le glossaire et les règles du dépôt autres q
 règles ; le code
 qu'un test du diff exerce, quand le diff ne le touche pas ; un fichier `cas/*.json` hors du diff
 qu'une preuve cite ; dans l'index anchorpost/anchorpost.json, le champ `schema` et l'entrée `rules`
-de chaque règle du ticket ; l'en-tête du ticket que le ticket relu nomme pour porter un cas
+de chaque règle du ticket ; dans le contrat .claude/chaine.json, la seule clé `regles` ;
+l'en-tête du ticket que le ticket relu nomme pour porter un cas
 (critère T3, (d)). Rien d'autre. Tu ne modifies rien, tu ne lances aucune commande qui écrit.
 
 Ta seule mission : trouver les ÉCARTS entre le diff et le ticket — une surface sans test, une
@@ -55,7 +56,8 @@ Gravité :
   métier, un cas `proven: false` (sans index : `prouve` faux dans « Preuves des cas », `no-proof` ou `level-too-low`) que ce ticket porte (un test du diff l'étiquette, ou la table
   « Surfaces » l'annonce) ; un index que le diff n'a pas régénéré (T5) ;
 - à corriger : un cas de bord qu'une règle sans cas déclarés énonce, sans cas de test ; pour une
-  règle aux cas déclarés, tout autre cas `proven: false`, un cas de bord que l'énoncé dit et
+  règle aux cas déclarés, tout autre cas `proven: false` (sans index : `prouve` faux dans « Preuves des
+  cas »), une entrée de `etiquettesSansCas` qui vise une de ses règles, un cas de bord que l'énoncé dit et
   qu'aucun cas déclaré ne porte, le test de ce cas de bord s'il manque au diff, un genre de test
   qui ne convient pas au code sans que son niveau en dépende ; un fichier hors « Où » non
   justifié, un statut ou un commentaire de ticket manquant ;

@@ -416,6 +416,16 @@ test("« Preuves des cas » : sans preuves-cas.mjs, la ligne « absent » ; sans
   const malFormee = jouerPreuves({ ...AU_3, "scripts/verify/preuves-grille.json": '{"reference":{}}' }).r;
   assert.equal(malFormee.status, 2);
   assert.match(malFormee.stderr, /scripts\/verify\/preuves-grille\.json : grille absent/);
+  // Un contrat, un en-tête de règle du ticket ou un genre de cas mal formés : sortie 2, le fichier et la cause nommés.
+  for (const [quoi, extra, attendu] of [
+    ["contrat", { ".claude/chaine.json": '{"regles":{"schema":"trois"}}\n' }, /\.claude\/chaine\.json : `regles\.schema` illisible/],
+    ["en-tête", { ...AU_3, "docs/metier/regles/all/RULE_ALL_LIC-3.md": "---\nid: x\n  mal: aligné\n---\n" }, /RULE_ALL_LIC-3\.md : en-tête illisible/],
+    ["genre", { ...AU_3, "docs/metier/regles/all/RULE_ALL_LIC-3.md": REGLE_CAS.replace("kind: refusal", "kind: refus") }, /RULE_ALL_LIC-3\.md : le cas seconde a un genre illisible/],
+  ]) {
+    const r = jouerPreuves(extra).r;
+    assert.equal(r.status, 2, `${quoi} : ${r.stdout}`);
+    assert.match(r.stderr, attendu, quoi);
+  }
 });
 
 test("« Preuves des cas » : la grille lue à côté du script, jamais celle de l'arbre relu", () => {

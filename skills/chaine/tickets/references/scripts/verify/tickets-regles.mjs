@@ -560,7 +560,7 @@ export function ecartsRegles(valeur, { contexte, regleExiste, nom = 'Règles' })
  * `{ duChemin(chemin), acceptes(criticite, genre), enMots(niveaux) }` ; `regle(id)` rend alors aussi `genres`, dans
  * l'ordre de `cas`. Le premier chemin entre accents graves de la colonne « Preuve » de la ligne d'un cas est le fichier
  * prévu : un niveau refusé, un fichier qu'aucun motif ne range, ou une ligne sans chemin ni `sans test : prouvé par …`
- * sont des écarts ; une ligne `sans test :` n'est pas jugée sur le niveau.
+ * sont des écarts ; une ligne `sans test : prouvé par <ticket>` n'est pas jugée sur le niveau, toute autre raison l'est.
  * Rend les messages, sans dire s'ils refusent : c'est `controlerTicket` qui les range selon le mode.
  */
 export function ecartsSuffisance({ ids, surfaces, suffisance }) {
@@ -585,7 +585,7 @@ export function ecartsSuffisance({ ids, surfaces, suffisance }) {
       const genre = r.genres?.[i];
       if (!suffisance.niveaux || !genre) return;
       const preuve = preuveDuCas(surfaces, `${id}#${c}`);
-      if (preuve === null || SANS_TEST.test(preuve)) return;
+      if (preuve === null || /^sans test\s*:\s*prouvé par\b/i.test(preuve)) return;
       const exiges = suffisance.niveaux.acceptes(r.criticite, genre);
       const chemin = /`([^`]+)`/.exec(preuve)?.[1];
       if (!chemin) {

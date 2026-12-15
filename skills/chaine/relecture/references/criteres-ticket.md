@@ -1,8 +1,8 @@
 # Critères de l'axe Ticket (liste fermée)
 
-L'axe reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>`, joué sur l'arbre à part : le ticket, sa ligne de spec, ses règles — les lignes `Règles:` et `Prouve:` et chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit le pivot des règles dans la clé `regles.schema` du contrat `.claude/chaine.json` de l'arbre à part, qui décide seule si elle est présente, sinon dans le champ `schema` de l'index commis du projet, `anchorpost/anchorpost.json` de l'arbre à part ; il lit dans cet index, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; sans index au pivot 3, le compte des preuves et de leur niveau dans la section « Preuves des cas » du contexte (`scripts/verify/preuves-cas.mjs` de la base). Il ne rend que des écarts rattachés à l'un de ces critères. Tout écart est un constat **bloquant** ; ce que le dépôt ne permet pas de trancher est un **doute**.
+L'axe reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>`, joué sur l'arbre à part : le ticket, sa ligne de spec, ses règles — les lignes `Règles:` et `Prouve:` et chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit le pivot des règles dans la clé `regles.schema` du contrat `.claude/chaine.json` de la base, qui décide seule si elle est présente, sinon dans le champ `schema` de l'index commis du projet, `anchorpost/anchorpost.json` de l'arbre à part ; il lit dans cet index, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; sans index au pivot 3, le compte des preuves et de leur niveau dans la section « Preuves des cas » du contexte (`scripts/verify/preuves-cas.mjs` de la base). Il ne rend que des écarts rattachés à l'un de ces critères. Tout écart est un constat **bloquant** ; ce que le dépôt ne permet pas de trancher est un **doute**.
 
-Ce bloc est celui du skill `revue-de-ticket` (régime 7), mot pour mot, à sept réécritures près, que `scripts/relecture.test.mjs` tient : le sous-agent s'y nomme « l'axe » (trois réécritures), « la section de PR » devient « le verdict », un index que le diff n'a pas régénéré est régénéré par son auteur, la session de relecture ne modifiant rien, et la fiche `.claude/rules/tests.md` se lit sur la base (deux réécritures) : l'arbre à part ne porte aucun fichier de `.claude/`, et une PR ne peut pas affaiblir la règle qui la juge ; ce qu'elle y change est dans le diff.
+Ce bloc est celui du skill `revue-de-ticket` (régime 7), mot pour mot, à neuf réécritures près, que `scripts/relecture.test.mjs` tient : le sous-agent s'y nomme « l'axe » (trois réécritures), « la section de PR » devient « le verdict », un index que le diff n'a pas régénéré est régénéré par son auteur, la session de relecture ne modifiant rien, et la fiche `.claude/rules/tests.md` et le contrat `.claude/chaine.json` se lisent sur la base (deux réécritures chacun) : l'arbre à part ne porte aucun fichier de `.claude/`, et une PR ne peut pas affaiblir la règle qui la juge ; ce qu'elle y change est dans le diff.
 
 ```text
 T1  Surfaces prouvées — ticket § « Surfaces ». Chaque ligne de la table surface → test a son test
@@ -16,7 +16,7 @@ T3  Règles citées et leurs preuves — registre de règles, `.claude/rules/tes
     `Prouve:` nomme celles qu'il prouve sans les réaliser ; à défaut de ces lignes, chaque règle que le
     ticket cite). Deux branches, choisies règle par règle, quelle que soit la criticité de la règle.
     Branche « cas déclarés » — seulement si le projet est au pivot 3 : la clé regles.schema de son
-    contrat .claude/chaine.json décide seule si elle est présente (elle vaut 3), sinon son index
+    contrat .claude/chaine.json de la base décide seule si elle est présente (elle vaut 3), sinon son index
     commis, anchorpost/anchorpost.json, qui porte "schema": "3" (l'axe lit ces champs dans
     le contrat ou l'index, jamais dans ce que disent le ticket ou la PR) ; et si l'en-tête de la
     règle, rendu dans « Règles du ticket », déclare au moins un cas sous `cases`.
@@ -63,7 +63,7 @@ T3  Règles citées et leurs preuves — registre de règles, `.claude/rules/tes
         `rules` ; un test étiqueté du diff dont le titre manque aux `proofs` de la règle ; des
         `id` de cas qui diffèrent entre l'en-tête de la règle et son entrée.
     Sans index au pivot 3 — le projet est au pivot 3 par la clé regles.schema du contrat
-    .claude/chaine.json (skill criticite, étape 1) et aucun index n'est au schéma "3" —, la
+    .claude/chaine.json de la base (skill criticite, étape 1) et aucun index n'est au schéma "3" —, la
     branche vaut de même, et le compte que (d) lit est la section « Preuves des cas » du contexte,
     faite par scripts/verify/preuves-cas.mjs (skill tickets) : pour chaque cas déclaré dans
     l'en-tête de la règle, son genre, les niveaux que la grille accepte (`niveaux`), les tests qui

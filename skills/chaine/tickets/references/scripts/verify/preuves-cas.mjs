@@ -49,7 +49,7 @@
 //     Les règles que touche le diff entre la base (`origin/develop` par défaut) et l'arbre de travail : une ligne par cas
 //     sans preuve ou de niveau trop bas, par étiquette sans cas, par test hors table étiqueté, et les écarts de la
 //     comparaison. Le mode est `regles.preuves` du contrat : `observe` (défaut) avertit, `enforce` refuse. Avec un index
-//     au pivot 3, seule la comparaison, jamais un refus. Sorties : 0 · 1 refus en `enforce` · 2 pièce mal formée, base
+//     au pivot 3, seules la comparaison et les lignes des tests hors table, jamais un refus. Sorties : 0 · 1 refus en `enforce` · 2 pièce mal formée, base
 //     donnée illisible.
 //   node scripts/verify/preuves-cas.mjs --reposer-grille <grille du plugin>
 //     Écrit `scripts/verify/preuves-grille.json` : la grille du plugin, `cheminsDuProjet` gardée telle que le projet
@@ -275,7 +275,7 @@ const commentee = (l) => /^\s*(?:\/\/|\/?\*)/.test(l);
  * son appel ou un bloc qui l'englobe (par l'indentation) l'est ; `conditionnel` quand l'un d'eux porte `skipIf` ou `runIf`.
  */
 export function titresEtiquetes(texte) {
-  const lignes = texte.split('\n');
+  const lignes = texte.split(/\r?\n/);
   const rendus = [];
   /** L'état de l'appel de la ligne `i` (nom, modificateurs, suite de la ligne), et des blocs qui l'englobent. */
   const etatEnglobe = (i, nom, mods, suite) => {
@@ -678,7 +678,7 @@ export async function controle(racine, { base = null, grille: donnee } = {}) {
   }
   for (const e of compte.comparaison ?? []) if (juge(e.cas.split('#')[0])) lignes.push(`comparaison avec l'index (avertissement) : ${ligneDeComparaison(e)}`);
   const refus = source === 'en-têtes' && mode === 'enforce' && ecartsQuiRefusent > 0;
-  if (lignes.length > 0) lignes.push(`mode ${source === 'index' ? "de l'index : ce contrôle ne rend que la comparaison, le gate preuves (socle-tests) refuse" : `${mode} (regles.preuves de ${CONTRAT})`}`);
+  if (lignes.length > 0) lignes.push(`mode ${source === 'index' ? "de l'index : ce contrôle n'avertit que, le gate preuves (socle-tests) refuse" : `${mode} (regles.preuves de ${CONTRAT})`}`);
   return { lignes, refus };
 }
 

@@ -38,7 +38,7 @@
  *
  * Usage : node scripts/chaine/contexte-ticket.mjs <SPEC_ALL_SOC-1.03> [> <scratchpad>/revue/contexte.md]
  * Racine : le dépôt qui contient scripts/ ; `PROJET_RACINE` la remplace (tests).
- * Sorties : 0 · 2 usage, ticket introuvable ou grille des preuves mal formée.
+ * Sorties : 0 · 2 usage, ticket introuvable, ou pièce des preuves mal formée (grille, contrat, en-tête de règle).
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
@@ -306,7 +306,8 @@ if (ligneProuve) {
 // chaque cas. Avec un index au pivot 3, les écarts de la comparaison sont donnés pour information : c'est l'index que
 // (d) lit. Le script à côté de celui-ci (`scripts/verify/` du dossier qui le lance : en relecture, celui de la base,
 // jamais celui de l'arbre relu), puis celui du plugin ; la grille est celle posée à côté du script. Une pièce absente
-// (script, grille, lecteur sans `genres`) : une ligne, sortie 0. Une grille mal formée : sortie 2.
+// (script, grille, lecteur sans `genres`) : une ligne, sortie 0. Une pièce mal formée (grille, contrat, index, en-tête
+// ou genre d'un cas d'une règle du ticket) : sortie 2, le fichier et la cause nommés.
 const PREUVES_CAS = [
   new URL("../verify/preuves-cas.mjs", import.meta.url).pathname,
   new URL("../../tickets/references/scripts/verify/preuves-cas.mjs", import.meta.url).pathname,
@@ -353,7 +354,8 @@ if (reglesARendre.length > 0) {
     } catch (e) {
       if (preuvesCas.Absente && e instanceof preuvesCas.Absente) {
         if (auPivot3()) section = [`- absent : ${e.message} ; l'axe prend la branche simplifiée de \`T3\`.`];
-      } else if (/preuves-grille\.json/.test(e.message)) {
+      } else if ((preuvesCas.Illisible && e instanceof preuvesCas.Illisible) || /preuves-grille\.json/.test(e.message)) {
+        // Une pièce mal formée (grille, contrat, index, en-tête ou genre d'un cas d'une règle du ticket) : sortie 2.
         console.error(`contexte-ticket : ${e.message}`);
         process.exit(2);
       } else section = [`- illisible : ${e.message}`];
