@@ -4,7 +4,7 @@ Un projet au pivot 3 sans Anchorpost sait, pour chaque cas d'une règle, quel te
 
 ## Fiche
 
-Phase: suivi — chantier 1 : ticket 3 relu trois fois, `ready-for-agent`, session lancée le 2026-12-15
+Phase: suivi — chantier 1 : PR #300 livrée, en attente de la décision du produit sur deux alertes Aikido
 Responsable: le responsable du produit
 Architecte: architecte preuves-sans-anchorpost du 2026-12-15 (mode « Auto » ; dépôts `skills`, `anchorpost` en lecture, le projet suivi par Anchorpost en lecture)
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
@@ -56,9 +56,9 @@ Décisions de l'architecte :
 
 <!-- La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> », jamais son identifiant ; on la retrouve par `list_sessions` et ses étiquettes. Une session qui en suit une autre du même libellé le même jour ajoute un rang, « architecte <programme> du <date> (2) ». -->
 
-| Rôle   | Ticket                        | Session                                          | Modèle | Contexte max | Coût $ |
-| ------ | ----------------------------- | ------------------------------------------------ | ------ | ------------ | ------ |
-| ticket | `criticite-sans-anchorpost` 3 | ticket criticite-sans-anchorpost 3 du 2026-12-15 | Opus   | —            | —      |
+| Rôle   | Ticket                        | Session                                          | Modèle | Contexte max | Coût $          |
+| ------ | ----------------------------- | ------------------------------------------------ | ------ | ------------ | --------------- |
+| ticket | `criticite-sans-anchorpost` 3 | ticket criticite-sans-anchorpost 3 du 2026-12-15 | Opus   | 559 k        | 47,3 (en cours) |
 
 ## Passation
 
@@ -70,4 +70,7 @@ Aucune.
 - 2026-12-15 — Ticket 3 écrit et spec amendée (sous-agent). Premier passage de relecture seule : sept bloquants, un doute, corrigés. Second passage : six bloquants nouveaux, corrigés ; le ticket repasse `needs-triage`, comme la procédure le veut, et un troisième passage attend le produit.
 - 2026-12-15 — Le produit choisit un troisième passage, puis le lancement (P-2). Troisième passage : cinq bloquants et un doute, corrigés ; ticket `ready-for-agent`. Session du ticket 3 lancée, sur la branche de la PR #300.
 - 2026-12-15 — Le produit gèle la documentation de `skills` jusqu'à la consolidation (P-1 de `docs/issues/documenter-sur-skills/`, PR #306). Les PR déjà ouvertes finissent : #300 et #303 n'attendent pas. Un capitaine de `skills` est en vie ; la session du ticket 3 est prévenue.
-- 2026-12-15 — Le banc « copies-reformatees 1 » échoue aussi sur `main`, hors de ce programme ; noté pour la session du ticket.
+- 2026-12-15 — ~~Le banc « copies-reformatees 1 » échoue aussi sur `main`.~~ Faux : la session du ticket 3 l'a rejoué avec les dépendances installées, il passe.
+- 2026-12-15 — PR #300 livrée au sommet `51df2fe` : 2 223 tests, aucun échec ; essai sur une copie du projet suivi par Anchorpost : 89 cas, aucun écart avec l'index. Mise à jour avec `main` au tour donné par l'orchestrateur de la file (version 9.54.0, sommet `d69f07b`).
+- 2026-12-15 — Le capitaine renvoie #300 : le contrôle « Aikido Security: check code » signale des lectures de fichier comme une attaque possible. La session ajoute la garde `cheminSur`, testée ; deux alertes restent (`preuves-cas.mjs`, lignes 121 et 727), lues par l'architecte : fausses alertes, chaque lecture passe par la garde. Aikido n'est pas un contrôle exigé de `main`, mais le capitaine ne fusionne pas en rouge. Le mode automatique refuse aux sessions la réponse « @AikidoSec ignore » : décision posée au produit.
+- 2026-12-15 — Gel de la documentation de `skills` levé (PR #311, 9.53.1). Sur l'ordre de l'orchestrateur, la carte (#303) passe avant #300.
