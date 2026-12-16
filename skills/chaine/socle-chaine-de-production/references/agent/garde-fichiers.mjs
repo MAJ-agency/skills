@@ -39,7 +39,7 @@ const charger = async (fichier, attendus) => {
   return m;
 };
 const { lireToolInput, relatif, RACINE } = await charger('entree.mjs', { lireToolInput: 'function', relatif: 'function', RACINE: 'string' });
-const { refusEdition, lireSensibles } = await charger('regles.mjs', { refusEdition: 'function', lireSensibles: 'function' });
+const { refusEdition, lireSensibles, lireSujet } = await charger('regles.mjs', { refusEdition: 'function', lireSensibles: 'function', lireSujet: 'function' });
 // La grammaire des identifiants (skill `socle-monorepo`) : le ticket de la branche. Absente, aucun accord ne se lit et
 // tout chemin sensible est refusé en régime 8, au lieu que le hook tombe entier.
 const identifiants = await import('../docs/identifiants.mjs').catch(() => null);
@@ -135,19 +135,35 @@ function accordes() {
       }
       return objet(`${base}:${f}`) === objet(`${sha}:${f}`);
     };
+    const enRetard = [];
+    // Les copies du ticket sous un motif de refs, avec leur texte : `{ nom, texte }`, `nom` en `sujet/<nom>` ou `develop`.
     const copiesSous = (motif) => {
       const copies = [];
       for (const ligne of git('for-each-ref', '--format=%(objectname) %(refname)', motif).split('\n').filter(Boolean)) {
         const [sha, ref] = ligne.split(' ');
         const fichiers = git('ls-tree', '-r', '-z', '--name-only', sha, 'docs').split('\0').filter((f) => f && !estArchive(f) && identifiantDuTicket(f.split('/').pop() ?? '') === id);
-        if (fichiers.length > 0 && distants.get(ref.replace('refs/remotes/origin/', 'refs/heads/')) !== sha) perimees.push(ref.replace('refs/remotes/', ''));
-        if (distants.get(ref.replace('refs/remotes/origin/', 'refs/heads/')) !== sha) continue;
-        for (const f of fichiers) if (!(motif.endsWith('/sujet/') && herite(sha, f))) copies.push(lireSensibles(git('show', `${sha}:${f}`)));
+        if (distants.get(ref.replace('refs/remotes/origin/', 'refs/heads/')) !== sha) {
+          if (fichiers.length > 0) enRetard.push(ref.replace('refs/remotes/', ''));
+          continue;
+        }
+        for (const f of fichiers) if (!(motif.endsWith('/sujet/') && herite(sha, f))) copies.push({ nom: ref.replace('refs/remotes/origin/', ''), texte: git('show', `${sha}:${f}`) });
       }
       return copies;
     };
-    let copies = copiesSous('refs/remotes/origin/sujet/');
-    if (copies.length === 0) copies = copiesSous('refs/remotes/origin/develop');
+    // La ligne se lit sur le seul sujet que déclare la ligne `Sujet:` du ticket (la copie que ce sujet a écrite, sinon celle
+    // de develop), et sur develop seule pour un ticket sans `Sujet:`. Le sujet se lit sur la copie de develop quand le
+    // ticket y est, sinon sur les copies des sujets ; les copies des autres sujets ne comptent pas : une copie ancienne sur
+    // un sujet en retard ne bloque plus un accord donné.
+    const developDe = copiesSous('refs/remotes/origin/develop');
+    const sujetsDe = copiesSous('refs/remotes/origin/sujet/');
+    const declares = [...new Set((developDe.length > 0 ? developDe : sujetsDe).flatMap((c) => lireSujet(c.texte)))];
+    // Seules les copies en retard de develop et du sujet déclaré se nomment : celles des autres sujets ne sont plus lues.
+    // Sans sujet lu (ni develop ni un sujet à jour ne porte le ticket), on ne sait pas lequel relire : toutes se nomment.
+    perimees.push(...enRetard.filter((ref) => ref === 'origin/develop' || (declares.length === 0 && developDe.length === 0) || ref === `origin/${declares[0]}`));
+    if (declares.length > 1)
+      return { illisible: `la ligne \`Sujet:\` du ticket déclare deux sujets différents (${declares.join(' et ')})`, ...(perimees.length > 0 ? { perimees } : {}) };
+    const duSujet = declares.length === 1 ? sujetsDe.filter((c) => c.nom === declares[0]) : [];
+    const copies = (duSujet.length > 0 ? duSujet : developDe).map((c) => lireSensibles(c.texte));
     if (developPerime && !perimees.includes('origin/develop')) perimees.push('origin/develop');
     if (copies.length === 0) return perimees.length > 0 ? { perimees } : null;
     const illisible = copies.find((c) => c.illisible);

@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.53.2 — 2026-12-16
+
+Les gardes des chemins sensibles lisaient la ligne `Sensibles:` d'un ticket dans les copies de tous les sujets, et chaque copie devait couvrir le chemin. Une copie ancienne du ticket, sur un sujet en retard sur develop ou qui n'est plus tenu à jour, bloquait donc un accord donné.
+
+### Ce qui change
+
+- **Hook d'édition** (`references/agent/garde-fichiers.mjs`, skill `socle-chaine-de-production`) et **garde du capitaine** (`chemins-sensibles.mjs --garde`, skill `revue-adversariale`) : la ligne `Sensibles:` se lit sur le seul sujet que déclare la ligne `Sujet:` du ticket. Si ce sujet n'a pas écrit le ticket, elle se lit sur develop. Un ticket sans `Sujet:` se lit sur develop seul. Le sujet déclaré se lit sur la copie de develop, sinon sur celles des sujets ; deux sujets différents rendent la ligne illisible. Les copies des autres sujets ne sont plus lues.
+- Dans une PR de mise à jour d'un sujet (`--tickets`), le sujet déclaré est la base de la PR.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/agent/garde-fichiers.mjs` et son test, puis `scripts/chaine/chemins-sensibles.mjs` et `sensibles-du-capitaine.test.mjs`. Un fichier de `scripts/agent/` se pose d'un seul coup (`cp`), les gardes le chargeant.
+
 ## 9.53.1 — 2026-12-15
 
 Deux règles de la chaîne n'étaient écrites que dans le glossaire de ce dépôt et dans le code. Elles entrent dans le skill qui les applique.

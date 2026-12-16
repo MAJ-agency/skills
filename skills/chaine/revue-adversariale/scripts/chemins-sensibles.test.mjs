@@ -291,3 +291,53 @@ test("lot 5b, lireSensibles : la copie du hook d'édition rend la même chose ; 
   });
   assert.deepEqual(capitaine[0], { chemins: ["scripts/agent/**", "docs/x.md"] });
 });
+
+const LIGNES_SUJET = [
+  "Sujet: sujet/a",
+  "Sujet: sujet/a, sujet/b",
+  "Sujet: sujet/a sujet/b",
+  "- Sujet : sujet/a",
+  "**Sujet :** sujet/a",
+  "Sujet: sujet/A",
+  "Sujet: sujet/a/b",
+  "Sujet: autre",
+  "Sujet: sujet/a\r",
+  "Sujet:sujet/a",
+];
+test("lireSujet : la copie du hook d'édition rend la même chose, sur des lignes proches (CRLF, puce, forme invalide)", async () => {
+  const regles =
+    ["../agent/regles.mjs", "../../socle-chaine-de-production/references/agent/regles.mjs"]
+      .map((c) => new URL(c, import.meta.url))
+      .find((u) => existsSync(u)) ?? new URL(CLI, "file://");
+  const textes = [
+    ...LIGNES_SUJET.map((ligne) => `# T\n\nStatus: ready-for-agent\n${ligne}\n\n## Le besoin\n`),
+    "# T\n\nSujet: sujet/a\n\n## Le besoin\n\nSujet: sujet/b\n",
+    "# T\n\nSujet: sujet/a",
+  ];
+  const lu = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `const e = process.env; const [a, b] = await Promise.all([import(e.CAPITAINE), import(e.HOOK)]); const t = JSON.parse(e.TEXTES); process.stdout.write(JSON.stringify([t.map(a.lireSujet), t.map(b.lireSujet)]));`,
+    ],
+    {
+      input: "",
+      encoding: "utf8",
+      env: {
+        ...sansGit(),
+        CAPITAINE: CLI,
+        HOOK: fileURLToPath(regles),
+        TEXTES: JSON.stringify(textes),
+      },
+      timeout: 30_000,
+    },
+  );
+  assert.equal(lu.status, 0, lu.stderr);
+  const [capitaine, hook] = JSON.parse(lu.stdout);
+  textes.forEach((texte, i) => assert.deepEqual(hook[i], capitaine[i], texte));
+  assert.deepEqual(capitaine[0], ["sujet/a"]);
+  assert.deepEqual(capitaine[1], ["sujet/a", "sujet/b"]);
+  assert.deepEqual(capitaine[7], [], "un nom sans sujet/ ne se lit pas");
+  assert.deepEqual(capitaine[10], ["sujet/a"], "la ligne après le premier titre ne compte pas");
+});
