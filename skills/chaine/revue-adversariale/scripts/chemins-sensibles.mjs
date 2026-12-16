@@ -33,8 +33,11 @@
 // Le diff propre (celui que la relecture lit) touche-t-il un chemin sensible que la ligne `Sensibles:` de son ticket ne
 // couvre pas ? Les chemins sensibles sont ceux du contrat de la base (`lireBase` de revue-exigee.mjs : un sujet ajoute
 // celui de develop), jamais de l'arbre de travail. Le ticket est celui de la PR (`ticketsDeLaPr` de double-relecture.mjs,
-// la définition du capitaine : son titre, sa branche) ; sa ligne se lit sur les `origin/sujet/*` qui le portent, sinon sur
-// `origin/develop` (A-74), et chaque copie doit couvrir le chemin ; avec deux tickets, l'un des deux suffit. Une copie de
+// la définition du capitaine : son titre, sa branche) ; sa ligne se lit sur le seul sujet que déclare sa ligne `Sujet:`
+// (la copie que ce sujet a écrite, sinon celle d'`origin/develop`), et sur `origin/develop` seule pour un ticket sans
+// `Sujet:` (A-74, A-255) ; le sujet déclaré se lit sur la copie de develop quand le ticket y est, sinon sur celles des
+// sujets, et deux sujets différents rendent la ligne illisible. Les copies des autres sujets ne comptent pas ; chaque
+// copie lue (au plus une par sujet déclaré) doit couvrir le chemin ; avec deux tickets, l'un des deux suffit. Une copie de
 // sujet identique à celle de sa base de fusion avec develop n'est qu'héritée : elle ne compte pas. Une PR de mise
 // à jour d'un sujet (`--conflits`, la liste des fichiers en conflit de sa fusion ; `--tickets`, les tickets et specs que
 // déclare le sujet) ne touche un chemin sensible que s'il est en conflit et couvert par la ligne d'un ticket du sujet.
@@ -191,6 +194,23 @@ export function lireSensibles(texteDuTicket) {
   return { chemins };
 }
 
+/**
+ * Les sujets que déclare l'en-tête d'un ticket (ligne `Sujet:`, avant le premier `## `). Copie de `lireSujet` de
+ * `scripts/agent/regles.mjs` (le hook d'édition) : les deux jugent pareil.
+ */
+export function lireSujet(texte) {
+  const enTete = (texte ?? "").split(/^## /m)[0];
+  const sujets = new Set();
+  for (const ligne of enTete.split(/\r?\n/)) {
+    const lue =
+      /^(- )?\**Sujet ?:\** *sujet\/[a-z0-9][a-z0-9-]*([\s,]+sujet\/[a-z0-9][a-z0-9-]*)*/.exec(
+        ligne,
+      );
+    for (const sujet of lue?.[0].match(/sujet\/[a-z0-9][a-z0-9-]*/g) ?? []) sujets.add(sujet);
+  }
+  return [...sujets];
+}
+
 const comparable = (s) => s.normalize("NFC").toUpperCase().toLowerCase();
 /** Le chemin `lu` (décité, comparable) est-il couvert par chacune des copies (listes de motifs) ? */
 export function couvert(lu, copies) {
@@ -241,7 +261,13 @@ async function garde({ base, titre, branche, conflits, tickets }, fichiers) {
       throw new Illisible(`git ${a.slice(0, 2).join(" ")} en échec`);
     }
   };
-  const sujets = git("for-each-ref", "--format=%(objectname)", "refs/remotes/origin/sujet/").split("\n").filter(Boolean);
+  const sujets = git("for-each-ref", "--format=%(objectname) %(refname)", "refs/remotes/origin/sujet/")
+    .split("\n")
+    .filter(Boolean)
+    .map((ligne) => {
+      const [sha, ref] = ligne.split(" ");
+      return { sha, nom: ref.replace("refs/remotes/origin/", "") };
+    });
   const develop = git("rev-parse", "--verify", "-q", "refs/remotes/origin/develop^{commit}").trim();
   // Une copie de sujet ne compte que si le sujet l'a écrite (A-74, A-185 point 3) : un sujet ouvert depuis develop, ou
   // qui l'a reçu, porte tous les tickets de develop ; identique à celle de sa base de fusion avec develop, sa copie n'est
@@ -254,26 +280,40 @@ async function garde({ base, titre, branche, conflits, tickets }, fichiers) {
     const base = spawnSync("git", ["merge-base", sha, develop], { encoding: "utf8" });
     return base.status === 0 && objet(`${base.stdout.trim()}:${f}`) === objet(`${sha}:${f}`);
   };
-  // Les copies d'un identifiant (un ticket, ou, avec `--tickets`, une spec : tous ses tickets) sur une liste de commits ;
-  // sur les sujets (`surUnSujet`), les seules copies que le sujet a écrites.
+  // Les copies d'un identifiant (un ticket, ou, avec `--tickets`, une spec : tous ses tickets) sur une liste de commits
+  // (`{ sha, nom }`), par ticket, avec le texte du fichier ; sur les sujets (`surUnSujet`), les seules copies que le
+  // sujet a écrites.
   const copiesSur = (commits, id, surUnSujet = true) => {
     const parTicket = new Map();
-    for (const sha of commits)
+    for (const { sha, nom } of commits)
       for (const f of git("ls-tree", "-r", "-z", "--name-only", sha, "docs").split("\0").filter(Boolean)) {
         const t = G.estArchive(f) ? null : G.identifiantDuTicket(f.split("/").pop() ?? "");
         if (!t || (t !== id && !(tickets !== undefined && t.startsWith(`${id}.`)))) continue;
         if (surUnSujet && herite(sha, f)) continue;
         if (!parTicket.has(t)) parTicket.set(t, []);
-        parTicket.get(t).push(lireSensibles(git("show", `${sha}:${f}`)));
+        parTicket.get(t).push({ nom, texte: git("show", `${sha}:${f}`) });
       }
     return parTicket;
   };
+  // La ligne `Sensibles:` d'un ticket se lit sur le seul sujet que déclare sa ligne `Sujet:` (la copie que ce sujet a
+  // écrite, sinon celle de develop), et sur develop seule pour un ticket sans `Sujet:`. Le sujet se lit sur la copie de
+  // develop quand le ticket y est, sinon sur les copies des sujets. Les copies des autres sujets ne comptent pas.
+  const surDevelop = [{ sha: develop, nom: "develop" }];
   const accords = [];
   for (const id of ids) {
-    let parTicket = copiesSur(sujets, id);
-    if (parTicket.size === 0) parTicket = copiesSur([develop], id, false);
-    if (parTicket.size === 0 && tickets === undefined) throw new Motif(`ticket ${id} introuvable sur les origin/sujet/* et sur origin/develop : sa ligne \`Sensibles:\` ne se lit pas, et la PR touche un chemin sensible (${liste(() => true)}) ; l'écrire au conducteur : le ticket entre d'abord sur son sujet (ou sur develop), avec l'accord sur sa ligne (A-75)`);
-    for (const [t, copies] of parTicket) {
+    const developDe = copiesSur(surDevelop, id, false);
+    const sujetsDe = copiesSur(sujets, id);
+    const lesTickets = new Set([...developDe.keys(), ...sujetsDe.keys()]);
+    if (lesTickets.size === 0 && tickets === undefined) throw new Motif(`ticket ${id} introuvable sur les origin/sujet/* et sur origin/develop : sa ligne \`Sensibles:\` ne se lit pas, et la PR touche un chemin sensible (${liste(() => true)}) ; l'écrire au conducteur : le ticket entre d'abord sur son sujet (ou sur develop), avec l'accord sur sa ligne (A-75)`);
+    for (const t of lesTickets) {
+      // Une PR de mise à jour d'un sujet (`--tickets`) juge les tickets que ce sujet déclare, ou que sa spec déclare : son
+      // sujet est la base de la PR.
+      const declares = tickets !== undefined ? [base] : [...new Set((developDe.get(t) ?? sujetsDe.get(t)).flatMap((c) => lireSujet(c.texte)))];
+      if (declares.length > 1) throw new Motif(`ligne \`Sujet:\` du ticket ${t} illisible (${declares.join(" et ")} : deux sujets différents) : l'écrire au conducteur, qui la corrige par une PR de documentation vers le sujet (A-75) ; la session ne l'écrit jamais elle-même`);
+      const duSujet = declares.length === 1 ? (sujetsDe.get(t) ?? []).filter((c) => c.nom === declares[0]) : [];
+      const lues = duSujet.length > 0 ? duSujet : (developDe.get(t) ?? []);
+      if (lues.length === 0 && tickets === undefined) throw new Motif(`ticket ${t} introuvable sur son sujet ${declares[0]} ni sur origin/develop : sa ligne \`Sensibles:\` ne se lit pas, et la PR touche un chemin sensible (${liste(() => true)}) ; l'écrire au conducteur : le ticket entre d'abord sur son sujet (ou sur develop), avec l'accord sur sa ligne (A-75)`);
+      const copies = lues.map((c) => lireSensibles(c.texte));
       const mal = copies.find((c) => c.illisible);
       if (mal) throw new Motif(`ligne \`Sensibles:\` du ticket ${t} illisible (${mal.illisible}) : l'écrire au conducteur, qui la corrige par une PR de documentation vers le sujet (A-75) ; la session ne l'écrit jamais elle-même`);
       accords.push(copies.map((c) => c.chemins));

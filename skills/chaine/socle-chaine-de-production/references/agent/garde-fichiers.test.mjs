@@ -17,7 +17,9 @@ const GRAMMAIRE = PROJET ? new URL('../docs/identifiants.mjs', import.meta.url) 
 const { ENV, depotJouet } = await import(new URL('depot-jouet.mjs', DOCS).href);
 
 const TICKET = 'docs/features/demo/all/issues/SPEC_ALL_DEMO-1-demo.01.issue.md';
-const ticket = (ligne) => `# SPEC_ALL_DEMO-1.01 — x\n\nStatus: ready-for-agent\n${ligne}\n\n## Le besoin\n\nx\n`;
+// Le ticket déclare `Sujet: sujet/demo` ; `sujet` à `null` : un ticket sans sujet, lu sur develop seul.
+const ticket = (ligne, sujet = 'sujet/demo') =>
+  `# SPEC_ALL_DEMO-1.01 — x\n\nStatus: ready-for-agent\n${sujet ? `Sujet: ${sujet}\n` : ''}${ligne}\n\n## Le besoin\n\nx\n`;
 const ACCORD = 'Sensibles: `scripts/agent/**`, docs/agents/regles.md — accord de la MOA, 2026-11-21';
 const CONTRAT = { cheminsSensibles: ['scripts/agent/**', 'docs/agents/'], relecture: { depuis: '2026-11-21T09:00:00Z' } };
 
@@ -169,7 +171,7 @@ test('régime 8 : dans un clone superficiel, la base de fusion d’un sujet ne s
     d.git('add', '-A');
     d.git('commit', '-q', '-m', `f${i}`);
   }
-  writeFileSync(join(d.travail, TICKET), ticket(ACCORD));
+  writeFileSync(join(d.travail, TICKET), ticket(ACCORD, 'sujet/autre'));
   d.git('commit', '-q', '-am', 'accord');
   d.git('push', '-q', 'origin', 'HEAD:develop');
   // Le clone d'une session cloud : superficiel, develop seul, puis les sujets relus.
@@ -244,10 +246,13 @@ test('régime 8 : l’héritage d’une copie de sujet se juge contre le develop
 });
 
 test('régime 8 : dans un clone entier, un refus ne nomme jamais le clone superficiel, même quand la base de fusion ne se lit pas (un sujet orphelin) (la suite 23 du lot 5)', () => {
-  const d = depot({ surSujet: null, surDevelop: ACCORD });
+  const d = depot({ surSujet: null });
+  writeFileSync(join(d.travail, TICKET), ticket(ACCORD, 'sujet/orphelin'));
+  d.git('commit', '-q', '-am', 'accord sur develop');
+  d.git('push', '-q', 'origin', 'HEAD:develop');
   d.git('switch', '-q', '--orphan', 'orphelin');
   mkdirSync(join(d.travail, 'docs/features/demo/all/issues'), { recursive: true });
-  writeFileSync(join(d.travail, TICKET), ticket('Sensibles: —'));
+  writeFileSync(join(d.travail, TICKET), ticket('Sensibles: —', 'sujet/orphelin'));
   d.git('add', TICKET);
   d.git('commit', '-q', '-m', 'sujet orphelin');
   d.git('push', '-q', 'origin', 'HEAD:refs/heads/sujet/orphelin');
@@ -268,4 +273,78 @@ test('un index généré de la liste du projet est refusé, sa commande nommée 
   writeFileSync(join(docs, 'index-generes.json'), JSON.stringify({ index: [{ chemin: 'docs/index/*.md', commande: 'node scripts/docs/index.mjs' }] }));
   refuse(ecrire(d, 'docs/index/regles.md'), /docs\/index\/regles\.md est généré : le régénérer avec « node scripts\/docs\/index\.mjs »/);
   passe(ecrire(d, 'docs/index/sous/regles.md'));
+});
+
+// --- Le ticket se lit sur le seul sujet qu'il déclare, sinon sur develop ------------------------------------------
+
+/** Un sujet de plus sur origin, qui porte une copie ancienne du ticket (sans l'accord, ou avec). */
+function autreSujet(d, ligne, nom = 'sujet/ancien', declare = 'sujet/demo') {
+  d.git('switch', '-q', '--detach', 'origin/develop');
+  mkdirSync(join(d.travail, TICKET, '..'), { recursive: true });
+  writeFileSync(join(d.travail, TICKET), ticket(ligne, declare));
+  d.git('add', '-A');
+  d.git('commit', '-q', '-m', `copie ancienne ${nom}`);
+  d.git('push', '-q', 'origin', `HEAD:refs/heads/${nom}`);
+  d.git('fetch', '-q', 'origin');
+  d.git('switch', '-q', 'feat/spec-all-demo-1-01-garde');
+}
+
+test("accord sur le sujet déclaré : accepté, la copie ancienne d'un autre sujet est ignorée", () => {
+  const d = depot();
+  autreSujet(d, 'Sensibles: docs/notes.md — accord de la MOA, 2026-11-21');
+  passe(ecrire(d, 'scripts/agent/garde.mjs'));
+});
+
+test("pas d'accord sur le sujet déclaré : refusé, même si un autre sujet l'accorde", () => {
+  const d = depot({ surSujet: 'Sensibles: —' });
+  autreSujet(d, ACCORD);
+  refuse(ecrire(d, 'scripts/agent/garde.mjs'));
+});
+
+test('ticket absent de son sujet déclaré : lu sur develop', () => {
+  const d = depot({ surSujet: null, surDevelop: ACCORD });
+  // Le sujet déclaré existe sans avoir écrit le ticket ; un autre sujet en porte une copie ancienne, sans l'accord.
+  d.git('push', '-q', 'origin', 'origin/develop:refs/heads/sujet/demo');
+  autreSujet(d, 'Sensibles: docs/notes.md — accord de la MOA, 2026-11-21');
+  passe(ecrire(d, 'scripts/agent/garde.mjs'));
+  const non = depot({ surSujet: null });
+  non.git('push', '-q', 'origin', 'origin/develop:refs/heads/sujet/demo');
+  autreSujet(non, ACCORD);
+  refuse(ecrire(non, 'scripts/agent/garde.mjs'));
+});
+
+test('ticket sans sujet : lu sur develop seul', () => {
+  const d = depot({ surSujet: null });
+  writeFileSync(join(d.travail, TICKET), ticket('Sensibles: —', null));
+  d.git('commit', '-q', '-am', 'sans sujet');
+  d.git('push', '-q', 'origin', 'HEAD:develop');
+  autreSujet(d, ACCORD);
+  refuse(ecrire(d, 'scripts/agent/garde.mjs'));
+  writeFileSync(join(d.travail, TICKET), ticket(ACCORD, null));
+  d.git('commit', '-q', '-am', 'accord');
+  d.git('push', '-q', 'origin', 'HEAD:develop');
+  d.git('fetch', '-q', 'origin');
+  passe(ecrire(d, 'scripts/agent/garde.mjs'));
+});
+
+test('deux sujets déclarés différents : illisible', () => {
+  const sujets = /Ligne illisible : la ligne `Sujet:` du ticket déclare deux sujets différents \(sujet\/(?:demo et sujet\/autre|autre et sujet\/demo)\)/;
+  const d = depot({ surSujet: null });
+  d.git('switch', '-q', '--detach', 'origin/develop');
+  writeFileSync(join(d.travail, TICKET), ticket(ACCORD, 'sujet/demo, sujet/autre'));
+  d.git('commit', '-q', '-am', 'deux sujets');
+  d.git('push', '-q', 'origin', 'HEAD:develop');
+  d.git('fetch', '-q', 'origin');
+  d.git('switch', '-q', 'feat/spec-all-demo-1-01-garde');
+  refuse(ecrire(d, 'scripts/agent/garde.mjs'), sujets);
+  // Develop ne porte pas le ticket : le sujet se lit sur les copies des sujets, qui en déclarent deux différents.
+  const e = depot({ surSujet: null });
+  e.git('switch', '-q', '--detach', 'origin/develop');
+  e.git('rm', '-q', TICKET);
+  e.git('commit', '-q', '-m', 'ticket retiré de develop');
+  e.git('push', '-q', 'origin', 'HEAD:develop');
+  e.git('fetch', '-q', 'origin');
+  autreSujet(e, ACCORD, 'sujet/demo', 'sujet/demo');
+  autreSujet(e, ACCORD, 'sujet/autre', 'sujet/autre');
+  refuse(ecrire(e, 'scripts/agent/garde.mjs'), sujets);
 });

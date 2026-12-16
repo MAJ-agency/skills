@@ -85,8 +85,8 @@ test("régime 8, passer.sh : une PR sans ticket qui touche un chemin sensible es
 test("régime 8, sujet.sh fusionner : la ligne se lit sur le sujet, jamais sur la branche ; non couverte, la sous-PR est renvoyée", () => {
   const monterSujet = (ligne) => {
     const d = monter();
-    d.branche("sujet/lot", "origin/develop", { [TICKET(1)]: ticket(1, ligne) });
-    const sha = d.branche("feat/spec-all-demo-1-01-x", "origin/sujet/lot", { "scripts/agent/x.mjs": "export {};\n", [TICKET(1)]: ticket(1, ACCORD("`scripts/**`")) });
+    d.branche("sujet/lot", "origin/develop", { [TICKET(1)]: ticket(1, `Sujet: sujet/lot\n${ligne}`) });
+    const sha = d.branche("feat/spec-all-demo-1-01-x", "origin/sujet/lot", { "scripts/agent/x.mjs": "export {};\n", [TICKET(1)]: ticket(1, `Sujet: sujet/lot\n${ACCORD("`scripts/**`")}`) });
     d.git("switch", "-q", "--detach", "origin/develop");
     d.github({
       exiges: ["qualite"],
@@ -150,16 +150,16 @@ test("régime 8, sujet.sh fusionner : une PR de mise à jour ne touche un chemin
 
 test("garde : chaque copie du ticket doit couvrir le chemin ; avec deux tickets, l'un suffit ; une ligne illisible et un ticket introuvable se disent", () => {
   // Sur develop, le ticket 1 sans accord : les deux copies des sujets sont écrites par eux, jamais héritées.
-  const d = monter({ 1: "Sensibles: —", 2: ACCORD("docs/agents/regles.md") });
-  // La copie large d'abord (sujet/a), l'étroite ensuite (sujet/b) : l'ordre des refs ne fait pas l'accord.
-  d.branche("sujet/a", "origin/develop", { [TICKET(1)]: ticket(1, ACCORD("`scripts/agent/**`")), "docs/a.md": "a\n" });
-  d.branche("sujet/b", "origin/develop", { [TICKET(1)]: ticket(1, ACCORD("`scripts/agent/x.mjs`")), "docs/b.md": "b\n" });
+  const d = monter({ 1: "Sujet: sujet/b\nSensibles: —", 2: ACCORD("docs/agents/regles.md") });
+  // Le sujet déclaré (sujet/b) porte la copie étroite ; la copie large d'un autre sujet (sujet/a) ne compte pas (A-255).
+  d.branche("sujet/a", "origin/develop", { [TICKET(1)]: ticket(1, `Sujet: sujet/b\n${ACCORD("`scripts/agent/**`")}`), "docs/a.md": "a\n" });
+  d.branche("sujet/b", "origin/develop", { [TICKET(1)]: ticket(1, `Sujet: sujet/b\n${ACCORD("`scripts/agent/x.mjs`")}`), "docs/b.md": "b\n" });
   d.git("switch", "-q", "--detach", "origin/develop");
   const garde = (fichiers, titre, branche) => spawnSync(process.execPath, [GARDE, "--garde", "--base", "develop", "--titre", titre, "--branche", branche], { cwd: d.travail, env: d.env, input: fichiers, encoding: "utf8" });
   const x = garde("scripts/agent/x.mjs\n", "feat: x", "feat/spec-all-demo-1-01-x");
   assert.equal(x.status, 0, x.stdout + x.stderr);
   const y = garde("scripts/agent/y.mjs\n", "feat: x", "feat/spec-all-demo-1-01-x");
-  assert.equal(y.status, 20, "la copie de sujet/b ne couvre pas y.mjs");
+  assert.equal(y.status, 20, "la copie de sujet/b, le sujet déclaré, ne couvre pas y.mjs");
   assert.match(y.stdout, /hors de la ligne `Sensibles:` de son ticket SPEC_ALL_DEMO-1\.01 \(scripts\/agent\/y\.mjs\)/);
   const deux = garde("scripts/agent/x.mjs\ndocs/agents/regles.md\n", "feat(demo): SPEC_ALL_DEMO-1.02 x", "feat/spec-all-demo-1-01-x");
   assert.equal(deux.status, 0, deux.stdout + deux.stderr);
@@ -220,23 +220,23 @@ test("garde : une copie que le sujet n'a pas écrite, héritée de develop, ne c
   const r = garde(a, "develop");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // Le ticket du sujet demo : entré dans develop sans accord, reçu par sujet/autre ; l'accord écrit sur sujet/demo.
-  const b = monter({ 1: "Sensibles: —" });
+  const b = monter({ 1: "Sujet: sujet/demo\nSensibles: —" });
   b.branche("sujet/autre", "origin/develop", { "docs/autre.md": "autre\n" });
-  b.branche("sujet/demo", "origin/develop", { [TICKET(1)]: ticket(1, ACCORD("`scripts/agent/**`")) });
+  b.branche("sujet/demo", "origin/develop", { [TICKET(1)]: ticket(1, `Sujet: sujet/demo\n${ACCORD("`scripts/agent/**`")}`) });
   b.git("switch", "-q", "--detach", "origin/develop");
   const r2 = garde(b, "sujet/demo");
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
-  // Une copie qu'un sujet a écrite compte toujours : sujet/autre écrit le ticket sans l'accord, la PR est renvoyée.
-  b.branche("sujet/autre", "origin/sujet/autre", { [TICKET(1)]: ticket(1, "Sensibles: `docs/x.md` — accord de la MOA, 2026-11-17") });
+  // La copie du sujet déclaré compte toujours : sujet/demo la réécrit sans l'accord, la PR est renvoyée.
+  b.branche("sujet/demo", "origin/sujet/demo", { [TICKET(1)]: ticket(1, "Sujet: sujet/demo\nSensibles: `docs/x.md` — accord de la MOA, 2026-11-17") });
   b.git("switch", "-q", "--detach", "origin/develop");
   const r3 = garde(b, "sujet/demo");
   assert.equal(r3.status, 20, r3.stdout + r3.stderr);
 });
 
 test("garde : un sujet sans base de fusion commune avec develop n'hérite de rien : sa copie du ticket compte, celle de develop ne la couvre pas (contre-relecture de la PR 149, tour 3)", () => {
-  const d = monter({ 1: ACCORD("`scripts/agent/**`") });
+  const d = monter({ 1: `Sujet: sujet/ailleurs\n${ACCORD("`scripts/agent/**`")}` });
   d.git("switch", "-q", "--orphan", "ailleurs");
-  d.ecrire(TICKET(1), ticket(1, "Sensibles: —"));
+  d.ecrire(TICKET(1), ticket(1, "Sujet: sujet/ailleurs\nSensibles: —"));
   d.git("add", TICKET(1));
   d.git("commit", "-q", "-m", "ailleurs");
   d.git("push", "-q", "origin", "HEAD:refs/heads/sujet/ailleurs");
@@ -245,4 +245,42 @@ test("garde : un sujet sans base de fusion commune avec develop n'hérite de rie
   const r = spawnSync(process.execPath, [GARDE, "--garde", "--base", "develop", "--titre", "feat(agent): x", "--branche", "feat/spec-all-demo-1-01-x"], { cwd: d.travail, env: d.env, input: "scripts/agent/x.mjs\n", encoding: "utf8" });
   assert.equal(r.status, 20, r.stdout + r.stderr);
   assert.match(r.stdout, /hors de la ligne `Sensibles:` de son ticket SPEC_ALL_DEMO-1\.01/);
+});
+
+test("garde : accord sur le sujet déclaré accepté, copie ancienne d'un autre sujet ignorée", () => {
+  const SUJET_DECLARE = (ligne) => ticket(1, `Sujet: sujet/demo\n${ligne}`);
+  const d = monter();
+  d.branche("develop", "origin/develop", { [TICKET(1)]: SUJET_DECLARE("Sensibles: —") });
+  d.branche("sujet/demo", "origin/develop", { [TICKET(1)]: SUJET_DECLARE(ACCORD("`scripts/agent/**`")) });
+  d.branche("sujet/ancien", "origin/develop", { [TICKET(1)]: SUJET_DECLARE("Sensibles: `docs/x.md` — accord de la MOA, 2026-11-17") });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const r = spawnSync(process.execPath, [GARDE, "--garde", "--base", "develop", "--titre", "feat(agent): x", "--branche", "feat/spec-all-demo-1-01-x"], { cwd: d.travail, env: d.env, input: "scripts/agent/x.mjs\n", encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test("garde : pas d'accord sur le sujet déclaré, refusé", () => {
+  const SUJET_DECLARE = (ligne) => ticket(1, `Sujet: sujet/demo\n${ligne}`);
+  const d = monter();
+  d.branche("develop", "origin/develop", { [TICKET(1)]: SUJET_DECLARE("Sensibles: —") });
+  d.branche("sujet/demo", "origin/develop", { [TICKET(1)]: SUJET_DECLARE("Sensibles: `docs/x.md` — accord de la MOA, 2026-11-17") });
+  d.branche("sujet/autre", "origin/develop", { [TICKET(1)]: SUJET_DECLARE(ACCORD("`scripts/agent/**`")) });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const garde = (entree) => spawnSync(process.execPath, [GARDE, "--garde", "--base", "develop", "--titre", "feat(agent): x", "--branche", "feat/spec-all-demo-1-01-x"], { cwd: d.travail, env: d.env, input: entree, encoding: "utf8" });
+  const r = garde("scripts/agent/x.mjs\n");
+  assert.equal(r.status, 20, r.stdout + r.stderr);
+  assert.match(r.stdout, /hors de la ligne `Sensibles:` de son ticket SPEC_ALL_DEMO-1\.01 \(scripts\/agent\/x\.mjs\)/);
+});
+
+test("garde : un ticket sans sujet déclaré se lit sur develop seul ; deux sujets différents rendent la ligne illisible", () => {
+  const sans = monter({ 1: ACCORD("`scripts/agent/**`") });
+  sans.branche("sujet/ancien", "origin/develop", { [TICKET(1)]: ticket(1, "Sensibles: `docs/x.md` — accord de la MOA, 2026-11-17") });
+  sans.git("switch", "-q", "--detach", "origin/develop");
+  const r1 = spawnSync(process.execPath, [GARDE, "--garde", "--base", "develop", "--titre", "feat(agent): x", "--branche", "feat/spec-all-demo-1-01-x"], { cwd: sans.travail, env: sans.env, input: "scripts/agent/x.mjs\n", encoding: "utf8" });
+  assert.equal(r1.status, 0, r1.stdout + r1.stderr);
+  const deux = monter({ 1: "Sensibles: —" });
+  deux.branche("develop", "origin/develop", { [TICKET(1)]: ticket(1, `Sujet: sujet/a, sujet/b\n${ACCORD("`scripts/agent/**`")}`) });
+  deux.git("switch", "-q", "--detach", "origin/develop");
+  const r2 = spawnSync(process.execPath, [GARDE, "--garde", "--base", "develop", "--titre", "feat(agent): x", "--branche", "feat/spec-all-demo-1-01-x"], { cwd: deux.travail, env: deux.env, input: "scripts/agent/x.mjs\n", encoding: "utf8" });
+  assert.equal(r2.status, 20, r2.stdout + r2.stderr);
+  assert.match(r2.stdout, /ligne `Sujet:` du ticket SPEC_ALL_DEMO-1\.01 illisible \(sujet\/a et sujet\/b/);
 });
