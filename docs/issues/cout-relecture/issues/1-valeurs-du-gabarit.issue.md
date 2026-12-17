@@ -1,6 +1,6 @@
 # Le gabarit pose `documentationSimple: true` et le couple `sensible` en effort élevé ; leurs textes
 
-Status: ready-for-agent
+Status: Fait — PR #240
 Type: task
 Modèle: sonnet — deux valeurs d'un gabarit, des phrases à reprendre à des lignes nommées, deux bancs à suivre ; tout est tranché par la spec.
 Blocked by: —

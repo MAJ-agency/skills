@@ -1,6 +1,6 @@
 # La consolidation de la documentation du dépôt `skills`, et l'entrée du contrôle dans sa CI
 
-Status: needs-triage
+Status: Fait — PR #311
 Type: task
 Modèle: l'architecte (`consolidation.md` § 2 : la branche est tenue par l'architecte seul), sous-agents rédacteurs par zone
 Blocked by: 2

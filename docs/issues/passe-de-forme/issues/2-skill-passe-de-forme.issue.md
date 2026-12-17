@@ -1,6 +1,6 @@
 # Le skill `passe-de-forme` et ses moments dans `chantier`
 
-Status: Fait — branche claude/passe-de-forme-skill
+Status: Fait — PR #234
 Type: task
 Modèle: sonnet — un skill court qui enchaîne les sous-commandes du ticket 1, un prompt de lancement sur le modèle de celui du Relecteur, trois points du conducteur ; tout est tranché par la spec.
 Blocked by: 1

@@ -27,6 +27,19 @@ Décisions du produit du 2026-12-10 et du 2026-12-15 : la revue de ticket reste 
 - Un projet suivi par Anchorpost : rien d'obligatoire ; la comparaison avertit sans bloquer.
 - Un projet qui ne repose pas garde son comportement : chaque consigne neuve dit son repli (l'index, ou la grille de la fiche des tests du projet).
 
+## 9.53.1 — 2026-12-15
+
+Deux règles de la chaîne n'étaient écrites que dans le glossaire de ce dépôt et dans le code. Elles entrent dans le skill qui les applique.
+
+### Ce qui change
+
+- **`relecteur`** : sur une PR qui exige deux relectures, seul le `validé` d'un avis double compte ; un autre `validé` est remplacé (`decision-relecteur.mjs`).
+- **`passe-de-forme`** : une marque ne compte que si elle suit le dernier verdict de la PR source ; une marque dont la PR est fermée sans fusion, ou introuvable, ne ferme rien (`corrections-de-forme.mjs`).
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien : le code appliquait déjà ces deux règles ; seul le texte des skills les dit.
+
 ## 9.53.0 — 2026-12-15
 
 Le contrôle `documentation` ne jugeait que les fichiers nommés `GLOSSARY.md`. Un dépôt dont le glossaire porte un autre nom, comme `CONTEXT.md`, n'avait aucun glossaire contrôlé, sans que rien ne le dise.

@@ -1,6 +1,6 @@
 # Le conducteur lance la passe de forme due avant de proposer une livraison à la main
 
-Status: ready-for-agent
+Status: Fait — PR #243
 Type: task
 Modèle: sonnet — une consigne du conducteur à récrire à un point nommé, deux phrases voisines, des phrases exigées dans un banc existant ; aucun script.
 Blocked by: —

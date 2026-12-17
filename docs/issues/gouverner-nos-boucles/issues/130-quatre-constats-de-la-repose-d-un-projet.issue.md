@@ -1,6 +1,6 @@
 # Quatre constats de la repose d'un projet : deux bancs sans preuve sur leurs entrées piégées, une étape du gabarit muette sous GitHub Actions, une ADR gabarit qui dit encore « un ticket par fille »
 
-Status: prêt pour agent
+Status: Fait — PR #247
 Type: task
 Modèle: sonnet — deux bancs à compléter par des cas écrits ici mot pour mot, une phrase ajoutée au gabarit de la méthode, une ADR gabarit amendée par un texte écrit ici. Aucun script ne change. Qui veut changer une décision l'écrit à son lanceur, il ne tranche pas.
 Blocked by: —
