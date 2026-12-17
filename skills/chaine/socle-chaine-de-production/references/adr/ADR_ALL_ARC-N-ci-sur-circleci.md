@@ -56,19 +56,19 @@ Des écarts de technique, sans effet sur les règles : sous CircleCI, la planifi
 
 ## Alternatives écartées
 
-| Option                                                         | Pourquoi écartée                                                                                                                                                            |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Option                                                         | Pourquoi écartée                                                                                                                                                                      |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Poser les deux CI, une seule active (2026-12-02 au 2026-12-04) | Les deux variantes ont dérivé sans que rien ne le voie : `socle-tests` n'insérait ses morceaux que sous CircleCI. Changer de CI est rare ; l'entrée `changer-de-ci` du skill le fait. |
-| Une clé de configuration qui choisit la CI                     | Une clé de plus à tenir, qui pourrait contredire les fichiers posés : la CI est celle dont le fichier est là.                                                               |
-| Un `if:` de job sur le brouillon sous Actions                  | Un job sauté compte comme réussi : un vert sans vérification.                                                                                                               |
-| zizmor pour auditer les workflows Actions                      | Une dépendance nouvelle ; le gate `actions-durcie` contrôle les règles utiles.                                                                                              |
-| Arrêter vert une branche sans PR                               | Un vert sans vérification : la PR ouverte ensuite serait fusionnée sur des verts qui n'ont rien vérifié. (Le brouillon s'arrête vert depuis P-79, point 4.)                 |
-| Un jeton CircleCI dans une session (le capitaine qui relance)  | Le produit ne veut aucun jeton CircleCI dans une session (P-79) : la sortie du brouillon lance la CI d'elle-même (point 6).                                                 |
-| Rouge immédiat sur une branche sans PR                         | Une PR s'ouvre juste après son push : elle resterait rouge, sans pipeline pour la reverdir.                                                                                 |
-| « Only build pull requests »                                   | En organisation OAuth, plus aucun workflow ne démarre.                                                                                                                      |
-| Configuration dynamique (setup workflow), job exclu            | Un job exclu ne publie aucun statut : les checks exigés resteraient en attente.                                                                                             |
-| Commitlint par `pnpm dlx`                                      | La config étend `@commitlint/config-conventional`, introuvable hors du `node_modules` du dépôt ; une plage de version y échoue.                                             |
-| Valeurs `pipeline.event.github.*` passées par `environment:`   | Elles n'existent pas en OAuth, et une valeur que l'auteur d'une PR contrôle finirait dans une commande.                                                                     |
+| Une clé de configuration qui choisit la CI                     | Une clé de plus à tenir, qui pourrait contredire les fichiers posés : la CI est celle dont le fichier est là.                                                                         |
+| Un `if:` de job sur le brouillon sous Actions                  | Un job sauté compte comme réussi : un vert sans vérification.                                                                                                                         |
+| zizmor pour auditer les workflows Actions                      | Une dépendance nouvelle ; le gate `actions-durcie` contrôle les règles utiles.                                                                                                        |
+| Arrêter vert une branche sans PR                               | Un vert sans vérification : la PR ouverte ensuite serait fusionnée sur des verts qui n'ont rien vérifié. (Le brouillon s'arrête vert depuis P-79, point 4.)                           |
+| Un jeton CircleCI dans une session (le capitaine qui relance)  | Le produit ne veut aucun jeton CircleCI dans une session (P-79) : la sortie du brouillon lance la CI d'elle-même (point 6).                                                           |
+| Rouge immédiat sur une branche sans PR                         | Une PR s'ouvre juste après son push : elle resterait rouge, sans pipeline pour la reverdir.                                                                                           |
+| « Only build pull requests »                                   | En organisation OAuth, plus aucun workflow ne démarre.                                                                                                                                |
+| Configuration dynamique (setup workflow), job exclu            | Un job exclu ne publie aucun statut : les checks exigés resteraient en attente.                                                                                                       |
+| Commitlint par `pnpm dlx`                                      | La config étend `@commitlint/config-conventional`, introuvable hors du `node_modules` du dépôt ; une plage de version y échoue.                                                       |
+| Valeurs `pipeline.event.github.*` passées par `environment:`   | Elles n'existent pas en OAuth, et une valeur que l'auteur d'une PR contrôle finirait dans une commande.                                                                               |
 
 ## Conséquences
 
