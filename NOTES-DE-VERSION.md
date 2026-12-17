@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.55.0 — 2026-12-17
+## 9.56.0 — 2026-12-17
 
 ### Ce qui change
 
@@ -13,6 +13,18 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 ### Ce qu'un projet fait pour en profiter
 
 - Rien, tant qu'il ne change pas de CI. Pour en changer : mettre à jour le plugin, puis invoquer l'entrée.
+
+## 9.55.0 — 2026-12-17
+
+### Ce qui change
+
+- **Le skill `passation-architecte`** dit, geste par geste, la passation d'un architecte de programme à son successeur, quand le produit la décide, sur le même compte (les sessions continuent) ou vers un autre compte (toutes les sessions s'arrêtent) : relevé à la source des sessions (`list_sessions` lu jusqu'à sa dernière page), des PR, des sujets et des réveils ; un message d'arrêt direct à chaque session, fille comprise ; les réponses vérifiées à la source ; le coût de chaque session lu par `get_session`, jamais estimé ; la passation, les décisions et les coûts inscrits dans la carte ; le prompt de suite d'après un gabarit fixe. Côté entrant : capitaines relancés d'abord, chaque ligne « en cours » vérifiée à la source. Le skill `architecte` (§ 6) y renvoie.
+- **Chaque session écrit son coût sur sa PR** (`chaine-de-production.md` § 5, étape 7) : un commentaire `Coût — <coût> $ — <jetons> jetons — <modèle> — relevé le <date> UTC`, lu par `get_session` sans identifiant, chaque fois qu'elle rend la main. C'est un relevé d'étape : la ligne de `## Coût` reste celle de `get_session` (« Relevé des coûts », § 6).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `docs/agents/chaine-de-production.md` (skill `socle-chaine-de-production`) : les filles lancées ensuite écrivent leur coût sur leur PR.
+- Rien à poser pour `passation-architecte` : le produit l'invoque dans la session de l'architecte.
 
 ## 9.54.1 — 2026-12-17
 
