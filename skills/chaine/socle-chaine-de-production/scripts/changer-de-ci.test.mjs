@@ -1,0 +1,114 @@
+// Banc d'aller-retour de `changer-de-ci.mjs` (ticket 7 de socles-ci-circleci, P-4) : un dépôt jouet posé sous une CI,
+// changé vers l'autre par le script, est égal fichier pour fichier au même dépôt posé directement sous l'autre, dans les
+// deux sens. Deux poses : `poserLeSocle` (les bancs posés et `socle-tests`, config de CI insérée, workflow de mutation) et
+// `poserLaChaineSeule` (sans `socle-tests`, avec `package.json` et `scripts/check.mjs`, placeholders substitués).
+// Les refus : les deux CI posées, aucune, la CI visée déjà posée ; rien n'est écrit. Banc du plugin, jamais posé : le
+// script se joue depuis le dossier du skill.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { CONFIG_ACTIONS, CONFIG_CIRCLECI, poserLaChaineSeule, poserLeSocle } from '../../../../scripts/pose-du-socle.mjs';
+import { environnementDeBanc } from '../../../monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
+import { changerDeCi, Refus } from './changer-de-ci.mjs';
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'changer-de-ci.mjs');
+const TEMP = mkdtempSync(join(tmpdir(), 'changer-de-ci-'));
+after(() => rmSync(TEMP, { recursive: true, force: true }));
+let n = 0;
+const dossier = () => join(TEMP, String(n++));
+
+/** Les fichiers de `racine` et leur contenu, hors `.git` et du lien `node_modules`. */
+function arbre(racine) {
+  const out = {};
+  const parcourir = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.name === '.git' || lstatSync(p).isSymbolicLink()) continue;
+      if (e.isDirectory()) parcourir(p);
+      else out[relative(racine, p)] = readFileSync(p, 'utf8');
+    }
+  };
+  parcourir(racine);
+  return out;
+}
+
+/** Compare deux arbres et nomme chaque écart, pour un message lisible. */
+function egaux(obtenu, attendu, quoi) {
+  const ecarts = [...new Set([...Object.keys(obtenu), ...Object.keys(attendu)])]
+    .sort()
+    .filter((f) => obtenu[f] !== attendu[f])
+    .map((f) => `${f} : ${f in obtenu ? (f in attendu ? 'contenu différent' : 'en trop') : 'manque'}`);
+  assert.deepEqual(ecarts, [], `${quoi} : écarts`);
+}
+
+const socle = (ci) => {
+  const d = dossier();
+  poserLeSocle(d, { regime: 8, ci });
+  return d;
+};
+const chaineSeule = (ci) => {
+  const d = dossier();
+  poserLaChaineSeule(d, { ci });
+  return d;
+};
+
+for (const [depuis, vers] of [
+  ['circleci', 'actions'],
+  ['actions', 'circleci'],
+]) {
+  test(`aller-retour, socle posé avec socle-tests : ${depuis} changé vers ${vers} égale la pose directe sous ${vers}`, () => {
+    const change = socle(depuis);
+    const lignes = changerDeCi(change, vers);
+    egaux(arbre(change), arbre(socle(vers)), `${depuis} → ${vers}`);
+    assert.ok(lignes.includes(`posé ${vers === 'circleci' ? CONFIG_CIRCLECI : CONFIG_ACTIONS}`), lignes.join('\n'));
+    assert.ok(lignes.includes(`retiré ${depuis === 'circleci' ? CONFIG_CIRCLECI : CONFIG_ACTIONS}`), lignes.join('\n'));
+    const config = readFileSync(join(change, vers === 'circleci' ? CONFIG_CIRCLECI : CONFIG_ACTIONS), 'utf8');
+    assert.match(config, /pnpm check:coverage/, 'les fragments de socle-tests sont insérés');
+  });
+
+  test(`aller-retour, chaîne seule sans socle-tests : ${depuis} changé vers ${vers} égale la pose directe, fragments non insérés`, () => {
+    const change = chaineSeule(depuis);
+    changerDeCi(change, vers);
+    const attendu = arbre(chaineSeule(vers));
+    egaux(arbre(change), attendu, `${depuis} → ${vers}`);
+    const config = attendu[vers === 'circleci' ? CONFIG_CIRCLECI : CONFIG_ACTIONS];
+    assert.doesNotMatch(config, /check:coverage|\{\{[A-Z_]+\}\}/, 'ni fragment de socle-tests, ni placeholder');
+    assert.equal(JSON.parse(attendu['package.json']).scripts['check:circleci'] !== undefined, vers === 'circleci');
+    assert.equal(attendu['scripts/check.mjs'].includes('"check:circleci",'), vers === 'circleci');
+  });
+}
+
+test('le script en ligne de commande : sortie 0 et la liste des fichiers changés', () => {
+  const projet = socle('circleci');
+  const r = spawnSync(process.execPath, [SCRIPT, '--vers', 'actions', '--projet', projet], { encoding: 'utf8', env: environnementDeBanc() });
+  assert.equal(r.status, 0, r.stderr);
+  for (const l of ['retiré .circleci/config.yml', 'retiré .github/workflows/relancer-circleci.yml', 'retiré scripts/verify/circleci-durcie.mjs', 'posé .github/workflows/ci.yml', 'posé .github/workflows/pr-titre.yml', 'posé .github/workflows/mutation.yml'])
+    assert.ok(r.stdout.split('\n').includes(l), `${l} absent de :\n${r.stdout}`);
+});
+
+const refuse = (projet, vers, motif) => {
+  const avant = arbre(projet);
+  assert.throws(() => changerDeCi(projet, vers), (e) => e instanceof Refus && motif.test(e.message));
+  const r = spawnSync(process.execPath, [SCRIPT, '--vers', vers, '--projet', projet], { encoding: 'utf8', env: environnementDeBanc() });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /rien n'est écrit/);
+  egaux(arbre(projet), avant, 'le projet refusé');
+};
+
+test('refus : un projet qui porte les deux CI (posé entre la 9.5.0 et la 9.7.0), le message dit quelle CI retirer', () => {
+  const projet = socle('circleci');
+  copyFileSync(join(socle('actions'), CONFIG_ACTIONS), join(projet, CONFIG_ACTIONS));
+  refuse(projet, 'actions', /porte les deux CI[\s\S]*pour garder GitHub Actions, retirer CircleCI[\s\S]*\.circleci\/config\.yml/);
+  refuse(projet, 'circleci', /pour garder CircleCI, retirer GitHub Actions[\s\S]*\.github\/workflows\/ci\.yml/);
+});
+
+test('refus : la CI visée est déjà posée, ou aucune CI ne l’est', () => {
+  refuse(socle('actions'), 'actions', /déjà sous GitHub Actions/);
+  const sans = socle('circleci');
+  rmSync(join(sans, CONFIG_CIRCLECI));
+  refuse(sans, 'actions', /aucune CI du socle/);
+});

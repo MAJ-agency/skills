@@ -72,6 +72,12 @@ export const CI = Object.freeze({
       ['skills/chaine/socle-chaine-de-production/references/ci/relancer-circleci.yml', '.github/workflows/relancer-circleci.yml'],
     ],
     gates: ['circleci-durcie', 'circleci-valider'],
+    // Le script de `package.json` et l'étape de `scripts/check.mjs` (juste avant `check:actions`) propres à cette CI.
+    check: {
+      nom: 'check:circleci',
+      commande: 'node scripts/verify/circleci-valider.mjs',
+      message: '.circleci/config.yml n’est pas durcie ou CircleCI la refuse : le message nomme la ligne.',
+    },
   },
   actions: {
     fichiers: [
@@ -79,8 +85,12 @@ export const CI = Object.freeze({
       ['skills/chaine/socle-chaine-de-production/references/ci/pr-titre.yml', '.github/workflows/pr-titre.yml'],
     ],
     gates: [],
+    check: null,
   },
 });
+
+/** Une étape de `scripts/check.mjs`, au format du gabarit de `socle-monorepo`. */
+export const etapeDeCheck = (nom, cmd, msg) => `  [\n    "${nom}",\n    "${cmd}",\n    "${msg}",\n  ],\n`;
 
 /** Un fichier de `scripts/verify/` (gate ou banc) propre à une autre CI que `ci` : il n'est pas posé. */
 export const horsDeLaCi = (nom, ci) => Object.entries(CI).some(([autre, { gates }]) => autre !== ci && gates.some((g) => nom.startsWith(`${g}.`)));
@@ -436,18 +446,18 @@ export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci'
     pkg.scripts['check:settings'] = 'node scripts/verify/settings-json.mjs';
     pkg.scripts['check:index-fusion'] = 'node scripts/docs/index-fusion.mjs --check';
     pkg.scripts.prepare = '(husky || true) && node scripts/docs/index-fusion.mjs installer';
-    if (ci === 'circleci') pkg.scripts['check:circleci'] = 'node scripts/verify/circleci-valider.mjs';
+    if (CI[ci].check) pkg.scripts[CI[ci].check.nom] = CI[ci].check.commande;
     // Sous CircleCI aussi : le workflow de relance (P-79) est lu par actions-durcie.
     pkg.scripts['check:actions'] = 'node scripts/verify/actions-durcie.mjs';
     pkg.scripts['check:perimetre'] = 'node scripts/ci/perimetre.mjs --verifier';
     writeFileSync(p, `${JSON.stringify(pkg, null, 2)}\n`);
     const k = join(projet, 'scripts/check.mjs');
     let t = readFileSync(k, 'utf8');
-    const etape = (nom, cmd, msg) => `  [\n    "${nom}",\n    "${cmd}",\n    "${msg}",\n  ],\n`;
+    const etape = etapeDeCheck;
     t = t.replace(/(  \[\n    "check:contexte",)/, `${etape('check:tickets', 'pnpm check:tickets', 'un ticket, une carte ou un banc de la chaîne est rouge : le message nomme le fichier.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:settings', 'pnpm check:settings', '.claude/settings.json ne tient pas le contrat des hooks : le message dit la ligne.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:index-fusion', 'pnpm check:index-fusion', '.gitattributes ne déclare pas le pilote de fusion de chaque index à commande : node scripts/docs/index-fusion.mjs ecrire.')}$1`);
-    if (ci === 'circleci') t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:circleci', 'pnpm check:circleci', '.circleci/config.yml n’est pas durcie ou CircleCI la refuse : le message nomme la ligne.')}$1`);
+    if (CI[ci].check) t = t.replace(/(  \[\n    "typecheck",)/, `${etape(CI[ci].check.nom, `pnpm ${CI[ci].check.nom}`, CI[ci].check.message)}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:actions', 'pnpm check:actions', 'un workflow de .github/workflows/ n’est pas durci : le message nomme la ligne.')}$1`);
     t = t.replace(/(  \[\n    "typecheck",)/, `${etape('check:perimetre', 'pnpm check:perimetre', 'un dossier de apps/ ou packages/ n’est classé nulle part dans scripts/ci/jobs.json : le message dit lequel.')}$1`);
     writeFileSync(k, t);
