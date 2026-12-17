@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir as tmpdirDuBanc } from 'node:os';
 import { after, test } from 'node:test';
 import { ENV, depotJouet, script } from '../docs/depot-jouet.mjs';
 
@@ -293,6 +294,8 @@ const avecPreuve = (surfaces) => `| Surface | Cas | Preuve |\n| --- | --- | --- 
 const K3_PRET = (surfaces) =>
   `# x\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_SOC-1\nProuve: RULE_ALL_SOC-2\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n${avecPreuve(surfaces)}\n## Vérification\n\n- d\n`;
 const K3_REGLES = { 'docs/metier/regles/all/RULE_ALL_SOC-1.md': '---\nid: RULE_ALL_SOC-1\n---\n', 'docs/metier/regles/all/RULE_ALL_SOC-2.md': '---\nid: RULE_ALL_SOC-2\n---\n' };
+// La criticité d'une entrée de l'index, écrite par une fonction : un texte du plugin ne montre jamais la forme en ligne.
+const niveauDIndex = (level) => ({ level });
 const k3Niveau = { level: 'medium', origin: 'declared' };
 const k3Index = (schema, sufficiency) => ({
   'anchorpost/anchorpost.json': `${JSON.stringify({
@@ -330,6 +333,161 @@ test("K3, gate : sans index ou d'un autre schéma que 3, rien ne change ; un ind
   const surfaces = k3Lancer(k3Index('3', 'enforce'), '| nominal | à écrire |\n');
   assert.match(surfaces.stderr, /tickets : 3 écart\(s\) :/);
   assert.match(surfaces.stderr, /`## Surfaces` ne nomme pas le cas RULE_ALL_SOC-1#nominal/);
+});
+
+// Sans l'outil Anchorpost : au pivot 3 par la clé `regles.schema` du contrat, sans index, la criticité et les cas se lisent
+// dans l'en-tête de chaque règle (preuves-cas.mjs, lecteur de double-relecture.mjs), en observe ; une étiquette de test qui
+// vise un cas non déclaré est signalée.
+test("K3, gate : au pivot 3 par la clé du contrat, sans index, l'en-tête de la règle remplace l'index, en observe ; une étiquette vers un cas non déclaré est signalée", () => {
+  const premier = (...chemins) => readFileSync(chemins.map((c) => new URL(c, import.meta.url)).find((u) => existsSync(u)), 'utf8');
+  const OUTILS = {
+    'scripts/chaine/double-relecture.mjs': premier('../chaine/double-relecture.mjs', '../../../../fusionner/scripts/double-relecture.mjs'),
+    'scripts/docs/identifiants.mjs': premier('../docs/identifiants.mjs', '../../../../../monorepo/socle-monorepo/references/scripts/docs/identifiants.mjs'),
+  };
+  const CONTRAT = { '.claude/chaine.json': '{"regles":{"schema":3}}\n' };
+  const REGLES = {
+    'docs/metier/regles/all/RULE_ALL_SOC-1.md': '---\nid: RULE_ALL_SOC-1\ncriticality:\n  level: medium\n  by: agent\n  reason: "Une erreur se voit."\ncases:\n  - id: nominal\n    title: Le cas normal\n    kind: nominal\n    scope: business\n---\n',
+    'docs/metier/regles/all/RULE_ALL_SOC-2.md': '---\nid: RULE_ALL_SOC-2\n---\n',
+  };
+  const TEST = { 'apps/api/a.test.ts': "it('[RULE_ALL_SOC-1#nominal] le cas normal', () => {});\nit('[RULE_ALL_SOC-1#fantome] un cas inconnu', () => {});\n" };
+  const jouer = (fichiers, surfaces = '| nominal | [RULE_ALL_SOC-1#nominal] |\n') => lancer(depotJouet({ fichiers: { ...DETTE, ...REGLES, ...TEST, ...fichiers, [K3_TICKET]: K3_PRET(surfaces) } }));
+  const r = jouer({ ...OUTILS, ...CONTRAT });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /tickets : 3 avertissement\(s\) de la preuve suffisante \(observe : rien n'est refusé\) :/, r.stdout);
+  assert.ok(r.stdout.includes("SPEC_ALL_SOC-1-socle.01.issue.md:3 : ready-for-agent : preuve suffisante (observe) : RULE_ALL_SOC-2 n'a pas de criticité dans l'en-tête de la règle (« à classer »)"), r.stdout);
+  assert.match(r.stdout, /RULE_ALL_SOC-2 ne déclare aucun cas attendu dans l'en-tête de la règle/);
+  assert.match(r.stdout, /apps\/api\/a\.test\.ts : preuve suffisante \(observe\) : l'étiquette \[RULE_ALL_SOC-1#fantome\] de « \[RULE_ALL_SOC-1#fantome\] un cas inconnu » vise un cas que l'en-tête de la règle ne déclare pas/);
+  assert.doesNotMatch(r.stdout, /RULE_ALL_SOC-1 n'a pas de criticité/, "la criticité et le cas de RULE_ALL_SOC-1 se lisent dans son en-tête");
+  const surfaces = jouer({ ...OUTILS, ...CONTRAT }, '| nominal | à écrire |\n');
+  assert.equal(surfaces.status, 0, 'observe : rien n\'est refusé');
+  assert.match(surfaces.stdout, /`## Surfaces` ne nomme pas le cas RULE_ALL_SOC-1#nominal/);
+  // Sans la clé du contrat ni index, rien ne se juge ; avec un index au pivot 3, l'index fait foi.
+  const sans = jouer(OUTILS);
+  assert.equal(sans.status, 0, sans.stderr);
+  assert.doesNotMatch(sans.stdout, /avertissement/);
+  const index = jouer({ ...OUTILS, ...CONTRAT, ...k3Index('3', 'observe') });
+  assert.match(index.stdout, /RULE_ALL_SOC-2 n'a pas de criticité dans l'index/);
+  assert.doesNotMatch(index.stdout, /fantome/, "avec un index, les étiquettes sont le travail de la CLI");
+  // Un contrat mal formé est une pièce mal formée (décision 18 du ticket 3) : sortie 2 ; le lecteur d'en-tête absent : sortie 2.
+  const casse = jouer({ ...OUTILS, '.claude/chaine.json': '{"regles":{"schema":"trois"}}\n' });
+  assert.equal(casse.status, 2);
+  assert.match(casse.stderr, /tickets : \.claude\/chaine\.json : `regles\.schema` illisible/);
+  // Posé dans un projet, le lecteur est à côté du gate (scripts/chaine/) : son absence ne se joue que dans le plugin.
+  if (!existsSync(new URL('../chaine/double-relecture.mjs', import.meta.url))) {
+    const sansLecteur = jouer({ ...CONTRAT, 'scripts/docs/identifiants.mjs': OUTILS['scripts/docs/identifiants.mjs'] });
+    assert.equal(sansLecteur.status, 2);
+    assert.match(sansLecteur.stderr, /double-relecture\.mjs introuvable/);
+  }
+});
+
+// Le niveau du fichier prévu (ticket 3 de criticite-sans-anchorpost) : au pivot 3, la grille posée à côté de
+// preuves-cas.mjs range le premier chemin entre accents graves de la colonne « Preuve » de la ligne de chaque cas ; un
+// niveau refusé, un fichier hors table, une ligne sans fichier prévu sont des écarts, au mode `regles.preuves` du contrat.
+const N_PREMIER = (...chemins) => readFileSync(chemins.map((c) => new URL(c, import.meta.url)).find((u) => existsSync(u)), 'utf8');
+const N_OUTILS = {
+  'scripts/chaine/double-relecture.mjs': N_PREMIER('../chaine/double-relecture.mjs', '../../../../fusionner/scripts/double-relecture.mjs'),
+  'scripts/docs/identifiants.mjs': N_PREMIER('../docs/identifiants.mjs', '../../../../../monorepo/socle-monorepo/references/scripts/docs/identifiants.mjs'),
+};
+const N_REGLE = '---\nid: RULE_ALL_SOC-1\ncriticality:\n  level: medium\n  by: agent\n  reason: "Une erreur se voit."\ncases:\n  - { id: nominal, title: Le cas normal, kind: nominal, scope: business }\n  - { id: refus, title: Un refus, kind: refusal, scope: business }\n---\n';
+const N_TICKET = (lignes) =>
+  `# x\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_SOC-1\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n| Surface | Preuve |\n| --- | --- |\n${lignes.join('\n')}\n\n## Vérification\n\n- d\n`;
+const N_CONTRAT = (preuves) => ({ '.claude/chaine.json': `${JSON.stringify({ regles: { schema: 3, ...(preuves ? { preuves } : {}) } })}\n` });
+const N_BIEN = ['| RULE_ALL_SOC-1#nominal | `apps/api/src/a.spec.ts` « [RULE_ALL_SOC-1#nominal] émet » — nominal, niveau exigé : tout niveau |', '| RULE_ALL_SOC-1#refus | `apps/api/test/a.spec.ts` « [RULE_ALL_SOC-1#refus] refuse » — refusal, niveau exigé : P1 ou P2 |'];
+const nJouer = (lignes, { preuves = null, fichiers = {}, gate = SCRIPT, crlf = false, surfacesEnDernier = false } = {}) => {
+  const texte = surfacesEnDernier ? N_TICKET(lignes).replace('\n\n## Vérification\n\n- d\n', '').replace('## Surfaces', '## Vérification\n\n- d\n\n## Surfaces') : N_TICKET(lignes);
+  const ticket = crlf ? texte.replace(/\n/g, '\r\n') : texte;
+  const d = depotJouet({ fichiers: { ...DETTE, ...N_OUTILS, ...N_CONTRAT(preuves), 'docs/metier/regles/all/RULE_ALL_SOC-1.md': N_REGLE, ...fichiers, [K3_TICKET]: ticket } });
+  return spawnSync(process.execPath, [gate, ...[]], { cwd: d.travail, env: { ...ENV, PATH: d.bin, PROJET_RACINE: d.travail }, encoding: 'utf8' });
+};
+/** Une copie des scripts posés, la grille remplacée (`null` : retirée). */
+const nPose = async (grille) => {
+  const { cpSync } = await import('node:fs');
+  const d = mkdtempSync(join(tmpdirDuBanc(), 'tickets-grille-'));
+  DOSSIERS.push(d);
+  cpSync(join(SCRIPT, '../..'), d, { recursive: true });
+  const cible = join(d, 'verify/preuves-grille.json');
+  if (grille === null) rmSync(cible);
+  else writeFileSync(cible, typeof grille === 'string' ? grille : JSON.stringify(grille));
+  return join(d, 'verify/tickets.mjs');
+};
+const nGrille = (changer) => {
+  const g = JSON.parse(readFileSync(join(SCRIPT, '../preuves-grille.json'), 'utf8'));
+  changer(g);
+  return g;
+};
+
+test('K3 sans index, niveau prévu : les lignes rendues par --exigences, chemin et titre remplis, passent ; {{fichier de test prévu}} laissé, un fichier P0 pour un refus moyen, un fichier hors table, une ligne sans fichier sont des écarts', () => {
+  const ok = nJouer(N_BIEN);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.doesNotMatch(ok.stdout, /avertissement/, ok.stdout);
+  const exigences = spawnSync(process.execPath, [join(SCRIPT, '../preuves-cas.mjs'), '--exigences', K3_TICKET], { cwd: depotJouet({ fichiers: { ...N_OUTILS, ...N_CONTRAT(), 'docs/metier/regles/all/RULE_ALL_SOC-1.md': N_REGLE, [K3_TICKET]: N_TICKET([]) } }).travail, env: ENV, encoding: 'utf8' });
+  assert.equal(exigences.status, 0, exigences.stderr);
+  const rendues = exigences.stdout.trim().split('\n');
+  assert.deepEqual(rendues.map((l) => l.replace(/`\{\{fichier de test prévu\}\}` « \[([^\]]+)\] … »/, (_, cas) => (cas.endsWith('#refus') ? `\`apps/api/test/a.spec.ts\` « [${cas}] refuse »` : `\`apps/api/src/a.spec.ts\` « [${cas}] émet »`))), N_BIEN);
+  const laissee = nJouer(rendues);
+  assert.equal(laissee.status, 0);
+  assert.match(laissee.stdout, /le fichier prévu \{\{fichier de test prévu\}\} n'est rangé par aucun motif de la grille/);
+  const bas = ['| RULE_ALL_SOC-1#nominal | `apps/api/src/a.spec.ts` |', '| RULE_ALL_SOC-1#refus | `apps/api/src/x.spec.ts` « [RULE_ALL_SOC-1#refus] refuse » |'];
+  const observe = nJouer(bas);
+  assert.equal(observe.status, 0);
+  assert.ok(observe.stdout.includes('preuve suffisante (observe) : le fichier prévu apps/api/src/x.spec.ts est P0 ; RULE_ALL_SOC-1#refus exige P1 ou P2'), observe.stdout);
+  const enforce = nJouer(bas, { preuves: 'enforce' });
+  assert.equal(enforce.status, 1);
+  assert.ok(enforce.stderr.includes('preuve suffisante (enforce) : le fichier prévu apps/api/src/x.spec.ts est P0 ; RULE_ALL_SOC-1#refus exige P1 ou P2'), enforce.stderr);
+  const horsTable = nJouer([N_BIEN[0], '| RULE_ALL_SOC-1#refus | `src/a.spec.tsx` |'], { preuves: 'enforce' });
+  assert.equal(horsTable.status, 1);
+  assert.match(horsTable.stderr, /le fichier prévu src\/a\.spec\.tsx n'est rangé par aucun motif de la grille/);
+  const sansFichier = nJouer([N_BIEN[0], '| RULE_ALL_SOC-1#refus | « [RULE_ALL_SOC-1#refus] refuse » |'], { preuves: 'enforce' });
+  assert.equal(sansFichier.status, 1);
+  assert.match(sansFichier.stderr, /la ligne de RULE_ALL_SOC-1#refus ne nomme aucun fichier de test prévu/);
+  const sansTest = nJouer([N_BIEN[0], '| RULE_ALL_SOC-1#refus | sans test : prouvé par .02 |'], { preuves: 'enforce' });
+  assert.equal(sansTest.status, 0, sansTest.stderr);
+  // Un ticket aux fins de ligne CRLF : même jugement.
+  const crlf = nJouer(bas, { preuves: 'enforce', crlf: true });
+  assert.equal(crlf.status, 1);
+  assert.ok(crlf.stderr.includes('le fichier prévu apps/api/src/x.spec.ts est P0 ; RULE_ALL_SOC-1#refus exige P1 ou P2'), crlf.stderr);
+  assert.doesNotMatch(crlf.stderr, /RULE_ALL_SOC-1#nominal/, 'la ligne de nominal se lit en CRLF');
+  // `sans test :` ne dispense du fichier prévu que suivi de `prouvé par` : une autre raison est un écart, en LF comme en CRLF.
+  for (const crlfAussi of [false, true]) {
+    const autre = nJouer([N_BIEN[0], '| RULE_ALL_SOC-1#refus | sans test : laissé à .02 |'], { preuves: 'enforce', crlf: crlfAussi });
+    assert.equal(autre.status, 1, `crlf ${crlfAussi}`);
+    assert.match(autre.stderr, /la ligne de RULE_ALL_SOC-1#refus ne nomme aucun fichier de test prévu/);
+    const prouvee = nJouer([N_BIEN[0], '| RULE_ALL_SOC-1#refus | sans test : prouvé par .02 |'], { preuves: 'enforce', crlf: crlfAussi });
+    assert.equal(prouvee.status, 0, `crlf ${crlfAussi} : ${prouvee.stderr}`);
+  }
+  // `## Surfaces` en dernière section, sa dernière ligne de tableau sans fin de ligne : le fichier prévu se juge encore.
+  const finSansFinDeLigne = nJouer(bas, { preuves: 'enforce', surfacesEnDernier: true });
+  assert.equal(finSansFinDeLigne.status, 1);
+  assert.ok(finSansFinDeLigne.stderr.includes('le fichier prévu apps/api/src/x.spec.ts est P0 ; RULE_ALL_SOC-1#refus exige P1 ou P2'), finSansFinDeLigne.stderr);
+  const manque = nJouer([N_BIEN[0]], { preuves: 'enforce' });
+  assert.equal(manque.status, 1);
+  assert.match(manque.stderr, /`## Surfaces` ne nomme pas le cas RULE_ALL_SOC-1#refus/);
+});
+
+test('K3 sans index, niveau prévu : grille mal formée et regles.preuves illisible, sortie 2 ; grille lue à côté du gate, jamais dans l\'arbre lu ; avec un index, le niveau se juge aussi, mode de l\'index', async () => {
+  const malFormee = nJouer(N_BIEN, { gate: await nPose(nGrille((g) => delete g.grille.medium.refusal)) });
+  assert.equal(malFormee.status, 2);
+  assert.match(malFormee.stderr, /preuves-grille\.json : grille\.medium\.refusal absent/);
+  // Un cas sans genre, ou d'un genre hors des quatre : en-tête mal formé, sortie 2, la règle, le cas et la valeur nommés.
+  for (const [regle, attendu] of [
+    [N_REGLE.replace('kind: refusal, ', ''), /RULE_ALL_SOC-1\.md : en-tête illisible \(le cas refus n'a pas de genre/],
+    [N_REGLE.replace('kind: refusal', 'kind: refus'), /RULE_ALL_SOC-1\.md : en-tête illisible \(le cas refus a un genre illisible \("refus"\)/],
+  ]) {
+    const r = nJouer(N_BIEN, { fichiers: { 'docs/metier/regles/all/RULE_ALL_SOC-1.md': regle } });
+    assert.equal(r.status, 2, r.stdout);
+    assert.match(r.stderr, attendu);
+  }
+  const preuves = nJouer(N_BIEN, { preuves: 'strict' });
+  assert.equal(preuves.status, 2);
+  assert.match(preuves.stderr, /\.claude\/chaine\.json : regles\.preuves illisible \("strict"\)/);
+  // La grille du gate range src/** en P2 ; celle de l'arbre lu, en P0 : P2 l'emporte, le refus moyen passe.
+  const ligne = [N_BIEN[0], '| RULE_ALL_SOC-1#refus | `src/a.spec.ts` |'];
+  const aCote = nJouer(ligne, { preuves: 'enforce', gate: await nPose(nGrille((g) => (g.cheminsDuProjet = [{ motif: 'src/**', niveau: 'P2' }]))), fichiers: { 'scripts/verify/preuves-grille.json': JSON.stringify(nGrille((g) => (g.cheminsDuProjet = [{ motif: 'src/**', niveau: 'P0' }]))) } });
+  assert.equal(aCote.status, 0, aCote.stderr);
+  const index = { 'anchorpost/anchorpost.json': `${JSON.stringify({ schema: '3', project: { name: 'p', sufficiency: 'enforce' }, rules: [{ key: 'RULE_ALL_SOC-1', criticality: niveauDIndex('high'), cases: [{ id: 'nominal', kind: 'nominal' }, { id: 'refus', kind: 'refusal' }] }] })}\n` };
+  const avecIndex = nJouer(N_BIEN, { fichiers: index });
+  assert.equal(avecIndex.status, 1, avecIndex.stdout);
+  assert.ok(avecIndex.stderr.includes('preuve suffisante (enforce) : le fichier prévu apps/api/src/a.spec.ts est P0 ; RULE_ALL_SOC-1#nominal exige P2'), avecIndex.stderr);
 });
 
 test("K3, gate : un index présent qui n'est pas du JSON fait sortir le gate en erreur, la cause dite, au lieu de cesser de juger", () => {

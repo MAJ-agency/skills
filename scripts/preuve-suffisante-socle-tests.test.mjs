@@ -24,10 +24,14 @@ test("la fiche des tests porte la grille par criticité, l'étiquette de cas et 
     "`*.e2e-cli.spec.ts` qui lance la CLI construite en sous-processus, bout en bout d'une CLI, P2)",
     "- **Un test qui prouve un cas attendu de la règle le nomme après un `#`** : `it('[RULE_ALL_LIC-2#seconde-licence] refuse une seconde licence quand la saison en a déjà une')`.",
     "## Ce qu'une règle doit prouver, selon sa criticité",
-    // Décision 8 du ticket 86 : la grille sous la seule condition du pivot 3 ; un projet sans index au pivot 3 n'y est pas tenu.
+    // Décision 8 du ticket 86 : la grille sous la seule condition du pivot 3. Décision 6 du ticket 3 de
+    // criticite-sans-anchorpost : le pivot se lit dans le contrat d'abord, puis dans l'index ; les valeurs font foi dans
+    // la grille en données du skill tickets, et, sans index, preuves-cas.mjs --controle dit les cas et les niveaux.
     // La fiche du skill dit RULE_ALL_ANC-28 en mots, sans son numéro (`skills/` ne porte pas les numéros du produit de
     // lecture, A-272 (2)) ; ce banc, sous `scripts/`, garde le numéro dans ses commentaires.
-    "Projet suivi par Anchorpost, index au pivot 3 (la règle des déclarations par niveau du standard d'Anchorpost) : jamais un nombre de tests",
+    "Projet au pivot 3 (la clé `regles.schema` du contrat `.claude/chaine.json`, sinon l'index Anchorpost ; la règle des déclarations par niveau du standard d'Anchorpost) : jamais un nombre de tests",
+    "Les valeurs font foi dans `scripts/verify/preuves-grille.json` (skill `tickets`) ; cette table les redit.",
+    "Sans index, `scripts/verify/preuves-cas.mjs --controle` (skill `tickets`) dit les cas sans preuve et les niveaux trop bas, en `observe` ou en `enforce` selon `regles.preuves` du contrat.",
     "| basse, ou à classer | une preuve | une preuve | une preuve |",
     "| moyenne | une preuve | une preuve | une preuve P1 ou P2 |",
     "| haute | une preuve P2 | une preuve | une preuve P1 ou P2 |",

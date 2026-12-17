@@ -554,11 +554,18 @@ export function ecartsRegles(valeur, { contexte, regleExiste, nom = 'Règles' })
  * `suffisance` : `null` quand l'index n'est pas au pivot 3 (absent, ou d'un autre `schema`) : rien n'est jugé ; sinon
  * `{ mode, regle(id) }`, `mode` valant `observe` ou `enforce` (`project.sufficiency` de l'index), `regle(id)` rendant
  * `{ criticite, cas, close }` lus dans l'index (`criticite` : le niveau, ou `null` pour « à classer » ; `cas` : leurs
- * identifiants ; `close` : rejetée ou obsolète), ou `null` pour une règle absente de l'index.
+ * identifiants ; `close` : rejetée ou obsolète), ou `null` pour une règle absente de l'index. `lieu` (facultatif, « l'index »
+ * par défaut) dit où ils se lisent : « l'en-tête de la règle » quand le projet est au pivot 3 par son contrat, sans index.
+ * `niveaux` (facultatif, posé quand la grille de `preuves-cas.mjs` l'est et que les genres des cas se lisent) :
+ * `{ duChemin(chemin), acceptes(criticite, genre), enMots(niveaux) }` ; `regle(id)` rend alors aussi `genres`, dans
+ * l'ordre de `cas`. Le premier chemin entre accents graves de la colonne « Preuve » de la ligne d'un cas est le fichier
+ * prévu : un niveau refusé, un fichier qu'aucun motif ne range, ou une ligne sans chemin ni `sans test : prouvé par …`
+ * sont des écarts ; une ligne `sans test : prouvé par <ticket>` n'est pas jugée sur le niveau, toute autre raison l'est.
  * Rend les messages, sans dire s'ils refusent : c'est `controlerTicket` qui les range selon le mode.
  */
 export function ecartsSuffisance({ ids, surfaces, suffisance }) {
   if (!suffisance) return [];
+  const lieu = suffisance.lieu ?? "l'index";
   const ecarts = [];
   const nommes = new Set((surfaces ?? []).join('\n').match(new RegExp(`${REGLE}#[a-z0-9]+(?:-[a-z0-9]+)*`, 'g')) ?? []);
   for (const id of ids) {
@@ -568,12 +575,50 @@ export function ecartsSuffisance({ ids, surfaces, suffisance }) {
       continue;
     }
     if (r.close) continue;
-    if (!r.criticite) ecarts.push(`${id} n'a pas de criticité dans l'index (« à classer ») : la classer par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
-    if (r.cas.length === 0) ecarts.push(`${id} ne déclare aucun cas attendu dans l'index : les écrire par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
-    for (const c of r.cas)
-      if (!nommes.has(`${id}#${c}`)) ecarts.push(`\`## Surfaces\` ne nomme pas le cas ${id}#${c} : une ligne par cas attendu des règles citées, avec la preuve qui le portera, ou le ticket qui la portera`);
+    if (!r.criticite) ecarts.push(`${id} n'a pas de criticité dans ${lieu} (« à classer ») : la classer par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
+    if (r.cas.length === 0) ecarts.push(`${id} ne déclare aucun cas attendu dans ${lieu} : les écrire par le skill criticite (/maj-skills:criticite) avant de lancer le ticket`);
+    r.cas.forEach((c, i) => {
+      if (!nommes.has(`${id}#${c}`)) {
+        ecarts.push(`\`## Surfaces\` ne nomme pas le cas ${id}#${c} : une ligne par cas attendu des règles citées, avec la preuve qui le portera, ou le ticket qui la portera`);
+        return;
+      }
+      const genre = r.genres?.[i];
+      if (!suffisance.niveaux || !genre) return;
+      const preuve = preuveDuCas(surfaces, `${id}#${c}`);
+      if (preuve === null || /^sans test\s*:\s*prouvé par\b/i.test(preuve)) return;
+      const exiges = suffisance.niveaux.acceptes(r.criticite, genre);
+      const chemin = /`([^`]+)`/.exec(preuve)?.[1];
+      if (!chemin) {
+        ecarts.push(`la ligne de ${id}#${c} ne nomme aucun fichier de test prévu (un chemin entre accents graves, ou \`sans test : prouvé par <ticket>\`) ; ${id}#${c} exige ${suffisance.niveaux.enMots(exiges)} (node scripts/verify/preuves-cas.mjs --exigences <ticket>)`);
+        return;
+      }
+      const niveau = suffisance.niveaux.duChemin(chemin);
+      if (niveau === null) ecarts.push(`le fichier prévu ${chemin} n'est rangé par aucun motif de la grille (scripts/verify/preuves-grille.json) : il ne prouve rien ; ${id}#${c} exige ${suffisance.niveaux.enMots(exiges)}`);
+      else if (!exiges.includes(niveau)) ecarts.push(`le fichier prévu ${chemin} est ${niveau} ; ${id}#${c} exige ${suffisance.niveaux.enMots(exiges)}`);
+    });
   }
   return ecarts;
+}
+
+/**
+ * La cellule « Preuve » de la première ligne du tableau de `## Surfaces` qui nomme `cas` (`RULE_…#<cas>`), ou `null`.
+ * La colonne se lit dans l'en-tête du tableau (« Preuve ») ; sans elle, la dernière cellule.
+ */
+function preuveDuCas(surfaces, cas) {
+  let colonne = null;
+  const motif = new RegExp(`${litteral(cas)}(?![a-z0-9-])`);
+  for (const l of surfaces ?? []) {
+    if (!l.trim().startsWith('|')) continue;
+    const cases = cellules(l);
+    if (colonne === null) {
+      colonne = cases.findIndex((x) => /^preuve$/i.test(x));
+      continue;
+    }
+    if (cases.every((x) => /^:?-+:?$/.test(x))) continue;
+    if (!motif.test(l)) continue;
+    return cases[colonne >= 0 && colonne < cases.length ? colonne : cases.length - 1];
+  }
+  return null;
 }
 
 /**

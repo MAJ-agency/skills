@@ -109,8 +109,12 @@ Le commentaire qui ferme le compte des corrections de forme d'une PR source : sa
 _Avoid_: étiquette de passe
 
 **Étiquette**:
-Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, `fusion-bloquée`.
+Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, `fusion-bloquée`. Ne pas confondre avec l'étiquette de cas.
 _Avoid_: label, dans la prose du régime 8
+
+**Étiquette de cas**:
+La marque `[RULE_…#<cas>]` dans le titre d'un test, qui dit le cas attendu d'une règle que ce test prouve ; sans `#<cas>`, elle nomme la règle seule. En code : `ETIQUETTE` et `etiquettesSansCas` (`preuves-cas.mjs`, skill `tickets`), les étiquettes qui visent un cas que l'en-tête de la règle ne déclare pas.
+_Avoid_: tag, label
 
 **Auteur**:
 La session qui a écrit la PR.
@@ -183,6 +187,14 @@ _Avoid_: dispense de CI, exception documentaire
 **Lot**:
 Le réglage d'un projet (`lots` du contrat, lu sur develop) sous lequel le capitaine fusionne plusieurs PR prêtes vers develop dans une branche `lot/…`, attend une seule CI sur son sommet et le fait entrer par un commit de merge dont l'arbre est l'arbre testé.
 _Avoid_: train, merge queue, batch
+
+**Niveau exigé**:
+Les niveaux de preuve (`P0`, `P1`, `P2`) qui suffisent à prouver un cas attendu d'une règle. En code : la grille `preuves-grille.json` et `preuves-cas.mjs --exigences`, skill `tickets`.
+_Avoid_: niveau requis écrit dans la règle, nombre de tests
+
+**Mode des preuves**:
+Le réglage d'un projet qui dit la suite donnée à un écart dans les preuves des cas, sans index Anchorpost : un avertissement ou un arrêt. En code : `regles.preuves` du contrat (`observe`, `enforce`), lu par `preuves-cas.mjs` (`modeDesPreuves`).
+_Avoid_: mode strict, sufficiency (le réglage de l'index)
 
 **Verrou du passage**:
 Le commentaire marqué `<!-- capitaine:passage <id> <epoch> -->` qu'un capitaine pose sur une PR au début de son passage et termine à sa sortie ; tant qu'il vit, un autre capitaine saute la PR. Il évite le travail en double ; la sûreté est celle de la règle d'ascendance. En code : `prendre_passage`, `rafraichir_passage`, `finir_passage` (`github.sh`), signés par `CAPITAINE_ID`.

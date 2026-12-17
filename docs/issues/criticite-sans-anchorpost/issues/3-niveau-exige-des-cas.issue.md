@@ -1,6 +1,6 @@
 # Le niveau exigé de chaque cas : calculé, porté par le ticket, vérifié sans Anchorpost
 
-Status: ready-for-agent
+Status: Fait — PR #300
 Type: task
 Modèle: opus — un script de comptage qui gagne le niveau, une grille en données copiée dans chaque projet et reposée sans perdre les réglages du projet, le gate `tickets`, le contexte de la revue, le critère `T3` en double exemplaire, les consignes de l'architecte et du conducteur, et un repli pour les projets non reposés ; le tout sur une branche en conflit avec `main`, à fusionner sans rebase.
 Blocked by: 1 (le ticket 2 n'est pas sur `main` : il se livre dans la même PR que celui-ci, voir « Ce que la session porte »)
@@ -167,3 +167,21 @@ Chaque décision est tranchée ; la session ne les rouvre pas. Un doute qui rest
 ## Comments
 
 - 2026-12-15 — Relu seul avant le code : trois passages (maj-skills:axe-de-relecture, Sonnet) ; constats du troisième corrigés, lancement décidé par le produit
+- 2026-12-15 — Choix non tranchés par le ticket, décidés prudemment par la session :
+  - `--exigences` : un ticket dont les lignes `Règles:` et `Prouve:` ne citent aucune règle est « illisible » (sortie 2), comme un ticket sans ces lignes.
+  - `--controle` ne vérifie le genre des cas que pour les règles qu'il juge : un en-tête mal formé hors du diff ne bloque pas le push de tous ; le compte sans option, lui, vérifie toutes les règles. Le contexte de la revue ne vérifie que les règles du ticket.
+  - `--controle` compare l'arbre de travail au point de départ commun de la base et de `HEAD` (`git merge-base`), pour ne pas juger ce que la base a reçu depuis ; sans ancêtre commun, la base elle-même.
+  - `horsTable` ne liste que les tests vivants ; un fichier de recette n'est ni lu ni listé.
+  - Gate : une étiquette sans cas reste un avertissement, même en `enforce` (la décision 19 ne la range pas parmi les refus) ; `--controle` la refuse en `enforce` (décision 17).
+  - Contexte de la revue : avec un index au pivot 3, « Preuves des cas » est désormais rendue, pour information (décision 22) ; elle ne l'était pas au ticket 2.
+  - `--reposer-grille` recopie le texte du plugin tel quel quand `cheminsDuProjet` du projet est celui du plugin, et sinon réécrit le JSON avec la clé du projet ; un second passage ne change rien.
+  - La grille porte `$comment` en liste de phrases, une par clé.
+  - Le gate garde la sortie 2 quand `scripts/chaine/double-relecture.mjs` manque entièrement ou ne lit pas les cas, comme au ticket 2 : sans lui, ni la criticité ni les cas ne se lisent ; seul un lecteur sans `genres` (trop ancien) est une pièce absente au sens de la décision 18.
+  - Le gate refuse (sortie 2) un cas sans `kind` ou d'un genre hors des quatre, quand le lecteur d'en-tête rend les genres (décisions 7 et 18, second tour de la revue).
+  - Avec un index au pivot 3, `--controle` rend aussi les tests hors table qui étiquettent une règle jugée : la décision 17 les fait avertir « quel que soit le mode ».
+  - Un `.claude/chaine.json` qui n'est pas du JSON fait toujours sortir le gate en 1 : c'est la lecture générale du contrat par le gate, d'avant ce ticket, hors de la preuve suffisante.
+  - `scripts/dossiers-poses.test.mjs` est dans le diff : il tient la ligne `check:tickets` de `tickets/SKILL.md`, qui reçoit `--controle` (décision 17).
+  - `skills/chaine/revue-de-ticket/SKILL.md` est dans le diff par le ticket 2 (étape 0 : `contexte-ticket.mjs` lit `preuves-cas.mjs`), que ce ticket ne réécrit pas.
+- 2026-12-15 — Essai sur la copie locale d'un projet suivi par Anchorpost (index commis au pivot 3, 32 règles, 89 cas ; commit `f0f71b1`), grille du plugin posée : le compte rendait d'abord 2 écarts de la comparaison, tous deux « la CLI lit une forme que ce script ne lit pas » (un titre écrit à la ligne qui suit `it.each([…])(`) ; le script lit désormais cette forme, et la comparaison rend 0 écart, 38 cas prouvés des deux côtés. `--exigences` rend les lignes d'une règle moyenne au niveau lu dans l'index ; `--controle --base HEAD`, une règle touchée : sortie 0, aucune ligne. `--reposer-grille` sur la même copie, la copie du projet portant `cheminsDuProjet: [{ motif: "apps/cli/test/e2e/**", niveau: "P2" }]` et une grille modifiée : le motif gardé, la grille remise à la valeur du plugin, sortie 0 ; un second passage laisse le fichier identique.
+- 2026-12-15 — Revue de ticket (trois axes, deux zones, `maj-skills:axe-de-relecture`) : corrigés — lecture CRLF du compte et du gate, sorties 2 du gate et du contexte pour un contrat ou un en-tête de règle mal formés (décision 18), `sans test :` dispensé du fichier prévu seulement pour `prouvé par <ticket>` (décision 19), contrat lu « de la base » dans le `T3` de la relecture, gravité « à corriger » sans index au prompt, liste de lecture du prompt (`regles` du contrat), glossaire (niveau exigé, mode des preuves, étiquette de cas), en-têtes et `SKILL.md`, tests des modificateurs `fail`, `fails` et `{ todo }` sur un bloc, `--controle` ajouté à `check:tickets` de `scripts/pose-du-socle.mjs`.
+- 2026-12-15 — Aikido (contrôle de la PR) : onze alertes « Potential file inclusion attack via reading file » sur les lectures de `preuves-cas.mjs` et du gate. Les chemins lus viennent de `git ls-files`, du contrat ou de la ligne de commande ; chaque lecture passe désormais par `cheminSur` (un fichier ordinaire, sans lien symbolique, dont le chemin réel est sous la racine du projet ; la grille, sous son propre dossier), testé par « cheminSur : … ». Une alerte de qualité : `contexte-ticket.mjs` taisait un contrat mal formé quand le script manquait ; il sort maintenant en 2.
