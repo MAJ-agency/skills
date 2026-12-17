@@ -1,6 +1,6 @@
 # Le skill `documentation-seule`, posé par `socle-monorepo`, avec `check.mjs` et le pre-push
 
-Status: en cours
+Status: Fait — PR #326
 Type: task
 Modèle: opus — un skill nouveau, un module pur et son contrôle, un gabarit de fiche, un changement de format avec compatibilité, le hook pre-push.
 Blocked by: aucun
