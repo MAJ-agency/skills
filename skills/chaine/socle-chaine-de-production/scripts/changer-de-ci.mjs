@@ -24,12 +24,13 @@ const CLES = ['PROJET', 'SCOPE', 'PROJET_SNAKE'];
 
 export class Refus extends Error {}
 
-/** Les fichiers qu'une CI porte dans un projet : ses fichiers, ses gates posés, et le workflow de mutation sous Actions. */
+/** Les fichiers propres à une CI que le plugin pose : ses fichiers, ses gates et leurs bancs, le workflow de mutation sous Actions. */
+const gatesDuPlugin = (ci) => readdirSync(join(RACINE, GATES)).sort().filter((nom) => horsDeLaCi(nom, ci === 'circleci' ? 'actions' : 'circleci'));
+
+/** Ceux de ces fichiers que le projet porte : la liste nommée, jamais un motif (un fichier du projet au même préfixe reste). */
 function fichiersDeLaCi(projet, ci) {
-  const autre = ci === 'circleci' ? 'actions' : 'circleci';
   const out = CI[ci].fichiers.map(([, d]) => d);
-  const verify = join(projet, 'scripts/verify');
-  if (existsSync(verify)) for (const nom of readdirSync(verify).sort()) if (horsDeLaCi(nom, autre)) out.push(`scripts/verify/${nom}`);
+  for (const nom of gatesDuPlugin(ci)) out.push(`scripts/verify/${nom}`);
   if (ci === 'actions') out.push(MUTATION_ACTIONS[1]);
   return out.filter((f) => existsSync(join(projet, f)));
 }
@@ -37,8 +38,9 @@ function fichiersDeLaCi(projet, ci) {
 /** Les valeurs des placeholders, lues dans la config de la CI retirée ; `donnees` (de `--valeur`) l'emporte. */
 function lireValeurs(config, chemin, donnees) {
   const valeurs = { ...donnees };
-  const filtre = /pnpm --filter @([^/\s]+)\/(\S+)-api test:db/.exec(config);
-  const base = /^\s*POSTGRES_DB: (\S+)_test\s*$/m.exec(config);
+  const lf = config.replace(/\r\n?/g, '\n');
+  const filtre = /pnpm --filter @([^/\s]+)\/(\S+)-api test:db(?=\s|$)/m.exec(lf);
+  const base = /^ *POSTGRES_DB: (\S+)_test *$/m.exec(lf);
   if (filtre) {
     valeurs.SCOPE ??= filtre[1];
     valeurs.PROJET ??= filtre[2];
@@ -51,6 +53,8 @@ function lireValeurs(config, chemin, donnees) {
     );
   return valeurs;
 }
+
+export { lireValeurs };
 
 const substituer = (texte, valeurs) => texte.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (CLES.includes(k) ? valeurs[k] : m));
 
@@ -84,7 +88,7 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
   }
   if (vers === 'actions' && socleTests && api) ecrire.set(MUTATION_ACTIONS[1], substituer(readFileSync(join(RACINE, MUTATION_ACTIONS[0]), 'utf8'), valeurs));
   // Ses gates et leurs bancs, tels quels (un script se pose sans substitution).
-  for (const nom of readdirSync(join(RACINE, GATES)).sort()) if (horsDeLaCi(nom, depuis)) ecrire.set(`scripts/verify/${nom}`, { copie: `${GATES}/${nom}` });
+  for (const nom of gatesDuPlugin(vers)) ecrire.set(`scripts/verify/${nom}`, { copie: `${GATES}/${nom}` });
 
   // `package.json` et `scripts/check.mjs` : le script et l'étape de la CI, juste avant ceux de `check:actions`, posés
   // pour les deux CI ; sans `check:actions`, l'étape 6 n'y est pas posée et le fichier reste tel quel.
@@ -105,11 +109,18 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
   }
   const checkChemin = join(projet, 'scripts/check.mjs');
   if (existsSync(checkChemin)) {
+    // Lu en LF, rendu dans ses fins de ligne ; une étape qui reste ou qui manque après coup refuse tout le changement.
     const avant = readFileSync(checkChemin, 'utf8');
-    let t = avant;
+    const crlf = avant.includes('\r\n');
+    let t = avant.replace(/\r\n?/g, '\n');
+    const lf = t;
     if (retire) t = t.replace(new RegExp(`^  \\[\\n    "${retire.nom}",\\n[\\s\\S]*?^  \\],\\n`, 'm'), '');
     if (ajoute && !t.includes(`"${ajoute.nom}",`)) t = t.replace(/^( {2}\[\n {4}"check:actions",)/m, `${etapeDeCheck(ajoute.nom, `pnpm ${ajoute.nom}`, ajoute.message)}$1`);
-    if (t !== avant) ecrire.set('scripts/check.mjs', t);
+    if (lf.includes('"check:actions",')) {
+      if (retire && t.includes(`"${retire.nom}",`)) throw new Refus(`scripts/check.mjs : l'étape ${retire.nom} n'est pas au format du gabarit, elle ne se retire pas : la retirer à la main, puis rejouer`);
+      if (ajoute && !t.includes(`"${ajoute.nom}",`)) throw new Refus(`scripts/check.mjs : l'étape check:actions n'est pas au format du gabarit, ${ajoute.nom} ne s'insère pas avant elle : l'ajouter à la main, puis rejouer`);
+    }
+    if (t !== lf) ecrire.set('scripts/check.mjs', crlf ? t.replace(/\n/g, '\r\n') : t);
   }
   return { ecrire, retirer, socleTests, api };
 }
@@ -118,18 +129,19 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
 export function changerDeCi(projet, vers, options) {
   const { ecrire, retirer } = planDeChangement(projet, vers, options);
   const lignes = [];
-  for (const f of retirer) {
-    rmSync(join(projet, f));
-    lignes.push(`retiré ${f}`);
-    const dossier = dirname(join(projet, f));
-    if (dossier !== projet && readdirSync(dossier).length === 0) rmdirSync(dossier);
-  }
+  // La nouvelle CI d'abord : l'ancienne ne se retire qu'une fois chaque écriture réussie.
   for (const [f, contenu] of ecrire) {
     const p = join(projet, f);
     lignes.push(`${existsSync(p) ? 'modifié' : 'posé'} ${f}`);
     mkdirSync(dirname(p), { recursive: true });
     if (typeof contenu === 'string') writeFileSync(p, contenu);
     else copyFileSync(join(RACINE, contenu.copie), p);
+  }
+  for (const f of retirer) {
+    rmSync(join(projet, f));
+    lignes.push(`retiré ${f}`);
+    const dossier = dirname(join(projet, f));
+    if (dossier !== projet && readdirSync(dossier).length === 0) rmdirSync(dossier);
   }
   return lignes.sort((a, b) => a.split(' ')[1].localeCompare(b.split(' ')[1]));
 }

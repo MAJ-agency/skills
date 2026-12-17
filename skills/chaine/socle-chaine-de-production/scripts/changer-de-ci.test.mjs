@@ -6,14 +6,14 @@
 // script se joue depuis le dossier du skill.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CONFIG_ACTIONS, CONFIG_CIRCLECI, poserLaChaineSeule, poserLeSocle } from '../../../../scripts/pose-du-socle.mjs';
 import { environnementDeBanc } from '../../../monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
-import { changerDeCi, Refus } from './changer-de-ci.mjs';
+import { changerDeCi, lireValeurs, Refus } from './changer-de-ci.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'changer-de-ci.mjs');
 const TEMP = mkdtempSync(join(tmpdir(), 'changer-de-ci-'));
@@ -111,4 +111,40 @@ test('refus : la CI visée est déjà posée, ou aucune CI ne l’est', () => {
   const sans = socle('circleci');
   rmSync(join(sans, CONFIG_CIRCLECI));
   refuse(sans, 'actions', /aucune CI du socle/);
+});
+
+test('les valeurs lues dans la config retirée : LF, CRLF, dernière ligne sans fin de ligne, et les variantes voisines écartées', () => {
+  const attendu = { SCOPE: 'acme', PROJET: 'demo', PROJET_SNAKE: 'demo_db' };
+  const lignes = ['  db:', '    POSTGRES_DB: demo_db_test', '  run:', '    command: pnpm --filter @acme/demo-api test:db'];
+  assert.deepEqual(lireValeurs(`${lignes.join('\n')}\n`, 'c', {}), attendu);
+  assert.deepEqual(lireValeurs(`${lignes.join('\r\n')}\r\n`, 'c', {}), attendu, 'CRLF');
+  assert.deepEqual(lireValeurs(lignes.join('\r\n'), 'c', {}), attendu, 'dernière ligne sans fin de ligne, en CRLF');
+  // Les variantes voisines ne se lisent pas : `test:dbx`, `_testing`, une valeur suivie d'un commentaire.
+  const voisines = ['POSTGRES_DB: demo_db_testing', 'POSTGRES_DB: demo_db_test # base', 'command: pnpm --filter @acme/demo-api test:dbx'].join('\n');
+  assert.throws(() => lireValeurs(voisines, 'c', {}), (e) => e instanceof Refus && /\{\{PROJET\}\}, \{\{SCOPE\}\}, \{\{PROJET_SNAKE\}\} introuvable/.test(e.message));
+  assert.deepEqual(lireValeurs(voisines, 'c', attendu), attendu, '--valeur l’emporte');
+});
+
+test('un fichier du projet au préfixe d’un gate de l’ancienne CI reste en place', () => {
+  const projet = socle('circleci');
+  writeFileSync(join(projet, 'scripts/verify/circleci-durcie.local.json'), '{}\n');
+  changerDeCi(projet, 'actions');
+  assert.equal(readFileSync(join(projet, 'scripts/verify/circleci-durcie.local.json'), 'utf8'), '{}\n');
+});
+
+test('scripts/check.mjs en CRLF : l’étape de la CI se retire et se pose, les fins de ligne gardées ; hors gabarit, refus sans rien écrire', () => {
+  const projet = chaineSeule('circleci');
+  const k = join(projet, 'scripts/check.mjs');
+  writeFileSync(k, readFileSync(k, 'utf8').replace(/\n/g, '\r\n'));
+  changerDeCi(projet, 'actions');
+  const apres = readFileSync(k, 'utf8');
+  assert.ok(!apres.includes('"check:circleci",') && !/[^\r]\n/.test(apres), 'étape retirée, CRLF gardé');
+  assert.equal(apres.replace(/\r\n/g, '\n'), readFileSync(join(chaineSeule('actions'), 'scripts/check.mjs'), 'utf8'));
+  changerDeCi(projet, 'circleci');
+  assert.ok(readFileSync(k, 'utf8').includes('  [\r\n    "check:circleci",'), 'étape posée en CRLF');
+  // L'étape check:actions réécrite sur une ligne : ni retrait ni insertion possible, le changement est refusé.
+  const horsGabarit = chaineSeule('actions');
+  const k2 = join(horsGabarit, 'scripts/check.mjs');
+  writeFileSync(k2, readFileSync(k2, 'utf8').replace(/ {2}\[\n {4}"check:actions",\n {4}/, '  ["check:actions", '));
+  refuse(horsGabarit, 'circleci', /n'est pas au format du gabarit/);
 });
