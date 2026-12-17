@@ -4,7 +4,7 @@ Un projet au pivot 3 sans Anchorpost sait, pour chaque cas d'une règle, quel te
 
 ## Fiche
 
-Phase: suivi — chantier 1 : PR #300 livrée, en attente de la décision du produit sur deux alertes Aikido
+Phase: suivi — chantier 1 livré le 2026-12-17 (PR #300, plugin 9.54.0) ; chantier 2 confié à l'architecte du projet client (P-4) ; chantier du paquet des skills à ouvrir (P-5)
 Responsable: le responsable du produit
 Architecte: architecte preuves-sans-anchorpost du 2026-12-15 (mode « Auto » ; dépôts `skills`, `anchorpost` en lecture, le projet suivi par Anchorpost en lecture)
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
@@ -23,12 +23,13 @@ Grille de la CLI : basse ou à classer, une preuve par cas ; moyenne, une preuve
 
 Dans l'ordre où ils se font.
 
-| n°  | Chantier                                                        | Dépôt            | Spec                                                                                                                                  | Carte                        | Conducteur         | État                          |
-| --- | --------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------ | ----------------------------- |
-| 1   | La grille, le niveau exigé, le contrôle et la revue, sans index | `skills`         | [`criticite-sans-anchorpost.spec.md`](../issues/criticite-sans-anchorpost/criticite-sans-anchorpost.spec.md), amendée par le ticket 3 | sans carte de chantier (A-2) | l'architecte (A-2) | ticket 3 à écrire             |
-| 2   | Repose dans le projet client sans Anchorpost, premier passage   | le projet client | —                                                                                                                                     | —                            | —                  | attend le chantier 1          |
-| —   | Repose facultative dans le projet suivi par Anchorpost          | ce projet        | —                                                                                                                                     | —                            | —                  | à proposer au produit (P-1)   |
-| 3   | La CLI Anchorpost lit la grille du projet                       | `anchorpost`     | —                                                                                                                                     | —                            | —                  | attend la décision du produit |
+| n°  | Chantier                                                        | Dépôt            | Spec                                                                                                                                  | Carte                        | Conducteur                          | État                                  |
+| --- | --------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------- | ------------------------------------- |
+| 1   | La grille, le niveau exigé, le contrôle et la revue, sans index | `skills`         | [`criticite-sans-anchorpost.spec.md`](../issues/criticite-sans-anchorpost/criticite-sans-anchorpost.spec.md), amendée par le ticket 3 | sans carte de chantier (A-2) | l'architecte (A-2)                  | livré le 2026-12-17 (PR #300)         |
+| 2   | Repose dans le projet client sans Anchorpost, premier passage   | le projet client | —                                                                                                                                     | —                            | l'architecte du projet client (P-4) | prompt remis au produit le 2026-12-17 |
+| —   | Repose facultative dans le projet suivi par Anchorpost          | ce projet        | —                                                                                                                                     | —                            | —                                   | à proposer au produit (P-1)           |
+| 4   | Le paquet des skills, d'abord le calcul des preuves             | `skills`         | —                                                                                                                                     | —                            | l'architecte                        | à ouvrir (P-5)                        |
+| 3   | La CLI Anchorpost utilise le paquet des skills (P-5)            | `anchorpost`     | —                                                                                                                                     | —                            | —                                   | attend le chantier 4                  |
 
 ## Decisions-so-far
 
@@ -37,6 +38,12 @@ Décisions du produit :
 - P-1 — 2026-12-15, prompt de lancement. Sans Anchorpost, la chaîne tient de bout en bout : le skill `criticite` pose criticité et cas, inchangé ; chaque cas reçoit un niveau exigé calculé (criticité de la règle, genre du cas), jamais écrit à la main ; le conducteur le reporte dans le ticket ; un contrôle et la revue vérifient. Avec un index, le script compare son compte à l'index et signale chaque écart. Aux chantiers 1 et 2, le dépôt `anchorpost` n'est pas touché ; une seule grille partout, celle des skills, viendra au chantier 3. La repose dans le projet suivi par Anchorpost se propose, elle ne se fait pas d'office. Écrit dans cette carte ; le ticket 3 l'écrit dans la spec.
 
 - P-2 — 2026-12-15. Ticket 3 : un troisième passage de relecture seule, puis le lancement, même avec des constats, une fois ceux-ci corrigés. Écrit dans `## Comments` du ticket 3.
+
+- P-3 — 2026-12-17. Les deux alertes Aikido de la PR #300 (`preuves-cas.mjs`, lignes 121 et 727) sont écartées comme fausses alertes, par une réponse « @AikidoSec ignore » sur chaque fil, postée par l'architecte. Écrit sur la PR #300.
+
+- P-4 — 2026-12-17. Le chantier 2 se fait maintenant, avec `maj-skills`, et c'est l'architecte du projet client qui le mène, sur un prompt que le produit lui transmet ; un kit de skills sur mesure du projet reprendra plus tard les mêmes fichiers. Écrit dans ce prompt, hors du dépôt.
+
+- P-5 — 2026-12-17. Un seul calcul des preuves à terme : il entre dans un paquet des skills, qui commence par ce calcul et sa grille ; les autres scripts posés par les skills y entrent ensuite, famille par famille. Le chantier 3 devient : la CLI Anchorpost utilise ce paquet. L'architecte de ce programme ouvre le chantier du paquet. Écrit dans `## Chantiers`.
 
 Décisions de l'architecte :
 
@@ -47,18 +54,19 @@ Décisions de l'architecte :
 
 ## Fog
 
-- Dette gelée pour les cas sans preuve d'avant la repose, ou rattrapage complet avant `enforce` : à poser au produit avant le passage à `enforce` du chantier 2.
+- Dette gelée pour les cas sans preuve d'avant la repose, ou rattrapage complet avant `enforce` : posée au produit par l'architecte du projet client, après le premier passage (P-4).
 - Repose facultative dans le projet suivi par Anchorpost : à proposer au produit, chantier 1 fini.
-- Chantier 3 et l'amendement de `RULE_ALL_ANC-28` : à poser au produit, chantier 1 fini.
+- Chantier 3 et l'amendement de `RULE_ALL_ANC-28` : à poser au produit quand le paquet des skills existe (P-5).
+- Le nom du paquet des skills, sa numérotation et sa publication sur npmjs.com, dont la clé de publication : à trancher à l'ouverture du chantier 4.
 - _(tranché, A-1)_ Le nom et les valeurs de la clé du contrat.
 
 ## Coût
 
 <!-- La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> », jamais son identifiant ; on la retrouve par `list_sessions` et ses étiquettes. Une session qui en suit une autre du même libellé le même jour ajoute un rang, « architecte <programme> du <date> (2) ». -->
 
-| Rôle   | Ticket                        | Session                                          | Modèle | Contexte max | Coût $          |
-| ------ | ----------------------------- | ------------------------------------------------ | ------ | ------------ | --------------- |
-| ticket | `criticite-sans-anchorpost` 3 | ticket criticite-sans-anchorpost 3 du 2026-12-15 | Opus   | 559 k        | 47,3 (en cours) |
+| Rôle   | Ticket                        | Session                                          | Modèle | Contexte max | Coût $ |
+| ------ | ----------------------------- | ------------------------------------------------ | ------ | ------------ | ------ |
+| ticket | `criticite-sans-anchorpost` 3 | ticket criticite-sans-anchorpost 3 du 2026-12-15 | Opus   | 606 k        | 60,2   |
 
 ## Passation
 
@@ -74,3 +82,6 @@ Aucune.
 - 2026-12-15 — PR #300 livrée au sommet `51df2fe` : 2 223 tests, aucun échec ; essai sur une copie du projet suivi par Anchorpost : 89 cas, aucun écart avec l'index. Mise à jour avec `main` au tour donné par l'orchestrateur de la file (version 9.54.0, sommet `d69f07b`).
 - 2026-12-15 — Le capitaine renvoie #300 : le contrôle « Aikido Security: check code » signale des lectures de fichier comme une attaque possible. La session ajoute la garde `cheminSur`, testée ; deux alertes restent (`preuves-cas.mjs`, lignes 121 et 727), lues par l'architecte : fausses alertes, chaque lecture passe par la garde. Aikido n'est pas un contrôle exigé de `main`, mais le capitaine ne fusionne pas en rouge. Le mode automatique refuse aux sessions la réponse « @AikidoSec ignore » : décision posée au produit.
 - 2026-12-15 — Gel de la documentation de `skills` levé (PR #311, 9.53.1). Sur l'ordre de l'orchestrateur, la carte (#303) passe avant #300.
+- 2026-12-17 — Le produit écarte les deux alertes Aikido (P-3). #300 mise à jour avec `main` au tour donné par l'orchestrateur, sommet `ca07d0c`, CI complète verte. Le check-run « perimetre » reste affiché `in_progress` après sa réussite, et le capitaine ne fusionne pas sur ce statut : l'architecte relance ce seul job, qui rend un check-run terminé.
+- 2026-12-17 — #300 fusionnée dans `main` à 12 h 01 UTC (`d9f3c42`), arbre identique au sommet `ca07d0c` ; plugin 9.54.0 au marketplace, grille et script présents. Session du ticket 3 archivée. Chantier 1 livré.
+- 2026-12-17 — Le produit confie le chantier 2 à l'architecte du projet client (P-4) : cette session ne peut pas lui écrire, il tourne sur un autre compte. Le produit décide un seul calcul dans un paquet des skills (P-5).
