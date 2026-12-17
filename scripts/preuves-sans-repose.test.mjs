@@ -122,6 +122,15 @@ test("chaque consigne qui nomme preuves-cas.mjs ou « Preuves des cas » porte s
   assert.ok(JSON.parse(readFileSync(GRILLE_PLUGIN, "utf8")).grille);
 });
 
+test("un projet posé qui règle cheminsDuProjet : le banc de la grille, joué dans le projet, passe", () => {
+  const racine = projet();
+  const grille = JSON.parse(readFileSync(GRILLE_PLUGIN, "utf8"));
+  grille.cheminsDuProjet = [{ motif: "e2e/**/*.e2e.ts", niveau: "P2" }];
+  writeFileSync(join(racine, "scripts/verify/preuves-grille.json"), JSON.stringify(grille));
+  const r = spawnSync(process.execPath, ["--test", "scripts/verify/preuves-grille.test.mjs"], { cwd: racine, env: ENV, encoding: "utf8" });
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+});
+
 test("tickets poser, étape 1 jouée à la main : la copie sans écraser la grille du projet, puis --reposer-grille, garde cheminsDuProjet et remet grille à la valeur du plugin", () => {
   const racine = dossierTemporaire("repose-grille-");
   const projetGrille = JSON.parse(readFileSync(GRILLE_PLUGIN, "utf8"));
