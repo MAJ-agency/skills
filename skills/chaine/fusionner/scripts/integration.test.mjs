@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { aLigneSecurite } from "./revue-exigee.mjs";
 import { cheminSur, choisir, resoudre, section, fautive, numeroMigration } from "./integration.mjs";
 
 const ICI = dirname(fileURLToPath(import.meta.url));
@@ -92,6 +93,25 @@ test("la section de revue renvoie à la revue de chaque PR réunie", () => {
   assert.match(s, /^## Revue adversariale/);
   assert.match(s, /#12 feat: x — sommet `abcdef123456` — revue : https:\/\/github.com\/o\/r\/pull\/12/);
   assert.match(s, /#13 fix: y/);
+});
+
+test("la section reprend « /security-review : lancée » quand une PR réunie l'a lancée, et la nomme", () => {
+  const corps = (l) => `## Revue adversariale\n\n- Résultat : rien\n${l}\n`;
+  const s = section({
+    depot: "o/r",
+    prs: [
+      { numero: 12, titre: "feat: x", sommet: "abc", corps: corps("- `/security-review` : lancée (chemins : apps/api/src/paiement/)") },
+      { numero: 13, titre: "fix: y", sommet: "def", corps: corps("- `/security-review` : non requise.") },
+    ],
+  });
+  assert.ok(aLigneSecurite(s), s);
+  assert.match(s, /lancée par #12 sur sa propre PR/);
+  assert.doesNotMatch(s, /#13 sur sa propre PR/);
+});
+
+test("aucune PR réunie ne l'a lancée : la section ne porte pas la ligne", () => {
+  const s = section({ prs: [{ numero: 13, titre: "fix: y", sommet: "def", corps: "## Revue adversariale\n\n- `/security-review` : non requise." }] });
+  assert.equal(aLigneSecurite(s), false);
 });
 
 test("fautive : la PR qui touche les chemins désignés ; égalité ou rien : null", () => {

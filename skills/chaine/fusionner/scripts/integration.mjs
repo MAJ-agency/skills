@@ -15,12 +15,14 @@
 //   choisir  : { seuil, candidates: [{numero, base, tete, ci, passage, sousPr, livraison, migrations: [noms]}],
 //                migrationsDevelop: [noms] }  →  { reunies: [n], ecartees: [{numero, motif}], assez: bool }
 //   resoudre <fichier> : réécrit le fichier résolu, sortie 0 ; 1 un morceau non additif (fichier inchangé)
-//   section  : { prs: [{numero, titre, sommet}], depot }  →  le Markdown
+//   section  : { prs: [{numero, titre, sommet, corps}], depot }  →  le Markdown ; la ligne « /security-review : lancée »
+//              y est reprise dès qu'une PR réunie la porte dans sa propre section de revue
 //   fautive  : { chemins: [..], prs: [{numero, fichiers: [..]}] }  →  { fautive: n|null, scores: [{numero, score}] }
 // =============================================================================
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { relative, resolve, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
+import { aLigneSecurite } from "./revue-exigee.mjs";
 
 /** Le numéro d'une migration : les chiffres en tête du nom de fichier (0244-…, 202612121030-…), ou null. */
 export function numeroMigration(nom) {
@@ -121,9 +123,21 @@ export function section({ prs = [], depot = "" }) {
     "PR d'intégration : chaque PR réunie y entre par un commit de merge, sans retouche de son contenu ; sa revue est celle de sa propre PR :",
     "",
     ...prs.map((p) => `- #${p.numero} ${p.titre ?? ""} — sommet \`${(p.sommet ?? "").slice(0, 12)}\` — revue : ${lien(p.numero)} (section « Revue adversariale » ou « Revue de ticket »)`.replace(/ {2,}/g, " ")),
+    ...securite(prs),
     "",
     "Seules retouches du capitaine : les conflits additifs résolus en gardant les deux côtés, et les index générés régénérés.",
   ].join("\n");
+}
+
+/**
+ * La ligne « /security-review : lancée » de la PR d'intégration : le capitaine exige la ligne sur la PR qu'il fusionne
+ * dès qu'elle touche un chemin sensible ; ici elle reprend celles des PR réunies (contenu inchangé), lues par la même
+ * fonction que le capitaine (`aLigneSecurite`). Aucune PR ne l'a lancée : aucune ligne.
+ */
+function securite(prs) {
+  const lancees = prs.filter((p) => aLigneSecurite(p.corps ?? "")).map((p) => `#${p.numero}`);
+  if (lancees.length === 0) return [];
+  return ["", `- \`/security-review\` : lancée par ${lancees.join(", ")} sur sa propre PR, contenu inchangé dans l'intégration.`];
 }
 
 /**

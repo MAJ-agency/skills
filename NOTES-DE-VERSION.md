@@ -2,6 +2,18 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.54.1 — 2026-12-15
+
+Cas vécu dans un projet : la première PR d'intégration automatique (#877, huit PR réunies) a été renvoyée par le capitaine, car sa section « Revue adversariale » ne portait pas la ligne « /security-review : lancée », alors que deux PR réunies l'avaient lancée sur leur propre PR et touchaient un chemin sensible.
+
+### Ce qui change
+
+- `integration.mjs` (`section`) reprend la ligne `/security-review` dès qu'une PR réunie la porte dans sa propre section de revue, lue par `aLigneSecurite` de `revue-exigee.mjs`, la fonction même du capitaine, et nomme ces PR ; aucune ne l'a lancée : pas de ligne. `integration.sh` lui passe le corps de chaque PR.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `integration.sh` et `integration.mjs` (`fusionner poser`) ; `revue-exigee.mjs` doit être posé à côté, ce qu'il est déjà.
+
 ## 9.54.0 — 2026-12-15
 
 Décisions du produit du 2026-12-10 et du 2026-12-15 : la revue de ticket reste la garde des PR de code, et sans l'outil Anchorpost la chaîne tient de bout en bout. Le skill `criticite` pose la criticité et les cas, inchangé ; chaque cas reçoit un niveau exigé calculé par une grille ; le conducteur le reporte dans le ticket ; un contrôle par une machine et la revue vérifient que chaque test existe au bon niveau. Avec un index Anchorpost, le compte se compare à l'index, qui reste la référence pour la MOA.
