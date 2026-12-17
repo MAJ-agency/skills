@@ -43,3 +43,4 @@ Un dépôt existant ne peut pas adopter d'un coup une famille nouvelle : la dett
 ## Comments
 
 - 2026-12-17 — Ticket ouvert par l'architecte du programme de documentation du premier projet, comme proposition. `needs-triage` jusqu'à la décision du produit : quelles familles entrent, le minimum de mots d'un titre, la forme de la ligne de motifs du glossaire. Les noms de fonction cités sont ceux de `main` au sommet de la 9.54.1 ; la mesure (312 couples, 321 règles) est celle du premier projet sur sa version 9.53.1 du contrôle.
+- 2026-12-17 — Depuis la 9.55.0 (MAJ-agency/skills#324), une règle au statut `obsolete` ou `rejected` n'entre plus dans l'index des redites (`regleRetiree`, `documentation-regles.mjs`). Les quatre familles de ce ticket la laissent de côté de la même façon : une règle découpée n'est pas une redite des règles qui la remplacent.
