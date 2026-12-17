@@ -101,6 +101,15 @@ test('monorepo posé sans la chaîne : un diff qui ne touche qu’un ticket ne j
   }
 });
 
+/** `--verifier` (l'étape check:documentation-seule) joué dans `projet`. */
+const verifier = (projet) => spawnSync(process.execPath, ['scripts/verify/documentation-seule.mjs', '--verifier'], { cwd: projet, env: ENV, encoding: 'utf8' });
+
+test('le contrôle des déclarations passe sur le check.mjs, le pre-push et les déclarations du gabarit, tels quels', () => {
+  const r = verifier(monorepo());
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /chaque contrôle a sa déclaration/);
+});
+
 test('CHECK_BASE nomme la base ; un diff mêlé, une branche sujet/… ou develop, une base illisible font tout jouer', () => {
   const projet = monorepo();
   const git = versionner(projet, { diff: TICKET });
@@ -178,9 +187,9 @@ test('le pre-push : sur un diff de documentation seule, check en mode documentat
   ecrire(projet, 'scripts/outil.mjs', 'export {};\n');
   const code = jouer(projet, {}, hook, refs.replace(sha, neuf));
   assert.deepEqual(code.appels, ['pnpm run check']);
-  const develop = jouer(projet, {}, hook, `refs/heads/claude/travail ${neuf} refs/heads/develop ${sha}\n`);
   rmSync(join(projet, 'scripts/outil.mjs'));
-  assert.deepEqual(develop.appels, ['pnpm run check'], 'un push vers develop');
+  const develop = jouer(projet, {}, hook, `refs/heads/claude/travail ${neuf} refs/heads/develop ${sha}\n`);
+  assert.deepEqual(develop.appels, ['pnpm run check'], 'un push vers develop, diff de documentation seule');
   const sansModule = jouer(projet, {}, hook, refs.replace(sha, neuf));
   assert.deepEqual(sansModule.appels, ['pnpm run check [doc]']);
   rmSync(join(projet, 'scripts/verify/documentation-seule.mjs'));
@@ -201,6 +210,11 @@ for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm
     const gates = ci === 'circleci' ? [gate, 'pnpm check:actions'] : [gate];
     const inserees = ['pnpm check:settings', 'pnpm check:index-fusion', ...gates, 'pnpm check:perimetre'];
     assert.deepEqual(sansMarque(doc.appels), ['pnpm check:tickets', 'pnpm check:contexte', ...inserees]);
+    // Jusqu'à leur déclaration (ticket 2 de la spec), le contrôle refuse les étapes que la chaîne insère, et elles seules.
+    const controle = verifier(projet);
+    assert.equal(controle.status, 1);
+    const refusees = [...controle.stderr.matchAll(/^✗ documentation-seule — (\S+) : contrôle sans déclaration/gm)].map((m) => m[1]);
+    assert.deepEqual(refusees.sort(), ['check:tickets', ...inserees.map((a) => a.replace('pnpm ', ''))].sort());
     const tout = jouer(projet);
     assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:documentation-seule', ...inserees, 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
   });

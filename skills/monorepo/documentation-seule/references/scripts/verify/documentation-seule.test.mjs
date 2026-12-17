@@ -136,8 +136,16 @@ test("valider : une forme fausse est illisible, l'ancienne forme est rendue tell
 test("etapesDeCheck et controlesDuPrePush lisent les noms, hors commentaires", () => {
   const check = 'const steps = [\n  [\n    "build",\n    "turbo run build",\n    "conseil",\n  ],\n  ["lint", "eslint .", "conseil"],\n];\nconst [name, command, hint] = x;\n';
   assert.deepEqual(etapesDeCheck(check), ["build", "lint"]);
+  // Un tableau de textes qui n'est pas une étape : les arguments d'un `git`, plus ou moins de trois textes.
+  const autres = 'spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);\nconst a = ["x", "y"];\nconst b = ["p", "q", "r", "s"];\n["avec \\"guillemets\\"", "cmd", "conseil"],\n';
+  assert.deepEqual(etapesDeCheck(autres), ['avec \\"guillemets\\"']);
   const hook = '# pnpm run check:exemple dans un commentaire\npnpm run check\nif true; then pnpm run check:coverage --base-auto; fi\npnpm check:preuves\n';
   assert.deepEqual(controlesDuPrePush(hook), ["check:coverage", "check:preuves"]);
+  // Fins de ligne CRLF, dernière ligne sans fin de ligne, et la variante voisine qui ne correspond pas.
+  assert.deepEqual(etapesDeCheck('const steps = [\r\n  [\r\n    "build",\r\n    "turbo run build",\r\n    "c",\r\n  ],\r\n  ["lint", "eslint .", "c"]'), ["build", "lint"]);
+  assert.deepEqual(etapesDeCheck('["build", "turbo run build"],\n'), [], "deux textes ne font pas une étape");
+  assert.deepEqual(controlesDuPrePush("# pnpm run check:commente\r\npnpm run check:coverage --base-auto\r\npnpm check:preuves"), ["check:coverage", "check:preuves"]);
+  assert.deepEqual(controlesDuPrePush("pnpm run check\r\npnpm run checkout:x\npnpmx check:y"), [], "ni check seul, ni checkout:, ni un autre outil");
 });
 
 test("verifier : un contrôle sans déclaration et une déclaration orpheline sont nommés, avec le renvoi à la fiche", () => {

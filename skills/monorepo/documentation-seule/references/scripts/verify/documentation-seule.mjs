@@ -182,9 +182,14 @@ export function lireDiff(racine, base) {
   return [...new Set([...suivis.split("\0"), ...nonSuivis.split("\0")].filter(Boolean))].sort();
 }
 
-/** Les noms des étapes de `scripts/check.mjs` : le premier texte de chaque entrée `[ "nom", "commande", "conseil" ]`. */
+/**
+ * Les noms des étapes de `scripts/check.mjs` : le premier texte de chaque entrée `[ "nom", "commande", "conseil" ]`,
+ * un tableau de trois textes exactement. Un autre tableau de textes du fichier (les arguments d'un `git`) n'en est pas un.
+ */
 export function etapesDeCheck(texte) {
-  return [...texte.matchAll(/\[\s*"([^"\n]+)",\s*"[^"\n]*",\s*"/g)].map((m) => m[1]);
+  const s = String.raw`"((?:[^"\\\n]|\\.)*)"`;
+  const entree = new RegExp(String.raw`\[\s*${s},\s*${s},\s*${s},?\s*\]`, "g");
+  return [...texte.matchAll(entree)].map((m) => m[1]);
 }
 
 /** Les contrôles que lance `.husky/pre-push` hors `check.mjs` : chaque `pnpm [run] check:<nom>` hors commentaire. */

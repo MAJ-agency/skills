@@ -60,7 +60,7 @@ const steps = [
   ],
 ];
 
-function lireListe() {
+function readDeclarations() {
   try {
     return JSON.parse(
       readFileSync(new URL("./chemins-documentation.json", import.meta.url), "utf8"),
@@ -70,53 +70,53 @@ function lireListe() {
   }
 }
 
-/** Les étapes à jouer en documentation seule, chacune annoncée ; toutes si rien ne permet de décider. */
-async function etapesDocumentationSeule() {
-  const liste = lireListe();
-  if (liste && !Array.isArray(liste.controles)) {
-    if (!Array.isArray(liste.etapes)) {
+/** The steps to run on a documentation-only diff, each announced; all of them when nothing allows a decision. */
+async function documentationOnlySteps() {
+  const declarations = readDeclarations();
+  if (declarations && !Array.isArray(declarations.controles)) {
+    if (!Array.isArray(declarations.etapes)) {
       console.log(
         "check — documentation seule demandée, mais scripts/chemins-documentation.json illisible : toutes les étapes.",
       );
       return steps;
     }
-    const anciennes = new Set(liste.etapes);
-    const retenues = steps.filter(([name]) => anciennes.has(name));
-    console.log(`check — documentation seule : ${retenues.map(([name]) => name).join(", ")}.`);
-    return retenues;
+    const legacy = new Set(declarations.etapes);
+    const kept = steps.filter(([name]) => legacy.has(name));
+    console.log(`check — documentation seule : ${kept.map(([name]) => name).join(", ")}.`);
+    return kept;
   }
-  let module;
+  let decision;
   try {
-    module = await import("./verify/documentation-seule.mjs");
+    decision = await import("./verify/documentation-seule.mjs");
   } catch {
     console.log(
       "check — documentation seule demandée, mais scripts/verify/documentation-seule.mjs est absent : toutes les étapes.",
     );
     return steps;
   }
-  const racine = fileURLToPath(new URL("..", import.meta.url));
+  const root = fileURLToPath(new URL("..", import.meta.url));
   const base = [process.env.CHECK_BASE, "origin/develop", "origin/main"].find(
     (ref) =>
       ref &&
-      spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: racine })
+      spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: root })
         .status === 0,
   );
-  const d = module.decider({
-    branche: module.branches(racine),
-    fichiers: module.lireDiff(racine, base),
-    chemins: module.valider(liste),
+  const result = decision.decider({
+    branche: decision.branches(root),
+    fichiers: decision.lireDiff(root, base),
+    chemins: decision.valider(declarations),
     etapes: steps.map(([name]) => name),
   });
-  const joue = new Set(d.etapes.filter((e) => e.joue).map((e) => e.nom));
-  const retenues = steps.filter(([name]) => joue.has(name));
-  console.log(`check — documentation seule, base ${base ?? "introuvable"} : ${d.raison}.`);
-  console.log(`  jouées : ${retenues.map(([name]) => name).join(", ") || "aucune"}.`);
-  for (const e of d.etapes.filter((x) => !x.joue))
+  const run = new Set(result.etapes.filter((e) => e.joue).map((e) => e.nom));
+  const kept = steps.filter(([name]) => run.has(name));
+  console.log(`check — documentation seule, base ${base ?? "introuvable"} : ${result.raison}.`);
+  console.log(`  jouées : ${kept.map(([name]) => name).join(", ") || "aucune"}.`);
+  for (const e of result.etapes.filter((x) => !x.joue))
     console.log(`  sautée : ${e.nom} — ${e.raison}.`);
-  return retenues;
+  return kept;
 }
 
-const selected = process.env.CHECK_DOC_SEULE === "1" ? await etapesDocumentationSeule() : steps;
+const selected = process.env.CHECK_DOC_SEULE === "1" ? await documentationOnlySteps() : steps;
 
 const start = Date.now();
 for (const [name, command, hint] of selected) {

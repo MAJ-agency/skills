@@ -133,7 +133,7 @@ Ce que la CI d'un projet vérifie, calculé par `scripts/ci/perimetre.mjs` : sou
 _Avoid_: périmètre (seul, pour la CI)
 
 **Documentation seule**:
-Un diff dont chaque fichier est de la documentation selon le classement de `scripts/chemins-documentation.json` (tout `docs/` et tout `.md`, hors des dossiers de code et de configuration) ; le hook pre-push et la CI y jouent les seuls contrôles qui lisent un fichier du diff, d'après ce que chacun déclare dans le même fichier. Une règle, une spec ou un ticket en font partie ; un `.md` sous `apps/` ou `packages/` non.
+Un diff dont chaque fichier est de la documentation selon le classement de `scripts/chemins-documentation.json` : tout `docs/` et tout `.md`, hors des dossiers de code et de configuration. Une règle, une spec ou un ticket en font partie ; un `.md` sous `apps/` ou `packages/` non.
 _Avoid_: doc seule, diff de doc
 
 **Suite**:
