@@ -1,17 +1,22 @@
-// Le mode documentation seule de `scripts/check.mjs` (gabarit de `socle-monorepo`, CHECK_DOC_SEULE=1) : il ne suppose
-// rien de la chaîne. Joué dans un monorepo posé sans elle (le gabarit et sa liste seuls), puis dans le dépôt « chaîne
-// seule » (`poserLaChaineSeule`), où la pose a inséré check:tickets, check:settings, check:index-fusion, le gate de la CI choisie et check:perimetre
-// (hors de la liste de documentation seule : un diff de documentation ne touche aucun workflow). Les outils sont de faux
+// Le mode documentation seule de `scripts/check.mjs` (gabarit de `socle-monorepo`, CHECK_DOC_SEULE=1) et du hook
+// `.husky/pre-push` : la décision vient du module du skill `documentation-seule`, d'après les déclarations de
+// `scripts/chemins-documentation.json` et le diff depuis la base. Il ne suppose rien de la chaîne. Joué dans un monorepo
+// posé sans elle (le gabarit, le module et ses déclarations), puis dans le dépôt « chaîne seule » (`poserLaChaineSeule`),
+// dont les étapes insérées par la chaîne ne sont pas encore déclarées et jouent donc toujours. Les outils sont de faux
 // binaires qui notent leur appel : seul l'ordre des étapes est jugé.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
+import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
 import { poserLaChaineSeule, RACINE } from './pose-du-socle.mjs';
 
-const GABARIT = join(RACINE, 'skills/monorepo/socle-monorepo/references/racine/scripts');
+const GABARIT = join(RACINE, 'skills/monorepo/socle-monorepo/references');
+const SKILL = join(RACINE, 'skills/monorepo/documentation-seule/references');
+const { CIRCLE_BRANCH, GITHUB_HEAD_REF, PRE_PUSH_REFS, CHECK_BASE, CHECK_DOC_SEULE, ...BASE_ENV } = environnementDeBanc();
+const ENV = { ...BASE_ENV, GIT_AUTHOR_NAME: 'banc', GIT_AUTHOR_EMAIL: 'banc@exemple.invalid', GIT_COMMITTER_NAME: 'banc', GIT_COMMITTER_EMAIL: 'banc@exemple.invalid' };
 const dossiers = [];
 after(() => {
   for (const d of dossiers) rmSync(d, { recursive: true, force: true });
@@ -21,31 +26,73 @@ const temporaire = () => {
   dossiers.push(d);
   return d;
 };
+const ecrire = (projet, f, texte) => {
+  mkdirSync(dirname(join(projet, f)), { recursive: true });
+  writeFileSync(join(projet, f), texte);
+};
 
-/** Joue `node scripts/check.mjs` dans `projet`, `turbo`, `eslint` et `pnpm` remplacés par des binaires qui notent leur appel. */
-function jouer(projet, env = {}) {
-  const bin = join(projet, '.faux-bin');
-  const log = join(projet, '.appels.log');
+/** Le monorepo sans la chaîne : `check.mjs`, le pre-push, le module et ses déclarations ; `sans` en retire. */
+function monorepo({ sans = [] } = {}) {
+  const projet = join(temporaire(), 'projet');
+  const fichiers = [
+    [join(GABARIT, 'racine/scripts/check.mjs'), 'scripts/check.mjs'],
+    [join(GABARIT, 'husky/pre-push'), '.husky/pre-push'],
+    [join(SKILL, 'scripts/verify/documentation-seule.mjs'), 'scripts/verify/documentation-seule.mjs'],
+    [join(SKILL, 'chemins-documentation.json'), 'scripts/chemins-documentation.json'],
+  ];
+  for (const [source, destination] of fichiers) {
+    if (sans.includes(destination)) continue;
+    mkdirSync(dirname(join(projet, destination)), { recursive: true });
+    copyFileSync(source, join(projet, destination));
+  }
+  ecrire(projet, 'README.md', 'jouet\n');
+  return projet;
+}
+
+/** Un dépôt git autour de `projet` : `origin` nu, `develop` poussé, puis la branche `branche` et les fichiers `diff`. */
+function versionner(projet, { branche = 'claude/travail', diff = {} } = {}) {
+  const origine = `${projet}.git`;
+  const git = (...args) => execFileSync('git', args, { cwd: projet, env: ENV, encoding: 'utf8' });
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origine], { env: ENV });
+  git('init', '-q', '-b', 'develop');
+  git('remote', 'add', 'origin', origine);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'racine');
+  git('push', '-q', 'origin', 'develop');
+  if (branche !== 'develop') git('switch', '-q', '-c', branche);
+  for (const [f, texte] of Object.entries(diff)) ecrire(projet, f, texte);
+  return git;
+}
+
+const TICKET = { 'docs/issues/x/issues/1-a.issue.md': 'ticket\n' };
+
+/** Joue `cmd` dans `projet`, `turbo`, `eslint` et `pnpm` remplacés par des binaires qui notent leur appel (et CHECK_DOC_SEULE). */
+function jouer(projet, env = {}, cmd = [process.execPath, 'scripts/check.mjs'], entree = '') {
+  const bin = join(projet, '..', 'faux-bin');
+  const log = join(projet, '..', 'appels.log');
   mkdirSync(bin, { recursive: true });
   for (const outil of ['turbo', 'eslint', 'pnpm']) {
-    writeFileSync(join(bin, outil), `#!/bin/sh\necho "${outil} $*" >> ${JSON.stringify(log)}\n`);
+    writeFileSync(join(bin, outil), `#!/bin/sh\nmarque=""\n[ "$CHECK_DOC_SEULE" = 1 ] && marque=" [doc]"\necho "${outil} $*$marque" >> ${JSON.stringify(log)}\n`);
     chmodSync(join(bin, outil), 0o755);
   }
   rmSync(log, { force: true });
-  const r = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: projet, env: { PATH: `${bin}:/usr/bin:/bin`, HOME: projet, ...env }, encoding: 'utf8' });
+  const r = spawnSync(cmd[0], cmd.slice(1), { cwd: projet, input: entree, env: { ...ENV, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, HOME: projet, ...env }, encoding: 'utf8' });
   return { ...r, appels: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] };
 }
+const sansMarque = (appels) => appels.map((a) => a.replace(/ \[doc\]$/, ''));
 
-const TOUTES = ['turbo run build', 'eslint .', 'pnpm check:contexte', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates'];
+const TOUTES = ['turbo run build', 'eslint .', 'pnpm check:contexte', 'pnpm check:documentation-seule', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates'];
 
-test('monorepo posé sans la chaîne : CHECK_DOC_SEULE=1 ne joue que check:contexte ; sans lui, toutes les étapes', () => {
-  const projet = temporaire();
-  mkdirSync(join(projet, 'scripts'));
-  for (const f of ['check.mjs', 'chemins-documentation.json']) copyFileSync(join(GABARIT, f), join(projet, 'scripts', f));
+test('monorepo posé sans la chaîne : un diff qui ne touche qu’un ticket ne joue que check:contexte, et dit pourquoi les autres sautent', () => {
+  const projet = monorepo();
+  versionner(projet, { diff: TICKET });
   const doc = jouer(projet, { CHECK_DOC_SEULE: '1' });
   assert.equal(doc.status, 0, doc.stdout + doc.stderr);
-  assert.deepEqual(doc.appels, ['pnpm check:contexte']);
-  assert.match(doc.stdout, /check — documentation seule : check:contexte\./);
+  assert.deepEqual(sansMarque(doc.appels), ['pnpm check:contexte']);
+  assert.match(doc.stdout, /documentation seule, base origin\/develop : documentation seule \(1 fichier\(s\)\)/);
+  assert.match(doc.stdout, /jouées : check:contexte\./);
+  for (const sautee of ['build', 'lint', 'check:documentation-seule', 'typecheck', 'test', 'check:cycles', 'check:gates'])
+    assert.match(doc.stdout, new RegExp(`sautée : ${sautee} — ne lit aucun fichier de documentation`), sautee);
   assert.match(doc.stdout, /✔ check — 1 étapes vertes/);
   for (const valeur of [undefined, '0']) {
     const tout = jouer(projet, valeur === undefined ? {} : { CHECK_DOC_SEULE: valeur });
@@ -54,40 +101,106 @@ test('monorepo posé sans la chaîne : CHECK_DOC_SEULE=1 ne joue que check:conte
   }
 });
 
-test('liste absente ou illisible : CHECK_DOC_SEULE=1 joue toutes les étapes, et le dit', () => {
-  const projet = temporaire();
-  mkdirSync(join(projet, 'scripts'));
-  copyFileSync(join(GABARIT, 'check.mjs'), join(projet, 'scripts/check.mjs'));
-  const absente = jouer(projet, { CHECK_DOC_SEULE: '1' });
-  assert.deepEqual(absente.appels, TOUTES);
-  assert.match(absente.stdout, /illisible : toutes les étapes/);
-  writeFileSync(join(projet, 'scripts/chemins-documentation.json'), '{ "etapes": ');
-  assert.deepEqual(jouer(projet, { CHECK_DOC_SEULE: '1' }).appels, TOUTES);
+test('CHECK_BASE nomme la base ; un diff mêlé, une branche sujet/… ou develop, une base illisible font tout jouer', () => {
+  const projet = monorepo();
+  const git = versionner(projet, { diff: TICKET });
+  assert.deepEqual(sansMarque(jouer(projet, { CHECK_DOC_SEULE: '1', CHECK_BASE: 'origin/develop' }).appels), ['pnpm check:contexte']);
+  const inconnue = jouer(projet, { CHECK_DOC_SEULE: '1', CHECK_BASE: 'origin/inconnue' });
+  assert.deepEqual(sansMarque(inconnue.appels), ['pnpm check:contexte'], 'une CHECK_BASE inconnue retombe sur origin/develop');
+  ecrire(projet, 'apps/api/src/a.ts', 'export {};\n');
+  const mele = jouer(projet, { CHECK_DOC_SEULE: '1' });
+  assert.deepEqual(sansMarque(mele.appels), TOUTES);
+  assert.match(mele.stdout, /le diff touche apps\/api\/src\/a\.ts, qui n'est pas de la documentation : tout joue/);
+  rmSync(join(projet, 'apps'), { recursive: true });
+  git('switch', '-q', '-c', 'sujet/demo');
+  const sujet = jouer(projet, { CHECK_DOC_SEULE: '1' });
+  assert.deepEqual(sansMarque(sujet.appels), TOUTES);
+  assert.match(sujet.stdout, /branche sujet\/demo : tout joue/);
+  git('switch', '-q', 'claude/travail');
+  assert.deepEqual(sansMarque(jouer(projet, { CHECK_DOC_SEULE: '1', CIRCLE_BRANCH: 'develop' }).appels), TOUTES, 'la branche que nomme la CI');
+  git('remote', 'remove', 'origin');
+  const sansBase = jouer(projet, { CHECK_DOC_SEULE: '1' });
+  assert.deepEqual(sansMarque(sansBase.appels), TOUTES);
+  assert.match(sansBase.stdout, /base introuvable : diff vide ou illisible : tout joue/);
+});
+
+test('liste absente ou illisible, module absent : CHECK_DOC_SEULE=1 joue toutes les étapes, et le dit', () => {
+  const absente = monorepo({ sans: ['scripts/chemins-documentation.json'] });
+  versionner(absente, { diff: TICKET });
+  const r = jouer(absente, { CHECK_DOC_SEULE: '1' });
+  assert.deepEqual(sansMarque(r.appels), TOUTES);
+  assert.match(r.stdout, /illisible ou sans clé « controles » : tout joue/);
+  writeFileSync(join(absente, 'scripts/chemins-documentation.json'), '{ "controles": ');
+  assert.deepEqual(sansMarque(jouer(absente, { CHECK_DOC_SEULE: '1' }).appels), TOUTES);
+  writeFileSync(join(absente, 'scripts/chemins-documentation.json'), '{ "controles": [{ "nom": "build" }] }\n');
+  assert.deepEqual(sansMarque(jouer(absente, { CHECK_DOC_SEULE: '1' }).appels), TOUTES, 'une déclaration sans `lit`');
+  const sansModule = monorepo({ sans: ['scripts/verify/documentation-seule.mjs'] });
+  versionner(sansModule, { diff: TICKET });
+  const m = jouer(sansModule, { CHECK_DOC_SEULE: '1' });
+  assert.deepEqual(sansMarque(m.appels), TOUTES);
+  assert.match(m.stdout, /documentation-seule\.mjs est absent : toutes les étapes/);
+});
+
+test('une liste à l’ancienne forme (clé `etapes`, sans `controles`) est encore lue : seules ses étapes jouent', () => {
+  const projet = monorepo();
+  writeFileSync(join(projet, 'scripts/chemins-documentation.json'), JSON.stringify({ prefixes: ['docs/adr/'], exclus: [], extensions: [], etapes: ['check:contexte', 'check:tickets'] }));
+  const r = jouer(projet, { CHECK_DOC_SEULE: '1' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(sansMarque(r.appels), ['pnpm check:contexte']);
+  assert.match(r.stdout, /check — documentation seule : check:contexte\./);
   writeFileSync(join(projet, 'scripts/chemins-documentation.json'), '{ "etapes": "check:contexte" }\n');
-  assert.deepEqual(jouer(projet, { CHECK_DOC_SEULE: '1' }).appels, TOUTES, '`etapes` qui n’est pas une liste');
+  assert.deepEqual(sansMarque(jouer(projet, { CHECK_DOC_SEULE: '1' }).appels), TOUTES, '`etapes` qui n’est pas une liste');
 });
 
 test('une étape rouge en documentation seule arrête check et rend sa sortie', () => {
-  const projet = temporaire();
-  mkdirSync(join(projet, 'scripts'));
-  for (const f of ['check.mjs', 'chemins-documentation.json']) copyFileSync(join(GABARIT, f), join(projet, 'scripts', f));
+  const projet = monorepo();
+  versionner(projet, { diff: TICKET });
   jouer(projet);
-  writeFileSync(join(projet, '.faux-bin/pnpm'), '#!/bin/sh\nexit 4\n');
-  const r = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: projet, env: { PATH: `${join(projet, '.faux-bin')}:/usr/bin:/bin`, HOME: projet, CHECK_DOC_SEULE: '1' }, encoding: 'utf8' });
+  writeFileSync(join(projet, '..', 'faux-bin/pnpm'), '#!/bin/sh\nexit 4\n');
+  const r = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: projet, env: { ...ENV, PATH: `${join(projet, '..', 'faux-bin')}:/usr/bin:/bin`, HOME: projet, CHECK_DOC_SEULE: '1' }, encoding: 'utf8' });
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(r.stderr, /échec à l'étape « check:contexte »/);
 });
 
+test('le pre-push : sur un diff de documentation seule, check en mode documentation seule ; sur un diff de code, check entier', () => {
+  const projet = monorepo();
+  versionner(projet, { diff: TICKET });
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: projet, env: ENV, encoding: 'utf8' }).trim();
+  const refs = `refs/heads/claude/travail ${sha} refs/heads/claude/travail ${'0'.repeat(40)}\n`;
+  const hook = [`${projet}/.husky/pre-push`, 'origin'];
+  // Le hook sort sans rien contrôler quand rien de neuf ne part : un commit neuf, ici l'arbre de travail commité.
+  execFileSync('git', ['add', '-A'], { cwd: projet, env: ENV });
+  execFileSync('git', ['commit', '-q', '-m', 'ticket'], { cwd: projet, env: ENV });
+  const neuf = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: projet, env: ENV, encoding: 'utf8' }).trim();
+  const doc = jouer(projet, {}, hook, refs.replace(sha, neuf));
+  assert.equal(doc.status, 0, doc.stdout + doc.stderr);
+  assert.deepEqual(doc.appels, ['pnpm run check [doc]']);
+  ecrire(projet, 'scripts/outil.mjs', 'export {};\n');
+  const code = jouer(projet, {}, hook, refs.replace(sha, neuf));
+  assert.deepEqual(code.appels, ['pnpm run check']);
+  const develop = jouer(projet, {}, hook, `refs/heads/claude/travail ${neuf} refs/heads/develop ${sha}\n`);
+  rmSync(join(projet, 'scripts/outil.mjs'));
+  assert.deepEqual(develop.appels, ['pnpm run check'], 'un push vers develop');
+  const sansModule = jouer(projet, {}, hook, refs.replace(sha, neuf));
+  assert.deepEqual(sansModule.appels, ['pnpm run check [doc]']);
+  rmSync(join(projet, 'scripts/verify/documentation-seule.mjs'));
+  assert.deepEqual(jouer(projet, {}, hook, refs.replace(sha, neuf)).appels, ['pnpm run check'], 'module absent : tout joue');
+});
+
 for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm check:actions']])
-  test(`dépôt « chaîne seule » sous ${ci} : CHECK_DOC_SEULE=1 joue les étapes de documentation que la pose a insérées, dans leur ordre`, () => {
+  test(`dépôt « chaîne seule » sous ${ci} : un ticket seul joue les étapes de documentation et celles que la chaîne a insérées sans déclaration, dans leur ordre`, () => {
     const projet = join(temporaire(), 'projet');
     poserLaChaineSeule(projet, { ci });
+    const fiche = readFileSync(join(projet, '.claude/rules/documentation-seule.md'), 'utf8');
+    assert.doesNotMatch(fiche, /\{\{|\}\}/, 'la fiche posée n’a plus de marque');
+    assert.match(fiche, /^paths:\n {2}- "scripts\/check\.mjs"\n/m);
+    versionner(projet, { diff: TICKET });
     const doc = jouer(projet, { CHECK_DOC_SEULE: '1' });
     assert.equal(doc.status, 0, doc.stdout + doc.stderr);
-    // `check:circleci` lit de la documentation (la liste blanche le nomme) ; `check:actions` et `check:perimetre` non.
-    assert.deepEqual(doc.appels, ['pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', ...(ci === 'circleci' ? [gate] : [])]);
-    const tout = jouer(projet);
     // P-79 : sous CircleCI, `check:actions` s'ajoute après `check:circleci` (le workflow de relance de CircleCI).
     const gates = ci === 'circleci' ? [gate, 'pnpm check:actions'] : [gate];
-    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:settings', 'pnpm check:index-fusion', ...gates, 'pnpm check:perimetre', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
+    const inserees = ['pnpm check:settings', 'pnpm check:index-fusion', ...gates, 'pnpm check:perimetre'];
+    assert.deepEqual(sansMarque(doc.appels), ['pnpm check:tickets', 'pnpm check:contexte', ...inserees]);
+    const tout = jouer(projet);
+    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:documentation-seule', ...inserees, 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
   });

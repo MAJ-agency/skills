@@ -7,12 +7,15 @@
 // ce qui tourne sans base ni service est ici ; `*.db.spec.ts` (script test:db)
 // tourne en CI avec Postgres. Voir docs/methode/pare-feu-ci.md.
 //
-// Mode documentation seule (CHECK_DOC_SEULE=1, posé par la CI quand le diff ne touche que de la
-// documentation, d'après la liste blanche de scripts/chemins-documentation.json) : seules les étapes
-// nommées par sa clé `etapes` tournent, celles qui lisent la documentation. Une liste absente ou
-// illisible joue tout. Le hook pre-push, lui, joue toujours tout.
+// Mode documentation seule (CHECK_DOC_SEULE=1, posé par le hook pre-push et par la CI quand le diff ne touche que de la
+// documentation) : seules les étapes que ce diff peut faire échouer tournent. scripts/verify/documentation-seule.mjs
+// décide, d'après les déclarations de scripts/chemins-documentation.json et le diff depuis $CHECK_BASE (sinon
+// origin/develop, sinon origin/main) ; une étape non déclarée, une liste illisible ou un module absent font tout jouer.
+// Une liste à l'ancienne forme (clé `etapes`, sans `controles`) garde son sens : seules ses étapes tournent.
+// Comment déclarer une étape : .claude/rules/documentation-seule.md.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const steps = [
   [
@@ -29,6 +32,11 @@ const steps = [
     "check:contexte",
     "pnpm check:contexte",
     "ce que lisent les agents est faux ou trop long : CLAUDE.md ou une règle au-delà de 200 lignes, une règle sans paths:, une référence (chemin, commande, skill, section) qui n'existe pas, un énoncé de règle ou un renvoi dans une entrée du glossaire. Le message nomme le fichier et la ligne.",
+  ],
+  [
+    "check:documentation-seule",
+    "pnpm check:documentation-seule",
+    "une étape de scripts/check.mjs ou un contrôle du pre-push n'a pas sa déclaration dans scripts/chemins-documentation.json, ou une déclaration ne nomme aucun contrôle : le message dit lequel, .claude/rules/documentation-seule.md dit comment déclarer.",
   ],
   [
     "typecheck",
@@ -52,25 +60,63 @@ const steps = [
   ],
 ];
 
-function documentationSteps() {
+function lireListe() {
   try {
-    const list = JSON.parse(
+    return JSON.parse(
       readFileSync(new URL("./chemins-documentation.json", import.meta.url), "utf8"),
     );
-    return Array.isArray(list.etapes) ? new Set(list.etapes) : null;
   } catch {
     return null;
   }
 }
-const docOnly = process.env.CHECK_DOC_SEULE === "1";
-const docSteps = docOnly ? documentationSteps() : null;
-const selected = docSteps ? steps.filter(([name]) => docSteps.has(name)) : steps;
-if (docOnly)
-  console.log(
-    docSteps
-      ? `check — documentation seule : ${selected.map(([name]) => name).join(", ")}.`
-      : "check — documentation seule demandée, mais scripts/chemins-documentation.json illisible : toutes les étapes.",
+
+/** Les étapes à jouer en documentation seule, chacune annoncée ; toutes si rien ne permet de décider. */
+async function etapesDocumentationSeule() {
+  const liste = lireListe();
+  if (liste && !Array.isArray(liste.controles)) {
+    if (!Array.isArray(liste.etapes)) {
+      console.log(
+        "check — documentation seule demandée, mais scripts/chemins-documentation.json illisible : toutes les étapes.",
+      );
+      return steps;
+    }
+    const anciennes = new Set(liste.etapes);
+    const retenues = steps.filter(([name]) => anciennes.has(name));
+    console.log(`check — documentation seule : ${retenues.map(([name]) => name).join(", ")}.`);
+    return retenues;
+  }
+  let module;
+  try {
+    module = await import("./verify/documentation-seule.mjs");
+  } catch {
+    console.log(
+      "check — documentation seule demandée, mais scripts/verify/documentation-seule.mjs est absent : toutes les étapes.",
+    );
+    return steps;
+  }
+  const racine = fileURLToPath(new URL("..", import.meta.url));
+  const base = [process.env.CHECK_BASE, "origin/develop", "origin/main"].find(
+    (ref) =>
+      ref &&
+      spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: racine })
+        .status === 0,
   );
+  const d = module.decider({
+    branche: module.branches(racine),
+    fichiers: module.lireDiff(racine, base),
+    chemins: module.valider(liste),
+    etapes: steps.map(([name]) => name),
+  });
+  const joue = new Set(d.etapes.filter((e) => e.joue).map((e) => e.nom));
+  const retenues = steps.filter(([name]) => joue.has(name));
+  console.log(`check — documentation seule, base ${base ?? "introuvable"} : ${d.raison}.`);
+  console.log(`  jouées : ${retenues.map(([name]) => name).join(", ") || "aucune"}.`);
+  for (const e of d.etapes.filter((x) => !x.joue))
+    console.log(`  sautée : ${e.nom} — ${e.raison}.`);
+  return retenues;
+}
+
+const selected = process.env.CHECK_DOC_SEULE === "1" ? await etapesDocumentationSeule() : steps;
 
 const start = Date.now();
 for (const [name, command, hint] of selected) {

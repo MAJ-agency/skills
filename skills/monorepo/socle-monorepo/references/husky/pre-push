@@ -61,4 +61,21 @@ if rien_de_neuf "${1-}"; then exit 0; fi
 # capitaine (passer.sh, boucle.sh) ne passent pas non plus aux bancs : elles leur feraient jouer les
 # outils et le verrou du capitaine. PRE_PUSH_REFS reste : la couverture du diff la lit.
 unset GIT_DIR GIT_INDEX_FILE PASSER_OUTILS BOUCLE_COPIE BOUCLE_SAUTEES BOUCLE_ATTENTE BOUCLE_VERROU_PID
-pnpm run check
+
+# Diff de documentation seule (.claude/rules/documentation-seule.md) : la base est celle de la couverture du diff (le sujet
+# visé par le push, sinon develop), et scripts/verify/documentation-seule.mjs imprime les contrôles que le diff peut
+# faire échouer, un par ligne, ou `*` quand tout joue (diff de code, vide ou illisible, branche develop, main, sujet/…
+# ou livraison/…). Module absent ou en échec : tout joue. `check.mjs` relit CHECK_BASE et décide étape par étape.
+# Un skill qui ajoute un contrôle au pre-push, après `check`, le fait dépendre de sa déclaration en lisant la même
+# liste : `if [ "$CONTROLES" = '*' ] || printf '%s\n' "$CONTROLES" | grep -qx '<nom du contrôle>'; then … ; fi`.
+CHECK_BASE=$(node scripts/verify/documentation-seule.mjs --choisir-base 2>/dev/null) || CHECK_BASE=''
+export CHECK_BASE
+CONTROLES='*'
+if [ -n "$CHECK_BASE" ]; then
+  CONTROLES=$(node scripts/verify/documentation-seule.mjs --base "$CHECK_BASE" 2>/dev/null) || CONTROLES='*'
+fi
+if [ "$CONTROLES" = '*' ]; then
+  pnpm run check
+else
+  CHECK_DOC_SEULE=1 pnpm run check
+fi
