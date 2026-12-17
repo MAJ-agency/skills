@@ -170,7 +170,7 @@ migrations_develop='[]'
 
 # L'état de CI de chaque candidate, relu ici (file.sh, sur le sommet courant) : jamais celui que la boucle a vu.
 etats=$(bash "$INTEGRATION_OUTILS/file.sh" 2>/dev/null) || sortir 5 "file illisible"
-TETE=() SOMMET=() TITRE=() # tableaux indexés par numéro de PR (bash 3 de macOS : pas de tableau associatif)
+TETE=() SOMMET=() TITRE=() CORPS=() # tableaux indexés par numéro de PR (bash 3 de macOS : pas de tableau associatif)
 candidates='[]'
 ecartees_fourche=''
 for n in "$@"; do
@@ -179,7 +179,7 @@ for n in "$@"; do
   if [ "$(jq -r '.head.repo.full_name == .base.repo.full_name' <<<"$pr")" != true ]; then
     ecartees_fourche+="$n "; log "#$n écartée : PR de fourche"; continue
   fi
-  TETE[$n]=$tete SOMMET[$n]=$sha TITRE[$n]=$(jq -r .title <<<"$pr")
+  TETE[$n]=$tete SOMMET[$n]=$sha TITRE[$n]=$(jq -r .title <<<"$pr") CORPS[$n]=$(jq -r '.body // ""' <<<"$pr")
   git_masque fetch -q origin "+refs/heads/$tete:refs/remotes/origin/$tete" || sortir 5 "branche de #$n illisible"
   passage=$(passage_de "$n") || sortir 5 "commentaires de #$n illisibles"
   mig='[]'
@@ -255,7 +255,7 @@ BRANCHE="integration/$(date -u +%Y%m%d-%H%M)"
 pousser "HEAD:refs/heads/$BRANCHE" "$BRANCHE" "" || { nettoyer; sortir 3 "push de $BRANCHE refusé"; }
 liste=$(for n in "${entrees[@]}"; do printf -- '- #%s %s\n' "$n" "${TITRE[$n]}"; done)
 membres=$(for n in "${entrees[@]}"; do printf '%s:%s:%s ' "$n" "${SOMMET[$n]}" "${TETE[$n]}"; done)
-section=$(for n in "${entrees[@]}"; do jq -nc --argjson n "$n" --arg t "${TITRE[$n]}" --arg s "${SOMMET[$n]}" '{numero: $n, titre: $t, sommet: $s}'; done |
+section=$(for n in "${entrees[@]}"; do jq -nc --argjson n "$n" --arg t "${TITRE[$n]}" --arg s "${SOMMET[$n]}" --arg c "${CORPS[$n]}" '{numero: $n, titre: $t, sommet: $s, corps: $c}'; done |
   jq -sc '{prs: .}' | node "$MJS" section)
 corps=$(printf "PR d'intégration du capitaine : %s PR prêtes réunies, une seule CI.\n\n%s\n\n%s\n\n<!-- %s %s-->\n" \
   "${#entrees[@]}" "$liste" "$section" "$MARQUE_MEMBRES" "$membres")
