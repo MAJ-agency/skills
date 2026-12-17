@@ -1,6 +1,6 @@
 # Voie documentaire : un diff de documentation ne rejoue que ce qu'il peut faire échouer
 
-État : rédigée le 2026-12-17, à la demande du responsable du produit ; à valider par lui (`Q-1`, `Q-2`).
+État : rédigée le 2026-12-17, à la demande du responsable du produit, et validée par lui le même jour (`Q-1`, `Q-2`).
 
 ## Le problème
 
@@ -75,6 +75,8 @@ Lus le 2026-12-17 sur `main` de `skills` (9.54.0) et sur `develop` d'un projet.
 | [3](issues/3-repose-et-essai-reel.issue.md) | La repose dans un projet existant, puis l'essai réel | `architecte`, `socle-monorepo` | sonnet |
 
 ## Questions au produit
+
+Les deux questions sont tranchées le 2026-12-17 par le responsable du produit, dans le sens des recommandations : la réponse à `Q-1` est écrite dans la règle 1 et A-3, celle à `Q-2` dans A-11.
 
 - **`Q-1` — Un `.md` sous `apps/` ou `packages/` compte-t-il comme du code ?** Recommandation : oui (A-3). Avantage : un seul classement, et aucun test ne saute parce qu'il lit un `.md`. Inconvénient : une PR qui ne corrige que le README d'un paquet joue toute la CI. Si non : il faut un second classement pour les tests, comme dans le projet du fait 6.
 - **`Q-2` — Le projet du fait 6 garde-t-il son propre système ?** Recommandation : oui (A-11). Avantage : rien ne se perd de ce qu'il fait de plus que le socle, comme Prettier sur les seuls fichiers du diff et les bancs joués selon les chemins touchés. Inconvénient : deux systèmes à tenir. Si non : il passe au `check.mjs` du socle, et un ticket de ce projet porte la bascule.

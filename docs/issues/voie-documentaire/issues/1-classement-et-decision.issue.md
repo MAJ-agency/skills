@@ -1,6 +1,6 @@
 # Le classement, les déclarations et la décision dans `socle-monorepo`
 
-Status: needs-triage
+Status: ready-for-agent
 Type: task
 Modèle: opus — un module pur et son banc, un changement de format avec compatibilité, le hook pre-push.
 Blocked by: aucun

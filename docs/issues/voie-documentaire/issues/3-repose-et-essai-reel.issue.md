@@ -1,6 +1,6 @@
 # La repose de la voie documentaire dans un projet existant, puis l'essai réel
 
-Status: needs-triage
+Status: ready-for-agent
 Type: task
 Modèle: sonnet — une procédure de repose écrite, puis un essai sur un dépôt jouet.
 Blocked by: 2

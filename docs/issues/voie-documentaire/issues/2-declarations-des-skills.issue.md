@@ -1,6 +1,6 @@
 # Les étapes posées par les autres skills se déclarent ; `perimetre.mjs` et les deux CI suivent
 
-Status: needs-triage
+Status: ready-for-agent
 Type: task
 Modèle: opus — des insertions dans `check.mjs` et dans le pre-push par plusieurs skills, un script de CI sensible, les deux gabarits de CI, les bancs de pose.
 Blocked by: 1
