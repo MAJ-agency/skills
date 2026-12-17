@@ -35,7 +35,7 @@ Chaque relevé se lit à sa source, jamais dans la mémoire de la session ni dan
 
 Dans le cas « même compte », rien ne s'arrête : passer au § 3.
 
-1. **Un message direct à chaque session**, fille et session de ticket comprises, et pas seulement à son conducteur : une fille qui reçoit l'arrêt de son conducteur demande confirmation à l'architecte (cas vécu le 2026-12-17). Les messages partent ensemble, sans `priority` : jamais `now`, jamais `interrupt_session`, qui couperaient un push en cours. Les gabarits sont dans [`references/messages.md`](references/messages.md), un par rôle ; ils se copient tels quels, le nom des tickets et des PR rempli.
+1. **Un message direct à chaque session**, fille et session de ticket comprises, et pas seulement à son conducteur : une fille qui reçoit l'arrêt de son conducteur demande confirmation à l'architecte (cas vécu le 2026-12-17). Les messages partent ensemble, sans `priority` : jamais `now`, jamais une interruption de la session, qui couperaient un push en cours. Les gabarits sont dans [`references/messages.md`](references/messages.md), un par rôle ; ils se copient tels quels, le nom des tickets et des PR rempli.
 2. **Le Relecteur** ne reçoit pas de message : il s'archive (`architecte/references/lancement.md`, « Archiver un Relecteur »).
 3. **Les réveils**, juste après les messages : `delete_trigger` sur chaque réveil du § 1, point 4, sauf le relevé de secours de l'architecte (point 4 ci-dessous). Une réponse « trigger not found » veut dire que la session l'a supprimé elle-même : rien de plus.
 4. **Attendre les réponses sans attente active.** Elles arrivent par les notifications. Un push d'une session finit après ses tests d'avant push, qui peuvent durer plus de trente minutes (cas vécu le 2026-12-17 : 17 minutes et plus de 30 minutes). L'architecte arme **un** relevé de secours (`send_later`, 25 minutes) et ne conclut rien avant lui. Au relevé : `get_session` sur chaque session muette (`unpushed_work`, `task_summary`), puis la source (`head.sha` de sa PR, `git ls-remote origin <branche>`). Une session muette après deux relevés s'écrit « arrêt non confirmé » dans la passation, avec ce que la source montre.
@@ -93,7 +93,7 @@ Le produit ouvre la session de suite depuis l'application, en mode « Auto », s
 
 - Commencer une passation que le produit n'a pas décidée, ou proposer d'en faire une (`P-25`).
 - Conclure qu'une session est arrêtée, ou qu'il n'y a plus rien en cours, sur une page de `list_sessions` qui porte `has_more: true`, ou sur une réponse non vérifiée à la source.
-- Arrêter une session par `interrupt_session` ou par un message `priority: "now"`.
+- Arrêter une session en l'interrompant, ou par un message `priority: "now"`.
 - Supprimer un réveil, archiver une session ou arrêter une session d'un autre programme.
 - Écrire un coût estimé, ou un coût annoncé par une session comme s'il était relevé.
 - Mettre le prompt de suite, un identifiant de session ou une information de conversation seulement dans le dépôt.
