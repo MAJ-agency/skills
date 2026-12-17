@@ -1,6 +1,6 @@
 # Le skill `passation-architecte` et le coût de chaque session sur sa PR
 
-Status: Fait — PR à venir
+Status: Fait — MAJ-agency/skills#323
 Type: task
 Modèle: opus
 Blocked by: —
