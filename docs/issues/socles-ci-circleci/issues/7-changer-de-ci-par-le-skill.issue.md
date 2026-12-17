@@ -1,6 +1,6 @@
 # Changer de CI par le skill : `socle-chaine-de-production changer-de-ci`
 
-Status: ready-for-agent
+Status: Fait — PR #325
 Type: task
 Modèle: opus — un script qui défait et refait l'étape 6 et l'étape CI de `socle-tests` sur un projet déjà posé, et un banc d'aller-retour sur un dépôt jouet posé par `scripts/pose-du-socle.mjs`.
 Blocked by: aucun
