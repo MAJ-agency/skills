@@ -98,7 +98,7 @@ Puis : le conducteur dans la ligne du chantier, le capitaine dans `Capitaines:`,
 
 **L'architecte n'a pas de plafond de session** (`P-25`) : il ne relève pas son contexte pour décider de s'arrêter, ne propose pas de passer la main et ne prépare pas de lui-même le prompt d'une session de suite. **Seul le produit décide quand on change d'architecte.** Pour que ce changement reste possible à tout moment, l'architecte tient la carte à jour à **chaque fin d'étape** : fiche, décisions, journal, coût.
 
-Quand le produit le décide :
+Quand le produit le décide, il lance le skill `passation-architecte` dans cette session, avec le programme et le cas (même compte ou autre compte) ; il dit le relevé, l'arrêt des sessions, les coûts, l'inscription dans la carte et le prompt de suite ; les trois points ci-dessous en sont le cas « même compte », en bref :
 
 1. **La passation** dans `## Passation` de la carte : où en est chaque chantier, ce qui attend le produit, les questions posées sans réponse, les sessions en vie (conducteurs, capitaines), et l'environnement de la session de suite (dépôts, branche où pousser la carte). La ligne de coût de cette session. Commit, push.
 2. **Le produit ouvre** la session de suite depuis l'application (§ 1 : `create_session` ne lui donnerait qu'un dépôt ; en « Auto »), avec ce skill et le nom du programme. L'architecte s'arrête alors.
