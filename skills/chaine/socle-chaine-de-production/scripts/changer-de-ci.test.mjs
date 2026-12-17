@@ -63,6 +63,7 @@ for (const [depuis, vers] of [
   test(`aller-retour, socle posé avec socle-tests : ${depuis} changé vers ${vers} égale la pose directe sous ${vers}`, () => {
     const change = socle(depuis);
     const lignes = changerDeCi(change, vers);
+    assert.deepEqual(lignes.filter((l) => /^(écart|resté) /.test(l)), [], 'une pose du plugin, rien à signaler');
     egaux(arbre(change), arbre(socle(vers)), `${depuis} → ${vers}`);
     assert.ok(lignes.includes(`posé ${vers === 'circleci' ? CONFIG_CIRCLECI : CONFIG_ACTIONS}`), lignes.join('\n'));
     assert.ok(lignes.includes(`retiré ${depuis === 'circleci' ? CONFIG_CIRCLECI : CONFIG_ACTIONS}`), lignes.join('\n'));
@@ -72,7 +73,7 @@ for (const [depuis, vers] of [
 
   test(`aller-retour, chaîne seule sans socle-tests : ${depuis} changé vers ${vers} égale la pose directe, fragments non insérés`, () => {
     const change = chaineSeule(depuis);
-    changerDeCi(change, vers);
+    assert.deepEqual(changerDeCi(change, vers).filter((l) => /^(écart|resté) /.test(l)), [], 'une pose du plugin, rien à signaler');
     const attendu = arbre(chaineSeule(vers));
     egaux(arbre(change), attendu, `${depuis} → ${vers}`);
     const config = attendu[vers === 'circleci' ? CONFIG_CIRCLECI : CONFIG_ACTIONS];
@@ -125,11 +126,17 @@ test('les valeurs lues dans la config retirée : LF, CRLF, dernière ligne sans 
   assert.deepEqual(lireValeurs(voisines, 'c', attendu), attendu, '--valeur l’emporte');
 });
 
-test('un fichier du projet au préfixe d’un gate de l’ancienne CI reste en place', () => {
+test('ce que le script ne convertit pas reste et se signale : un fichier inconnu de l’ancienne CI, une retouche de l’ancienne config', () => {
   const projet = socle('circleci');
   writeFileSync(join(projet, 'scripts/verify/circleci-durcie.local.json'), '{}\n');
-  changerDeCi(projet, 'actions');
+  writeFileSync(join(projet, '.circleci/local.yml'), 'x: 1\n');
+  const config = join(projet, CONFIG_CIRCLECI);
+  writeFileSync(config, `${readFileSync(config, 'utf8')}# retouche du projet\n`);
+  const lignes = changerDeCi(projet, 'actions');
   assert.equal(readFileSync(join(projet, 'scripts/verify/circleci-durcie.local.json'), 'utf8'), '{}\n');
+  assert.equal(readFileSync(join(projet, '.circleci/local.yml'), 'utf8'), 'x: 1\n');
+  for (const motif of [/^resté \.circleci\/local\.yml : inconnu du plugin/, /^resté scripts\/verify\/circleci-durcie\.local\.json : inconnu du plugin/, /^écart \.circleci\/config\.yml : diffère du gabarit/])
+    assert.ok(lignes.some((l) => motif.test(l)), `${motif} absent de :\n${lignes.join('\n')}`);
 });
 
 test('scripts/check.mjs en CRLF : l’étape de la CI se retire et se pose, les fins de ligne gardées ; hors gabarit, refus sans rien écrire', () => {
@@ -147,4 +154,28 @@ test('scripts/check.mjs en CRLF : l’étape de la CI se retire et se pose, les 
   const k2 = join(horsGabarit, 'scripts/check.mjs');
   writeFileSync(k2, readFileSync(k2, 'utf8').replace(/ {2}\[\n {4}"check:actions",\n {4}/, '  ["check:actions", '));
   refuse(horsGabarit, 'circleci', /n'est pas au format du gabarit/);
+  // La variante voisine de l'étape retirée (son « ], » collé au message) : refus, et check:actions reste intact.
+  const voisine = chaineSeule('circleci');
+  const k3 = join(voisine, 'scripts/check.mjs');
+  writeFileSync(k3, readFileSync(k3, 'utf8').replace(/(CircleCI la refuse : le message nomme la ligne\.",)\n {2}\],/, '$1 ],'));
+  assert.match(readFileSync(k3, 'utf8'), /CircleCI la refuse : le message nomme la ligne\.", \],/, 'la variante est bien écrite');
+  refuse(voisine, 'actions', /l'étape check:circleci n'est pas au format du gabarit/);
+  assert.match(readFileSync(k3, 'utf8'), / {2}\[\n {4}"check:actions",/);
+  // Un check.mjs dont la dernière ligne n'a pas de fin de ligne : les étapes se retirent et se posent de même.
+  const sansFin = chaineSeule('circleci');
+  const k4 = join(sansFin, 'scripts/check.mjs');
+  writeFileSync(k4, readFileSync(k4, 'utf8').replace(/\n+$/, ''));
+  changerDeCi(sansFin, 'actions');
+  assert.equal(readFileSync(k4, 'utf8'), readFileSync(join(chaineSeule('actions'), 'scripts/check.mjs'), 'utf8').replace(/\n+$/, ''));
+});
+
+test('un appel mal formé sort en 2, sans rien écrire : --vers inconnu, argument manquant', () => {
+  const projet = socle('circleci');
+  const avant = arbre(projet);
+  for (const args of [['--vers', 'gitlab', '--projet', projet], ['--vers', 'actions'], ['--projet', projet, '--valeur', 'AUTRE=x']]) {
+    const r = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env: environnementDeBanc() });
+    assert.equal(r.status, 2, `${args.join(' ')} : ${r.stderr}`);
+    assert.match(r.stderr, /usage :/);
+  }
+  egaux(arbre(projet), avant, 'le projet après un appel mal formé');
 });

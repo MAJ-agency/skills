@@ -10,7 +10,7 @@
 // Sortie 0 avec la liste des fichiers changés ; 1, sans rien écrire, si le projet ne porte pas exactement l'autre CI ou si
 // une valeur manque ; 2 pour un appel mal formé.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CI, CONFIG_ACTIONS, CONFIG_CIRCLECI, etapeDeCheck, horsDeLaCi, insererSocleTests, insererSocleTestsActions, RACINE } from '../../../../scripts/pose-du-socle.mjs';
 
@@ -79,6 +79,24 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
   const api = existsSync(join(projet, 'apps/api'));
   const ecrire = new Map();
   const retirer = fichiersDeLaCi(projet, depuis);
+  // Ce que le script ne convertit pas se signale, sans être retiré : une retouche de l'ancienne config (comparée à ce que
+  // cette version du plugin y poserait), un fichier de l'ancienne CI que le plugin ne connaît pas.
+  const signales = [];
+  const configDuPlugin = (ci) => {
+    const [source] = CI[ci].fichiers.find(([, d]) => d === CONFIG[ci]);
+    let texte = readFileSync(join(RACINE, source), 'utf8');
+    if (socleTests) texte = ci === 'circleci' ? insererSocleTests(texte, { api }) : insererSocleTestsActions(texte);
+    return substituer(texte, valeurs);
+  };
+  if (ancienne.replace(/\r\n?/g, '\n') !== configDuPlugin(depuis))
+    signales.push(`écart ${CONFIG[depuis]} : diffère du gabarit de cette version du plugin, retouche du projet ou gabarit plus ancien ; reporter à la main dans ${CONFIG[vers]} ce qui est propre au projet`);
+  const connus = new Set(retirer);
+  const inconnus = [];
+  if (depuis === 'circleci' && existsSync(join(projet, '.circleci')))
+    for (const e of readdirSync(join(projet, '.circleci'), { recursive: true, withFileTypes: true })) if (e.isFile()) inconnus.push(relative(projet, join(e.parentPath ?? e.path, e.name)));
+  const verify = join(projet, 'scripts/verify');
+  if (existsSync(verify)) for (const nom of readdirSync(verify)) if (horsDeLaCi(nom, vers)) inconnus.push(`scripts/verify/${nom}`);
+  for (const f of inconnus.sort()) if (!connus.has(f)) signales.push(`resté ${f} : inconnu du plugin, à retirer à la main s'il servait ${NOM[depuis]}`);
 
   // Les fichiers de la nouvelle CI, placeholders substitués ; `socle-tests` insère ses fragments dans sa config.
   for (const [source, destination] of CI[vers].fichiers) {
@@ -114,20 +132,24 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
     const crlf = avant.includes('\r\n');
     let t = avant.replace(/\r\n?/g, '\n');
     const lf = t;
-    if (retire) t = t.replace(new RegExp(`^  \\[\\n    "${retire.nom}",\\n[\\s\\S]*?^  \\],\\n`, 'm'), '');
-    if (ajoute && !t.includes(`"${ajoute.nom}",`)) t = t.replace(/^( {2}\[\n {4}"check:actions",)/m, `${etapeDeCheck(ajoute.nom, `pnpm ${ajoute.nom}`, ajoute.message)}$1`);
+    // Des chaînes exactes, celles du gabarit, jamais un motif : une étape d'une autre forme ne se retire pas, et rien
+    // d'autre ne part avec elle.
+    const etape = (c) => etapeDeCheck(c.nom, `pnpm ${c.nom}`, c.message);
+    const ancre = '  [\n    "check:actions",';
+    if (retire) t = t.replace(etape(retire), '');
+    if (ajoute && !t.includes(`"${ajoute.nom}",`) && t.includes(ancre)) t = t.replace(ancre, `${etape(ajoute)}${ancre}`);
     if (lf.includes('"check:actions",')) {
       if (retire && t.includes(`"${retire.nom}",`)) throw new Refus(`scripts/check.mjs : l'étape ${retire.nom} n'est pas au format du gabarit, elle ne se retire pas : la retirer à la main, puis rejouer`);
       if (ajoute && !t.includes(`"${ajoute.nom}",`)) throw new Refus(`scripts/check.mjs : l'étape check:actions n'est pas au format du gabarit, ${ajoute.nom} ne s'insère pas avant elle : l'ajouter à la main, puis rejouer`);
     }
     if (t !== lf) ecrire.set('scripts/check.mjs', crlf ? t.replace(/\n/g, '\r\n') : t);
   }
-  return { ecrire, retirer, socleTests, api };
+  return { ecrire, retirer, signales, socleTests, api };
 }
 
-/** Applique le plan sur `projet` et rend les lignes du compte rendu, triées : `retiré <f>`, `posé <f>`, `modifié <f>`. */
+/** Applique le plan sur `projet` et rend les lignes du compte rendu : `retiré <f>`, `posé <f>`, `modifié <f>` triées, puis `écart …` et `resté …`. */
 export function changerDeCi(projet, vers, options) {
-  const { ecrire, retirer } = planDeChangement(projet, vers, options);
+  const { ecrire, retirer, signales } = planDeChangement(projet, vers, options);
   const lignes = [];
   // La nouvelle CI d'abord : l'ancienne ne se retire qu'une fois chaque écriture réussie.
   for (const [f, contenu] of ecrire) {
@@ -143,7 +165,7 @@ export function changerDeCi(projet, vers, options) {
     const dossier = dirname(join(projet, f));
     if (dossier !== projet && readdirSync(dossier).length === 0) rmdirSync(dossier);
   }
-  return lignes.sort((a, b) => a.split(' ')[1].localeCompare(b.split(' ')[1]));
+  return [...lignes.sort((a, b) => a.split(' ')[1].localeCompare(b.split(' ')[1])), ...signales];
 }
 
 function lireArguments(argv) {
@@ -161,6 +183,7 @@ function lireArguments(argv) {
     i++;
   }
   if (!args.vers || !args.projet) throw new Error('--vers et --projet sont exigés');
+  if (!CI[args.vers]) throw new Error(`--vers ${args.vers} : circleci ou actions`);
   return args;
 }
 
@@ -174,7 +197,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   try {
     const lignes = changerDeCi(resolve(args.projet), args.vers, { valeurs: args.valeurs });
-    console.log(`changer-de-ci : vers ${NOM[args.vers]}, ${lignes.length} fichiers changés`);
+    console.log(`changer-de-ci : vers ${NOM[args.vers]}, ${lignes.filter((l) => !/^(écart|resté) /.test(l)).length} fichiers changés`);
     for (const l of lignes) console.log(l);
   } catch (e) {
     if (!(e instanceof Refus) && !/marqueur|checkout/.test(e.message)) throw e;
