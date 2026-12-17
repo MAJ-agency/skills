@@ -4,7 +4,7 @@ Les skills socles posent un projet neuf avec des outils à jour et une CI qui to
 
 ## Fiche
 
-Phase: suivi — chantier 1 livré (#201, #200) ; chantier 2 : tickets 1, 2, 4 et 5 livrés (#198, #204, #211, #224) ; tickets 3 et 6 ouverts (PR #226 du ticket 6 fermée sans fusion le 2026-12-06 ; ticket 3 réécrit sur `main` par #271, après la fermeture sans fusion de #182) ; ticket hors chantier `relecture-c4` livré (#210, 9.3.1)
+Phase: suivi — chantier 1 livré (#201, #200) ; chantier 2 : tickets 1, 2, 4 et 5 livrés (#198, #204, #211, #224) ; ticket 3 ouvert (réécrit sur `main` par #271, après la fermeture sans fusion de #182) ; ticket 6 abandonné (P-4) ; ticket 7, changer de CI par le skill, prêt (P-4) ; ticket hors chantier `relecture-c4` livré (#210, 9.3.1)
 Responsable: le responsable du produit
 Architecte: aucune en vie au 2026-12-02 (journal) ; la dernière : architecte socles-a-jour du 2026-11-29 (lancée le 2026-11-29 par l'architecte du programme du troisième projet, mode « Auto »)
 Objectif: les skills socles posent un projet neuf avec des outils à jour et une CI qui tourne.
@@ -28,14 +28,15 @@ Les deux en parallèle (P-1).
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
 | 1   | Versions des socles | `skills` | [`socles-a-jour-versions.spec.md`](../issues/socles-a-jour-versions/socles-a-jour-versions.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #201, `2240dea`, 8.12.0) ; ticket 2 (fiche Anchorpost, A-30) fusionné (PR #200, `3c4a347`, 9.0.1) ; chantier livré |
 | 3   | Relecture : verdict après `/security-review` (hors chantier, A-39) | `skills` | — (ticket seul) | — | l'architecte | fusionné (PR #210, 9.3.1) |
-| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 fusionné (PR #204, `e40f745`, 9.1.0) ; ticket 4 fusionné (PR #211, 9.3.2) ; ticket 5 fusionné (PR #224) ; ticket 3 ouvert, réécrit sur `main` par #271 (A-53), #182 fermée sans fusion le 2026-12-06 ; ticket 6 ouvert, PR #226 fermée sans fusion le 2026-12-06 |
+| 2   | CI CircleCI du socle de la chaîne | `skills` | [`socles-ci-circleci.spec.md`](../issues/socles-ci-circleci/socles-ci-circleci.spec.md) | sans carte de chantier (A-1) | l'architecte (A-1) | spec validée (P-2) ; ticket 1 fusionné (PR #198, `fa5319c`, 9.0.0) ; ticket 2 fusionné (PR #204, `e40f745`, 9.1.0) ; ticket 4 fusionné (PR #211, 9.3.2) ; ticket 5 fusionné (PR #224) ; ticket 3 ouvert, réécrit sur `main` par #271 (A-53), #182 fermée sans fusion le 2026-12-06 ; ticket 6 abandonné (P-4), PR #226 fermée sans fusion le 2026-12-06 ; ticket 7 prêt (P-4, A-54) |
 
 ## Decisions-so-far
 
 Décisions du produit :
 
 - P-1 — (2026-11-29, avant l'ouverture) Option A : deux chantiers en parallèle, « Versions des socles » sur Sonnet, « CI CircleCI » sur Opus. Une version qui ne passe pas reste, avec sa raison écrite. Toute dépendance optionnelle qu'un outil exige est déclarée explicitement.
-- P-3 — (2026-12-02) « je veux pouvoir demain repasser sur GitHub sans m'embêter, sans faire de changement », puis « oui » à « garde-t-on les deux CI dans le plugin ? ». Le socle pose CircleCI et GitHub Actions ; un projet passe de l'une à l'autre par des réglages (spec CI amendée, A-40 à A-47, tickets CI 5 et 6). Question posée par l'architecte « définitions d'agents », faute d'architecte de ce programme en vie. Dépassée par la 9.7.0 (#230, lot D du programme `chaine-aikido`) : le socle ne pose plus qu'une CI, choisie à la pose ; aucune décision du produit écrite dans une carte ne la remplace nommément.
+- P-3 — (2026-12-02) « je veux pouvoir demain repasser sur GitHub sans m'embêter, sans faire de changement », puis « oui » à « garde-t-on les deux CI dans le plugin ? ». Le socle pose CircleCI et GitHub Actions ; un projet passe de l'une à l'autre par des réglages (spec CI amendée, A-40 à A-47, tickets CI 5 et 6). Question posée par l'architecte « définitions d'agents », faute d'architecte de ce programme en vie. Dépassée par la 9.7.0 (#230, lot D du programme `chaine-aikido`) : le socle ne pose plus qu'une CI, choisie à la pose ; aucune décision du produit écrite dans une carte ne la remplace nommément. Remplacée par P-4.
+- P-4 — (2026-12-17) « le skill doit pouvoir installer les deux mais demande laquelle on veut installer. si on veut changer, on peut faire appel au skill pour créer la PR et faire les changements facilement ». La 9.7.0 est confirmée pour la pose ; le changement de CI devient une entrée du skill `socle-chaine-de-production`, qui fait les changements et ouvre la PR. Question posée par l'architecte « définitions d'agents ». Écrit dans `socles-ci-circleci.spec.md` (A-54), ticket 7 de `socles-ci-circleci` ; ticket 6 abandonné.
 - P-2 — (2026-11-29) Les deux specs sont validées : « oui », lancer les deux chantiers. Le produit a aussi accepté qu'un ticket du programme du troisième projet corrige le défaut des brouillons (D1) dans le troisième projet ; c'est l'architecte du troisième projet qui l'ouvre.
 
 Décisions de l'architecte :
