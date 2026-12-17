@@ -11,6 +11,7 @@
 // « should give a .e2e-spec under an end-to-end folder the level of its folder », « un motif proofs du manifeste décide
 // seul du niveau », « should ignore a file no pattern recognises or with another extension », et les cas de matchesGlob.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { compter, correspond, lireGrille, niveauDuChemin } from './preuves-cas.mjs';
@@ -107,5 +108,7 @@ test('reference du fichier de grille : la version 2.0.4 et le commit relevé', (
   assert.equal(GRILLE.reference.commit, '2a43e9031121fe23524562978bf52ebb34a3d21b');
   assert.deepEqual(GRILLE.reference.fichiers, ['apps/cli/src/build/cases.ts', 'apps/cli/src/proofs/categories.ts']);
   assert.deepEqual(GRILLE.extensions, ['.ts', '.tsx', '.mts', '.js', '.mjs', '.cjs']);
-  assert.deepEqual(GRILLE.cheminsDuProjet, []);
+  // La grille du plugin ne range aucun chemin de projet. Posée, elle porte ceux que le projet a réglés (skill tickets,
+  // étape 1) : le lecteur d'en-tête est alors à côté (scripts/chaine/), et `lireGrille` a déjà jugé leur forme.
+  if (!existsSync(new URL('../chaine/double-relecture.mjs', import.meta.url))) assert.deepEqual(GRILLE.cheminsDuProjet, []);
 });
