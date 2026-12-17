@@ -2,6 +2,17 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.55.0 — 2026-12-17
+
+### Ce qui change
+
+- **Le contrôle de la documentation ne lit plus une règle retirée** (skill `documenter`, `scripts/verify/documentation.mjs`). Une règle dont l'en-tête porte le statut `obsolete` ou `rejected` (la ligne `status:` sous `validation:`, sinon au premier niveau) n'entre plus dans l'index des redites : son texte n'est plus une règle. Un document qui le reprend, souvent celui qui l'a remplacée, n'est plus signalé. Une règle sans statut lisible reste lue. La ligne de résultat dit combien de règles ont été laissées de côté. Dans le premier projet, 45 des redites gelées reprenaient une règle retirée.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/verify/documentation.mjs`, `documentation-regles.mjs` et leur test (skill `documenter`, « Poser dans un dépôt », point 3), puis `node scripts/verify/documentation.mjs --elaguer` pour retirer de la dette les redites qui ne sont plus vues.
+- Reprendre dans la fiche du dépôt la phrase ajoutée à « Ce qui la fait tenir ».
+
 ## 9.54.1 — 2026-12-17
 
 ### Ce qui change

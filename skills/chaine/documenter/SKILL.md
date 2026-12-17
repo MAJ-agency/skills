@@ -79,7 +79,7 @@ Une session qui fait rédiger de la documentation par un sous-agent lui écrit, 
 ## Ce qui vérifie
 
 - **Le hook** `scripts/agent/garde-documentation.mjs` refuse `Write`, `Edit`, `MultiEdit` et `NotebookEdit` sur un fichier des `paths:` de la fiche tant que la transcription de la session (ou du sous-agent) ne porte pas l'appel de ce skill par l'outil `Skill`, sous `maj-skills:documenter` ou sous `documenter` (un skill local). Il cite la consigne : charger le skill, puis recommencer.
-- **Le contrôle** `scripts/verify/documentation.mjs`, dans la commande de contrôle du dépôt, juge ce qui se voit sans lire le sens : le glossaire contre la ligne « Interdit dans une entrée » de la fiche, et les redites d'un énoncé de règle. Il remplace le gate `glossaire` et reprend sa dette.
+- **Le contrôle** `scripts/verify/documentation.mjs`, dans la commande de contrôle du dépôt, juge ce qui se voit sans lire le sens : le glossaire contre la ligne « Interdit dans une entrée » de la fiche, et les redites d'un énoncé de règle. Une règle au statut `obsolete` ou `rejected` n'est pas lue : son texte n'est plus une règle, et sa ligne de résultat les compte. Il remplace le gate `glossaire` et reprend sa dette.
 - **La relecture** juge le reste contre la fiche (critère « Redite »).
 
 ## Poser dans un dépôt
