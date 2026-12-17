@@ -10,7 +10,7 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 ### Ce qu'un projet fait pour en profiter
 
-- Reposer `scripts/verify/documentation.mjs`, `documentation-regles.mjs` et leur test (skill `documenter`, « Poser dans un dépôt », point 3), puis `node scripts/verify/documentation.mjs --elaguer` pour retirer de la dette les redites qui ne sont plus vues.
+- Reposer `scripts/verify/documentation.mjs`, `documentation-regles.mjs` et leur test (skill `documenter`, « Poser dans un dépôt », point 3), puis `node scripts/verify/documentation.mjs --elaguer` pour retirer de la dette les redites qui ne sont plus vues. Une redite gelée sous une règle retirée peut reparaître sous la règle en vigueur qui reprend le même texte (une règle découpée en plusieurs) : c'est une vraie redite, qui se corrige par une citation de la règle en vigueur, jamais par un nouveau gel.
 - Reprendre dans la fiche du dépôt la phrase ajoutée à « Ce qui la fait tenir ».
 
 ## 9.54.1 — 2026-12-17
