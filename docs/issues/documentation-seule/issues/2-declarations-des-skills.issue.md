@@ -7,7 +7,7 @@ Blocked by: 1
 Dépendances: aucune nouvelle
 Fichiers chauds: `scripts/pose-du-socle.mjs` (l. 426-452), `skills/chaine/socle-chaine-de-production/references/scripts/ci/perimetre.mjs` (l. 26-30, 65-81, 122, 244), son test, `skills/chaine/socle-chaine-de-production/references/circleci/config.yml` (l. 158-198), `skills/chaine/socle-chaine-de-production/references/ci/ci.yml` (l. 38, 70-76), `skills/chaine/socle-chaine-de-production/references/rules/perimetre-ci.md`, `skills/chaine/socle-chaine-de-production/SKILL.md` (étape 6), `skills/chaine/socle-chaine-de-production/references/CONTENU.md`, `skills/monorepo/socle-tests/SKILL.md` (étape 3), `skills/monorepo/socle-tests/references/adr/ADR_ALL_ARC-N-tests-sans-infrastructure.md` (l. 17), `skills/chaine/anchorpost/SKILL.md` (l. 88), `scripts/check-doc-seule.test.mjs`, `scripts/poses.test.mjs`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`, `graphify-out/`
 
-Spec : [`../voie-documentaire.spec.md`](../voie-documentaire.spec.md) (règles 6, 7 et 10 ; A-5 à A-9, A-15). Suit le ticket [1](1-classement-et-decision.issue.md).
+Spec : [`../documentation-seule.spec.md`](../documentation-seule.spec.md) (règles 6, 7 et 10 ; A-5 à A-9, A-15). Suit le ticket [1](1-classement-et-decision.issue.md).
 
 ## Le besoin
 
@@ -18,14 +18,14 @@ Après le ticket 1, `check.mjs` et le pre-push savent décider, mais seules les 
 1. **La chaîne** (`scripts/pose-du-socle.mjs`, l. 426-452).
    - Elle scinde `check:tickets` en `check:tickets` et `check:bancs` (A-6), dans `package.json` et dans `check.mjs`.
    - Elle insère dans `chemins-documentation.json` les déclarations de ses étapes : `"lit": []` pour `check:bancs`, `check:settings`, `check:circleci`, `check:actions`, `check:perimetre` et `check:index-fusion` (A-7). Pour `check:tickets`, elle insère les chemins que lisent `tickets.mjs`, `coherence-doc.mjs` et `poses-du-plugin.mjs --check` (A-8).
-2. **`perimetre.mjs`.** Il prend son classement dans `scripts/verify/voie-documentaire.mjs`, le module du skill `voie-documentaire` (A-5, A-13) et retire sa fonction `documentationSeule` (l. 68). `jobsLourds` (l. 122) appelle la même fonction. Son test suit.
+2. **`perimetre.mjs`.** Il prend son classement dans `scripts/verify/documentation-seule.mjs`, le module du skill `documentation-seule` (A-5, A-13) et retire sa fonction `documentationSeule` (l. 68). `jobsLourds` (l. 122) appelle la même fonction. Son test suit.
 3. **Les deux CI.** Dans `qualite`, sur un diff de documentation seule, `pnpm check` reçoit `CHECK_BASE=origin/<base>`, la base lue dans `perimetre.json` et jamais interpolée dans la commande (`circleci-durcie`, `actions-durcie`). Le reste du job ne change pas (A-9). `perimetre-ci.md` et `CONTENU.md` disent le nouveau classement.
 4. **`socle-tests`.** Son étape 3 déclare `"lit": []` pour `check:tests-creux` et `check:coverage`. Pour `check:preuves`, elle déclare les chemins que lit `preuves.mjs` (A-8). Les lignes qu'elle ajoute au pre-push ne lancent la couverture et les preuves que selon leur déclaration, par la méthode que le ticket 1 a écrite dans le hook. L'ADR gabarit `tests-sans-infrastructure` (point 3) dit le nouveau mode.
 5. **`anchorpost`.** Son étape 3 (l. 88) déclare les chemins que lit `anchorpost check` : les racines du manifeste `anchorpost/manifest.json`, et le manifeste lui-même (A-8).
 6. **Les bancs.**
    - `check-doc-seule.test.mjs`, dans le dépôt « chaîne seule » : un diff qui ne touche qu'un ticket joue `check:contexte` et `check:tickets`, et ne joue ni `check:bancs`, ni `check:settings`, ni `check:perimetre`.
    - `perimetre.test.mjs` : un ticket seul, un `.md` sous `apps/`, et un diff mêlé.
-   - `poses.test.mjs` : chaque étape insérée par une pose a sa déclaration, et `check:voie-documentaire` passe sur le dépôt posé avec la chaîne, `socle-tests` et `anchorpost` (A-15).
+   - `poses.test.mjs` : chaque étape insérée par une pose a sa déclaration, et `check:documentation-seule` passe sur le dépôt posé avec la chaîne, `socle-tests` et `anchorpost` (A-15).
 
    `pnpm test` est vert.
 7. **La version.** La mineure suivante de `main`, avec sa note. « Ce qu'un projet fait pour en profiter » renvoie au ticket 3.
