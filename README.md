@@ -39,6 +39,7 @@ claude plugin update maj-skills@maj || true
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`socle-monorepo`](skills/monorepo/socle-monorepo/SKILL.md) | Amorce la racine d'un monorepo pnpm/Turborepo — hooks, méthode, documentation, outillage agent — puis installe les services choisis                                  |
 | [`socle-tests`](skills/monorepo/socle-tests/SKILL.md)       | Pose les gates de qualité des tests : tests creux refusés (lint + AST), couverture du diff sur Vitest, propriétés `fast-check`, score de mutation Stryker, trois ADR |
+| [`documentation-seule`](skills/monorepo/documentation-seule/SKILL.md) | Sur un diff de documentation seule, le pre-push et la CI ne jouent que les contrôles qui lisent les fichiers touchés : chaque contrôle déclare ses chemins dans `scripts/chemins-documentation.json`, et `check:documentation-seule` refuse un oubli. Posé par `socle-monorepo` |
 
 Invocation : `/maj-skills:socle-monorepo`. C'est le point d'entrée d'un projet neuf : il demande quels services installer et invoque leur skill, puis `socle-tests` et, après le premier push, `socle-chaine-de-production` quand ils sont cochés. Un dépôt amorcé sort complet : socle, gates de tests, chaîne de production.
 
@@ -140,6 +141,9 @@ skills/
     socle-tests/
       SKILL.md         vérifier le terrain, les questions, poser, vérifier, l'historique
       references/      scripts des gates et leurs bancs, gabarits, ADR, jobs CircleCI et GitHub Actions, fragments de racine
+    documentation-seule/
+      SKILL.md         quand le charger, déclarer un contrôle, poser dans un dépôt
+      references/      documentation-seule.md (le gabarit de la fiche, trois marques `{{…}}`), chemins-documentation.json (le gabarit du classement et des déclarations), scripts/verify/ (le module de décision, son contrôle et son banc), CONTENU.md
   packages/
     socle-contrats/
       SKILL.md         le processus, en trois étapes

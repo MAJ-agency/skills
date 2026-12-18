@@ -40,7 +40,7 @@ export function bancsDesReferences() {
 
 // Ce que les bancs posés appellent à côté d'eux, posé comme un projet le pose : les scripts du capitaine, des sujets
 // et de la revue (`scripts/chaine/`, que le check `PR titre` appelle), les gabarits Stryker sous `apps/api/` (étape 5 de
-// `socle-tests`), et deux fichiers de la racine (`socle-monorepo`).
+// `socle-tests`), et trois fichiers de la racine (`socle-monorepo`).
 export const VOISINS_PAR_DOSSIER = [
   ['skills/chaine/fusionner/scripts', 'scripts/chaine'],
   ['skills/chaine/sujet/scripts', 'scripts/chaine'],
@@ -52,8 +52,25 @@ const VOISINS = [
   ['skills/monorepo/socle-tests/references/gabarits/stryker.regles.config.mjs', 'apps/api/stryker.regles.config.mjs'],
   ['skills/monorepo/socle-monorepo/references/racine/commitlint.config.mjs', 'commitlint.config.mjs'],
   ['skills/monorepo/socle-monorepo/references/husky/pre-push', '.husky/pre-push'],
+  // Le classement que lit le banc du module `documentation-seule` (`socle-monorepo`, TABLE-RACINE.md).
+  ['skills/monorepo/documentation-seule/references/chemins-documentation.json', 'scripts/chemins-documentation.json'],
 ];
 export const CONFIG_CIRCLECI = '.circleci/config.yml';
+
+/**
+ * Les trois marques de la fiche `documentation-seule` remplies pour un dépôt du socle (section « Poser dans un dépôt »
+ * du skill) : les `paths:`, la commande de contrôle et le fichier des déclarations. Une marque inconnue lève.
+ */
+export const PATHS_DOCUMENTATION_SEULE = ['scripts/check.mjs', 'scripts/chemins-documentation.json', '.husky/pre-push', 'package.json', '.circleci/config.yml', '.github/workflows/ci.yml', 'scripts/verify/**'];
+export function remplirFicheDocumentationSeule(texte) {
+  const rempli = texte.replace(/\{\{([^}]+)\}\}/g, (m, marque) => {
+    if (marque.startsWith('les chemins ')) return PATHS_DOCUMENTATION_SEULE.map((c, i) => `${i ? '  ' : ''}- "${c}"`).join('\n');
+    if (marque === 'la commande de contrôle') return '`scripts/check.mjs`';
+    if (marque === 'le fichier des déclarations') return '`scripts/chemins-documentation.json`';
+    throw new Error(`fiche documentation-seule : marque inconnue ${m}`);
+  });
+  return rempli;
+}
 export const CONFIG_ACTIONS = '.github/workflows/ci.yml';
 const FRAGMENTS_SOCLE_TESTS = 'skills/monorepo/socle-tests/references/circleci';
 const FRAGMENTS_SOCLE_TESTS_ACTIONS = 'skills/monorepo/socle-tests/references/actions';
@@ -327,6 +344,15 @@ export function poserLaChaineSeule(projet, { anchorpost = false, ci = 'circleci'
   // La fiche (ci-dessus, `racine/.claude/rules/`), le contrôle et le hook de la documentation, tirés du skill `documenter`.
   poserDossier(join(S, 'documenter/references/scripts/verify'), 'scripts/verify');
   poserDossier(join(S, 'documenter/references/scripts/agent'), 'scripts/agent');
+  // Le module, les déclarations et la fiche du diff de documentation seule, tirés du skill `documentation-seule`.
+  {
+    const D = join(RACINE, 'skills/monorepo/documentation-seule/references');
+    poserDossier(join(D, 'scripts/verify'), 'scripts/verify');
+    poser(join(D, 'chemins-documentation.json'), 'scripts/chemins-documentation.json');
+    mkdirSync(join(projet, '.claude/rules'), { recursive: true });
+    writeFileSync(join(projet, '.claude/rules/documentation-seule.md'), remplirFicheDocumentationSeule(readFileSync(join(D, 'documentation-seule.md'), 'utf8')));
+    poses.push('.claude/rules/documentation-seule.md');
+  }
   poser(join(M, 'adr/ADR_ALL_ARC-1-identifiants-types-et-contextes.md'), 'docs/adr/ADR_ALL_ARC-1-identifiants-types-et-contextes.md');
   poser(join(M, 'adr/ADR_ALL_ARC-4-langue-des-identifiants-de-code.md'), 'docs/adr/ADR_ALL_ARC-4-langue-des-identifiants-de-code.md');
   poser(join(M, 'adr/ADR_ALL_ARC-N-registre-un-fichier-par-regle.md'), `docs/adr/ADR_ALL_ARC-${ADR.REGISTRE}-registre-un-fichier-par-regle.md`, { n: ADR.REGISTRE });
