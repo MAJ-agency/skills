@@ -765,9 +765,9 @@ export class RequestModule {}
 
 ## Inter-module Communication
 
-When module A needs B, A depends on what B exposes, wired by token in A's module: B's domain (ports, types, pure functions), its application ports and its Nest module. This keeps modules decoupled and their concrete classes substitutable. If two modules constantly need each other's concrete classes, that's a signal the boundary is drawn in the wrong place.
+When module A needs B, B provides the interface A needs: a port that B exports by token from its module. A imports B's module and uses that port and the domain types it carries, never B's concrete classes nor B's repository ports: B's repositories serve B's use cases, which enforce B's invariants. This keeps modules decoupled and their concrete classes substitutable. If two modules constantly need each other's internals, that's a signal the boundary is drawn in the wrong place.
 
-Two mistakes are common, and the review looks for both:
+Three mistakes are common, and the review looks for all of them:
 
 ```typescript
 // ❌ a use case of module A depends on the concrete service class of module B
@@ -777,9 +777,16 @@ constructor(@Inject(NOTIFICATION_SERVICE) private readonly notifications: INotif
 
 // ❌ module A declares module B's adapter: a second instance, out of B's hands
 providers: [{ provide: USER_REPOSITORY, useClass: KyselyUserRepository }]
-// ✅ module A imports module B, which exports the token
+// ✅ module A imports module B, which exports the port it provides for the other modules
 imports: [UsersModule]
+
+// ❌ a use case of module A uses module B's repository port
+constructor(@Inject(USER_REPOSITORY) private readonly users: IUserRepository) {}
+// ✅ it uses the port module B exports for the other modules
+constructor(@Inject(USER_DIRECTORY) private readonly users: IUserDirectory) {}
 ```
+
+A project that lets a module use another module's repository port records it in an ADR and lists it in `CLAUDE.md` (« Golden rule — dependency direction »).
 
 A cross-cutting adapter used by many modules (a journal, e-mail sending) is either a module that exports its port, or a declared shared folder: decide it once, write it in `CLAUDE.md`.
 
