@@ -886,6 +886,9 @@ test("livrer sans gh utilisable : sortie 14, fichier de titre et de corps hors d
   const r = d.lancer(SCRIPT, "livrer", "demo", "feat(demo): livraison");
   assert.equal(r.status, 14, r.stdout + r.stderr);
   assert.match(r.stdout, /PR NON OUVERTE \(compte illisible \(gh: Resource not accessible by integration \(HTTP 403\)\)\)/);
+  assert.match(r.stdout, /rejouer une fois les appels REST ci-dessous, puis l'outil GitHub MCP s'il est chargé, sinon écrire l'échec à qui a lancé la session/);
+  assert.match(r.stdout, /gh api "repos\/[^/]+\/[^/]+\/pulls\?state=open&base=sujet\/demo&per_page=100&page=1" ne rend rien/);
+  assert.match(r.stdout, /gh api repos\/[^/]+\/[^/]+\/pulls -f base=develop -f head=sujet\/demo -f title="\$\(head -n 1 /);
   assert.match(r.stdout, /list_pull_requests\(owner: "[^"]+", repo: "[^"]+", base: "sujet\/demo", state: "open"\)/);
   assert.match(r.stdout, /create_pull_request\(owner: "[^"]+", repo: "[^"]+", base: "develop", head: "sujet\/demo"/);
   const chemin = /Fichier : (\S+)/.exec(r.stdout)[1];

@@ -46,7 +46,7 @@ Diff :
 
 <diff>
 
-Section « Criticité » de la description de la PR, telle que GitHub la rend (outil `pull_request_read`,
-ou `gh pr view` en local), jamais un texte retapé :
+Section « Criticité » de la description de la PR, telle que GitHub la rend (`gh api 'repos/{owner}/{repo}/pulls/<n>' --jq .body`,
+ou l'outil `pull_request_read` s'il est chargé), jamais un texte retapé :
 
 <criticité>

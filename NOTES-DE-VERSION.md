@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.59.0 — 2026-12-18
+## 9.60.0 — 2026-12-18
 
 Spec `docs/issues/documentation-seule/`, ticket 2 : les étapes que posent la chaîne, `socle-tests` et `anchorpost` déclarent ce qu'elles lisent, et la CI prend son classement dans le module `documentation-seule`.
 
@@ -18,6 +18,21 @@ Spec `docs/issues/documentation-seule/`, ticket 2 : les étapes que posent la ch
 ### Ce qu'un projet fait pour en profiter
 
 - Un projet neuf l'a à la pose des socles. Un projet existant l'obtient à la repose par le skill `documentation-seule` (ticket 3 de la spec). Sans repose, rien ne change chez lui.
+
+## 9.59.0 — 2026-12-18
+
+Programme « définitions d'agents », ticket 5 : les sessions cloud du compte n'ont aucun outil GitHub MCP, et `gh api` en REST fonctionne. Les textes et les messages de la chaîne nomment donc `gh api` en premier.
+
+### Ce qui change
+
+- **Les skills et les fichiers posés dans les projets** donnent l'appel `gh api` en REST d'abord, puis l'outil GitHub MCP s'il est chargé : ouverture d'une PR, lecture et réécriture de son corps, commentaire, pose et retrait d'une étiquette, relance du dernier run CI sous GitHub Actions, lecture des PR ouvertes et de leurs fichiers.
+- **Les messages affichés après un échec de `gh`** (`sujet.sh`, `ticket-libre.mjs`, `next-id.mjs`, `avancement.mjs`) disent de rejouer une fois l'appel REST nommé, puis d'utiliser l'outil GitHub MCP s'il est chargé, sinon d'écrire l'échec à qui a lancé la session.
+- **Les messages des règles de garde** (`regles.mjs`) : le retrait de `à-relire` avant un push s'écrit d'abord en REST ; une PR se met à jour par `git merge` puis un push ordinaire, ou par l'outil `update_pull_request_branch` s'il est chargé. Les règles elles-mêmes ne changent pas.
+- Ne change pas : la sortie du brouillon (décision `P-79`) et la garde des outils MCP, l'outil restant une seconde voie.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer le fragment `CLAUDE.md` de la fusion, `issue-tracker.md`, `labels.sh`, les scripts `avancement.mjs`, `ticket-libre.mjs` et `next-id.mjs`, et `regles.mjs` de la garde des commandes.
 
 ## 9.58.0 — 2026-12-18
 
