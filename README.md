@@ -164,7 +164,8 @@ skills/
       references/      squelette Expo, règles mobile, ADR_ALL_MOB-1, fragments, tickets mobile
   chaine/
     socle-chaine-de-production/
-      SKILL.md         le processus, en quatre étapes
+      SKILL.md         le processus, en quatre étapes, et l'entrée changer-de-ci
+      scripts/         changer-de-ci.mjs (changer la CI d'un projet posé) et son banc d'aller-retour, banc de develop.sh
       references/      contrat, index générés, hooks d'agent, labels, CI, méthode, cinq ADR, fragments, liste admin
     tickets/
       SKILL.md         la convention, poser, au quotidien, migrer

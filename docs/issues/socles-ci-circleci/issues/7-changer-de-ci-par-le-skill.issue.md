@@ -1,6 +1,6 @@
 # Changer de CI par le skill : `socle-chaine-de-production changer-de-ci`
 
-Status: ready-for-agent
+Status: Fait — PR #325
 Type: task
 Modèle: opus — un script qui défait et refait l'étape 6 et l'étape CI de `socle-tests` sur un projet déjà posé, et un banc d'aller-retour sur un dépôt jouet posé par `scripts/pose-du-socle.mjs`.
 Blocked by: aucun
@@ -29,3 +29,15 @@ Le skill pose une seule CI, choisie à la pose (étape 6). Aujourd'hui, en chang
 
 - Le banc d'aller-retour (point 3), dans les deux sens, plus ses deux cas de refus et le cas sans `socle-tests`.
 - `pnpm test` du dépôt `skills` vert, sans banc sauté ni assoupli.
+
+## Comments
+
+- (2026-12-17, session du ticket) Choix non tranchés par le ticket, pris prudemment :
+  - `socle-tests` est dit posé quand `scripts/verify/coverage-diff.mjs` existe (fichier posé par son étape 3) ; le workflow de mutation suit en plus `apps/api/`, comme à la pose.
+  - Les valeurs de `{{PROJET}}`, `{{SCOPE}}` et `{{PROJET_SNAKE}}` se lisent dans la config retirée (`pnpm --filter @<scope>/<projet>-api test:db`, `POSTGRES_DB: <projet_snake>_test`) ; une valeur introuvable se donne par `--valeur CLE=valeur`, sinon refus sans rien écrire.
+  - Le script `check:circleci` et son étape de `scripts/check.mjs` se placent juste avant `check:actions` (posé sous les deux CI), comme à la pose ; sans `check:actions`, le fichier reste tel quel.
+  - Refusés sans rien écrire (sortie 1) : les deux CI posées, aucune, la CI visée déjà posée, et un `scripts/check.mjs` hors du format du gabarit autour de `check:actions` ou de `check:circleci` (l'étape ne se retire ou ne s'insère pas : sans ce refus, `package.json` et `scripts/check.mjs` divergeraient). Un appel mal formé, `--vers` inconnu compris, sort en 2.
+  - La nouvelle config est celle du gabarit : une retouche propre au projet dans l'ancienne se reporte à la main, dans la même PR. Le script la signale (ligne `écart`), ainsi que chaque fichier de l'ancienne CI qu'il ne connaît pas, laissé en place (ligne `resté`) ; les gates retirés sont la liste nommée du plugin, et l'étape de `scripts/check.mjs` se retire par sa chaîne exacte, jamais par un motif (écrit dans la section « Changer de CI » du skill).
+  - `scripts/pose-du-socle.mjs` est retouché, pas seulement lu : le script et l'étape `check:circleci` passent dans la table `CI` (`CI.circleci.check`) et `etapeDeCheck` est exporté, pour que la pose et le changement partagent la même définition au lieu de la recopier.
+  - Hors des fichiers chauds : `references/admin.md` (case **CI**) et l'ADR « CI sur CircleCI ou GitHub Actions » (point 1 et ligne des alternatives écartées) disaient « reposer l'étape 6 » ; ils renvoient à l'entrée, faute de quoi ils contrediraient le `SKILL.md`.
+- (2026-12-17, session du ticket) Essai : aucun dépôt de projet réel n'est accessible à cette session (accès GitHub limité au dépôt `skills`). Le script est essayé sur les deux poses jouets du plugin, dont `poserLaChaineSeule`, la pose la plus proche d'un projet réel (`package.json`, `scripts/check.mjs`, placeholders substitués). Le premier changement de CI sur un projet réel est à regarder avec ce constat en tête.
