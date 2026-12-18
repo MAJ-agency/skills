@@ -37,7 +37,7 @@ Un projet ajoute `@maj-agency/skills` à ses dépendances de développement. Il 
 1. Vérifier que l'organisation npm `maj-agency` permet les paquets privés (abonnement payant).
 2. Créer la clé de la première publication et l'enregistrer comme secret de ce dépôt, sous le nom `NPM_TOKEN_PREMIERE`, celui qu'emploie déjà Anchorpost pour le même geste.
 3. Après la première version, déclarer la publication de confiance sur npmjs.com.
-4. Créer une clé de lecture pour les projets, et l'enregistrer dans leur CI (`NPM_TOKEN`) et dans leurs environnements.
+4. Créer une clé de lecture, et l'enregistrer comme secret `NPM_TOKEN` de ce dépôt (le workflow de publication et sa sonde l'utilisent), puis dans la CI (`NPM_TOKEN`) et les environnements des projets.
 
 ## Les tickets prévus
 
