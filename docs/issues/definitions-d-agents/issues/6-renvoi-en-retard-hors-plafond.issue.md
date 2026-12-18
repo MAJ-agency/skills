@@ -32,3 +32,5 @@ Le capitaine de la chaîne complète (`skills/chaine/fusionner/`) n'est pas conc
 - La PR #333 : le produit décide de son sort.
 
 ## Comments
+
+- Écart relevé par l'architecte sur la PR #338 : la première version réunissait les renvois « ordre mal formé » et « en retard » dans une seule phrase, ce qui faisait entrer les renvois « en retard » dans le garde-fou de cinq. Corrigé : la phrase de l'ordre mal formé reste celle de `main`, et une phrase à part dit que le renvoi « en retard » ne compte ni parmi les trois ni parmi les cinq. Le banc exige les deux phrases.
