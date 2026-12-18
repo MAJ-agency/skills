@@ -133,7 +133,7 @@ Ce que la CI d'un projet vérifie, calculé par `scripts/ci/perimetre.mjs` : sou
 _Avoid_: périmètre (seul, pour la CI)
 
 **Documentation seule**:
-Un diff dont chaque fichier est sous un préfixe de la liste blanche `scripts/chemins-documentation.json` ; la CI y joue les étapes de `pnpm check` qui lisent la documentation. Plus étroite que la **PR de documentation** : une règle, une spec ou un gabarit n'en font pas partie.
+Un diff dont chaque fichier est de la documentation selon le classement de `scripts/chemins-documentation.json` : tout `docs/` et tout `.md`, hors des dossiers de code et de configuration. Une règle, une spec ou un ticket en font partie ; un `.md` sous `apps/` ou `packages/` non.
 _Avoid_: doc seule, diff de doc
 
 **Suite**:

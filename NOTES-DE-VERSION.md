@@ -4,6 +4,7 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 ## 9.57.0 — 2026-12-18
 
+<<<<<<< HEAD
 ### Ce qui change
 
 - **Changer de CI par le skill** (skill `socle-chaine-de-production`, P-4). L'entrée `/maj-skills:socle-chaine-de-production changer-de-ci <circleci|actions>` remplace la recette en prose de l'étape 6. La session vérifie la CI posée, part d'une branche `chore/ci-<cible>`, joue le script `scripts/changer-de-ci.mjs` du skill puis `pnpm check`, et ouvre la PR par `gh api`. Le script retire les fichiers, les gates et le script `check:circleci` de l'ancienne CI, pose ceux de la nouvelle, et y insère les fragments de `socle-tests` quand il est posé. Il refuse, sans rien écrire, un projet qui ne porte pas exactement l'autre CI. Un banc du plugin vérifie qu'un projet posé sous une CI puis changé vers l'autre est égal, fichier pour fichier, au même projet posé directement sous l'autre, dans les deux sens.
@@ -13,6 +14,22 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 ### Ce qu'un projet fait pour en profiter
 
 - Rien, tant qu'il ne change pas de CI. Pour en changer : mettre à jour le plugin, puis invoquer l'entrée.
+=======
+Spec `docs/issues/documentation-seule/`, ticket 1 : sur un diff qui ne touche que de la documentation, le pre-push et `pnpm check` ne jouent que les contrôles que ce diff peut faire échouer.
+
+### Ce qui change
+
+- **Un skill nouveau, `documentation-seule`** (famille `monorepo`). Il dit comment déclarer un contrôle et porte le module de décision, son contrôle, le gabarit des déclarations et le gabarit de la fiche `.claude/rules/documentation-seule.md`. `socle-monorepo` le pose dans un dépôt neuf (`TABLE-RACINE.md`).
+- **Le classement et les déclarations, dans `scripts/chemins-documentation.json`.** Le gabarit quitte `socle-monorepo` pour le skill. Il classe comme documentation tout `docs/` et tout `.md`, hors de `scripts/`, `.claude/`, `.github/`, `.husky/`, `.circleci/`, `apps/` et `packages/`. Sa clé `controles` déclare, pour chaque étape, les chemins qu'elle lit ; `"lit": []` pour une étape qui ne lit aucune documentation. La clé `etapes` disparaît du gabarit.
+- **`scripts/check.mjs`** décide étape par étape en `CHECK_DOC_SEULE=1`, d'après le diff depuis `$CHECK_BASE` (sinon `origin/develop`, sinon `origin/main`). Il imprime les étapes jouées et la raison de chaque étape sautée. Une étape non déclarée, une liste illisible, un diff vide ou une branche `develop`, `main`, `sujet/…` ou `livraison/…` font tout jouer. Une liste à l'ancienne forme (`etapes`) garde son sens.
+- **Le pre-push** classe le diff avant `pnpm run check`, depuis la base que choisit le module (le sujet visé par le push, sinon la plus proche de `origin/develop` et des `origin/sujet/*`, sinon `origin/main`), et lance `CHECK_DOC_SEULE=1 pnpm run check` sur un diff de documentation seule. Un commentaire du hook dit comment un contrôle ajouté au pre-push dépend de sa déclaration.
+- **Une étape `check:documentation-seule`** (`node scripts/verify/documentation-seule.mjs --verifier`) refuse une étape de `check.mjs` ou un contrôle du pre-push sans déclaration, et une déclaration orpheline.
+- Les étapes que posent la chaîne, `socle-tests` et `anchorpost` ne sont pas encore déclarées : elles jouent sur tout diff, et `check:documentation-seule` les refuse jusqu'à leur déclaration (ticket 2 de la spec).
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet neuf l'a à la pose de `socle-monorepo`. Un projet existant attend la repose par le skill `documentation-seule` (ticket 3 de la spec) ; sans repose, rien ne change chez lui.
+>>>>>>> origin/main
 
 ## 9.56.0 — 2026-12-17
 
