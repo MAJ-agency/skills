@@ -4,8 +4,8 @@
 # Idempotent : un label existant est mis à jour (couleur, description), jamais dupliqué.
 #
 # Usage : bash scripts/github/labels.sh              (gh api, depuis la racine du dépôt)
-#         bash scripts/github/labels.sh --liste      (affiche la liste, pour l'outil GitHub MCP)
-# Sans `gh` authentifié (session cloud) : `--liste`, puis l'outil GitHub MCP ne crée pas de label ;
+#         bash scripts/github/labels.sh --liste      (affiche la liste)
+# Sans `gh` authentifié (session cloud) : `--liste` ; l'outil GitHub MCP, s'il est chargé, ne crée pas de label non plus ;
 # un admin joue le script depuis son poste, une fois.
 # =============================================================================
 set -euo pipefail
