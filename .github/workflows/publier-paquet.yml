@@ -143,6 +143,11 @@ jobs:
               echo "premiere=false" >> "$GITHUB_OUTPUT"
               ;;
             absent)
+              # Une clé valide sans droit de lecture reçoit aussi un E404 : seule la première version peut le lire comme un paquet absent.
+              if [[ "$VERSION" != "0.0.1" ]]; then
+                echo "::error::$PACKAGE est introuvable (E404) pour la version $VERSION, qui n'est pas la première : la clé de lecture NPM_TOKEN ne voit peut-être pas le paquet"
+                exit 1
+              fi
               echo "premiere=true" >> "$GITHUB_OUTPUT"
               ;;
             *)

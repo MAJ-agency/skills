@@ -380,6 +380,15 @@ test("lecture du registre : clé, versions, E404 et registre illisible (décisio
   assert.equal(r.code, 0);
   assert.deepEqual(c.sorties.registre, { premiere: "true" });
 
+  // Amendement de l'architecte à la décision 10 : un E404 pour une version autre que la première est refusé, car une clé
+  // valide sans droit de lecture reçoit aussi un E404 sur un paquet restreint qui existe.
+  c = avec("0.0.2");
+  r = registre(c, E404, 1, "npm error code E404\n");
+  assert.equal(r.code, 1);
+  assert.equal(erreurs(r.stdout).length, 1);
+  assert.match(erreurs(r.stdout)[0], /introuvable \(E404\) pour la version 0\.0\.2, qui n'est pas la première : la clé de lecture NPM_TOKEN ne voit peut-être pas le paquet/);
+  assert.deepEqual(c.sorties.registre, {}, "aucune sortie premiere");
+
   for (const sortie of [JSON.stringify({ error: { code: "E401" } }), JSON.stringify({ error: { summary: "x" } }), "pas du JSON"]) {
     r = registre(avec("0.0.1"), sortie, 1, "TEXTE-DE-L-ERREUR\n");
     assert.equal(r.code, 1, sortie);
