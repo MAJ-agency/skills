@@ -1,6 +1,6 @@
 # Critères de la relecture du ticket seul, avant le code (liste fermée)
 
-Le relecteur reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>` : le ticket, sa ligne de spec, ses règles, chaque fichier de règle tel que le dépôt l'écrit, puis les identifiants cités ailleurs), et lit lui-même `cheminsSensibles` dans `.claude/chaine.json`. Aucun diff : le code n'est pas écrit. Il ne rend que des écarts rattachés à l'un de ces quatre critères ; tout écart est **bloquant**. Ce que le ticket et les règles ne permettent pas de trancher est un **doute**, qui ne bloque pas.
+Le relecteur reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>` : le ticket, sa ligne de spec, ses règles, chaque fichier de règle tel que le dépôt l'écrit, puis les identifiants cités ailleurs), et lit lui-même les clés `cheminsSensibles` et `relecture` de `.claude/chaine.json`. Aucun diff : le code n'est pas écrit. Il ne rend que des écarts rattachés à l'un de ces quatre critères ; tout écart est **bloquant**. Ce que le ticket et les règles ne permettent pas de trancher est un **doute**, qui ne bloque pas.
 
 Le gate `tickets` juge déjà la forme : qu'une ligne de `## Surfaces` nomme un fichier de test, un titre ou `sans test : <raison>`. Ces critères jugent ce qu'il ne lit pas.
 
