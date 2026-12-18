@@ -242,6 +242,16 @@ test("lecteurs du banc : entrées piégées", () => {
   assert.equal(valeur('"@maj-agency/skills"', {}), PACKAGE);
   assert.throws(() => valeur("${{ github.sha }}", {}), /expression inconnue/);
   assert.throws(() => valeur("${{ steps.x.outputs.y }}", { sorties: {} }), /n'a pas été jouée/);
+  // CRLF et dernière ligne sans fin de ligne : mêmes lectures.
+  const crlf = w.replace(/\n/g, "\r\n");
+  assert.deepEqual(paires(blocJob(crlf, "a"), "env", 4), [["X", "1"]], "CRLF");
+  assert.deepEqual(etapesDuJob(crlf, "a").map(nomDEtape), ["E", "F"], "CRLF");
+  assert.deepEqual(sousCle(crlf, "jobs"), ["a:"], "CRLF");
+  assert.deepEqual(etapesDuJob(w.trimEnd(), "a").at(-1).at(-1), "          echo f", "dernière ligne sans fin de ligne");
+  // La variante la plus proche ne correspond pas : une clé voisine, un job au nom voisin, une étape plus indentée.
+  assert.deepEqual(paires(blocJob(w.replace("    env:", "    envs:"), "a"), "env", 4), []);
+  assert.deepEqual(blocJob(w, "ab"), []);
+  assert.equal(nomDEtape(["        - name: E"]), undefined);
 });
 
 // ——— Déclencheur, droits, concurrence (décisions 6 et 7) ———
@@ -486,12 +496,15 @@ test("publier : la clé de première publication n'est lue que pour la première
   assert.match(jouer("Résumé", c).resume, /voie : publication de confiance$/m);
 
   // Le paquet existe, la clé présente : elle n'est pas lue.
-  ({ c, p, publications } = chaine({ publier: true, secrets: SECRETS, registreSortie: '["0.0.0"]' }));
+  // Le paquet existe en 0.0.1 (forme relevée), la version lancée est 0.0.2 : la chaîne va jusqu'à Publier.
+  ({ c, p, publications } = chaine({ publier: true, secrets: SECRETS, registreSortie: '["0.0.1"]', version: "0.0.2" }));
   assert.equal(p.code, 0);
   assert.ok(p.stdout.split("\n").includes(VOIES.existe));
   assert.deepEqual(c.sorties.publier, { voie: VOIES.existe });
   assert.deepEqual(publications, [`npm|publish ${archive(c)} --access restricted|${c.depot}|NODE_AUTH_TOKEN=`]);
-  assert.ok(jouer("Résumé", c).resume.includes(`voie : ${VOIES.existe}`));
+  const r = jouer("Résumé", c);
+  assert.ok(r.resume.includes("`@maj-agency/skills@0.0.2`, branche `main`"));
+  assert.ok(r.resume.includes(`voie : ${VOIES.existe}`));
 });
 
 // ——— Le job installer (décision 14) ———
