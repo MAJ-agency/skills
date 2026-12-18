@@ -108,7 +108,7 @@ test('relecture indépendante : à reprendre (verdict refusé, renvoi) et en rel
   assert.match(vide, /^- \*\*En relecture :\*\* —$/m);
 });
 
-test('gh en échec : avancement sans PR, ligne search_pull_requests, sortie 3', () => {
+test('gh en échec : avancement sans PR, appel REST de recherche puis search_pull_requests, sortie 3', () => {
   const racine = mkdtempSync(join(tmpdir(), 'avancement-'));
   DOSSIERS.push(racine);
   const env = ENV;
@@ -129,7 +129,9 @@ test('gh en échec : avancement sans PR, ligne search_pull_requests, sortie 3', 
   const r = spawnSync(process.execPath, [script('docs/avancement.mjs'), 'SPEC_ALL_SOC-1'], { cwd: travail, encoding: 'utf8', env: { ...env, PATH: `${bin}:${process.env.PATH}` } });
   assert.equal(r.status, 3, r.stderr);
   assert.match(r.stdout, /PR non vérifiées \(gh indisponible\)/);
-  assert.match(r.stderr, /requête `SPEC_ALL_SOC-1 is:pr`/);
+  assert.match(r.stderr, /rejouer une fois `gh api -X GET search\/issues -f q='SPEC_ALL_SOC-1 is:pr repo:[^']+'`/);
+  assert.match(r.stderr, /puis `search_pull_requests` par l'outil GitHub MCP s'il est chargé, requête `SPEC_ALL_SOC-1 is:pr`/);
+  assert.match(r.stderr, /sinon écrire l'échec à qui a lancé la session/);
 });
 
 // Règle 5 de la spec « CI CircleCI » : CircleCI publie des statuts de commit (`ci/circleci: <job>`), aucun check-run. Un
