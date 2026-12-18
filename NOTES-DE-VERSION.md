@@ -2,6 +2,23 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.57.0 — 2026-12-18
+
+Retour d'un audit des imports entre modules dans le premier projet : 69 fichiers importaient une classe concrète d'un autre module, et aucun critère de revue ne le relevait.
+
+### Ce qui change
+
+- **Le critère S1 de la revue adversariale juge les imports entre modules** (`criteres-socle.md`). D'un autre module, un fichier n'importe que le domaine, les ports d'application et le module Nest, jamais une classe concrète ; un module ne déclare pas le provider d'un autre module. Le relecteur résout un chemin relatif avant de juger : `../autre/…` franchit un module comme un alias.
+- **Le gabarit `apps/api/CLAUDE.md` du socle backend dit ce qu'est un module et ce qu'il peut importer d'un autre** (§ « Golden rule — dependency direction »). La décision « inter-module communication via exposed port only » y renvoie. Elle interdisait d'importer le modèle d'un autre module, ce que tout projet fait vers le domaine, à raison. `ARCHITECTURE_GUIDELINES.md` montre les deux erreurs fréquentes : un cas d'usage qui dépend de la classe d'un service d'un autre module, un module qui déclare l'adaptateur d'un autre.
+- **Les gabarits ne citent plus `eslint-plugin-boundaries`**, que le socle n'installe pas : `apps/api/CLAUDE.md`, `ARCHITECTURE_GUIDELINES.md` et `pare-feu-ci.md` disent ce que `no-restricted-imports` contrôle, et ce que la revue juge.
+- **Le critère A4 de la relecture du ticket seul suit le régime du dépôt** (`criteres-ticket-seul.md`). En régime 7, il demande `Label: contre-revue`, comme le gate `tickets`, et plus une ligne `Sensibles:` que ce régime n'exige pas. Dans le premier projet, il avait rendu un faux bloquant.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reporter dans `docs/agents/criteres-revue.md` la fin du critère S1, depuis `skills/chaine/revue-adversariale/references/criteres-socle.md`.
+- Reporter dans `apps/api/CLAUDE.md` le point « MUST — between modules » et la nouvelle décision « inter-module communication », puis corriger les phrases qui citent `eslint-plugin-boundaries` dans `apps/api/CLAUDE.md`, `apps/api/docs/ARCHITECTURE_GUIDELINES.md` et `docs/methode/pare-feu-ci.md`, sauf si le projet l'a installé.
+- Rien à poser pour A4 : le skill `revue-de-ticket` lit ses critères dans le plugin.
+
 ## 9.56.0 — 2026-12-17
 
 ### Ce qui change

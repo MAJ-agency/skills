@@ -697,7 +697,7 @@ These are infrastructure inbound concerns and must not contain business logic. A
 
 ### Contract boundaries (sealed universes)
 
-Enforced by lint (`no-restricted-imports` / `eslint-plugin-boundaries`) and replayed in CI:
+Checked at review (criterion S2); `no-restricted-imports` enforces the domain and application layers:
 
 - **Internal API** = Zod contract schemas. A client imports **only** the contracts — never a DB row type, never an external DTO.
 - **Data** = `kysely-codegen` types in `src/db/types.ts` — never leave the repository layer.
@@ -765,7 +765,23 @@ export class RequestModule {}
 
 ## Inter-module Communication
 
-When module A needs domain B, do **not** import B's repository or reach into its row types. Depend on a **port B exposes** (its API use case or a dedicated SPI), wired in A's module. This keeps domains decoupled and their internals substitutable. If two domains constantly need each other's internals, that's a signal the boundary is drawn in the wrong place.
+When module A needs B, A depends on what B exposes, wired by token in A's module: B's domain (ports, types, pure functions), its application ports and its Nest module. This keeps modules decoupled and their concrete classes substitutable. If two modules constantly need each other's concrete classes, that's a signal the boundary is drawn in the wrong place.
+
+Two mistakes are common, and the review looks for both:
+
+```typescript
+// ❌ a use case of module A depends on the concrete service class of module B
+constructor(private readonly notifications: NotificationService) {}
+// ✅ the interface and its token live in application/notifications/ports/, the class stays in services/
+constructor(@Inject(NOTIFICATION_SERVICE) private readonly notifications: INotificationService) {}
+
+// ❌ module A declares module B's adapter: a second instance, out of B's hands
+providers: [{ provide: USER_REPOSITORY, useClass: KyselyUserRepository }]
+// ✅ module A imports module B, which exports the token
+imports: [UsersModule]
+```
+
+A cross-cutting adapter used by many modules (a journal, e-mail sending) is either a module that exports its port, or a declared shared folder: decide it once, write it in `CLAUDE.md`.
 
 For asynchronous decoupling, communicate via **domain events**: A publishes, B subscribes through its own inbound adapter. No direct call, no shared transaction.
 
