@@ -4,7 +4,7 @@ Un projet au pivot 3 sans Anchorpost sait, pour chaque cas d'une règle, quel te
 
 ## Fiche
 
-Phase: suivi — chantier 1 livré le 2026-12-17 (PR #300, plugin 9.54.0) ; chantier 2 confié à l'architecte du projet client (P-4) ; chantier 4, le paquet des skills, en spec (P-5, P-6, P-7)
+Phase: suivi — chantier 1 livré le 2026-12-17 (PR #300, plugin 9.54.0) ; chantier 2 confié à l'architecte du projet client (P-4) ; chantier 4, le paquet des skills, spec validée le 2026-12-18 (P-8)
 Responsable: le responsable du produit
 Architecte: architecte preuves-sans-anchorpost du 2026-12-15 (mode « Auto » ; dépôts `skills`, `anchorpost` en lecture, le projet suivi par Anchorpost en lecture)
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
@@ -23,13 +23,13 @@ Grille de la CLI : basse ou à classer, une preuve par cas ; moyenne, une preuve
 
 Dans l'ordre où ils se font.
 
-| n°  | Chantier                                                           | Dépôt            | Spec                                                                                                                                  | Carte                        | Conducteur                          | État                                  |
-| --- | ------------------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------- | ------------------------------------- |
-| 1   | La grille, le niveau exigé, le contrôle et la revue, sans index    | `skills`         | [`criticite-sans-anchorpost.spec.md`](../issues/criticite-sans-anchorpost/criticite-sans-anchorpost.spec.md), amendée par le ticket 3 | sans carte de chantier (A-2) | l'architecte (A-2)                  | livré le 2026-12-17 (PR #300)         |
-| 2   | Repose dans le projet client sans Anchorpost, premier passage      | le projet client | —                                                                                                                                     | —                            | l'architecte du projet client (P-4) | prompt remis au produit le 2026-12-17 |
-| —   | Repose facultative dans le projet suivi par Anchorpost             | ce projet        | —                                                                                                                                     | —                            | —                                   | à proposer au produit (P-1)           |
-| 4   | Le paquet des skills, d'abord le calcul des preuves                | `skills`         | [`paquet-des-skills.spec.md`](../issues/paquet-des-skills/paquet-des-skills.spec.md)                                                  | —                            | l'architecte                        | spec en écriture (P-6)                |
-| 3   | La CLI Anchorpost, privée, utilise le paquet des skills (P-5, P-7) | `anchorpost`     | —                                                                                                                                     | —                            | —                                   | attend le chantier 4                  |
+| n°  | Chantier                                                           | Dépôt            | Spec                                                                                                                                  | Carte                        | Conducteur                          | État                                                |
+| --- | ------------------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------- | --------------------------------------------------- |
+| 1   | La grille, le niveau exigé, le contrôle et la revue, sans index    | `skills`         | [`criticite-sans-anchorpost.spec.md`](../issues/criticite-sans-anchorpost/criticite-sans-anchorpost.spec.md), amendée par le ticket 3 | sans carte de chantier (A-2) | l'architecte (A-2)                  | livré le 2026-12-17 (PR #300)                       |
+| 2   | Repose dans le projet client sans Anchorpost, premier passage      | le projet client | —                                                                                                                                     | —                            | l'architecte du projet client (P-4) | prompt remis au produit le 2026-12-17               |
+| —   | Repose facultative dans le projet suivi par Anchorpost             | ce projet        | —                                                                                                                                     | —                            | —                                   | à proposer au produit (P-1)                         |
+| 4   | Le paquet des skills, d'abord le calcul des preuves                | `skills`         | [`paquet-des-skills.spec.md`](../issues/paquet-des-skills/paquet-des-skills.spec.md)                                                  | —                            | l'architecte                        | spec validée le 2026-12-18 (P-8) ; tickets à écrire |
+| 3   | La CLI Anchorpost, privée, utilise le paquet des skills (P-5, P-7) | `anchorpost`     | —                                                                                                                                     | —                            | —                                   | attend le chantier 4                                |
 
 ## Decisions-so-far
 
@@ -48,6 +48,8 @@ Décisions du produit :
 - P-6 — 2026-12-18. Le paquet des skills est privé à l'organisation `maj-agency` : seuls ses comptes l'installent, avec une clé de lecture. Écrit dans la spec `paquet-des-skills` et dans `## Fog`.
 
 - P-7 — 2026-12-18. La CLI Anchorpost devient privée elle aussi, pour dépendre du paquet des skills : seuls les comptes de `maj-agency` l'installent, avec une clé de lecture. Revient sur la publication publique de la CLI (Anchorpost `ADR_ALL_ARC-16`). Écrit dans `## Chantiers` (chantier 3) et dans `## Fog`.
+
+- P-8 — 2026-12-18. La spec du chantier 4 est validée : paquet privé sur npmjs.com, d'abord le calcul des preuves, trois tickets. Écrit dans l'en-tête de `docs/issues/paquet-des-skills/paquet-des-skills.spec.md`.
 
 Décisions de l'architecte :
 
@@ -91,3 +93,4 @@ Aucune.
 - 2026-12-17 — #300 fusionnée dans `main` à 12 h 01 UTC (`d9f3c42`), arbre identique au sommet `ca07d0c` ; plugin 9.54.0 au marketplace, grille et script présents. Session du ticket 3 archivée. Chantier 1 livré.
 - 2026-12-17 — Le produit confie le chantier 2 à l'architecte du projet client (P-4) : cette session ne peut pas lui écrire, il tourne sur un autre compte. Le produit décide un seul calcul dans un paquet des skills (P-5).
 - 2026-12-18 — Chantier 4 ouvert. Le produit choisit un paquet des skills privé (P-6), puis une CLI Anchorpost privée elle aussi (P-7) : un paquet public ne peut pas dépendre d'un paquet privé.
+- 2026-12-18 — Spec du chantier 4 écrite (sous-agent), PR #331 ; validée par le produit (P-8). La licence du paquet (Q-1) reste ouverte.

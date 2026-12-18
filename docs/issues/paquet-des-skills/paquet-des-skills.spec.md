@@ -1,6 +1,6 @@
 # Le paquet des skills, d'abord le calcul des preuves des cas
 
-Programme : [`../../programmes/preuves-sans-anchorpost.programme.md`](../../programmes/preuves-sans-anchorpost.programme.md), chantier 4. État : en écriture, sur les décisions du produit `P-5`, `P-6` et `P-7` de cette carte. Part de `main` (plugin 9.57.0).
+Programme : [`../../programmes/preuves-sans-anchorpost.programme.md`](../../programmes/preuves-sans-anchorpost.programme.md), chantier 4. État : validée par le produit le 2026-12-18 (`P-8`), sur les décisions du produit `P-5`, `P-6` et `P-7` de cette carte. Part de `main` (plugin 9.57.0).
 
 ## Le problème
 
@@ -35,7 +35,7 @@ Un projet ajoute `@maj-agency/skills` à ses dépendances de développement. Il 
 ## Ce que fait le produit
 
 1. Vérifier que l'organisation npm `maj-agency` permet les paquets privés (abonnement payant).
-2. Créer la clé de la première publication et l'enregistrer comme secret de ce dépôt.
+2. Créer la clé de la première publication et l'enregistrer comme secret de ce dépôt, sous le nom `NPM_TOKEN_PREMIERE`, celui qu'emploie déjà Anchorpost pour le même geste.
 3. Après la première version, déclarer la publication de confiance sur npmjs.com.
 4. Créer une clé de lecture pour les projets, et l'enregistrer dans leur CI (`NPM_TOKEN`) et dans leurs environnements.
 
