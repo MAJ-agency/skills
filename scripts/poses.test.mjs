@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { sautesAttendus } from "./sautes-admis.mjs";
-import { CONFIG_CIRCLECI, insererSocleTests } from "./pose-du-socle.mjs";
+import { CONFIG_CIRCLECI, insererSocleTests, poserLaChaineSeule } from "./pose-du-socle.mjs";
 import { environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
 import { availableParallelism } from "node:os";
 import { readFileSync } from "node:fs";
@@ -37,6 +37,8 @@ const FICHIERS_POSES = [
   [`${SOCLE_GITHUB}/pr-titre.mjs`, "scripts/github/pr-titre.mjs"],
   [`${SOCLE_GITHUB}/pr-titre.test.mjs`, "scripts/github/pr-titre.test.mjs"],
   [`${SOCLE_CI}/perimetre.mjs`, "scripts/ci/perimetre.mjs"],
+  // Le classement que `perimetre.mjs` prend dans le module du skill `documentation-seule` (posé par `socle-monorepo`).
+  ["skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs", "scripts/verify/documentation-seule.mjs"],
   ["skills/chaine/socle-chaine-de-production/references/circleci/config.yml", ".circleci/config.yml"],
 ];
 // Fichiers de la racine du projet que les bancs posés lisent (socle-monorepo, TABLE-RACINE.md).
@@ -146,3 +148,22 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     rmSync(projet, { recursive: true, force: true });
   }
 });
+
+// Spec `documentation-seule`, règle 7 et A-15 : chaque étape qu'une pose insère dans `scripts/check.mjs` et chaque contrôle
+// qu'elle ajoute au pre-push a sa déclaration dans `scripts/chemins-documentation.json` ; `check:documentation-seule`
+// passe sur le dépôt posé, sous chaque CI, avec la chaîne seule puis avec `socle-tests` et Anchorpost.
+for (const ci of ["circleci", "actions"])
+  for (const options of [{}, { tests: true, anchorpost: true }])
+    test(`les étapes insérées par la pose ont leur déclaration (${ci}${options.tests ? ", socle-tests, Anchorpost" : ", chaîne seule"})`, () => {
+      const projet = join(mkdtempSync(join(tmpdir(), "poses-declarees-")), "projet");
+      try {
+        poserLaChaineSeule(projet, { ci, ...options });
+        const r = spawnSync(process.execPath, ["scripts/verify/documentation-seule.mjs", "--verifier"], { cwd: projet, env: env(), encoding: "utf8" });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        const declares = JSON.parse(readFileSync(join(projet, "scripts/chemins-documentation.json"), "utf8")).controles.map((c) => c.nom);
+        const attendus = ["check:tickets", "check:bancs", "check:settings", "check:index-fusion", "check:actions", "check:perimetre", ...(ci === "circleci" ? ["check:circleci"] : []), ...(options.tests ? ["check:tests-creux", "check:coverage", "check:preuves", "check:anchorpost"] : [])];
+        for (const nom of attendus) assert.ok(declares.includes(nom), nom);
+      } finally {
+        rmSync(join(projet, ".."), { recursive: true, force: true });
+      }
+    });

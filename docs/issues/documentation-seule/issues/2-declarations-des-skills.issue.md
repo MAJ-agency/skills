@@ -1,6 +1,6 @@
 # Les étapes posées par les autres skills se déclarent ; `perimetre.mjs` et les deux CI suivent
 
-Status: ready-for-agent
+Status: en cours
 Type: task
 Modèle: opus — des insertions dans `check.mjs` et dans le pre-push par plusieurs skills, un script de CI sensible, les deux gabarits de CI, les bancs de pose.
 Blocked by: 1
@@ -39,3 +39,10 @@ La session écrit dans sa PR, script par script, les chemins qu'elle a relevés 
 - La repose dans les projets existants : ticket 3.
 
 ## Comments
+
+- 2026-12-18 — Session du ticket, choix non tranchés par le ticket, pris du côté prudent :
+  - La scission de `check:tickets` (A-6) s'écrit d'abord dans le `SKILL.md` du skill `tickets`, qui définit ce script ; la chaîne et `pose-du-socle.mjs` la suivent. Les autres mentions des bancs « dans `check:tickets` » passent à `check:bancs` (`sujet`, fragments du README, `regles.mjs`, fiche `tests.md`).
+  - `check:tickets` déclare aussi `**/*.issue.md` : `preuves-cas.mjs --controle` lit tout ticket changé, où qu'il soit.
+  - `perimetre.mjs` charge le module `documentation-seule` à côté de lui (`scripts/verify/`), sinon celui du plugin (ses bancs) ; absent des deux, aucun diff n'est de la documentation seule et la CI vérifie tout, comme la règle 3.
+  - `check:anchorpost` et `check:preuves` déclarent aussi les chemins `rules` d'un contexte du manifeste, que la CLI lit comme les `documents`.
+  - Le banc de pose gagne l'option `tests` (`poserLaChaineSeule`) : les gestes de l'étape 3 de `socle-tests`, sans service, pour juger les déclarations et le pre-push avec la chaîne, `socle-tests` et Anchorpost.

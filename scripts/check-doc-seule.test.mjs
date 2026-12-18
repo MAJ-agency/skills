@@ -2,7 +2,7 @@
 // `.husky/pre-push` : la décision vient du module du skill `documentation-seule`, d'après les déclarations de
 // `scripts/chemins-documentation.json` et le diff depuis la base. Il ne suppose rien de la chaîne. Joué dans un monorepo
 // posé sans elle (le gabarit, le module et ses déclarations), puis dans le dépôt « chaîne seule » (`poserLaChaineSeule`),
-// dont les étapes insérées par la chaîne ne sont pas encore déclarées et jouent donc toujours. Les outils sont de faux
+// où la chaîne, `socle-tests` et Anchorpost déclarent les étapes qu'ils insèrent. Les outils sont de faux
 // binaires qui notent leur appel : seul l'ordre des étapes est jugé.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -197,7 +197,7 @@ test('le pre-push : sur un diff de documentation seule, check en mode documentat
 });
 
 for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm check:actions']])
-  test(`dépôt « chaîne seule » sous ${ci} : un ticket seul joue les étapes de documentation et celles que la chaîne a insérées sans déclaration, dans leur ordre`, () => {
+  test(`dépôt « chaîne seule » sous ${ci} : un ticket seul joue check:tickets et check:contexte, et aucune étape que la chaîne déclare sans documentation`, () => {
     const projet = join(temporaire(), 'projet');
     poserLaChaineSeule(projet, { ci });
     const fiche = readFileSync(join(projet, '.claude/rules/documentation-seule.md'), 'utf8');
@@ -206,15 +206,41 @@ for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm
     versionner(projet, { diff: TICKET });
     const doc = jouer(projet, { CHECK_DOC_SEULE: '1' });
     assert.equal(doc.status, 0, doc.stdout + doc.stderr);
+    assert.deepEqual(sansMarque(doc.appels), ['pnpm check:tickets', 'pnpm check:contexte']);
     // P-79 : sous CircleCI, `check:actions` s'ajoute après `check:circleci` (le workflow de relance de CircleCI).
     const gates = ci === 'circleci' ? [gate, 'pnpm check:actions'] : [gate];
     const inserees = ['pnpm check:settings', 'pnpm check:index-fusion', ...gates, 'pnpm check:perimetre'];
-    assert.deepEqual(sansMarque(doc.appels), ['pnpm check:tickets', 'pnpm check:contexte', ...inserees]);
-    // Jusqu'à leur déclaration (ticket 2 de la spec), le contrôle refuse les étapes que la chaîne insère, et elles seules.
+    for (const sautee of ['check:bancs', ...inserees.map((a) => a.replace('pnpm ', ''))])
+      assert.match(doc.stdout, new RegExp(`sautée : ${sautee} — ne lit aucun fichier de documentation`), sautee);
+    // Une règle seule hors de docs/ (le glossaire) : check:tickets la lit, les bancs non.
+    rmSync(join(projet, 'docs/issues'), { recursive: true });
+    ecrire(projet, 'GLOSSARY.md', 'glossaire\n');
+    assert.deepEqual(sansMarque(jouer(projet, { CHECK_DOC_SEULE: '1' }).appels), ['pnpm check:tickets', 'pnpm check:contexte']);
     const controle = verifier(projet);
-    assert.equal(controle.status, 1);
-    const refusees = [...controle.stderr.matchAll(/^✗ documentation-seule — (\S+) : contrôle sans déclaration/gm)].map((m) => m[1]);
-    assert.deepEqual(refusees.sort(), ['check:tickets', ...inserees.map((a) => a.replace('pnpm ', ''))].sort());
+    assert.equal(controle.status, 0, controle.stdout + controle.stderr);
     const tout = jouer(projet);
-    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:documentation-seule', ...inserees, 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
+    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:bancs', 'pnpm check:contexte', 'pnpm check:documentation-seule', ...inserees, 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
   });
+
+test('dépôt posé avec la chaîne, socle-tests et Anchorpost : le pre-push d’un ticket seul ne lance pas la couverture du diff ; un diff de code lance tout', () => {
+  const projet = join(temporaire(), 'projet');
+  poserLaChaineSeule(projet, { anchorpost: true, tests: true });
+  const controle = verifier(projet);
+  assert.equal(controle.status, 0, controle.stdout + controle.stderr);
+  versionner(projet, { diff: TICKET });
+  execFileSync('git', ['add', '-A'], { cwd: projet, env: ENV });
+  execFileSync('git', ['commit', '-q', '-m', 'ticket'], { cwd: projet, env: ENV });
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: projet, env: ENV, encoding: 'utf8' }).trim();
+  const refs = `refs/heads/claude/travail ${sha} refs/heads/claude/travail ${'0'.repeat(40)}\n`;
+  const hook = [`${projet}/.husky/pre-push`, 'origin'];
+  const doc = jouer(projet, {}, hook, refs);
+  assert.equal(doc.status, 0, doc.stdout + doc.stderr);
+  // check:preuves lit docs/ (ce que lit `anchorpost compare`) : il joue ; check:coverage ne lit aucune documentation.
+  assert.deepEqual(doc.appels, ['pnpm run check [doc]', 'pnpm run check:preuves --base-auto']);
+  const etapes = jouer(projet, { CHECK_DOC_SEULE: '1' });
+  assert.deepEqual(sansMarque(etapes.appels), ['pnpm check:tickets', 'pnpm check:anchorpost', 'pnpm check:contexte']);
+  assert.match(etapes.stdout, /sautée : check:tests-creux — ne lit aucun fichier de documentation/);
+  ecrire(projet, 'apps/api/src/a.ts', 'export {};\n');
+  const code = jouer(projet, {}, hook, refs);
+  assert.deepEqual(code.appels, ['pnpm run check', 'pnpm run check:coverage --base-auto', 'pnpm run check:preuves --base-auto']);
+});

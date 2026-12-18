@@ -14,7 +14,6 @@ import {
   defautsJobs,
   DEPOT_VALIDE,
   depot,
-  documentationSeule,
   github,
   executer,
   executerActions,
@@ -28,12 +27,32 @@ import {
 const chemins = { exclus: ['docs/agents/gabarits/'], prefixes: ['docs/adr/', 'docs/agents/', 'README.md'], extensions: [] };
 const pr = (draft, base = 'develop') => ({ number: 7, draft, base: { ref: base, sha: 'b'.repeat(40) } });
 
-test('documentation seule : sous un préfixe de la liste, hors exclus ; une liste vide jamais', () => {
-  assert.equal(documentationSeule(['docs/adr/x.md', 'README.md'], chemins), true);
-  assert.equal(documentationSeule(['docs/agents/gabarits/regle.md'], chemins), false);
-  assert.equal(documentationSeule(['CLAUDE.md'], chemins), false);
-  assert.equal(documentationSeule(['docs/adr/x.md', 'apps/api/src/a.ts'], chemins), false);
-  assert.equal(documentationSeule([], chemins), false);
+// Le classement du gabarit de `scripts/chemins-documentation.json` (skill documentation-seule) : tout `docs/` et tout
+// `.md`, hors des préfixes exclus. `chemins`, plus haut, est une liste à l'ancienne forme, étroite, encore lue.
+const gabarit = { prefixes: ['docs/'], extensions: ['.md'], exclus: ['scripts/', '.claude/', '.github/', '.husky/', '.circleci/', 'apps/', 'packages/'] };
+
+test('documentation seule : le classement du module documentation-seule, ancienne liste comprise ; une liste vide jamais', () => {
+  const doc = (fichiers, c) => decider(fichiers, c).doc;
+  assert.equal(doc(['docs/adr/x.md', 'README.md'], chemins), true);
+  assert.equal(doc(['docs/agents/gabarits/regle.md'], chemins), false);
+  assert.equal(doc(['CLAUDE.md'], chemins), false);
+  assert.equal(doc(['docs/adr/x.md', 'apps/api/src/a.ts'], chemins), false);
+  assert.equal(doc([], chemins), false);
+  // Le gabarit : un ticket seul est de la documentation ; un `.md` sous `apps/` n'en est pas (A-3) ; un diff mêlé non plus.
+  const ticket = decider(['docs/issues/x/issues/1-a.issue.md'], gabarit);
+  assert.deepEqual([ticket.code, ticket.doc], [false, true]);
+  assert.equal(doc(['CLAUDE.md', 'docs/agents/gabarits/regle.md'], gabarit), true);
+  assert.equal(doc(['apps/api/README.md'], gabarit), false);
+  assert.equal(doc(['packages/contracts/CHANGELOG.md'], gabarit), false);
+  assert.equal(doc(['docs/issues/x/issues/1-a.issue.md', 'scripts/check.mjs'], gabarit), false);
+  assert.equal(doc(['.claude/rules/tests.md'], gabarit), false);
+});
+
+test('jobsLourds : un fichier de documentation au sens du gabarit ne fait pas tout tourner ; un `.md` sous apps/ suit son app', () => {
+  const lourds = { drapeaux: { api: ['apps/api/', 'packages/'] }, sansJobLourd: ['apps/web/'] };
+  const code = { code: true, doc: false };
+  assert.deepEqual(jobsLourds(['apps/web/p.tsx', 'GLOSSARY.md'], code, { jobs: lourds, chemins: gabarit }).drapeaux, { api: false });
+  assert.deepEqual(jobsLourds(['apps/api/README.md', 'docs/adr/x.md'], code, { jobs: lourds, chemins: gabarit }).drapeaux, { api: true });
 });
 
 test('decider : un diff vide, ou sans liste lisible, vérifie tout ; de la documentation seule saute le code', () => {
