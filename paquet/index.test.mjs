@@ -1,0 +1,31 @@
+// Banc du paquet @maj-agency/skills (ticket 1 de paquet-des-skills, décisions 1 à 3) : node --test, sans dépendance.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
+const manifeste = JSON.parse(lire("./package.json"));
+
+test("package.json porte exactement les clés de la décision 1", () => {
+  assert.deepEqual(manifeste, {
+    name: "@maj-agency/skills",
+    version: "0.0.1",
+    type: "module",
+    engines: { node: ">=22" },
+    exports: { ".": "./index.mjs" },
+    files: ["index.mjs"],
+    license: "UNLICENSED",
+    publishConfig: { access: "restricted", registry: "https://registry.npmjs.org/" },
+  });
+  for (const cle of ["dependencies", "private", "scripts"]) assert.equal(cle in manifeste, false, `clé ${cle} interdite`);
+});
+
+test("index.mjs n'exporte que version, égale à celle de package.json", async () => {
+  const module = await import("./index.mjs");
+  assert.deepEqual(Object.keys(module), ["version"]);
+  assert.equal(module.version, manifeste.version);
+});
+
+test("pnpm-workspace.yaml ne déclare que paquet/", () => {
+  assert.equal(lire("../pnpm-workspace.yaml"), "packages:\n  - paquet\n");
+});
