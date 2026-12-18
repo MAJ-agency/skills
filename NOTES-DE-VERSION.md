@@ -19,6 +19,16 @@ Spec `docs/issues/documentation-seule/`, ticket 2 : les étapes que posent la ch
 
 - Un projet neuf l'a à la pose des socles. Un projet existant l'obtient à la repose par le skill `documentation-seule` (ticket 3 de la spec). Sans repose, rien ne change chez lui.
 
+## 9.59.1 — 2026-12-18
+
+### Ce qui change
+
+- **La navigation de la page du cahier de recette nomme chaque parcours** (skill `cahier-de-recette`, `references/page/gabarit.html`). Chaque bouton du haut de la page, qui menait à un parcours par son seul code (`R1`, `R2`…), porte aussi son titre (« R1 Prendre une première licence »), repris en infobulle. Sur un écran de 600 px ou moins, le bouton garde le seul code, pour que la barre fixe reste basse. Demandé par le produit pendant une recette.
+
+### Ce qu'un projet fait pour en profiter
+
+- Régénérer la page (`cahier.mjs page`) et la republier à la même adresse (phase 3, point 2) : les résultats déjà saisis restent, attachés aux identifiants des cas.
+
 ## 9.59.0 — 2026-12-18
 
 Programme « définitions d'agents », ticket 5 : les sessions cloud du compte n'ont aucun outil GitHub MCP, et `gh api` en REST fonctionne. Les textes et les messages de la chaîne nomment donc `gh api` en premier.
