@@ -2,6 +2,16 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.56.1 — 2026-12-18
+
+### Ce qui change
+
+- **La navigation de la page du cahier de recette nomme chaque parcours** (skill `cahier-de-recette`, `references/page/gabarit.html`). Chaque bouton du haut de la page, qui menait à un parcours par son seul code (`R1`, `R2`…), porte aussi son titre (« R1 Prendre une première licence »), repris en infobulle. Sur un écran de 600 px ou moins, le bouton garde le seul code, pour que la barre fixe reste basse. Demandé par le produit pendant une recette.
+
+### Ce qu'un projet fait pour en profiter
+
+- Régénérer la page (`cahier.mjs page`) et la republier à la même adresse (phase 3, point 2) : les résultats déjà saisis restent, attachés aux identifiants des cas.
+
 ## 9.56.0 — 2026-12-17
 
 ### Ce qui change
