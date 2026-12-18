@@ -1,0 +1,58 @@
+# Le paquet des skills, d'abord le calcul des preuves des cas
+
+Programme : [`../../programmes/preuves-sans-anchorpost.programme.md`](../../programmes/preuves-sans-anchorpost.programme.md), chantier 4. État : en écriture, sur les décisions du produit `P-5`, `P-6` et `P-7` de cette carte. Part de `main` (plugin 9.57.0).
+
+## Le problème
+
+Le calcul des preuves des cas vit dans le plugin, sous `skills/chaine/tickets/references/scripts/verify/` : `preuves-cas.mjs` et sa grille, `preuves-grille.json`. Le skill `tickets` les copie dans chaque projet, sous `scripts/verify/`. Chaque projet garde donc sa copie, que seule une repose met à jour, et la CLI Anchorpost tient son propre calcul. `P-5` veut un seul calcul, dans un paquet des skills ; ce chantier crée ce paquet et y met d'abord ce calcul.
+
+## Faits établis
+
+Relevés à la source, sur `main`.
+
+1. `preuves-cas.mjs` compte 777 lignes, en ESM, et n'importe que des modules `node:`. Il charge à l'exécution `casDeRegle` et `enTeteDeRegle` de `double-relecture.mjs` (skill `fusionner`), cherché à côté du script, puis dans `scripts/chaine/` du projet, puis dans le plugin (`lecteurDEnTete`, l. 382-388).
+2. Ses modes : le rapport en JSON, `--exigences <ticket>`, `--controle [--base <ref>]` et `--reposer-grille <grille du plugin>` (en-tête du script). Il lit `.claude/chaine.json` (`regles.schema`, `regles.preuves`), `anchorpost/anchorpost.json`, `anchorpost/manifest.json`, `docs/metier/regles`, la grille posée à côté de lui et les fichiers de test.
+3. Deux scripts l'importent : `tickets.mjs` du skill `tickets` (l. 297-313, pour `lireGrille`) et `contexte-ticket.mjs` du skill `revue-de-ticket` (l. 312-338, pour `rapport`).
+4. Le skill `tickets` (`SKILL.md`, étape de la copie) copie `references/scripts/verify/*` vers `scripts/verify/` du projet, garde la grille du projet, la repose par `--reposer-grille` en gardant `cheminsDuProjet`, et met `preuves-cas.mjs --controle` dans `check:tickets`. `tickets-regles.mjs` et plusieurs fiches des skills (`relecture`, `revue-de-ticket`, `chantier`, `architecte`, le gabarit de ticket, la fiche `tests.md` de `socle-monorepo`) nomment `scripts/verify/preuves-cas.mjs` ou sa grille.
+5. `double-relecture.mjs` est un script du capitaine, que le skill `fusionner` copie dans `scripts/chaine/` du projet.
+6. Le capitaine installe les dépendances de son worktree (`pnpm install --frozen-lockfile --prefer-offline`, skill `fusionner`, « Mise en place »), comme le hook de démarrage `demarrage.mjs` quand le lockfile a changé (skill `socle-chaine-de-production`).
+7. Ce dépôt n'a pas d'espace de travail pnpm : son `package.json` racine, privé, ne sert qu'aux bancs. Sa CI (`.github/workflows/ci.yml`) tourne sous Node 22 et pnpm 10 ; aucun workflow ne publie sur npm. Sa licence est MIT.
+8. Anchorpost publie sa CLI par un workflow (`.github/workflows/publier-cli.yml` du dépôt `anchorpost`) : déclenché à la main, essai à blanc par défaut, publication de confiance OIDC (`id-token: write`), un secret facultatif pour la seule première version. Sa décision de distribution est `ADR_ALL_ARC-16` d'Anchorpost, que `P-7` remplace.
+
+## Ce qui change, vu par le produit
+
+Un projet ajoute `@maj-agency/skills` à ses dépendances de développement. Il ne garde plus de copie du calcul : il le reçoit par une mise à jour du paquet. La CLI Anchorpost lira le même calcul au chantier 3. Chaque endroit qui installe les dépendances d'un projet porte une clé de lecture (`P-6`).
+
+## Décisions de conception (architecte)
+
+- **A-5 — Le nom, la source et la version.** Le paquet s'appelle `@maj-agency/skills`. Sa source vit dans un dossier `paquet/` à la racine de ce dépôt, déclaré comme espace de travail pnpm. Il est en ESM, exige Node 22 au moins et n'a aucune dépendance à l'exécution. Sa version est propre au paquet (semver), indépendante de celle du plugin ; le skill `tickets` nomme la version minimale qu'il exige. Raison : le plugin change souvent sans toucher au calcul.
+- **A-6 — Le registre et la publication.** Le paquet est publié sur npmjs.com, en accès restreint à l'organisation (`P-6`). Un workflow de ce dépôt le publie : déclenché à la main, essai à blanc par défaut, publication de confiance OIDC. La première version part par une clé de publication que crée le produit. Si la sonde (ticket 1) montre qu'une session cloud ou la CI d'un projet ne peut pas installer un paquet privé de npmjs.com, le repli est GitHub Packages, sous le même nom ; le choix final s'écrit après la sonde, par une décision nouvelle. Raison : la CLI Anchorpost est déjà publiée ainsi, et le même geste sert aux deux paquets.
+- **A-7 — Le contenu de la première version.** Le paquet porte le calcul (le rapport, `--exigences` et `--controle` de `preuves-cas.mjs`) et la grille. Une commande `maj-preuves` garde ces modes, leurs sorties et leurs codes de retour. Une bibliothèque, `@maj-agency/skills/preuves`, exporte le calcul pour la CLI Anchorpost. La lecture de l'en-tête d'une règle (`casDeRegle`, `enTeteDeRegle`) entre dans le paquet ; `double-relecture.mjs` garde sa copie tant que sa famille n'y est pas entrée, et un banc de ce dépôt vérifie que les deux lisent pareil. Raison : le calcul ne dépend plus d'un script du capitaine cherché à trois endroits, et les sorties gardées laissent `check:tickets` et les relectures inchangés hors du nom de la commande.
+- **A-8 — La grille.** La grille commune vient du paquet. Le projet ne garde que `cheminsDuProjet`, dans `scripts/verify/preuves-grille.json`. `--reposer-grille` disparaît : quand le ticket 3 le code, il remplace la décision 5 du ticket 3 de `criticite-sans-anchorpost` (`../criticite-sans-anchorpost/issues/3-niveau-exige-des-cas.issue.md`). Raison : une mise à jour du paquet suffit à changer la grille commune, et la part du projet reste à lui.
+- **A-9 — Le plugin passe au paquet.** `preuves-cas.mjs` et la grille quittent `references/scripts/verify/`. `tickets.mjs` et `contexte-ticket.mjs` lisent le calcul dans le paquet installé ; `check:tickets` appelle `maj-preuves --controle`. Le skill `tickets` pose le paquet (`pnpm add -Dw @maj-agency/skills`, la ligne de clé dans `.npmrc`, le secret de CI) et dit comment reposer un projet déjà posé : retirer la copie, réduire la grille à `cheminsDuProjet`. Dans un projet sans le paquet, `tickets.mjs` le dit et donne la commande d'installation. Raison : une seule source du calcul, et un projet non reposé sait quoi faire.
+- **A-10 — Les clés de lecture.** En CI de chaque projet : un secret de lecture, `NPM_TOKEN`, et la ligne `//registry.npmjs.org/:_authToken=${NPM_TOKEN}` dans `.npmrc`. En session cloud : une clé enregistrée dans l'environnement, si la sonde montre que cette voie marche. En local : la connexion npm de la personne. Le capitaine et le hook de démarrage, qui lancent `pnpm install`, en ont besoin aussi. Raison : un paquet privé ne s'installe qu'avec une clé, et chacun de ces endroits installe les dépendances (faits 6 et 7).
+
+## Ce que fait le produit
+
+1. Vérifier que l'organisation npm `maj-agency` permet les paquets privés (abonnement payant).
+2. Créer la clé de la première publication et l'enregistrer comme secret de ce dépôt.
+3. Après la première version, déclarer la publication de confiance sur npmjs.com.
+4. Créer une clé de lecture pour les projets, et l'enregistrer dans leur CI (`NPM_TOKEN`) et dans leurs environnements.
+
+## Les tickets prévus
+
+1. Le paquet vide publié, et la sonde : une session cloud, la CI d'un projet et le worktree du capitaine installent-ils un paquet privé ? La publication de confiance OIDC publie-t-elle un paquet privé ? Elle tranche le registre et la voie de publication (`A-6`).
+2. Le calcul et la grille dans le paquet, la commande `maj-preuves` et la bibliothèque, leurs bancs repris des bancs actuels, première publication (`A-7`, `A-8`).
+3. Le plugin passe au paquet : skill `tickets`, `tickets.mjs`, `contexte-ticket.mjs`, `tickets-regles.mjs`, `check:tickets`, les fiches du fait 4, la repose, les notes de version (`A-9`, `A-10`).
+
+La repose dans chaque projet se fait par l'architecte de ce projet.
+
+## Questions au produit
+
+- **Q-1** — Le paquet porte-t-il la licence MIT du dépôt ? Sa source est publique ici sous cette licence ; l'accès restreint ne règle que qui l'installe.
+
+## Hors périmètre
+
+- Les autres familles de scripts copiés par les skills : chacune entre dans le paquet par son propre chantier (`P-5`).
+- La CLI Anchorpost : le chantier 3 (`P-5`, `P-7`).
+- La repose dans les projets.
