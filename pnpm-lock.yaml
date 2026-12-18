@@ -27,6 +27,8 @@ importers:
         specifier: ^8.74.0
         version: 8.74.0(eslint@9.39.5)(typescript@6.0.3)
 
+  paquet: {}
+
 packages:
 
   '@eslint-community/eslint-utils@4.10.1':
