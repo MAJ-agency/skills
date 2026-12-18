@@ -276,4 +276,9 @@ test('les gestes d’insertion du banc de pose : CRLF lu comme LF, dernière lig
     assert.match(r, /^ {4}\{ "nom": "check:x", "lit": \[\] \}$/m);
   }
   assert.throws(() => declarerDans(chemins.replace('"controles"', '"controle"'), [['check:x', []]]), /clé « controles » introuvable/);
+  // Un contrôle retiré perd sa déclaration ; une déclaration nouvelle entre avant celle que nomme `avant`.
+  const place = JSON.parse(declarerDans(chemins, [['check:x', []]], ['lint'], { avant: 'typecheck' })).controles.map((c) => c.nom);
+  assert.ok(!place.includes('lint'));
+  assert.equal(place[place.indexOf('typecheck') - 1], 'check:x');
+  assert.equal(JSON.parse(declarerDans(chemins, [['check:x', []]], [], { avant: 'absente' })).controles.at(-1).nom, 'check:x');
 });
