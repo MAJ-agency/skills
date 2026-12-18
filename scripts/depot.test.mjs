@@ -757,6 +757,7 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
     "Si P n'est pas le `head.sha` que tu viens de lire",
     "l'ordre est mal formé : tu renvoies avec le commentaire `à-fusionner retiré par le capitaine : ordre mal formé : le commentaire d'ordre doit être la seule ligne « à-fusionner au sommet <sha> », sha complet (pied de page automatique toléré), sans autre texte ; écrire tout compte rendu dans un commentaire séparé, puis reposer l'ordre et le label`, label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois.",
     "Un renvoi « ordre mal formé » (son corps commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : `) ne compte pas parmi ces trois ; cinq de ces renvois ou plus sur la PR : tu ne la fusionnes pas, tu la signales au produit une seule fois dans ton compte rendu et tu n'y touches plus.",
+    "Un renvoi « en retard » (son corps commence exactement par `à-fusionner retiré par le capitaine : en retard sur `) ne compte pas parmi ces trois, ni parmi ces cinq : il n'a pas de plafond.",
     "`author_association` est `OWNER`, `MEMBER` ou `COLLABORATOR` et dont `updated_at` est égal à `created_at`",
     "`gh api \"repos/<dépôt>/commits/<P>/check-runs?per_page=100&page=N\"`, toutes pages lues",
     "seuls comptent les statuts de la liste `statuses` : une liste vide n'est pas un contrôle en cours",
@@ -1627,7 +1628,10 @@ test("la procédure du capitaine sans la chaîne renvoie une PR en retard, sans 
   );
   assert.ok(!/repos\/<dépôt>\/commits\/<P>(?!\/check-runs|\/status)/.test(procedure), "la procédure ne lit un sommet que par ses contrôles et son statut");
   assert.ok(/Tu ne mets jamais une branche à jour/.test(procedure), "la procédure dit que le capitaine ne met jamais une branche à jour");
-  assert.ok(/ce renvoi compte dans le plafond de trois/.test(procedure) && /Trois de tes renvois/.test(procedure), "le plafond de trois compte les renvois en retard");
+  const retard = procedure.indexOf("puis reposer le label et le commentaire au nouveau sommet`");
+  assert.ok(retard >= 0 && procedure.slice(retard).includes("label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois. Tu ne mets jamais"), "le renvoi « en retard » ne compte pas dans le plafond de trois");
+  assert.ok(!procedure.slice(retard, retard + 400).includes("ce renvoi compte dans le plafond de trois"), "le renvoi « en retard » n'est plus dit compté dans le plafond");
+  assert.ok(/Trois de tes renvois/.test(procedure), "le plafond de trois subsiste");
   const limite = texte.split("\n").find((l) => l.startsWith("**Limite** (dépôt sans la chaîne)"));
   assert.ok(limite, "paragraphe Limite introuvable");
   assert.ok(!/éditeur web|garde de la mise à jour/.test(limite), "la Limite ne commente plus la garde de mise à jour");
