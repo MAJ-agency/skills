@@ -51,6 +51,8 @@ Décisions du produit :
 
 - P-8 — 2026-12-18. La spec du chantier 4 est validée : paquet privé sur npmjs.com, d'abord le calcul des preuves, trois tickets. Écrit dans l'en-tête de `docs/issues/paquet-des-skills/paquet-des-skills.spec.md`.
 
+- P-9 — 2026-12-18. Le paquet des skills n'a pas de licence : il est privé, pas open source. Répond à Q-1 ; écrit dans la spec `paquet-des-skills`, `## Questions au produit`.
+
 Décisions de l'architecte :
 
 - A-1 — La clé du contrat est `regles.preuves`, valeurs `observe` (défaut, avertit) et `enforce` (refuse). Raison : c'est la forme que propose le prompt, elle se place à côté de `regles.schema` et reprend les deux mots de l'exigence de preuves d'Anchorpost.
@@ -94,3 +96,4 @@ Aucune.
 - 2026-12-17 — Le produit confie le chantier 2 à l'architecte du projet client (P-4) : cette session ne peut pas lui écrire, il tourne sur un autre compte. Le produit décide un seul calcul dans un paquet des skills (P-5).
 - 2026-12-18 — Chantier 4 ouvert. Le produit choisit un paquet des skills privé (P-6), puis une CLI Anchorpost privée elle aussi (P-7) : un paquet public ne peut pas dépendre d'un paquet privé.
 - 2026-12-18 — Spec du chantier 4 écrite (sous-agent), PR #331 ; validée par le produit (P-8). La licence du paquet (Q-1) reste ouverte.
+- 2026-12-18 — Le produit tranche Q-1 : pas de licence (P-9). Il crée la clé de la première publication et l'enregistre comme secret `NPM_TOKEN_PREMIERE` du dépôt (non vérifiable par l'architecte : le proxy refuse la lecture des secrets).

@@ -49,7 +49,7 @@ La repose dans chaque projet se fait par l'architecte de ce projet.
 
 ## Questions au produit
 
-- **Q-1** — Le paquet porte-t-il la licence MIT du dépôt ? Sa source est publique ici sous cette licence ; l'accès restreint ne règle que qui l'installe.
+- ~~**Q-1** — Le paquet porte-t-il la licence MIT du dépôt ?~~ Tranchée le 2026-12-18 (`P-9`) : le paquet n'a pas de licence ; son `package.json` porte `"license": "UNLICENSED"`.
 
 ## Hors périmètre
 
