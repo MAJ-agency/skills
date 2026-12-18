@@ -1,6 +1,6 @@
 # Le paquet vide publié, et la sonde du registre
 
-Status: needs-triage
+Status: ready-for-agent
 Type: task
 Label: contre-revue
 Modèle: opus — un paquet neuf dans un espace de travail pnpm, un workflow de publication à clé et à OIDC, son banc, puis trois installations d'un paquet privé à faire et à juger, deux publications réelles, et une conclusion qui tranche le registre.
@@ -145,3 +145,4 @@ Le banc `scripts/publier-paquet.test.mjs` (à créer) lit le workflow sans lecte
 
 - 2026-12-18 — Relu seul avant le code, premier passage : neuf bloquants et trois doutes, corrigés — maj-skills:axe-de-relecture, Sonnet.
 - 2026-12-18 — Relu seul avant le code, second passage : cinq bloquants et trois doutes, corrigés — maj-skills:axe-de-relecture, Sonnet.
+- 2026-12-18 — Deux passages faits ; le produit décide le lancement sans troisième passage (`P-10` de la carte du programme). Ticket repassé `ready-for-agent`.
