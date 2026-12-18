@@ -2,6 +2,18 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.60.0 — 2026-12-18
+
+Programme « définitions d'agents », ticket 6 (décision `P-2`).
+
+### Ce qui change
+
+- **Le renvoi « en retard » ne compte plus dans le plafond de trois renvois** (skill `architecte`, `references/lancement.md`). Le capitaine d'un dépôt sans la chaîne renvoie une PR en retard sur la branche par défaut. Chaque fusion met en retard les autres PR ouvertes : une PR sans défaut atteignait le plafond et partait au produit. Le capitaine reconnaît ce renvoi à son corps, qui commence par `à-fusionner retiré par le capitaine : en retard sur `. Le capitaine de la chaîne complète n'est pas concerné.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un capitaine sans la chaîne déjà lancé garde l'ancienne procédure jusqu'à sa relance : le relancer pour qu'il lise la nouvelle.
+
 ## 9.59.1 — 2026-12-18
 
 ### Ce qui change
