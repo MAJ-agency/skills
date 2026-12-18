@@ -12,6 +12,7 @@ import {
   ecartsDuGlossaire,
   entreesTouchees,
   fichiersGlossaire,
+  regleRetiree,
   indexRegles,
   lireSousRacine,
   lignesJugees,
@@ -27,6 +28,7 @@ import {
   reditesRefusees,
   renvois,
   SEUIL,
+  statutRegle,
 } from './documentation-regles.mjs';
 
 // La liste fermée du gate `glossaire` qu'il remplace : elle passe dans la fiche, ligne « Interdit dans une entrée ».
@@ -232,6 +234,40 @@ test('redite : un passage entre « » ou en commentaire HTML dans la règle n’
   assert.deepEqual(redites('a.md', "Une note de rédaction qui ne fait pas partie de l'énoncé et que personne ne cite.", INDEX), []);
 });
 
+// ── Une règle obsolète ou rejetée : son texte n'est plus une règle ──
+const avecStatut = (statut, enTete = 'validation') =>
+  enTete === 'validation'
+    ? REGLE.replace('title: Licence expirée\n', `title: Licence expirée\nvalidation:\n  status: ${statut}\n  date: 2026-01-15\n`)
+    : REGLE.replace('title: Licence expirée\n', `title: Licence expirée\nstatus: ${statut}\n`);
+const indexDe = (texte) => indexRegles([{ chemin: 'docs/metier/regles/nord/RULE_NORD_LIC-4.md', texte }]);
+
+test('statut : lu sous validation:, sinon au premier niveau ; null sans en-tête ni statut', () => {
+  assert.equal(statutRegle(avecStatut('obsolete')), 'obsolete');
+  assert.equal(statutRegle(avecStatut('"rejected"')), 'rejected');
+  assert.equal(statutRegle(avecStatut('obsolete', 'haut')), 'obsolete');
+  assert.equal(statutRegle(REGLE), null);
+  assert.equal(statutRegle(ENONCE), null);
+  const deux = REGLE.replace('title: Licence expirée\n', 'title: Licence expirée\nstatus: validated\nvalidation:\n  status: obsolete\n');
+  assert.equal(statutRegle(deux), 'obsolete', 'le statut de validation: l’emporte');
+  const autreBloc = REGLE.replace('title: Licence expirée\n', 'title: Licence expirée\nsources:\n  status: obsolete\n');
+  assert.equal(statutRegle(autreBloc), null, 'un status: sous un autre bloc ne compte pas');
+});
+
+test('redite : une règle obsolète ou rejetée recopiée passe', () => {
+  for (const statut of ['obsolete', 'rejected']) {
+    assert.ok(regleRetiree(avecStatut(statut)), statut);
+    assert.equal(indexDe(avecStatut(statut)).size, 0, statut);
+    assert.deepEqual(redites('a.md', ENONCE, indexDe(avecStatut(statut))), [], statut);
+  }
+});
+
+test('redite : une règle validée, candidate ou sans statut lisible recopiée reste refusée', () => {
+  for (const texte of [avecStatut('validated'), avecStatut('candidate'), REGLE, `---\nid: RULE_NORD_LIC-4\nvalidation: [obsolete\n---\n\n${ENONCE}\n`]) {
+    assert.equal(regleRetiree(texte), false);
+    assert.equal(redites('a.md', ENONCE, indexDe(texte)).length, 1);
+  }
+});
+
 // ── Le contrôle, sur un dépôt jouet : la fiche lue, la dette gelée une fois, élaguée, et `--base` ──
 const DOSSIERS = [];
 after(() => {
@@ -346,6 +382,22 @@ test('contrôle : une redite dans un document des paths: est refusée ; une règ
   const r = controle(jouet({ fichiers: { ...fichiers, 'README.md': `# Projet\n\n${ENONCE}\n` } }).racine);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /README\.md:3 : recopie l'énoncé de docs\/metier\/regles\/nord\/RULE_NORD_LIC-4\.md:6 \(12 mots ou plus\)/);
+});
+
+test('contrôle : une règle obsolète ou rejetée recopiée passe, et la ligne OK les compte', () => {
+  const obsolete = `---\nid: RULE_NORD_LIC-6\nvalidation:\n  status: obsolete\n---\n\n${ENONCE}\n`;
+  const rejetee = obsolete.replace('LIC-6', 'LIC-7').replace('obsolete', 'rejected');
+  const fichiers = {
+    'docs/metier/regles/nord/RULE_NORD_LIC-6.md': obsolete,
+    'docs/metier/regles/nord/RULE_NORD_LIC-7.md': rejetee,
+    'README.md': `# Projet\n\n${ENONCE}\n`,
+  };
+  const r = controle(jouet({ fichiers }).racine);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /2 règle\(s\), dont 2 obsolète\(s\) ou rejetée\(s\) non lue\(s\), 2 document\(s\) sans redite/);
+  const v = controle(jouet({ fichiers: { ...fichiers, 'docs/metier/regles/nord/RULE_NORD_LIC-4.md': REGLE } }).racine);
+  assert.equal(v.status, 1, 'la règle en vigueur reste protégée');
+  assert.match(v.stderr, /README\.md:3 : recopie l'énoncé de docs\/metier\/regles\/nord\/RULE_NORD_LIC-4\.md:6/);
 });
 
 test('contrôle : dette reprise — écart nommé ; gelé une seule fois ; une entrée gelée touchée par la PR est refusée sous --base ; élaguée une fois corrigée', () => {
