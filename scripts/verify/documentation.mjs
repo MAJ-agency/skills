@@ -35,6 +35,7 @@ import {
   ecartsDuGlossaire,
   entreesTouchees,
   fichiersGlossaire,
+  regleRetiree,
   indexRegles,
   lireSousRacine,
   lignesTouchees,
@@ -87,7 +88,9 @@ const actives = new Set(ecarts.map((e) => e.cle));
 
 // 2. Les redites d'un énoncé de règle.
 const fichiersRegles = suivis.filter((f) => correspond(f, regles));
-const index = indexRegles(fichiersRegles.map((chemin) => ({ chemin, texte: lire(chemin) })));
+const textesRegles = fichiersRegles.map((chemin) => ({ chemin, texte: lire(chemin) }));
+const index = indexRegles(textesRegles);
+const reglesRetirees = textesRegles.filter(({ texte }) => regleRetiree(texte)).length;
 const estRegle = new Set(fichiersRegles);
 const documents = suivis.filter((f) => f.endsWith('.md') && !estRegle.has(f) && correspond(f, chemins) && !correspond(f, horsRedites) && lireSousRacine(ROOT, f) !== null);
 const ecartsRedites = documents.flatMap((f) => ecartsDeRedites(f, lire(f), index).map((e) => ({ fichier: f, ...e })));
@@ -164,5 +167,5 @@ const couvertes = ecartsRedites.length;
 const horsDette = couvertes > 0 ? ` hors ${couvertes} redite(s) gelée(s)` : '';
 const reditesAElaguer = reditesEteintes > 0 ? ` ; ${reditesEteintes} redite(s) éteinte(s), à retirer par --elaguer` : '';
 console.log(
-  `documentation : OK — ${glossaires.length} glossaire(s), ${[...geles].filter((c) => actives.has(c)).length} entrée(s) gelée(s)${elaguer} ; ${fichiersRegles.length} règle(s), ${documents.length} document(s) sans redite${horsDette}${reditesAElaguer}`,
+  `documentation : OK — ${glossaires.length} glossaire(s), ${[...geles].filter((c) => actives.has(c)).length} entrée(s) gelée(s)${elaguer} ; ${fichiersRegles.length} règle(s)${reglesRetirees ? `, dont ${reglesRetirees} obsolète(s) ou rejetée(s) non lue(s)` : ''}, ${documents.length} document(s) sans redite${horsDette}${reditesAElaguer}`,
 );

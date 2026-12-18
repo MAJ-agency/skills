@@ -271,6 +271,34 @@ export function corpsRegle(texte) {
   return { texte: texte.slice(m[0].length), debut: m[0].split('\n').length };
 }
 
+/** Statuts d'une règle dont le texte n'est plus une règle : son énoncé ne se protège plus contre la copie. */
+export const STATUTS_RETIRES = ['obsolete', 'rejected'];
+
+/**
+ * Statut d'une règle, lu dans son en-tête YAML : la ligne `status:` sous `validation:`, sinon une ligne `status:` au
+ * premier niveau. `null` quand l'en-tête manque ou ne porte pas de statut lisible.
+ */
+export function statutRegle(texte) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(texte);
+  if (!m) return null;
+  let dansValidation = false;
+  let statutHaut = null;
+  for (const ligne of m[1].split(/\r?\n/)) {
+    if (/^\S/.test(ligne)) {
+      dansValidation = /^validation\s*:\s*$/.test(ligne);
+      const haut = /^status\s*:\s*["']?([\w-]+)["']?\s*(#.*)?$/.exec(ligne);
+      if (haut) statutHaut = haut[1];
+      continue;
+    }
+    const sous = /^\s+status\s*:\s*["']?([\w-]+)["']?\s*(#.*)?$/.exec(ligne);
+    if (dansValidation && sous) return sous[1];
+  }
+  return statutHaut;
+}
+
+/** Vrai quand le texte de la règle n'est plus une règle (statut `obsolete` ou `rejected`). */
+export const regleRetiree = (texte) => STATUTS_RETIRES.includes(statutRegle(texte));
+
 /** Mots normalisés d'un texte, chacun avec sa ligne (depuis `debut`) : minuscules, toute ponctuation réduite à un blanc. */
 export function mots(texte, debut = 1) {
   const sortie = [];
@@ -292,10 +320,12 @@ const blanchir = (passage) => passage.replace(/[^\n]/g, ' ');
 /**
  * Index des suites de `seuil` mots des corps de règles : clé = la suite, valeur = le fichier de règle et la ligne où
  * elle commence. Un passage entre « » (un libellé, une autre source citée) ou en commentaire HTML coupe la suite.
+ * Une règle obsolète ou rejetée (`regleRetiree`) n'entre pas dans l'index : son texte n'est plus une règle.
  */
 export function indexRegles(regles, seuil = SEUIL) {
   const index = new Map();
   for (const { chemin, texte } of regles) {
+    if (regleRetiree(texte)) continue;
     const { texte: corps, debut } = corpsRegle(texte);
     const morceaux = corps.replace(/<!--[\s\S]*?-->/g, blanchir).split(/(«[^»]*»)/);
     let ligne = debut;
