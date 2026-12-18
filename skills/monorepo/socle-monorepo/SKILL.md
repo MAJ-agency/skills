@@ -47,7 +47,7 @@ Les placeholders des gabarits, **communs à tous les skills de service** : `{{PR
 
 ## Étape 2 — poser la racine
 
-Copier `references/` vers le dépôt selon la table de [`references/TABLE-RACINE.md`](references/TABLE-RACINE.md) — **à lire en entier**, elle fixe chaque source et chaque destination (dont `gitignore` → `.gitignore`, les hooks Husky exécutables, `.claude/settings.json` posé **avant** `graphify claude install`, les gates `scripts/verify/` et `scripts/docs/`, la fiche, le hook et le contrôle de la documentation tirés du skill `documenter`, les ADR `ADR_ALL_ARC-*`, le registre `docs/metier/regles/all/`) — puis substituer les placeholders **dans tous les fichiers copiés**.
+Copier `references/` vers le dépôt selon la table de [`references/TABLE-RACINE.md`](references/TABLE-RACINE.md) — **à lire en entier**, elle fixe chaque source et chaque destination (dont `gitignore` → `.gitignore`, les hooks Husky exécutables, `.claude/settings.json` posé **avant** `graphify claude install`, les gates `scripts/verify/` et `scripts/docs/`, la fiche, le hook et le contrôle de la documentation tirés du skill `documenter`, le module, le gabarit des déclarations et la fiche tirés du skill `documentation-seule`, les ADR `ADR_ALL_ARC-*`, le registre `docs/metier/regles/all/`) — puis substituer les placeholders **dans tous les fichiers copiés**.
 
 **Ne pas créer** `apps/`, `packages/`, `docs/architecture/`, `docs/demandes/` ni `docs/features/<autre>/` : ils naissent avec leur premier fichier. Seul `docs/metier/regles/all/` est posé d'avance : le dossier de contexte existe toujours (`ADR_ALL_ARC-1`).
 
