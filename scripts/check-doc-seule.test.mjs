@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
-import { poserLaChaineSeule, RACINE } from './pose-du-socle.mjs';
+import { ajouterAuPrePush, declarerDans, insererEtape, poserLaChaineSeule, RACINE } from './pose-du-socle.mjs';
 
 const GABARIT = join(RACINE, 'skills/monorepo/socle-monorepo/references');
 const SKILL = join(RACINE, 'skills/monorepo/documentation-seule/references');
@@ -243,4 +243,37 @@ test('dépôt posé avec la chaîne, socle-tests et Anchorpost : le pre-push d�
   ecrire(projet, 'apps/api/src/a.ts', 'export {};\n');
   const code = jouer(projet, {}, hook, refs);
   assert.deepEqual(code.appels, ['pnpm run check', 'pnpm run check:coverage --base-auto', 'pnpm run check:preuves --base-auto']);
+});
+
+test('les gestes d’insertion du banc de pose : CRLF lu comme LF, dernière ligne sans fin de ligne, variante proche refusée', () => {
+  const check = readFileSync(join(GABARIT, 'racine/scripts/check.mjs'), 'utf8');
+  const crlf = (texte) => texte.replace(/\n/g, '\r\n');
+  const etape = ['check:x', 'pnpm check:x', 'un conseil [entre crochets]'];
+  for (const texte of [check, crlf(check), check.replace(/\n$/, '')]) {
+    const apres = insererEtape(texte, etape, { apres: 'lint' });
+    assert.doesNotMatch(apres, /\r/);
+    assert.match(apres, /"eslint \.",\n {4}"[^"]+",\n {2}\],\n {2}\[\n {4}"check:x",\n {4}"pnpm check:x",\n {4}"un conseil \[entre crochets\]",\n {2}\],\n {2}\[\n {4}"check:contexte",/);
+    assert.match(insererEtape(apres, ['check:y', 'pnpm check:y', 'c'], { avant: 'check:x' }), /"check:y",[\s\S]*"check:x",/);
+  }
+  assert.throws(() => insererEtape(check.replace('"check:contexte",', '"check:contextes",'), etape, { avant: 'check:contexte' }), /étape « check:contexte » introuvable/);
+  assert.throws(() => insererEtape(check, etape, { avant: 'check:context' }), /introuvable/);
+
+  const hook = readFileSync(join(GABARIT, 'husky/pre-push'), 'utf8');
+  for (const texte of [hook, crlf(hook), hook.replace(/\n+$/, '')]) {
+    const r = ajouterAuPrePush(texte, ['check:coverage']);
+    assert.doesNotMatch(r, /\r/);
+    assert.ok(r.endsWith("\nfi\nif [ \"$CONTROLES\" = '*' ] || printf '%s\\n' \"$CONTROLES\" | grep -qx 'check:coverage'; then\n  pnpm run check:coverage --base-auto\nfi\n"), r.slice(-200));
+  }
+  assert.throws(() => ajouterAuPrePush(hook.replace("CONTROLES='*'", "CONTROLES='**'"), ['check:coverage']), /liste CONTROLES/);
+
+  const chemins = readFileSync(join(SKILL, 'chemins-documentation.json'), 'utf8');
+  for (const texte of [chemins, crlf(chemins), chemins.replace(/\n$/, '')]) {
+    const r = declarerDans(texte, [['check:x', []], ['lint', ['docs/']]]);
+    assert.doesNotMatch(r, /\r/);
+    const lu = JSON.parse(r).controles;
+    assert.deepEqual(lu.at(-1), { nom: 'check:x', lit: [] });
+    assert.deepEqual(lu.find((c) => c.nom === 'lint'), { nom: 'lint', lit: ['docs/'] });
+    assert.match(r, /^ {4}\{ "nom": "check:x", "lit": \[\] \}$/m);
+  }
+  assert.throws(() => declarerDans(chemins.replace('"controles"', '"controle"'), [['check:x', []]]), /clé « controles » introuvable/);
 });
