@@ -58,6 +58,7 @@ Décisions de l'architecte :
 
 - _(tranché, A-32)_ La PR #182 (hors programme, ouverte, sans label, 9.1.0) relance les workflows CircleCI rouges avec un jeton `CIRCLECI_TOKEN` ; le ticket CI 3 attend qu'elle soit fusionnée ou fermée. Au 2026-11-29 18 h UTC : ouverte, en conflit avec `main`, portée par son auteur ; sa question 6 au produit (« sans jeton : laisser la PR rouge dans la file, ou la renvoyer ? ») est celle que A-32 tranche (renvoyer). #182 fermée sans fusion le 2026-12-06 (A-53).
 - Le job `mutation` sous CircleCI ne signale plus une baisse de score (A-33) tant qu'aucun jeton CircleCI n'est posé.
+- Ticket CI 3, le jeton du capitaine (2026-12-18). Le capitaine a-t-il un jeton CircleCI, malgré P-79 ? Si oui, comment `boucle.sh` sait-il qu'il est là, quand le proxy l'ajoute sans variable `CIRCLECI_TOKEN` ? Le constat et les deux écarts sont sous `## Comments` de [`3-relance-ou-renvoi-sous-circleci.issue.md`](../issues/socles-ci-circleci/issues/3-relance-ou-renvoi-sous-circleci.issue.md).
 
 - _(levé)_ La CI du dépôt `skills` (GitHub Actions) tourne : jobs parallèles depuis #231 (2026-12-04).
 - `test-db` du troisième projet est vert en 22 s sur sa PR #8 : a-t-il vraiment tourné ? (relevé CircleCI, non vérifié).
