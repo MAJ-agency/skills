@@ -2,9 +2,8 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.57.0 — 2026-12-18
+## 9.58.0 — 2026-12-18
 
-<<<<<<< HEAD
 ### Ce qui change
 
 - **Changer de CI par le skill** (skill `socle-chaine-de-production`, P-4). L'entrée `/maj-skills:socle-chaine-de-production changer-de-ci <circleci|actions>` remplace la recette en prose de l'étape 6. La session vérifie la CI posée, part d'une branche `chore/ci-<cible>`, joue le script `scripts/changer-de-ci.mjs` du skill puis `pnpm check`, et ouvre la PR par `gh api`. Le script retire les fichiers, les gates et le script `check:circleci` de l'ancienne CI, pose ceux de la nouvelle, et y insère les fragments de `socle-tests` quand il est posé. Il refuse, sans rien écrire, un projet qui ne porte pas exactement l'autre CI. Un banc du plugin vérifie qu'un projet posé sous une CI puis changé vers l'autre est égal, fichier pour fichier, au même projet posé directement sous l'autre, dans les deux sens.
@@ -14,7 +13,9 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 ### Ce qu'un projet fait pour en profiter
 
 - Rien, tant qu'il ne change pas de CI. Pour en changer : mettre à jour le plugin, puis invoquer l'entrée.
-=======
+
+## 9.57.0 — 2026-12-18
+
 Spec `docs/issues/documentation-seule/`, ticket 1 : sur un diff qui ne touche que de la documentation, le pre-push et `pnpm check` ne jouent que les contrôles que ce diff peut faire échouer.
 
 ### Ce qui change
@@ -29,7 +30,6 @@ Spec `docs/issues/documentation-seule/`, ticket 1 : sur un diff qui ne touche qu
 ### Ce qu'un projet fait pour en profiter
 
 - Un projet neuf l'a à la pose de `socle-monorepo`. Un projet existant attend la repose par le skill `documentation-seule` (ticket 3 de la spec) ; sans repose, rien ne change chez lui.
->>>>>>> origin/main
 
 ## 9.56.0 — 2026-12-17
 
