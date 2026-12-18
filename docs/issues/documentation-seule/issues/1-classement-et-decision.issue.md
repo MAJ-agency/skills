@@ -1,6 +1,6 @@
 # Le skill `documentation-seule`, posé par `socle-monorepo`, avec `check.mjs` et le pre-push
 
-Status: ready-for-agent
+Status: Fait — PR #326
 Type: task
 Modèle: opus — un skill nouveau, un module pur et son contrôle, un gabarit de fiche, un changement de format avec compatibilité, le hook pre-push.
 Blocked by: aucun
@@ -39,3 +39,12 @@ Aujourd'hui, `check.mjs` ne joue qu'une liste fixe d'étapes sur un diff de docu
 - La repose dans un projet existant : ticket 3.
 
 ## Comments
+
+- 2026-12-17, session du ticket — **Le gabarit ne déclare que les étapes de `socle-monorepo`** (point 2). Les autres noms de A-7 (`check:settings`, `check:bancs`, `check:coverage`…) seraient des déclarations orphelines dans un dépôt posé sans la chaîne ni `socle-tests`, et `check:documentation-seule` les refuserait (règle 10). Conséquence jusqu'au ticket 2 : dans un dépôt posé avec la chaîne, ses étapes jouent sur tout diff, et `check:documentation-seule` les refuse. La note de version 9.57.0 le dit.
+- 2026-12-17, session du ticket — **La base au pre-push** (règle 4) est choisie par le module lui-même, sans dépendre de `socle-tests` : le sujet visé par le push, sinon la plus proche de `origin/develop` et des `origin/sujet/*` (develop à égalité), sinon `origin/main` pour un dépôt sans la chaîne. Elle ne reprend pas la fusion recalculée de `coverage-diff` (une branche de mise à jour d'un sujet) : ce cas retombe sur la plus proche des deux bases.
+- 2026-12-17, session du ticket — **Le pre-push appelle le module deux fois** (point 6) : `--choisir-base`, exportée dans `CHECK_BASE`, puis `--base`, qui imprime les contrôles qui jouent ou `*`. `*` lance `pnpm run check` ; une liste lance `CHECK_DOC_SEULE=1 pnpm run check`. Un contrôle ajouté au pre-push lit la même liste ; le commentaire du hook donne la ligne.
+- 2026-12-17, session du ticket — **Les branches jugées** (règle 3) : celles qu'un push vise (`PRE_PUSH_REFS`), la branche courante, et `CIRCLE_BRANCH` ou `GITHUB_HEAD_REF` en CI.
+- 2026-12-17, session du ticket — **Contradictions corrigées dans le même commit** : l'entrée « Documentation seule » de `CONTEXT.md`, le point 7 de l'ADR gabarit `ci-sur-circleci` et le piège du pre-push de `pieges.md` disaient l'ancien mode.
+- 2026-12-17, session du ticket — La section « Reposer dans un dépôt existant » du skill n'est pas écrite : le ticket 3 l'écrit.
+- 2026-12-17, session du ticket — **Deux fichiers hors de « Fichiers chauds »** : `references-agent-integrees.json` (socle-monorepo) reçoit `maj-skills:documentation-seule`, sans quoi le gate `references-agent` d'un projet refuse la fiche qui cite le skill ; `scripts/pose-du-socle.mjs` pose aussi `chemins-documentation.json` à côté des bancs posés, que lit le banc du module.
+- 2026-12-18, architecte — **Trois alertes « High » d'Aikido sur la PR #326** : lecture d'un fichier à chemin calculé, dans `skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs` (lignes 66 et 203) et dans `scripts/pose-du-socle.mjs` (ligne 353). Ces scripts lisent des fichiers du dépôt où ils tournent, avec un chemin construit à partir de sa racine. Aucune entrée ne vient d'un tiers. C'est le même faux positif que celui de P-19 dans la carte du programme `chaine-aikido` ; l'exclusion de P-19 ne couvre que les scripts de la chaîne. L'étendre au skill `documentation-seule` et à `scripts/pose-du-socle.mjs`, ou ignorer les trois alertes, est un réglage d'Aikido fait par le produit.
