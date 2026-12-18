@@ -1,6 +1,6 @@
 # Les étapes posées par les autres skills se déclarent ; `perimetre.mjs` et les deux CI suivent
 
-Status: en cours — claude/documentation-seule-2-declarations
+Status: Fait — PR #333
 Type: task
 Modèle: opus — des insertions dans `check.mjs` et dans le pre-push par plusieurs skills, un script de CI sensible, les deux gabarits de CI, les bancs de pose.
 Blocked by: 1
