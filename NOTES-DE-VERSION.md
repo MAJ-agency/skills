@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.58.0 — 2026-12-18
+## 9.59.0 — 2026-12-18
 
 Programme « définitions d'agents », ticket 5 : les sessions cloud du compte n'ont aucun outil GitHub MCP, et `gh api` en REST fonctionne. Les textes et les messages de la chaîne nomment donc `gh api` en premier.
 
@@ -16,6 +16,18 @@ Programme « définitions d'agents », ticket 5 : les sessions cloud du compte n
 ### Ce qu'un projet fait pour en profiter
 
 - Reposer le fragment `CLAUDE.md` de la fusion, `issue-tracker.md`, `labels.sh`, les scripts `avancement.mjs`, `ticket-libre.mjs` et `next-id.mjs`, et `regles.mjs` de la garde des commandes.
+
+## 9.58.0 — 2026-12-18
+
+### Ce qui change
+
+- **Changer de CI par le skill** (skill `socle-chaine-de-production`, P-4). L'entrée `/maj-skills:socle-chaine-de-production changer-de-ci <circleci|actions>` remplace la recette en prose de l'étape 6. La session vérifie la CI posée, part d'une branche `chore/ci-<cible>`, joue le script `scripts/changer-de-ci.mjs` du skill puis `pnpm check`, et ouvre la PR par `gh api`. Le script retire les fichiers, les gates et le script `check:circleci` de l'ancienne CI, pose ceux de la nouvelle, et y insère les fragments de `socle-tests` quand il est posé. Il refuse, sans rien écrire, un projet qui ne porte pas exactement l'autre CI. Un banc du plugin vérifie qu'un projet posé sous une CI puis changé vers l'autre est égal, fichier pour fichier, au même projet posé directement sous l'autre, dans les deux sens.
+- `socle-tests`, la case **CI** de `chaine-admin.md` et l'ADR « CI sur CircleCI ou GitHub Actions » renvoient à cette entrée.
+- Spec et ticket : `docs/issues/socles-ci-circleci/` (ticket 7, A-54).
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien, tant qu'il ne change pas de CI. Pour en changer : mettre à jour le plugin, puis invoquer l'entrée.
 
 ## 9.57.0 — 2026-12-18
 
