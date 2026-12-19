@@ -649,7 +649,7 @@ function figee(statuts, { exiges = [COUVERTURE] } = {}) {
   return { d, sommet };
 }
 const ecrits = (d) => d.journal().filter((e) => e.methode !== "GET");
-const commentairesFiges = (d) => ecrits(d).filter((e) => e.route === "issues/30/comments" && (e.champs?.body ?? "").includes("<!-- ci-figee-capitaine -->"));
+const commentairesFiges = (d) => ecrits(d).filter((e) => e.route === "issues/30/comments" && (e.champs?.body ?? "").includes("<!-- ci-figee-capitaine "));
 
 test("boucle.sh : un statut exigé figé en attente est dit une fois par sommet, en minutes entières, sans fusion, ni renvoi, ni relance de jobs", () => {
   const { d, sommet } = figee([{ context: COUVERTURE, state: "pending", updated_at: ilYa(95, 40) }]);
@@ -666,6 +666,13 @@ test("boucle.sh : un statut exigé figé en attente est dit une fois par sommet,
   assert.equal(s.status, 0, s.stdout + s.stderr);
   assert.doesNotMatch(s.stdout, /CI FIGÉE/);
   assert.equal(commentairesFiges(d).length, 1);
+  // Mémoire locale perdue (machine recyclée, ou un second capitaine) : la marque du sommet sur la PR suffit.
+  const autre = figee([{ context: COUVERTURE, state: "pending", updated_at: ilYa(95) }]);
+  autre.d.github({ pulls: autre.d.etat().pulls.map((p) => ({ ...p, commentaires: [`<!-- ci-figee-capitaine ${autre.sommet} -->\nCI FIGÉE : …`] })) });
+  const t = autre.d.lancer(BOUCLE);
+  assert.equal(t.status, 0, t.stdout + t.stderr);
+  assert.doesNotMatch(t.stdout, /CI FIGÉE/);
+  assert.equal(commentairesFiges(autre.d).length, 0);
 });
 
 test("boucle.sh : plusieurs contrôles figés sont nommés tous, par ordre alphabétique, avec la durée du plus ancien", () => {

@@ -1,6 +1,6 @@
 # Un contrôle exigé figé en attente se dit, borné
 
-Status: ready-for-agent
+Status: Fait — PR #341
 Type: défaut
 Blocked by: —
 Dépendances: aucune nouvelle
@@ -73,3 +73,5 @@ Chaque banc ci-dessus ciblé (`node --test <fichier>`), puis `pnpm test`, `node 
 - 2026-12-19 — `Q-1` tranchée par `A-2`, la recommandation retenue telle quelle : `ready-for-agent`.
 - 2026-12-19 — Relu seul avant le code : 7 bloquant(s) corrigé(s), 4 doute(s) répondu(s) — maj-skills:axe-de-relecture, Sonnet ; second passage à suivre.
 - 2026-12-19 — Second passage, Sonnet : 3 bloquant(s) et 3 doute(s), corrigés dans le ticket par l'architecte ; pas de troisième passage.
+- 2026-12-19 — Choix par défaut, que le ticket ne tranchait pas : la troisième colonne de `checks_commit` porte, pour un check-run terminé, sa `completed_at` ; elle n'est lue que pour un contrôle non conclu, et ne change donc aucun état. Les champs lus sont ceux de l'API REST de GitHub, sur des routes que le script appelait déjà : `updated_at` d'un statut (`GET /repos/{owner}/{repo}/commits/{ref}/status`), `started_at` et `completed_at` d'un check-run (`GET /repos/{owner}/{repo}/commits/{ref}/check-runs`).
+- 2026-12-19 — Choix prudent, après la revue de ticket (axe Règles) : « une fois par sommet » tient par la mémoire locale `boucle-figees` et par la marque `<!-- ci-figee-capitaine <sommet> -->` relue sur la PR ; une machine recyclée ou un second capitaine ne reposent pas le commentaire. Une marque posée par un autre compte fait aussi taire la ligne : elle ne retient qu'un avis, jamais une fusion.

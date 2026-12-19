@@ -131,9 +131,15 @@ test("file.sh : un check-run exigé démarré depuis 60 min est « CI figée »,
 });
 
 test("file.sh : un check-run exigé sans started_at n'est jamais figé", () => {
-  // Le sommet a un jour : seule la date du contrôle compte, et il n'en a pas.
-  const { d } = ciDe({ exiges: ["qualite"], checks: { qualite: "QUEUED" } });
-  d.git("commit", "-q", "--allow-empty", "--date", ilYa(24 * 60), "-m", "vieux");
+  // Le sommet de la PR a un jour (dates d'auteur et de commit) : seule la date du contrôle compte, et il n'en a pas.
+  const d = depotJouet();
+  Object.assign(d.env, { GIT_AUTHOR_DATE: ilYa(24 * 60), GIT_COMMITTER_DATE: ilYa(24 * 60) });
+  const sha = d.branche("feat/figee", "origin/develop", { "docs/f.md": "f\n" });
+  delete d.env.GIT_AUTHOR_DATE;
+  delete d.env.GIT_COMMITTER_DATE;
+  assert.ok(Date.now() / 1000 - Number(d.git("log", "-1", "--format=%ct", sha)) >= 24 * 3600 - 60, "sommet vieux d'un jour");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ exiges: ["qualite"], checks: { [sha]: { qualite: "QUEUED" } }, pulls: [pr(30, "feat/figee")] });
   assert.equal(etatDe(d), "CI en cours");
 });
 

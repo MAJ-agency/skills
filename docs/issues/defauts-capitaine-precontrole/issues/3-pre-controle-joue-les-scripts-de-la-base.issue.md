@@ -1,6 +1,6 @@
 # Le pré-contrôle joue les scripts de la base
 
-Status: ready-for-agent
+Status: Fait — PR #341
 Type: défaut
 Blocked by: —
 Dépendances: aucune nouvelle
@@ -58,3 +58,5 @@ Spec : [`../defauts-capitaine-precontrole.spec.md`](../defauts-capitaine-precont
 - 2026-12-19 — Ticket ouvert par `A-3`, qui tranche `Q-2`.
 - 2026-12-19 — Relu seul avant le code : 4 bloquant(s) corrigé(s), 1 doute(s) répondu(s) — maj-skills:axe-de-relecture, Sonnet ; second passage à suivre.
 - 2026-12-19 — Second passage, Sonnet : 1 bloquant(s) et 0 doute(s), corrigés dans le ticket par l'architecte ; pas de troisième passage.
+- 2026-12-19 — Forme choisie, que « Où » laissait libre : pas de relance (`exec`) sur la copie de la base ; une fois la base du régime connue, `pre-controle.sh` source le `github.sh` du dossier extrait par `outils_de_la_base` et appelle `passer.sh` et `sujet.sh` de ce dossier, retiré par une trappe à la sortie. Raison : une copie de la base antérieure à ce ticket n'a pas de `pre-controle.sh` qui connaisse la marque de non-rebouclage ; la forme choisie juge par ses scripts quand même. Avant la base connue, seuls `pr_json` et le `git fetch` viennent de la copie jouée.
+- 2026-12-19 — Choix prudent : une base qui porte `scripts/chaine/revue-exigee.mjs` mais pas `sujet.sh` ne retombe pas sur le `sujet.sh` de la branche : la lecture de la carte est vide (comme un `sujet.sh` en erreur aujourd'hui), et une sous-PR sort en 3, jamais en vert.

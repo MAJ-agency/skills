@@ -337,20 +337,27 @@ eligibilite() {
 # jour depuis 60 minutes ou plus (`etat_ci` de github.sh). Cas vécu : un statut CircleCI resté « en attente » sur un
 # workflow fini et vert ; la PR attendait sans fin, et rien ne le disait. `ci_figee <n>` le dit, une fois par sommet
 # (`FIGEES`, une ligne « numéro sommet », comme `ELIGIBLES`) : une ligne `[#n] CI FIGÉE : …` et un commentaire marqué
-# sur la PR. Ni passage, ni renvoi (aucun compte au plafond), ni relance de jobs : GitHub refuse la fusion tant qu'un
-# statut exigé est en attente, et la relance se fait par la CI ou par un push de la session. Une sous-PR figée ne tient
-# pas son sujet. Lecture illisible : rien de dit, rien de noté, au tour suivant.
+# sur la PR, marqué `<!-- ci-figee-capitaine <sommet> -->`. La marque déjà sur la PR vaut la mémoire : une machine
+# recyclée (mémoire perdue) ou un second capitaine ne reposent pas le commentaire. Ni passage, ni renvoi (aucun compte
+# au plafond), ni relance de jobs : GitHub refuse la fusion tant qu'un statut exigé est en attente, et la relance se fait
+# par la CI ou par un push de la session. Une sous-PR figée ne tient pas son sujet. Lecture illisible : rien de dit, rien
+# de noté, au tour suivant.
 FIGEES="$COMMUN/boucle-figees"
-MARQUE_FIGEE='<!-- ci-figee-capitaine -->'
 ci_figee() { # <n>
-  local lu sommet noms minutes ligne
+  local lu sommet noms minutes ligne marque commentaires
   lu=$(ci_figee_de "$1" 2>/dev/null) || return 0
   [ -n "$lu" ] || return 0
   IFS=$'\t' read -r sommet noms minutes <<<"$lu"
   ! grep -qxF "$1 $sommet" "$FIGEES" 2>/dev/null || return 0
+  marque="<!-- ci-figee-capitaine $sommet -->"
+  commentaires=$(lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate 2>/dev/null) || return 0
+  if jq -es --arg m "$marque" 'any(.[][]; (.body // "") | contains($m))' <<<"$commentaires" >/dev/null 2>&1; then
+    echo "$1 $sommet" >>"$FIGEES"
+    return 0
+  fi
   ligne="CI FIGÉE : $noms en attente depuis $minutes min sur le sommet ${sommet:0:7} : ni fusion ni renvoi ; relance : « Rerun workflow » dans la CI, ou un push de la session"
   echo "[#$1] $ligne"
-  commenter "$1" "$MARQUE_FIGEE"$'\n'"$ligne."$'\n\n'"Un contrôle exigé non conclu que rien n'a mis à jour depuis 60 minutes ou plus : le capitaine ne fusionne pas la PR tant qu'il n'est pas vert, et GitHub la refuse aussi. Ce commentaire n'est pas un renvoi : la PR reste dans la file.$PIED_DE_PAGE" &&
+  commenter "$1" "$marque"$'\n'"$ligne."$'\n\n'"Un contrôle exigé non conclu que rien n'a mis à jour depuis 60 minutes ou plus : le capitaine ne fusionne pas la PR tant qu'il n'est pas vert, et GitHub la refuse aussi. Ce commentaire n'est pas un renvoi : la PR reste dans la file.$PIED_DE_PAGE" &&
     echo "$1 $sommet" >>"$FIGEES"
 }
 
