@@ -1774,8 +1774,9 @@ test("sujet.sh fusionner : une sous-PR figée sort en 5 sur « CI figée » sans
     const r = d.lancer(SUJET, "fusionner", "80");
     assert.equal(r.status, 5, `tour ${tour} : ${r.stdout}${r.stderr}`);
     assert.match(r.stdout.trim().split("\n").at(-1), motif, `tour ${tour}`);
-    // L'attente d'`attendre_ci` lirait les check-runs du sommet à chaque demi-minute : une seule lecture ici.
-    assert.equal((d.etat().lectures?.[sommet] ?? 0) - avant, 1, `tour ${tour} : aucune attente rejouée`);
+    // L'attente d'`attendre_ci` lirait les check-runs du sommet à chaque demi-minute, cent vingt fois au plus : ici,
+    // la lecture qui voit un contrôle exigé apparu, puis celle qui voit la CI figée.
+    assert.equal((d.etat().lectures?.[sommet] ?? 0) - avant, 2, `tour ${tour} : aucune attente rejouée`);
   }
   assert.equal(d.etat().pulls[0].merged_at ?? null, null);
   assert.deepEqual(ecritures(d), [], "ni fusion, ni renvoi");

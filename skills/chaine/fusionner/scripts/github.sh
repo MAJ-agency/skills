@@ -939,7 +939,11 @@ CI_BORNE_FIGEE=3600
 etat_ci() {
   local etats
   etats=$(checks_commit "$1" "$2") || return 5
-  printf '%s' "$etats" | jq -Rnr --argjson requis "$3" --argjson borne "$CI_BORNE_FIGEE" '
+  etat_ci_des_lignes "$etats" "$3"
+}
+# Le même jugement sur des lignes de `checks_commit` déjà lues : `etat_ci_des_lignes <lignes> <exigés, tableau JSON>`.
+etat_ci_des_lignes() {
+  printf '%s' "$1" | jq -Rnr --argjson requis "$2" --argjson borne "$CI_BORNE_FIGEE" '
     def rouge: test("^(FAILURE|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE|ERROR)$");
     def vert: test("^(SUCCESS|SKIPPED|NEUTRAL)$");
     def age: if . == "" then null else (sub("\\.[0-9]+Z$"; "Z") | try (now - fromdateiso8601) catch null) end;
@@ -1009,7 +1013,9 @@ checks_exiges() {
 # sommet ne montrent que ceux déjà créés, et un check de synthèse (qui attend toute une matrice) n'apparaît qu'en fin
 # de matrice. Partagée par passer.sh et sujet.sh. Retours : 0 vert ; 1 rouge, la liste sur la sortie standard, une
 # ligne « ␣␣nom : ÉTAT » par check ; 2 aucun check exigé apparu au bout de 5 min (CI non déclenchée) ; 3 encore en
-# attente après 60 min, les contrôles encore en attente sur la sortie standard, séparés par « , » ; 5 GitHub illisible pendant l'attente (lire_github, motif sur la sortie d'erreur) : jamais lu
+# attente après 60 min, les contrôles encore en attente sur la sortie standard, séparés par « , » ; 4, seulement sous
+# ATTENDRE_CI_FIGEE=1 (`sujet.sh fusionner`), CI figée dès la première lecture d'un verdict (`etat_ci_des_lignes`, sans
+# lecture de plus), « contrôles<TAB>minutes » sur la sortie standard, sans attendre la borne ; 5 GitHub illisible pendant l'attente (lire_github, motif sur la sortie d'erreur) : jamais lu
 # comme « encore en attente » ni comme « aucun check ». 6 réglage du dépôt (checks_exiges : une règle de checks exigés vide).
 attendre_ci() {
   local n=$1 sommet=$2 requis etats rouges attente nom c vu s depuis
@@ -1044,6 +1050,10 @@ attendre_ci() {
     done <<<"$requis"
     if [ -n "$rouges" ]; then printf '%s' "$rouges"; return 1; fi
     [ "$attente" = 1 ] || return 0
+    if [ "${ATTENDRE_CI_FIGEE:-0}" = 1 ]; then
+      c=$(etat_ci_des_lignes "$etats" "$(jq -Rnc '[inputs | select(. != "")]' <<<"$requis")")
+      case "$c" in "figée : "*) printf '%s\n' "${c#figée : }"; return 4 ;; esac
+    fi
     sleep 30
   done
   attente=''
