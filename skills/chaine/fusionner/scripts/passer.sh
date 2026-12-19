@@ -256,7 +256,8 @@ fi
 # github.sh. Régime 7, la revue adversariale (ADR « chaîne de production ») : exigée dès que le diff touche du code ou ce
 # que la chaîne exécute (revue-exigee.mjs : apps/, packages/, scripts/, e2e/, un segment à point, un fichier de la racine
 # hors Markdown, un package.json, un CLAUDE.md, docs/agents/), ou un chemin sensible et le fichier des critères du
-# contrat d'origin/develop, jamais de celui de la PR. Régime 8 (A-91, A-105, A-107) : premier contrôle du verdict, avant
+# contrat d'origin/develop, jamais de celui de la PR ; un index généré en Markdown déclaré sur develop n'exige rien, où
+# qu'il vive : la mise à jour ci-dessous le régénère sans faire renvoyer la PR au contrôle d'avant la fusion. Régime 8 (A-91, A-105, A-107) : premier contrôle du verdict, avant
 # toute mise à jour et toute CI, un tour validé pour le contenu de la tête lue après le fetch, sur le diff que la
 # relecture lit ; toute PR est concernée, documentation comprise. Une lecture illisible (A-113) : sautée sans renvoi.
 # Une livraison de sujet en est dispensée, dans les deux régimes (A-92) : chaque sous-PR l'a passée (sujet.sh fusionner).

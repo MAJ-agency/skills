@@ -2,6 +2,18 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.62.0 — 2026-12-19
+
+Spec `docs/issues/defauts-capitaine-precontrole/`, tickets 1 à 3 : trois défauts du capitaine et du pré-contrôle relevés en exploitation.
+
+### Ce qui change
+
+- **Un index généré en Markdown n'exige plus de revue, où qu'il soit** (ticket 1, décision `A-1`). Le capitaine régénère les index quand il met une PR à jour. Un index Markdown rangé sous `scripts/` faisait alors renvoyer une PR de tickets faute de section de revue. L'index est dispensé s'il est déclaré en littéral, avec sa `commande`, dans `scripts/docs/index-generes.json` de la base, et si son chemin finit par `.md`. Un index qui n'est pas du Markdown exige la revue, partout. Un index sensible, sous `.claude/`, `.github/` ou `.husky/`, un `CLAUDE.md` ou le fichier des critères l'exige aussi (`A-4`).
+
+### Ce qu'un projet fait pour en profiter
+
+- Ticket 1 : reposer la copie de `scripts/chaine/revue-exigee.mjs`. Rien d'autre.
+
 ## 9.61.0 — 2026-12-18
 
 Spec `docs/issues/documentation-seule/`, ticket 2 : les étapes que posent la chaîne, `socle-tests` et `anchorpost` déclarent ce qu'elles lisent, et la CI prend son classement dans le module `documentation-seule`.

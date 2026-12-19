@@ -224,6 +224,31 @@ test("pre-controle.sh : relecture suspendue, vert dit « poser `à-fusionner` »
   }
 });
 
+// Ticket 1 de defauts-capitaine-precontrole : le pré-contrôle juge par le `revue-exigee.mjs` d'origin/develop
+// (`outils_de_la_base`) ; le banc y publie la copie corrigée.
+test("pre-controle.sh : relecture suspendue, un index généré en Markdown sous scripts/ ne demande pas de section de revue", () => {
+  const d = monter("suspendue", {
+    "scripts/docs/index-generes.json": JSON.stringify({ index: [{ chemin: "scripts/verify/README.md", commande: "node scripts/docs/adr-index.mjs" }] }),
+  });
+  d.publierChaine();
+  delete d.env.CAPITAINE_ID;
+  versDevelop(d, { labels: [], fichiers: { "scripts/verify/README.md": "- index\n" }, title: "docs(index): index" });
+  const r = d.lancer(PRE, "30");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(dernier(r), /^pré-contrôle #30 : vert, régime 8, relecture suspendue/);
+  assert.deepEqual(d.journal(), [], "le pré-contrôle ne fait que lire");
+  // Témoin : un script voisin sous scripts/, sans section, le capitaine la renverrait.
+  const t = monter("suspendue", {
+    "scripts/docs/index-generes.json": JSON.stringify({ index: [{ chemin: "scripts/verify/README.md", commande: "node scripts/docs/adr-index.mjs" }] }),
+  });
+  t.publierChaine();
+  delete t.env.CAPITAINE_ID;
+  versDevelop(t, { labels: [], fichiers: { "scripts/verify/README.md": "- index\n", "scripts/verify/outil.mjs": "export {};\n" }, title: "docs(index): index" });
+  const s = t.lancer(PRE, "30");
+  assert.equal(s.status, 4, s.stdout + s.stderr);
+  assert.match(dernier(s), /le capitaine la renverrait : sans section « Revue de ticket ».*\(scripts\/verify\/outil\.mjs\)/);
+});
+
 test("renvoyer.sh : relecture suspendue, corriger, rejouer la revue de ticket et les tests de la criticité, puis remettre `à-fusionner`, sans demande de relecture ; `active` ou absent, redemander la relecture", () => {
   for (const mode of ["absent", "active", "suspendue"]) {
     const d = monter(mode);

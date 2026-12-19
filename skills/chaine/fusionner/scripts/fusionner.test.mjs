@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSyn
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
-const { depotJouet, script: scriptDe } = await import(
+const { depotJouet, script: scriptDe, GRAMMAIRE } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url))
     ? "./depot-jouet.mjs"
     : "../../sujet/scripts/depot-jouet.mjs"
@@ -137,6 +137,60 @@ test("passer.sh : un conflit sur un index généré seul est régénéré, puis 
     "PUT pulls/30/merge",
     "DELETE issues/30/labels/%C3%A0-fusionner",
   ]);
+});
+
+// Ticket 1 de defauts-capitaine-precontrole : le défaut vu dans un projet. Régime 8, relecture suspendue (la section de
+// revue se juge comme en régime 7) ; develop déclare un index Markdown généré sous scripts/ (la liste des tickets), que la
+// PR n'a pas régénéré. Le capitaine le régénère en la mettant à jour, puis son second contrôle juge le sommet mis à jour.
+function ticketsEtIndexSousScripts(fichiers) {
+  const d = depotJouet();
+  d.ecrire("scripts/chaine/double-relecture.mjs", readFileSync(script("double-relecture.mjs"), "utf8"));
+  d.ecrire("scripts/docs/identifiants.mjs", readFileSync(GRAMMAIRE, "utf8"));
+  d.ecrire(".claude/chaine.json", `${JSON.stringify({ relecture: { depuis: "2026-11-17T09:00:00Z", mode: "suspendue" } }, null, 2)}\n`);
+  d.ecrire(
+    "scripts/verify/index-tickets.mjs",
+    "import { existsSync, readdirSync, writeFileSync } from 'node:fs';\n" +
+      "const t = existsSync('docs/issues') ? readdirSync('docs/issues').sort() : [];\n" +
+      "writeFileSync('scripts/verify/README.md', t.map((f) => '- ' + f + '\\n').join(''));\n",
+  );
+  d.ecrire(
+    "scripts/docs/index-generes.json",
+    JSON.stringify({ index: [{ chemin: "scripts/verify/README.md", commande: "node scripts/verify/index-tickets.mjs" }] }),
+  );
+  d.ecrire("docs/issues/1-a.issue.md", "# a\n");
+  d.ecrire("scripts/verify/README.md", "- 1-a.issue.md\n");
+  d.commit("chore: index des tickets");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  d.branche("docs/tickets", "origin/develop", { "docs/issues/2-b.issue.md": "# b\n", ...fichiers });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges: ["qualite"],
+    checks: { "*": { qualite: "SUCCESS" } },
+    pulls: [pr(30, "docs/tickets", { title: "docs(issues): ticket b", body: "", commentaires: [] })],
+  });
+  return d;
+}
+
+test("passer.sh : une PR de tickets dont la mise à jour régénère un index Markdown déclaré sous scripts/ entre sans section de revue", () => {
+  const d = ticketsEtIndexSousScripts({});
+  const r = d.lancer(script("passer.sh"), "30");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /mise à jour poussée/);
+  assert.match(r.stdout, /FUSIONNÉE/);
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.developDistant("scripts/verify/README.md") + "\n", "- 1-a.issue.md\n- 2-b.issue.md\n", "index régénéré par le capitaine");
+});
+
+test("passer.sh : la même PR qui touche aussi un script sous scripts/ est renvoyée, le motif nomme le script", () => {
+  const d = ticketsEtIndexSousScripts({ "scripts/outil.mjs": "export {};\n" });
+  const r = d.lancer(script("passer.sh"), "30");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  const motif = r.stdout.trim().split("\n").at(-1);
+  assert.match(motif, /sans section « Revue de ticket » ni « Revue adversariale »/);
+  assert.match(motif, /\(scripts\/outil\.mjs\)/);
+  assert.doesNotMatch(motif, /README/);
+  assert.equal(d.etat().pulls[0].merged_at ?? null, null);
 });
 
 // develop et la PR #31 modifient la même ligne de code.
