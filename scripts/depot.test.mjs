@@ -1964,7 +1964,7 @@ test("tickets poser copie la grille par --reposer-grille et ajoute --controle à
     "| `references/scripts/verify/*` | `scripts/verify/`, sauf `preuves-grille.json` quand le projet l'a déjà (`--reposer-grille` ci-dessous) |",
     "Quand le projet a déjà `scripts/verify/preuves-grille.json`, ne pas l'écraser par la copie : jouer ensuite `node scripts/verify/preuves-cas.mjs --reposer-grille <plugin>/skills/chaine/tickets/references/scripts/verify/preuves-grille.json`, qui reprend la grille du plugin en gardant `cheminsDuProjet` du projet",
   ]);
-  const ligne = /un script `check:tickets` : `([^`]+)`/.exec(skill)?.[1] ?? "";
+  const ligne = /`check:tickets` : `([^`]+)`/.exec(skill)?.[1] ?? "";
   assert.ok(ligne.includes("node scripts/verify/coherence-doc.mjs && node scripts/verify/preuves-cas.mjs --controle && "), `check:tickets : --controle juste après coherence-doc.mjs (${ligne})`);
 });
 

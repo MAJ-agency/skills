@@ -47,7 +47,9 @@ test("la fiche des tests porte la grille par criticité, l'étiquette de cas et 
 test("le relais preuves dit qu'il sort en 2 quand la CLI est un paquet de l'espace de travail, et que ce dépôt l'adapte", () => {
   exiger("skills/monorepo/socle-tests/SKILL.md", [
     // Décision 6 du ticket 86 : où le gate se pose (le pre-push, la fin de tour, la CI).
-    "seulement `pnpm run check:coverage --base-auto` après `pnpm run check`, puis `pnpm run check:preuves --base-auto`",
+    "seulement `pnpm run check:coverage --base-auto` après le bloc qui lance `pnpm run check`, puis `pnpm run check:preuves --base-auto`",
+    // Spec `documentation-seule`, ticket 2 : chacun selon sa déclaration ; la couverture du diff ne lit aucune documentation.
+    "Sur un diff de documentation seule, le pre-push ne lance donc jamais la couverture du diff.",
     "Si la chaîne est posée, `scripts/verify/preuves.mjs` entre dans `gatesRapides` de `.claude/chaine.json` : la fin de tour le joue sans option",
     // A-205 : le coût mesuré, l'arbre de travail jugé (pas le commit poussé), les deux bases d'une PR de mise à jour.
     "(13 à 17 s par passage, mesurés sur Anchorpost à une charge de 14 à 18 : la CLI construit l'index de la base et celui de l'arbre)",

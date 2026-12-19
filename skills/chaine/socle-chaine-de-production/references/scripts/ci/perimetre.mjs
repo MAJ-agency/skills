@@ -26,8 +26,10 @@
 // Écrit SORTIE : { evenement, pr, base, base_sha, tete_sha, de, a, hors, pret, code, doc, titre, corps, notes[] }
 //   - corps : le corps de la PR vérifiée ('' sans PR ou sans corps), que lit scripts/verify/cas-criticite.mjs ;
 //   - code  : autre chose que de la documentation seule (`test-db`) ;
-//   - doc   : documentation seule (`pnpm check` en CHECK_DOC_SEULE=1 dans `qualite`), d'après la liste
-//             blanche de scripts/chemins-documentation.json ;
+//   - doc   : documentation seule (`pnpm check` en CHECK_DOC_SEULE=1 dans `qualite`, avec CHECK_BASE=origin/<base>),
+//             d'après le classement de scripts/chemins-documentation.json, lu par `classer` du module
+//             scripts/verify/documentation-seule.mjs (skill documentation-seule) : une seule définition pour le pre-push,
+//             check.mjs et la CI. Module absent (dépôt non reposé) : aucun diff n'est de la documentation seule ;
 //   - titre : une PR lue vers develop ou un sujet (job `pr-titre`).
 // S'y ajoute un drapeau par job lourd de scripts/ci/jobs.json (`api` pour `test-db` dans le gabarit) : un job lourd
 // ne tourne que si le diff touche un de ses chemins (`jobsLourds`). Ce fichier est de la donnée propre au projet ; la
@@ -43,11 +45,23 @@
 // Sorties : 0 vérifié ou arrêt vert · 1 rouge (rien ne serait vérifié, ou lecture impossible).
 // =============================================================================
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/**
+ * `classer` du module du skill `documentation-seule` : posé à côté (`scripts/verify/`), sinon celui du plugin (les bancs
+ * du plugin). Absent des deux : null, et aucun diff n'est de la documentation seule (contrôle complet).
+ */
+const MODULE_DOCUMENTATION_SEULE = [
+  join(RACINE, 'scripts/verify/documentation-seule.mjs'),
+  fileURLToPath(new URL('../../../../../monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs', import.meta.url)),
+].find((c) => existsSync(c));
+const classer = MODULE_DOCUMENTATION_SEULE
+  ? await import(pathToFileURL(MODULE_DOCUMENTATION_SEULE).href).then((m) => (typeof m.classer === 'function' ? m.classer : null), () => null)
+  : null;
 
 /** Chemin fixe du JSON écrit, persisté par le job `perimetre` (racine /tmp/espace-sortie). */
 export const SORTIE = '/tmp/espace-sortie/ci/perimetre.json';
@@ -62,22 +76,15 @@ export const NOTE_BROUILLON = (n) =>
   `PR #${n} en brouillon : arrêt immédiat, rien n'est vérifié. Ce vert ne prouve rien : le capitaine refuse un brouillon et GitHub n'en fusionne aucun. Le capitaine la sort du brouillon à sa validation, puis la CI la vérifie.`;
 
 /**
- * Diff de documentation seule, d'après la liste blanche : chaque fichier sous un préfixe (ou d'une
- * extension) de documentation, hors exclus. Une liste vide n'est jamais de la documentation seule.
+ * Diff de documentation seule : le classement du module `documentation-seule` (règle 1 de son en-tête). Une liste vide,
+ * une liste absente ou un module absent ne sont jamais de la documentation seule.
  */
-export function documentationSeule(fichiers, chemins) {
-  if (fichiers.length === 0) return false;
-  return fichiers.every(
-    (f) =>
-      !chemins.exclus.some((p) => f.startsWith(p)) &&
-      (chemins.prefixes.some((p) => f.startsWith(p)) || chemins.extensions.some((e) => f.endsWith(e))),
-  );
-}
+const estDocumentation = (fichiers, chemins) => classer !== null && !!chemins && classer(fichiers, chemins) === 'documentation';
 
 /** Ce que les jobs vérifient d'un diff. Un diff vide ou illisible, ou sans liste, vérifie tout. */
 export function decider(fichiers, chemins) {
   if (fichiers.length === 0) return { code: true, doc: false, note: 'Diff vide ou illisible : contrôle complet.' };
-  const doc = chemins ? documentationSeule(fichiers, chemins) : false;
+  const doc = estDocumentation(fichiers, chemins);
   return { code: !doc, doc, note: `${fichiers.length} fichier(s) modifié(s) ; documentation seule : ${doc}` };
 }
 
@@ -119,7 +126,7 @@ export function jobsLourds(fichiers, { code, doc }, { jobs, chemins, tout = fals
   const sous = (f, prefixes) => prefixes.some((p) => f.startsWith(p));
   const lourds = Object.values(jobs.drapeaux).flat();
   const inconnus = fichiers.filter(
-    (f) => !(chemins && documentationSeule([f], chemins)) && !sous(f, lourds) && !sous(f, jobs.sansJobLourd ?? []),
+    (f) => !estDocumentation([f], chemins) && !sous(f, lourds) && !sous(f, jobs.sansJobLourd ?? []),
   );
   if (inconnus.length > 0) return tous(true, `Jobs lourds : tous (${inconnus.length} fichier(s) hors des chemins classés, dont ${inconnus[0]}).`);
   const drapeaux = Object.fromEntries(noms.map((n) => [n, fichiers.some((f) => sous(f, jobs.drapeaux[n]))]));

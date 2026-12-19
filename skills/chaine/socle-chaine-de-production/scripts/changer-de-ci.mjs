@@ -3,7 +3,8 @@
 //   node changer-de-ci.mjs --vers <circleci|actions> --projet <chemin> [--valeur CLE=valeur]…
 // Joué depuis le dossier du skill, dans le plugin. Il fait, et seulement cela, ce que l'étape 6 du skill et l'étape CI de
 // `socle-tests` posent pour une CI et pas pour l'autre : les fichiers de la CI, ses gates et leurs bancs
-// (`scripts/verify/`), son script de `package.json` et son étape de `scripts/check.mjs`, les fragments de `socle-tests`
+// (`scripts/verify/`), son script de `package.json`, son étape de `scripts/check.mjs` et sa déclaration dans
+// `scripts/chemins-documentation.json`, les fragments de `socle-tests`
 // et le workflow de mutation sous GitHub Actions. Il réutilise les fonctions de pose du plugin (`scripts/pose-du-socle.mjs`).
 // Les placeholders `{{PROJET}}`, `{{SCOPE}}` et `{{PROJET_SNAKE}}` se lisent dans la CI retirée (la commande
 // `pnpm --filter @<scope>/<projet>-api test:db` et la ligne `POSTGRES_DB: <projet_snake>_test`), ou se donnent par `--valeur`.
@@ -12,7 +13,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CI, CONFIG_ACTIONS, CONFIG_CIRCLECI, etapeDeCheck, horsDeLaCi, insererSocleTests, insererSocleTestsActions, RACINE } from '../../../../scripts/pose-du-socle.mjs';
+import { CI, CONFIG_ACTIONS, CONFIG_CIRCLECI, declarerDans, etapeDeCheck, horsDeLaCi, insererSocleTests, insererSocleTestsActions, RACINE } from '../../../../scripts/pose-du-socle.mjs';
 
 const GATES = 'skills/chaine/socle-chaine-de-production/references/scripts/verify';
 const MUTATION_ACTIONS = ['skills/monorepo/socle-tests/references/actions/mutation.yml', '.github/workflows/mutation.yml'];
@@ -143,6 +144,26 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
       if (ajoute && !t.includes(`"${ajoute.nom}",`)) throw new Refus(`scripts/check.mjs : l'étape check:actions n'est pas au format du gabarit, ${ajoute.nom} ne s'insère pas avant elle : l'ajouter à la main, puis rejouer`);
     }
     if (t !== lf) ecrire.set('scripts/check.mjs', crlf ? t.replace(/\n/g, '\r\n') : t);
+  }
+  // `scripts/chemins-documentation.json` (skill `documentation-seule`) : l'étape de la CI retirée perd sa déclaration,
+  // celle de la CI posée reçoit la sienne, `"lit": []` (son gate ne lit que la configuration de la CI), juste avant celle
+  // de `check:actions`, comme à la pose, et seulement quand `check:actions` y est déclarée. Sans le fichier,
+  // ou à l'ancienne forme (sans `controles`), rien ne change.
+  const declarationsChemin = join(projet, 'scripts/chemins-documentation.json');
+  if (existsSync(declarationsChemin) && (ajoute || retire)) {
+    const avant = readFileSync(declarationsChemin, 'utf8');
+    let lu = null;
+    try {
+      lu = JSON.parse(avant);
+    } catch {
+      throw new Refus('scripts/chemins-documentation.json : illisible, la déclaration de l’étape de la CI ne s’y écrit pas : le corriger, puis rejouer');
+    }
+    if (Array.isArray(lu?.controles)) {
+      const declareActions = lu.controles.some((c) => c?.nom === 'check:actions');
+      const apres = declarerDans(avant, ajoute && declareActions ? [[ajoute.nom, []]] : [], retire ? [retire.nom] : [], { avant: 'check:actions' });
+      const rendu = avant.includes('\r\n') ? apres.replace(/\n/g, '\r\n') : apres;
+      if (rendu !== avant) ecrire.set('scripts/chemins-documentation.json', rendu);
+    }
   }
   return { ecrire, retirer, signales, socleTests, api };
 }

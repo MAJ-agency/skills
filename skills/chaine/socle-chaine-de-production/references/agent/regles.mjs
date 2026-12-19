@@ -1,7 +1,7 @@
 /**
  * Règles des hooks Claude Code du projet (ADR « chaîne de production »), en fonctions pures : les
  * scripts de hook (garde-fichiers, garde-commandes, garde-github) les appliquent, et `regles.test.mjs` les éprouve
- * (`node --test scripts/agent/`, dans `pnpm check:tickets`).
+ * (`node --test scripts/agent/`, dans `pnpm check:bancs`).
  *
  * Ce que les règles disent « jamais » et qu'une consigne ne garantit pas : le hook le refuse avant
  * que l'agent ne construise dessus, au lieu d'attendre le pre-push ou la CI.
