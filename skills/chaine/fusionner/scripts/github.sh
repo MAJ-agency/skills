@@ -899,7 +899,7 @@ date_de_validation() {
     { echo "GitHub illisible ($DEPOT/issues/$1/events) : événements d'une forme inattendue" >&2; return 5; }
 }
 
-# Checks d'un commit, une ligne « nom<TAB>état » par check, états au format de
+# Checks d'un commit, une ligne « nom<TAB>état<TAB>date » par check, états au format de
 # `statusCheckRollup` : conclusion en majuscules (SUCCESS, FAILURE, SKIPPED…) pour un check
 # terminé, sinon son statut (QUEUED, IN_PROGRESS) ; les statuts de commit (SUCCESS, FAILURE,
 # ERROR, PENDING) s'y ajoutent. Un check par nom : le plus récent (id le plus grand). Deux
@@ -910,6 +910,9 @@ date_de_validation() {
 # commencé avant, ou un statut écrit avant, est ignoré. Sur un brouillon, chaque job s'arrête vert sans rien vérifier
 # (décision du produit du 2026-12-08, P-79) : ce vert reste sur le sommet sorti du brouillon tant que la CI n'a pas été
 # relancée, et n'est jamais lu comme une preuve. Un check sans date (jamais rendu par GitHub) est gardé.
+# La date, troisième colonne (vide sans elle), est celle de la dernière mise à jour du contrôle (ticket 2 de
+# defauts-capitaine-precontrole) : `updated_at` d'un statut de commit, `started_at` d'un check-run en cours (`queued`,
+# `in_progress`), `completed_at` d'un check-run terminé. Qui lit deux colonnes (`awk '$1 == n { c = $2 }'`) reste juste.
 checks_commit() {
   local runs statuts lignes depuis=${2:-}
   runs=$(lire_github "$DEPOT/commits/$1/check-runs?per_page=100" --paginate) || return 5
@@ -917,11 +920,50 @@ checks_commit() {
   # Une forme inattendue (champ absent) est une panne aussi : rien n'est écrit avant que tout soit lu.
   lignes=$(jq -rs --arg d "$depuis" '[.[].check_runs[] | select($d == "" or ((.started_at // "") == "") or (.started_at >= $d))]
     | group_by(.name) | map(max_by(.id))[]
-    | "\(.name)\t\(if .status == "completed" then (.conclusion // "" | ascii_upcase) else (.status | ascii_upcase) end)"' <<<"$runs" 2>/dev/null &&
+    | "\(.name)\t\(if .status == "completed" then (.conclusion // "" | ascii_upcase) else (.status | ascii_upcase) end)\t\(if .status == "completed" then (.completed_at // "") else (.started_at // "") end)"' <<<"$runs" 2>/dev/null &&
     jq -r --arg d "$depuis" '.statuses[] | select($d == "" or ((.updated_at // "") == "") or (.updated_at >= $d))
-    | "\(.context)\t\(.state | ascii_upcase)"' <<<"$statuts" 2>/dev/null) ||
+    | "\(.context)\t\(.state | ascii_upcase)\t\(.updated_at // "")"' <<<"$statuts" 2>/dev/null) ||
     { echo "GitHub illisible ($DEPOT/commits/$1) : checks d'une forme inattendue" >&2; return 5; }
   [ -z "$lignes" ] || printf '%s\n' "$lignes"
+}
+
+# État de la CI exigée d'un sommet : `etat_ci <sommet> <depuis> <exigés, tableau JSON>`, une ligne :
+#   « vert », « sans CI » (aucun contrôle exigé posé), « rouge : <contrôles> », « figée : <contrôles><TAB><minutes> »,
+#   « en cours ». Rouge l'emporte sur figée, figée sur en cours. Un contrôle exigé non conclu est figé quand sa date
+#   (`checks_commit`, troisième colonne) a 60 minutes ou plus (CI_BORNE_FIGEE, en secondes) : rien ne l'a mis à jour depuis.
+#   Sans date, jamais figé. Les contrôles figés se nomment tous, par ordre alphabétique ; les minutes, entières et
+#   arrondies vers le bas, sont celles du plus ancien (ticket 2 de defauts-capitaine-precontrole, décision A-2). Figée
+#   n'est jamais vert : la PR n'entre pas, et GitHub refuse la fusion tant qu'un statut exigé est en attente.
+#   Retour 5 : checks illisibles (`checks_commit`).
+CI_BORNE_FIGEE=3600
+etat_ci() {
+  local etats
+  etats=$(checks_commit "$1" "$2") || return 5
+  printf '%s' "$etats" | jq -Rnr --argjson requis "$3" --argjson borne "$CI_BORNE_FIGEE" '
+    def rouge: test("^(FAILURE|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE|ERROR)$");
+    def vert: test("^(SUCCESS|SKIPPED|NEUTRAL)$");
+    def age: if . == "" then null else (sub("\\.[0-9]+Z$"; "Z") | try (now - fromdateiso8601) catch null) end;
+    [inputs | split("\t") | {key: .[0], value: {e: .[1], d: (.[2] // "")}}]
+    | from_entries as $c
+    | ($requis | map(select(($c[.].e // "") | rouge))) as $rouges
+    | if ([$requis[] | select($c[.] != null)] | length) == 0 then "sans CI"
+      elif ($rouges | length) > 0 then "rouge : " + ($rouges | join(", "))
+      elif all($requis[]; ($c[.].e // "") | vert) then "vert"
+      else ([$requis[] | select($c[.] != null and (($c[.].e) | vert | not)) | {n: ., a: ($c[.].d | age)}
+             | select(.a != null and .a >= $borne)] | sort_by(.n)) as $f
+        | if ($f | length) > 0 then "figée : " + ($f | map(.n) | join(", ")) + "\t" + (($f | map(.a) | max) / 60 | floor | tostring)
+          else "en cours" end
+      end'
+}
+# CI figée d'une PR, pour la boucle : « sommet<TAB>contrôles<TAB>minutes », rien si elle n'est pas figée. Retour 5 :
+# GitHub illisible ; 6 : réglage du dépôt (`checks_exiges`).
+ci_figee_de() {
+  local sommet requis depuis etat
+  sommet=$(pr_sommet "$1") || return 5
+  requis=$(checks_exiges) || return $?
+  depuis=$(sortie_du_brouillon "$1") || return 5
+  etat=$(etat_ci "$sommet" "$depuis" "$requis") || return 5
+  case "$etat" in "figée : "*) printf '%s\t%s\n' "$sommet" "${etat#figée : }" ;; esac
 }
 
 # Checks exigés sur develop, en tableau JSON. D'abord les rulesets (`rules/branches/develop` :
@@ -967,7 +1009,7 @@ checks_exiges() {
 # sommet ne montrent que ceux déjà créés, et un check de synthèse (qui attend toute une matrice) n'apparaît qu'en fin
 # de matrice. Partagée par passer.sh et sujet.sh. Retours : 0 vert ; 1 rouge, la liste sur la sortie standard, une
 # ligne « ␣␣nom : ÉTAT » par check ; 2 aucun check exigé apparu au bout de 5 min (CI non déclenchée) ; 3 encore en
-# attente après 60 min ; 5 GitHub illisible pendant l'attente (lire_github, motif sur la sortie d'erreur) : jamais lu
+# attente après 60 min, les contrôles encore en attente sur la sortie standard, séparés par « , » ; 5 GitHub illisible pendant l'attente (lire_github, motif sur la sortie d'erreur) : jamais lu
 # comme « encore en attente » ni comme « aucun check ». 6 réglage du dépôt (checks_exiges : une règle de checks exigés vide).
 attendre_ci() {
   local n=$1 sommet=$2 requis etats rouges attente nom c vu s depuis
@@ -1004,6 +1046,12 @@ attendre_ci() {
     [ "$attente" = 1 ] || return 0
     sleep 30
   done
+  attente=''
+  while IFS= read -r nom; do
+    c=$(printf '%s\n' "$etats" | awk -F '\t' -v n="$nom" '$1 == n { c = $2 } END { print c }')
+    case "$c" in SUCCESS | SKIPPED | NEUTRAL) ;; *) attente="$attente${attente:+, }$nom" ;; esac
+  done <<<"$requis"
+  printf '%s\n' "$attente"
   return 3
 }
 

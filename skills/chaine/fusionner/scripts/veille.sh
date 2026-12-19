@@ -4,7 +4,8 @@
 # `boucle.sh` s'arrête sur FILE VIDE ; une PR étiquetée `à-fusionner` ensuite n'est vue par
 # personne. La veille lance la boucle, puis sonde la file (une lecture GitHub, pas de CI) toutes
 # les `pause` secondes et relance la boucle dès qu'une PR est « prête » ou « CI rouge ». Une PR
-# « CI en cours », « attend », « bloquée » ou en brouillon ne relance rien d'elle-même ; sauf, en régime 8 (A-243, A-256),
+# « CI en cours », « CI figée » (la boucle l'a dite, A-2 de defauts-capitaine-precontrole), « attend », « bloquée » ou en
+# brouillon ne relance rien d'elle-même ; sauf, en régime 8 (A-243, A-256),
 # « CI en cours » : si la clé `relecture` est sur `origin/develop` ou sur un `origin/sujet/*` (lue par `git show`, sans
 # github.sh), la sonde écrit « n en-cours » et une PR qui entre en « CI en cours » relance la boucle une fois, qui
 # contrôle son verdict avant sa CI. Un second push pendant la CI laisse la ligne inchangée : ce sommet se juge au

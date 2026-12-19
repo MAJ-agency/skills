@@ -332,6 +332,28 @@ eligibilite() {
   return 0
 }
 
+# CI figée (ticket 2 de defauts-capitaine-precontrole, décision A-2) : file.sh lit « CI figée : <contrôles> » (vers
+# develop) ou « sujet/<nom> : CI figée : <contrôles> » (sous-PR) quand un contrôle exigé non conclu n'a pas été mis à
+# jour depuis 60 minutes ou plus (`etat_ci` de github.sh). Cas vécu : un statut CircleCI resté « en attente » sur un
+# workflow fini et vert ; la PR attendait sans fin, et rien ne le disait. `ci_figee <n>` le dit, une fois par sommet
+# (`FIGEES`, une ligne « numéro sommet », comme `ELIGIBLES`) : une ligne `[#n] CI FIGÉE : …` et un commentaire marqué
+# sur la PR. Ni passage, ni renvoi (aucun compte au plafond), ni relance de jobs : GitHub refuse la fusion tant qu'un
+# statut exigé est en attente, et la relance se fait par la CI ou par un push de la session. Une sous-PR figée ne tient
+# pas son sujet. Lecture illisible : rien de dit, rien de noté, au tour suivant.
+FIGEES="$COMMUN/boucle-figees"
+MARQUE_FIGEE='<!-- ci-figee-capitaine -->'
+ci_figee() { # <n>
+  local lu sommet noms minutes ligne
+  lu=$(ci_figee_de "$1" 2>/dev/null) || return 0
+  [ -n "$lu" ] || return 0
+  IFS=$'\t' read -r sommet noms minutes <<<"$lu"
+  ! grep -qxF "$1 $sommet" "$FIGEES" 2>/dev/null || return 0
+  ligne="CI FIGÉE : $noms en attente depuis $minutes min sur le sommet ${sommet:0:7} : ni fusion ni renvoi ; relance : « Rerun workflow » dans la CI, ou un push de la session"
+  echo "[#$1] $ligne"
+  commenter "$1" "$MARQUE_FIGEE"$'\n'"$ligne."$'\n\n'"Un contrôle exigé non conclu que rien n'a mis à jour depuis 60 minutes ou plus : le capitaine ne fusionne pas la PR tant qu'il n'est pas vert, et GitHub la refuse aussi. Ce commentaire n'est pas un renvoi : la PR reste dans la file.$PIED_DE_PAGE" &&
+    echo "$1 $sommet" >>"$FIGEES"
+}
+
 # CI rouge sur le sommet d'une PR de la file : une relance des jobs rouges, puis renvoi.
 # Tous les workflows du sommet comptent : « Secret Detection » vit dans « Security Scan », pas
 # dans « CI » (cas vécu : quatre PR restées rouges, jamais relancées ni renvoyées).
@@ -525,6 +547,11 @@ traiter_sujets() {
     awk -F '\t' 'NR == FNR { if ($2 == "CI en cours" || $2 ~ /^sujet\/[^ ]+ : CI en cours$/) k[$1]; next } { split($0, c, " ") } c[1] in k' \
       <(printf '%s\n' "$liste") "$ELIGIBLES" >"$ELIGIBLES.nouveau" && mv "$ELIGIBLES.nouveau" "$ELIGIBLES"
   fi
+  # La mémoire de la CI figée ne garde que les PR encore dans la file.
+  if [ -n "$lue" ] && [ -f "$FIGEES" ]; then
+    awk -F '\t' 'NR == FNR { k[$1]; next } { split($0, c, " ") } c[1] in k' \
+      <(printf '%s\n' "$liste") "$FIGEES" >"$FIGEES.nouveau" && mv "$FIGEES.nouveau" "$FIGEES"
+  fi
   # Sous-PR en route, « sujet<TAB>numéro<TAB>état », dans l'ordre de file.sh (numéro croissant).
   enroute=$(awk -F '\t' -v s="$sautees" 'index(s, " " $1 " ") == 0 && match($2, /^sujet\/[^ ]+ : /) {
       e = substr($2, RLENGTH + 1)
@@ -610,6 +637,7 @@ traiter_sujets() {
       # (les autres attendent leur tour, plus haut, sans lecture), voit son verdict contrôlé avant sa CI, une fois par
       # sommet ; renvoyée (sortie 4), elle rend son sujet.
       'CI en cours') eligibilite "$n" develop ;;
+      'CI figée : '* | sujet/*' : CI figée : '*) ci_figee "$n" ;;
       sujet/*' : CI en cours')
         if ! eligibilite "$n" "$tient"; then
           geste='renvoyée'
@@ -889,6 +917,11 @@ while :; do
       elif [[ "$derniere" == *"CI non déclenchée"* ]]; then
         echo "[#$n] sans CI : de côté jusqu'à la prochaine fusion"
         attente_fusion="$attente_fusion$n "
+      elif [[ "$derniere" == "[#$n] checks exigés toujours en attente après 60 min"* ]]; then
+        # Un contrôle exigé encore en attente au bout de l'attente du passage (A-2) : la PR est mise de côté, jamais un
+        # ARRÊT de toute la boucle ; la file la dira « CI figée » si rien ne le met à jour.
+        echo "[#$n] CI toujours en attente : de côté jusqu'à la prochaine fusion"
+        attente_fusion="$attente_fusion$n "
       elif [[ "$derniere" == "[#$n] push refusé par le hook pre-push"* ]]; then
         # Trace de husky : le hook refuse la mise à jour, la PR est à corriger. Renvoyée avec la sortie du hook ;
         # sautée si le renvoi échoue. Un refus du distant (sans trace) tombe dans l'ARRÊT ci-dessous.
@@ -907,8 +940,10 @@ while :; do
     *) echo "ARRÊT sur #$n (sortie $rc)"; exit "$rc" ;;
   esac
 done
-attente=$(bash "$outils/file.sh" | awk -F '\t' '$2 ~ /CI en cours$/ { printf " #%s", $1 }')
-echo "FILE VIDE $(date +%H:%M)${attente:+ (CI en cours :$attente)}"
+fin_file=$(bash "$outils/file.sh") || fin_file=''
+attente=$(awk -F '\t' '$2 ~ /CI en cours$/ { printf " #%s", $1 }' <<<"$fin_file")
+figees=$(awk -F '\t' '$2 ~ /CI figée : / { printf " #%s", $1 }' <<<"$fin_file")
+echo "FILE VIDE $(date +%H:%M)${attente:+ (CI en cours :$attente)}${figees:+ (CI figée :$figees)}"
 # Pour le compte rendu : sujets prêts à livrer, et séries de la file à proposer au regroupement.
 echo "SUJETS"; bash "$SUJET" etat 2>/dev/null || true
 echo "SÉRIES restantes (préfixe de branche ou prio:haute : à proposer, sujet.sh regrouper <nom> <pr>…)"; bash "$SUJET" series 2>/dev/null || true

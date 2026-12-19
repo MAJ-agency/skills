@@ -1213,6 +1213,19 @@ fusionner() {
   elif [ "${verdict%%$'\n'*}" != à-jour ]; then mettre_a_jour; fi
   for tour in 1 2 3; do
     rafraichir_passage
+    # CI figée (A-2 de defauts-capitaine-precontrole) : un contrôle exigé non conclu que rien n'a mis à jour depuis
+    # 60 minutes ou plus ; la sous-PR n'attend pas 60 minutes de plus à chaque tour : reprise, aucun renvoi.
+    local requis_ci depuis_ci etat_lu
+    requis_ci=$(checks_exiges) || {
+      [ $? != 6 ] || sortir 11 "#$n : réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop, aucun renvoi"
+      sortir 5 "#$n : GitHub illisible à la lecture des checks exigés (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
+    }
+    depuis_ci=$(sortie_du_brouillon "$n") || sortir 5 "#$n : GitHub illisible à la lecture des événements (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
+    etat_lu=$(etat_ci "$sommet" "$depuis_ci" "$requis_ci") || sortir 5 "#$n : GitHub illisible à la lecture des checks (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
+    if [[ "$etat_lu" == "figée : "* ]]; then
+      etat_lu=${etat_lu#figée : }
+      sortir 5 "CI figée : ${etat_lu%%$'\t'*} en attente depuis ${etat_lu##*$'\t'} min sur #$n ($(git rev-parse --short "$sommet")) : reprise au tour suivant, aucun renvoi ; relance : « Rerun workflow » dans la CI, ou un push de la session"
+    fi
     rouges=$(attendre_ci "$n" "$sommet") && statut=0 || statut=$?
     case $statut in
       0) ;;

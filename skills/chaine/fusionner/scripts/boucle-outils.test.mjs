@@ -631,3 +631,72 @@ exit 1
   assert.doesNotMatch(r.stdout, /FILE VIDE/);
   assert.deepEqual(lu(), []);
 });
+
+// ——— Ticket 2 de defauts-capitaine-precontrole (décision A-2) : CI figée, dite une fois par sommet ——————————————————
+const ilYa = (minutes, secondes = 0) => new Date(Date.now() - (minutes * 60 + secondes) * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+const COUVERTURE = "ci/circleci: couverture";
+// Le jouet, la chaîne du plugin publiée sur develop, la PR #30 vers develop et ses statuts de commit.
+function figee(statuts, { exiges = [COUVERTURE] } = {}) {
+  const d = depotJouet();
+  d.publierChaine();
+  const sommet = d.branche("feat/figee", "origin/develop", { "docs/f.md": "f\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges,
+    statuts: { "#30": statuts },
+    pulls: [{ number: 30, title: "docs(demo): figee", head: "feat/figee", base: "develop", labels: ["à-fusionner"] }],
+  });
+  return { d, sommet };
+}
+const ecrits = (d) => d.journal().filter((e) => e.methode !== "GET");
+const commentairesFiges = (d) => ecrits(d).filter((e) => e.route === "issues/30/comments" && (e.champs?.body ?? "").includes("<!-- ci-figee-capitaine -->"));
+
+test("boucle.sh : un statut exigé figé en attente est dit une fois par sommet, en minutes entières, sans fusion, ni renvoi, ni relance de jobs", () => {
+  const { d, sommet } = figee([{ context: COUVERTURE, state: "pending", updated_at: ilYa(95, 40) }]);
+  const r = d.lancer(BOUCLE);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const ligne = `[#30] CI FIGÉE : ${COUVERTURE} en attente depuis 95 min sur le sommet ${sommet.slice(0, 7)} : ni fusion ni renvoi ; relance : « Rerun workflow » dans la CI, ou un push de la session`;
+  assert.equal(r.stdout.split("\n").filter((l) => l.includes("CI FIGÉE")).join("\n"), ligne);
+  assert.equal(commentairesFiges(d).length, 1);
+  assert.match(commentairesFiges(d)[0].champs.body, new RegExp(`en attente depuis 95 min sur le sommet ${sommet.slice(0, 7)}`));
+  assert.deepEqual(ecrits(d).map((e) => `${e.methode} ${e.route}`), ["POST issues/30/comments"], "ni fusion, ni label, ni relance de jobs");
+  assert.equal(d.etat().pulls[0].merged_at ?? null, null);
+  // Le tour suivant, même sommet : rien de plus.
+  const s = d.lancer(BOUCLE);
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+  assert.doesNotMatch(s.stdout, /CI FIGÉE/);
+  assert.equal(commentairesFiges(d).length, 1);
+});
+
+test("boucle.sh : plusieurs contrôles figés sont nommés tous, par ordre alphabétique, avec la durée du plus ancien", () => {
+  const { d } = figee(
+    [
+      { context: "ci/b", state: "pending", updated_at: ilYa(90) },
+      { context: "ci/a", state: "pending", updated_at: ilYa(70) },
+    ],
+    { exiges: ["ci/b", "ci/a"] },
+  );
+  const f = d.lancer(scriptDe("fusionner", "file.sh"));
+  assert.equal(f.stdout.trim().split("\t")[1], "CI figée : ci/a, ci/b");
+  const r = d.lancer(BOUCLE);
+  assert.match(r.stdout, /^\[#30\] CI FIGÉE : ci\/a, ci\/b en attente depuis 90 min sur le sommet /m);
+  assert.match(commentairesFiges(d)[0].champs.body, /CI FIGÉE : ci\/a, ci\/b en attente depuis 90 min/);
+});
+
+test("boucle.sh : FILE VIDE nomme les PR figées à part, (CI figée : #n)", () => {
+  const { d } = figee([{ context: COUVERTURE, state: "pending", updated_at: ilYa(61) }]);
+  const r = d.lancer(BOUCLE);
+  assert.match(r.stdout, /^FILE VIDE \d\d:\d\d \(CI figée : #30\)$/m);
+  assert.doesNotMatch(r.stdout, /CI en cours : #30/);
+});
+
+test("boucle.sh : CI figée, un nouveau sommet est dit à nouveau", () => {
+  const { d } = figee([{ context: COUVERTURE, state: "pending", updated_at: ilYa(61) }]);
+  d.lancer(BOUCLE);
+  assert.equal(commentairesFiges(d).length, 1);
+  const nouveau = d.branche("feat/figee", "origin/feat/figee", { "docs/g.md": "g\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const r = d.lancer(BOUCLE);
+  assert.match(r.stdout, new RegExp(`^\\[#30\\] CI FIGÉE : .* sur le sommet ${nouveau.slice(0, 7)} `, "m"));
+  assert.equal(commentairesFiges(d).length, 2);
+});

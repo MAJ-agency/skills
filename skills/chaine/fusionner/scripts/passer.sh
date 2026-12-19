@@ -457,7 +457,9 @@ while :; do
     2) sortir 3 "aucun check sur le sommet après 5 min : CI non déclenchée (un push de la session propriétaire la lancera)" ;;
     5) sortir 5 "GitHub illisible pendant l'attente de la CI : pause, puis reprise" ;;
     6) sortir 3 "réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop ; la PR n'entre pas tant qu'un admin ne l'a pas faite" ;;
-    *) sortir 3 "checks exigés toujours en attente après 60 min" ;;
+    # La PR est mise de côté par la boucle, jamais un ARRÊT (A-2 de defauts-capitaine-precontrole) : `rouges` porte ici
+    # les contrôles encore en attente.
+    *) sortir 3 "checks exigés toujours en attente après 60 min : ${rouges%$'\n'} ; de côté jusqu'à la prochaine fusion (relance : « Rerun workflow » dans la CI, ou un push de la session)" ;;
   esac
   sommet_lu=$(pr_sommet "$N") || sortir 5 "GitHub illisible à la relecture du sommet de la PR (cause ci-dessus) : pause, puis reprise"
   [ "$sommet_lu" = "$sommet" ] || sortir 5 "la PR a reçu un push pendant la CI, relancer"

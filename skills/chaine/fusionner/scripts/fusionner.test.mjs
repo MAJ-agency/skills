@@ -91,6 +91,94 @@ test("file.sh : sous-PR de sujet, livraisons de sujet (sujet/ et livraison inter
   assert.deepEqual(d.journal(), [], "file.sh ne fait que lire");
 });
 
+// ——— Ticket 2 de defauts-capitaine-precontrole (décision A-2) : un contrôle exigé figé en attente ————————————————
+// Une date `minutes` (et `secondes`) avant maintenant, au format de GitHub.
+const ilYa = (minutes, secondes = 0) => new Date(Date.now() - (minutes * 60 + secondes) * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+const STATUT = "ci/circleci: couverture";
+// La PR #30 vers develop, ses checks et statuts de commit donnés ; rend le jouet et le sommet.
+function ciDe({ exiges = [STATUT], checks = {}, statuts = [], debuts, base = "develop", sujet = false } = {}) {
+  const d = depotJouet();
+  if (sujet) d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+  const sha = d.branche("feat/figee", sujet ? "origin/sujet/lot" : "origin/develop", { "docs/f.md": "f\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges,
+    checks: { [sha]: checks },
+    statuts: { [sha]: statuts },
+    ...(debuts ? { debutsChecks: { [sha]: debuts } } : {}),
+    pulls: [pr(30, "feat/figee", { base })],
+  });
+  return { d, sha };
+}
+const etatDe = (d) => d.lancer(script("file.sh")).stdout.trim().split("\t")[1];
+
+test("file.sh : un statut exigé en attente est en cours à 59 min et figé à 60, rouge l'emporte, sans date jamais figé", () => {
+  const en = (statuts, checks = {}, exiges = [STATUT]) => etatDe(ciDe({ statuts, checks, exiges }).d);
+  assert.equal(en([{ context: STATUT, state: "pending", updated_at: ilYa(59) }]), "CI en cours");
+  assert.equal(en([{ context: STATUT, state: "pending", updated_at: ilYa(60) }]), `CI figée : ${STATUT}`);
+  assert.equal(en([{ context: STATUT, state: "pending", updated_at: ilYa(60) }], { qualite: "FAILURE" }, [STATUT, "qualite"]), "CI rouge : qualite");
+  assert.equal(en([{ context: STATUT, state: "pending" }]), "CI en cours");
+  const d = ciDe({ statuts: [{ context: STATUT, state: "pending", updated_at: ilYa(60) }] }).d;
+  d.lancer(script("file.sh"));
+  assert.deepEqual(d.journal(), [], "file.sh ne fait que lire");
+});
+
+test("file.sh : un check-run exigé démarré depuis 60 min est « CI figée », à 59 min en cours", () => {
+  for (const etat of ["IN_PROGRESS", "QUEUED"]) {
+    assert.equal(etatDe(ciDe({ exiges: ["qualite"], checks: { qualite: etat }, debuts: { qualite: ilYa(60) } }).d), "CI figée : qualite", etat);
+    assert.equal(etatDe(ciDe({ exiges: ["qualite"], checks: { qualite: etat }, debuts: { qualite: ilYa(59) } }).d), "CI en cours", etat);
+  }
+});
+
+test("file.sh : un check-run exigé sans started_at n'est jamais figé", () => {
+  // Le sommet a un jour : seule la date du contrôle compte, et il n'en a pas.
+  const { d } = ciDe({ exiges: ["qualite"], checks: { qualite: "QUEUED" } });
+  d.git("commit", "-q", "--allow-empty", "--date", ilYa(24 * 60), "-m", "vieux");
+  assert.equal(etatDe(d), "CI en cours");
+});
+
+test("file.sh : un contrôle figé l'emporte sur un autre en cours depuis moins de 60 min sur le même sommet", () => {
+  const { d } = ciDe({
+    exiges: [STATUT, "qualite"],
+    checks: { qualite: "IN_PROGRESS" },
+    debuts: { qualite: ilYa(30) },
+    statuts: [{ context: STATUT, state: "pending", updated_at: ilYa(60) }],
+  });
+  assert.equal(etatDe(d), `CI figée : ${STATUT}`);
+});
+
+test("file.sh : une sous-PR dont un contrôle exigé est figé rend sujet/<nom> : CI figée", () => {
+  const { d } = ciDe({ sujet: true, base: "sujet/lot", statuts: [{ context: STATUT, state: "pending", updated_at: ilYa(61) }] });
+  assert.equal(etatDe(d), `sujet/lot : CI figée : ${STATUT}`);
+});
+
+test("passer.sh : un contrôle exigé toujours en attente est nommé, et la boucle met la PR de côté au lieu de s'arrêter", () => {
+  // Un statut mis à jour à l'instant reste « en cours » pour file.sh ; `attendre_ci` (sleep immédiat du jouet) l'attend
+  // jusqu'à sa borne, puis rend 3.
+  const { d } = ciDe({ statuts: [{ context: STATUT, state: "pending", updated_at: ilYa(0) }] });
+  d.github({ pulls: [pr(30, "feat/figee", { title: "docs(demo): figee" })] });
+  const r = d.lancer(script("passer.sh"), "30");
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout.trim().split("\n").at(-1), /^\[#30\] checks exigés toujours en attente après 60 min : ci\/circleci: couverture ; de côté jusqu'à la prochaine fusion/);
+  // La boucle : la file lit la PR prête (ses trois premières lectures des check-runs : `--rouges`, les sujets, la file),
+  // puis le passage voit le contrôle en attente jusqu'à la borne ; la PR de côté, la boucle va jusqu'à FILE VIDE.
+  const b8 = depotJouet();
+  b8.publierChaine();
+  const sommet = b8.branche("feat/figee", "origin/develop", { "docs/f.md": "f\n" });
+  b8.git("switch", "-q", "--detach", "origin/develop");
+  b8.github({
+    exiges: ["qualite"],
+    checks: { [sommet]: { qualite: ["SUCCESS", "SUCCESS", "SUCCESS", "IN_PROGRESS"] } },
+    pulls: [pr(30, "feat/figee", { title: "docs(demo): figee" })],
+  });
+  const b = b8.lancer(script("boucle.sh"));
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  assert.match(b.stdout, /^\[#30\] CI toujours en attente : de côté jusqu'à la prochaine fusion$/m);
+  assert.doesNotMatch(b.stdout, /ARRÊT/);
+  assert.match(b.stdout, /FILE VIDE/);
+  assert.equal(b8.etat().pulls[0].merged_at ?? null, null);
+});
+
 const ADR = "docs/adr";
 const index = (...adr) => adr.map((f) => `- ${f}\n`).join("");
 

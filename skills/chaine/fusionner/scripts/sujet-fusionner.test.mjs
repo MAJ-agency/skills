@@ -1755,3 +1755,28 @@ test("ascendance documentaire : le gate tickets se rejoue sur le squash ; une ca
   assert.ok(commentaires.some((e) => (e.champs?.body ?? "").includes("<!-- gate-squash-documentaire-capitaine -->")), "la PR est commentée");
   assert.ok(horsPassage(f.d).some((e) => e.methode === "DELETE" && /issues\/80\/labels\//.test(e.route)), "à-fusionner retiré");
 });
+
+// ——— Ticket 2 de defauts-capitaine-precontrole (décision A-2) : une sous-PR à CI figée ——————————————————————————————
+test("sujet.sh fusionner : une sous-PR figée sort en 5 sur « CI figée » sans rejouer l'attente, et le même motif au tour suivant", () => {
+  const ilYa = (minutes) => new Date(Date.now() - minutes * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+  const d = depotJouet();
+  d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+  const sommet = d.branche("docs/sous", "origin/sujet/lot", { "docs/sous.md": "sous\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges: ["ci/circleci: couverture"],
+    statuts: { [sommet]: [{ context: "ci/circleci: couverture", state: "pending", updated_at: ilYa(61) }] },
+    pulls: [{ number: 80, title: "docs(sous): sous", head: "docs/sous", base: "sujet/lot", labels: ["à-fusionner"] }],
+  });
+  const motif = new RegExp(`^CI figée : ci/circleci: couverture en attente depuis 61 min sur #80 \\(${sommet.slice(0, 7)}\\) : reprise au tour suivant, aucun renvoi`);
+  for (const tour of [1, 2]) {
+    const avant = d.etat().lectures?.[sommet] ?? 0;
+    const r = d.lancer(SUJET, "fusionner", "80");
+    assert.equal(r.status, 5, `tour ${tour} : ${r.stdout}${r.stderr}`);
+    assert.match(r.stdout.trim().split("\n").at(-1), motif, `tour ${tour}`);
+    // L'attente d'`attendre_ci` lirait les check-runs du sommet à chaque demi-minute : une seule lecture ici.
+    assert.equal((d.etat().lectures?.[sommet] ?? 0) - avant, 1, `tour ${tour} : aucune attente rejouée`);
+  }
+  assert.equal(d.etat().pulls[0].merged_at ?? null, null);
+  assert.deepEqual(ecritures(d), [], "ni fusion, ni renvoi");
+});
