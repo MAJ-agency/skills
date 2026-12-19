@@ -45,8 +45,8 @@ Spec : [`../defauts-capitaine-precontrole.spec.md`](../defauts-capitaine-precont
 | Le chemin de repli : `pre-controle.sh` copié hors de `scripts/chaine/` (comme sous `~/.claude/plugins/marketplaces/maj/skills/chaine/fusionner/scripts/`), joué sur le dépôt jouet, juge par les scripts d'`origin/develop` et sort 4 sur la PR du défaut vu | `pre-controle.test.mjs` « pre-controle.sh : joué hors de scripts/chaine/, comme depuis le plugin installé, il juge par les scripts de la base » |
 | Aucune écriture sur GitHub et aucun dossier temporaire laissé, dans chacun des cas ci-dessus | les tests ci-dessus, par `aucuneEcriture` et la lecture de `TMPDIR` |
 | Une base sans `scripts/chaine/revue-exigee.mjs` (les bancs du plugin) : les scripts d'à côté, les bancs existants restent verts | `pre-controle.test.mjs` et `skills/chaine/fusionner/scripts/relecture-suspendue.test.mjs` entiers, inchangés |
-| La version du plugin monte et sa note est en tête de `NOTES-DE-VERSION.md`, avec ses sections | `scripts/depot.test.mjs` « la règle d'ascendance du plugin 7.16.0 : version, note de version en tête, renvoi du README » |
-| La montée est mineure | sans test : elle se juge contre la version de `main` au moment de livrer, qu'un test de la branche ne connaît pas (commentaire de `scripts/depot.test.mjs` avant le test « une sous-PR à la fois par sujet ») |
+| La version du plugin monte (mineure) | sans test : la montée se juge contre la version de `main` au moment de livrer, que la branche ne connaît pas ; le test d'ascendance de `scripts/depot.test.mjs` « la règle d'ascendance du plugin 7.16.0 : version, note de version en tête, renvoi du README » tient seulement que la note de tête porte la version de `.claude-plugin/plugin.json` |
+| La note en tête de `NOTES-DE-VERSION.md` dit ce qu'une session gagne et que le projet ne repose que la copie de `pre-controle.sh` | sans test : texte libre, jugé à la relecture |
 | `SKILL.md` (« Pré-contrôle de la session auteur ») et `references/CONTENU.md` disent d'où viennent les scripts joués et la sortie 3 nouvelle | sans test : que ces phrases disent vrai ne se juge qu'en les lisant contre le code ; un test de présence de phrase ne prouverait que les mots, la relecture juge le reste (critère « Redite » de `.claude/rules/documentation.md`) ; la longueur de `SKILL.md` est tenue par `scripts/depot.test.mjs` « aucun SKILL.md ne dépasse 200 lignes » |
 
 ## Vérification
@@ -57,3 +57,4 @@ Spec : [`../defauts-capitaine-precontrole.spec.md`](../defauts-capitaine-precont
 
 - 2026-12-19 — Ticket ouvert par `A-3`, qui tranche `Q-2`.
 - 2026-12-19 — Relu seul avant le code : 4 bloquant(s) corrigé(s), 1 doute(s) répondu(s) — maj-skills:axe-de-relecture, Sonnet ; second passage à suivre.
+- 2026-12-19 — Second passage, Sonnet : 1 bloquant(s) et 0 doute(s), corrigés dans le ticket par l'architecte ; pas de troisième passage.
