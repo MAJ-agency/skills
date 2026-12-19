@@ -1213,12 +1213,16 @@ fusionner() {
   elif [ "${verdict%%$'\n'*}" != à-jour ]; then mettre_a_jour; fi
   for tour in 1 2 3; do
     rafraichir_passage
-    rouges=$(attendre_ci "$n" "$sommet") && statut=0 || statut=$?
+    # CI figée (A-2 de defauts-capitaine-precontrole) : un contrôle exigé non conclu que rien n'a mis à jour depuis
+    # 60 minutes ou plus ; `attendre_ci` le voit à sa première lecture (ATTENDRE_CI_FIGEE, retour 4), et la sous-PR
+    # n'attend pas 60 minutes de plus à chaque tour : reprise, aucun renvoi.
+    rouges=$(ATTENDRE_CI_FIGEE=1 attendre_ci "$n" "$sommet") && statut=0 || statut=$?
     case $statut in
       0) ;;
       1) sortir 3 "checks rouges sur #$n :$(awk -F ' : ' '{ sub(/^ +/, "", $1); printf " %s ;", $1 }' <<<"$rouges")" ;;
       5) sortir 5 "#$n : GitHub illisible pendant l'attente de la CI (cause ci-dessus) : reprise au tour suivant, aucun renvoi" ;;
       6) sortir 11 "#$n : réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop, aucun renvoi" ;;
+      4) sortir 5 "CI figée : ${rouges%%$'\t'*} en attente depuis ${rouges##*$'\t'} min sur #$n ($(git rev-parse --short "$sommet")) : reprise au tour suivant, aucun renvoi ; relance : « Rerun workflow » dans la CI, ou un push de la session" ;;
       *)
         [ "$pousse" = 0 ] ||
           sortir 8 "#$n : mise à jour avec $base poussée, CI pas finie : repasse au tour suivant (aucun renvoi)"

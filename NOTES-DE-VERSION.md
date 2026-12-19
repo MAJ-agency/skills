@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.62.0 — 2026-12-19
+
+Spec `docs/issues/defauts-capitaine-precontrole/`, tickets 1 à 3 : trois défauts du capitaine et du pré-contrôle relevés en exploitation.
+
+### Ce qui change
+
+- **Un index généré en Markdown n'exige plus de revue, où qu'il soit** (ticket 1, décision `A-1`). Le capitaine régénère les index quand il met une PR à jour. Un index Markdown rangé sous `scripts/` faisait alors renvoyer une PR de tickets faute de section de revue. L'index est dispensé s'il est déclaré en littéral, avec sa `commande`, dans `scripts/docs/index-generes.json` de la base, et si son chemin finit par `.md`. Un index qui n'est pas du Markdown exige la revue, partout. Un index sensible, sous `.claude/`, `.github/` ou `.husky/`, un `CLAUDE.md` ou le fichier des critères l'exige aussi (`A-4`).
+- **Le pré-contrôle juge avec les scripts de la base, comme le capitaine** (ticket 3, décision `A-3`). `pre-controle.sh` jouait `github.sh`, `passer.sh` et `sujet.sh` de la branche de la session. Une branche partie avant une mise à niveau de la chaîne gardait les anciens : son pré-contrôle était vert, puis le capitaine, qui joue ceux de develop, renvoyait la PR. Le pré-contrôle extrait maintenant ces scripts d'`origin/develop`, ou d'`origin/sujet/<nom>` pour une sous-PR. S'il ne peut pas les lire, ou si la copie de la base rend un code inattendu, il sort en 3 et dit de rejouer après `git fetch origin <base>`.
+- **Un contrôle exigé figé en attente se dit, et n'arrête plus la boucle** (ticket 2, décision `A-2`). Un statut CircleCI exigé restait parfois « en attente » alors que le workflow était fini et vert. La boucle attendait la PR sans fin, sans rien dire. Un contrôle exigé non conclu que rien n'a mis à jour depuis 60 minutes ou plus est maintenant « CI figée ». La boucle le dit une fois par sommet, dans son journal et par un commentaire sur la PR, avec les deux façons de relancer : « Rerun workflow » dans la CI, ou un push de la session. Elle ne fusionne pas la PR et ne la renvoie pas. Quand l'attente d'un passage atteint sa limite, `passer.sh` nomme le contrôle encore en attente, et la boucle met la PR de côté au lieu de s'arrêter. `sujet.sh fusionner` ne rejoue plus l'attente sur une sous-PR figée.
+
+### Ce qu'un projet fait pour en profiter
+
+- Ticket 1 : reposer la copie de `scripts/chaine/revue-exigee.mjs`.
+- Ticket 3 : reposer la copie de `scripts/chaine/pre-controle.sh`. Une session qui joue le pré-contrôle du plugin installé en profite sans repose.
+- Ticket 2 : reposer les copies de `scripts/chaine/github.sh`, `file.sh`, `boucle.sh`, `passer.sh`, `veille.sh` et `sujet.sh`.
+
 ## 9.61.0 — 2026-12-18
 
 Spec `docs/issues/documentation-seule/`, ticket 2 : les étapes que posent la chaîne, `socle-tests` et `anchorpost` déclarent ce qu'elles lisent, et la CI prend son classement dans le module `documentation-seule`.

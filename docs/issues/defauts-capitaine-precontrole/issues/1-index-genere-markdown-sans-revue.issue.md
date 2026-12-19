@@ -1,6 +1,6 @@
 # Un index généré en Markdown n'exige pas de revue
 
-Status: ready-for-agent
+Status: Fait — PR #341
 Type: défaut
 Blocked by: —
 Dépendances: aucune nouvelle
@@ -55,3 +55,5 @@ Une PR qui ne porte que de la documentation (des tickets, une carte) ne doit pas
 - 2026-12-19 — Ticket ouvert au relevé des défauts du capitaine et du pré-contrôle.
 - 2026-12-19 — Relu seul avant le code : 3 bloquant(s) corrigé(s), 1 doute(s) répondu(s) — maj-skills:axe-de-relecture, Sonnet ; second passage à suivre.
 - 2026-12-19 — Second passage, Sonnet : 0 bloquant(s) et 2 doute(s), corrigés dans le ticket par l'architecte ; pas de troisième passage.
+- 2026-12-19 — Réalisé sur `fix/defauts-capitaine-precontrole`, avec les tickets 3 et 2 (une montée de version, 9.62.0). La décision 3 du ticket 39 de `gouverner-nos-boucles` porte maintenant la mention de son amendement par `A-1` (`.claude/rules/documentation.md`, « Quand une décision change »).
+- 2026-12-19 — Banc du pré-contrôle (`relecture-suspendue.test.mjs`) : avec le ticket 3, le pré-contrôle joue `passer.sh` d'`origin/develop` ; le banc y publie donc aussi les calculs que ce script appelle (`chemins-sensibles.mjs`, `decision-relecteur.mjs`, `verdict.mjs`, `meme-contenu.sh`).

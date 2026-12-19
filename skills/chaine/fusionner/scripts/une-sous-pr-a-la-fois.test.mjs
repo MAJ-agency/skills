@@ -581,3 +581,17 @@ test("boucle.sh : une lecture en panne pendant que la boucle tient une sous-PR p
   assert.match(r.stdout, entree(81), r.stdout);
   assert.deepEqual(poussees(r), [80], "la plus ancienne n'est mise à jour qu'après l'entrée de celle que la mémoire tenait");
 });
+
+// Ticket 2 de defauts-capitaine-precontrole (décision A-2) : une sous-PR dont un contrôle exigé est figé (aucune mise à
+// jour depuis 60 minutes ou plus) n'est pas en route : elle ne tient pas son sujet, la suivante est prise.
+test("une sous-PR à CI figée ne tient pas son sujet", () => {
+  const d = sousPrDeSujets({ lot: [80, 81] });
+  const sha = teteDe(d, 80);
+  const debut = new Date(Date.now() - 61 * 60000).toISOString().replace(/\.\d+Z$/, "Z");
+  d.github({ checks: { ...d.etat().checks, [sha]: { qualite: "IN_PROGRESS" } }, debutsChecks: { [sha]: debut } });
+  const r = d.lancer(BOUCLE);
+  assert.match(r.stdout, /^\[#80\] CI FIGÉE : qualite en attente depuis 61 min sur le sommet /m);
+  assert.match(r.stdout, entree(81), r.stdout);
+  assert.doesNotMatch(r.stdout, /attend son tour|tenu par #80/);
+  assert.deepEqual(fusionnees(d), [81]);
+});

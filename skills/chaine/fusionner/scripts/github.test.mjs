@@ -361,7 +361,7 @@ test("checks_commit : un corps vide ou une erreur sort en 5, jamais une liste vi
   const sha = d.git("rev-parse", "HEAD");
   d.github({ checks: { "*": { qualite: "SUCCESS" } } });
   const lire = () => fonction(d, 'checks_commit "$1"', sha);
-  assert.equal(lire().stdout, "qualite\tSUCCESS\n");
+  assert.equal(lire().stdout, "qualite\tSUCCESS\t\n");
   for (const panne of [
     { route: "/check-runs", sortie: "", code: 0, erreur: "" },
     { route: "/check-runs" },
@@ -373,6 +373,25 @@ test("checks_commit : un corps vide ou une erreur sort en 5, jamais une liste vi
     assert.equal(r.status, 5, `${JSON.stringify(panne)} : ${r.stdout}${r.stderr}`);
     assert.equal(r.stdout, "", JSON.stringify(panne));
   }
+});
+
+// Ticket 2 de defauts-capitaine-precontrole : la date de la dernière mise à jour de chaque contrôle, en troisième
+// colonne : `updated_at` d'un statut de commit, `started_at` d'un check-run en cours.
+test("checks_commit : un statut de commit et un check-run portent leur date de mise à jour", () => {
+  const d = depotJouet();
+  const sha = d.git("rev-parse", "HEAD");
+  d.github({
+    checks: { "*": { qualite: "IN_PROGRESS", lint: "SUCCESS" } },
+    debutsChecks: { [sha]: { qualite: "2026-12-19T08:00:00Z" } },
+    statuts: { "*": [{ context: "ci/circleci: couverture", state: "pending", updated_at: "2026-12-19T07:30:00Z" }] },
+  });
+  const r = fonction(d, 'checks_commit "$1"', sha);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.trim().split("\n").sort(), [
+    "ci/circleci: couverture\tPENDING\t2026-12-19T07:30:00Z",
+    "lint\tSUCCESS\t",
+    "qualite\tIN_PROGRESS\t2026-12-19T08:00:00Z",
+  ]);
 });
 
 // Verrou du passage (ticket 4 de capitaine-a-jour-et-teste) : `prendre_passage` pose son commentaire, relit, et ne
