@@ -1,12 +1,12 @@
 # Un contrôle exigé figé en attente se dit, borné
 
-Status: needs-triage
+Status: ready-for-agent
 Type: défaut
 Blocked by: —
 Dépendances: aucune nouvelle
 Fichiers chauds: `skills/chaine/fusionner/scripts/github.sh` (`checks_commit`, `attendre_ci`), `skills/chaine/fusionner/scripts/file.sh` (`ci_jq`, `ci_de`, en-tête), `skills/chaine/fusionner/scripts/boucle.sh`, `skills/chaine/fusionner/scripts/passer.sh` (étape 5), `skills/chaine/sujet/scripts/sujet.sh` (`fusionner`, attente de la CI), `skills/chaine/fusionner/scripts/lot.sh`, `skills/chaine/fusionner/scripts/veille.sh`, `skills/chaine/sujet/scripts/faux-gh.mjs`, `skills/chaine/fusionner/SKILL.md`, `skills/chaine/fusionner/references/CONTENU.md`, `NOTES-DE-VERSION.md`, `.claude-plugin/plugin.json`
 
-Spec : [`../defauts-capitaine-precontrole.spec.md`](../defauts-capitaine-precontrole.spec.md), défaut 2. Part de `main`. En `needs-triage` tant que `Q-1` n'est pas tranchée : le comportement ci-dessous est la recommandation de la spec, à confirmer ou à corriger par l'architecte avant de passer à `ready-for-agent`.
+Spec : [`../defauts-capitaine-precontrole.spec.md`](../defauts-capitaine-precontrole.spec.md), défaut 2, décision `A-2`. Part de `main`.
 
 ## Le besoin
 
@@ -17,7 +17,7 @@ La règle de sûreté ne change pas : jamais de fusion avec un contrôle exigé 
 ## Où
 
 - `github.sh`, `checks_commit` (l. 913-925) : chaque ligne porte en plus, en troisième colonne, la date de la dernière mise à jour du contrôle (`updated_at` du statut, `started_at` du check-run, vide sans date). Les appelants qui lisent deux colonnes (`attendre_ci`, `ci_de` de `file.sh`, `sujet.sh` l. 1136-1138) restent justes.
-- `file.sh` : un état nouveau, `CI figée : <contrôles>`, quand aucun contrôle exigé n'est rouge et qu'au moins un contrôle exigé non conclu n'a pas été mis à jour depuis la borne (`Q-1`, recommandation : 60 min) ; un contrôle sans date n'est jamais figé. Rouge l'emporte sur figé, figé sur « en cours ». Même état pour une sous-PR (`sujet/<nom> : CI figée : …`). L'en-tête de `file.sh` le décrit.
+- `file.sh` : un état nouveau, `CI figée : <contrôles>`, quand aucun contrôle exigé n'est rouge et qu'au moins un contrôle exigé non conclu n'a pas été mis à jour depuis la borne (`A-2` : 60 min) ; un contrôle sans date n'est jamais figé. Rouge l'emporte sur figé, figé sur « en cours ». Même état pour une sous-PR (`sujet/<nom> : CI figée : …`). L'en-tête de `file.sh` le décrit.
 - `boucle.sh` : sur « CI figée », une ligne `[#n] CI FIGÉE : <contrôle> en attente depuis <durée> sur le sommet <sha court> : ni fusion ni renvoi ; relance : « Rerun workflow » dans la CI, ou un push de la session`, une fois par sommet (mémoire comme `boucle-eligibles`), et un commentaire marqué sur la PR, une fois par sommet, qui dit la même chose. Ni passage, ni renvoi (aucun compte dans `plafonds.renvoisParPR`), ni relance de jobs. Une sous-PR figée ne tient pas son sujet. `FILE VIDE` nomme les PR figées à part : `(CI figée : #n)`.
 - `passer.sh` (l. 452-460), `sujet.sh fusionner` (l. 1216-1225), `lot.sh` (l. 305-314) : le retour 3 d'`attendre_ci` dit le contrôle encore en attente ; `passer.sh` le classe comme une mise de côté (comme « CI non déclenchée »), jamais un ARRÊT de la boucle ; `sujet.sh` sort sans rejouer l'attente au tour suivant tant que le sommet n'a pas changé.
 - `veille.sh` : « CI figée » ne relance pas la boucle (comme « CI en cours »).
@@ -27,7 +27,7 @@ La règle de sûreté ne change pas : jamais de fusion avec un contrôle exigé 
 
 ## Décisions
 
-- `Q-1` de la spec, recommandation reprise ici : borne de 60 min depuis la dernière mise à jour du contrôle ; le dire seulement (ligne et commentaire, une fois par sommet) ; jamais de renvoi, jamais de lecture de la CI hors de GitHub ; la sortie 3 d'`attendre_ci` met la PR de côté au lieu d'arrêter la boucle.
+- `A-2` de la spec : la borne et le geste, tels que « Où » les décrit.
 - Jamais de fusion avec un contrôle exigé non vert : aucun chemin de ce ticket ne lit « figé » comme vert.
 
 ## Surfaces
@@ -51,3 +51,4 @@ Chaque banc ci-dessus ciblé (`node --test <fichier>`), puis `pnpm test`, `node 
 ## Comments
 
 - 2026-12-19 — Ticket ouvert au relevé des défauts du capitaine et du pré-contrôle, en `needs-triage` sur `Q-1`.
+- 2026-12-19 — `Q-1` tranchée par `A-2`, la recommandation retenue telle quelle : `ready-for-agent`.

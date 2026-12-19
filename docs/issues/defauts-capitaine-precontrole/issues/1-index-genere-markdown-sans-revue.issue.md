@@ -14,7 +14,7 @@ Une PR qui ne porte que de la documentation (des tickets, une carte) ne doit pas
 
 ## Où
 
-- `skills/chaine/fusionner/scripts/revue-exigee.mjs`, `cheminExige` (l. 212-238) : un chemin est dispensé quand il est, tel que git l'écrit (non cité entre guillemets, NFC, sans repli de casse, comme l'exception actuelle de l. 233), dans `base.generes` **et** que le chemin déclaré finit par `.md`. Cette dispense passe avant `CODE`, `RACINE_HORS_MARKDOWN`, `EXECUTABLE`, `CONFIGURATION`, `RC` et `DOCS_AGENTS` ; elle ne passe jamais avant `base.illisible`, une citation mal formée (`c === null`), un chemin sensible (`base.sensibles`), le fichier des critères (`base.criteres`), `CLAUDE_MD` ni un segment à point (`SEGMENT_A_POINT` : `.claude/`, `.github/`, `.husky/`) (`Q-3`, défaut prudent). Un index généré déclaré qui ne finit pas par `.md` n'a plus aucune dispense, `docs/agents/` compris : c'est la règle de `A-1`, une seule pour tous les dossiers.
+- `skills/chaine/fusionner/scripts/revue-exigee.mjs`, `cheminExige` (l. 212-238) : un chemin est dispensé quand il est, tel que git l'écrit (non cité entre guillemets, NFC, sans repli de casse, comme l'exception actuelle de l. 233), dans `base.generes` **et** que le chemin déclaré finit par `.md`. Cette dispense passe avant `CODE`, `RACINE_HORS_MARKDOWN`, `EXECUTABLE`, `CONFIGURATION`, `RC` et `DOCS_AGENTS` ; elle ne passe jamais avant `base.illisible`, une citation mal formée (`c === null`), un chemin sensible (`base.sensibles`), le fichier des critères (`base.criteres`), `CLAUDE_MD` ni un segment à point (`SEGMENT_A_POINT` : `.claude/`, `.github/`, `.husky/`) (`A-4`). Un index généré déclaré qui ne finit pas par `.md` n'a plus aucune dispense, `docs/agents/` compris : c'est la règle de `A-1`, une seule pour tous les dossiers.
 - Le commentaire d'en-tête (l. 59-82) et celui de `lireBase` (l. 143-152) suivent ; `lireUne` ne change pas (la liste lue reste celle des entrées littérales à `commande`).
 - `skills/chaine/fusionner/references/CONTENU.md`, l. 59 (« `docs/agents/` (sauf un index généré … ) ») et l. 105 (la liste des bancs), et le commentaire de `passer.sh` l. 255-262 : la dispense dite une fois, pour un index généré en Markdown où qu'il vive.
 - Appelants qui héritent sans changement : `motifSansRevue`, `motifsDuCapitaine` (capitaine, pré-contrôle, check `PR titre` du socle par `pr-titre.mjs`), `relectureSimple` et `double-relecture.mjs` (Relecteur), `sujet.sh fusionner`.
@@ -23,7 +23,7 @@ Une PR qui ne porte que de la documentation (des tickets, une carte) ne doit pas
 ## Décisions
 
 - `A-1` de la spec : la règle. Le ticket 39 de `gouverner-nos-boucles` (décision 3, « Remèdes écartés ») porte l'ancienne, amendée.
-- `Q-3`, défaut prudent : un index Markdown déclaré qui est aussi un chemin sensible, le fichier des critères, un `CLAUDE.md` ou sous un segment à point reste exigé.
+- `A-4` de la spec : les familles qui restent exigées.
 - L'extension se lit sur le chemin déclaré, en minuscules exactes (`.md`) ; `README.MD` déclaré n'est pas dispensé. La session tranche seule tout autre cas de bord par le refus (le chemin exige la revue) et le note sous `## Comments`.
 - Le plugin monte sa version (mineure), avec sa note dans `NOTES-DE-VERSION.md` : ce qu'un projet gagne, et qu'il n'a rien à reposer d'autre que la copie de `revue-exigee.mjs`.
 
