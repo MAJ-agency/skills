@@ -10,9 +10,12 @@ Spec `docs/issues/defauts-capitaine-precontrole/`, tickets 1 à 3 : trois défau
 
 - **Un index généré en Markdown n'exige plus de revue, où qu'il soit** (ticket 1, décision `A-1`). Le capitaine régénère les index quand il met une PR à jour. Un index Markdown rangé sous `scripts/` faisait alors renvoyer une PR de tickets faute de section de revue. L'index est dispensé s'il est déclaré en littéral, avec sa `commande`, dans `scripts/docs/index-generes.json` de la base, et si son chemin finit par `.md`. Un index qui n'est pas du Markdown exige la revue, partout. Un index sensible, sous `.claude/`, `.github/` ou `.husky/`, un `CLAUDE.md` ou le fichier des critères l'exige aussi (`A-4`).
 
+- **Le pré-contrôle juge avec les scripts de la base, comme le capitaine** (ticket 3, décision `A-3`). `pre-controle.sh` jouait `github.sh`, `passer.sh` et `sujet.sh` de la branche de la session. Une branche partie avant une mise à niveau de la chaîne gardait les anciens : son pré-contrôle était vert, puis le capitaine, qui joue ceux de develop, renvoyait la PR. Le pré-contrôle extrait maintenant ces scripts d'`origin/develop`, ou d'`origin/sujet/<nom>` pour une sous-PR. S'il ne peut pas les lire, ou si la copie de la base rend un code inattendu, il sort en 3 et dit de rejouer après `git fetch origin <base>`.
+
 ### Ce qu'un projet fait pour en profiter
 
-- Ticket 1 : reposer la copie de `scripts/chaine/revue-exigee.mjs`. Rien d'autre.
+- Ticket 1 : reposer la copie de `scripts/chaine/revue-exigee.mjs`.
+- Ticket 3 : reposer la copie de `scripts/chaine/pre-controle.sh`. Une session qui joue le pré-contrôle du plugin installé en profite sans repose.
 
 ## 9.61.0 — 2026-12-18
 

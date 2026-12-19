@@ -224,11 +224,16 @@ test("pre-controle.sh : relecture suspendue, vert dit « poser `à-fusionner` »
   }
 });
 
-// Ticket 1 de defauts-capitaine-precontrole : le pré-contrôle juge par le `revue-exigee.mjs` d'origin/develop
-// (`outils_de_la_base`) ; le banc y publie la copie corrigée.
+// Ticket 1 de defauts-capitaine-precontrole : le pré-contrôle juge par les scripts d'origin/develop (`outils_de_la_base`,
+// ticket 3) ; le banc y publie la chaîne corrigée et les calculs que `passer.sh` appelle.
+const CALCULS = {
+  "scripts/chaine/chemins-sensibles.mjs": readFileSync(scriptDe("revue-adversariale", "chemins-sensibles.mjs"), "utf8"),
+  ...Object.fromEntries(["decision-relecteur.mjs", "verdict.mjs", "meme-contenu.sh"].map((n) => [`scripts/chaine/${n}`, readFileSync(scriptDe("fusionner", n), "utf8")])),
+};
 test("pre-controle.sh : relecture suspendue, un index généré en Markdown sous scripts/ ne demande pas de section de revue", () => {
   const d = monter("suspendue", {
     "scripts/docs/index-generes.json": JSON.stringify({ index: [{ chemin: "scripts/verify/README.md", commande: "node scripts/docs/adr-index.mjs" }] }),
+    ...CALCULS,
   });
   d.publierChaine();
   delete d.env.CAPITAINE_ID;
@@ -240,6 +245,7 @@ test("pre-controle.sh : relecture suspendue, un index généré en Markdown sous
   // Témoin : un script voisin sous scripts/, sans section, le capitaine la renverrait.
   const t = monter("suspendue", {
     "scripts/docs/index-generes.json": JSON.stringify({ index: [{ chemin: "scripts/verify/README.md", commande: "node scripts/docs/adr-index.mjs" }] }),
+    ...CALCULS,
   });
   t.publierChaine();
   delete t.env.CAPITAINE_ID;
