@@ -2168,6 +2168,27 @@ export function branchesPoussees(commande, brancheCourante = () => null) {
 
 export const RAISON_HOOKS_GIT =
   "hooks git sautés (--no-verify, -n, HUSKY=0, core.hooksPath, include.path, alias.*, GIT_CONFIG_*) : ils sont le pare-feu local, corriger ce qu'ils signalent. Un banc installe ses hooks dans son dépôt jouet par son script, jamais par une commande de session.";
+/** Le dossier de hooks que pose Husky 9 (`prepare: husky`) : `core.hooksPath` y vise, et `.husky/_` n'est jamais versionné. */
+export const DOSSIER_HOOKS_HUSKY = '.husky/_';
+/**
+ * Le dossier de hooks absent d'un dépôt, ou `null`. `etat` : `{ huskyVersionne, hooksPath, dossierPresent }`, lu par
+ * `lireEtatHooksGit` (`entree.mjs`) ; `hooksPath` est `null` quand `core.hooksPath` n'est pas posé (hooks inactifs, `.husky/_` attendu),
+ * `dossierPresent` dit si le dossier du `hooksPath` posé, lu depuis la racine du dépôt, existe.
+ * Un dépôt qui ne versionne pas `.husky/` n'est jamais concerné. Un état illisible (`null`, `undefined`) rend `null` :
+ * c'est la garde de commandes qui le refuse (spec hooks-git-absents, décision 3), le démarrage ne fait rien.
+ */
+export function dossierDeHooksAbsent(etat) {
+  if (typeof etat !== 'object' || etat === null || etat.huskyVersionne !== true) return null;
+  // `core.hooksPath` non posé : git ne lance aucun hook du dépôt, que `.husky/_` existe ou non.
+  if (typeof etat.hooksPath !== 'string' || etat.hooksPath === '') return DOSSIER_HOOKS_HUSKY;
+  return etat.dossierPresent === false ? etat.hooksPath : null;
+}
+/** La raison du refus d'un `git push` quand le dossier de hooks posé par le projet est absent : git n'en lancerait aucun. */
+export const RAISON_HOOKS_ABSENTS = (dossier) =>
+  `git push alors que les hooks git du projet ne sont pas actifs : le dossier \`${dossier}\` n'existe pas, donc git ne lance aucun hook et le pre-push ne contrôle rien. Lancer \`pnpm exec husky\` (ou \`pnpm install\`), vérifier que le dossier \`${dossier}\` existe, puis repousser.`;
+/** La raison du refus d'un `git push` quand l'état des hooks du dépôt ne se lit pas : un push dont git ne sait pas lire les hooks n'est pas contrôlé. */
+export const RAISON_HOOKS_ILLISIBLES =
+  "git push refusé : l'état des hooks git du dépôt ne se lit pas (`git config core.hooksPath` ou `git ls-files -- .husky` échoue ou dépasse le délai), donc rien ne dit que le pre-push tournera. Vérifier que git répond dans le dépôt (`git config --get core.hooksPath`, `git ls-files -- .husky`), lancer `pnpm exec husky`, puis repousser.";
 export const RAISON_ARGUMENT_ILLISIBLE =
   'argument de git illisible (variable, substitution ou motif non cité là où git peut lire une option) : écris-le en clair. Une expansion n\'est admise que dans une valeur : `-m "$msg"`, `--author="$a"` ; des chemins à motif vont après `--` : `git commit -m x -- src/*.ts`.';
 /** Le refus de `COMMANDES_INTERDITES` pour un rebase ou un `reset --hard` d'une branche partagée, repris derrière les options globales. */
@@ -2788,7 +2809,7 @@ export const amendeUnCommit = (commande) => lireGit(lireCommande(commande), comm
  * Décision sur une commande shell : `{ decision: 'refuser', raison }`, `{ decision: 'avertir', raison }` (la
  * commande passe, la raison est un avertissement), ou `null`. Le hook ne demande jamais rien à un humain : ce
  * qu'il ne laisse pas passer, il le refuse et dit quoi faire.
- * @param {{ dependancesPrevues?: () => string[] | null, brancheCourante?: () => string | null, brancheParDefaut?: () => string | null, branchesARelire?: () => { numero: number, tete: string }[] | null, regime8?: boolean }} [contexte]
+ * @param {{ dependancesPrevues?: () => string[] | null, brancheCourante?: () => string | null, brancheParDefaut?: () => string | null, branchesARelire?: () => { numero: number, tete: string }[] | null, etatHooksGit?: () => { huskyVersionne: boolean, hooksPath: string | null, dossierPresent: boolean } | null, regime8?: boolean }} [contexte]
  *   En régime 8 (`regime8`, par défaut la clé `relecture` de `.claude/chaine.json`), un `git push` vers la tête
  *   d'une PR que rend `branchesARelire` (les PR ouvertes de `origin` qui portent `à-relire`, appelée une fois au
  *   plus, et seulement pour un push que les autres refus laissent passer) est refusé ; `null` (lecture en échec),
@@ -2809,7 +2830,7 @@ export function decisionCommande(commande, contexte = {}) {
   if (commande.length > TAILLE_MAX_LECTURE_7_9) return { decision: 'refuser', raison: RAISON_TROP_LONGUE };
   // Le contexte (lectures du dépôt : `git ls-remote`, ticket) est lu une fois au plus, pour les deux lectures.
   const memoire = {};
-  for (const cle of ['dependancesPrevues', 'brancheCourante', 'brancheParDefaut', 'branchesARelire'])
+  for (const cle of ['dependancesPrevues', 'brancheCourante', 'brancheParDefaut', 'branchesARelire', 'etatHooksGit'])
     if (typeof contexte[cle] === 'function') memoire[cle] = uneFois(contexte[cle]);
   memoire.regime8 = contexte.regime8 ?? Object.hasOwn(CHAINE, 'relecture');
   const lu = lireCommande(commande);
@@ -2928,7 +2949,7 @@ export function ecritPuisExecute(lu) {
 function decisionDuLecteur(
   lu,
   commande,
-  { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null, branchesARelire = () => null, regime8 = false } = {},
+  { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null, branchesARelire = () => null, etatHooksGit = null, regime8 = false } = {},
 ) {
   // Ce que le lecteur ne sait pas lire est refusé avant tout autre refus : il ne devine pas.
   if (lu.illisible) return { decision: 'refuser', raison: RAISON_ILLISIBLE };
@@ -2956,7 +2977,7 @@ function decisionDuLecteur(
   let avertissement = null;
   for (const texte of git.relectures) {
     const relue = lire(texte);
-    const decision = decisionDuLecteur(relue, texte, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire, regime8 });
+    const decision = decisionDuLecteur(relue, texte, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire, etatHooksGit, regime8 });
     if (decision?.decision === 'refuser') return decision;
     if (decision) avertissement = decision;
   }
@@ -2969,6 +2990,14 @@ function decisionDuLecteur(
   if (pousseEnForce(commande)) return { decision: 'refuser', raison: RAISON_PUSH_FORCE };
   if (ecritParGh(commande)) return { decision: 'refuser', raison: RAISON_GH_ECRIT };
   if (pushIllisible(commande)) return { decision: 'refuser', raison: RAISON_PUSH_ILLISIBLE };
+  // Décision 3 de la spec hooks-git-absents : l'état des hooks se lit une fois au plus, et seulement pour un push ; un
+  // état qui ne se lit pas refuse (échec fermé). Sans fonction de lecture dans le contexte, rien n'est contrôlé.
+  if (typeof etatHooksGit === 'function' && pushs(commande).length > 0) {
+    const etat = etatHooksGit();
+    if (typeof etat !== 'object' || etat === null) return { decision: 'refuser', raison: RAISON_HOOKS_ILLISIBLES };
+    const dossier = dossierDeHooksAbsent(etat);
+    if (dossier) return { decision: 'refuser', raison: RAISON_HOOKS_ABSENTS(dossier) };
+  }
   // En régime 8 seulement, et pour un push que tout ce qui précède laisse passer : GitHub n'est lu qu'ici.
   const poussees = regime8 ? branchesPoussees(commande, courante) : [];
   if (poussees.length > 0) {

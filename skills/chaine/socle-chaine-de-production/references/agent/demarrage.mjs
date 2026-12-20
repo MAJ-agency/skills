@@ -5,7 +5,7 @@
  * avec la commande à lancer. Les étapes se lancent seulement si leur état n'est pas déjà prêt.
  *
  * Étapes posées par le socle : `fetch-develop` (la couverture du diff et la revue comparent à
- * develop), `origin-head`, `install` (si le lockfile a changé), le certificat du proxy des sessions
+ * develop), `origin-head`, `install` (si le lockfile a changé), `hooks-git` (`pnpm exec husky` quand le dépôt versionne `.husky/` et que le dossier de hooks posé est absent, même avec un `node_modules` à jour), le certificat du proxy des sessions
  * cloud. Les étapes d'une base locale sont écrites, désactivées : les activer dans `ETAPES_ACTIVES`
  * quand le projet a sa base (ticket « couche base de données »), avec la commande `db:test:prepare`.
  *
@@ -43,9 +43,10 @@ const charger = async (fichier, attendus) => {
   for (const [nom, type] of Object.entries(attendus)) if (typeof m[nom] !== type || m[nom] === null) return echec(fichier, `export ${nom} absent ou qui n'est pas ${type === 'object' ? 'un objet' : type === 'string' ? 'une chaîne' : 'une fonction'}`);
   return m;
 };
-const { RACINE } = await charger('entree.mjs', { RACINE: 'string' });
+const { RACINE, lireEtatHooksGit } = await charger('entree.mjs', { RACINE: 'string', lireEtatHooksGit: 'function' });
+const { dossierDeHooksAbsent } = await charger('regles.mjs', { dossierDeHooksAbsent: 'function' });
 
-const ETAPES_ACTIVES = new Set(['fetch-develop', 'origin-head', 'install' /* , 'postgres', 'base-test' */]);
+const ETAPES_ACTIVES = new Set(['fetch-develop', 'origin-head', 'install', 'hooks-git' /* , 'postgres', 'base-test' */]);
 const PG = { host: process.env.PGHOST ?? 'localhost', port: process.env.PGPORT ?? '5432' };
 /** Autorité de certification du proxy des sessions cloud : à poser seulement si elle existe. */
 const CA_SESSION_CLOUD = '/root/.ccr/ca-bundle.crt';
@@ -71,6 +72,8 @@ export function planDemarrage(etat) {
   if (!etat.originDevelop) etapes.push('fetch-develop');
   if (!etat.originHead) etapes.push('origin-head');
   if (!etat.nodeModules || etat.lockfileMtime > etat.installMtime) etapes.push('install');
+  // Hooks git posés par le projet et pas actifs (spec hooks-git-absents) ; `etat.hooksGit` : l'état lu, `null` s'il ne se lit pas.
+  if (dossierDeHooksAbsent(etat.hooksGit)) etapes.push('hooks-git');
   if (etat.postgres === false) etapes.push('postgres');
   if (etat.baseTest === false) etapes.push('base-test');
   return etapes.filter((e) => ETAPES_ACTIVES.has(e));
@@ -122,12 +125,14 @@ const ACTIONS = {
   'origin-head': () => sh('git', ['remote', 'set-head', 'origin', 'develop']),
   install: () => sh('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], 600_000),
   postgres: () => sh('docker', ['compose', 'up', '-d', 'db'], 120_000),
+  'hooks-git': () => sh('pnpm', ['exec', 'husky']),
   'base-test': () => sh('pnpm', ['db:test:prepare'], 300_000),
 };
 const A_LANCER = {
   'fetch-develop': 'git fetch origin develop',
   'origin-head': 'git remote set-head origin develop',
   install: 'pnpm install --frozen-lockfile --prefer-offline',
+  'hooks-git': 'pnpm exec husky',
   postgres: 'docker compose up -d db (ou démarrer le Postgres local)',
   'base-test': 'pnpm db:test:prepare',
 };
@@ -154,10 +159,13 @@ if (estPointEntree()) {
     installMtime: mtime('node_modules/.modules.yaml'),
     postgres: ETAPES_ACTIVES.has('postgres') ? postgresRepond() : null,
     baseTest: null,
+    hooksGit: lireEtatHooksGit(),
   };
   const plan = planDemarrage(etat);
   const sortie = [];
   for (const etape of plan) {
+    // `install` pose les hooks (script `prepare`) : l'état se relit, et `hooks-git` ne tourne que s'il manque encore.
+    if (etape === 'hooks-git' && plan.includes('install') && !dossierDeHooksAbsent(lireEtatHooksGit())) continue;
     let r;
     try {
       r = ACTIONS[etape]();

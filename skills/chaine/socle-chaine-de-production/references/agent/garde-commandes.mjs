@@ -38,7 +38,7 @@ const charger = async (fichier, attendus) => {
   for (const [nom, type] of Object.entries(attendus)) if (typeof m[nom] !== type || m[nom] === null) return echec(fichier, `export ${nom} absent ou qui n'est pas ${type === 'object' ? 'un objet' : type === 'string' ? 'une chaîne' : 'une fonction'}`);
   return m;
 };
-const { brancheParDefaut, lireToolInput, RACINE } = await charger('entree.mjs', { brancheParDefaut: 'function', lireToolInput: 'function', RACINE: 'string' });
+const { brancheParDefaut, lireEtatHooksGit, lireToolInput, RACINE } = await charger('entree.mjs', { brancheParDefaut: 'function', lireEtatHooksGit: 'function', lireToolInput: 'function', RACINE: 'string' });
 const { decisionCommande, dependancesDuTicket, ETIQUETTE_A_RELIRE } = await charger('regles.mjs', {
   decisionCommande: 'function',
   dependancesDuTicket: 'function',
@@ -152,7 +152,7 @@ if (typeof commande !== 'string') {
   process.stderr.write('entrée de hook illisible (tool_input.command, une chaîne, attendue) : refusé\n');
   process.exit(2);
 }
-const d = decisionCommande(commande, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire });
+const d = decisionCommande(commande, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire, etatHooksGit: lireEtatHooksGit });
 if (d?.decision === 'avertir') {
   // La commande passe (sortie 0) ; l'avertissement va sur la sortie d'erreur, et à l'agent par `additionalContext` (A-8).
   // Sans `permissionDecision` : le push suit le circuit de permission habituel, comme un push lu sans souci.
