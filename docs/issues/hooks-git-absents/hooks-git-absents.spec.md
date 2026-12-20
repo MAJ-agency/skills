@@ -21,13 +21,13 @@ Une session pousse sans qu'aucun hook git ne tourne, sans un mot. La CI découvr
 ## Règles
 
 1. **Le démarrage réinstalle les hooks git.** Le hook de démarrage de session posé dans un projet lance `pnpm exec husky` (le gestionnaire de hooks que le socle pose) quand les hooks posés ne sont pas actifs, au sens de la décision 1, quel que soit l'état de `node_modules`. Idempotent : sur un dépôt dont les hooks sont actifs, aucune action. Un échec s'affiche avec la commande à lancer, comme les autres étapes, et ne bloque pas la session.
-2. **La garde refuse le push sans hooks.** Le hook agent avant commande refuse `git push`, sous toutes les formes qu'il lit déjà comme un push, quand les hooks posés ne sont pas actifs ; son message nomme le dossier manquant et la commande de correction (`pnpm exec husky`, puis repousser).
+2. **La garde refuse le push sans hooks.** Le hook agent avant commande refuse `git push`, sous toutes les formes qu'il lit déjà comme un push, quand les hooks posés ne sont pas actifs, ou quand l'état des hooks ne se lit pas (décision 3) ; son message nomme le dossier manquant et la commande de correction (`pnpm exec husky`, puis repousser).
 
 ## Décisions de conception
 
 1. **« Les hooks posés ne sont pas actifs »** : le dépôt versionne `.husky/` et, au choix, `git config core.hooksPath` vise un dossier absent (relatif à la racine du dépôt), ou n'est pas posé du tout. Le second cas (clone neuf, installation sans scripts) a la même cause et la même correction ; il est compris. Un dépôt sans `.husky/` n'est jamais concerné.
 2. **Lecture pure, actions à part.** Le jugement est une fonction pure de `regles.mjs` (l'état lu en entrée : la valeur de `core.hooksPath`, l'existence du dossier, celle de `.husky/`), testée dans `regles.test.mjs` ; `demarrage.mjs` et `garde-commandes.mjs` lisent l'état et l'appellent, comme `branchesARelire`.
-3. **Une lecture en échec laisse passer.** `git config` qui ne répond pas, ou un état illisible : le démarrage ne fait rien de plus, la garde laisse passer le push. Cette garde rattrape un oubli ; elle ne doit pas arrêter une session sur une panne de lecture.
+3. **Une lecture en échec refuse le push.** `git config` qui ne répond pas, ou un état illisible : la garde refuse le push, sa raison dit que l'état des hooks ne se lit pas et quoi vérifier. Un push dont git ne sait pas lire les hooks n'est pas contrôlé. Le démarrage, lui, ne fait rien de plus sur un état illisible : il signale seulement les hooks qu'il a pu juger absents.
 4. **L'état lu est celui du dépôt du projet** (la racine de `entree.mjs`), quelle que soit la destination du push.
 5. **Les pushs de la file de fusion** (`passer.sh`, `boucle.sh`) ne passent pas par la garde de commandes, qui lit la ligne de commande de la session : ils ne changent pas.
 
