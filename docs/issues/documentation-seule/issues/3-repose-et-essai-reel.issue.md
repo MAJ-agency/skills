@@ -1,6 +1,6 @@
 # La repose par le skill `documentation-seule` dans un projet existant, puis l'essai réel
 
-Status: ready-for-agent
+Status: en cours
 Type: task
 Modèle: sonnet — une procédure de repose écrite dans le skill, puis un essai sur un dépôt jouet.
 Blocked by: 2

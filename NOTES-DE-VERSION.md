@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.63.0 — 2026-12-21
+
+Spec `docs/issues/documentation-seule/`, ticket 3 : le skill `documentation-seule` dit comment reposer le mode dans un dépôt existant, et la procédure est essayée sur un dépôt réel.
+
+### Ce qui change
+
+- **Une section « Reposer dans un dépôt existant »** dans le skill `documentation-seule`. Elle donne sept étapes : reprendre les pièces, poser la fiche, reporter l'ancienne liste, scinder `check:tickets`, déclarer chaque étape du dépôt, dire ce que lit chaque gate de brique, prouver le résultat par une PR qui ne touche qu'un ticket. Elle dit aussi quoi faire quand le dépôt n'a pas le périmètre de la CI, et quand sa commande de contrôle n'est pas le `check.mjs` du socle : le dépôt garde son système, reçoit la fiche, et un ticket du dépôt note les écarts à la spec.
+- **L'essai réel** : la procédure a été jouée sur un dépôt du socle posé avant le mode. Une PR qui ne modifie qu'un ticket y joue `check:contexte` et `check:tickets` au pre-push et en CI, et le job `test-db` s'arrête avec un statut vert. Les journaux sont dans la PR de ce ticket.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet posé avant le mode suit la section « Reposer dans un dépôt existant » du skill `documentation-seule`. Sans repose, rien ne change chez lui.
+
 ## 9.62.0 — 2026-12-19
 
 Spec `docs/issues/defauts-capitaine-precontrole/`, tickets 1 à 3 : trois défauts du capitaine et du pré-contrôle relevés en exploitation.
