@@ -2,6 +2,20 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.64.0 — 2026-12-21
+
+Spec `docs/issues/relecture-suspendue-par-defaut/`, ticket 1 : un projet neuf démarre avec la relecture indépendante suspendue.
+
+### Ce qui change
+
+- **Le gabarit du contrat porte `"relecture": { "mode": "suspendue" }`** (décision `A-1`). Un projet posé par `socle-chaine-de-production` démarre sans Relecteur : la session qui livre pose elle-même `à-fusionner` après sa revue de ticket, ses tests et `pnpm check`, et le capitaine fusionne sans verdict. L'activer est la PR d'une ligne de `chaine-de-production.md`, « L'interrupteur de la relecture ».
+- **Une sous-clé `mode` absente vaut toujours `active`** (`A-2`) : aucun script ne change.
+- Le fragment de `CLAUDE.md`, `chaine-de-production.md`, l'ADR de la relecture indépendante, le `SKILL.md` et le `CONTENU.md` du socle le disent (`A-3`).
+
+### Ce qu'un projet fait pour en profiter
+
+Rien. Un projet déjà posé garde son contrat : son `mode` reste ce qu'il est. Pour suspendre sa relecture, il joue la bascule de `chaine-de-production.md`.
+
 ## 9.62.0 — 2026-12-19
 
 Spec `docs/issues/defauts-capitaine-precontrole/`, tickets 1 à 3 : trois défauts du capitaine et du pré-contrôle relevés en exploitation.

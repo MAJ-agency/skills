@@ -13,7 +13,7 @@
   "regles": { "schema": 3, "preuves": "observe" },
   "relecture": {
     "depuis": "{{DEPUIS}}",
-    "mode": "active",
+    "mode": "suspendue",
     "delai": 120,
     "ordinaire": { "modele": "opus", "effort": "medium" },
     "sensible": { "modele": "opus", "effort": "high" },
