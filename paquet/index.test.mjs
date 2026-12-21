@@ -15,9 +15,9 @@ test("package.json porte exactement les clés de la décision 1", () => {
     exports: { ".": "./index.mjs" },
     files: ["index.mjs"],
     license: "UNLICENSED",
-    publishConfig: { access: "restricted", registry: "https://registry.npmjs.org/" },
+    publishConfig: { registry: "https://npm.pkg.github.com" },
   });
-  for (const cle of ["dependencies", "private", "scripts"]) assert.equal(cle in manifeste, false, `clé ${cle} interdite`);
+  for (const cle of ["dependencies", "private", "scripts", "repository"]) assert.equal(cle in manifeste, false, `clé ${cle} interdite`);
 });
 
 test("index.mjs n'exporte que version, égale à celle de package.json", async () => {
