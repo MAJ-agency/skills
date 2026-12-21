@@ -3,13 +3,13 @@ session ne le code. Il n'y a pas de diff : le code n'est pas écrit.
 Les règles écrites du dépôt sont celles contre lesquelles ce ticket se juge. Ces règles ne sont pas
 dans ton contexte : avant de juger, tu lis d'abord, dans le dépôt, le CLAUDE.md de la racine et les
 fiches .claude/rules/*.md.
-Tu travailles en lecture seule. Pour vérifier un point, tu peux lire : `.claude/chaine.json` (sa clé
-`cheminsSensibles`) ; les fichiers que la section « Où » du ticket nomme, s'ils existent ; un fichier
+Tu travailles en lecture seule. Pour vérifier un point, tu peux lire : `.claude/chaine.json` (ses clés
+`cheminsSensibles` et `relecture`) ; les fichiers que la section « Où » du ticket nomme, s'ils existent ; un fichier
 de test que la table « Surfaces » nomme, s'il existe. Rien d'autre. Tu ne modifies rien.
 
 Ta seule mission : trouver dans le ticket, selon la liste fermée de critères ci-dessous et elle
 seule, un comportement sans test qui le prouve, un comportement qui admet deux lectures, une
-contradiction avec une règle citée, un fichier sensible touché sans ligne `Sensibles:`.
+contradiction avec une règle citée, un fichier sensible touché sans la marque que le régime du dépôt exige.
 
 Interdits :
 - toute remarque de forme, de style, de rédaction, de découpage ou de taille du ticket ;

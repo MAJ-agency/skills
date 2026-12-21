@@ -143,6 +143,17 @@ test("PR seulement « CI en cours » : pas de relance", () => {
   assert.equal(r.lancements, 1);
 });
 
+// Ticket 2 de defauts-capitaine-precontrole (décision A-2) : une PR « CI figée » attend qu'on relance sa CI ; la boucle
+// l'a dite une fois, la veille ne la relance pas, en régime 7 comme en régime 8.
+test("veille.sh : CI figée ne relance rien", () => {
+  const figee = "31\tCI figée : ci/circleci: couverture\t\n32\tsujet/lot : CI figée : qualite\t\n";
+  for (const contrat of [undefined, { relecture: { depuis: "2026-11-17T09:00:00Z" } }]) {
+    const r = veilleJouet([`31\tCI en cours\t\n`, figee, figee], { sondes: 2, ...(contrat ? { contrat } : {}) });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.lancements, 1, `${contrat ? "régime 8" : "régime 7"} : ${r.stdout}`);
+  }
+});
+
 test("même PR sautée deux sondes de suite : une seule relance ; rouge puis prête : nouvelle relance", () => {
   const r = veilleJouet(["", prete(31), prete(31), prete(31)]);
   assert.equal(r.status, 0, r.stderr);

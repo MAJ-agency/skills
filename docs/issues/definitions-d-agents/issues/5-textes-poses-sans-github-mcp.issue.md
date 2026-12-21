@@ -1,6 +1,6 @@
 # Les textes et messages de la chaîne donnent `gh api` en REST en premier
 
-Status: ready-for-agent
+Status: Fait — PR #335
 Type: task
 Modèle: sonnet — une liste fermée de fichiers à reprendre, des équivalents REST écrits ici, les bancs qui épinglent ces textes ; les décisions sont prises ici.
 Blocked by: aucun (3 et 4 fusionnés)
@@ -51,3 +51,4 @@ Les sessions cloud du compte n'ont aucun outil GitHub MCP ; `gh api` en REST fon
 - 2026-12-06 — Numéros de ligne revus par l'architecte sur `main` 9.23.0 ; trois mentions ajoutées à la liste (`chantier/references/regime-7.md`, `fusionner/SKILL.md`, `fusionner/scripts/pre-controle.sh`), `regles.mjs` l. 293 aussi. La PR #227, première réalisation de ce ticket (9.6.0), est fermée sans fusion : sa base est loin de `main`, et presque aucune de ses lignes n'y est. Sa liste de fichiers et ses équivalents REST restent ceux de ce ticket.
 - 2026-12-06 — Relu par un agent neuf ; corrigé : grep élargi (`create_pull_request`, `search_pull_requests`, `get_files`, `actions_list`, `actions_run_trigger`), `chantier/SKILL.md` l. 85, `ticket-libre.mjs` l. 130 parmi les messages après échec, `list_pull_requests` par `base` et `state=all`, `RAISON_GH_ECRIT` sans équivalent REST, preuve par classement des lignes, bancs désignés.
 - 2026-12-18 — Réécrit par l'architecte sur `main` 9.57.0, sur décision du produit du même jour. Le point 3 d'avant (la sortie du brouillon par le repli A-38) est retiré : P-79 l'a remplacé, la session ne sort plus sa PR du brouillon. Les mentions de la sortie du brouillon passent en exclusions nommées ; `fusionner/scripts/pre-controle.sh` n'a plus de mention. Les numéros de ligne sont retirés : le `git grep` fait foi.
+- 2026-12-18 — Fait, PR #335, version 9.59.0. Mention trouvée hors des deux listes, laissée en place : `references/docs-agents/chaine-de-production.md`, § 5, étape 5, qui donne `issue_write` pour poser `à-relire`. Elle est dans l'exclusion nommée de ce ticket (§ 5, étape 5), et elle suit P-79 ; elle reste à reprendre avec la sortie du brouillon. `scripts/depot.test.mjs`, `scripts/bascule.test.mjs` et `scripts/relecture.test.mjs` épinglaient aussi des textes repris : ils suivent par leurs équivalents. Six tests rouges, les mêmes sur `origin/main` dans le conteneur, nommés dans la PR.

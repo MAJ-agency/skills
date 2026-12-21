@@ -1,4 +1,4 @@
-// Ticket 90 : tout banc rangé sous `references/` d'un skill est posé dans les projets, et un projet le joue (`check:tickets`
+// Ticket 90 : tout banc rangé sous `references/` d'un skill est posé dans les projets, et un projet le joue (`check:bancs`
 // au pre-push et en CI, l'étape 3 du socle de la chaîne). Le garde le pose comme un projet le pose (`pose-du-socle.mjs`),
 // avec le contrat du gabarit, au régime 8 puis au régime 7, et le joue : un banc qui lit, par un défaut, le contrat ou
 // l'arbre du dépôt où il tourne, ou qui importe un chemin du plugin, y tombe. Dans le plugin, aucun contrat n'est à côté

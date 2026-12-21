@@ -157,7 +157,8 @@ jobs:
             - ci
 
   # Les messages de commit, puis le miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes
-  # qui lisent la documentation (CHECK_DOC_SEULE=1). Puis, sur une PR, les critères vérifiés par la machine ; vers develop, l'ordre des migrations.
+  # que le diff peut faire échouer, d'après leurs déclarations (CHECK_DOC_SEULE=1, CHECK_BASE=origin/<base de la PR>, la base
+  # lue dans le périmètre, jamais interpolée ; .claude/rules/documentation-seule.md). Puis, sur une PR, les critères vérifiés par la machine ; vers develop, l'ordre des migrations.
   qualite:
     executor:
       name: node
@@ -192,8 +193,13 @@ jobs:
       - run:
           name: pnpm check
           command: |
-            CHECK_DOC_SEULE=$([ "$(jq -r .doc /tmp/espace/ci/perimetre.json)" = true ] && echo 1 || echo 0)
+            f=/tmp/espace/ci/perimetre.json
+            CHECK_DOC_SEULE=$([ "$(jq -r .doc "$f")" = true ] && echo 1 || echo 0)
             export CHECK_DOC_SEULE
+            if [ "$CHECK_DOC_SEULE" = 1 ]; then
+              BASE=$(jq -r .base "$f")
+              export CHECK_BASE="origin/$BASE"
+            fi
             pnpm check
       # Ce qu'une machine vérifie des critères S19 et du glossaire (scripts/verify/criteres-diff.mjs), sur une PR seule,
       # contre sa base lue dans le périmètre (récupérée par `branches-de-base`). Même règle que GitHub Actions.

@@ -14,7 +14,7 @@ Le coût d'une suite sans infrastructure est de quelques secondes ; celui d'une 
 
 1. **Toute suite qui n'a besoin d'aucune infrastructure est jouée par `pnpm check:commit`** (pre-commit) et par le job `qualite` : `packages/*`, `apps/web`, `apps/mobile`, et les suites `*.spec.ts` de l'API. Une suite qui dépasse quelques secondes a une dépendance qu'elle devrait déclarer.
 2. **Une suite qui exige Postgres se nomme `*.db.spec.ts`** et ne tourne que par `test:db` (configuration Vitest dédiée), en local avec `compose.yaml`, en CI dans le job `test-db` avec le service. Un repository n'est jamais prouvé contre une base simulée.
-3. **Aucun job CI de plus** : `qualite` rejoue `pnpm check` tel quel, sans filtre de chemins, sur chaque PR et chaque push. Sur un diff de documentation seule (le périmètre le dit), il le joue en mode `CHECK_DOC_SEULE=1` : les seules étapes qui lisent la documentation ; `test-db` s'y arrête vert (`circleci-agent step halt`), sans rien jouer. Un job arrêté publie son statut : rien ne reste « en attente ».
+3. **Aucun job CI de plus** : `qualite` rejoue `pnpm check` tel quel, sans filtre de chemins, sur chaque PR et chaque push. Sur un diff de documentation seule (le périmètre le dit), il le joue en mode `CHECK_DOC_SEULE=1`, avec la base de la PR : les seules étapes qui lisent un fichier du diff, d'après leurs déclarations (`.claude/rules/documentation-seule.md`) ; le pre-push fait de même, et n'y lance pas la couverture du diff ; `test-db` s'y arrête vert (`circleci-agent step halt`), sans rien jouer. Un job arrêté publie son statut : rien ne reste « en attente ».
 
 ## Alternatives écartées
 
