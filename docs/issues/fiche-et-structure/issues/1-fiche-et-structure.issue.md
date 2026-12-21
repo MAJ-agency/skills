@@ -1,6 +1,6 @@
 # Le contrôle documentation tient la fiche à la structure du dépôt
 
-Status: en cours
+Status: Fait — PR #345
 Type: fonctionnalité
 Blocked by: —
 Dépendances: aucune nouvelle
