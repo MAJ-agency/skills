@@ -14,8 +14,10 @@
  *      n'apparaît dans un autre document `.md` suivi des `paths:` de la fiche, hors de ce que sa ligne « Hors du
  *      contrôle des redites : » écarte ;
  *   3. la fiche suit la structure du dépôt : un endroit qu'elle nomme (colonne « Son seul endroit » de la table, ligne
- *      « Fichiers de règle : ») et que l'historique git montre supprimé ou déplacé est refusé ; un endroit qui n'a jamais
- *      existé passe (un dossier naît avec son premier fichier ; un clone sans historique ne voit rien) ;
+ *      « Fichiers de règle : ») absent de l'arbre, et que l'historique du clone montre déplacé (le commit qui en a retiré
+ *      le dernier fichier en a renommé un ailleurs), est refusé ; un endroit jamais créé, ou vidé sans être déplacé,
+ *      passe (un dossier naît avec son premier fichier) ; un déplacement plus ancien que la fenêtre d'un clone
+ *      superficiel n'est pas vu ;
  *   4. chaque document `.md` suivi est couvert par les `paths:` de la fiche, ou écarté par sa ligne « Hors de la fiche : ».
  *
  * Dette : `glossaire-dette.json` (celle du gate `glossaire`, reprise telle quelle), à exceptions décroissantes. Clé
@@ -47,6 +49,8 @@ import {
   lireSousRacine,
   lignesTouchees,
   marqueNonRemplie,
+  ligneNonRemplie,
+  destination,
   message,
   motifsDeFiche,
   motifsHorsFiche,
@@ -81,7 +85,7 @@ const horsRedites = motifsHorsRedites(fiche);
 const horsFiche = motifsHorsFiche(fiche);
 const nommes = fichiersGlossaire(fiche);
 if (nommes && nommes.length === 0) echouer(`${FICHE} : la ligne « Glossaire : \`<fichier>\` » de la section « ## Le glossaire » ne porte aucun chemin lisible ; le contrôle y lit le ou les fichiers du glossaire.`);
-if (marqueNonRemplie([...chemins, ...regles, ...horsRedites, ...horsFiche, ...(nommes ?? [])])) echouer(`${FICHE} : une marque {{…}} n'est pas remplie (paths:, « Fichiers de règle : », « Hors du contrôle des redites : », « Hors de la fiche : » ou « Glossaire : ») ; la remplir pour le dépôt.`);
+if (ligneNonRemplie(fiche) || marqueNonRemplie([...chemins, ...regles, ...horsRedites, ...horsFiche, ...(nommes ?? [])])) echouer(`${FICHE} : une marque {{…}} n'est pas remplie (paths:, « Fichiers de règle : », « Hors du contrôle des redites : », « Hors de la fiche : » ou « Glossaire : ») ; la remplir pour le dépôt.`);
 
 const suivis = git('ls-files', '-z').split('\0').filter(Boolean);
 
@@ -166,16 +170,24 @@ const refuses = ecarts.filter((e) => !geles.has(e.cle) || touchees.has(e.cle));
 const erreurs = refuses.map((e) => message(e.fichier, e) + (geles.has(e.cle) ? ' (entrée gelée, touchée par la PR : la dette ne la couvre plus)' : ''));
 erreurs.push(...reditesRefusees(ecartsRedites, gelees, (e) => lignesDuDiff.get(e.fichier)?.has(e.ligne) ?? false));
 
-// 3. La fiche suit la structure du dépôt : un endroit qu'elle nomme et que l'historique montre supprimé ou déplacé.
-const supprime = (endroit) => {
+// 3. La fiche suit la structure du dépôt : un endroit qu'elle nomme et que l'historique du clone montre déplacé.
+const deplacement = (endroit) => {
   try {
-    return git('log', '-1', '--format=%h', '--no-renames', '--diff-filter=D', '--', endroit).trim() || null;
+    const commit = git('log', '-1', '--format=%h', '--no-renames', '--diff-filter=D', '--', endroit).trim();
+    if (!commit) return null;
+    const renommages = git('show', '-M', '--format=', '--name-status', commit)
+      .split('\n')
+      .map((l) => l.split('\t'))
+      .filter((c) => /^R\d*$/.test(c[0]) && c.length === 3)
+      .map((c) => [c[1], c[2]]);
+    const vers = destination(endroit, renommages);
+    return vers ? { commit, vers } : null;
   } catch {
     return null;
   }
 };
-for (const { endroit, commit } of endroitsDisparus(endroitsNommes(fiche), suivis, supprime))
-  erreurs.push(`${FICHE} : nomme \`${endroit}\` comme endroit de la documentation, qui n'existe plus depuis le commit ${commit} (supprimé ou déplacé) ; mettre la fiche à jour dans la même PR.`);
+for (const { endroit, commit, vers } of endroitsDisparus(endroitsNommes(fiche), suivis, deplacement))
+  erreurs.push(`${FICHE} : nomme \`${endroit}\` comme endroit de la documentation, déplacé vers \`${vers}\` au commit ${commit} ; mettre la fiche à jour dans la même PR.`);
 
 // 4. Chaque document `.md` suivi relève de la fiche.
 for (const f of documentsHorsFiche(suivis, chemins, horsFiche))
