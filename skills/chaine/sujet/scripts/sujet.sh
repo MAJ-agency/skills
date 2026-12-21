@@ -46,7 +46,7 @@
 #                         `--abandon-si-conflit` (capitaine) annule la fusion au lieu de la laisser en cours
 #   livrer <nom> <titre>  ouvre la PR sujet/<nom> → develop, SANS `à-fusionner` (la session qui livre le pose après la
 #                         relecture de la PR) ; sans `gh` utilisable, écrit le titre et le corps dans un fichier et sort
-#                         en 14 (ouverture par l'outil GitHub MCP) ; refuse une migration
+#                         en 14 (le message nomme l'appel REST à rejouer une fois, puis l'outil GitHub MCP) ; refuse une migration
 #                         plus ancienne que la dernière de develop, et tant qu'une sous-PR est ouverte ;
 #                         livraison intermédiaire (carte avant `5-livraison`) : la PR part de `livraison/<nom>-<date>`, jetable, et `sujet/<nom>` survit.
 #                         Arbre de travail propre exigé (6) ; une branche locale sujet/<nom> aux commits absents d'origin
@@ -150,7 +150,7 @@
 # commentaire marqué `<!-- capitaine:passage <id> <epoch> -->`, verrou du passage de github.sh), ou qui n'est plus éligible une fois
 # le verrou pris · 64 `fusionner` sans CAPITAINE_ID ou avec un CAPITAINE_ID mal formé ; `relancer` avec un CAPITAINE_ID mal
 # formé (sans lui, joué à la main par la session propriétaire : aucun verrou posé, et il le dit) · 9 `carte <nom>` refusée, ou `geler`/`degeler` dont le push échoue deux fois (rien n'est poussé)
-# 14 `livrer` : `gh` inutilisable ou lecture GitHub en échec, PR non ouverte, fichier de livraison écrit (ouvrir par l'outil GitHub MCP)
+# 14 `livrer` : `gh` inutilisable ou lecture GitHub en échec, PR non ouverte, fichier de livraison écrit (rejouer l'appel REST nommé, puis l'outil GitHub MCP)
 # `fusionner`, `rafraichir`, `relancer`, `livrer` : 5 la branche a bougé pendant l'écriture, relancer ; `relancer` : 5 aussi sur une PR illisible (GitHub)
 # `fusionner` encore : la sous-PR a bougé pendant sa mise à jour, ses checks sont encore en cours après l'attente sur un
 # sommet que le capitaine n'a pas poussé, ou le sujet a bougé trois fois pendant la CI (reprise au tour suivant, aucun
@@ -605,8 +605,9 @@ recibler_specs() {
   if gh api -X PATCH "$DEPOT/pulls/$1" -f base="$2" >/dev/null 2>&1; then
     echo "PR de specs #$1 reciblée sur $2 : les tickets partent de $2 une fois les specs fusionnées dedans"
   else
-    echo "PR de specs #$1 NON reciblée (gh indisponible ou refusé) : la recibler par l'outil GitHub MCP"
-    echo "  update_pull_request(pullNumber: $1, base: \"$2\")"
+    echo "PR de specs #$1 NON reciblée (gh indisponible ou refusé) : rejouer une fois l'appel REST ci-dessous, puis l'outil GitHub MCP s'il est chargé, sinon écrire l'échec à qui a lancé la session"
+    echo "  gh api -X PATCH \"$DEPOT/pulls/$1\" -f base=\"$2\""
+    echo "  outil GitHub MCP : update_pull_request(pullNumber: $1, base: \"$2\")"
   fi
 }
 
@@ -1212,12 +1213,16 @@ fusionner() {
   elif [ "${verdict%%$'\n'*}" != à-jour ]; then mettre_a_jour; fi
   for tour in 1 2 3; do
     rafraichir_passage
-    rouges=$(attendre_ci "$n" "$sommet") && statut=0 || statut=$?
+    # CI figée (A-2 de defauts-capitaine-precontrole) : un contrôle exigé non conclu que rien n'a mis à jour depuis
+    # 60 minutes ou plus ; `attendre_ci` le voit à sa première lecture (ATTENDRE_CI_FIGEE, retour 4), et la sous-PR
+    # n'attend pas 60 minutes de plus à chaque tour : reprise, aucun renvoi.
+    rouges=$(ATTENDRE_CI_FIGEE=1 attendre_ci "$n" "$sommet") && statut=0 || statut=$?
     case $statut in
       0) ;;
       1) sortir 3 "checks rouges sur #$n :$(awk -F ' : ' '{ sub(/^ +/, "", $1); printf " %s ;", $1 }' <<<"$rouges")" ;;
       5) sortir 5 "#$n : GitHub illisible pendant l'attente de la CI (cause ci-dessus) : reprise au tour suivant, aucun renvoi" ;;
       6) sortir 11 "#$n : réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop, aucun renvoi" ;;
+      4) sortir 5 "CI figée : ${rouges%%$'\t'*} en attente depuis ${rouges##*$'\t'} min sur #$n ($(git rev-parse --short "$sommet")) : reprise au tour suivant, aucun renvoi ; relance : « Rerun workflow » dans la CI, ou un push de la session" ;;
       *)
         [ "$pousse" = 0 ] ||
           sortir 8 "#$n : mise à jour avec $base poussée, CI pas finie : repasse au tour suivant (aucun renvoi)"
@@ -1488,11 +1493,12 @@ livraison_sans_gh() {
   Livraison intermédiaire : la branche jetable n'est pas poussée ; la pousser d'abord (git push origin ${regenere:-origin/sujet/$nom}:refs/heads/$tete)."
   # Le commit de régénération n'est sur aucune branche distante : la consigne le nomme par son sha.
   cat <<EOT
-PR NON OUVERTE ($cause) : l'ouvrir par l'outil GitHub MCP.$pousser_d_abord
-  D'abord : list_pull_requests(owner: "$owner", repo: "$repo", base: "sujet/$nom", state: "open") ne rend rien ; sinon, ne pas livrer.
-  Puis : create_pull_request(owner: "$owner", repo: "$repo", base: "develop", head: "$tete", title: <ligne 1 du fichier>, body: <le fichier à partir de la ligne 3>)
+PR NON OUVERTE ($cause) : rejouer une fois les appels REST ci-dessous, puis l'outil GitHub MCP s'il est chargé, sinon écrire l'échec à qui a lancé la session.$pousser_d_abord
+  D'abord : gh api "repos/$owner/$repo/pulls?state=open&base=sujet/$nom&per_page=100&page=1" ne rend rien ; sinon, ne pas livrer.
+  Puis : gh api repos/$owner/$repo/pulls -f base=develop -f head=$tete -f title="\$(head -n 1 "$fichier")" -f body="\$(tail -n +3 "$fichier")"
   Fichier : $fichier
-  Puis poser à-fusionner après la relecture de la PR (issue_write).
+  Puis poser à-fusionner après la relecture de la PR : gh api repos/$owner/$repo/issues/<n>/labels -f "labels[]=à-fusionner"
+  Outil GitHub MCP : list_pull_requests(owner: "$owner", repo: "$repo", base: "sujet/$nom", state: "open"), create_pull_request(owner: "$owner", repo: "$repo", base: "develop", head: "$tete", title: <ligne 1 du fichier>, body: <le fichier à partir de la ligne 3>), issue_write.
 EOT
   exit 14
 }

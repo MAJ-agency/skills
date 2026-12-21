@@ -1,7 +1,7 @@
 /**
  * Règles des hooks Claude Code du projet (ADR « chaîne de production »), en fonctions pures : les
  * scripts de hook (garde-fichiers, garde-commandes, garde-github) les appliquent, et `regles.test.mjs` les éprouve
- * (`node --test scripts/agent/`, dans `pnpm check:tickets`).
+ * (`node --test scripts/agent/`, dans `pnpm check:bancs`).
  *
  * Ce que les règles disent « jamais » et qu'une consigne ne garantit pas : le hook le refuse avant
  * que l'agent ne construise dessus, au lieu d'attendre le pre-push ou la CI.
@@ -292,7 +292,7 @@ const RAISON_PUSH_ILLISIBLE =
 export const ETIQUETTE_A_RELIRE = 'à-relire';
 /** La raison du refus d'un push vers `branche`, la tête de la PR `numero`, qui porte `à-relire`. */
 export const RAISON_PUSH_A_RELIRE = (branche, numero) =>
-  `git push vers \`${branche}\`, la tête de la PR #${numero}, qui porte \`à-relire\` : un tour de relecture est demandé ou en cours sur son sommet, et un push le rend caduc (le verdict porterait sur l'ancien sommet, le tour serait perdu). (1) Attendre le verdict en gardant ses commits en local ; refusé (\`à-reprendre\`), corriger, pousser le tout en une fois, puis redemander la relecture (\`chaine-de-production.md\` § 5, étape 6). (2) Validé (\`à-fusionner\`), ne pas pousser : un push fait tomber la validation et demande un tour de plus. (3) Un push qui ne peut pas attendre : retirer d'abord \`à-relire\` (\`issue_write\`, la liste entière des étiquettes), pousser, puis redemander la relecture au nouveau sommet (étape 5).`;
+  `git push vers \`${branche}\`, la tête de la PR #${numero}, qui porte \`à-relire\` : un tour de relecture est demandé ou en cours sur son sommet, et un push le rend caduc (le verdict porterait sur l'ancien sommet, le tour serait perdu). (1) Attendre le verdict en gardant ses commits en local ; refusé (\`à-reprendre\`), corriger, pousser le tout en une fois, puis redemander la relecture (\`chaine-de-production.md\` § 5, étape 6). (2) Validé (\`à-fusionner\`), ne pas pousser : un push fait tomber la validation et demande un tour de plus. (3) Un push qui ne peut pas attendre : retirer d'abord \`à-relire\` (\`gh api -X DELETE 'repos/<dépôt>/issues/<n>/labels/à-relire'\`, la route en clair ; l'outil GitHub MCP, s'il est chargé : \`issue_write\`, la liste entière des étiquettes), pousser, puis redemander la relecture au nouveau sommet (étape 5).`;
 /** L'avertissement d'un push laissé passer sans que les étiquettes des PR se lisent. */
 export const AVERTISSEMENT_A_RELIRE_ILLISIBLE =
   "avertissement : git push en régime 8 laissé passer sans que la garde lise les étiquettes des PR de `origin` (`gh` absent ou refusé, délai de 10 s, réponse illisible, URL de `origin` sans `<owner>/<repo>`, branche courante illisible). Si la PR porte `à-relire`, ce push rend le tour en cours caduc : il faudra redemander la relecture au nouveau sommet (`chaine-de-production.md` § 5, étape 5).";
@@ -3043,7 +3043,7 @@ const RAISON_OUTIL_FUSION =
 const RAISON_OUTIL_MISE_A_JOUR =
   "mettre à jour par un outil GitHub une PR dont la tête est un sujet, develop, main ou la branche par défaut, ou dont la tête ne se lit pas : jamais, l'outil écrirait sur cette branche. Un sujet se rafraîchit par sujet.sh rafraichir (le capitaine) ; une branche de travail se met à jour par l'outil, ou par git merge puis un push ordinaire.";
 const RAISON_GH_ECRIT =
-  "écrire par `gh` une branche, un fichier ou une règle de branche (gh api en écriture vers git/refs, contents, merges, merge-upstream, pulls/<n>/merge ou update-branch, branches/<b>/protection ou rename, rulesets, une mutation GraphQL ou une requête illisible, gh pr merge, gh pr update-branch, gh pr close --delete-branch, gh repo sync, gh alias set ou import) : jamais à la main. On pousse sa branche par git push, une PR se fusionne par le capitaine (passer.sh, sujet.sh fusionner), un sujet ne s'écrit que par sujet.sh ; une PR se met à jour par l'outil update_pull_request_branch, ou par git merge puis un push ordinaire.";
+  "écrire par `gh` une branche, un fichier ou une règle de branche (gh api en écriture vers git/refs, contents, merges, merge-upstream, pulls/<n>/merge ou update-branch, branches/<b>/protection ou rename, rulesets, une mutation GraphQL ou une requête illisible, gh pr merge, gh pr update-branch, gh pr close --delete-branch, gh repo sync, gh alias set ou import) : jamais à la main. On pousse sa branche par git push, une PR se fusionne par le capitaine (passer.sh, sujet.sh fusionner), un sujet ne s'écrit que par sujet.sh ; une PR se met à jour par git merge puis un push ordinaire, ou, si l'outil GitHub MCP est chargé, par l'outil update_pull_request_branch.";
 
 /** Outils GitHub d'écriture, par nom court (après le dernier `__`) : leur paramètre `branch` porte la branche visée. */
 export const OUTILS_GITHUB_ECRITURE = ['push_files', 'create_or_update_file', 'delete_file', 'create_branch'];

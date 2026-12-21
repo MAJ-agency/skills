@@ -256,7 +256,8 @@ fi
 # github.sh. Régime 7, la revue adversariale (ADR « chaîne de production ») : exigée dès que le diff touche du code ou ce
 # que la chaîne exécute (revue-exigee.mjs : apps/, packages/, scripts/, e2e/, un segment à point, un fichier de la racine
 # hors Markdown, un package.json, un CLAUDE.md, docs/agents/), ou un chemin sensible et le fichier des critères du
-# contrat d'origin/develop, jamais de celui de la PR. Régime 8 (A-91, A-105, A-107) : premier contrôle du verdict, avant
+# contrat d'origin/develop, jamais de celui de la PR ; un index généré en Markdown déclaré sur develop n'exige rien, où
+# qu'il vive : la mise à jour ci-dessous le régénère sans faire renvoyer la PR au contrôle d'avant la fusion. Régime 8 (A-91, A-105, A-107) : premier contrôle du verdict, avant
 # toute mise à jour et toute CI, un tour validé pour le contenu de la tête lue après le fetch, sur le diff que la
 # relecture lit ; toute PR est concernée, documentation comprise. Une lecture illisible (A-113) : sautée sans renvoi.
 # Une livraison de sujet en est dispensée, dans les deux régimes (A-92) : chaque sous-PR l'a passée (sujet.sh fusionner).
@@ -456,7 +457,9 @@ while :; do
     2) sortir 3 "aucun check sur le sommet après 5 min : CI non déclenchée (un push de la session propriétaire la lancera)" ;;
     5) sortir 5 "GitHub illisible pendant l'attente de la CI : pause, puis reprise" ;;
     6) sortir 3 "réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop ; la PR n'entre pas tant qu'un admin ne l'a pas faite" ;;
-    *) sortir 3 "checks exigés toujours en attente après 60 min" ;;
+    # La PR est mise de côté par la boucle, jamais un ARRÊT (A-2 de defauts-capitaine-precontrole) : `rouges` porte ici
+    # les contrôles encore en attente.
+    *) sortir 3 "checks exigés toujours en attente après 60 min : ${rouges%$'\n'} ; de côté jusqu'à la prochaine fusion (relance : « Rerun workflow » dans la CI, ou un push de la session)" ;;
   esac
   sommet_lu=$(pr_sommet "$N") || sortir 5 "GitHub illisible à la relecture du sommet de la PR (cause ci-dessus) : pause, puis reprise"
   [ "$sommet_lu" = "$sommet" ] || sortir 5 "la PR a reçu un push pendant la CI, relancer"

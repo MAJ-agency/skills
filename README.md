@@ -133,6 +133,8 @@ Invocation : `/maj-skills:socle-chaine-de-production` une fois par dépôt (depu
   marketplace.json     le marketplace « maj », qui expose le plugin
   plugin.json          le plugin « maj-skills », qui déclare ses skills et ses agents
 agents/                deux définitions de sous-agents : axe-de-relecture, classeur-de-criticite
+paquet/                le paquet @maj-agency/skills, privé, publié par .github/workflows/publier-paquet.yml
+pnpm-workspace.yaml    l'espace de travail pnpm : le seul paquet paquet/
 skills/
   monorepo/
     socle-monorepo/

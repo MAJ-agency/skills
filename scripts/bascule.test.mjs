@@ -114,7 +114,7 @@ test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les 
     "En régime 8, deux relectures (la seconde au même sommet quand la première valide) se demandent pour un ticket qui touche un chemin sensible ou une migration, d'office, ou par la ligne `Relecture: double`, que le conducteur pose sur un ticket qu'il juge risqué ; une règle de criticité haute n'en demande qu'une, sauf au réglage `relecture.double: criticite`",
     "En régime 8, un ticket qui crée un module d'authentification",
     "avec la section `## Fichiers sensibles` de la carte, dont l'accord se donne là, une fois",
-    "sa relecture se demande comme celle d'une fille (`chaine-de-production.md` § 5, étape 5 : la ligne que rend `node scripts/chaine/demande.mjs --session <la sienne> --conducteur —`, puis `à-relire` par `issue_write`), jamais `à-fusionner` ; en régime 7, label `à-fusionner`",
+    "sa relecture se demande comme celle d'une fille (`chaine-de-production.md` § 5, étape 5 : la ligne que rend `node scripts/chaine/demande.mjs --session <la sienne> --conducteur —`, puis `à-relire` par `gh api repos/<dépôt>/issues/<n>/labels -f \"labels[]=à-relire\"`), jamais `à-fusionner` ; en régime 7, label `à-fusionner` par la même route. L'outil GitHub MCP, s'il est chargé : `issue_write`",
   ], "chantier § 3");
   const terrain = entre(texte, "## 0. Reprendre ou démarrer", "## 1. Setup");
   assert.ok(/^5\. Vérifie qu'un capitaine tourne/m.test(terrain), "le point 5 du § 0 reste celui des capitaines (cité ailleurs)");
@@ -170,7 +170,7 @@ test("sujet en régime 8 : la session demande la relecture, la PR de réception 
   const reception = entre(texte, "## Recevoir develop dans un sujet", "## Geler un chantier");
   exiger(reception, ["**La PR de réception n'est pas exemptée de relecture**", "rendu par `sujet.sh a-juger <sommet> <base>` : la résolution de la fusion, en entier, puis chaque retouche", "Et, en régime 8, un tour de relecture validé pour le sommet, contrôlé deux fois"], "sujet, Recevoir develop");
   assert.match(lire(`${C}/sujet/scripts/sujet.sh`), /a-juger\)/, "sujet.sh a la commande a-juger");
-  exiger(entre(texte, "## Livrer", "## Clore un sujet livré"), ["le poser aussitôt, `issue_write` en session cloud ; une livraison de sujet n'a pas de relecture propre", "Une livraison intermédiaire qui échoue à sa preuve redevient une PR ordinaire : `à-relire`", "; en régime 7, `regime-7.md`, « Les sujets » (la contre-revue d'abord, sur un chemin sensible)."], "sujet, Livrer");
+  exiger(entre(texte, "## Livrer", "## Clore un sujet livré"), ["le poser aussitôt, par `gh api repos/<dépôt>/issues/<n>/labels -f \"labels[]=à-fusionner\"` (`issue_write` si l'outil GitHub MCP est chargé) ; une livraison de sujet n'a pas de relecture propre", "Une livraison intermédiaire qui échoue à sa preuve redevient une PR ordinaire : `à-relire`", "; en régime 7, `regime-7.md`, « Les sujets » (la contre-revue d'abord, sur un chemin sensible)."], "sujet, Livrer");
 });
 
 test("l'architecte en régime 8 : le Relecteur lancé et relevé, l'arbitrage et le plafond, l'archivage, la repose en quatre gestes (A-83, A-89, A-99, P-62)", () => {

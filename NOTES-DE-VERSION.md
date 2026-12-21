@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.59.0 — 2026-12-18
+## 9.63.0 — 2026-12-21
 
 Retour d'un audit des imports entre modules dans le premier projet : 69 fichiers importaient une classe concrète d'un autre module, et aucun critère de revue ne le relevait.
 
@@ -18,6 +18,76 @@ Retour d'un audit des imports entre modules dans le premier projet : 69 fichiers
 - Reporter dans `docs/agents/criteres-revue.md` la fin du critère S1, depuis `skills/chaine/revue-adversariale/references/criteres-socle.md`.
 - Reporter dans `apps/api/CLAUDE.md` le point « MUST — between modules » et la nouvelle décision « inter-module communication ». Un projet dont un module utilise le port de repository d'un autre choisit : ajouter au module qui possède les données un port exporté pour les autres, ou écrire une ADR qui le permet et compléter la liste du point « MUST — between modules ». Puis corriger les phrases qui citent `eslint-plugin-boundaries` dans `apps/api/CLAUDE.md`, `apps/api/docs/ARCHITECTURE_GUIDELINES.md` et `docs/methode/pare-feu-ci.md`, sauf si le projet l'a installé.
 - Rien à poser pour A4 : le skill `revue-de-ticket` lit ses critères dans le plugin.
+
+## 9.62.0 — 2026-12-19
+
+Spec `docs/issues/defauts-capitaine-precontrole/`, tickets 1 à 3 : trois défauts du capitaine et du pré-contrôle relevés en exploitation.
+
+### Ce qui change
+
+- **Un index généré en Markdown n'exige plus de revue, où qu'il soit** (ticket 1, décision `A-1`). Le capitaine régénère les index quand il met une PR à jour. Un index Markdown rangé sous `scripts/` faisait alors renvoyer une PR de tickets faute de section de revue. L'index est dispensé s'il est déclaré en littéral, avec sa `commande`, dans `scripts/docs/index-generes.json` de la base, et si son chemin finit par `.md`. Un index qui n'est pas du Markdown exige la revue, partout. Un index sensible, sous `.claude/`, `.github/` ou `.husky/`, un `CLAUDE.md` ou le fichier des critères l'exige aussi (`A-4`).
+- **Le pré-contrôle juge avec les scripts de la base, comme le capitaine** (ticket 3, décision `A-3`). `pre-controle.sh` jouait `github.sh`, `passer.sh` et `sujet.sh` de la branche de la session. Une branche partie avant une mise à niveau de la chaîne gardait les anciens : son pré-contrôle était vert, puis le capitaine, qui joue ceux de develop, renvoyait la PR. Le pré-contrôle extrait maintenant ces scripts d'`origin/develop`, ou d'`origin/sujet/<nom>` pour une sous-PR. S'il ne peut pas les lire, ou si la copie de la base rend un code inattendu, il sort en 3 et dit de rejouer après `git fetch origin <base>`.
+- **Un contrôle exigé figé en attente se dit, et n'arrête plus la boucle** (ticket 2, décision `A-2`). Un statut CircleCI exigé restait parfois « en attente » alors que le workflow était fini et vert. La boucle attendait la PR sans fin, sans rien dire. Un contrôle exigé non conclu que rien n'a mis à jour depuis 60 minutes ou plus est maintenant « CI figée ». La boucle le dit une fois par sommet, dans son journal et par un commentaire sur la PR, avec les deux façons de relancer : « Rerun workflow » dans la CI, ou un push de la session. Elle ne fusionne pas la PR et ne la renvoie pas. Quand l'attente d'un passage atteint sa limite, `passer.sh` nomme le contrôle encore en attente, et la boucle met la PR de côté au lieu de s'arrêter. `sujet.sh fusionner` ne rejoue plus l'attente sur une sous-PR figée.
+
+### Ce qu'un projet fait pour en profiter
+
+- Ticket 1 : reposer la copie de `scripts/chaine/revue-exigee.mjs`.
+- Ticket 3 : reposer la copie de `scripts/chaine/pre-controle.sh`. Une session qui joue le pré-contrôle du plugin installé en profite sans repose.
+- Ticket 2 : reposer les copies de `scripts/chaine/github.sh`, `file.sh`, `boucle.sh`, `passer.sh`, `veille.sh` et `sujet.sh`.
+
+## 9.61.0 — 2026-12-18
+
+Spec `docs/issues/documentation-seule/`, ticket 2 : les étapes que posent la chaîne, `socle-tests` et `anchorpost` déclarent ce qu'elles lisent, et la CI prend son classement dans le module `documentation-seule`.
+
+### Ce qui change
+
+- **`check:tickets` se scinde** (skill `tickets`). `check:tickets` garde `tickets.mjs`, `coherence-doc.mjs`, `preuves-cas.mjs --controle` et `poses-du-plugin.mjs --check`. Les `node --test` des scripts posés passent dans une étape `check:bancs`. Un ticket modifié lance donc le contrôle des tickets, et plus les bancs.
+- **Chaque étape posée a sa déclaration** dans `scripts/chemins-documentation.json`. `check:bancs`, `check:settings`, `check:index-fusion`, `check:circleci`, `check:actions`, `check:perimetre`, `check:tests-creux` et `check:coverage` ne lisent aucune documentation. `check:tickets` lit `docs/`, tout fichier `*.issue.md`, `GLOSSARY.md` et `CONTEXT.md`. `check:anchorpost` et `check:preuves` lisent `docs/`, `GLOSSARY.md`, les chemins que déclare le manifeste d'Anchorpost, et le manifeste. Les `SKILL.md` de `tickets`, `socle-chaine-de-production`, `socle-tests` et `anchorpost` disent chacun ce qu'ils déclarent.
+- **Le pre-push de `socle-tests`** ne lance la couverture du diff et les preuves que selon leur déclaration. Sur un diff de documentation seule, il ne lance jamais la couverture du diff.
+- **`scripts/ci/perimetre.mjs`** prend son classement dans `scripts/verify/documentation-seule.mjs` (`classer`) et retire sa fonction `documentationSeule`. Le pre-push, `pnpm check` et la CI classent donc un diff de la même façon. Sans le module, aucun diff n'est de la documentation seule : la CI vérifie tout.
+- **`changer-de-ci`** (entrée du skill `socle-chaine-de-production`, 9.58.0) retire la déclaration de l'étape de l'ancienne CI et écrit celle de la nouvelle, quand les étapes de la chaîne sont déclarées.
+- **Les deux CI** passent à `pnpm check` la base de la PR, `CHECK_BASE=origin/<base>`, lue dans `perimetre.json`, sur un diff de documentation seule.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet neuf l'a à la pose des socles. Un projet existant l'obtient à la repose par le skill `documentation-seule` (ticket 3 de la spec). Sans repose, rien ne change chez lui.
+
+## 9.60.0 — 2026-12-18
+
+Programme « définitions d'agents », ticket 6 (décision `P-2`).
+
+### Ce qui change
+
+- **Le renvoi « en retard » ne compte plus dans le plafond de trois renvois** (skill `architecte`, `references/lancement.md`). Le capitaine d'un dépôt sans la chaîne renvoie une PR en retard sur la branche par défaut. Chaque fusion met en retard les autres PR ouvertes : une PR sans défaut atteignait le plafond et partait au produit. Le capitaine reconnaît ce renvoi à son corps, qui commence par `à-fusionner retiré par le capitaine : en retard sur `. Le capitaine de la chaîne complète n'est pas concerné.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un capitaine sans la chaîne déjà lancé garde l'ancienne procédure jusqu'à sa relance : le relancer pour qu'il lise la nouvelle.
+
+## 9.59.1 — 2026-12-18
+
+### Ce qui change
+
+- **La navigation de la page du cahier de recette nomme chaque parcours** (skill `cahier-de-recette`, `references/page/gabarit.html`). Chaque bouton du haut de la page, qui menait à un parcours par son seul code (`R1`, `R2`…), porte aussi son titre (« R1 Prendre une première licence »), repris en infobulle. Sur un écran de 600 px ou moins, le bouton garde le seul code, pour que la barre fixe reste basse. Demandé par le produit pendant une recette.
+
+### Ce qu'un projet fait pour en profiter
+
+- Régénérer la page (`cahier.mjs page`) et la republier à la même adresse (phase 3, point 2) : les résultats déjà saisis restent, attachés aux identifiants des cas.
+
+## 9.59.0 — 2026-12-18
+
+Programme « définitions d'agents », ticket 5 : les sessions cloud du compte n'ont aucun outil GitHub MCP, et `gh api` en REST fonctionne. Les textes et les messages de la chaîne nomment donc `gh api` en premier.
+
+### Ce qui change
+
+- **Les skills et les fichiers posés dans les projets** donnent l'appel `gh api` en REST d'abord, puis l'outil GitHub MCP s'il est chargé : ouverture d'une PR, lecture et réécriture de son corps, commentaire, pose et retrait d'une étiquette, relance du dernier run CI sous GitHub Actions, lecture des PR ouvertes et de leurs fichiers.
+- **Les messages affichés après un échec de `gh`** (`sujet.sh`, `ticket-libre.mjs`, `next-id.mjs`, `avancement.mjs`) disent de rejouer une fois l'appel REST nommé, puis d'utiliser l'outil GitHub MCP s'il est chargé, sinon d'écrire l'échec à qui a lancé la session.
+- **Les messages des règles de garde** (`regles.mjs`) : le retrait de `à-relire` avant un push s'écrit d'abord en REST ; une PR se met à jour par `git merge` puis un push ordinaire, ou par l'outil `update_pull_request_branch` s'il est chargé. Les règles elles-mêmes ne changent pas.
+- Ne change pas : la sortie du brouillon (décision `P-79`) et la garde des outils MCP, l'outil restant une seconde voie.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer le fragment `CLAUDE.md` de la fusion, `issue-tracker.md`, `labels.sh`, les scripts `avancement.mjs`, `ticket-libre.mjs` et `next-id.mjs`, et `regles.mjs` de la garde des commandes.
 
 ## 9.58.0 — 2026-12-18
 

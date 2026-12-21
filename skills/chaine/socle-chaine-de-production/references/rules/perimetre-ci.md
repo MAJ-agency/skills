@@ -17,7 +17,7 @@ paths:
 Ce qui reste vrai, quel que soit le fichier :
 
 1. Une PR vers `develop` ou `main` (la livraison d'un sujet, ou une PR hors sujet), et un push sur `develop` ou `main`, lancent **tous** les jobs lourds : la réduction ne vaut que pour les sous-PR d'un sujet.
-2. Un fichier qui n'est ni de la documentation (`scripts/chemins-documentation.json`), ni sous un drapeau, ni sous `sansJobLourd` lance tous les jobs lourds. Un dossier nouveau ne fait donc jamais sauter un test : au pire, il les fait tous tourner.
+2. Un fichier qui n'est ni de la documentation (le classement de `scripts/chemins-documentation.json`, lu par `scripts/verify/documentation-seule.mjs`, le même que pour le pre-push et `pnpm check` ; un `.md` sous `apps/` ou `packages/` n'en est pas), ni sous un drapeau, ni sous `sansJobLourd` lance tous les jobs lourds. Un dossier nouveau ne fait donc jamais sauter un test : au pire, il les fait tous tourner.
 3. `pnpm check:perimetre` refuse un dossier de `apps/` ou de `packages/` qu'aucun chemin ne classe : à la création d'une app ou d'un paquet, l'ajouter dans la même PR.
 
 Comment classer :

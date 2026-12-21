@@ -7,7 +7,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 const { depotJouet, script: scriptDe } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url)) ? "./depot-jouet.mjs" : "../../sujet/scripts/depot-jouet.mjs"
@@ -282,4 +283,168 @@ test("revue-exigee.mjs : `--sans-verdict` ne vaut qu'après les quatre options (
   assert.equal(avec.status, 1);
   assert.equal(avec.stdout, sans.stdout);
   assert.match(avec.stdout, /^régime 7\nsans section « Revue de ticket »/);
+});
+
+// ——— Ticket 3 de defauts-capitaine-precontrole (décision A-3) : le pré-contrôle juge par les scripts de la base ————————
+// La branche de la session porte sa copie de `scripts/chaine/`, parfois ancienne ; le capitaine joue celle de develop
+// (ou du sujet). Le pré-contrôle lit donc les scripts qui jugent sur `origin/<base du régime>`, comme lui.
+const SUSPENDUE = { cheminsSensibles: ["scripts/agent/**"], relecture: { depuis: "2026-11-17T09:00:00Z", mode: "suspendue" } };
+// Une copie de `passer.sh` (ou de `sujet.sh`) qui rend toujours le même code, avec une ligne qui nomme d'où elle vient.
+const bouchon = (nom, défaut = 0) => `#!/usr/bin/env bash\nfor a; do n=$a; done\necho "[#$n] jugé par ${nom}"\nexit \${CODE_BOUCHON:-${défaut}}\n`;
+// Toute la chaîne du plugin, plus `pre-controle.sh` : ce qu'une session a dans `scripts/chaine/` sur sa branche.
+function poserChaine(d, remplacements = {}) {
+  d.publierChaine();
+  d.ecrire("scripts/chaine/pre-controle.sh", readFileSync(PRE, "utf8"));
+  for (const [nom, contenu] of Object.entries(remplacements)) d.ecrire(`scripts/chaine/${nom}`, contenu);
+  if (d.git("status", "--porcelain") === "") return;
+  d.commit("chore(chaine): copie");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+}
+// Le pré-contrôle joué comme une session le joue, depuis la copie de sa branche (`scripts/chaine/pre-controle.sh`), ou
+// depuis un autre chemin ; TMPDIR neuf, vide au départ, et relu vide à la fin.
+function preDepuis(d, { chemin = join(d.travail, "scripts/chaine/pre-controle.sh"), n = "30", env = {} } = {}) {
+  const tmp = join(d.env.TMPDIR, `pre-${Math.random().toString(36).slice(2)}`);
+  mkdirSync(tmp);
+  const r = spawnSync("bash", [chemin, n], { cwd: d.travail, env: { ...d.env, TMPDIR: tmp, ...env }, encoding: "utf8" });
+  assert.deepEqual(readdirSync(tmp), [], "aucun dossier temporaire laissé");
+  aucuneEcriture(d);
+  return r;
+}
+// Le défaut vu : develop d'abord sur une copie ancienne (un `passer.sh --pre-controle` qui sort toujours 0), la branche
+// partie de là avec du code sans section de revue, puis develop mis à niveau avec les scripts du plugin.
+function copieAncienne({ contrat = SUSPENDUE, fichiers = { "apps/a.ts": "export const a = 1;\n" }, body = "" } = {}) {
+  const d = monter({ contrat, fichiers: { "scripts/chaine/double-relecture.mjs": readFileSync(scriptDe("fusionner", "double-relecture.mjs"), "utf8") } });
+  poserChaine(d, { "passer.sh": bouchon("la copie ancienne") });
+  const sha = ouvrir(d, { fichiers, body });
+  poserChaine(d);
+  d.git("switch", "-q", "--detach", sha);
+  return d;
+}
+
+test("pre-controle.sh : joué depuis une copie ancienne de la branche, il juge par les scripts d'origin/develop et sort 4 comme le capitaine", () => {
+  const d = copieAncienne();
+  const r = preDepuis(d);
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /jugé par la copie ancienne/);
+  assert.match(dernier(r), /^pré-contrôle #30 : le capitaine la renverrait : sans section « Revue de ticket » ni « Revue adversariale ».*\(apps\/a\.ts\)/);
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ pulls: d.etat().pulls.map((p) => ({ ...p, labels: ["à-fusionner"] })) });
+  const capitaine = spawnSync("bash", [join(d.travail, "scripts/chaine/passer.sh"), "30"], { cwd: d.travail, env: { ...d.env, CAPITAINE_ID: "capitaine-banc" }, encoding: "utf8" });
+  assert.equal(capitaine.status, 4, capitaine.stdout + capitaine.stderr);
+  assert.equal(dernier(r).replace(/^pré-contrôle #30 : le capitaine la renverrait : /, ""), dernier(capitaine).replace(/^\[#30\] /, ""));
+});
+
+test("pre-controle.sh : régime 7, la copie de la branche ne dispense pas de la ligne `/security-review`", () => {
+  const d = copieAncienne({ contrat: REGIME_7, fichiers: { "scripts/agent/x.mjs": "export {};\n" }, body: REVUE });
+  const r = preDepuis(d);
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(dernier(r), /le capitaine la renverrait : section de revue sans la ligne « \/security-review : lancée » alors que la PR touche un chemin sensible \(scripts\/agent\/x\.mjs\)/);
+});
+
+test("pre-controle.sh : joué hors de scripts/chaine/, comme depuis le plugin installé, il juge par les scripts de la base", () => {
+  const d = copieAncienne();
+  // Le plugin lui-même : `pre-controle.sh` sous skills/chaine/fusionner/scripts/, comme sous ~/.claude/plugins/marketplaces/maj/.
+  d.ecrire("scripts/chaine/passer.sh", bouchon("la copie ancienne"));
+  const r = preDepuis(d, { chemin: PRE });
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(dernier(r), /le capitaine la renverrait : sans section « Revue de ticket »/);
+  // Une copie posée ailleurs, avec ses voisins mais sans ceux de la base, juge de même.
+  const ailleurs = join(d.env.TMPDIR, "plugin", "skills", "chaine", "fusionner", "scripts");
+  mkdirSync(ailleurs, { recursive: true });
+  for (const nom of ["pre-controle.sh", "github.sh", "identifiant.mjs", "revue-exigee.mjs"]) writeFileSync(join(ailleurs, nom), readFileSync(scriptDe("fusionner", nom), "utf8"));
+  writeFileSync(join(ailleurs, "passer.sh"), bouchon("le plugin"));
+  const a = preDepuis(d, { chemin: join(ailleurs, "pre-controle.sh") });
+  assert.equal(a.status, 4, a.stdout + a.stderr);
+  assert.doesNotMatch(a.stdout, /jugé par le plugin/);
+});
+
+// Une sous-PR (ou une PR de mise à jour) vers `sujet/lot`, dont le `sujet.sh` diffère de ceux de develop et de la branche.
+function versLeSujet({ tete = "docs/sous", titre = "docs(demo): sous" } = {}) {
+  const d = monter();
+  poserChaine(d, { "sujet.sh": bouchon("develop", 4) });
+  d.branche("sujet/lot", "origin/develop", { "scripts/chaine/sujet.sh": bouchon("le sujet", 4) });
+  const sha = ouvrir(d, { fichiers: { "docs/a.md": "a\n", "scripts/chaine/sujet.sh": bouchon("la branche", 0) }, tete, titre, base: "sujet/lot", depuis: "origin/sujet/lot" });
+  d.git("switch", "-q", "--detach", sha);
+  return d;
+}
+
+test("pre-controle.sh : une sous-PR est jugée par les scripts d'origin/sujet/<nom>", () => {
+  const r = preDepuis(versLeSujet());
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.equal(dernier(r), "pré-contrôle #30 : le capitaine la renverrait : jugé par le sujet");
+});
+
+test("pre-controle.sh : une PR de mise à jour d'un sujet est jugée par les scripts d'origin/sujet/<nom>", () => {
+  const r = preDepuis(versLeSujet({ tete: "maj/lot-1", titre: "chore(sujet): met lot à jour avec develop" }));
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.equal(dernier(r), "pré-contrôle #30 : le capitaine la renverrait : jugé par le sujet");
+});
+
+test("pre-controle.sh : une pile est jugée par les scripts d'origin/develop", () => {
+  const d = monter();
+  poserChaine(d, { "passer.sh": bouchon("develop", 4) });
+  d.branche("feat/parente", "origin/develop", { "docs/p.md": "p\n", "scripts/chaine/passer.sh": bouchon("la parente", 4) });
+  const sha = ouvrir(d, {
+    fichiers: { "docs/e.md": "e\n", "scripts/chaine/passer.sh": bouchon("la branche", 0) },
+    tete: "feat/enfant",
+    titre: "docs(demo): enfant",
+    base: "feat/parente",
+    depuis: "origin/feat/parente",
+    autres: [{ number: 29, title: "docs(demo): parente", head: "feat/parente", base: "develop", labels: [] }],
+  });
+  d.git("switch", "-q", "--detach", sha);
+  const r = preDepuis(d);
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.equal(dernier(r), "pré-contrôle #30 : le capitaine la renverrait : jugé par develop");
+});
+
+test("pre-controle.sh : scripts de la base illisibles, sortie 3 avec la commande qui les reprend", () => {
+  const d = copieAncienne();
+  // `git archive … | tar -x` en échec : un `tar` qui refuse, en tête du PATH.
+  const bin = join(d.env.TMPDIR, "tar-refuse");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "tar"), "#!/bin/sh\ncat >/dev/null\nexit 2\n", { mode: 0o755 });
+  const r = preDepuis(d, { env: { PATH: `${bin}:${d.env.PATH}` } });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.equal(dernier(r), "pré-contrôle #30 : scripts de la chaîne illisibles sur origin/develop : rejouer après `git fetch origin develop` ; ne pas poser le label à l'aveugle");
+});
+
+for (const code of [1, 2])
+  test(`pre-controle.sh : une copie de la base qui sort en ${code} donne la sortie 3, avec le code reçu et git fetch`, () => {
+    const d = monter();
+    poserChaine(d, { "passer.sh": bouchon("une copie qui ne connaît pas --pre-controle", code) });
+    ouvrir(d, { fichiers: { "docs/a.md": "a\n" }, titre: "docs(demo): a" });
+    const r = preDepuis(d, { chemin: PRE });
+    assert.equal(r.status, 3, r.stdout + r.stderr);
+    assert.match(dernier(r), new RegExp(`^pré-contrôle #30 : outil en panne \\(sortie ${code}\\) : .* ; rejouer après \`git fetch origin develop\` ; ne pas poser le label à l'aveugle$`));
+  });
+
+test("pre-controle.sh : les sorties 0, 4, 5, 7 et 69 des scripts de la base sont repassées telles quelles", () => {
+  // Les scripts du plugin sur develop : 0 (PR éligible), 4 (le défaut vu), 7 (PR empilée sur une parente ouverte).
+  const d = monter();
+  poserChaine(d);
+  ouvrir(d, { fichiers: { "docs/a.md": "a\n" }, titre: "docs(demo): a" });
+  const zero = preDepuis(d, { chemin: PRE });
+  assert.equal(zero.status, 0, zero.stdout + zero.stderr);
+  assert.match(dernier(zero), /^pré-contrôle #30 : vert, régime 7 : poser `à-fusionner`/);
+  const quatre = preDepuis(copieAncienne(), { chemin: PRE });
+  assert.equal(quatre.status, 4, quatre.stdout + quatre.stderr);
+  const pile = monter();
+  poserChaine(pile);
+  pile.branche("feat/parente", "origin/develop", { "docs/p.md": "p\n" });
+  ouvrir(pile, { fichiers: { "docs/e.md": "e\n" }, tete: "feat/enfant", titre: "docs(demo): enfant", base: "feat/parente", depuis: "origin/feat/parente", autres: [{ number: 29, title: "docs(demo): parente", head: "feat/parente", base: "develop", labels: [] }] });
+  const sept = preDepuis(pile, { chemin: PRE });
+  assert.equal(sept.status, 7, sept.stdout + sept.stderr);
+  assert.match(dernier(sept), /empilée sur #29, pas encore fusionnée/);
+  // 5 (lecture illisible) et 69 (outil absent) : une copie de la base qui les rend.
+  const b = monter();
+  poserChaine(b, { "passer.sh": bouchon("develop") });
+  ouvrir(b, { fichiers: { "docs/a.md": "a\n" }, titre: "docs(demo): a" });
+  const cinq = preDepuis(b, { chemin: PRE, env: { CODE_BOUCHON: "5" } });
+  assert.equal(cinq.status, 5, cinq.stdout + cinq.stderr);
+  assert.equal(dernier(cinq), "pré-contrôle #30 : lecture illisible : jugé par develop ; rejouer");
+  const soixanteNeuf = preDepuis(b, { chemin: PRE, env: { CODE_BOUCHON: "69" } });
+  assert.equal(soixanteNeuf.status, 69, soixanteNeuf.stdout + soixanteNeuf.stderr);
+  assert.equal(dernier(soixanteNeuf), "pré-contrôle #30 : jugé par develop");
 });

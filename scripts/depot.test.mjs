@@ -757,6 +757,7 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
     "Si P n'est pas le `head.sha` que tu viens de lire",
     "l'ordre est mal formé : tu renvoies avec le commentaire `à-fusionner retiré par le capitaine : ordre mal formé : le commentaire d'ordre doit être la seule ligne « à-fusionner au sommet <sha> », sha complet (pied de page automatique toléré), sans autre texte ; écrire tout compte rendu dans un commentaire séparé, puis reposer l'ordre et le label`, label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois.",
     "Un renvoi « ordre mal formé » (son corps commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : `) ne compte pas parmi ces trois ; cinq de ces renvois ou plus sur la PR : tu ne la fusionnes pas, tu la signales au produit une seule fois dans ton compte rendu et tu n'y touches plus.",
+    "Un renvoi « en retard » (son corps commence exactement par `à-fusionner retiré par le capitaine : en retard sur `) ne compte pas parmi ces trois, ni parmi ces cinq : il n'a pas de plafond.",
     "`author_association` est `OWNER`, `MEMBER` ou `COLLABORATOR` et dont `updated_at` est égal à `created_at`",
     "`gh api \"repos/<dépôt>/commits/<P>/check-runs?per_page=100&page=N\"`, toutes pages lues",
     "seuls comptent les statuts de la liste `statuses` : une liste vide n'est pas un contrôle en cours",
@@ -1128,12 +1129,12 @@ test("la trace : la revue de ticket relève la section « Criticité » de la PR
     "D8 Criticité — skill criticite. Seulement si le projet est au pivot 3 (skill criticite, étape 1) : la clé regles.schema du contrat .claude/chaine.json vaut 3, ou, sans cette clé, l'index commis anchorpost/anchorpost.json porte \"schema\": \"3\" ; le relecteur le lit dans le contrat ou l'index, jamais dans ce que dit la PR. Tout diff qui crée un fichier de règle ou change son énoncé, qui écrit ou change criticality, cases ou notApplicableFamilies dans un fichier de règle, ou qui retire une règle d'une ligne `Règles:` (spec ou ticket), a sa section « Criticité » dans la description de la PR : pour chaque règle, la commande exacte jouée depuis la racine du projet, sans variable d'environnement devant, puis chaque sortie brute de sous-agent, dans l'ordre (ou le lien du commentaire de la PR qui les porte), ou la raison écrite du geste. Écart bloquant : un tel geste sans sortie de sous-agent ni raison écrite ; un niveau écrit sous le plus haut niveau rendu validement ; une criticité low dont la raison est une raison de procédure, ou ne dit pas pourquoi une erreur serait sans conséquence durable ; un `by` autre que `agent` dans la PR d'un agent ; un cas rendu disparu, ou qui a changé de kind, de scope ou de sens, ou un « sans objet » ajouté, sans sa raison écrite dans la section. Une famille que le sous-agent laisse en question est acceptée quand son entrée est dans `docs/questions-ouvertes.md` du diff, avec la règle sur sa ligne `Bloque :` ; listée dans la section seule, sans entrée au registre, elle est à corriger ; une famille sans cas, sans « sans objet » et sans question reste bloquante.",
   ]);
   exiger("skills/chaine/revue-de-ticket/SKILL.md", [
-    "| Documentation | [`references/prompt-documentation.md`](references/prompt-documentation.md) | [`criteres-documentation.md`](references/criteres-documentation.md) + `diff.patch` + la section `## Criticité` du corps de la PR, telle que GitHub la rend (`pull_request_read`, ou `gh pr view` en local), et les commentaires qu'elle lie (« aucune section » si la PR n'en a pas) |",
+    "| Documentation | [`references/prompt-documentation.md`](references/prompt-documentation.md) | [`criteres-documentation.md`](references/criteres-documentation.md) + `diff.patch` + la section `## Criticité` du corps de la PR, telle que GitHub la rend (`gh api 'repos/{owner}/{repo}/pulls/<n>' --jq .body`, ou `pull_request_read` si l'outil GitHub MCP est chargé), et les commentaires qu'elle lie (« aucune section » si la PR n'en a pas) |",
   ]);
   exiger("skills/chaine/revue-de-ticket/references/prompt-documentation.md", [
     "lire le glossaire, les registres de règles, les ADR, README.md, docs/agents/, la clé `regles` du contrat .claude/chaine.json et l'index anchorpost/anchorpost.json pour vérifier un point ; tu ne modifies rien, tu ne lances aucune commande qui écrit. Ta seule mission : trouver ce que le diff introduit sans l'écrire là où il faut — un terme sans entrée au glossaire, une règle hors registre, une décision sans ADR, un fichier généré édité, une commande que personne ne trouvera, un ticket qui ne dit pas ce qui a été fait, un geste sur la criticité d'une règle (règle créée ou réénoncée, criticality, cases ou notApplicableFamilies écrits ou changés, règle retirée d'une ligne `Règles:`) sans sa trace dans la section « Criticité » de la PR — selon la liste fermée de critères ci-dessous et elle seule.",
     "- bloquant : un fichier généré édité à la main ; une divergence avec une règle impérative sans ADR ; tout écart D8 (criticité), sans « laissé avec une raison » possible, sauf qu'une famille laissée en question est acceptée quand son entrée est au registre `docs/questions-ouvertes.md` du diff (la règle sur sa ligne `Bloque :`) ; listée dans la section seule, elle est à corriger ;",
-    "Diff : <diff> Section « Criticité » de la description de la PR, telle que GitHub la rend (outil `pull_request_read`, ou `gh pr view` en local), jamais un texte retapé : <criticité>",
+    "Diff : <diff> Section « Criticité » de la description de la PR, telle que GitHub la rend (`gh api 'repos/{owner}/{repo}/pulls/<n>' --jq .body`, ou l'outil `pull_request_read` s'il est chargé), jamais un texte retapé : <criticité>",
   ]);
   exiger("skills/chaine/anchorpost/SKILL.md", [
     "La fiche cite `maj-skills:criticite` par son nom qualifié : si le projet a `scripts/verify/references-agent-integrees.json` (gate `references-agent`), y ajouter `maj-skills:criticite` et `maj-skills:anchorpost` à la liste `skills-plugins` s'ils y manquent, sans quoi ce gate rougit.",
@@ -1627,7 +1628,10 @@ test("la procédure du capitaine sans la chaîne renvoie une PR en retard, sans 
   );
   assert.ok(!/repos\/<dépôt>\/commits\/<P>(?!\/check-runs|\/status)/.test(procedure), "la procédure ne lit un sommet que par ses contrôles et son statut");
   assert.ok(/Tu ne mets jamais une branche à jour/.test(procedure), "la procédure dit que le capitaine ne met jamais une branche à jour");
-  assert.ok(/ce renvoi compte dans le plafond de trois/.test(procedure) && /Trois de tes renvois/.test(procedure), "le plafond de trois compte les renvois en retard");
+  const retard = procedure.indexOf("puis reposer le label et le commentaire au nouveau sommet`");
+  assert.ok(retard >= 0 && procedure.slice(retard).includes("label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois. Tu ne mets jamais"), "le renvoi « en retard » ne compte pas dans le plafond de trois");
+  assert.ok(!procedure.slice(retard, retard + 400).includes("ce renvoi compte dans le plafond de trois"), "le renvoi « en retard » n'est plus dit compté dans le plafond");
+  assert.ok(/Trois de tes renvois/.test(procedure), "le plafond de trois subsiste");
   const limite = texte.split("\n").find((l) => l.startsWith("**Limite** (dépôt sans la chaîne)"));
   assert.ok(limite, "paragraphe Limite introuvable");
   assert.ok(!/éditeur web|garde de la mise à jour/.test(limite), "la Limite ne commente plus la garde de mise à jour");
@@ -1960,7 +1964,7 @@ test("tickets poser copie la grille par --reposer-grille et ajoute --controle à
     "| `references/scripts/verify/*` | `scripts/verify/`, sauf `preuves-grille.json` quand le projet l'a déjà (`--reposer-grille` ci-dessous) |",
     "Quand le projet a déjà `scripts/verify/preuves-grille.json`, ne pas l'écraser par la copie : jouer ensuite `node scripts/verify/preuves-cas.mjs --reposer-grille <plugin>/skills/chaine/tickets/references/scripts/verify/preuves-grille.json`, qui reprend la grille du plugin en gardant `cheminsDuProjet` du projet",
   ]);
-  const ligne = /un script `check:tickets` : `([^`]+)`/.exec(skill)?.[1] ?? "";
+  const ligne = /`check:tickets` : `([^`]+)`/.exec(skill)?.[1] ?? "";
   assert.ok(ligne.includes("node scripts/verify/coherence-doc.mjs && node scripts/verify/preuves-cas.mjs --controle && "), `check:tickets : --controle juste après coherence-doc.mjs (${ligne})`);
 });
 

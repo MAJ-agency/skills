@@ -15,7 +15,11 @@
 //               datés de `maintenant` (sans la clé, l'heure de la machine) ; une entrée sans `label` (`ready_for_review`,
 //               la sortie du brouillon) est rendue sans `label`
 //   debutsChecks  { <sha>: ISO 8601 } : le `started_at` des check-runs de ce commit (sans la clé : null, gardé par
-//               `checks_commit`) ; un vert commencé avant la sortie du brouillon n'est pas lu (P-79)
+//               `checks_commit`) ; un vert commencé avant la sortie du brouillon n'est pas lu (P-79). La valeur peut
+//               être { <nom>: ISO 8601 } : le `started_at` de chaque check-run, null pour un nom absent
+//   statuts     statuts de commit (`commits/<sha>/status`), par commit (sha complet), par PR (« #12 », la tête courante
+//               de la PR seule) ou pour tout commit (« * ») : [{ context, state: pending | success | failure | error,
+//               updated_at }] ; sans la clé, aucun statut
 //   capitaine   compte que rend `gh api user` (défaut « capitaine ») ; compteIllisible : `user` répond 403
 //   refusPost   message d'un refus du `POST pulls` (`gh: … (HTTP 422)`), code 1
 //   brancheParDefaut  branche par défaut du dépôt (défaut « main »), dans `base.repo.default_branch`
@@ -237,6 +241,11 @@ function checksDe(sha) {
     Object.entries(entree).map(([nom, e]) => [nom, Array.isArray(e) ? e[Math.min(rang, e.length - 1)] : e]),
   );
 }
+// `started_at` d'un check-run : `debutsChecks[sha]`, une date pour tous ou une par nom.
+function debutDe(sha, nom) {
+  const d = etat.debutsChecks?.[sha];
+  return (d !== null && typeof d === "object" ? d[nom] : d) ?? null;
+}
 // Cible qui bouge pendant la CI : le premier déplacement de `pendantCi` se joue à sa `lectures`-ième lecture des
 // check-runs depuis le déplacement précédent.
 function deplacerPendantCi() {
@@ -395,12 +404,16 @@ function repondre() {
     deplacerPendantCi();
     const runs = Object.entries(lus).map(([name, e], i) =>
       TERMINES.has(e)
-        ? { id: i + 1, name, status: "completed", conclusion: e.toLowerCase(), started_at: etat.debutsChecks?.[m[1]] ?? null }
-        : { id: i + 1, name, status: e.toLowerCase(), conclusion: null, started_at: etat.debutsChecks?.[m[1]] ?? null },
+        ? { id: i + 1, name, status: "completed", conclusion: e.toLowerCase(), started_at: debutDe(m[1], name) }
+        : { id: i + 1, name, status: e.toLowerCase(), conclusion: null, started_at: debutDe(m[1], name) },
     );
     return { total_count: runs.length, check_runs: page(runs) };
   }
-  if (route.match(/^commits\/[0-9a-f]+\/status$/)) return { statuses: [] };
+  if ((m = route.match(/^commits\/([0-9a-f]+)\/status$/))) {
+    const p = etat.pulls.find((x) => versRest(x).head.sha === m[1]);
+    const statuses = etat.statuts?.[m[1]] ?? (p && etat.statuts?.[`#${p.number}`]) ?? etat.statuts?.["*"] ?? [];
+    return { statuses: statuses.map((x, i) => ({ id: i + 1, context: x.context, state: x.state, updated_at: x.updated_at ?? null })) };
+  }
   // Checks exigés : par ruleset (le cas nominal), ou par l'ancienne protection de branche quand
   // le dépôt jouet le déclare (`protectionClassique`) — l'autre forme répond alors comme GitHub.
   // Sans check exigé, aucune règle de checks (la protection sans elle : 404). `regleVide` (ticket
