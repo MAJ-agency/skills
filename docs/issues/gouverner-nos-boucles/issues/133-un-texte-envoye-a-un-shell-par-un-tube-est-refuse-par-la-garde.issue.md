@@ -1,6 +1,6 @@
 # Un texte envoyé à un shell par un tube est refusé par la garde de commandes
 
-Status: needs-triage
+Status: en cours
 Type: défaut
 Modèle: opus — la garde de commandes est un contrôle de sécurité, et le ticket 35 a montré qu'une règle trop fine s'y contourne.
 Blocked by: —
