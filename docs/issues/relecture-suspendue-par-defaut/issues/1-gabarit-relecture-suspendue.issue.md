@@ -1,6 +1,6 @@
 # Le gabarit du contrat suspend la relecture indépendante
 
-Status: en cours
+Status: Fait — PR #347
 Type: fonctionnalité
 Blocked by: —
 Dépendances: aucune nouvelle
