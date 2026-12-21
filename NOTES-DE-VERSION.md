@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.64.0 — 2026-12-21
+## 9.65.0 — 2026-12-21
 
 Ticket 133 de `gouverner-nos-boucles` : la garde de commandes refuse un texte envoyé par un tube à un shell.
 
@@ -13,6 +13,18 @@ Ticket 133 de `gouverner-nos-boucles` : la garde de commandes refuse un texte en
 ### Ce qu'un projet fait pour en profiter
 
 - Reposer `scripts/agent/regles.mjs` depuis `socle-chaine-de-production`.
+
+## 9.64.0 — 2026-12-21
+
+Spec `docs/issues/definitions-d-agents/`, ticket 7 : le capitaine d'un dépôt sans la chaîne ne lit que la dernière exécution de chaque contrôle.
+
+### Ce qui change
+
+- **Un contrôle relancé ne renvoie plus la PR à tort** (décision `P-3`). Quand une session modifie le titre ou le corps d'une PR juste après un push, le workflow `attribution` repart et annule l'exécution en cours : le sommet porte deux check-runs du même nom, l'un `cancelled`, l'autre `success`. Le capitaine sans la chaîne lisait les deux et comptait le `cancelled` comme rouge. Il regroupe maintenant les check-runs du sommet par `name` et ne garde que celui dont l'`id` est le plus grand. Le capitaine de la chaîne complète le faisait déjà.
+
+### Ce qu'un projet fait pour en profiter
+
+- Relancer le capitaine d'un dépôt sans la chaîne : un capitaine déjà lancé garde l'ancienne procédure jusqu'à sa relance.
 
 ## 9.63.0 — 2026-12-21
 

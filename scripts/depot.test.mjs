@@ -761,6 +761,7 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
     "`author_association` est `OWNER`, `MEMBER` ou `COLLABORATOR` et dont `updated_at` est égal à `created_at`",
     "`gh api \"repos/<dépôt>/commits/<P>/check-runs?per_page=100&page=N\"`, toutes pages lues",
     "seuls comptent les statuts de la liste `statuses` : une liste vide n'est pas un contrôle en cours",
+    "Parmi les check-runs du sommet, tu les regroupes par `name` et tu ne gardes, pour chaque nom, que celui dont l'`id` est le plus grand ; les autres ne sont pas lus. Les états « en cours », « rouge » et « vert » se jugent sur ces seuls check-runs, avec les conclusions listées ci-dessous, `cancelled` compris : un `cancelled` suivi d'un `success` du même nom, le contrôle est vert ; un `success` suivi d'un `cancelled` du même nom, ou un `cancelled` seul, le contrôle est rouge ; un check-run du même nom encore en cours, d'`id` plus grand, le contrôle est en cours.",
     "un contrôle rouge (conclusion `failure`, `cancelled`, `timed_out` ou `action_required`, statut `failure` ou `error`) : renvoie",
     "Tous terminés et verts (`success`, `neutral`, `skipped`) : fusion par",
     "Base (`base.ref`, lue à ce réveil) autre que la branche par défaut : la PR n'est pas à toi",
