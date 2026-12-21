@@ -329,7 +329,7 @@ test("Node 22, registre GitHub Packages au scope @maj-agency, pas de pnpm dans l
   assert.ok(!b.some((x) => x.includes("pnpm/action-setup")), "pas de pnpm dans le job publier");
   assert.ok(!etapesDuJob(W, "publier").some((x) => /Vérifier la version d'npm/.test(x[0])), "plus d'étape de version d'npm");
   for (const absent of ["registry.npmjs.org", "npm install --global"]) assert.ok(!W.includes(absent), absent);
-  // L'en-tête cite A-5 et A-11 ; le fichier ne nomme plus npmjs.com, OIDC ni id-token.
+  // Une trace de l'ancien registre dans le fichier, même en commentaire, laisserait croire qu'il sert encore.
   const l = lignes(W);
   const entete = l.slice(0, l.findIndex((x) => x.startsWith("name:"))).join("\n");
   assert.ok(entete.includes("A-5") && entete.includes("A-11"), "l'en-tête cite A-5 et A-11");
