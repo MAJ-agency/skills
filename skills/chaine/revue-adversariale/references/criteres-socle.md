@@ -10,7 +10,14 @@ Critères (liste fermée) :
 S1  Sens des dépendances — apps/api/CLAUDE.md § « Golden rule — dependency direction », § « Layer rules ».
     domain/ et application/ n'importent ni infrastructure/, ni NestJS, ni Kysely, ni une lib d'I/O ;
     un cas d'usage parle à un port, jamais à un adaptateur ; un contrôleur ne porte pas de logique
-    métier ; les alias de chemin, jamais de chemin relatif qui remonte.
+    métier ; les alias de chemin, jamais de chemin relatif qui remonte. Entre deux modules, un
+    fichier n'importe que ce que permet la liste de la section « Golden rule — dependency
+    direction » ci-dessus (dans le gabarit : les ports que l'autre module exporte pour les autres,
+    les types de domaine qu'ils portent et son module Nest, jamais son port de repository), et
+    jamais une classe concrète (service, cas d'usage, mapper, repository, adaptateur, fragment
+    SQL) ; un module ne déclare pas le provider d'un autre module, il importe le module qui
+    l'exporte. Un chemin relatif (`../autre/…`) se résout avant de juger : il franchit un module
+    comme un alias.
 S2  Contrats partagés — packages/CLAUDE.md, apps/api/CLAUDE.md § « Contract boundaries ». Un corps
     d'écriture et une forme de réponse sont des schémas Zod de packages/contracts ; aucune
     interface locale qui les double ; un type de ligne (src/db/types.ts) ne sort jamais du repository ;

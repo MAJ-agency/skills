@@ -1,6 +1,6 @@
 # Définitions d'agents — spec
 
-Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique. État : **`P-1` tranchée le 2026-11-27 : oui** (« avoir un contexte vierge et ne pas aller voir tout le projet »). **`P-2` — 2026-12-18, le produit** : le renvoi « en retard » du capitaine d'un dépôt sans la chaîne ne compte plus dans le plafond de trois renvois ; remplace la décision 2 du ticket 20 de `capitaine-a-jour-et-teste`. Écrit dans le ticket [6](issues/6-renvoi-en-retard-hors-plafond.issue.md) ; fichiers changés : ce ticket, la spec, le ticket 20.
+Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'historique. État : **`P-1` tranchée le 2026-11-27 : oui** (« avoir un contexte vierge et ne pas aller voir tout le projet »). **`P-2` — 2026-12-18, le produit** : le renvoi « en retard » du capitaine d'un dépôt sans la chaîne ne compte plus dans le plafond de trois renvois ; remplace la décision 2 du ticket 20 de `capitaine-a-jour-et-teste`. Écrit dans le ticket [6](issues/6-renvoi-en-retard-hors-plafond.issue.md) ; fichiers changés : ce ticket, la spec, le ticket 20. **`P-3` — 2026-12-21, le produit** : le capitaine d'un dépôt sans la chaîne ne lit, pour chaque contrôle, que sa dernière exécution, comme le capitaine de la chaîne complète. Écrit dans le ticket [7](issues/7-derniere-execution-de-chaque-controle.issue.md) ; fichiers changés : ce ticket, la spec.
 
 ## Le problème
 
@@ -53,6 +53,7 @@ Sources : la page des sous-agents (`https://code.claude.com/docs/en/sub-agents`)
 | [4](issues/4-lectures-paginees-page-par-page.issue.md) | Les lectures GitHub des scripts paginent page par page (correctif), après le 3 | opus |
 | [5](issues/5-textes-poses-sans-github-mcp.issue.md) | Les autres textes et messages donnent `gh api` en premier ; la sortie du brouillon suit `P-79` (mineure), après le 4 | sonnet |
 | [6](issues/6-renvoi-en-retard-hors-plafond.issue.md) | Suite du 2026-12-18 (`P-2`) : le renvoi « en retard » du capitaine d'un dépôt sans la chaîne ne compte plus dans le plafond | sonnet |
+| [7](issues/7-derniere-execution-de-chaque-controle.issue.md) | Suite du 2026-12-21 (`P-3`) : le capitaine d'un dépôt sans la chaîne ne lit que la dernière exécution de chaque contrôle | sonnet |
 
 ## Hors périmètre
 
