@@ -1,6 +1,6 @@
 # Le renvoi « en retard » ne compte plus dans le plafond du capitaine d'un dépôt sans la chaîne
 
-Status: ready-for-agent
+Status: Fait — PR #338
 Type: task
 Modèle: sonnet — une phrase de procédure à réécrire dans `architecte/references/lancement.md` et les deux bancs qui l'épinglent ; la décision est prise ici.
 Blocked by: aucun
