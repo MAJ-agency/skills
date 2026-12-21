@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.64.0 — 2026-12-21
+## 9.66.0 — 2026-12-21
 
 Spec `docs/issues/relecture-suspendue-par-defaut/`, ticket 1 : un projet neuf démarre avec la relecture indépendante suspendue.
 
@@ -15,6 +15,47 @@ Spec `docs/issues/relecture-suspendue-par-defaut/`, ticket 1 : un projet neuf d�
 ### Ce qu'un projet fait pour en profiter
 
 Rien. Un projet déjà posé garde son contrat : son `mode` reste ce qu'il est. Pour suspendre sa relecture, il joue la bascule de `chaine-de-production.md`.
+
+## 9.65.0 — 2026-12-21
+
+Ticket 133 de `gouverner-nos-boucles` : la garde de commandes refuse un texte envoyé par un tube à un shell.
+
+### Ce qui change
+
+- **Garde de commandes** (`regles.mjs`, `decisionCommande`) : une commande dont un tube alimente un shell qui lit son programme sur l'entrée standard est refusée, quel que soit le texte envoyé. Exemples : `echo <base64> | base64 -d | bash`, `printf '…\x66…' | sh`. Le shell est reconnu par son nom, son chemin (`/bin/bash`) ou derrière `env`, `command`, `exec`, `timeout` ou `busybox`. Il lit l'entrée standard quand il reçoit `-s`, ou ni script ni chaîne `-c`. Le tube compte où qu'il soit : dans une substitution, une chaîne `bash -c`, un `eval`, ou une substitution de processus `>(sh)`. Avant, ces commandes passaient : le ticket 132 ne refusait que le texte écrit dans un fichier puis lancé. `echo x | grep x`, `cat entree.txt | bash scripts/test.sh` et `echo x | bash -c 'wc -l'` restent acceptés. Aucun refus existant ne tombe, et aucune raison de refus existante ne change.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/agent/regles.mjs` depuis `socle-chaine-de-production`.
+
+## 9.64.0 — 2026-12-21
+
+Spec `docs/issues/definitions-d-agents/`, ticket 7 : le capitaine d'un dépôt sans la chaîne ne lit que la dernière exécution de chaque contrôle.
+
+### Ce qui change
+
+- **Un contrôle relancé ne renvoie plus la PR à tort** (décision `P-3`). Quand une session modifie le titre ou le corps d'une PR juste après un push, le workflow `attribution` repart et annule l'exécution en cours : le sommet porte deux check-runs du même nom, l'un `cancelled`, l'autre `success`. Le capitaine sans la chaîne lisait les deux et comptait le `cancelled` comme rouge. Il regroupe maintenant les check-runs du sommet par `name` et ne garde que celui dont l'`id` est le plus grand. Le capitaine de la chaîne complète le faisait déjà.
+
+### Ce qu'un projet fait pour en profiter
+
+- Relancer le capitaine d'un dépôt sans la chaîne : un capitaine déjà lancé garde l'ancienne procédure jusqu'à sa relance.
+
+## 9.63.0 — 2026-12-21
+
+Retour d'un audit des imports entre modules dans le premier projet : 69 fichiers importaient une classe concrète d'un autre module, et aucun critère de revue ne le relevait.
+
+### Ce qui change
+
+- **Le critère S1 de la revue adversariale juge les imports entre modules** (`criteres-socle.md`). D'un autre module, un fichier n'importe que ce que permet la liste du `apps/api/CLAUDE.md` du projet, jamais une classe concrète ; un module ne déclare pas le provider d'un autre module. Le relecteur résout un chemin relatif avant de juger : `../autre/…` franchit un module comme un alias.
+- **Le gabarit `apps/api/CLAUDE.md` du socle backend dit ce qu'est un module et ce qu'il peut importer d'un autre** (§ « Golden rule — dependency direction »). Chaque module fournit aux autres les interfaces dont ils ont besoin : des ports qu'il exporte par jeton depuis son module Nest. Un autre module utilise ces ports, les types de domaine qu'ils portent et le module Nest, jamais une classe concrète ni le port de repository d'un autre module. Un projet qui permet davantage, par exemple le port de repository d'un autre module, l'écrit dans une ADR et dans cette liste, et la revue juge contre elle. La décision « inter-module communication via exposed port only » renvoie à cette liste. `ARCHITECTURE_GUIDELINES.md` montre les trois erreurs fréquentes : un cas d'usage qui dépend de la classe d'un service d'un autre module, un module qui déclare l'adaptateur d'un autre, un cas d'usage qui utilise le port de repository d'un autre module.
+- **Les gabarits ne citent plus `eslint-plugin-boundaries`**, que le socle n'installe pas : `apps/api/CLAUDE.md`, `ARCHITECTURE_GUIDELINES.md` et `pare-feu-ci.md` disent ce que `no-restricted-imports` contrôle, et ce que la revue juge.
+- **Le critère A4 de la relecture du ticket seul suit le régime du dépôt** (`criteres-ticket-seul.md`). En régime 7, il demande `Label: contre-revue`, comme le gate `tickets`, et plus une ligne `Sensibles:` que ce régime n'exige pas. Dans le premier projet, il avait rendu un faux bloquant.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reporter dans `docs/agents/criteres-revue.md` la fin du critère S1, depuis `skills/chaine/revue-adversariale/references/criteres-socle.md`.
+- Reporter dans `apps/api/CLAUDE.md` le point « MUST — between modules » et la nouvelle décision « inter-module communication ». Un projet dont un module utilise le port de repository d'un autre choisit : ajouter au module qui possède les données un port exporté pour les autres, ou écrire une ADR qui le permet et compléter la liste du point « MUST — between modules ». Puis corriger les phrases qui citent `eslint-plugin-boundaries` dans `apps/api/CLAUDE.md`, `apps/api/docs/ARCHITECTURE_GUIDELINES.md` et `docs/methode/pare-feu-ci.md`, sauf si le projet l'a installé.
+- Rien à poser pour A4 : le skill `revue-de-ticket` lit ses critères dans le plugin.
 
 ## 9.62.0 — 2026-12-19
 
