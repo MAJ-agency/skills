@@ -1,13 +1,12 @@
-# Publication de `@maj-agency/skills` sur npmjs.com, en accès restreint à l'organisation (spec paquet-des-skills, A-5,
-# A-6 et A-10 ; ticket 1). Repris du workflow de publication de la CLI Anchorpost, avec les écarts du ticket.
+# Publication de `@maj-agency/skills` sur GitHub Packages, paquet privé de l'organisation (spec paquet-des-skills, A-5
+# et A-11 ; ticket 1). Repris du workflow de publication de la CLI Anchorpost, avec les écarts du ticket.
 # Lancé à la main seulement : onglet Actions → « Publier le paquet des skills » → Run workflow. Sans rien cocher :
 # essai à blanc ; la case `publier` publie.
-# Le paquet est restreint : le lire demande une clé de lecture, le secret `NPM_TOKEN`. La première version part par la
-# clé `NPM_TOKEN_PREMIERE`, lue seulement quand le paquet n'existe pas encore ; ensuite, seule la publication de
-# confiance OIDC (`id-token: write`) sert.
-# Le job `installer` installe chaque version publiée comme le fera la CI d'un projet (A-10) : même ligne de `.npmrc`.
+# Un seul jeton lit et publie : `GITHUB_TOKEN`, que GitHub Actions donne au run. Aucun secret du dépôt n'est lu. Le
+# paquet publié par ce jeton est lié à ce dépôt ; sa visibilité se règle sur GitHub, dans les réglages du paquet.
+# Le job `installer` installe chaque version publiée avec les deux lignes de `.npmrc` qu'un projet portera.
 # Aucune clé n'est écrite dans un fichier, une sortie ou un journal : la seule ligne qui la nomme est celle du
-# `.npmrc` du job `installer`, `${NPM_TOKEN}` écrit tel quel, que npm et pnpm développent à la lecture.
+# `.npmrc` du job `installer`, `${NODE_AUTH_TOKEN}` écrit tel quel, que npm et pnpm développent à la lecture.
 # Banc : scripts/publier-paquet.test.mjs.
 name: Publier le paquet des skills
 
@@ -40,7 +39,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      id-token: write
+      packages: write
     env:
       PACKAGE: "@maj-agency/skills"
       VERSION: ${{ inputs.version }}
@@ -79,50 +78,25 @@ jobs:
             exit 1
           fi
 
+      # setup-node pose le `.npmrc` du run : le scope @maj-agency vers GitHub Packages, et la ligne du jeton qui lit
+      # NODE_AUTH_TOKEN. Le npm du runner suffit.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
+          registry-url: https://npm.pkg.github.com
+          scope: "@maj-agency"
 
-      # La publication de confiance exige npm >= 11.5.1 (et Node >= 22.14, runner hébergé par GitHub).
-      # Une version plus ancienne se corrige : version d'npm 11 exacte et figée, jamais `latest`.
-      # `NPM_CONFIG_USERCONFIG=/dev/null` : aucune clé n'est lue pour cette étape, npm se télécharge sans.
-      - name: Vérifier la version d'npm (11.5.1 au moins)
-        shell: bash
-        env:
-          NPM_CONFIG_USERCONFIG: /dev/null
-          NPM_MINIMUM: 11.5.1
-          NPM_PINNED: 11.21.0
-        run: |
-          set -euo pipefail
-          at_least() { [[ "$(printf '%s\n%s\n' "$NPM_MINIMUM" "$1" | sort -V | head -n 1)" == "$NPM_MINIMUM" ]]; }
-          current="$(npm --version)"
-          echo "npm $current"
-          if ! at_least "$current"; then
-            echo "npm $current est plus ancien que $NPM_MINIMUM : installation de npm $NPM_PINNED."
-            npm install --global "npm@$NPM_PINNED"
-            current="$(npm --version)"
-            echo "npm $current"
-            if ! at_least "$current"; then
-              echo "::error::npm $current est plus ancien que $NPM_MINIMUM : la publication de confiance est impossible."
-              exit 1
-            fi
-          fi
-
-      # Un paquet restreint ne se lit qu'avec une clé : `NODE_AUTH_TOKEN` est lue par le `.npmrc` que pose setup-node.
-      # La sortie standard de `npm view --json` est lue en JSON : un tableau de versions (une chaîne pour une seule
-      # version, selon la version d'npm), ou un objet `error` dont le code `E404` dit que le paquet n'existe pas.
+      # La sortie standard de `npm view --json` est lue en JSON, sans tenir compte du code de retour : un tableau de
+      # versions (une chaîne pour une seule version, selon la version d'npm), ou un objet `error` dont le code `E404`
+      # dit que le paquet n'a jamais été publié. Un E404 n'est accepté que pour la première version : un jeton qui ne
+      # voit pas le paquet reçoit aussi un E404.
       - name: Refuser une version déjà publiée
         id: registre
         shell: bash
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
-            echo "::error::secret NPM_TOKEN absent : un paquet restreint ne se lit pas sans clé de lecture"
-            exit 1
-          fi
           err="$(mktemp "$RUNNER_TEMP/npm-view.XXXXXX")"
           # Le code de retour ne compte pas : un paquet absent rend 1, et seule la sortie standard décide.
           sortie="$(npm view "$PACKAGE" versions --json 2>"$err")" || true
@@ -140,15 +114,14 @@ jobs:
               exit 1
               ;;
             existe)
-              echo "premiere=false" >> "$GITHUB_OUTPUT"
+              echo "le paquet existe ; la version $VERSION n'est pas publiée"
               ;;
             absent)
-              # Une clé valide sans droit de lecture reçoit aussi un E404 : seule la première version peut le lire comme un paquet absent.
               if [[ "$VERSION" != "0.0.1" ]]; then
-                echo "::error::$PACKAGE est introuvable (E404) pour la version $VERSION, qui n'est pas la première : la clé de lecture NPM_TOKEN ne voit peut-être pas le paquet"
+                echo "::error::$PACKAGE est introuvable (E404) pour la version $VERSION, qui n'est pas la première : le jeton GITHUB_TOKEN ne voit peut-être pas le paquet"
                 exit 1
               fi
-              echo "premiere=true" >> "$GITHUB_OUTPUT"
+              echo "le paquet n'a jamais été publié (E404) : première version"
               ;;
             *)
               printf '%s\n' "$sortie"
@@ -194,37 +167,22 @@ jobs:
           '
           echo "archive vérifiée : $ARCHIVE"
 
-      # La clé de première publication n'est lue que si le paquet n'existe pas encore (sortie de l'étape registre).
-      # Sinon, seule la publication de confiance sert : npm échange le jeton OIDC du run contre le droit de publier.
+      # npm publie vers le registre de publishConfig, celui du scope : GitHub Packages.
       - name: Publier
-        id: publier
         shell: bash
         env:
           ARCHIVE: ${{ steps.archive.outputs.archive }}
-          PREMIERE: ${{ steps.registre.outputs.premiere }}
-          NPM_TOKEN_PREMIERE: ${{ secrets.NPM_TOKEN_PREMIERE }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ "$PREMIERE" == "true" && -n "$NPM_TOKEN_PREMIERE" ]]; then
-            voie="clé de première publication"
-            export NODE_AUTH_TOKEN="$NPM_TOKEN_PREMIERE"
-          elif [[ "$PREMIERE" == "true" ]]; then
-            voie="publication de confiance"
-          else
-            voie="publication de confiance (le paquet existe : la clé de première publication n'est pas lue)"
-          fi
-          echo "$voie"
-          echo "voie=$voie" >> "$GITHUB_OUTPUT"
           if [[ "$DRY_RUN" == "true" ]]; then
-            npm publish "$ARCHIVE" --access restricted --dry-run
+            npm publish "$ARCHIVE" --dry-run
           else
-            npm publish "$ARCHIVE" --access restricted
+            npm publish "$ARCHIVE"
           fi
 
       - name: Résumé
         shell: bash
-        env:
-          VOIE: ${{ steps.publier.outputs.voie }}
         run: |
           set -euo pipefail
           if [[ "$DRY_RUN" == "true" ]]; then
@@ -237,11 +195,12 @@ jobs:
             echo
             echo "\`$PACKAGE@$VERSION\`, branche \`$BRANCH\`"
             echo
-            echo "voie : $VOIE"
+            echo "registre : https://npm.pkg.github.com"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # La CI d'un projet (A-10), après chaque vraie publication : un dossier jetable, la ligne de `.npmrc` des projets,
-  # puis l'installation et l'import de la version publiée. La boucle d'attente n'a pas de compte : le
+  # Après chaque vraie publication : un dossier jetable, les deux lignes de `.npmrc` d'un projet, puis l'installation
+  # et l'import de la version publiée. Le GITHUB_TOKEN de ce dépôt lit le paquet que ce dépôt a publié : la lecture
+  # depuis un autre dépôt se prouve à part (décision 19 du ticket). La boucle d'attente n'a pas de compte : le
   # `timeout-minutes` du job l'arrête, et le job est alors rouge.
   installer:
     needs: publier
@@ -249,7 +208,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      contents: read
+      packages: read
     env:
       PACKAGE: "@maj-agency/skills"
       VERSION: ${{ inputs.version }}
@@ -261,19 +220,17 @@ jobs:
       - name: Installer la version publiée
         shell: bash
         env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "${NPM_TOKEN:-}" ]]; then
-            echo "::error::secret NPM_TOKEN absent : un paquet restreint ne se lit pas sans clé de lecture"
-            exit 1
-          fi
           dossier="$(mktemp -d "$RUNNER_TEMP/installer.XXXXXX")"
           printf '%s\n' '{ "name": "sonde-installer", "private": true }' > "$dossier/package.json"
           cat > "$dossier/.npmrc" <<'NPMRC'
-          //registry.npmjs.org/:_authToken=${NPM_TOKEN}
+          @maj-agency:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
           NPMRC
           cd "$dossier"
+          # Un E404 tant que la version n'est pas visible, ou toute autre erreur, compte comme un essai sans la version.
           until [[ "$(npm view "$PACKAGE@$VERSION" version || true)" == "$VERSION" ]]; do
             sleep 10
           done

@@ -34,7 +34,7 @@ test("revue-de-ticket : les critères du ticket seul sont une liste fermée de q
     "A1  Comportement sans test qui le prouve",
     "A2  Comportement ambigu",
     "A3  Contradiction avec une règle citée",
-    "A4  Fichier sensible sans ligne `Sensibles:`",
+    "A4  Fichier sensible sans la marque du régime",
   ]);
   assert.match(plat(criteres), /tout écart est \*\*bloquant\*\*/);
   assert.match(plat(criteres), /Aucun diff/);
