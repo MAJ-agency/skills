@@ -2,6 +2,18 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.63.0 — 2026-12-21
+
+Ticket 133 de `gouverner-nos-boucles` : la garde de commandes refuse un texte envoyé par un tube à un shell.
+
+### Ce qui change
+
+- **Garde de commandes** (`regles.mjs`, `decisionCommande`) : une commande dont un tube alimente un shell qui lit son programme sur l'entrée standard est refusée, quel que soit le texte envoyé. Exemples : `echo <base64> | base64 -d | bash`, `printf '…\x66…' | sh`. Le shell est reconnu par son nom, son chemin (`/bin/bash`) ou derrière `env`, `command`, `exec`, `timeout` ou `busybox`. Il lit l'entrée standard quand il reçoit `-s`, ou ni script ni chaîne `-c`. Le tube compte où qu'il soit : dans une substitution, une chaîne `bash -c`, un `eval`, ou une substitution de processus `>(sh)`. Avant, ces commandes passaient : le ticket 132 ne refusait que le texte écrit dans un fichier puis lancé. `echo x | grep x`, `cat entree.txt | bash scripts/test.sh` et `echo x | bash -c 'wc -l'` restent acceptés. Aucun refus existant ne tombe, et aucune raison de refus existante ne change.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/agent/regles.mjs` depuis `socle-chaine-de-production`.
+
 ## 9.62.0 — 2026-12-19
 
 Spec `docs/issues/defauts-capitaine-precontrole/`, tickets 1 à 3 : trois défauts du capitaine et du pré-contrôle relevés en exploitation.
