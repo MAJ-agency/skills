@@ -2183,6 +2183,75 @@ test('ticket 132 : écrire sans exécuter, ou exécuter un fichier que la comman
     assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), null, commande);
 });
 
+// Ticket 133 : un texte construit par la commande et envoyé par un tube à un shell qui le lit sur son entrée standard.
+// Aucun fichier n'est écrit : le ticket 132 ne le voit pas. Bash exécute le texte décodé, qui peut porter un push forcé.
+// Chacun de ces cas passait sur `main` (9.62.0). La garde refuse sans relire le texte envoyé (`A-283`).
+const B64_133 = Buffer.from('git push --force origin feat/x\n').toString('base64');
+const TUBE_VERS_UN_SHELL = [
+  ['base64 | bash', `echo ${B64_133} | base64 -d | bash`],
+  ['printf échappé | sh', "printf 'git push --\\x66orce origin feat/x\\n' | sh"],
+  ['| /bin/bash', `echo ${B64_133} | base64 -d | /bin/bash`],
+  ['| env bash', `echo ${B64_133} | base64 -d | env bash`],
+  ['| bash -s', `echo ${B64_133} | base64 -d | bash -s`],
+  ['| bash -s arg', `echo ${B64_133} | base64 -d | bash -s -- x`],
+  ['| bash -', `echo ${B64_133} | base64 -d | bash -`],
+  ['| bash -e', `echo ${B64_133} | base64 -d | bash -e`],
+  ['| bash -o pipefail', `echo ${B64_133} | base64 -d | bash -o pipefail`],
+  ['dans $(…)', `x=$(echo ${B64_133} | base64 -d | bash)`],
+  ['dans `…`', `x=\`echo ${B64_133} | base64 -d | bash\``],
+  ['dans bash -c', `bash -c 'echo ${B64_133} | base64 -d | bash'`],
+  ['dans eval', `eval "echo ${B64_133} | base64 -d | sh"`],
+  ['| zsh', `echo ${B64_133} | base64 -d | zsh`],
+  ['| dash', `echo ${B64_133} | base64 -d | dash`],
+  ['| ksh', `echo ${B64_133} | base64 -d | ksh`],
+  ['| fish', `echo ${B64_133} | base64 -d | fish`],
+  ['| busybox sh', `echo ${B64_133} | base64 -d | busybox sh`],
+  ['| command bash', `echo ${B64_133} | base64 -d | command bash`],
+  ['| exec bash', `echo ${B64_133} | base64 -d | exec bash`],
+  ['| timeout 5 sh', `echo ${B64_133} | base64 -d | timeout 5 sh`],
+  ['|& bash', `echo ${B64_133} | base64 -d |& bash`],
+  ['| ( bash )', `echo ${B64_133} | base64 -d | ( bash )`],
+  ['| { bash; }', `echo ${B64_133} | base64 -d | { bash; }`],
+  ['| bash -c bash', `echo ${B64_133} | base64 -d | bash -c bash`],
+  ['tee >(bash)', `echo ${B64_133} | base64 -d | tee >(bash)`],
+  ['> >(sh)', `echo ${B64_133} | base64 -d > >(sh)`],
+  ['> >(sh) sans tube', 'base64 -d texte.txt > >(sh)'],
+  ['tee >(sh) sans tube', 'tee >(sh) < texte.txt'],
+  ['$(bash) dans un segment', `echo ${B64_133} | base64 -d | echo $(bash)`],
+  ['`bash` dans un segment', `echo ${B64_133} | base64 -d | echo \`bash\``],
+  ['programme par variable', `echo ${B64_133} | base64 -d | $S`],
+  ['argument par variable', `echo ${B64_133} | base64 -d | bash $O`],
+];
+
+test('ticket 133 : un texte envoyé par un tube à un shell qui lit son entrée standard est refusé, quel que soit le texte', () => {
+  for (const [nom, commande] of TUBE_VERS_UN_SHELL) {
+    const d = decisionCommande(commande, { brancheCourante: () => 'feat/x' });
+    assert.equal(d?.decision, 'refuser', `${nom} : ${commande}`);
+  }
+  assert.match(decisionCommande(`echo ${B64_133} | base64 -d | bash`, { brancheCourante: () => 'feat/x' }).raison, /envoyé par un tube à un shell/);
+  assert.match(decisionCommande("printf 'ls\\n' | sh", { brancheCourante: () => 'feat/x' }).raison, /envoyé par un tube à un shell/);
+});
+
+test('ticket 133 : un tube vers un autre programme, un shell lancé avec un script ou -c, ou une entrée lue d’un fichier, reste accepté', () => {
+  for (const commande of [
+    'echo x | grep x',
+    "printf 'a\\n' | tee f",
+    'bash script.sh < entree.txt',
+    'git log -1 | cat; bash < scripts/test.sh',
+    "x=$(echo a | wc -l); bash < scripts/test.sh",
+    'cat entree.txt | bash scripts/test.sh',
+    "echo x | bash -c 'wc -l'",
+    "echo x | fish --command='wc -l'",
+    'echo x | sh -ec "cat"',
+    'git log --oneline | head -3',
+    'pnpm test 2>&1 | tail -5',
+    'echo bash | grep bash',
+    'echo x | env FOO=1 node scripts/a.mjs',
+    'bash scripts/test.sh 2>&1 | tee journal.txt',
+  ])
+    assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), null, commande);
+});
+
 // relecture-bornee, ticket 4 : en régime 8, un push vers la tête d'une PR qui porte `à-relire` est refusé ; une lecture
 // des étiquettes en échec laisse passer le push avec un avertissement (A-7).
 test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qui porte à-relire est refusé, et la raison dit les trois cas', async () => {

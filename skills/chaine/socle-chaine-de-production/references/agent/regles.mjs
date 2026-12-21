@@ -280,6 +280,8 @@ const RAISON_PUSH_FORCE =
   "push forcé (--force, --force-with-lease, --force-if-includes, -f, refspec +…) : jamais, sur aucune branche, la sienne comprise (il réécrit un historique publié). Une branche à reprendre se refait : branche neuve, `git cherry-pick`, nouvelle PR.";
 const RAISON_ECRIT_PUIS_EXECUTE =
   "fichier écrit puis exécuté par la même commande (redirection, tee, dd of=, cp, mv, install ou ln, puis bash, sh, ., source, un interpréteur ou son chemin) : la garde ne relit pas avec certitude ce qui est écrit (variable, échappement, décodage), elle refuse. Lance les commandes elles-mêmes, sans passer par un script écrit pour l'occasion.";
+const RAISON_TUBE_VERS_UN_SHELL =
+  "texte envoyé par un tube à un shell qui le lit sur son entrée standard (`… | bash`, `| sh`, `| /bin/bash`, `| env bash`, `| bash -s`, `>(bash)`) : la garde ne relit pas avec certitude un texte construit par la commande (variable, échappement, décodage), elle refuse. Lance les commandes elles-mêmes ; un script se lance par son nom (`bash scripts/x.sh`).";
 const RAISON_PUSH_ILLISIBLE =
   "git push dont la destination ne se lit pas (variable, substitution, motif, --all, --mirror) : elle pourrait viser un sujet. Écris le refspec en clair ; pour la carte : `bash scripts/chaine/sujet.sh carte <nom>`.";
 
@@ -602,8 +604,10 @@ function donneAUnShell(commande, mot) {
  * par un lecteur à part, qui partage le recueil `lu`.
  */
 class Lecteur {
-  constructor(src, lu, { profondeur = 0, origine = 'tete', base = 0, exact = true, racine = false, pileSubst = [], dehors = false } = {}) {
+  constructor(src, lu, { profondeur = 0, origine = 'tete', base = 0, exact = true, racine = false, pileSubst = [], dehors = false, tube = false } = {}) {
     this.src = src;
+    // Ticket 133 : vrai quand l'entrée standard des commandes lues ici vient d'un tube (`… | bash`, `>(bash)`).
+    this.tube = tube;
     this.lu = lu;
     this.profondeur = profondeur;
     this.origine = origine;
@@ -807,14 +811,21 @@ class Lecteur {
       } else break;
     }
     const segments = [];
-    for (;;) {
-      segments.push(this.lireCommandeUne());
-      this.blancs();
-      const o = this.operateur();
-      if (o !== '|' && o !== '|&') break;
-      this.i += o.length;
-      this.sauterLignes();
-      if (this.i >= s.length || s[this.i] === ')') this.echec('commande attendue après |');
+    const tubeAvant = this.tube;
+    try {
+      for (;;) {
+        segments.push(this.lireCommandeUne());
+        this.blancs();
+        const o = this.operateur();
+        if (o !== '|' && o !== '|&') break;
+        this.i += o.length;
+        this.sauterLignes();
+        if (this.i >= s.length || s[this.i] === ')') this.echec('commande attendue après |');
+        // Ticket 133 : les commandes qui suivent un `|` lisent le tube sur leur entrée standard, composées comprises.
+        this.tube = true;
+      }
+    } finally {
+      this.tube = tubeAvant;
     }
     for (let index = 0; index < segments.length; index++)
       for (const h of segments[index].heredocs) {
@@ -1053,7 +1064,7 @@ class Lecteur {
 
   commandeSimple() {
     const s = this.src;
-    const cmd = { affectations: [], mots: [], redirections: [], heredocs: [], tableaux: [], origine: this.origine, debut: this.pos(), profondeur: this.profondeur };
+    const cmd = { affectations: [], mots: [], redirections: [], heredocs: [], tableaux: [], origine: this.origine, debut: this.pos(), profondeur: this.profondeur, tube: this.tube };
     const elements = [];
     const cmdAvant = this.cmd;
     const motAvant = this.mot;
@@ -1168,7 +1179,7 @@ class Lecteur {
   }
 
   sousSource(texte, origine, mot, exact = false) {
-    this.plonger(() => new Lecteur(texte, this.lu, { profondeur: this.profondeur, origine, base: this.pos(mot.debut), exact }).lireSource());
+    this.plonger(() => new Lecteur(texte, this.lu, { profondeur: this.profondeur, origine, base: this.pos(mot.debut), exact, tube: this.tube }).lireSource());
   }
 
   /** Une redirection en `i` (descripteur, opérateur, cible), ou `null` sans rien consommer. */
@@ -1470,7 +1481,7 @@ class Lecteur {
     }
     if ((this.dehors || this.attente.length) && contenu.includes('\n')) this.echec('saut de ligne dans une substitution alors qu’un here-doc attend son corps');
     const pileSubst = [...this.pileSubst, { mot: this.mot, commande: this.cmd }];
-    this.plonger(() => new Lecteur(contenu, this.lu, { profondeur: this.profondeur, origine: 'substitution', base: this.pos(debut), exact: false, pileSubst }).lireSource());
+    this.plonger(() => new Lecteur(contenu, this.lu, { profondeur: this.profondeur, origine: 'substitution', base: this.pos(debut), exact: false, pileSubst, tube: this.tube }).lireSource());
   }
 
   /**
@@ -1493,7 +1504,14 @@ class Lecteur {
         if (c === '<' || c === '>') {
           if (n !== '(') break;
           this.i += 2;
-          this.substitution();
+          // Ticket 133 : `>(…)` lit sur son entrée standard ce que la commande y écrit, comme un tube.
+          const tubeAvant = this.tube;
+          if (c === '>') this.tube = true;
+          try {
+            this.substitution();
+          } finally {
+            this.tube = tubeAvant;
+          }
           // Une substitution de processus rend un seul chemin (`/dev/fd/63`) : bash ne la découpe pas.
           b.exp(undefined, true);
         } else if (metacaractere(c)) break;
@@ -1716,7 +1734,7 @@ function lire(commande, avecRemplacements = false) {
       if (h.lecture === 'commandes') {
         const texte = h.operateur === '<<<' ? h.contenu.texte : h.corps;
         if (h.profondeur + 1 > PROFONDEUR_MAX) throw new Illisible('imbrication trop profonde');
-        new Lecteur(texte, lu, { profondeur: h.profondeur + 1, origine: 'corps', base: h.debutCorps ?? h.debut, exact: false }).lireSource();
+        new Lecteur(texte, lu, { profondeur: h.profondeur + 1, origine: 'corps', base: h.debutCorps ?? h.debut, exact: false, tube: Boolean(h.commande?.tube) }).lireSource();
       } else if (h.lecture === 'prudence') {
         const texte = denuder(h.corps);
         prudences.push({ texte, segments: eclater(texte) });
@@ -2945,6 +2963,61 @@ export function ecritPuisExecute(lu) {
   return false;
 }
 
+/** Les shells qui lisent leur programme sur l'entrée standard quand ils n'ont ni script ni `-c` (ticket 133). */
+const SHELLS_DU_TUBE = new Set([...SHELLS, 'fish', 'ash', 'tcsh', 'csh']);
+
+/**
+ * Vrai si la commande simple lance un shell (`SHELLS_DU_TUBE`, par son nom, son chemin, `env`, `command`, `exec`,
+ * `busybox sh`…) qui lit son programme sur l'entrée standard : `-s`, ou ni chaîne `-c` ni script en argument. Un
+ * programme ou un argument qui ne se lit pas (expansion) vaut un shell qui lit l'entrée standard. Le premier argument qui
+ * n'est pas une option est le script, ou la chaîne de `-c` : le shell ne lit plus son programme sur l'entrée standard.
+ */
+function shellSurEntree(cmd) {
+  const { mots } = cmd;
+  let k = programme(mots).k;
+  if (valeurLisible(mots, k) === 'exec') k = optionsDuPrefixe(mots, k + 1, ['-a']);
+  let w = mots[k];
+  if (!w) return false;
+  if (w.expansion) return true;
+  let nom = nomDeBase(w.valeur);
+  if (nom === 'busybox') {
+    w = mots[++k];
+    if (!w) return false;
+    if (w.expansion) return true;
+    nom = nomDeBase(w.valeur);
+  }
+  if (!SHELLS_DU_TUBE.has(nom)) return false;
+  let c = false;
+  let s = false;
+  for (let j = k + 1; j < mots.length; j++) {
+    const m = mots[j];
+    if (m.expansion) return true;
+    const v = m.valeur;
+    if (v === '--' || v === '-') return s || (!c && j + 1 >= mots.length);
+    if (v.length > 1 && (v[0] === '-' || v[0] === '+')) {
+      if (v.startsWith('--')) {
+        if (v === '--command' || v.startsWith('--command=')) c = true;
+        if (v === '--rcfile' || v === '--init-file' || v === '--init-command') j++;
+        continue;
+      }
+      if (v[0] === '-' && v.includes('s')) s = true;
+      if (v.includes('o') || v.includes('O') || (nom === 'fish' && v.includes('C'))) j++;
+      continue;
+    }
+    return s;
+  }
+  return s || !c;
+}
+
+/**
+ * Ticket 133 : vrai si un tube alimente un shell qui lit son programme sur l'entrée standard (`echo … | base64 -d |
+ * bash`, `printf '\x..' | sh`), où que soit le tube (substitution, `bash -c`, corps relu, `>(…)`). Le texte envoyé
+ * n'est pas relu : la commande le construit, il ne se lit pas avec certitude (`A-283`).
+ */
+export function tubeVersUnShell(lu) {
+  return (lu.commandes ?? VIDE).some((cmd) => cmd.tube && shellSurEntree(cmd));
+}
+
 /** La décision du lecteur par jetons seul (ticket 33), sur une lecture de `lireCommande`. */
 function decisionDuLecteur(
   lu,
@@ -2990,6 +3063,9 @@ function decisionDuLecteur(
   if (pousseEnForce(commande)) return { decision: 'refuser', raison: RAISON_PUSH_FORCE };
   if (ecritParGh(commande)) return { decision: 'refuser', raison: RAISON_GH_ECRIT };
   if (pushIllisible(commande)) return { decision: 'refuser', raison: RAISON_PUSH_ILLISIBLE };
+  // Ticket 133 : un texte qu'un tube envoie à un shell qui le lit comme son programme. Après les refus qui nomment ce que
+  // le texte lisible porte (hooks sautés, push forcé…) : leur raison dit mieux quoi faire.
+  if (tubeVersUnShell(lu)) return { decision: 'refuser', raison: RAISON_TUBE_VERS_UN_SHELL };
   // Décision 3 de la spec hooks-git-absents : l'état des hooks se lit une fois au plus, et seulement pour un push ; un
   // état qui ne se lit pas refuse (échec fermé). Sans fonction de lecture dans le contexte, rien n'est contrôlé.
   if (typeof etatHooksGit === 'function' && pushs(commande).length > 0) {
