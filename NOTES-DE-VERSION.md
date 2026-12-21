@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.63.0 — 2026-12-21
+## 9.64.0 — 2026-12-21
 
 Spec `docs/issues/definitions-d-agents/`, ticket 7 : le capitaine d'un dépôt sans la chaîne ne lit que la dernière exécution de chaque contrôle.
 
@@ -13,6 +13,23 @@ Spec `docs/issues/definitions-d-agents/`, ticket 7 : le capitaine d'un dépôt s
 ### Ce qu'un projet fait pour en profiter
 
 - Relancer le capitaine d'un dépôt sans la chaîne : un capitaine déjà lancé garde l'ancienne procédure jusqu'à sa relance.
+
+## 9.63.0 — 2026-12-21
+
+Retour d'un audit des imports entre modules dans le premier projet : 69 fichiers importaient une classe concrète d'un autre module, et aucun critère de revue ne le relevait.
+
+### Ce qui change
+
+- **Le critère S1 de la revue adversariale juge les imports entre modules** (`criteres-socle.md`). D'un autre module, un fichier n'importe que ce que permet la liste du `apps/api/CLAUDE.md` du projet, jamais une classe concrète ; un module ne déclare pas le provider d'un autre module. Le relecteur résout un chemin relatif avant de juger : `../autre/…` franchit un module comme un alias.
+- **Le gabarit `apps/api/CLAUDE.md` du socle backend dit ce qu'est un module et ce qu'il peut importer d'un autre** (§ « Golden rule — dependency direction »). Chaque module fournit aux autres les interfaces dont ils ont besoin : des ports qu'il exporte par jeton depuis son module Nest. Un autre module utilise ces ports, les types de domaine qu'ils portent et le module Nest, jamais une classe concrète ni le port de repository d'un autre module. Un projet qui permet davantage, par exemple le port de repository d'un autre module, l'écrit dans une ADR et dans cette liste, et la revue juge contre elle. La décision « inter-module communication via exposed port only » renvoie à cette liste. `ARCHITECTURE_GUIDELINES.md` montre les trois erreurs fréquentes : un cas d'usage qui dépend de la classe d'un service d'un autre module, un module qui déclare l'adaptateur d'un autre, un cas d'usage qui utilise le port de repository d'un autre module.
+- **Les gabarits ne citent plus `eslint-plugin-boundaries`**, que le socle n'installe pas : `apps/api/CLAUDE.md`, `ARCHITECTURE_GUIDELINES.md` et `pare-feu-ci.md` disent ce que `no-restricted-imports` contrôle, et ce que la revue juge.
+- **Le critère A4 de la relecture du ticket seul suit le régime du dépôt** (`criteres-ticket-seul.md`). En régime 7, il demande `Label: contre-revue`, comme le gate `tickets`, et plus une ligne `Sensibles:` que ce régime n'exige pas. Dans le premier projet, il avait rendu un faux bloquant.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reporter dans `docs/agents/criteres-revue.md` la fin du critère S1, depuis `skills/chaine/revue-adversariale/references/criteres-socle.md`.
+- Reporter dans `apps/api/CLAUDE.md` le point « MUST — between modules » et la nouvelle décision « inter-module communication ». Un projet dont un module utilise le port de repository d'un autre choisit : ajouter au module qui possède les données un port exporté pour les autres, ou écrire une ADR qui le permet et compléter la liste du point « MUST — between modules ». Puis corriger les phrases qui citent `eslint-plugin-boundaries` dans `apps/api/CLAUDE.md`, `apps/api/docs/ARCHITECTURE_GUIDELINES.md` et `docs/methode/pare-feu-ci.md`, sauf si le projet l'a installé.
+- Rien à poser pour A4 : le skill `revue-de-ticket` lit ses critères dans le plugin.
 
 ## 9.62.0 — 2026-12-19
 

@@ -1,6 +1,6 @@
 # Critères de la relecture du ticket seul, avant le code (liste fermée)
 
-Le relecteur reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>` : le ticket, sa ligne de spec, ses règles, chaque fichier de règle tel que le dépôt l'écrit, puis les identifiants cités ailleurs), et lit lui-même `cheminsSensibles` dans `.claude/chaine.json`. Aucun diff : le code n'est pas écrit. Il ne rend que des écarts rattachés à l'un de ces quatre critères ; tout écart est **bloquant**. Ce que le ticket et les règles ne permettent pas de trancher est un **doute**, qui ne bloque pas.
+Le relecteur reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>` : le ticket, sa ligne de spec, ses règles, chaque fichier de règle tel que le dépôt l'écrit, puis les identifiants cités ailleurs), et lit lui-même les clés `cheminsSensibles` et `relecture` de `.claude/chaine.json`. Aucun diff : le code n'est pas écrit. Il ne rend que des écarts rattachés à l'un de ces quatre critères ; tout écart est **bloquant**. Ce que le ticket et les règles ne permettent pas de trancher est un **doute**, qui ne bloque pas.
 
 Le gate `tickets` juge déjà la forme : qu'une ligne de `## Surfaces` nomme un fichier de test, un titre ou `sans test : <raison>`. Ces critères jugent ce qu'il ne lit pas.
 
@@ -21,9 +21,12 @@ A3  Contradiction avec une règle citée — les règles des lignes `Règles:` e
     dans le contexte. Une décision, une surface ou un test annoncé du ticket qui contredit
     l'énoncé d'une de ces règles (un seuil, un refus, une exception, un cas attendu de sa clé
     `cases` que le ticket dit autrement) est un écart. Le relecteur cite la phrase de la règle.
-A4  Fichier sensible sans ligne `Sensibles:` — `cheminsSensibles` de `.claude/chaine.json`. Un
+A4  Fichier sensible sans la marque du régime — `cheminsSensibles` de `.claude/chaine.json`. Un
     chemin que le ticket fait modifier (section « Où », ligne `Fichiers chauds:`) et qu'un motif
-    de `cheminsSensibles` couvre est couvert par la ligne `Sensibles:` de l'en-tête du ticket ;
-    une ligne absente, `Sensibles: —`, ou une ligne qui ne couvre pas ce chemin, est un écart.
+    de `cheminsSensibles` couvre porte la marque que le régime du dépôt exige. En régime 8 (la clé
+    `relecture` du contrat) : la ligne `Sensibles:` de l'en-tête couvre ce chemin ; une ligne
+    absente, `Sensibles: —`, ou une ligne qui ne le couvre pas, est un écart. Sans la clé
+    `relecture` (régime 7) : l'en-tête porte `Label: contre-revue` (ou l'ancienne valeur
+    `architecte`), comme la règle 7 du gate `tickets` ; une ligne `Sensibles:` n'y est pas exigée.
     Sans `.claude/chaine.json`, ou sans `cheminsSensibles`, A4 n'est pas concerné.
 ```
