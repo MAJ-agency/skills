@@ -71,6 +71,7 @@ Décisions de l'architecte :
 - Chantier 3 et l'amendement de `RULE_ALL_ANC-28` : à poser au produit quand le paquet des skills existe (P-5). Il porte aussi le passage de la CLI en privé (P-7) : une ADR d'Anchorpost qui remplace `ADR_ALL_ARC-16`, et la recette d'installation du skill `anchorpost`, qui dit aujourd'hui « paquet public, sans jeton ».
 - _(tranché le 2026-12-18, P-6)_ Le paquet des skills est privé ; son nom, sa numérotation, son registre et ses clés sont tranchés dans la spec `paquet-des-skills`.
 - Une session cloud installe-t-elle un paquet privé ? À vérifier par une sonde, premier ticket du chantier 4, avant tout autre code.
+- L'ordre entre le ticket 3 du chantier 4 et le chantier 3 (P-11) : la ligne `@maj-agency:registry=https://npm.pkg.github.com` d'un projet vaut pour tout le scope, et le skill `anchorpost` fait aujourd'hui retirer cette ligne, la CLI étant publique sur npmjs.com. Un projet qui pose la ligne avant que la CLI passe sur GitHub Packages ne trouve plus la CLI. À régler avant le ticket 3.
 - _(tranché, A-1)_ Le nom et les valeurs de la clé du contrat.
 
 ## Coût
