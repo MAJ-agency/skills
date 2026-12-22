@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.66.0 — 2026-12-21
+## 9.68.0 — 2026-12-22
 
 Spec `docs/issues/hooks-git-absents/`, ticket 1 : une session ne pousse plus sans les hooks git du projet.
 
@@ -14,6 +14,33 @@ Spec `docs/issues/hooks-git-absents/`, ticket 1 : une session ne pousse plus san
 ### Ce qu'un projet fait pour en profiter
 
 - Reposer `scripts/agent/` (`demarrage.mjs`, `garde-commandes.mjs`, `regles.mjs`, `entree.mjs`) : la correction est dans ces fichiers, un projet déjà posé ne la reçoit pas sans repose.
+
+## 9.67.0 — 2026-12-22
+
+Spec `docs/issues/documentation-seule/`, ticket 3 : le skill `documentation-seule` dit comment reposer le mode dans un dépôt existant, et la procédure est essayée sur un dépôt réel.
+
+### Ce qui change
+
+- **Une section « Reposer dans un dépôt existant »** dans le skill `documentation-seule`. Elle donne sept étapes : reprendre les pièces, poser la fiche, reporter l'ancienne liste, scinder `check:tickets`, déclarer chaque étape du dépôt, dire ce que lit chaque gate de brique, prouver le résultat par une PR qui ne touche qu'un ticket. Elle dit aussi quoi faire quand le dépôt n'a pas le périmètre de la CI, et quand sa commande de contrôle n'est pas le `check.mjs` du socle : le dépôt garde son système, reçoit la fiche, et un ticket du dépôt note les écarts à la spec.
+- **L'essai réel** : la procédure a été jouée sur un dépôt du socle posé avant le mode. Une PR qui ne modifie qu'un ticket y joue `check:contexte` et `check:tickets` au pre-push et en CI, et le job `test-db` s'arrête avec un statut vert. Les journaux sont dans la PR de ce ticket.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet posé avant le mode suit la section « Reposer dans un dépôt existant » du skill `documentation-seule`. Sans repose, rien ne change chez lui.
+
+## 9.66.0 — 2026-12-21
+
+Spec `docs/issues/relecture-suspendue-par-defaut/`, ticket 1 : un projet neuf démarre avec la relecture indépendante suspendue.
+
+### Ce qui change
+
+- **Le gabarit du contrat porte `"relecture": { "mode": "suspendue" }`** (décision `A-1`). Un projet posé par `socle-chaine-de-production` démarre sans Relecteur : la session qui livre pose elle-même `à-fusionner` après sa revue de ticket, ses tests et `pnpm check`, et le capitaine fusionne sans verdict. L'activer est la PR d'une ligne de `chaine-de-production.md`, « L'interrupteur de la relecture ».
+- **Une sous-clé `mode` absente vaut toujours `active`** (`A-2`) : aucun script ne change.
+- Le fragment de `CLAUDE.md`, `chaine-de-production.md`, l'ADR de la relecture indépendante, le `SKILL.md` et le `CONTENU.md` du socle le disent (`A-3`).
+
+### Ce qu'un projet fait pour en profiter
+
+Rien. Un projet déjà posé garde son contrat : son `mode` reste ce qu'il est. Pour suspendre sa relecture, il joue la bascule de `chaine-de-production.md`.
 
 ## 9.65.0 — 2026-12-21
 
