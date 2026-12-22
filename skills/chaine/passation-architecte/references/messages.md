@@ -17,7 +17,7 @@ Supprimez vos réveils. Répondez en une ligne à votre conducteur et à moi : b
 ```text
 Arrêt demandé par le produit (<AAAA-MM-JJ>) : l'architecte du programme passe la main à un nouvel architecte, <sur le même compte | sur un autre compte, qui ne pourra pas vous écrire>.
 1. Dites à votre fille <ticket> de pousser son travail et de s'arrêter. Je lui écris aussi directement.
-2. Écrivez votre passation dans la carte du chantier (chantier/SKILL.md, la relève du conducteur), avec votre ligne de coût, et poussez-la.
+2. Écrivez votre passation dans la carte du chantier (chantier/SKILL.md, la relève du conducteur), avec votre ligne de coût, aussi écrite dans le fichier de coûts du chantier (docs/couts/), et poussez les deux.
 3. Supprimez vos réveils. Ne lancez plus aucune session.
 4. Répondez-moi en une ligne : branches et sommets poussés, PR, ce qui reste. Puis arrêtez-vous.
 ```

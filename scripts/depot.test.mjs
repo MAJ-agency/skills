@@ -286,7 +286,7 @@ test("ci.yml : bancs est rouge sur un brouillon ou une valeur inconnue, et incha
 // La carte d'un programme : son gabarit porte les sections de la carte de chantier qu'elle partage,
 // plus la passation, et n'est pas une carte de chantier (aucune ligne `Sujet:`).
 const PROGRAMME = "skills/chaine/tickets/references/gabarits/programme.md";
-const SECTIONS_PROGRAMME = ["## Fiche", "## Chantiers", "## Decisions-so-far", "## Fog", "## Coût", "## Passation", "## Journal"];
+const SECTIONS_PROGRAMME = ["## Fiche", "## Chantiers", "## Decisions-so-far", "## Fog", "## Passation", "## Journal"];
 const titres = (texte) => lignes(texte).filter((l) => /^## /.test(l)).map((l) => l.trimEnd());
 const lignesSujet = (texte) => lignes(texte).filter((l) => /^\s*Sujet:/.test(l));
 // Le corps d'une section `## <titre>` exacte, jusqu'à la section suivante ; "" si elle manque.
@@ -317,21 +317,24 @@ test("le gabarit de programme porte ses sections et aucune ligne `Sujet:`", () =
   for (const ligne of ["Phase:", "Responsable:", "Architecte:"]) {
     assert.ok(lignes(section(texte, "Fiche")).some((l) => l.startsWith(ligne)), `${PROGRAMME} : la fiche porte ${ligne}`);
   }
-  const cout = section(texte, "Coût");
-  assert.ok(cout.includes("| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |"), `${PROGRAMME} : en-tête du coût de la carte de chantier`);
+  assert.ok(lignes(section(texte, "Fiche")).some((l) => l.startsWith("Coûts: docs/couts/")), `${PROGRAMME} : la fiche nomme le fichier de coûts`);
   assert.ok(!PROGRAMME.endsWith(".map.md"), "un gabarit de programme n'est pas lu par le gate des cartes de chantier");
 });
 
 // La carte de chantier : son gabarit porte la ligne `Gel:` (vide) dans la fiche et la section `## Journal`
 // où le conducteur écrit ses arrêts ; le gate des cartes n'exige ni l'une ni l'autre. Il n'a plus de section
-// `## Rétro` (ticket 55 : le bilan de fin de chantier est supprimé) et nomme le rôle `relecture` sous `## Coût`.
+// `## Rétro` (ticket 55 : le bilan de fin de chantier est supprimé) ni `## Coût` (spec `couts-dossier`) : la fiche nomme
+// le fichier de coûts, dont le gabarit a ses colonnes et nomme le rôle `relecture`.
 const CARTE = "skills/chaine/tickets/references/gabarits/carte.map.md";
-test("le gabarit de la carte de chantier porte `Gel:` dans sa fiche et la section `## Journal`, nomme le rôle `relecture` sous `## Coût`, et n'a plus de section `## Rétro`", () => {
+test("le gabarit de la carte de chantier porte `Gel:` dans sa fiche et la section `## Journal`, nomme le fichier de coûts, et n'a plus de section `## Rétro` ni `## Coût`", () => {
   const texte = readFileSync(join(RACINE, CARTE), "utf8");
   assert.ok(lignes(section(texte, "Fiche")).includes("Gel:"), `${CARTE} : la fiche porte la ligne Gel: vide`);
   assert.ok(titres(texte).includes("## Journal"), `${CARTE} : section ## Journal`);
-  assert.deepEqual(titres(texte), ["## Fiche", "## Decisions-so-far", "## Fog", "## Vagues", "## Coût", "## Dépassements", "## Journal"], `${CARTE} : ses sections, sans ## Rétro`);
-  assert.ok(lignes(section(texte, "Coût")).some((l) => /^<!-- Rôles : fille, conducteur, architecte, capitaine, relecture \(/.test(l)), `${CARTE} : la section ## Coût nomme ses rôles, relecture compris`);
+  assert.deepEqual(titres(texte), ["## Fiche", "## Decisions-so-far", "## Fog", "## Vagues", "## Dépassements", "## Journal"], `${CARTE} : ses sections, sans ## Rétro ni ## Coût`);
+  assert.ok(lignes(section(texte, "Fiche")).includes("Coûts: docs/couts/{{nom}}.md"), `${CARTE} : la fiche nomme le fichier de coûts`);
+  const couts = readFileSync(join(RACINE, "skills/chaine/tickets/references/gabarits/couts.md"), "utf8");
+  assert.ok(lignes(couts).includes("| Session | Rôle | Ticket | Tokens | Coût $ |"), "couts.md : ses colonnes");
+  assert.match(couts, /« Rôle » : fille, conducteur, architecte, capitaine, relecteur, relecture \(/, "couts.md : ses rôles, relecture compris");
 });
 
 // Un skill propre au projet (`P-21`) se commite sans `git add -f` : le gabarit ne l'ignore pas.

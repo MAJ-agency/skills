@@ -20,6 +20,10 @@ Les renvois faux d'un ticket ou d'une spec (un fichier absent, une fonction cit�
 
 Le tableau d'avancement en une commande : le produit demandait « en % ? » cinq fois par jour, chaque réponse coûtant un tour du conducteur sur un gros contexte.
 
+## `couts.mjs`, `couts-regles.mjs`, `migrer-couts.mjs`
+
+Le coût de chaque session, dans un fichier par chantier et par programme sous `docs/couts/` (spec `docs/issues/couts-dossier/`). `couts-regles.mjs` porte la forme d'un fichier, lue par l'index, par le gate et par la reprise. `couts.mjs` génère l'index ; il ne demande à git que `docs/couts/`, parce que la liste entière de `docs/` dépasse 1 Mio dans un dépôt réel et l'arrêtait. Le gate juge la forme et les plafonds, pas la fraîcheur de l'index : le capitaine le régénère après chaque fusion. `migrer-couts.mjs` déplace les sections `## Coût` des cartes d'un dépôt existant et n'écrit rien si le total change.
+
 ## `archiver-tickets.mjs`
 
 Les tickets faits depuis 180 jours sortent du chemin des gates et de la réservation, sans quitter git ; les liens sont réécrits.
@@ -38,7 +42,7 @@ Le gate : vocabulaire fermé de `Status:` et de `Type:`, `Règles:` (chaque lign
 
 ## `agents/`, `gabarits/`
 
-Le tracker et les labels tels que les skills de Matt Pocock les attendent (`docs/agents/`), complétés par la réservation, l'archivage et le ticket prêt pour agent ; les gabarits d'une spec, d'un ticket, d'une carte de chantier, d'une carte de programme (`programme.md` : la mémoire de l'architecte, que le gate des cartes `*.map.md` ne lit pas), d'une règle (`regle.md` : en-tête YAML validé, énoncé en markdown) et d'une demande (`demande.md`).
+Le tracker et les labels tels que les skills de Matt Pocock les attendent (`docs/agents/`), complétés par la réservation, l'archivage et le ticket prêt pour agent ; les gabarits d'une spec, d'un ticket, d'une carte de chantier, d'une carte de programme (`programme.md` : la mémoire de l'architecte, que le gate des cartes `*.map.md` ne lit pas), d'un fichier de coûts (`couts.md`), d'une règle (`regle.md` : en-tête YAML validé, énoncé en markdown) et d'une demande (`demande.md`).
 
 ## `depot-jouet.mjs` et les tests
 

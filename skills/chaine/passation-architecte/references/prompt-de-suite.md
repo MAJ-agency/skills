@@ -45,7 +45,9 @@ Chaque ligne telle qu'elle ira dans `## Decisions-so-far` : identifiant, date, c
 
 ## Coûts à inscrire
 
-| Session (libellé) | Ticket ou rôle | Modèle | Jetons | Coût ($) | Source du chiffre |
+Dans le fichier de coûts du programme, ou dans celui du chantier pour ses filles et son conducteur.
+
+| Session (libellé) | Rôle | Ticket | Tokens | Coût $ | Source du chiffre |
 | --- | --- | --- | --- | --- | --- |
 
 La colonne « Source du chiffre » dit `get_session`, `archive_session`, « relevé d'étape (commentaire de PR) » ou « non relevé ».
