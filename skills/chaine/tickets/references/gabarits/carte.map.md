@@ -17,6 +17,7 @@ Filles par vague: {{n}}
 Migrations: {{horodatages réservés, séparés par des virgules (AAAAMMJJHHMM, AAAAMMJJHHMM ; AAAAMMJJHHMMSS pour des migrations Prisma) — ou « — » ; ligne lue par check:tickets, jamais deux cartes ouvertes sur le même horodatage}}
 Capitaine: {{« capitaine <dépôt> du <date> », ou « absent »}}
 Relecteur: {{« Relecteur <dépôt> du <date> » (régime 8), ou « absent »}}
+Coûts: docs/couts/{{nom}}.md
 Gel:
 
 ## Decisions-so-far
@@ -34,16 +35,9 @@ Gel:
 | Vague | Ticket | Objet | Modèle | Fichiers chauds | Session |
 | ----- | ------ | ----- | ------ | --------------- | ------- |
 
-## Coût
-
-<!-- Rôles : fille, conducteur, architecte, capitaine, relecture (une session de relecture d'une PR), forme (une session de passe de forme). Le gate `tickets` ne juge au plafond que fille et conducteur. La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> » (« fille 3 du 2026-11-29 », « conducteur demo du 2026-11-29 », « forme demo du 2026-11-29 »), jamais son identifiant ; on la retrouve par `list_sessions` et ses étiquettes. C'est aussi la clé de la section des dépassements : une session qui en suit une autre du même libellé (conducteur de suite, fille relancée le même jour) ajoute un rang, « conducteur demo du 2026-11-29 (2) », jamais le libellé de la précédente. -->
-
-| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
-| ---- | ------ | ------- | ------ | ------------ | ------ |
-
 ## Dépassements
 
-Une session au plafond (`plafonds` de `.claude/chaine.json`) y a sa ligne : sans elle, le gate `tickets` refuse la ligne de `## Coût` qui le dépasse. Elle n'est jamais interrompue : le plafond d'une fille se signale, le produit décide, et sa décision s'écrit ici ; pour le conducteur, la décision est « relève d'office » dès la ligne écrite.
+Une session au plafond (`plafonds` de `.claude/chaine.json`) y a sa ligne : sans elle, le gate `tickets` refuse la ligne du fichier de coûts qui le dépasse. La colonne « Session » porte le même libellé que ce fichier. Une session n'est jamais interrompue : le plafond d'une fille se signale, le produit décide, et sa décision s'écrit ici ; pour le conducteur, la décision est « relève d'office » dès la ligne écrite.
 
 | Session | Ticket | Mesure | Décision du produit | Date |
 | ------- | ------ | ------ | ------------------- | ---- |

@@ -103,7 +103,7 @@ test("le conducteur en régime 8 : il ne contre-relit pas, arbitre, reçoit les 
     "**puis une ligne à l'architecte par session, `à archiver : <session>, <ticket>, <coût>`** (sans programme, au produit).",
     "Le conducteur n'archive rien lui-même : la garde du mode « Auto » lui refuse `archive_session`",
   ], "chantier § 6, point 6");
-  assert.ok(p6.indexOf("`get_session`, sa ligne dans la section `## Coût`") < p6.indexOf("à archiver : <session>"), "le coût se relève avant la ligne « à archiver »");
+  assert.ok(p6.indexOf("`get_session`, sa ligne dans le fichier de coûts du chantier, `docs/couts/<nom>.md`") < p6.indexOf("à archiver : <session>"), "le coût se relève avant la ligne « à archiver »");
   const decoupage = entre(texte, "## 3. Phase 2", "## 4. Phase 3");
   exiger(decoupage, [
     "**Fichiers sensibles : l'accord avant le code.**",
@@ -384,7 +384,7 @@ test("le plafond du conducteur se lit à chaque tour, par lui et par l'architect
   const g = (n, fin) => entre(releve, `     ${n}. **`, fin);
   exiger(releve, ["la décision `relève d'office`", "Au premier moment calme (aucune de ses propres PR en relecture, aucune vague en cours de lancement), la relève, en gestes, le produit informé en une ligne :"], "la relève, d'office");
   assert.ok(releve.indexOf("Au premier moment calme") < releve.indexOf("     1. **"), "le moment calme avant le geste 1");
-  exiger(g(1, "     2. **"), ["`## Passation`", "**ses propres PR ouvertes**", "**sa ligne de coût**", "aussi écrite dans `## Coût`", "le prompt de son successeur", "`sujet.sh carte <nom>`", "supprime ses propres réveils (`list_triggers`, `delete_trigger`)", "écrit « relève prête » à l'architecte", "finit son tour sans autre geste"], "relève, geste 1");
+  exiger(g(1, "     2. **"), ["`## Passation`", "**ses propres PR ouvertes**", "**sa ligne de coût**", "aussi écrite dans le fichier de coûts du chantier", "le prompt de son successeur", "`sujet.sh carte <nom>`", "supprime ses propres réveils (`list_triggers`, `delete_trigger`)", "écrit « relève prête » à l'architecte", "finit son tour sans autre geste"], "relève, geste 1");
   exiger(g(2, "     3. **"), ["Dans un programme, l'architecte lance le conducteur de suite", "« conducteur de suite de <ancien> »", "Sans programme, le produit l'ouvre depuis l'application", "en mode « Auto »"], "relève, geste 2");
   exiger(g(3, "     4. **"), ["la ligne `Conducteur:` de la fiche à son libellé (`sujet.sh carte` ; relevé le jour même, il ajoute un rang, « conducteur <chantier> du <date> (2) » : jamais le libellé de l'ancien", "son identifiant écrit à chaque fille en vie (`send_message`, après `get_session` sur elle)", "les PR ouvertes de l'ancien passent à lui", "l'ancien est nommé « à archiver »", "après la reprise"], "relève, geste 3");
   const g4 = g(4, "     5. **");
@@ -403,7 +403,7 @@ test("le plafond du conducteur se lit à chaque tour, par lui et par l'architect
   const vie = entre(arch, "- **Contrôle de vie.**", "**Archiver** (`P-62`)");
   exiger(vie, ["**le contexte de chaque conducteur**", "comparé à `contextePilote` de `.claude/chaine.json` d'`origin/develop` de son dépôt (sans la clé, 400 000)", "absent de `## Dépassements` de la carte du chantier sous le libellé de ce conducteur, il se traite comme un plafond signalé par le conducteur", "L'architecte, lui, n'a toujours pas de plafond (`P-25`)"], "architecte, contrôle de vie");
   assert.ok(vie.indexOf("`session_status` qui finit par `RUNNING`") < vie.indexOf("le contexte de chaque conducteur"), "le contexte vient après les quatre signes");
-  exiger(entre(arch, "**Archiver** (`P-62`)", "\n**Un skill absent**"), ["après avoir lu par `get_session` qu'elle a fini (`completed`, aucune PR ouverte qui l'attende), et supprimé d'abord ses réveils en attente (`list_triggers`, les entrées dont `persistent_session_id` est cette session, `delete_trigger`) : un réveil de secours qui sonne réveille une session archivée ; jamais une session qui attend une réponse. **Un conducteur relevé** s'archive sur sa ligne « à archiver », ses PR ouvertes passées au conducteur de suite : elles ne l'attendent plus, et son coût est déjà dans `## Passation` et `## Coût`. Le Relecteur"], "architecte, Archiver");
+  exiger(entre(arch, "**Archiver** (`P-62`)", "\n**Un skill absent**"), ["après avoir lu par `get_session` qu'elle a fini (`completed`, aucune PR ouverte qui l'attende), et supprimé d'abord ses réveils en attente (`list_triggers`, les entrées dont `persistent_session_id` est cette session, `delete_trigger`) : un réveil de secours qui sonne réveille une session archivée ; jamais une session qui attend une réponse. **Un conducteur relevé** s'archive sur sa ligne « à archiver », ses PR ouvertes passées au conducteur de suite : elles ne l'attendent plus, et son coût est déjà dans `## Passation` et dans le fichier de coûts du chantier. Le Relecteur"], "architecte, Archiver");
   exiger(entre(arch, "## Ne jamais", "\n- Proposer de passer la main"), ["Interrompre une session pour un plafond : une fille se signale et le produit décide ; le conducteur passe la main d'office au premier moment calme, sans s'interrompre."], "architecte, Ne jamais");
   exiger(entre(lire(`${C}/tickets/references/gabarits/carte.map.md`), "## Dépassements", "## Journal"), ["le plafond d'une fille se signale, le produit décide, et sa décision s'écrit ici ; pour le conducteur, la décision est « relève d'office » dès la ligne écrite."], "carte.map.md, Dépassements");
 });
@@ -489,7 +489,9 @@ test("une carte ne nomme une session que par son libellé, et la retrouve par li
     "Capitaine: {{« capitaine <dépôt> du <date> », ou « absent »}}",
     "Relecteur: {{« Relecteur <dépôt> du <date> » (régime 8), ou « absent »}}",
   ], "carte.map.md, fiche");
-  exiger(carte, ["La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> »", "C'est aussi la clé de la section des dépassements : une session qui en suit une autre du même libellé (conducteur de suite, fille relancée le même jour) ajoute un rang"], "carte.map.md, Coût");
+  const couts = lire(`${C}/tickets/references/gabarits/couts.md`);
+  exiger(couts, ["« Session » : son libellé, unique dans le dépôt, « <rôle> <ticket, chantier ou programme> du <date> »", "jamais son identifiant ; une autre session du même libellé ajoute un rang", "C'est aussi la clé de `## Dépassements` dans la carte.", "jamais une estimation"], "couts.md");
+  assert.ok(!couts.includes("session_id"), "aucun session_id dans couts.md");
   exiger(entre(programme, "## Fiche", "## Chantiers"), [
     "Responsable: {{la personne qui répond du programme — un nom de personne, jamais l'identifiant d'une session}}",
     "Architecte: {{« architecte <programme> du <date> » : la session en cours, par son libellé}}",
@@ -524,4 +526,12 @@ test("une carte ne nomme une session que par son libellé, et la retrouve par li
   // Les anciennes phrases, qui retrouvaient une session par l'identifiant écrit dans la carte, ne sont plus nulle part.
   for (const [nom, t] of [["architecte", arch], ["chantier", ch], ["lancement.md", lanc], ["relecteur", lire(`${C}/relecteur/SKILL.md`)], ["chaine-de-production.md", lire(CDP)]])
     interdire(t, ["les identifiants de la carte", "l'identifiant de la ligne `Capitaines:`", "la session que nomme la ligne `Relecteurs:`", "l'identifiant de la ligne `Relecteur:`", "nommé par son `session_id`", "la session que cette ligne nomme", "l'identifiant qu'elle nomme", "<session_id de l'ancien>"], nom);
+});
+
+test("les coûts vivent dans docs/couts/ : les gabarits de carte y renvoient, et aucun skill n'envoie plus un coût dans une carte (spec couts-dossier)", () => {
+  assert.match(lire(`${C}/tickets/references/gabarits/carte.map.md`), /^Coûts: docs\/couts\/\{\{nom\}\}\.md$/m);
+  assert.match(lire(`${C}/tickets/references/gabarits/programme.md`), /^Coûts: docs\/couts\/\{\{nom-en-kebab\}\}\.md$/m);
+  const textes = ["architecte/SKILL.md", "architecte/references/lancement.md", "chantier/SKILL.md", "chantier/references/CONTENU.md", "passation-architecte/SKILL.md", "socle-chaine-de-production/SKILL.md", "socle-chaine-de-production/references/CONTENU.md", "socle-chaine-de-production/references/docs-agents/chaine-de-production.md", "tickets/references/gabarits/carte.map.md", "tickets/references/gabarits/programme.md"];
+  for (const f of textes) assert.doesNotMatch(lire(`${C}/${f}`), /## Coût\b|docs\/agents\/couts/, f);
+  exiger(lire(`${C}/socle-chaine-de-production/references/docs-agents/chaine-de-production.md`), ["dans le fichier de coûts de son chantier (`docs/couts/<nom>.md`), quand il fait archiver la session", "L'architecte écrit dans le fichier du programme les sessions qu'aucun chantier ne compte"], "chaine-de-production.md, § 6");
 });

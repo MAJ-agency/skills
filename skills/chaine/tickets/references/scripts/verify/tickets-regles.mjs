@@ -6,9 +6,10 @@
  * `docs/agents/chaine-de-production.md` § 3. Tout changement passe d'abord par ces fichiers.
  */
 import { nomsDeSujets } from '../docs/ligne-sujet.mjs';
+import { DOSSIER as DOSSIER_COUTS, INDEX as INDEX_COUTS, NON_RELEVE, cellules as cellulesDe, contexteEnTokens, ligneCouts, porteDesCouts, sujetsDuTexte } from '../docs/couts-regles.mjs';
 import { TICKET, identifiantDeLaSpec, identifiantDuTicket, estArchive, lireIdentifiant, litteral, dossierDuContexte, REGLE } from '../docs/identifiants.mjs';
 
-export { identifiantDuTicket as identifiant, estArchive };
+export { identifiantDuTicket as identifiant, estArchive, contexteEnTokens };
 
 /** Ligne d'en-tête, sous ses trois formes : `X:`, `**X:**`, `- X:`. */
 const enTete = (nom) => new RegExp(`^(?:- )?\\**${nom}\\**\\s*:\\**\\s*(.*)$`, 'i');
@@ -331,58 +332,100 @@ export function lirePlafonds(texte) {
   return { ...PLAFONDS_PAR_DEFAUT, ...lus };
 }
 
-const cellulesDe = (ligne) => ligne.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-const NON_RELEVE = /^$|^—$|^à relever$|^\{\{.*\}\}$/i;
-
 /** Lignes de données d'un tableau de section (entête et séparateur ôtés) : { ligne, cellules }. */
 function lignesDeTableau(lignes, corps) {
   const lus = (corps ?? []).filter((l) => l.trim().startsWith('|')).slice(2);
   return lus.map((l) => ({ ligne: lignes.indexOf(l) + 1, cellules: cellulesDe(l) }));
 }
 
-/** `174 k` → 174000, `121 835` → 121835, `726 k (compactée)` → 726000 ; autre forme → null. */
-export function contexteEnTokens(texte) {
-  const m = /^(\d[\d\s]*?)\s*(k)?\s*(?:\(.*\))?$/i.exec(texte.trim());
-  if (!m) return null;
-  return Number(m[1].replace(/\s/g, '')) * (m[2] ? 1000 : 1);
+/** Les libellés de session que la section `## Dépassements` d'une carte couvre. */
+const sessionsCouvertes = (lignes, corps) =>
+  lignesDeTableau(lignes, corps.get('Dépassements'))
+    .map((r) => r.cellules[0] ?? '')
+    .filter((s) => !NON_RELEVE.test(s));
+
+/**
+ * Plafonds : une session dont le rôle est jugé (`fille`, `conducteur` ; pas `architecte`, P-25) et qui atteint son
+ * plafond de contexte (l'égalité compte) exige une ligne dans `## Dépassements` de la carte de son chantier : la clé est
+ * le libellé de la colonne « Session » (« fille 3 du 2026-11-29 »), une égalité de cellules, jamais un identifiant de
+ * session. Le coût ne se juge pas. Tout autre rôle n'est pas jugé (`capitaine`, `relecture` : une session de relecture
+ * d'une PR) ; un contexte vide, `—`, `à relever` ou au gabarit non plus ; toute autre forme illisible sur un rôle jugé
+ * est une erreur. `sessions` : `[{ ligne, role, ticket, session, tokens }]` ; `ou` : le début du message ; `colonne` :
+ * le nom de la colonne du contexte.
+ */
+function ecartsPlafonds({ sessions, couvertes, plafonds, ou, colonne }) {
+  const erreurs = [];
+  for (const { ligne, role, ticket, session, tokens: texte } of sessions) {
+    const r = role.toLowerCase();
+    if ((r !== 'fille' && r !== 'conducteur') || NON_RELEVE.test(texte)) continue; // l'architecte n'a pas de plafond (P-25)
+    const tokens = contexteEnTokens(texte);
+    if (tokens === null) {
+      erreurs.push({ ligne, message: `${ou}, ligne ${role}/${ticket} : « ${colonne} » « ${texte} » illisible (attendu un entier, avec ou sans espaces, ou suivi de \`k\` : \`174 k\`)` });
+      continue;
+    }
+    const plafond = r === 'fille' ? plafonds.contexteFille : plafonds.contextePilote;
+    if (tokens < plafond || (session && couvertes.has(session))) continue;
+    erreurs.push({
+      ligne,
+      message: `${ou}, session « ${session || '(sans libellé)'} » (${role}) : contexte ${tokens} tokens ≥ plafond ${plafond}, sans ligne dans \`## Dépassements\` sous ce libellé (le plafond se signale au produit, sa décision s'y écrit)`,
+    });
+  }
+  return erreurs;
+}
+
+/** Les plafonds des sessions qu'une carte porte encore dans sa section `## Coût` (dépôt en transition). */
+function plafondsDeLaCarte({ nom, lignes, corps, plafonds }) {
+  const sessions = lignesDeTableau(lignes, corps.get('Coût')).map(({ ligne, cellules }) => {
+    const [role = '', ticket = '', session = '', , tokens = ''] = cellules;
+    return { ligne, role, ticket, session, tokens };
+  });
+  return ecartsPlafonds({ sessions, couvertes: new Set(sessionsCouvertes(lignes, corps)), plafonds, ou: `carte ${nom} : \`## Coût\``, colonne: 'Contexte max' });
 }
 
 /**
- * Plafonds de `## Coût` : une ligne dont le rôle est jugé (`fille`, `conducteur` ; pas `architecte`, P-25) qui
- * atteint son plafond de contexte (l'égalité compte) exige une ligne dans `## Dépassements` pour la même
- * session : la clé est le libellé de la colonne « Session » (« fille 3 du 2026-11-29 »), une égalité de cellules,
- * jamais un identifiant de session. Le coût ne se juge pas : la colonne « Coût $ » n'est pas lue ici.
- * Tout autre rôle n'est pas jugé (`capitaine`, `relecture` : une session de relecture d'une PR) ; une cellule « Contexte max » vide, `—`, `à relever` ou au gabarit
- * non plus ; toute autre forme illisible sur un rôle jugé est une erreur de la carte.
+ * Les fichiers de coûts `docs/couts/*.md` contre les cartes (spec `couts-dossier`). `fichiers` : ce que rend
+ * `lireFichierDeCouts` ; `cartes` : `[{ chemin, texte, gelee }]`, toutes les cartes de chantier ; `programmes` :
+ * `[{ chemin, texte }]`. Rend `[{ chemin, ligne, message }]` :
+ *   - chaque écart de forme d'un fichier ;
+ *   - un fichier de chantier dont aucune carte ne nomme le sujet : ses plafonds ne seraient jugés par personne ;
+ *   - un plafond atteint sans sa ligne de `## Dépassements` dans une carte de ce sujet (`plafonds` null, ou carte gelée
+ *     d'avant les rôles : rien n'est jugé) ;
+ *   - hors transition, une carte qui porte encore des lignes de coût, que l'index ne lit plus ; en transition, une
+ *     session écrite à la fois dans la carte et dans le fichier, que l'index compterait deux fois.
  */
-function plafondsDeLaCarte({ nom, lignes, corps, plafonds }) {
+export function ecartsCouts({ fichiers, cartes, programmes = [], transition = false, plafonds = null }) {
   const erreurs = [];
-  const couvertes = new Set(
-    lignesDeTableau(lignes, corps.get('Dépassements'))
-      .map((r) => r.cellules[0] ?? '')
-      .filter((s) => !NON_RELEVE.test(s)),
-  );
-  for (const { ligne, cellules } of lignesDeTableau(lignes, corps.get('Coût'))) {
-    const [role = '', ticket = '', session = '', , contexte = ''] = cellules;
-    const r = role.toLowerCase();
-    const fille = r === 'fille';
-    if (!fille && r !== 'conducteur') continue; // l'architecte n'a pas de plafond (P-25)
-    const mesures = [];
-    if (!NON_RELEVE.test(contexte)) {
-      const tokens = contexteEnTokens(contexte);
-      if (tokens === null) {
-        erreurs.push({ ligne, message: `carte ${nom} : \`## Coût\`, ligne ${role}/${ticket} : « Contexte max » « ${contexte} » illisible (attendu un entier, avec ou sans espaces, ou suivi de \`k\` : \`174 k\`)` });
-        continue;
-      }
-      const plafond = fille ? plafonds.contexteFille : plafonds.contextePilote;
-      if (tokens >= plafond) mesures.push(`contexte ${tokens} tokens ≥ plafond ${plafond}`);
+  const lues = cartes.map((c) => {
+    const lignes = c.texte.split('\n');
+    return { ...c, lignes, corps: sections(lignes), sujets: sujetsDuTexte(c.texte) };
+  });
+  for (const f of fichiers) {
+    for (const e of f.erreurs) erreurs.push({ chemin: f.chemin, ...e });
+    if (f.sujets.length === 0) continue;
+    const siennes = lues.filter((c) => c.sujets.some((s) => f.sujets.includes(s)));
+    if (siennes.length === 0) {
+      erreurs.push({ chemin: f.chemin, ligne: 1, message: `aucune carte de chantier ne nomme ${f.sujets.map((s) => `sujet/${s}`).join(', ')} : la ligne \`Sujet:\` est celle de la carte` });
+      continue;
     }
-    if (mesures.length === 0 || (session && couvertes.has(session))) continue;
-    erreurs.push({
-      ligne,
-      message: `carte ${nom} : \`## Coût\`, session « ${session || '(sans libellé)'} » (${role}) : ${mesures.join(' ; ')}, sans ligne dans \`## Dépassements\` sous ce libellé (le plafond se signale au produit, sa décision s'y écrit)`,
-    });
+    if (plafonds && !siennes.some((c) => c.gelee)) {
+      const couvertes = new Set(siennes.flatMap((c) => sessionsCouvertes(c.lignes, c.corps)));
+      // Un contexte illisible est déjà un écart de forme du fichier.
+      const sessions = f.lignes.filter((l) => contexteEnTokens(l.tokens) !== null);
+      for (const e of ecartsPlafonds({ sessions, couvertes, plafonds, ou: `carte ${siennes.map((c) => c.chemin).join(', ')}`, colonne: 'Tokens' })) erreurs.push({ chemin: f.chemin, ...e });
+    }
+    const dansLeFichier = new Set(f.lignes.map((l) => l.session));
+    for (const c of siennes)
+      for (const { ligne, cellules } of lignesDeTableau(c.lignes, c.corps.get('Coût')))
+        if (transition && dansLeFichier.has(cellules[2])) erreurs.push({ chemin: c.chemin, ligne, message: `session « ${cellules[2]} » écrite ici et dans ${f.chemin} : l'index la compterait deux fois ; la retirer de la carte` });
   }
+  if (!transition)
+    for (const c of [...lues, ...programmes])
+      if (porteDesCouts(c.texte))
+        erreurs.push({
+          chemin: c.chemin,
+          ligne: c.texte.split('\n').findIndex((l) => /^## Coût\s*$/.test(l)) + 1,
+          message: `la section \`## Coût\` porte encore des lignes, que l'index ne lit plus : les déplacer dans ${DOSSIER_COUTS}/ par \`node scripts/docs/migrer-couts.mjs\` (un dépôt qui a des chantiers en cours garde d'ici là \`"couts": { "transition": true }\` dans .claude/chaine.json)`,
+        });
   return erreurs;
 }
 
@@ -839,8 +882,11 @@ const phaseValide = (v) => /^(1-grilling|2-decoupage|3-specs-en-fusion|4-vague-[
  * `ficheGelee` : carte d'avant ces deux lignes, gelée dans la clé `fiches` de la dette ; pour elle
  * l'ancienne règle vaut seule, `Architecte:` non vide, et ses dépassements ne sont pas jugés.
  * `plafonds` : ceux du contrat (`lirePlafonds`) ; null, aucun plafond contrôlé.
+ * Dès `4-vague-1`, la fiche nomme par `Coûts:` le fichier de coûts du chantier, un de `fichiersDeCouts` (ce que rend
+ * `lireFichierDeCouts`) qui porte un de ses sujets. `transition` : une carte sans cette ligne peut garder à la place sa
+ * section `## Coût`, dont les plafonds se jugent alors ici.
  */
-export function controlerCarte({ nom, texte, ficheGelee = false, plafonds = null }) {
+export function controlerCarte({ nom, texte, ficheGelee = false, plafonds = null, transition = false, fichiersDeCouts = [] }) {
   const lignes = texte.split('\n');
   const sujet = chercher(lignes, SUJET);
   if (!sujet) return { carte: false, erreurs: [] };
@@ -873,9 +919,18 @@ export function controlerCarte({ nom, texte, ficheGelee = false, plafonds = null
       erreurs.push({ ligne: conducteur?.ligne ?? 1, message: `carte ${nom} : \`Conducteur:\` absent ou vide (le rôle qui mène le chantier, par son libellé)` });
   }
   const m = phase && /^(?:4-vague-([1-9]\d*)|5-livraison|6-nettoyage|fini)/.exec(phase.valeur);
-  if (m && !corps.has('Coût')) erreurs.push({ ligne: phase.ligne, message: `carte ${nom} : section \`## Coût\` absente (obligatoire dès 4-vague-1)` });
+  const couts = ligneCouts(texte);
+  if (couts) {
+    const fichier = fichiersDeCouts.find((f) => f.chemin === couts.valeur);
+    if (!new RegExp(`^${DOSSIER_COUTS}/[^/]+\\.md$`).test(couts.valeur) || couts.valeur === INDEX_COUTS)
+      erreurs.push({ ligne: couts.ligne, message: `carte ${nom} : \`Coûts:\` « ${couts.valeur} » : attendu ${DOSSIER_COUTS}/<nom du sujet>.md` });
+    else if (!fichier) erreurs.push({ ligne: couts.ligne, message: `carte ${nom} : \`Coûts:\` nomme ${couts.valeur}, absent des fichiers suivis : le créer au gabarit docs/agents/gabarits/couts.md` });
+    else if (!fichier.sujets.some((s) => (nomsDeSujets(sujet.valeur) ?? []).includes(s)))
+      erreurs.push({ ligne: couts.ligne, message: `carte ${nom} : \`Coûts:\` nomme ${couts.valeur}, qui est celui d'un autre chantier (sa ligne \`Sujet:\` ne nomme aucun sujet de la carte)` });
+  } else if (m && !(transition && corps.has('Coût')))
+    erreurs.push({ ligne: phase.ligne, message: `carte ${nom} : ligne \`Coûts:\` absente de la fiche (obligatoire dès 4-vague-1 : ${DOSSIER_COUTS}/<nom du sujet>.md)` });
   // Plafonds : pas de contrat (`plafonds` null) ou carte gelée d'avant les rôles, rien n'est jugé.
-  if (plafonds && !ficheGelee && corps.has('Coût')) erreurs.push(...plafondsDeLaCarte({ nom, lignes, corps, plafonds }));
+  if (transition && plafonds && !ficheGelee && corps.has('Coût')) erreurs.push(...plafondsDeLaCarte({ nom, lignes, corps, plafonds }));
   const migrations = chercher(lignes, MIGRATIONS);
   if (migrations && !formeMigrations(migrations.valeur))
     erreurs.push({
