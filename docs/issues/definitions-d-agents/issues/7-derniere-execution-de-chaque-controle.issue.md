@@ -1,6 +1,6 @@
 # Le capitaine d'un dépôt sans la chaîne ne lit que la dernière exécution de chaque contrôle
 
-Status: ready-for-agent
+Status: Fait — PR #349
 Type: task
 Modèle: sonnet — une phrase de procédure à réécrire dans `architecte/references/lancement.md` et le banc qui l'épingle ; la décision est prise ici.
 Blocked by: aucun
