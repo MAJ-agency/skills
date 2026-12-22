@@ -1,6 +1,6 @@
 # Le paquet vide publié, et la sonde du registre
 
-Status: ready-for-agent
+Status: Fait — PR #351
 Type: task
 Label: contre-revue
 Modèle: opus — un workflow de publication déjà posé à faire passer sur GitHub Packages, avec son banc repris décision par décision, une publication réelle, puis la visibilité du paquet et trois installations d'un paquet privé à faire et à juger, et une conclusion qui tranche le registre.
