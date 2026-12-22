@@ -44,4 +44,4 @@ Un projet posé avant les tickets 1 et 2 garde l'ancien mode, à liste fixe (A-1
   - `scripts/ci/**`, le module `documentation-seule.mjs` et le fichier des déclarations rejoignent `cheminsSensibles` du dépôt.
   - Un banc joue `check.mjs` et le pre-push en mode documentation seule : la sortie « jouées / sautée » est la preuve de la surface.
   - Pages de la documentation de GitHub sous `## Comments` du ticket de repose : écartées par l'architecte, le domaine n'est pas joignable depuis les sessions. La citation se fera dans le plugin.
-  - Version : 9.66.0, la suivante de `main` (9.65.0) au moment de la PR.
+  - Version : 9.67.0, la suivante de `main` (9.66.0) après la résolution du conflit du 2026-12-22.
