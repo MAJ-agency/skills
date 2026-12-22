@@ -118,6 +118,14 @@ d=node_modules/@maj-agency/skills
 mkdir -p "$d"
 printf '{"name":"@maj-agency/skills","version":"%s","type":"module","exports":{".":"./index.mjs"}}' "$FAUX_INSTALLEE" > "$d/package.json"
 printf 'export const version = "%s";\\n' "$FAUX_INSTALLEE" > "$d/index.mjs"
+mkdir -p node_modules/.bin
+cat > node_modules/.bin/maj-preuves <<'FAUX'
+#!/usr/bin/env bash
+printf 'maj-preuves|%s|%s\\n' "$*" "$PWD" >> "$JOURNAL"
+printf '%s' "\${FAUX_PREUVES-}"
+exit "\${FAUX_PREUVES_CODE:-0}"
+FAUX
+chmod +x node_modules/.bin/maj-preuves
 `,
   sleep: `#!/usr/bin/env bash
 printf 'sleep|%s|%s\\n' "$*" "$PWD" >> "$JOURNAL"
@@ -459,7 +467,8 @@ test("publier par le GITHUB_TOKEN, puis le résumé (décisions 12 et 13)", () =
   // Une chaîne : registre, archive (vrai npm pack), Publier (faux npm), Résumé.
   for (const publier of [false, true]) {
     const c = nouveauCas({ version: VERSION_DU_PAQUET, branche: "main", publier, secrets: SECRETS });
-    assert.equal(registre(c, E404, 1).code, 0);
+    // Le paquet existe et ne porte pas encore cette version (un E404 n'est admis qu'à la première, 0.0.1).
+    assert.equal(registre(c, JSON.stringify(["0.0.1"])).code, 0);
     assert.equal(preparer(c).code, 0);
     writeFileSync(c.journal, "");
     const p = jouer(PUBLIER, c);
@@ -497,15 +506,19 @@ const INSTALLER = "Installer la version publiée";
 test("le job installer : le script (décision 14)", () => {
   assert.deepEqual(envDeLEtape(INSTALLER), { NODE_AUTH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" });
   // Le faux npm sort deux fois en code 1, un E404 sur sa sortie d'erreur, puis rend la version.
-  const cas = (installee) => {
+  // `preuves` et `code` : ce que la commande installée écrit et rend.
+  const HORS_PIVOT = JSON.stringify({ source: "hors-pivot", regles: [], etiquettesSansCas: [], horsTable: [] }, null, 2);
+  const cas = (installee, { preuves = HORS_PIVOT, code = 0 } = {}) => {
     const c = nouveauCas({ version: "0.0.2", branche: "main", publier: true, secrets: SECRETS });
-    const r = jouer(INSTALLER, c, { controle: { FAUX_VUES_VIDES: "2", FAUX_VUE: "0.0.2", FAUX_INSTALLEE: installee } });
+    const r = jouer(INSTALLER, c, {
+      controle: { FAUX_VUES_VIDES: "2", FAUX_VUE: "0.0.2", FAUX_INSTALLEE: installee, FAUX_PREUVES: preuves, FAUX_PREUVES_CODE: String(code) },
+    });
     return { c, r };
   };
 
   let { c, r } = cas("0.0.2");
   assert.equal(r.code, 0, r.stdout + r.stderr);
-  assert.ok(r.stdout.split("\n").includes("installé : @maj-agency/skills@0.0.2"));
+  assert.deepEqual(r.stdout.split("\n").filter(Boolean).slice(-2), ["installé : @maj-agency/skills@0.0.2", "maj-preuves : hors-pivot, sortie 0"]);
   const j = journal(c);
   assert.equal(j.filter((x) => x.startsWith("npm|view @maj-agency/skills@0.0.2 version|")).length, 3);
   assert.equal(j.filter((x) => x.startsWith("sleep|10|")).length, 2);
@@ -520,9 +533,30 @@ test("le job installer : le script (décision 14)", () => {
     "@maj-agency:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n",
   );
 
-  ({ r } = cas("0.0.1"));
+  assert.deepEqual(
+    j.filter((x) => x.startsWith("maj-preuves|")),
+    [`maj-preuves||${dossier}`],
+    "la commande installée, sans argument, dans le dossier jetable",
+  );
+  assert.equal(readFileSync(join(c.temp, "preuves.json"), "utf8"), HORS_PIVOT);
+
+  ({ c, r } = cas("0.0.1"));
   assert.equal(r.code, 1);
   assert.match(erreurs(r.stdout)[0], /version installée 0\.0\.1, attendue 0\.0\.2/);
+  assert.ok(!journal(c).some((x) => x.startsWith("maj-preuves|")), "une autre version : la commande n'est pas lancée");
+
+  // La commande installée : une sortie non nulle, une autre source, une sortie sans source lisible.
+  const refus = (reponse, erreur) => {
+    ({ r } = cas("0.0.2", reponse));
+    assert.equal(r.code, 1, erreur);
+    assert.deepEqual(erreurs(r.stdout), [erreur]);
+    assert.ok(!r.stdout.includes("maj-preuves : hors-pivot, sortie 0"));
+    return r.stdout.slice(r.stdout.indexOf(erreur) + erreur.length + 1);
+  };
+  refus({ code: 2 }, "::error::maj-preuves sort en 2");
+  refus({ preuves: '{ "source": "en-têtes" }' }, "::error::maj-preuves rend la source en-têtes, attendue hors-pivot");
+  for (const preuves of ["pas du JSON", "{}"])
+    assert.equal(refus({ preuves }, "::error::maj-preuves rend la source illisible, attendue hors-pivot"), preuves, "la sortie brute suit");
 });
 
 // ——— Aucune clé écrite par le workflow (statique ; le dynamique est dans chaque cas joué) ———
