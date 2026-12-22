@@ -1,6 +1,6 @@
 # La méthode et les gabarits disent où s'écrit un coût
 
-Status: ready-for-agent
+Status: Fait — PR #353
 Type: fonctionnalité
 Blocked by: 1, 2
 Dépendances: aucune nouvelle

@@ -1,6 +1,6 @@
 # La reprise d'un dépôt existant
 
-Status: ready-for-agent
+Status: Fait — PR #353
 Type: fonctionnalité
 Blocked by: 1
 Dépendances: aucune nouvelle

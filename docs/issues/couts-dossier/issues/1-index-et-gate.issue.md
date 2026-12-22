@@ -1,6 +1,6 @@
 # L'index et le gate lisent `docs/couts/`
 
-Status: ready-for-agent
+Status: Fait — PR #353
 Type: fonctionnalité
 Blocked by: —
 Dépendances: aucune nouvelle
