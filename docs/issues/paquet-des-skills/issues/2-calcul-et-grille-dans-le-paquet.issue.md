@@ -1,6 +1,6 @@
 # Le calcul des preuves et la grille commune dans le paquet, la commande `maj-preuves` et la bibliothèque
 
-Status: ready-for-agent
+Status: Fait — PR #356
 Type: task
 Label: contre-revue
 Modèle: opus — un script de 777 lignes et un lecteur d'en-tête de 340 lignes à faire entrer dans le paquet sans changer une sortie, une grille coupée en deux et refondue à la lecture, deux bancs à reprendre test par test, un banc d'équivalence, le job `installer` étendu, puis une publication réelle à juger.
