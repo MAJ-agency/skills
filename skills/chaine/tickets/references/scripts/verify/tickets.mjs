@@ -14,10 +14,14 @@
  *      (sections « Réserver un ticket », « Un ticket prêt pour agent », « Archivage » ; valeurs
  *      `en cours — <branche>` et `Fait — PR #<n>`) : rejouer setup-matt-pocock-skills les écrase,
  *   4. la fiche d'une carte de chantier (`docs/**\/*.map.md` à ligne `Sujet:`) : `Phase:`, `Responsable:`
- *      (une personne, pas un identifiant `session_…`), `Conducteur:`, `## Coût` dès `4-vague-1` (aucune section
- *      `## Rétro` n'est exigée, pas même à `fini`) ; une ligne de `## Coût` au-delà du plafond de son rôle (`plafonds` de `.claude/chaine.json`,
- *      l'égalité compte : `fille` 400 k tokens, `conducteur` 400 k tokens, le coût ne se juge pas ; l'`architecte` n'a pas de plafond, tout autre rôle, `relecture` compris, n'est pas jugé) exige une
- *      ligne de `## Dépassements` sous le même libellé de session (sans contrat, aucun plafond ; une carte gelée n'est pas
+ *      (une personne, pas un identifiant `session_…`), `Conducteur:`, et dès `4-vague-1` la ligne `Coûts:`, qui nomme
+ *      le fichier de coûts du chantier, `docs/couts/<nom>.md` (aucune section `## Rétro` n'est exigée, pas même à `fini`) ;
+ *      chaque fichier de `docs/couts/` est bien formé (`scripts/docs/couts-regles.mjs`), et une session au-delà du plafond
+ *      de son rôle (`plafonds` de `.claude/chaine.json`, l'égalité compte : `fille` 400 k tokens, `conducteur` 400 k tokens,
+ *      le coût ne se juge pas ; l'`architecte` n'a pas de plafond, tout autre rôle, `relecture` compris, n'est pas jugé) y
+ *      exige une ligne de `## Dépassements` de la carte sous le même libellé de session ; une carte qui porte encore des
+ *      lignes dans une section `## Coût` est refusée, sauf en transition (`"couts": { "transition": true }` du contrat), où
+ *      cette section vaut la ligne `Coûts:` (sans contrat, aucun plafond ; une carte gelée n'est pas
  *      jugée sur ses dépassements) ; `Architecte:` est facultative. Une carte d'avant ces deux lignes, gelée
  *      dans la clé `fiches` de la dette, écrite une seule fois (`--geler-fiches`), garde l'ancienne règle :
  *      `Architecte:` non vide ;
@@ -88,11 +92,14 @@ if (!existsSync(new URL('../docs/identifiants.mjs', import.meta.url))) {
   console.error('tickets : scripts/docs/identifiants.mjs introuvable (grammaire des identifiants, posée par /maj-skills:socle-monorepo)');
   process.exit(2);
 }
+const { FICHIERS_DE_COUTS } = await import('../docs/couts.mjs');
+const { lireFichierDeCouts, lireTransition } = await import('../docs/couts-regles.mjs');
 const { dossierDuContexte, identifiantDeLaRegle, lireIdentifiant } = await import('../docs/identifiants.mjs');
 const {
   FICHIER_DE_TEST,
   controlerCarte,
   controlerTicket,
+  ecartsCouts,
   ecartsFiches,
   ficheNommeResponsableEtConducteur,
   ecartsFormatPret,
@@ -107,8 +114,9 @@ const {
 
 const ROOT = process.env.PROJET_RACINE ?? new URL('../..', import.meta.url).pathname;
 const DETTE = join(ROOT, 'scripts/verify/tickets-dette.json');
-const ls = (motif) =>
-  execFileSync('git', ['ls-files', '-z', motif], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+// La liste de `docs/` dépasse 1 Mio, le tampon par défaut, dans un dépôt réel.
+const ls = (...motifs) =>
+  execFileSync('git', ['ls-files', '-z', '--', ...motifs], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean);
 
 const tous = ls('docs/**/issues/*.issue.md');
 const chemins = tous.filter((c) => !estArchive(c));
@@ -155,10 +163,12 @@ const testExiste = (fichier, titre) => {
 const CHAINE = join(ROOT, '.claude/chaine.json');
 let cheminsSensibles;
 let plafonds;
+let transition;
 try {
   const contrat = existsSync(CHAINE) ? readFileSync(CHAINE, 'utf8') : null;
   cheminsSensibles = lireCheminsSensibles(contrat);
   plafonds = lirePlafonds(contrat);
+  transition = lireTransition(contrat);
 } catch (e) {
   console.error(`tickets : ${e.message}`);
   process.exit(1);
@@ -464,15 +474,24 @@ if (process.argv.includes('--geler-fiches')) {
   process.exit(0);
 }
 const fichesEnDette = new Set(sansFicheNouvelle.filter((c) => fichesGelees.has(c)));
+const fichiersDeCouts = ls(...FICHIERS_DE_COUTS).map((c) => lireFichierDeCouts(c, readFileSync(join(ROOT, c), 'utf8')));
 const cartesEnDette = new Set();
 for (const chemin of cartes) {
-  const r = controlerCarte({ nom: basename(chemin), texte: textesDesCartes.get(chemin), ficheGelee: fichesEnDette.has(chemin), plafonds });
+  const r = controlerCarte({ nom: basename(chemin), texte: textesDesCartes.get(chemin), ficheGelee: fichesEnDette.has(chemin), plafonds, transition, fichiersDeCouts });
   if (cartesGelees.has(chemin)) {
     if (r.erreurs.length > 0) cartesEnDette.add(chemin);
     continue;
   }
   for (const e of r.erreurs) erreurs.push(`${chemin}:${e.ligne} : ${e.message}`);
 }
+for (const e of ecartsCouts({
+  fichiers: fichiersDeCouts,
+  cartes: cartes.map((c) => ({ chemin: c, texte: textesDesCartes.get(c), gelee: fichesEnDette.has(c) })),
+  programmes: ls('docs/**/*.programme.md').map((c) => ({ chemin: c, texte: readFileSync(join(ROOT, c), 'utf8') })),
+  transition,
+  plafonds,
+}))
+  erreurs.push(`${e.chemin}:${e.ligne} : ${e.message}`);
 erreurs.push(
   ...reservationsEnDouble(
     cartes.filter((c) => !cartesGelees.has(c)).map((chemin) => ({ chemin, texte: textesDesCartes.get(chemin) })),
