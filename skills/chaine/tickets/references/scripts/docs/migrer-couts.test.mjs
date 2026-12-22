@@ -94,6 +94,7 @@ test('un coût ou un contexte illisible, un en-tête inattendu, un sujet mal for
     'docs/f/all/C.map.md': carte('c', 'fini', ligne('beaucoup', '1,00')),
     'docs/f/all/D.map.md': carte('d', 'fini', [['s', 'fille', '3,00']], { table: '| Session | Rôle | Coût relevé |\n| --- | --- | --- |\n' }),
     'docs/f/all/E.map.md': carte('E e', 'fini', ligne('1 k', '1,00')),
+    'docs/f/all/F.map.md': carte('f', 'fini', ligne('1 k', '1,00')).replace('gabarit -->', 'gabarit'),
   });
   const r = d.migrer('--appliquer');
   assert.equal(r.status, 1);
@@ -101,7 +102,8 @@ test('un coût ou un contexte illisible, un en-tête inattendu, un sujet mal for
   assert.match(r.stderr, /C\.map\.md : « Contexte max » « beaucoup » illisible/);
   assert.match(r.stderr, /D\.map\.md : en-tête du tableau/);
   assert.match(r.stderr, /E\.map\.md : ligne `Sujet:` absente ou mal formée/);
-  assert.match(r.stderr, /4 point\(s\) à corriger ; rien n'est écrit/);
+  assert.match(r.stderr, /F\.map\.md : commentaire `<!--` jamais fermé/);
+  assert.match(r.stderr, /5 point\(s\) à corriger ; rien n'est écrit/);
   assert.ok(propre(d));
 });
 

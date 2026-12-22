@@ -63,6 +63,20 @@ const arreter = (messages) => {
   process.exit(1);
 };
 
+/** Le texte sans ses commentaires HTML, chacun remplacé par une fin de ligne ; null si l'un n'est jamais fermé. */
+function sansCommentaires(texte) {
+  const morceaux = [];
+  let i = 0;
+  for (;;) {
+    const debut = texte.indexOf('<!--', i);
+    if (debut === -1) return [...morceaux, texte.slice(i)].join('\n');
+    const fin = texte.indexOf('-->', debut + 4);
+    if (fin === -1) return null;
+    morceaux.push(texte.slice(i, debut));
+    i = fin + 3;
+  }
+}
+
 /** En millionièmes, pour comparer deux totaux sans l'erreur d'arrondi des additions. */
 const enMillioniemes = (n) => Math.round(n * 1e6);
 const mesure = (couts) => ({ total: couts.reduce((s, c) => s + enMillioniemes(c), 0), lignes: couts.length });
@@ -139,8 +153,12 @@ for (const carte of [...aDeplacer].sort((a, b) => Number(Boolean(a.programme)) -
     c.lignes.push({ session: libelle, role, ticket, tokens, texteCout, cout });
   }
   // Le texte libre de la section suit ses coûts ; les commentaires du gabarit, non.
-  const prose = sectionCout(carte.texte)
-    .replace(/<!--[\s\S]*?-->/g, '')
+  const sansCommentaire = sansCommentaires(sectionCout(carte.texte));
+  if (sansCommentaire === null) {
+    aCorriger.push(`${carte.chemin} : commentaire \`<!--\` jamais fermé dans la section \`## Coût\``);
+    continue;
+  }
+  const prose = sansCommentaire
     .split('\n')
     .filter((l) => l.trim() && !l.trim().startsWith('|'));
   if (prose.length) c.notes.push(...(c.notes.length ? [''] : []), ...prose);
