@@ -1,6 +1,6 @@
 # Le calcul des preuves et la grille commune dans le paquet, la commande `maj-preuves` et la bibliothèque
 
-Status: ready-for-agent
+Status: Fait — PR #356
 Type: task
 Label: contre-revue
 Modèle: opus — un script de 777 lignes et un lecteur d'en-tête de 340 lignes à faire entrer dans le paquet sans changer une sortie, une grille coupée en deux et refondue à la lecture, deux bancs à reprendre test par test, un banc d'équivalence, le job `installer` étendu, puis une publication réelle à juger.
@@ -191,3 +191,9 @@ Chaque décision est tranchée ; la session ne les rouvre pas. Un doute qui rest
 - 2026-12-22 — Ticket écrit par un sous-agent de l'architecte, d'après la spec (ticket prévu 2).
 - 2026-12-22 — Deux passages de relecture seule (dix constats, puis six), corrigés.
 - 2026-12-22 — Troisième passage de relecture seule, décidé par le produit : un doute (l'ordre des causes de refus de la grille du projet), tranché dans la décision 9, avec son test.
+- 2026-12-22 — PR 1 : MAJ-agency/skills#355, fusionnée.
+- 2026-12-22 — Écart à la reprise mot pour mot (« Les copies », décision 5), accepté par l'architecte. Dans `titresEtiquetes` de `paquet/preuves.mjs`, le motif `seul` finit par `\s*(?:,\s*)?$`, et non par `\s*,?\s*$` comme dans `preuves-cas.mjs`. CodeQL, contrôle exigé, signale l'ancienne forme sur la PR 1 : son temps croît comme le carré du nombre de blancs. Les deux formes reconnaissent les mêmes textes (960 800 chaînes comparées, aucun écart). Test ajouté : « titresEtiquetes : un titre seul sur sa ligne, suivi de 50 000 tabulations, se lit en moins d'une seconde ». Avec l'ancien motif, il échoue : 2,4 s mesurées pour ses lignes.
+- 2026-12-22 — Essai à blanc de `0.1.0` (décision 17), sur `main`, commit `9dbbfab` : run https://github.com/MAJ-agency/skills/actions/runs/51075731018, job `publier` vert, job `installer` non joué (il ne se joue qu'à la publication). « le paquet existe ; la version 0.1.0 n'est pas publiée » ; l'archive porte `package.json` et les cinq fichiers de `files`.
+- 2026-12-22 — Publication de `0.1.0` (décision 17), sur `main`, même commit : run https://github.com/MAJ-agency/skills/actions/runs/51075828289, jobs `publier` et `installer` verts. « + @maj-agency/skills@0.1.0 », puis « installé : @maj-agency/skills@0.1.0 » et « maj-preuves : hors-pivot, sortie 0 ».
+- 2026-12-22 — version 0.1.0 publiée et installée.
+- 2026-12-22 — La PR 2 corrige aussi le commentaire de `cheminSur` dans `paquet/preuves.mjs`, qui citait encore la grille du plugin (contre-relecture de la PR 1). Le code ne change pas, la version non plus : l'archive publiée garde l'ancien commentaire jusqu'à la prochaine version.
