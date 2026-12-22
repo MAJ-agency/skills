@@ -2,6 +2,26 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.68.0 — 2026-12-22
+
+Spec `docs/issues/couts-dossier/` : le suivi des coûts quitte les cartes pour un dossier `docs/couts/`.
+
+### Ce qui change
+
+- **Un fichier de coûts par chantier et par programme**, `docs/couts/<nom>.md`, au gabarit `couts.md` : une ligne par session, avec son libellé, son rôle, son ticket, ses tokens et son coût. Le conducteur écrit dans celui de son chantier, l'architecte dans celui du programme. La carte n'a plus de section « Coût » : la ligne `Coûts:` de sa fiche nomme le fichier.
+- **L'index `docs/couts/index.md`** remplace le registre `docs/agents/couts.md`. `couts.mjs` le génère et ne demande à git que `docs/couts/` : la liste entière de `docs/` dépassait 1 Mio dans un dépôt réel et arrêtait le script. L'index compte aussi les sessions des programmes, que l'ancien registre ne lisait pas.
+- **Le gate `tickets` contrôle les coûts** : la forme de chaque fichier, la ligne `Coûts:` de la carte dès `4-vague-1`, les plafonds, et une section « Coût » restée dans une carte. `couts.mjs --verify` refuse un index périmé.
+- **`sujet.sh carte <nom>` pousse aussi le fichier de coûts du sujet**, un commit par fichier.
+- **Une clé de transition**, `"couts": { "transition": true }` dans `.claude/chaine.json` : l'index et le gate lisent alors encore la section « Coût » des cartes.
+- **Un script de reprise**, `migrer-couts.mjs` : il déplace les sections des cartes et n'écrit rien si le total diffère avant et après.
+
+### Ce qu'un projet fait pour en profiter
+
+- Suivre « Reprendre les coûts d'un dépôt existant » du skill `tickets`, dans une seule PR : reposer les scripts et les gabarits de `tickets`, et `sujet.sh` ; ajouter la clé de transition si un chantier est en cours ; jouer `migrer-couts.mjs` à blanc, puis avec `--appliquer`.
+- Reposer aussi `docs/agents/chaine-de-production.md`, et reporter dans la fiche `.claude/rules/documentation.md` la ligne sur le coût d'une session.
+- Un projet qui repose le gate sans jouer la reprise voit `check:tickets` refuser chaque carte qui porte des coûts : le message nomme le script.
+- Le modèle de chaque session n'est pas repris : l'historique des cartes le garde.
+
 ## 9.67.0 — 2026-12-22
 
 Spec `docs/issues/documentation-seule/`, ticket 3 : le skill `documentation-seule` dit comment reposer le mode dans un dépôt existant, et la procédure est essayée sur un dépôt réel.

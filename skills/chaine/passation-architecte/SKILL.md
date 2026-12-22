@@ -1,6 +1,6 @@
 ---
 name: passation-architecte
-description: Passation d'un architecte de programme à son successeur, quand le produit le décide — même compte (les sessions continuent) ou autre compte (toutes les sessions du programme s'arrêtent). Côté sortant, dans l'ordre : relever à la source les sessions, les PR, les sujets, les réveils, les décisions et notes qui ne sont pas dans le dépôt ; arrêter chaque session par un message direct, fille comprise, et supprimer ses réveils ; recueillir les réponses sans conclure avant la fin des push ; relever le coût de chaque session par get_session ; archiver les sessions finies ; inscrire la passation, les décisions et les coûts dans la carte ; écrire le prompt de la session de suite d'après un gabarit fixe, mis à jour à chaque réponse et remis au produit. Côté entrant : vérifier l'environnement, relancer les capitaines d'abord, vérifier chaque ligne « en cours » à la source, inscrire ce qui manque, relancer les conducteurs. Pose aussi le relevé du coût de chaque session sur sa PR. À lancer à la main par le produit dans la session de l'architecte sortant, avec le programme et le cas en argument.
+description: Passation d'un architecte de programme à son successeur, quand le produit le décide — même compte (les sessions continuent) ou autre compte (toutes les sessions du programme s'arrêtent). Côté sortant, dans l'ordre : relever à la source les sessions, les PR, les sujets, les réveils, les décisions et notes qui ne sont pas dans le dépôt ; arrêter chaque session par un message direct, fille comprise, et supprimer ses réveils ; recueillir les réponses sans conclure avant la fin des push ; relever le coût de chaque session par get_session ; archiver les sessions finies ; inscrire la passation et les décisions dans la carte, les coûts dans docs/couts/ ; écrire le prompt de la session de suite d'après un gabarit fixe, mis à jour à chaque réponse et remis au produit. Côté entrant : vérifier l'environnement, relancer les capitaines d'abord, vérifier chaque ligne « en cours » à la source, inscrire ce qui manque, relancer les conducteurs. Pose aussi le relevé du coût de chaque session sur sa PR. À lancer à la main par le produit dans la session de l'architecte sortant, avec le programme et le cas en argument.
 argument-hint: '<programme> <même compte | autre compte>'
 disable-model-invocation: true
 ---
@@ -46,8 +46,8 @@ Dans le cas « même compte », rien ne s'arrête : passer au § 3.
 
 1. **La seule source est `get_session`** : `external_metadata.usage.cost_usd`, `context_usage.used_tokens`, `last_served_model` ; pour une session qu'on archive, la réponse d'`archive_session`, qui porte les mêmes champs. Un coût annoncé par une session est un relevé d'étape : trois sessions ont annoncé de 6 à 17 % de moins que leur coût réel (cas vécu le 2026-12-17).
 2. **Le commentaire `Coût — …` d'une PR** (`chaine-de-production.md` § 5, étape 7) sert quand la session n'est plus lisible : il s'écrit « relevé d'étape » à côté du chiffre.
-3. **Une ligne par session** que nulle carte de chantier ne compte (architecte § 2, « Coût ») : libellé, rôle, ticket ou PR, modèle, jetons, coût. Les filles et le conducteur d'un chantier se comptent dans la carte du chantier : dans le cas « autre compte », l'architecte relève quand même le coût de chaque session arrêtée et le met dans le prompt, pour le conducteur de suite.
-4. **Aucun chiffre estimé** : une session qu'on n'a pas pu lire s'écrit « non relevé ».
+3. **Une ligne par session** qu'aucun chantier ne compte (architecte § 2, « Coûts ») : libellé, rôle, ticket ou PR, tokens, coût. Les filles et le conducteur d'un chantier se comptent dans le fichier de coûts du chantier : dans le cas « autre compte », l'architecte relève quand même le coût de chaque session arrêtée et le met dans le prompt, pour le conducteur de suite.
+4. **Aucun chiffre estimé** : une session qu'on n'a pas pu lire s'écrit `—` dans le fichier de coûts, « non relevé » dans le prompt.
 5. **Le coût de l'architecte sortant se relève en dernier**, par `get_session` sans identifiant, juste avant son dernier message au produit.
 
 ### 4. Archiver
@@ -59,7 +59,7 @@ Une session finie (PR fusionnée, rien qui l'attende, `status_bucket` en `COMPLE
 Une PR de documentation (skill `documenter` chargé), branche neuve depuis `develop`, `hors-sujet` :
 
 1. **`## Decisions-so-far`** : chaque décision du § 1, point 5, une ligne qui dit ce qu'elle tranche et où c'est écrit (`.claude/rules/documentation.md`).
-2. **`## Coût`** : les lignes du § 3.
+2. **Le fichier de coûts du programme**, `docs/couts/<nom>.md`, que nomme la ligne `Coûts:` de la carte : les lignes du § 3.
 3. **`## Passation`** : rien que ce que le gabarit de carte demande (`docs/agents/gabarits/programme.md`) ; jamais un identifiant de session (`P-67`). Les sessions se nomment par leur libellé ; le successeur les retrouve par `list_sessions` et leurs étiquettes.
 4. **`## Journal`** : une ligne datée, « passation à un nouvel architecte, <cas> ».
 

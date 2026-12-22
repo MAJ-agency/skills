@@ -6,6 +6,7 @@ const {
   FICHIER_DE_TEST,
   cheminsChauds,
   controlerCarte,
+  ecartsCouts,
   controlerTicket,
   migrationsReservees,
   reservationsEnDouble,
@@ -68,8 +69,8 @@ test('identifiants en double : deux specs, ou un ticket au nom d’une autre spe
   assert.deepEqual(identifiantsEnDouble(['docs/a/all/SPEC_ALL_SOC-1-socle.spec.md', 'docs/a/all/SPEC_ALL_SOC-1-socle.map.md', 'docs/a/all/issues/SPEC_ALL_SOC-1-socle.01.issue.md']), []);
 });
 
-test('carte de chantier : fiche, phase, responsable et conducteur, coût dès la vague 1 ; à fini, aucune section `## Rétro` n’est exigée', () => {
-  const carte = (phase, extra = '') => controlerCarte({ nom: 'SPEC_ALL_SOC-1-socle.map.md', texte: `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: ${phase}\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-29\n${extra}` });
+test('carte de chantier en transition : fiche, phase, responsable et conducteur, coût dès la vague 1 ; à fini, aucune section `## Rétro` n’est exigée', () => {
+  const carte = (phase, extra = '') => controlerCarte({ transition: true, nom: 'SPEC_ALL_SOC-1-socle.map.md', texte: `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: ${phase}\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-29\n${extra}` });
   assert.deepEqual(carte('1-grilling').erreurs, [], 'sans programme, la ligne `Architecte:` est facultative');
   assert.deepEqual(carte('2-decoupage', 'Architecte: architecte demo du 2026-11-29\n').erreurs, []);
   assert.match(carte('4-vague-1').erreurs[0].message, /Coût/);
@@ -79,6 +80,42 @@ test('carte de chantier : fiche, phase, responsable et conducteur, coût dès la
   assert.match(carte('fini').erreurs[0].message, /Coût/, '`## Coût` reste exigée à `fini`');
   assert.match(carte('7-x').erreurs[0].message, /hors vocabulaire/);
   assert.equal(controlerCarte({ nom: 'x.map.md', texte: '# sans sujet\n' }).carte, false);
+});
+
+test('hors transition, la fiche nomme par `Coûts:` le fichier de coûts de son chantier dès 4-vague-1 ; la section `## Coût` ne la remplace plus', () => {
+  const fichiersDeCouts = [{ chemin: 'docs/couts/socle.md', sujets: ['socle'] }, { chemin: 'docs/couts/autre.md', sujets: ['autre'] }];
+  const messages = (phase, couts = '', extra = '', options = {}) =>
+    controlerCarte({ nom: 'x.map.md', fichiersDeCouts, ...options, texte: `# Carte\n\nSujet: sujet/a, sujet/socle\n\n## Fiche\n\nPhase: ${phase}\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-29\n${couts}${extra}` }).erreurs.map((e) => e.message);
+  assert.deepEqual(messages('2-decoupage'), []);
+  assert.deepEqual(messages('4-vague-1', 'Coûts: docs/couts/socle.md\n'), []);
+  assert.deepEqual(messages('4-vague-1', 'Coûts: `docs/couts/socle.md`\n', '', { transition: true }), []);
+  assert.match(messages('4-vague-1')[0], /ligne `Coûts:` absente de la fiche/);
+  assert.match(messages('fini', '', '\n## Coût\n\n| a |\n')[0], /ligne `Coûts:` absente/);
+  assert.match(messages('4-vague-1', 'Coûts: docs/couts/index.md\n')[0], /attendu docs\/couts\/<nom du sujet>\.md/);
+  assert.match(messages('4-vague-1', 'Coûts: docs/agents/couts.md\n')[0], /attendu docs\/couts\//);
+  assert.match(messages('4-vague-1', 'Coûts: docs/couts/absent.md\n')[0], /absent des fichiers suivis/);
+  assert.match(messages('4-vague-1', 'Coûts: docs/couts/autre.md\n')[0], /celui d'un autre chantier/);
+});
+
+test('ecartsCouts : plafonds jugés contre les cartes du sujet, fichier sans carte, section restée hors transition, session écrite deux fois', () => {
+  const fichier = (session, tokens, sujets = ['socle']) => ({ chemin: 'docs/couts/socle.md', sujets, erreurs: [], lignes: [{ ligne: 7, session, role: 'fille', ticket: 't', tokens, cout: 1 }] });
+  const carte = (suite = '') => ({ chemin: 'docs/a.map.md', texte: `Sujet: sujet/socle\n\n## Fiche\n${suite}` });
+  const messages = (o) => ecartsCouts({ plafonds: PLAFONDS, ...o }).map((e) => `${e.chemin}:${e.ligne} ${e.message}`);
+  const f = fichier('fille 3 du 2026-11-29', '400 k');
+  assert.match(messages({ fichiers: [f], cartes: [carte()] })[0], /^docs\/couts\/socle\.md:7 carte docs\/a\.map\.md, session « fille 3 du 2026-11-29 » \(fille\) : contexte 400000 tokens ≥ plafond 400000/);
+  assert.deepEqual(messages({ fichiers: [f], cartes: [carte(DEPASSEMENTS('| fille 3 du 2026-11-29 | t | 400 k | accepté | 2026-11-29 |'))] }), []);
+  assert.deepEqual(messages({ fichiers: [fichier('fille 3 du 2026-11-29', '399 k')], cartes: [carte()] }), []);
+  assert.deepEqual(messages({ fichiers: [f], cartes: [{ ...carte(), gelee: true }] }), [], 'carte gelée d’avant les rôles');
+  assert.deepEqual(messages({ fichiers: [f], cartes: [carte()], plafonds: null }), [], 'sans contrat, aucun plafond');
+  assert.match(messages({ fichiers: [f], cartes: [] })[0], /aucune carte de chantier ne nomme sujet\/socle/);
+  const ancienne = carte('\n## Coût\n\n| R | T | S | M | C | Coût $ |\n| - | - | - | - | - | - |\n| fille | t | fille 3 du 2026-11-29 | opus | 1 k | 2,00 |\n');
+  const petit = fichier('fille 3 du 2026-11-29', '1 k');
+  assert.match(messages({ fichiers: [], cartes: [ancienne] })[0], /^docs\/a\.map\.md:5 la section `## Coût` porte encore des lignes/);
+  assert.match(messages({ fichiers: [], cartes: [], programmes: [{ ...ancienne, chemin: 'docs/programmes/p.programme.md' }] })[0], /^docs\/programmes\/p\.programme\.md:5 la section/);
+  assert.deepEqual(messages({ fichiers: [], cartes: [ancienne], transition: true }), []);
+  assert.match(messages({ fichiers: [petit], cartes: [ancienne], transition: true })[0], /l'index la compterait deux fois/);
+  const vide = carte('\n## Coût\n\n| R | T | S | M | C | Coût $ |\n| - | - | - | - | - | - |\n');
+  assert.deepEqual(messages({ fichiers: [], cartes: [vide] }), [], 'une section sans ligne ne perd aucun coût');
 });
 
 test('une carte peut nommer plusieurs sujets séparés par des virgules ; une liste mal formée est refusée, le message dit la forme attendue', () => {
@@ -316,16 +353,16 @@ test('Migrations: se lit en liste d’horodatages ; « — » et l’absence de 
 });
 
 test('Migrations: de forme fausse est une erreur de la carte', () => {
-  const r = controlerCarte({ nom: 'x.map.md', texte: carteAvec('2026-11-27') });
+  const r = controlerCarte({ nom: 'x.map.md', texte: carteAvec('2026-11-27'), transition: true });
   assert.match(r.erreurs[0].message, /Migrations.*12 chiffres/);
-  assert.equal(controlerCarte({ nom: 'x.map.md', texte: carteAvec('202611271000') }).erreurs.length, 0);
+  assert.equal(controlerCarte({ nom: 'x.map.md', texte: carteAvec('202611271000'), transition: true }).erreurs.length, 0);
 });
 
 test('Migrations: accepte 12 ou 14 chiffres, rien d’autre', () => {
-  const ok = controlerCarte({ nom: 'x.map.md', texte: carteAvec('20261127100000') });
+  const ok = controlerCarte({ nom: 'x.map.md', texte: carteAvec('20261127100000'), transition: true });
   assert.equal(ok.erreurs.length, 0);
   assert.deepEqual(migrationsReservees(carteAvec('20261127100000')), ['20261127100000']);
-  const ko = controlerCarte({ nom: 'x.map.md', texte: carteAvec('2026112710') });
+  const ko = controlerCarte({ nom: 'x.map.md', texte: carteAvec('2026112710'), transition: true });
   assert.match(ko.erreurs[0].message, /12 chiffres.*14/);
 });
 
@@ -550,7 +587,7 @@ const COUT = (...lignes) =>
   `${FICHE('Responsable: Camille Martin\nConducteur: conducteur socle du 2026-11-28\n')}\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| ---- | ------ | ------- | ------ | ------------ | ------ |\n${lignes.join('\n')}\n`;
 const DEPASSEMENTS = (...lignes) =>
   `\n## Dépassements\n\n| Session | Ticket | Mesure | Décision du produit | Date |\n| ------- | ------ | ------ | ------------------- | ---- |\n${lignes.join('\n')}\n`;
-const juger = (texte, extra = {}) => controlerCarte({ nom: 'c.map.md', texte, plafonds: PLAFONDS, ...extra }).erreurs;
+const juger = (texte, extra = {}) => controlerCarte({ nom: 'c.map.md', texte, plafonds: PLAFONDS, transition: true, ...extra }).erreurs;
 
 test('une ligne de coût au-delà du plafond de son rôle est refusée sans ligne de dépassement pour sa session ; avec, elle passe', () => {
   const fille = '| fille | SPEC_ALL_SOC-1.02 | fille 3 du 2026-11-29 | sonnet | 410 k | 4,10 |';
@@ -574,7 +611,7 @@ test('une ligne de coût au-delà du plafond de son rôle est refusée sans lign
   // Une session de relecture d'une PR (rôle `relecture`) n'est pas jugée non plus, même illisible.
   assert.equal(juger(COUT('| relecture | SPEC_ALL_SOC-1.02 | relecture PR 10 du 2026-11-29 | sonnet | 900 k | 9,00 |', '| relecture | t | relecture PR 11 du 2026-11-29 | sonnet | beaucoup | 9,00 |')).length, 0);
   // Sans contrat (plafonds null), rien n'est jugé.
-  assert.deepEqual(controlerCarte({ nom: 'c.map.md', texte: COUT(fille) }).erreurs, []);
+  assert.deepEqual(controlerCarte({ nom: 'c.map.md', texte: COUT(fille), transition: true }).erreurs, []);
 });
 
 test('la clé de `## Dépassements` est le libellé : de deux filles du même jour au plafond, seule celle sans sa ligne est refusée (A-275 (2))', () => {

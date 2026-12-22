@@ -30,7 +30,7 @@
  *
  * « Une PR, un ticket » (`ecartsUnePrUnTicket`, avec `--pr`) : chaque fichier du diff est couvert par le ticket de la
  * branche (ses lignes `Fichiers:` et `Fichiers chauds:`, les fichiers des règles de `Règles:` et `Prouve:`, le ticket
- * lui-même, sa spec et la carte de son sujet ; les index générés sont exclus). Un fichier de documentation non couvert
+ * lui-même, sa spec, la carte et le fichier de coûts de son sujet ; les index générés sont exclus). Un fichier de documentation non couvert
  * est une erreur ; un fichier de code non couvert, un avertissement. Le gate `tickets` refuse en plus un ticket ouvert
  * dont `Règles:` couvre plus d'un groupe `<CTX>_<TRI>` (`tickets-regles.mjs`, `groupesDeRegles`).
  *
@@ -524,7 +524,7 @@ const couvre = (motif, chemin) => {
 
 /**
  * `fichiers` : les fichiers du diff ; `ticket` : `{ chemin, texte }` ; `annexes` : chemins couverts d'office (la spec,
- * la carte du sujet, les fichiers des règles portées) ; `generes` : index générés exclus. Rend `{ erreurs, avertissements }`.
+ * la carte et le fichier de coûts du sujet, les fichiers des règles portées) ; `generes` : index générés exclus. Rend `{ erreurs, avertissements }`.
  */
 export function ecartsUnePrUnTicket({ fichiers, ticket, annexes = [], generes = [] }) {
   const lignes = lignesDe(ticket.texte);
@@ -650,7 +650,9 @@ if (principal) {
       const annexes = [
         ...regles.filter((r) => portees.includes(identifiantDeLaRegle(basename(r)))),
         ...(specDe(id) ? [specDe(id)] : []),
-        ...cartesLues.filter((c) => sujetsDe(c.texte).some((s) => sujetsDe(ticket.texte).includes(s))).map((c) => c.chemin),
+        ...[...cartesLues, ...doc(/^docs\/couts\/[^/]+\.md$/).map((c) => ({ chemin: c, texte: lire(c) }))]
+          .filter((c) => sujetsDe(c.texte).some((s) => sujetsDe(ticket.texte).includes(s)))
+          .map((c) => c.chemin),
       ];
       const r = ecartsUnePrUnTicket({ fichiers: changes, ticket, annexes, generes });
       erreurs.push(...r.erreurs);
