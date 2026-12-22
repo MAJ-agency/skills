@@ -280,6 +280,8 @@ const RAISON_PUSH_FORCE =
   "push forcé (--force, --force-with-lease, --force-if-includes, -f, refspec +…) : jamais, sur aucune branche, la sienne comprise (il réécrit un historique publié). Une branche à reprendre se refait : branche neuve, `git cherry-pick`, nouvelle PR.";
 const RAISON_ECRIT_PUIS_EXECUTE =
   "fichier écrit puis exécuté par la même commande (redirection, tee, dd of=, cp, mv, install ou ln, puis bash, sh, ., source, un interpréteur ou son chemin) : la garde ne relit pas avec certitude ce qui est écrit (variable, échappement, décodage), elle refuse. Lance les commandes elles-mêmes, sans passer par un script écrit pour l'occasion.";
+const RAISON_TUBE_VERS_UN_SHELL =
+  "texte envoyé par un tube à un shell qui le lit sur son entrée standard (`… | bash`, `| sh`, `| /bin/bash`, `| env bash`, `| bash -s`, `>(bash)`) : la garde ne relit pas avec certitude un texte construit par la commande (variable, échappement, décodage), elle refuse. Lance les commandes elles-mêmes ; un script se lance par son nom (`bash scripts/x.sh`).";
 const RAISON_PUSH_ILLISIBLE =
   "git push dont la destination ne se lit pas (variable, substitution, motif, --all, --mirror) : elle pourrait viser un sujet. Écris le refspec en clair ; pour la carte : `bash scripts/chaine/sujet.sh carte <nom>`.";
 
@@ -602,8 +604,10 @@ function donneAUnShell(commande, mot) {
  * par un lecteur à part, qui partage le recueil `lu`.
  */
 class Lecteur {
-  constructor(src, lu, { profondeur = 0, origine = 'tete', base = 0, exact = true, racine = false, pileSubst = [], dehors = false } = {}) {
+  constructor(src, lu, { profondeur = 0, origine = 'tete', base = 0, exact = true, racine = false, pileSubst = [], dehors = false, tube = false } = {}) {
     this.src = src;
+    // Ticket 133 : vrai quand l'entrée standard des commandes lues ici vient d'un tube (`… | bash`, `>(bash)`).
+    this.tube = tube;
     this.lu = lu;
     this.profondeur = profondeur;
     this.origine = origine;
@@ -807,14 +811,21 @@ class Lecteur {
       } else break;
     }
     const segments = [];
-    for (;;) {
-      segments.push(this.lireCommandeUne());
-      this.blancs();
-      const o = this.operateur();
-      if (o !== '|' && o !== '|&') break;
-      this.i += o.length;
-      this.sauterLignes();
-      if (this.i >= s.length || s[this.i] === ')') this.echec('commande attendue après |');
+    const tubeAvant = this.tube;
+    try {
+      for (;;) {
+        segments.push(this.lireCommandeUne());
+        this.blancs();
+        const o = this.operateur();
+        if (o !== '|' && o !== '|&') break;
+        this.i += o.length;
+        this.sauterLignes();
+        if (this.i >= s.length || s[this.i] === ')') this.echec('commande attendue après |');
+        // Ticket 133 : les commandes qui suivent un `|` lisent le tube sur leur entrée standard, composées comprises.
+        this.tube = true;
+      }
+    } finally {
+      this.tube = tubeAvant;
     }
     for (let index = 0; index < segments.length; index++)
       for (const h of segments[index].heredocs) {
@@ -1053,7 +1064,7 @@ class Lecteur {
 
   commandeSimple() {
     const s = this.src;
-    const cmd = { affectations: [], mots: [], redirections: [], heredocs: [], tableaux: [], origine: this.origine, debut: this.pos(), profondeur: this.profondeur };
+    const cmd = { affectations: [], mots: [], redirections: [], heredocs: [], tableaux: [], origine: this.origine, debut: this.pos(), profondeur: this.profondeur, tube: this.tube };
     const elements = [];
     const cmdAvant = this.cmd;
     const motAvant = this.mot;
@@ -1168,7 +1179,7 @@ class Lecteur {
   }
 
   sousSource(texte, origine, mot, exact = false) {
-    this.plonger(() => new Lecteur(texte, this.lu, { profondeur: this.profondeur, origine, base: this.pos(mot.debut), exact }).lireSource());
+    this.plonger(() => new Lecteur(texte, this.lu, { profondeur: this.profondeur, origine, base: this.pos(mot.debut), exact, tube: this.tube }).lireSource());
   }
 
   /** Une redirection en `i` (descripteur, opérateur, cible), ou `null` sans rien consommer. */
@@ -1470,7 +1481,7 @@ class Lecteur {
     }
     if ((this.dehors || this.attente.length) && contenu.includes('\n')) this.echec('saut de ligne dans une substitution alors qu’un here-doc attend son corps');
     const pileSubst = [...this.pileSubst, { mot: this.mot, commande: this.cmd }];
-    this.plonger(() => new Lecteur(contenu, this.lu, { profondeur: this.profondeur, origine: 'substitution', base: this.pos(debut), exact: false, pileSubst }).lireSource());
+    this.plonger(() => new Lecteur(contenu, this.lu, { profondeur: this.profondeur, origine: 'substitution', base: this.pos(debut), exact: false, pileSubst, tube: this.tube }).lireSource());
   }
 
   /**
@@ -1493,7 +1504,14 @@ class Lecteur {
         if (c === '<' || c === '>') {
           if (n !== '(') break;
           this.i += 2;
-          this.substitution();
+          // Ticket 133 : `>(…)` lit sur son entrée standard ce que la commande y écrit, comme un tube.
+          const tubeAvant = this.tube;
+          if (c === '>') this.tube = true;
+          try {
+            this.substitution();
+          } finally {
+            this.tube = tubeAvant;
+          }
           // Une substitution de processus rend un seul chemin (`/dev/fd/63`) : bash ne la découpe pas.
           b.exp(undefined, true);
         } else if (metacaractere(c)) break;
@@ -1716,7 +1734,7 @@ function lire(commande, avecRemplacements = false) {
       if (h.lecture === 'commandes') {
         const texte = h.operateur === '<<<' ? h.contenu.texte : h.corps;
         if (h.profondeur + 1 > PROFONDEUR_MAX) throw new Illisible('imbrication trop profonde');
-        new Lecteur(texte, lu, { profondeur: h.profondeur + 1, origine: 'corps', base: h.debutCorps ?? h.debut, exact: false }).lireSource();
+        new Lecteur(texte, lu, { profondeur: h.profondeur + 1, origine: 'corps', base: h.debutCorps ?? h.debut, exact: false, tube: Boolean(h.commande?.tube) }).lireSource();
       } else if (h.lecture === 'prudence') {
         const texte = denuder(h.corps);
         prudences.push({ texte, segments: eclater(texte) });
@@ -2168,6 +2186,27 @@ export function branchesPoussees(commande, brancheCourante = () => null) {
 
 export const RAISON_HOOKS_GIT =
   "hooks git sautés (--no-verify, -n, HUSKY=0, core.hooksPath, include.path, alias.*, GIT_CONFIG_*) : ils sont le pare-feu local, corriger ce qu'ils signalent. Un banc installe ses hooks dans son dépôt jouet par son script, jamais par une commande de session.";
+/** Le dossier de hooks que pose Husky 9 (`prepare: husky`) : `core.hooksPath` y vise, et `.husky/_` n'est jamais versionné. */
+export const DOSSIER_HOOKS_HUSKY = '.husky/_';
+/**
+ * Le dossier de hooks absent d'un dépôt, ou `null`. `etat` : `{ huskyVersionne, hooksPath, dossierPresent }`, lu par
+ * `lireEtatHooksGit` (`entree.mjs`) ; `hooksPath` est `null` quand `core.hooksPath` n'est pas posé (hooks inactifs, `.husky/_` attendu),
+ * `dossierPresent` dit si le dossier du `hooksPath` posé, lu depuis la racine du dépôt, existe.
+ * Un dépôt qui ne versionne pas `.husky/` n'est jamais concerné. Un état illisible (`null`, `undefined`) rend `null` :
+ * c'est la garde de commandes qui le refuse (spec hooks-git-absents, décision 3), le démarrage ne fait rien.
+ */
+export function dossierDeHooksAbsent(etat) {
+  if (typeof etat !== 'object' || etat === null || etat.huskyVersionne !== true) return null;
+  // `core.hooksPath` non posé : git ne lance aucun hook du dépôt, que `.husky/_` existe ou non.
+  if (typeof etat.hooksPath !== 'string' || etat.hooksPath === '') return DOSSIER_HOOKS_HUSKY;
+  return etat.dossierPresent === false ? etat.hooksPath : null;
+}
+/** La raison du refus d'un `git push` quand le dossier de hooks posé par le projet est absent : git n'en lancerait aucun. */
+export const RAISON_HOOKS_ABSENTS = (dossier) =>
+  `git push alors que les hooks git du projet ne sont pas actifs : le dossier \`${dossier}\` n'existe pas, donc git ne lance aucun hook et le pre-push ne contrôle rien. Lancer \`pnpm exec husky\` (ou \`pnpm install\`), vérifier que le dossier \`${dossier}\` existe, puis repousser.`;
+/** La raison du refus d'un `git push` quand l'état des hooks du dépôt ne se lit pas : un push dont git ne sait pas lire les hooks n'est pas contrôlé. */
+export const RAISON_HOOKS_ILLISIBLES =
+  "git push refusé : l'état des hooks git du dépôt ne se lit pas (`git config core.hooksPath` ou `git ls-files -- .husky` échoue ou dépasse le délai), donc rien ne dit que le pre-push tournera. Vérifier que git répond dans le dépôt (`git config --get core.hooksPath`, `git ls-files -- .husky`), lancer `pnpm exec husky`, puis repousser.";
 export const RAISON_ARGUMENT_ILLISIBLE =
   'argument de git illisible (variable, substitution ou motif non cité là où git peut lire une option) : écris-le en clair. Une expansion n\'est admise que dans une valeur : `-m "$msg"`, `--author="$a"` ; des chemins à motif vont après `--` : `git commit -m x -- src/*.ts`.';
 /** Le refus de `COMMANDES_INTERDITES` pour un rebase ou un `reset --hard` d'une branche partagée, repris derrière les options globales. */
@@ -2788,7 +2827,7 @@ export const amendeUnCommit = (commande) => lireGit(lireCommande(commande), comm
  * Décision sur une commande shell : `{ decision: 'refuser', raison }`, `{ decision: 'avertir', raison }` (la
  * commande passe, la raison est un avertissement), ou `null`. Le hook ne demande jamais rien à un humain : ce
  * qu'il ne laisse pas passer, il le refuse et dit quoi faire.
- * @param {{ dependancesPrevues?: () => string[] | null, brancheCourante?: () => string | null, brancheParDefaut?: () => string | null, branchesARelire?: () => { numero: number, tete: string }[] | null, regime8?: boolean }} [contexte]
+ * @param {{ dependancesPrevues?: () => string[] | null, brancheCourante?: () => string | null, brancheParDefaut?: () => string | null, branchesARelire?: () => { numero: number, tete: string }[] | null, etatHooksGit?: () => { huskyVersionne: boolean, hooksPath: string | null, dossierPresent: boolean } | null, regime8?: boolean }} [contexte]
  *   En régime 8 (`regime8`, par défaut la clé `relecture` de `.claude/chaine.json`), un `git push` vers la tête
  *   d'une PR que rend `branchesARelire` (les PR ouvertes de `origin` qui portent `à-relire`, appelée une fois au
  *   plus, et seulement pour un push que les autres refus laissent passer) est refusé ; `null` (lecture en échec),
@@ -2809,7 +2848,7 @@ export function decisionCommande(commande, contexte = {}) {
   if (commande.length > TAILLE_MAX_LECTURE_7_9) return { decision: 'refuser', raison: RAISON_TROP_LONGUE };
   // Le contexte (lectures du dépôt : `git ls-remote`, ticket) est lu une fois au plus, pour les deux lectures.
   const memoire = {};
-  for (const cle of ['dependancesPrevues', 'brancheCourante', 'brancheParDefaut', 'branchesARelire'])
+  for (const cle of ['dependancesPrevues', 'brancheCourante', 'brancheParDefaut', 'branchesARelire', 'etatHooksGit'])
     if (typeof contexte[cle] === 'function') memoire[cle] = uneFois(contexte[cle]);
   memoire.regime8 = contexte.regime8 ?? Object.hasOwn(CHAINE, 'relecture');
   const lu = lireCommande(commande);
@@ -2924,11 +2963,66 @@ export function ecritPuisExecute(lu) {
   return false;
 }
 
+/** Les shells qui lisent leur programme sur l'entrée standard quand ils n'ont ni script ni `-c` (ticket 133). */
+const SHELLS_DU_TUBE = new Set([...SHELLS, 'fish', 'ash', 'tcsh', 'csh']);
+
+/**
+ * Vrai si la commande simple lance un shell (`SHELLS_DU_TUBE`, par son nom, son chemin, `env`, `command`, `exec`,
+ * `busybox sh`…) qui lit son programme sur l'entrée standard : `-s`, ou ni chaîne `-c` ni script en argument. Un
+ * programme ou un argument qui ne se lit pas (expansion) vaut un shell qui lit l'entrée standard. Le premier argument qui
+ * n'est pas une option est le script, ou la chaîne de `-c` : le shell ne lit plus son programme sur l'entrée standard.
+ */
+function shellSurEntree(cmd) {
+  const { mots } = cmd;
+  let k = programme(mots).k;
+  if (valeurLisible(mots, k) === 'exec') k = optionsDuPrefixe(mots, k + 1, ['-a']);
+  let w = mots[k];
+  if (!w) return false;
+  if (w.expansion) return true;
+  let nom = nomDeBase(w.valeur);
+  if (nom === 'busybox') {
+    w = mots[++k];
+    if (!w) return false;
+    if (w.expansion) return true;
+    nom = nomDeBase(w.valeur);
+  }
+  if (!SHELLS_DU_TUBE.has(nom)) return false;
+  let c = false;
+  let s = false;
+  for (let j = k + 1; j < mots.length; j++) {
+    const m = mots[j];
+    if (m.expansion) return true;
+    const v = m.valeur;
+    if (v === '--' || v === '-') return s || (!c && j + 1 >= mots.length);
+    if (v.length > 1 && (v[0] === '-' || v[0] === '+')) {
+      if (v.startsWith('--')) {
+        if (v === '--command' || v.startsWith('--command=')) c = true;
+        if (v === '--rcfile' || v === '--init-file' || v === '--init-command') j++;
+        continue;
+      }
+      if (v[0] === '-' && v.includes('s')) s = true;
+      if (v.includes('o') || v.includes('O') || (nom === 'fish' && v.includes('C'))) j++;
+      continue;
+    }
+    return s;
+  }
+  return s || !c;
+}
+
+/**
+ * Ticket 133 : vrai si un tube alimente un shell qui lit son programme sur l'entrée standard (`echo … | base64 -d |
+ * bash`, `printf '\x..' | sh`), où que soit le tube (substitution, `bash -c`, corps relu, `>(…)`). Le texte envoyé
+ * n'est pas relu : la commande le construit, il ne se lit pas avec certitude (`A-283`).
+ */
+export function tubeVersUnShell(lu) {
+  return (lu.commandes ?? VIDE).some((cmd) => cmd.tube && shellSurEntree(cmd));
+}
+
 /** La décision du lecteur par jetons seul (ticket 33), sur une lecture de `lireCommande`. */
 function decisionDuLecteur(
   lu,
   commande,
-  { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null, branchesARelire = () => null, regime8 = false } = {},
+  { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null, branchesARelire = () => null, etatHooksGit = null, regime8 = false } = {},
 ) {
   // Ce que le lecteur ne sait pas lire est refusé avant tout autre refus : il ne devine pas.
   if (lu.illisible) return { decision: 'refuser', raison: RAISON_ILLISIBLE };
@@ -2956,7 +3050,7 @@ function decisionDuLecteur(
   let avertissement = null;
   for (const texte of git.relectures) {
     const relue = lire(texte);
-    const decision = decisionDuLecteur(relue, texte, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire, regime8 });
+    const decision = decisionDuLecteur(relue, texte, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire, etatHooksGit, regime8 });
     if (decision?.decision === 'refuser') return decision;
     if (decision) avertissement = decision;
   }
@@ -2969,6 +3063,17 @@ function decisionDuLecteur(
   if (pousseEnForce(commande)) return { decision: 'refuser', raison: RAISON_PUSH_FORCE };
   if (ecritParGh(commande)) return { decision: 'refuser', raison: RAISON_GH_ECRIT };
   if (pushIllisible(commande)) return { decision: 'refuser', raison: RAISON_PUSH_ILLISIBLE };
+  // Ticket 133 : un texte qu'un tube envoie à un shell qui le lit comme son programme. Après les refus qui nomment ce que
+  // le texte lisible porte (hooks sautés, push forcé…) : leur raison dit mieux quoi faire.
+  if (tubeVersUnShell(lu)) return { decision: 'refuser', raison: RAISON_TUBE_VERS_UN_SHELL };
+  // Décision 3 de la spec hooks-git-absents : l'état des hooks se lit une fois au plus, et seulement pour un push ; un
+  // état qui ne se lit pas refuse (échec fermé). Sans fonction de lecture dans le contexte, rien n'est contrôlé.
+  if (typeof etatHooksGit === 'function' && pushs(commande).length > 0) {
+    const etat = etatHooksGit();
+    if (typeof etat !== 'object' || etat === null) return { decision: 'refuser', raison: RAISON_HOOKS_ILLISIBLES };
+    const dossier = dossierDeHooksAbsent(etat);
+    if (dossier) return { decision: 'refuser', raison: RAISON_HOOKS_ABSENTS(dossier) };
+  }
   // En régime 8 seulement, et pour un push que tout ce qui précède laisse passer : GitHub n'est lu qu'ici.
   const poussees = regime8 ? branchesPoussees(commande, courante) : [];
   if (poussees.length > 0) {

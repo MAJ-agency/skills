@@ -4,7 +4,9 @@ Cas vécu dans un projet : une PR de documentation passait l'essentiel de son pi
 
 ## `SKILL.md`
 
-Quand charger le skill (un contrôle ajouté, retiré ou modifié ; la pose), comment déclarer un contrôle, et ce que la pose copie. Le skill cite la fiche du dépôt et ne recopie ni ses règles ni les listes du fichier des déclarations.
+Quand charger le skill (un contrôle ajouté, retiré ou modifié ; la pose ; la repose), comment déclarer un contrôle, ce que la pose copie, et la procédure de repose dans un dépôt existant. Le skill cite la fiche du dépôt et ne recopie ni ses règles ni les listes du fichier des déclarations.
+
+La section de repose compte sept étapes, parce qu'un dépôt posé avant le mode n'a ni le module, ni la fiche, ni parfois le périmètre de la CI, et que ses étapes propres n'ont aucune déclaration. Elle a été écrite en jouant la repose sur un dépôt réel (ticket 3 de la spec) : les points qu'elle nomme, comme la liste des skills que lit `check:contexte` ou les dossiers que ESLint ignore, sont ceux où cet essai s'est arrêté. Un dépôt dont la commande de contrôle n'est pas le `check.mjs` du socle garde son système (A-11) : la section ne lui pose que la fiche.
 
 ## `documentation-seule.md` — le gabarit de la fiche
 

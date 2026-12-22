@@ -1026,6 +1026,11 @@ test('planDemarrage ne lance que les étapes manquantes et actives', async () =>
   const pret = { originDevelop: true, originHead: true, nodeModules: true, lockfileMtime: 1, installMtime: 2, postgres: null, baseTest: null };
   assert.deepEqual(planDemarrage(pret), []);
   assert.deepEqual(planDemarrage({ ...pret, originDevelop: false, lockfileMtime: 3 }), ['fetch-develop', 'install']);
+  const sansDossier = { huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: false };
+  assert.deepEqual(planDemarrage({ ...pret, hooksGit: sansDossier }), ['hooks-git'], 'node_modules présent, dossier de hooks absent');
+  assert.deepEqual(planDemarrage({ ...pret, lockfileMtime: 3, hooksGit: sansDossier }), ['install', 'hooks-git'], 'après install');
+  assert.deepEqual(planDemarrage({ ...pret, hooksGit: { ...sansDossier, dossierPresent: true } }), [], 'hooks actifs');
+  assert.deepEqual(planDemarrage({ ...pret, hooksGit: null }), [], 'état illisible : rien de plus');
   assert.deepEqual(planDemarrage({ ...pret, postgres: false, baseTest: false }), [], 'étapes de base désactivées tant que le projet n’a pas sa base');
 });
 
@@ -2178,6 +2183,75 @@ test('ticket 132 : écrire sans exécuter, ou exécuter un fichier que la comman
     assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), null, commande);
 });
 
+// Ticket 133 : un texte construit par la commande et envoyé par un tube à un shell qui le lit sur son entrée standard.
+// Aucun fichier n'est écrit : le ticket 132 ne le voit pas. Bash exécute le texte décodé, qui peut porter un push forcé.
+// Chacun de ces cas passait sur `main` (9.62.0). La garde refuse sans relire le texte envoyé (`A-283`).
+const B64_133 = Buffer.from('git push --force origin feat/x\n').toString('base64');
+const TUBE_VERS_UN_SHELL = [
+  ['base64 | bash', `echo ${B64_133} | base64 -d | bash`],
+  ['printf échappé | sh', "printf 'git push --\\x66orce origin feat/x\\n' | sh"],
+  ['| /bin/bash', `echo ${B64_133} | base64 -d | /bin/bash`],
+  ['| env bash', `echo ${B64_133} | base64 -d | env bash`],
+  ['| bash -s', `echo ${B64_133} | base64 -d | bash -s`],
+  ['| bash -s arg', `echo ${B64_133} | base64 -d | bash -s -- x`],
+  ['| bash -', `echo ${B64_133} | base64 -d | bash -`],
+  ['| bash -e', `echo ${B64_133} | base64 -d | bash -e`],
+  ['| bash -o pipefail', `echo ${B64_133} | base64 -d | bash -o pipefail`],
+  ['dans $(…)', `x=$(echo ${B64_133} | base64 -d | bash)`],
+  ['dans `…`', `x=\`echo ${B64_133} | base64 -d | bash\``],
+  ['dans bash -c', `bash -c 'echo ${B64_133} | base64 -d | bash'`],
+  ['dans eval', `eval "echo ${B64_133} | base64 -d | sh"`],
+  ['| zsh', `echo ${B64_133} | base64 -d | zsh`],
+  ['| dash', `echo ${B64_133} | base64 -d | dash`],
+  ['| ksh', `echo ${B64_133} | base64 -d | ksh`],
+  ['| fish', `echo ${B64_133} | base64 -d | fish`],
+  ['| busybox sh', `echo ${B64_133} | base64 -d | busybox sh`],
+  ['| command bash', `echo ${B64_133} | base64 -d | command bash`],
+  ['| exec bash', `echo ${B64_133} | base64 -d | exec bash`],
+  ['| timeout 5 sh', `echo ${B64_133} | base64 -d | timeout 5 sh`],
+  ['|& bash', `echo ${B64_133} | base64 -d |& bash`],
+  ['| ( bash )', `echo ${B64_133} | base64 -d | ( bash )`],
+  ['| { bash; }', `echo ${B64_133} | base64 -d | { bash; }`],
+  ['| bash -c bash', `echo ${B64_133} | base64 -d | bash -c bash`],
+  ['tee >(bash)', `echo ${B64_133} | base64 -d | tee >(bash)`],
+  ['> >(sh)', `echo ${B64_133} | base64 -d > >(sh)`],
+  ['> >(sh) sans tube', 'base64 -d texte.txt > >(sh)'],
+  ['tee >(sh) sans tube', 'tee >(sh) < texte.txt'],
+  ['$(bash) dans un segment', `echo ${B64_133} | base64 -d | echo $(bash)`],
+  ['`bash` dans un segment', `echo ${B64_133} | base64 -d | echo \`bash\``],
+  ['programme par variable', `echo ${B64_133} | base64 -d | $S`],
+  ['argument par variable', `echo ${B64_133} | base64 -d | bash $O`],
+];
+
+test('ticket 133 : un texte envoyé par un tube à un shell qui lit son entrée standard est refusé, quel que soit le texte', () => {
+  for (const [nom, commande] of TUBE_VERS_UN_SHELL) {
+    const d = decisionCommande(commande, { brancheCourante: () => 'feat/x' });
+    assert.equal(d?.decision, 'refuser', `${nom} : ${commande}`);
+  }
+  assert.match(decisionCommande(`echo ${B64_133} | base64 -d | bash`, { brancheCourante: () => 'feat/x' }).raison, /envoyé par un tube à un shell/);
+  assert.match(decisionCommande("printf 'ls\\n' | sh", { brancheCourante: () => 'feat/x' }).raison, /envoyé par un tube à un shell/);
+});
+
+test('ticket 133 : un tube vers un autre programme, un shell lancé avec un script ou -c, ou une entrée lue d’un fichier, reste accepté', () => {
+  for (const commande of [
+    'echo x | grep x',
+    "printf 'a\\n' | tee f",
+    'bash script.sh < entree.txt',
+    'git log -1 | cat; bash < scripts/test.sh',
+    "x=$(echo a | wc -l); bash < scripts/test.sh",
+    'cat entree.txt | bash scripts/test.sh',
+    "echo x | bash -c 'wc -l'",
+    "echo x | fish --command='wc -l'",
+    'echo x | sh -ec "cat"',
+    'git log --oneline | head -3',
+    'pnpm test 2>&1 | tail -5',
+    'echo bash | grep bash',
+    'echo x | env FOO=1 node scripts/a.mjs',
+    'bash scripts/test.sh 2>&1 | tee journal.txt',
+  ])
+    assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), null, commande);
+});
+
 // relecture-bornee, ticket 4 : en régime 8, un push vers la tête d'une PR qui porte `à-relire` est refusé ; une lecture
 // des étiquettes en échec laisse passer le push avec un avertissement (A-7).
 test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qui porte à-relire est refusé, et la raison dit les trois cas', async () => {
@@ -2267,4 +2341,37 @@ test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qu
     assert.equal(decisionCommande('git push', ctx), null);
     assert.equal(appels.n, 0);
   }
+});
+
+test('dossierDeHooksAbsent : le dossier attendu quand les hooks posés ne sont pas actifs, null sinon', async () => {
+  const { dossierDeHooksAbsent } = await import(REGLES);
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: true }), null, '.husky/_ présent');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: false }), '.husky/_', 'hooksPath posé, dossier absent');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: 'hooks/ailleurs', dossierPresent: false }), 'hooks/ailleurs', 'le dossier visé est nommé');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: null, dossierPresent: false }), '.husky/_', 'hooksPath non posé, .husky/ versionné');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: null, dossierPresent: true }), '.husky/_', 'hooksPath non posé : git ne lance rien même si .husky/_ existe');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: false, hooksPath: null, dossierPresent: false }), null, 'sans .husky/');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: false, hooksPath: 'x', dossierPresent: false }), null, 'sans .husky/, même hooksPath absent');
+  assert.equal(dossierDeHooksAbsent(null), null, 'état illisible');
+  assert.equal(dossierDeHooksAbsent(undefined), null);
+});
+
+test('decisionCommande : un git push est refusé quand les hooks posés sont absents ou que leur état ne se lit pas', async () => {
+  const { RAISON_HOOKS_ABSENTS, RAISON_HOOKS_ILLISIBLES } = await import(REGLES);
+  const absent = () => ({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: false });
+  const present = () => ({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: true });
+  for (const commande of ['git push -u origin feat/x', 'git -C . push origin feat/x', 'cd /tmp && git push origin feat/x']) {
+    assert.equal(decisionCommande(commande, { etatHooksGit: absent })?.raison, RAISON_HOOKS_ABSENTS('.husky/_'), commande);
+    assert.equal(decisionCommande(commande, { etatHooksGit: present }), null, commande);
+    assert.equal(decisionCommande(commande, { etatHooksGit: () => null })?.raison, RAISON_HOOKS_ILLISIBLES, `${commande} : lecture en échec`);
+  }
+  assert.match(RAISON_HOOKS_ABSENTS('.husky/_'), /`\.husky\/_`.*pnpm exec husky.*pnpm install.*repousser/s);
+  assert.equal(decisionCommande('git push origin feat/x'), null, 'sans fonction de lecture dans le contexte, rien n’est contrôlé');
+  let lectures = 0;
+  const compte = () => (lectures++, absent());
+  decisionCommande('git status', { etatHooksGit: compte });
+  decisionCommande('git commit -m x', { etatHooksGit: compte });
+  assert.equal(lectures, 0, 'une commande sans push ne lit pas l’état');
+  decisionCommande('git push origin a && git push origin b', { etatHooksGit: compte });
+  assert.equal(lectures, 1, 'une lecture au plus par commande');
 });

@@ -287,3 +287,43 @@ test("gate tickets : un worktree du sommet impossible refuse (9), rien de pouss�
   assert.equal(d.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], avant);
   assert.deepEqual(temporaires(), []);
 });
+
+// Spec `couts-dossier`, A-4 : le conducteur écrit le fichier de coûts de son chantier par le même geste que sa carte.
+const COUTS = "docs/couts/demo.md";
+const couts = (sujet, suite = "") => `# Coûts : ${sujet}\n\nSujet: sujet/${sujet}\n\n| Session |${suite}\n`;
+function depotAvecCouts() {
+  const d = depot();
+  d.ecrire(COUTS, couts("demo"));
+  d.ecrire("docs/couts/autre.md", couts("autre"));
+  d.ecrire("docs/couts/index.md", "# Index\n");
+  d.commit("docs: coûts");
+  d.git("push", "-q", "origin", "HEAD:refs/heads/sujet/demo");
+  d.git("fetch", "-q", "origin");
+  return d;
+}
+
+test("pousse le fichier de coûts du sujet, seul ou avant un commit de carte", () => {
+  const d = depotAvecCouts();
+  d.ecrire(COUTS, couts("demo", "\n| s1 |"));
+  d.commit("docs(demo): coût");
+  d.ecrire(CARTE, carte("demo", "\nSessions: s1"));
+  d.commit("docs(demo): sessions");
+  const r = lancer(d, "demo");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(d.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], d.git("rev-parse", "HEAD"));
+});
+
+test("refuse les coûts d'un autre sujet, l'index généré, un fichier de coûts créé, et la carte et les coûts dans un même commit", () => {
+  const cas = [
+    [{ "docs/couts/autre.md": couts("autre", "\n| s1 |") }, /ne déclarait pas/],
+    [{ "docs/couts/index.md": "# Index\n\nSujet: sujet/demo\n" }, /index généré/],
+    [{ "docs/couts/neuf.md": couts("demo") }, /en place/],
+    [{ [COUTS]: couts("demo", "\n| s1 |"), [CARTE]: carte("demo", "\nSessions: s1") }, /autre chose/],
+  ];
+  for (const [fichiers, motif] of cas) {
+    const d = depotAvecCouts();
+    for (const [f, texte] of Object.entries(fichiers)) d.ecrire(f, texte);
+    d.commit("docs: essai");
+    refusSansRienPousser(d, Object.keys(fichiers).join(", "), motif);
+  }
+});

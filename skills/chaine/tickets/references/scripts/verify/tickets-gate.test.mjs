@@ -186,11 +186,11 @@ test('scripts/docs/identifiants.mjs absent : sortie 2, la grammaire du socle nom
   assert.match(r.stderr, /scripts\/docs\/identifiants\.mjs introuvable .*socle-monorepo/);
 });
 
-test('gate complet : une fille au-delà du plafond sans dépassement écrit est refusée, la carte et la session nommées', () => {
+test('gate complet, en transition : une fille au-delà du plafond sans dépassement écrit est refusée, la carte et la session nommées', () => {
   const carte = 'docs/features/socle/all/SPEC_ALL_SOC-1-socle.map.md';
   const cout = (suite = '') =>
     `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: 4-vague-1\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-28\n\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| --- | --- | --- | --- | --- | --- |\n| fille | SPEC_ALL_SOC-1.01 | fille 3 du 2026-11-29 | sonnet | 410 k | 25,00 |\n${suite}`;
-  const d = depotJouet({ fichiers: { ...DETTE, '.claude/chaine.json': '{}\n', [carte]: cout() } });
+  const d = depotJouet({ fichiers: { ...DETTE, '.claude/chaine.json': '{"couts":{"transition":true}}\n', [carte]: cout() } });
   const r = lancer(d);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /SPEC_ALL_SOC-1-socle\.map\.md:\d+ : carte SPEC_ALL_SOC-1-socle\.map\.md : `## Coût`, session « fille 3 du 2026-11-29 » \(fille\) : contexte 410000 tokens ≥ plafond 400000/);
@@ -204,10 +204,43 @@ test('gate complet : une fille au-delà du plafond sans dépassement écrit est 
   assert.equal(mal.status, 1);
   assert.match(mal.stderr, /plafonds\.contexteFille/);
   // Un contrat posé avant l'abandon du seuil de coût porte encore `coutFille` : il passe.
-  writeFileSync(join(d.travail, '.claude/chaine.json'), '{"plafonds":{"coutFille":20}}\n');
+  writeFileSync(join(d.travail, '.claude/chaine.json'), '{"plafonds":{"coutFille":20},"couts":{"transition":true}}\n');
   assert.equal(lancer(d).status, 0);
-  const sans = depotJouet({ fichiers: { ...DETTE, [carte]: cout() } });
-  assert.equal(lancer(sans).status, 0);
+  // Sans la clé de transition, la section restée dans la carte est refusée ; une clé mal formée aussi.
+  writeFileSync(join(d.travail, '.claude/chaine.json'), '{}\n');
+  const hors = lancer(d);
+  assert.equal(hors.status, 1);
+  assert.match(hors.stderr, /SPEC_ALL_SOC-1-socle\.map\.md:\d+ : la section `## Coût` porte encore des lignes, que l'index ne lit plus : .*migrer-couts\.mjs/);
+  writeFileSync(join(d.travail, '.claude/chaine.json'), '{"couts":{"transition":"oui"}}\n');
+  const cle = lancer(d);
+  assert.equal(cle.status, 1);
+  assert.match(cle.stderr, /`couts` doit être/);
+});
+
+test('gate complet : un fichier de docs/couts/ se juge avec la carte de son chantier (forme, ligne `Coûts:`, plafonds)', () => {
+  const CARTE = 'docs/features/socle/all/SPEC_ALL_SOC-1-socle.map.md';
+  const COUTS = 'docs/couts/socle.md';
+  const carte = (suite = '') =>
+    `# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: 4-vague-1\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-28\nCoûts: docs/couts/socle.md\n${suite}`;
+  const couts = (...lignes) => `# Coûts : socle\n\nSujet: sujet/socle\n\n| Session | Rôle | Ticket | Tokens | Coût $ |\n| --- | --- | --- | --- | --- |\n${lignes.map((l) => `${l}\n`).join('')}`;
+  const d = depotJouet({ fichiers: { ...DETTE, '.claude/chaine.json': '{}\n', [CARTE]: carte(), [COUTS]: couts('| fille 3 du 2026-11-29 | fille | SPEC_ALL_SOC-1.01 | 210 k | 5,00 |'), 'docs/couts/index.md': 'généré, jamais lu par le gate\n' } });
+  const vert = lancer(d);
+  assert.equal(vert.status, 0, vert.stderr);
+  writeFileSync(join(d.travail, COUTS), couts('| session_01abc | fille | SPEC_ALL_SOC-1.01 | 210 k | 5 $ |'));
+  const mal = lancer(d);
+  assert.equal(mal.status, 1);
+  assert.match(mal.stderr, /docs\/couts\/socle\.md:7 : session « session_01abc » : un identifiant/);
+  assert.match(mal.stderr, /docs\/couts\/socle\.md:7 : coût illisible « 5 \$ »/);
+  writeFileSync(join(d.travail, COUTS), couts('| fille 3 du 2026-11-29 | fille | SPEC_ALL_SOC-1.01 | 410 k | 25,00 |'));
+  const plafond = lancer(d);
+  assert.equal(plafond.status, 1);
+  assert.match(plafond.stderr, /docs\/couts\/socle\.md:7 : carte .*, session « fille 3 du 2026-11-29 » \(fille\) : contexte 410000 tokens ≥ plafond 400000/);
+  writeFileSync(join(d.travail, CARTE), carte('\n## Dépassements\n\n| Session | Ticket | Mesure | Décision du produit | Date |\n| --- | --- | --- | --- | --- |\n| fille 3 du 2026-11-29 | SPEC_ALL_SOC-1.01 | 410 k | accepté | 2026-11-30 |\n'));
+  assert.equal(lancer(d).status, 0);
+  d.git('rm', '-q', '--cached', COUTS);
+  const absent = lancer(d);
+  assert.equal(absent.status, 1);
+  assert.match(absent.stderr, /`Coûts:` nomme docs\/couts\/socle\.md, absent des fichiers suivis/);
 });
 
 test('gate complet : `Sensibles:` ou `Relecture:` mal formée est refusée avec le chemin et la ligne ; bien formées, avec `Règles: —`, le ticket passe ; une carte `fini` sans `## Rétro`, avec une session de relecture, passe', () => {
@@ -216,7 +249,7 @@ test('gate complet : `Sensibles:` ou `Relecture:` mal formée est refusée avec 
   const carte = 'docs/features/socle/all/SPEC_ALL_SOC-1-socle.map.md';
   const finie =
     '# Carte\n\nSujet: sujet/socle\n\n## Fiche\n\nPhase: fini\nResponsable: Camille Martin\nConducteur: conducteur socle du 2026-11-28\n\n## Coût\n\n| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |\n| --- | --- | --- | --- | --- | --- |\n| relecture | SPEC_ALL_SOC-1.01 | relecture PR 7 du 2026-11-29 | sonnet | 900 k | 2,00 |\n';
-  const ok = depotJouet({ fichiers: { ...DETTE, '.claude/chaine.json': '{}\n', [carte]: finie, [ticket]: corps('Sensibles: scripts/chaine/passer.sh, scripts/agent/** — accord de Camille Martin, 2026-11-18\nRelecture: double\nRègles: —\n') } });
+  const ok = depotJouet({ fichiers: { ...DETTE, '.claude/chaine.json': '{"couts":{"transition":true}}\n', [carte]: finie, [ticket]: corps('Sensibles: scripts/chaine/passer.sh, scripts/agent/** — accord de Camille Martin, 2026-11-18\nRelecture: double\nRègles: —\n') } });
   const r = lancer(ok);
   assert.equal(r.status, 0, r.stderr);
   const ko = depotJouet({ fichiers: { ...DETTE, [ticket]: corps('Sensibles: scripts/chaine/passer.sh\nRelecture: triple\n') } });

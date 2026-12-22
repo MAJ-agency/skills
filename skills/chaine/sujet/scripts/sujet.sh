@@ -90,7 +90,9 @@
 #                         place UN fichier docs/**/*.map.md et rien d'autre (ni création, ni suppression,
 #                         ni renommage, ni mode), dont la ligne `Sujet:` nomme sujet/<nom> avant comme
 #                         après (seul, ou parmi plusieurs : `Sujet: sujet/a, sujet/b`), et ce fichier est
-#                         formaté par Prettier. Puis le gate `tickets` (`scripts/verify/tickets.mjs`, A-249) sur le
+#                         formaté par Prettier. Un commit peut aussi modifier, aux mêmes conditions, le fichier de
+#                         coûts du sujet (`docs/couts/<nom>.md`, sa propre ligne `Sujet:`), jamais l'index
+#                         `docs/couts/index.md`, généré. Puis le gate `tickets` (`scripts/verify/tickets.mjs`, A-249) sur le
 #                         sommet qui part, dans un worktree détaché, retiré dans tous les cas : rouge, sortie 9, rien
 #                         n'est poussé, sa dernière ligne d'erreur dite ; sortie 2 du gate, ou gate absent du sommet :
 #                         dit, non joué, et la carte part. Une branche en retard
@@ -2011,14 +2013,16 @@ carte_sujet() {
     [ "$n" -eq 2 ] || refuser "$c est un commit de fusion ou racine : seules les mises à jour de carte, une par commit, passent par ici"
     # Sortie brute, sans détection de renommage : `:<mode> <mode> <sha> <sha> <statut>\t<chemin>`.
     mapfile -t lignes < <(git diff-tree -r --no-commit-id --no-renames "$c")
-    [ "${#lignes[@]}" -eq 1 ] && [[ "${lignes[0]#*$'\t'}" =~ ^docs/.+\.map\.md$ ]] ||
-      refuser "$c touche autre chose qu'un seul fichier docs/**/*.map.md (${lignes[*]#*$'\t'}) : le reste passe par une PR"
+    [ "${#lignes[@]}" -eq 1 ] && [[ "${lignes[0]#*$'\t'}" =~ ^docs/(.+\.map|couts/[a-z0-9-]+)\.md$ ]] ||
+      refuser "$c touche autre chose qu'un seul fichier docs/**/*.map.md ou docs/couts/<nom>.md (${lignes[*]#*$'\t'}) : le reste passe par une PR"
+    [ "${lignes[0]#*$'\t'}" != docs/couts/index.md ] ||
+      refuser "$c touche docs/couts/index.md, un index généré : le capitaine le régénère après chaque fusion"
     meta=${lignes[0]%%$'\t'*}
     f=${lignes[0]#*$'\t'}
     [[ "$meta" =~ ^:100644\ 100644\ [0-9a-f]+\ [0-9a-f]+\ M$ ]] ||
       refuser "$c ne modifie pas $f en place (création, suppression, renommage ou changement de mode) : passe par une PR"
     carte_cite_le_sujet "$c^:$f" "$nom" ||
-      refuser "$f ne déclarait pas Sujet: $branche avant $c : la carte d'un autre sujet ne se pousse pas ici"
+      refuser "$f ne déclarait pas Sujet: $branche avant $c : la carte ou les coûts d'un autre sujet ne se poussent pas ici"
     carte_cite_le_sujet "$c:$f" "$nom" ||
       refuser "$f ne déclare plus exactement Sujet: $branche dans son en-tête au commit $c"
     git cat-file blob "$c:$f" >"$tmp/avant"

@@ -21,7 +21,7 @@ const W = readFileSync(join(RACINE, FICHIER), "utf8");
 const lignes = (w) => w.split(/\r?\n/);
 const indentation = (l) => l.match(/^\s*/)[0].length;
 const PACKAGE = "@maj-agency/skills";
-const SECRETS = { NPM_TOKEN: "cle-lecture-FACTICE-7f3a", NPM_TOKEN_PREMIERE: "cle-premiere-FACTICE-91bc" };
+const SECRETS = { GITHUB_TOKEN: "jeton-github-FACTICE-5d2e" };
 
 // ——— Lecteurs du workflow ———
 
@@ -98,14 +98,12 @@ const FAUX = {
   npm: `#!/usr/bin/env bash
 printf 'npm|%s|%s|NODE_AUTH_TOKEN=%s\\n' "$*" "$PWD" "\${NODE_AUTH_TOKEN-}" >> "$JOURNAL"
 case "$1" in
-  --version)
-    if [[ -f "$JOURNAL.installe" ]]; then echo "$FAUX_NPM_APRES"; else echo "$FAUX_NPM_AVANT"; fi ;;
-  install) touch "$JOURNAL.installe" ;;
   view)
     if [[ -n "\${FAUX_VUES_VIDES-}" ]]; then
       n="$(cat "$JOURNAL.vues" 2>/dev/null || echo 0)"
       echo "$((n + 1))" > "$JOURNAL.vues"
-      if (( n >= FAUX_VUES_VIDES )); then echo "$FAUX_VUE"; fi
+      if (( n < FAUX_VUES_VIDES )); then echo "npm error code E404" >&2; exit 1; fi
+      echo "$FAUX_VUE"
       exit 0
     fi
     printf '%s' "\${FAUX_SORTIE-}"
@@ -120,6 +118,14 @@ d=node_modules/@maj-agency/skills
 mkdir -p "$d"
 printf '{"name":"@maj-agency/skills","version":"%s","type":"module","exports":{".":"./index.mjs"}}' "$FAUX_INSTALLEE" > "$d/package.json"
 printf 'export const version = "%s";\\n' "$FAUX_INSTALLEE" > "$d/index.mjs"
+mkdir -p node_modules/.bin
+cat > node_modules/.bin/maj-preuves <<'FAUX'
+#!/usr/bin/env bash
+printf 'maj-preuves|%s|%s\\n' "$*" "$PWD" >> "$JOURNAL"
+printf '%s' "\${FAUX_PREUVES-}"
+exit "\${FAUX_PREUVES_CODE:-0}"
+FAUX
+chmod +x node_modules/.bin/maj-preuves
 `,
   sleep: `#!/usr/bin/env bash
 printf 'sleep|%s|%s\\n' "$*" "$PWD" >> "$JOURNAL"
@@ -221,13 +227,16 @@ const erreurs = (texte) => texte.split("\n").filter((x) => x.startsWith("::error
 
 // ——— Le README (décision 5) ———
 
-test("README : l'arbre de « Structure » nomme paquet/ et pnpm-workspace.yaml", () => {
+test("README : l'arbre de « Structure » nomme paquet/ et pnpm-workspace.yaml, juste après agents/", () => {
   const readme = readFileSync(join(RACINE, "README.md"), "utf8");
   const structure = readme.slice(readme.indexOf("## Structure"));
   const arbre = structure.slice(structure.indexOf("```") + 3, structure.indexOf("```", structure.indexOf("```") + 3));
   const l = lignes(arbre);
   assert.ok(l.some((x) => x.startsWith("paquet/") && x.includes("publié par .github/workflows/publier-paquet.yml")), "ligne paquet/ attendue");
   assert.ok(l.some((x) => x.startsWith("pnpm-workspace.yaml")), "ligne pnpm-workspace.yaml attendue");
+  const i = l.findIndex((x) => x.startsWith("agents/"));
+  assert.ok(i >= 0, "ligne agents/ attendue");
+  assert.ok(l[i + 1].startsWith("paquet/") && l[i + 2].startsWith("pnpm-workspace.yaml"), "les deux lignes suivent agents/, dans cet ordre");
 });
 
 // ——— Les lecteurs, sur des entrées piégées ———
@@ -274,8 +283,9 @@ test("déclencheur, name et run-name (décision 6)", () => {
 test("droits et concurrency (décision 7)", () => {
   assert.ok(lignes(W).includes("permissions: {}"));
   assert.deepEqual(sousCle(W, "jobs"), ["publier:", "installer:"], "aucun autre job");
-  assert.deepEqual(paires(blocJob(W, "publier"), "permissions", 4).map((p) => p.join(": ")), ["contents: read", "id-token: write"]);
-  assert.deepEqual(paires(blocJob(W, "installer"), "permissions", 4).map((p) => p.join(": ")), ["contents: read"]);
+  assert.deepEqual(paires(blocJob(W, "publier"), "permissions", 4).map((p) => p.join(": ")), ["contents: read", "packages: write"]);
+  assert.deepEqual(paires(blocJob(W, "installer"), "permissions", 4).map((p) => p.join(": ")), ["packages: read"]);
+  assert.ok(!W.includes("id-token"), "id-token ne paraît nulle part");
   assert.deepEqual(sousCle(W, "concurrency"), ["group: publier-paquet", "cancel-in-progress: false"]);
 });
 
@@ -318,27 +328,20 @@ test("contrôle de la version et de la branche : refus, passages et ordre (déci
 
 // ——— Node et npm (décision 9) ———
 
-test("Node 22, registre npmjs.com, pas de pnpm dans le job publier (décision 9)", () => {
-  const b = blocJob(W, "publier").map((x) => x.trim());
-  assert.ok(b.includes("node-version: 22"));
-  assert.ok(b.includes("registry-url: https://registry.npmjs.org"));
-  assert.ok(!b.some((x) => x.includes("pnpm/action-setup")));
-});
-
-test("la version d'npm : 11.5.1 passe, plus ancienne s'installe, sinon refus (décision 9)", () => {
-  const cas = (avant, apres) => {
-    const c = nouveauCas({ version: "0.0.1", branche: "main", publier: false });
-    return { c, r: jouer("Vérifier la version d'npm (11.5.1 au moins)", c, { controle: { FAUX_NPM_AVANT: avant, FAUX_NPM_APRES: apres } }) };
-  };
-  let { c, r } = cas("11.5.1", "11.5.1");
-  assert.equal(r.code, 0);
-  assert.ok(!journal(c).some((x) => x.startsWith("npm|install")), "aucune installation");
-  ({ c, r } = cas("10.9.0", "11.21.0"));
-  assert.equal(r.code, 0);
-  assert.ok(journal(c).some((x) => x.startsWith("npm|install --global npm@11.21.0|")));
-  ({ c, r } = cas("10.9.0", "10.9.0"));
-  assert.equal(r.code, 1);
-  assert.match(erreurs(r.stdout)[0], /plus ancien que 11\.5\.1/);
+test("Node 22, registre GitHub Packages au scope @maj-agency, pas de pnpm dans le job publier (décision 9)", () => {
+  const b = blocJob(W, "publier");
+  const i = b.findIndex((x) => /^\s+- uses: actions\/setup-node@/.test(x));
+  assert.ok(i >= 0, "setup-node attendu dans le job publier");
+  const avec = corps(b, i).map((x) => x.trim());
+  for (const l of ["node-version: 22", "registry-url: https://npm.pkg.github.com", 'scope: "@maj-agency"']) assert.ok(avec.includes(l), l);
+  assert.ok(!b.some((x) => x.includes("pnpm/action-setup")), "pas de pnpm dans le job publier");
+  assert.ok(!etapesDuJob(W, "publier").some((x) => /Vérifier la version d'npm/.test(x[0])), "plus d'étape de version d'npm");
+  for (const absent of ["registry.npmjs.org", "npm install --global"]) assert.ok(!W.includes(absent), absent);
+  // Une trace de l'ancien registre dans le fichier, même en commentaire, laisserait croire qu'il sert encore.
+  const l = lignes(W);
+  const entete = l.slice(0, l.findIndex((x) => x.startsWith("name:"))).join("\n");
+  assert.ok(entete.includes("A-5") && entete.includes("A-11"), "l'en-tête cite A-5 et A-11");
+  for (const mot of [/npmjs\.com/i, /oidc/i, /id-token/i]) assert.doesNotMatch(W, mot);
 });
 
 // ——— Lire le registre (décision 10) ———
@@ -347,56 +350,54 @@ const REGISTRE = "Refuser une version déjà publiée";
 const E404 = JSON.stringify({ error: { code: "E404", summary: "Not Found" } });
 const registre = (c, sortie, code = 0, erreur = "") =>
   jouer(REGISTRE, c, { controle: { FAUX_SORTIE: sortie, FAUX_CODE: String(code), FAUX_ERREUR: erreur } });
+const sortieVide = (c) => assert.deepEqual(c.sorties.registre, {}, "l'étape n'écrit rien dans GITHUB_OUTPUT");
 
-test("lecture du registre : clé, versions, E404 et registre illisible (décision 10)", () => {
+test("lecture du registre : versions, E404 et registre illisible (décision 10)", () => {
   assert.equal(etape(REGISTRE).id, "registre");
-  assert.deepEqual(envDeLEtape(REGISTRE), { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" });
+  assert.deepEqual(envDeLEtape(REGISTRE), { NODE_AUTH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" });
   const avec = (version) => nouveauCas({ version, branche: "main", secrets: SECRETS });
 
-  const sansCle = nouveauCas({ version: "0.0.1", branche: "main", secrets: {} });
-  let r = registre(sansCle, E404, 1);
-  assert.equal(r.code, 1);
-  assert.match(erreurs(r.stdout)[0], /secret NPM_TOKEN absent : un paquet restreint ne se lit pas sans clé de lecture/);
-  assert.deepEqual(journal(sansCle), [], "npm n'est pas appelé");
-
   let c = avec("0.0.2");
-  r = registre(c, '["0.0.1","0.0.2"]');
+  let r = registre(c, '["0.0.1","0.0.2"]');
   assert.equal(r.code, 1);
   assert.match(erreurs(r.stdout)[0], /la version 0\.0\.2 de @maj-agency\/skills est déjà publiée/);
-  assert.match(journal(c)[0], /^npm\|view @maj-agency\/skills versions --json\|.*\|NODE_AUTH_TOKEN=cle-lecture-FACTICE-7f3a$/);
+  assert.match(journal(c)[0], /^npm\|view @maj-agency\/skills versions --json\|.*\|NODE_AUTH_TOKEN=jeton-github-FACTICE-5d2e$/);
+  sortieVide(c);
 
   for (const forme of ['["0.0.1"]', '"0.0.1"']) {
-    r = registre(avec("0.0.1"), forme);
+    c = avec("0.0.1");
+    r = registre(c, forme);
     assert.equal(r.code, 1, forme);
     assert.match(erreurs(r.stdout)[0], /déjà publiée/);
+    sortieVide(c);
     c = avec("0.0.2");
     r = registre(c, forme);
     assert.equal(r.code, 0, forme);
-    assert.deepEqual(c.sorties.registre, { premiere: "false" });
+    sortieVide(c);
   }
 
+  // Un E404 : accepté pour la première version seule.
   c = avec("0.0.1");
   r = registre(c, E404, 1, "npm error code E404\n");
-  assert.equal(r.code, 0);
-  assert.deepEqual(c.sorties.registre, { premiere: "true" });
-
-  // Amendement de l'architecte à la décision 10 : un E404 pour une version autre que la première est refusé, car une clé
-  // valide sans droit de lecture reçoit aussi un E404 sur un paquet restreint qui existe.
+  assert.equal(r.code, 0, r.stdout);
+  sortieVide(c);
   c = avec("0.0.2");
   r = registre(c, E404, 1, "npm error code E404\n");
   assert.equal(r.code, 1);
   assert.equal(erreurs(r.stdout).length, 1);
-  assert.match(erreurs(r.stdout)[0], /introuvable \(E404\) pour la version 0\.0\.2, qui n'est pas la première : la clé de lecture NPM_TOKEN ne voit peut-être pas le paquet/);
-  assert.deepEqual(c.sorties.registre, {}, "aucune sortie premiere");
+  assert.match(erreurs(r.stdout)[0], /@maj-agency\/skills est introuvable \(E404\) pour la version 0\.0\.2, qui n'est pas la première : le jeton GITHUB_TOKEN ne voit peut-être pas le paquet/);
+  sortieVide(c);
 
-  for (const sortie of [JSON.stringify({ error: { code: "E401" } }), JSON.stringify({ error: { summary: "x" } }), "pas du JSON"]) {
-    r = registre(avec("0.0.1"), sortie, 1, "TEXTE-DE-L-ERREUR\n");
+  for (const sortie of [JSON.stringify({ error: { code: "E401" } }), JSON.stringify({ error: { code: "E403" } }), JSON.stringify({ error: { summary: "x" } }), "pas du JSON"]) {
+    c = avec("0.0.1");
+    r = registre(c, sortie, 1, "TEXTE-DE-L-ERREUR\n");
     assert.equal(r.code, 1, sortie);
     const iSortie = r.stdout.indexOf(sortie);
     const iErreur = r.stdout.indexOf("TEXTE-DE-L-ERREUR");
     const iRefus = r.stdout.indexOf("registre illisible");
     assert.ok(iSortie >= 0 && iSortie < iErreur && iErreur < iRefus, `sortie, erreur puis refus : ${r.stdout}`);
     assert.equal(erreurs(r.stdout).length, 1);
+    sortieVide(c);
   }
 });
 
@@ -451,69 +452,40 @@ test("l'archive : npm pack, sa sortie, et sa vérification (décision 11)", () =
 // ——— Publier et le résumé (décisions 12 et 13) ———
 
 const PUBLIER = "Publier";
-const VOIES = {
-  cle: "clé de première publication",
-  confiance: "publication de confiance",
-  existe: "publication de confiance (le paquet existe : la clé de première publication n'est pas lue)",
-};
 
-test("publier : la clé de première publication n'est lue que pour la première version (décisions 12 et 13)", () => {
-  const e = etape(PUBLIER);
-  assert.equal(e.id, "publier");
-  const env = envDeLEtape(PUBLIER);
-  assert.equal(env.PREMIERE, "${{ steps.registre.outputs.premiere }}");
-  assert.equal(env.NPM_TOKEN_PREMIERE, "${{ secrets.NPM_TOKEN_PREMIERE }}");
-  assert.equal(W.split("secrets.NPM_TOKEN_PREMIERE").length - 1, 1, "le secret n'est branché qu'une fois");
-  assert.equal(envDeLEtape("Résumé").VOIE, "${{ steps.publier.outputs.voie }}");
-  const etapes = etapesDuJob(W, "publier");
-  const resume = etapes.at(-1);
+test("publier par le GITHUB_TOKEN, puis le résumé (décisions 12 et 13)", () => {
+  assert.deepEqual(envDeLEtape(PUBLIER), {
+    ARCHIVE: "${{ steps.archive.outputs.archive }}",
+    NODE_AUTH_TOKEN: "${{ secrets.GITHUB_TOKEN }}",
+  });
+  for (const absent of ["PREMIERE", "voie"]) assert.ok(!W.includes(absent), `${absent} ne paraît nulle part`);
+  assert.deepEqual(etape("Résumé").env, [], "le résumé n'a pas d'env: propre");
+  const resume = etapesDuJob(W, "publier").at(-1);
   assert.equal(nomDEtape(resume), "Résumé", "le résumé est la dernière étape du job publier");
   assert.ok(!resume.some((x) => /^\s+if:/.test(x)), "le résumé n'a pas de ligne if:");
 
-  // Une chaîne : registre (E404 ou une liste), archive (vrai npm pack), Publier (faux npm), Résumé.
-  const chaine = ({ publier, secrets, registreSortie, version = VERSION_DU_PAQUET }) => {
-    const c = nouveauCas({ version, branche: "main", publier, secrets });
-    registre(c, registreSortie, registreSortie === E404 ? 1 : 0);
+  // Une chaîne : registre, archive (vrai npm pack), Publier (faux npm), Résumé.
+  for (const publier of [false, true]) {
+    const c = nouveauCas({ version: VERSION_DU_PAQUET, branche: "main", publier, secrets: SECRETS });
+    // Le paquet existe et ne porte pas encore cette version (un E404 n'est admis qu'à la première, 0.0.1).
+    assert.equal(registre(c, JSON.stringify(["0.0.1"])).code, 0);
     assert.equal(preparer(c).code, 0);
     writeFileSync(c.journal, "");
     const p = jouer(PUBLIER, c);
-    return { c, p, publications: journal(c).filter((x) => x.startsWith("npm|publish")) };
-  };
-  const archive = (c) => c.sorties.archive.archive;
-
-  // Première version, avec la clé : la clé passe dans NODE_AUTH_TOKEN.
-  for (const publier of [false, true]) {
-    const { c, p, publications } = chaine({ publier, secrets: SECRETS, registreSortie: E404 });
     assert.equal(p.code, 0, p.stderr);
-    assert.ok(p.stdout.split("\n").includes(VOIES.cle));
-    assert.deepEqual(c.sorties.publier, { voie: VOIES.cle });
     const sec = publier ? "" : " --dry-run";
-    assert.deepEqual(publications, [`npm|publish ${archive(c)} --access restricted${sec}|${c.depot}|NODE_AUTH_TOKEN=${SECRETS.NPM_TOKEN_PREMIERE}`]);
+    assert.deepEqual(
+      journal(c).filter((x) => x.startsWith("npm|publish")),
+      [`npm|publish ${c.sorties.archive.archive}${sec}|${c.depot}|NODE_AUTH_TOKEN=${SECRETS.GITHUB_TOKEN}`],
+      "sans --access, avec le GITHUB_TOKEN",
+    );
+    assert.deepEqual(p.sorties, {}, "Publier n'écrit rien dans GITHUB_OUTPUT");
     const r = jouer("Résumé", c);
     assert.equal(r.code, 0);
     assert.match(r.resume, publier ? /Version publiée/ : /Essai à blanc réussi/);
     assert.ok(r.resume.includes(`\`${PACKAGE}@${VERSION_DU_PAQUET}\`, branche \`main\``));
-    assert.ok(r.resume.includes(`voie : ${VOIES.cle}`));
+    assert.ok(r.resume.split("\n").includes("registre : https://npm.pkg.github.com"));
   }
-
-  // Première version, sans la clé : publication de confiance.
-  let { c, p, publications } = chaine({ publier: true, secrets: { NPM_TOKEN: SECRETS.NPM_TOKEN }, registreSortie: E404 });
-  assert.equal(p.code, 0);
-  assert.ok(p.stdout.split("\n").includes(VOIES.confiance));
-  assert.deepEqual(c.sorties.publier, { voie: VOIES.confiance });
-  assert.deepEqual(publications, [`npm|publish ${archive(c)} --access restricted|${c.depot}|NODE_AUTH_TOKEN=`]);
-  assert.match(jouer("Résumé", c).resume, /voie : publication de confiance$/m);
-
-  // Le paquet existe, la clé présente : elle n'est pas lue.
-  // Le paquet existe en 0.0.1 (forme relevée), la version lancée est 0.0.2 : la chaîne va jusqu'à Publier.
-  ({ c, p, publications } = chaine({ publier: true, secrets: SECRETS, registreSortie: '["0.0.1"]', version: "0.0.2" }));
-  assert.equal(p.code, 0);
-  assert.ok(p.stdout.split("\n").includes(VOIES.existe));
-  assert.deepEqual(c.sorties.publier, { voie: VOIES.existe });
-  assert.deepEqual(publications, [`npm|publish ${archive(c)} --access restricted|${c.depot}|NODE_AUTH_TOKEN=`]);
-  const r = jouer("Résumé", c);
-  assert.ok(r.resume.includes("`@maj-agency/skills@0.0.2`, branche `main`"));
-  assert.ok(r.resume.includes(`voie : ${VOIES.existe}`));
 });
 
 // ——— Le job installer (décision 14) ———
@@ -522,6 +494,7 @@ test("le job installer : forme (décision 14)", () => {
   const b = blocJob(W, "installer");
   const cles = b.filter((x) => /^ {4}\S/.test(x)).map((x) => x.trim());
   for (const l of ["needs: publier", "if: inputs.publier", "timeout-minutes: 15"]) assert.ok(cles.includes(l), l);
+  assert.deepEqual(paires(b, "permissions", 4).map((p) => p.join(": ")), ["packages: read"]);
   const actions = b.filter((x) => /^\s+(- )?uses:/.test(x)).map((x) => x.trim().replace(/^- /, "").match(/^uses: ([^@]+)@/)[1]);
   assert.deepEqual(actions, ["pnpm/action-setup", "actions/setup-node"]);
   const t = b.map((x) => x.trim());
@@ -531,21 +504,21 @@ test("le job installer : forme (décision 14)", () => {
 
 const INSTALLER = "Installer la version publiée";
 test("le job installer : le script (décision 14)", () => {
-  assert.deepEqual(envDeLEtape(INSTALLER), { NPM_TOKEN: "${{ secrets.NPM_TOKEN }}" });
-  const cas = (secrets, installee) => {
-    const c = nouveauCas({ version: "0.0.2", branche: "main", publier: true, secrets });
-    const r = jouer(INSTALLER, c, { controle: { FAUX_VUES_VIDES: "2", FAUX_VUE: "0.0.2", FAUX_INSTALLEE: installee } });
+  assert.deepEqual(envDeLEtape(INSTALLER), { NODE_AUTH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" });
+  // Le faux npm sort deux fois en code 1, un E404 sur sa sortie d'erreur, puis rend la version.
+  // `preuves` et `code` : ce que la commande installée écrit et rend.
+  const HORS_PIVOT = JSON.stringify({ source: "hors-pivot", regles: [], etiquettesSansCas: [], horsTable: [] }, null, 2);
+  const cas = (installee, { preuves = HORS_PIVOT, code = 0 } = {}) => {
+    const c = nouveauCas({ version: "0.0.2", branche: "main", publier: true, secrets: SECRETS });
+    const r = jouer(INSTALLER, c, {
+      controle: { FAUX_VUES_VIDES: "2", FAUX_VUE: "0.0.2", FAUX_INSTALLEE: installee, FAUX_PREUVES: preuves, FAUX_PREUVES_CODE: String(code) },
+    });
     return { c, r };
   };
 
-  let { c, r } = cas({}, "0.0.2");
-  assert.equal(r.code, 1);
-  assert.match(erreurs(r.stdout)[0], /secret NPM_TOKEN absent : un paquet restreint ne se lit pas sans clé de lecture/);
-  assert.deepEqual(journal(c), [], "ni npm ni pnpm appelés");
-
-  ({ c, r } = cas(SECRETS, "0.0.2"));
+  let { c, r } = cas("0.0.2");
   assert.equal(r.code, 0, r.stdout + r.stderr);
-  assert.ok(r.stdout.split("\n").includes("installé : @maj-agency/skills@0.0.2"));
+  assert.deepEqual(r.stdout.split("\n").filter(Boolean).slice(-2), ["installé : @maj-agency/skills@0.0.2", "maj-preuves : hors-pivot, sortie 0"]);
   const j = journal(c);
   assert.equal(j.filter((x) => x.startsWith("npm|view @maj-agency/skills@0.0.2 version|")).length, 3);
   assert.equal(j.filter((x) => x.startsWith("sleep|10|")).length, 2);
@@ -555,32 +528,53 @@ test("le job installer : le script (décision 14)", () => {
   assert.equal(args, "add @maj-agency/skills@0.0.2");
   assert.ok(dossier.startsWith(`${c.temp}/installer.`), `dossier sous RUNNER_TEMP : ${dossier}`);
   assert.deepEqual(JSON.parse(readFileSync(join(dossier, "package.json"), "utf8")), { name: "sonde-installer", private: true });
-  assert.equal(readFileSync(join(dossier, ".npmrc"), "utf8"), "//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n");
+  assert.equal(
+    readFileSync(join(dossier, ".npmrc"), "utf8"),
+    "@maj-agency:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n",
+  );
 
-  ({ r } = cas(SECRETS, "0.0.1"));
+  assert.deepEqual(
+    j.filter((x) => x.startsWith("maj-preuves|")),
+    [`maj-preuves||${dossier}`],
+    "la commande installée, sans argument, dans le dossier jetable",
+  );
+  assert.equal(readFileSync(join(c.temp, "preuves.json"), "utf8"), HORS_PIVOT);
+
+  ({ c, r } = cas("0.0.1"));
   assert.equal(r.code, 1);
   assert.match(erreurs(r.stdout)[0], /version installée 0\.0\.1, attendue 0\.0\.2/);
+  assert.ok(!journal(c).some((x) => x.startsWith("maj-preuves|")), "une autre version : la commande n'est pas lancée");
+
+  // La commande installée : une sortie non nulle, une autre source, une sortie sans source lisible.
+  const refus = (reponse, erreur) => {
+    ({ r } = cas("0.0.2", reponse));
+    assert.equal(r.code, 1, erreur);
+    assert.deepEqual(erreurs(r.stdout), [erreur]);
+    assert.ok(!r.stdout.includes("maj-preuves : hors-pivot, sortie 0"));
+    return r.stdout.slice(r.stdout.indexOf(erreur) + erreur.length + 1);
+  };
+  refus({ code: 2 }, "::error::maj-preuves sort en 2");
+  refus({ preuves: '{ "source": "en-têtes" }' }, "::error::maj-preuves rend la source en-têtes, attendue hors-pivot");
+  for (const preuves of ["pas du JSON", "{}"])
+    assert.equal(refus({ preuves }, "::error::maj-preuves rend la source illisible, attendue hors-pivot"), preuves, "la sortie brute suit");
 });
 
 // ——— Aucune clé écrite par le workflow (statique ; le dynamique est dans chaque cas joué) ———
 
-test("aucune clé écrite : les secrets ne sont branchés qu'où il faut, et jamais écrits par un script", () => {
-  const ou = (secret) =>
-    sousCle(W, "jobs")
-      .map((x) => x.replace(/:$/, ""))
-      .flatMap((job) => etapesDuJob(W, job))
-      .filter((b) => b.some((x) => x.trim().endsWith(`\${{ secrets.${secret} }}`)))
-      .map(nomDEtape);
-  assert.equal(W.split("${{ secrets.NPM_TOKEN }}").length - 1, 2);
-  assert.deepEqual(ou("NPM_TOKEN"), [REGISTRE, INSTALLER]);
-  assert.deepEqual(ou("NPM_TOKEN_PREMIERE"), [PUBLIER]);
-  for (const [nom, env] of [[REGISTRE, "NODE_AUTH_TOKEN"], [INSTALLER, "NPM_TOKEN"], [PUBLIER, "NPM_TOKEN_PREMIERE"]])
-    assert.ok(etape(nom).env.some(([k, v]) => k === env && v.startsWith("${{ secrets.")), `${nom} : le secret dans son env:`);
-  const nomme = /\$\{?(NPM_TOKEN_PREMIERE|NPM_TOKEN|NODE_AUTH_TOKEN)\b/;
+test("aucune clé écrite : le GITHUB_TOKEN n'est branché qu'où il faut, et jamais écrit par un script", () => {
+  const ou = sousCle(W, "jobs")
+    .map((x) => x.replace(/:$/, ""))
+    .flatMap((job) => etapesDuJob(W, job))
+    .filter((b) => b.some((x) => x.trim() === "NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}"))
+    .map(nomDEtape);
+  assert.equal(W.split("secrets.GITHUB_TOKEN").length - 1, 3, "trois fois exactement");
+  assert.deepEqual(ou, [REGISTRE, PUBLIER, INSTALLER]);
+  assert.equal(W.split("secrets.").length - 1, 3, "aucun autre secret");
+  assert.ok(!W.includes("NPM_TOKEN"), "NPM_TOKEN ne paraît nulle part");
   for (const job of ["publier", "installer"])
     for (const b of etapesDuJob(W, job).filter(nomDEtape)) {
       const { script } = etape(nomDEtape(b));
-      for (const l of script.split("\n").filter((x) => nomme.test(x)))
+      for (const l of script.split("\n").filter((x) => /\$\{?NODE_AUTH_TOKEN\b/.test(x)))
         assert.ok(!/\b(echo|printf|tee)\b/.test(l) && !/>/.test(l), `${nomDEtape(b)} : une clé écrite par « ${l.trim()} »`);
     }
 });

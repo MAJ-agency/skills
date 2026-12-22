@@ -25,7 +25,8 @@ Cette fiche s'applique à toute écriture de documentation, avant le premier mot
 | Pourquoi un choix technique difficile à défaire, et les alternatives écartées | {{une ADR}} | règle métier |
 | Le périmètre d'une fonctionnalité : parcours, écrans, ce qui est dedans et dehors, la liste des règles qu'elle porte | {{la spec}} | énoncé d'une règle (seulement son identifiant), tâche de code, état d'avancement |
 | Ce qu'une session code : surfaces, fichiers, tests attendus, dépendances, `Blocked by:` | {{le ticket}} | énoncé d'une règle (seulement `RULE_…#cas`), justification d'une décision |
-| L'état d'un chantier : vagues, tickets, PR, coûts, journal, et les décisions prises dans le chantier | {{la carte du chantier}} | règle, définition, contenu d'une décision |
+| L'état d'un chantier : vagues, tickets, PR, journal, et les décisions prises dans le chantier | {{la carte du chantier}} | règle, définition, contenu d'une décision, coût d'une session |
+| Le coût de chaque session d'un chantier ou d'un programme | {{le fichier de coûts du chantier ou du programme}} | estimation, identifiant de session |
 | Une décision du produit (`P-n`) ou de l'architecte (`A-n`) : qui, quand, pourquoi, et **quels fichiers elle a changés** | {{l'endroit des décisions}} | le contenu qu'elle a mis dans les fichiers (il vit dans ces fichiers) |
 | Une question qui attend une réponse | {{l'endroit des questions ouvertes}} | la réponse : tranchée, l'entrée porte sa date et le lien vers l'endroit où la réponse est écrite |
 | La façon de travailler, l'architecture d'ensemble | {{l'endroit de la méthode et de l'architecture}} | règle métier, décision non tranchée |

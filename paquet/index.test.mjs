@@ -1,4 +1,4 @@
-// Banc du paquet @maj-agency/skills (ticket 1 de paquet-des-skills, décisions 1 à 3) : node --test, sans dépendance.
+// Banc du paquet @maj-agency/skills (paquet-des-skills : ticket 1, décisions 1 à 3 ; ticket 2, décisions 1 et 2) : node --test, sans dépendance.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -9,20 +9,22 @@ const manifeste = JSON.parse(lire("./package.json"));
 test("package.json porte exactement les clés de la décision 1", () => {
   assert.deepEqual(manifeste, {
     name: "@maj-agency/skills",
-    version: "0.0.1",
+    version: "0.1.0",
     type: "module",
     engines: { node: ">=22" },
-    exports: { ".": "./index.mjs" },
-    files: ["index.mjs"],
+    exports: { ".": "./index.mjs", "./preuves": "./preuves.mjs" },
+    bin: { "maj-preuves": "./maj-preuves.mjs" },
+    files: ["index.mjs", "preuves.mjs", "preuves-grille.json", "en-tete-de-regle.mjs", "maj-preuves.mjs"],
     license: "UNLICENSED",
-    publishConfig: { access: "restricted", registry: "https://registry.npmjs.org/" },
+    publishConfig: { registry: "https://npm.pkg.github.com" },
   });
-  for (const cle of ["dependencies", "private", "scripts"]) assert.equal(cle in manifeste, false, `clé ${cle} interdite`);
+  for (const cle of ["dependencies", "private", "scripts", "repository"]) assert.equal(cle in manifeste, false, `clé ${cle} interdite`);
 });
 
 test("index.mjs n'exporte que version, égale à celle de package.json", async () => {
   const module = await import("./index.mjs");
   assert.deepEqual(Object.keys(module), ["version"]);
+  assert.equal(module.version, "0.1.0");
   assert.equal(module.version, manifeste.version);
 });
 

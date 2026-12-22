@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.63.0 — 2026-12-21
+## 9.70.0 — 2026-12-22
 
 Spec `docs/issues/fiche-et-structure/`, ticket 1 : le contrôle `documentation` tient la fiche de documentation à la structure du dépôt.
 
@@ -16,6 +16,107 @@ Spec `docs/issues/fiche-et-structure/`, ticket 1 : le contrôle `documentation` 
 
 - Reposer `scripts/verify/documentation.mjs`, `documentation-regles.mjs` et `documentation.test.mjs` (skill `documenter`, `references/scripts/verify/`).
 - Jouer `node scripts/verify/documentation.mjs`, puis compléter sa fiche dans la même PR : chaque document qu'il dit hors de la fiche entre dans les `paths:` (et dans la table) ou dans une ligne « Hors de la fiche : » ; chaque endroit disparu se corrige dans la table.
+
+## 9.69.0 — 2026-12-22
+
+Spec `docs/issues/couts-dossier/` : le suivi des coûts quitte les cartes pour un dossier `docs/couts/`.
+
+### Ce qui change
+
+- **Un fichier de coûts par chantier et par programme**, `docs/couts/<nom>.md`, au gabarit `couts.md` : une ligne par session, avec son libellé, son rôle, son ticket, ses tokens et son coût. Le conducteur écrit dans celui de son chantier, l'architecte dans celui du programme. La carte n'a plus de section « Coût » : la ligne `Coûts:` de sa fiche nomme le fichier.
+- **L'index `docs/couts/index.md`** remplace le registre `docs/agents/couts.md`. `couts.mjs` le génère et ne demande à git que `docs/couts/` : la liste entière de `docs/` dépassait 1 Mio dans un dépôt réel et arrêtait le script. L'index compte aussi les sessions des programmes, que l'ancien registre ne lisait pas.
+- **Le gate `tickets` contrôle les coûts** : la forme de chaque fichier, la ligne `Coûts:` de la carte dès `4-vague-1`, les plafonds, et une section « Coût » restée dans une carte. `couts.mjs --verify` refuse un index périmé.
+- **`sujet.sh carte <nom>` pousse aussi le fichier de coûts du sujet**, un commit par fichier.
+- **Une clé de transition**, `"couts": { "transition": true }` dans `.claude/chaine.json` : l'index et le gate lisent alors encore la section « Coût » des cartes.
+- **Un script de reprise**, `migrer-couts.mjs` : il déplace les sections des cartes et n'écrit rien si le total diffère avant et après.
+
+### Ce qu'un projet fait pour en profiter
+
+- Suivre « Reprendre les coûts d'un dépôt existant » du skill `tickets`, dans une seule PR : reposer les scripts et les gabarits de `tickets`, et `sujet.sh` ; ajouter la clé de transition si un chantier est en cours ; jouer `migrer-couts.mjs` à blanc, puis avec `--appliquer`.
+- Reposer aussi `docs/agents/chaine-de-production.md`, et reporter dans la fiche `.claude/rules/documentation.md` la ligne sur le coût d'une session.
+- Un projet qui repose le gate sans jouer la reprise voit `check:tickets` refuser chaque carte qui porte des coûts : le message nomme le script.
+- Le modèle de chaque session n'est pas repris : l'historique des cartes le garde.
+
+## 9.68.0 — 2026-12-22
+
+Spec `docs/issues/hooks-git-absents/`, ticket 1 : une session ne pousse plus sans les hooks git du projet.
+
+### Ce qui change
+
+- **Le démarrage réinstalle les hooks git absents.** Husky pose `core.hooksPath` et le dossier `.husky/_` par `pnpm install` (script `prepare`). Un `node_modules` déjà là, une installation sans scripts ou un dossier effacé laissaient la session sans hook, et git ne le disait pas. Le hook de démarrage a une étape `hooks-git` : quand le dépôt versionne `.husky/` et que les hooks ne sont pas actifs, il lance `pnpm exec husky` et le dit en une ligne.
+- **La garde de commandes refuse `git push` sans hooks actifs.** Sa raison nomme le dossier manquant et dit de lancer `pnpm exec husky`, puis de repousser. Quand l'état des hooks ne se lit pas, le push est refusé aussi : un push dont git ne sait pas lire les hooks n'est pas contrôlé.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/agent/` (`demarrage.mjs`, `garde-commandes.mjs`, `regles.mjs`, `entree.mjs`) : la correction est dans ces fichiers, un projet déjà posé ne la reçoit pas sans repose.
+
+## 9.67.0 — 2026-12-22
+
+Spec `docs/issues/documentation-seule/`, ticket 3 : le skill `documentation-seule` dit comment reposer le mode dans un dépôt existant, et la procédure est essayée sur un dépôt réel.
+
+### Ce qui change
+
+- **Une section « Reposer dans un dépôt existant »** dans le skill `documentation-seule`. Elle donne sept étapes : reprendre les pièces, poser la fiche, reporter l'ancienne liste, scinder `check:tickets`, déclarer chaque étape du dépôt, dire ce que lit chaque gate de brique, prouver le résultat par une PR qui ne touche qu'un ticket. Elle dit aussi quoi faire quand le dépôt n'a pas le périmètre de la CI, et quand sa commande de contrôle n'est pas le `check.mjs` du socle : le dépôt garde son système, reçoit la fiche, et un ticket du dépôt note les écarts à la spec.
+- **L'essai réel** : la procédure a été jouée sur un dépôt du socle posé avant le mode. Une PR qui ne modifie qu'un ticket y joue `check:contexte` et `check:tickets` au pre-push et en CI, et le job `test-db` s'arrête avec un statut vert. Les journaux sont dans la PR de ce ticket.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet posé avant le mode suit la section « Reposer dans un dépôt existant » du skill `documentation-seule`. Sans repose, rien ne change chez lui.
+
+## 9.66.0 — 2026-12-21
+
+Spec `docs/issues/relecture-suspendue-par-defaut/`, ticket 1 : un projet neuf démarre avec la relecture indépendante suspendue.
+
+### Ce qui change
+
+- **Le gabarit du contrat porte `"relecture": { "mode": "suspendue" }`** (décision `A-1`). Un projet posé par `socle-chaine-de-production` démarre sans Relecteur : la session qui livre pose elle-même `à-fusionner` après sa revue de ticket, ses tests et `pnpm check`, et le capitaine fusionne sans verdict. L'activer est la PR d'une ligne de `chaine-de-production.md`, « L'interrupteur de la relecture ».
+- **Une sous-clé `mode` absente vaut toujours `active`** (`A-2`) : aucun script ne change.
+- Le fragment de `CLAUDE.md`, `chaine-de-production.md`, l'ADR de la relecture indépendante, le `SKILL.md` et le `CONTENU.md` du socle le disent (`A-3`).
+
+### Ce qu'un projet fait pour en profiter
+
+Rien. Un projet déjà posé garde son contrat : son `mode` reste ce qu'il est. Pour suspendre sa relecture, il joue la bascule de `chaine-de-production.md`.
+
+## 9.65.0 — 2026-12-21
+
+Ticket 133 de `gouverner-nos-boucles` : la garde de commandes refuse un texte envoyé par un tube à un shell.
+
+### Ce qui change
+
+- **Garde de commandes** (`regles.mjs`, `decisionCommande`) : une commande dont un tube alimente un shell qui lit son programme sur l'entrée standard est refusée, quel que soit le texte envoyé. Exemples : `echo <base64> | base64 -d | bash`, `printf '…\x66…' | sh`. Le shell est reconnu par son nom, son chemin (`/bin/bash`) ou derrière `env`, `command`, `exec`, `timeout` ou `busybox`. Il lit l'entrée standard quand il reçoit `-s`, ou ni script ni chaîne `-c`. Le tube compte où qu'il soit : dans une substitution, une chaîne `bash -c`, un `eval`, ou une substitution de processus `>(sh)`. Avant, ces commandes passaient : le ticket 132 ne refusait que le texte écrit dans un fichier puis lancé. `echo x | grep x`, `cat entree.txt | bash scripts/test.sh` et `echo x | bash -c 'wc -l'` restent acceptés. Aucun refus existant ne tombe, et aucune raison de refus existante ne change.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/agent/regles.mjs` depuis `socle-chaine-de-production`.
+
+## 9.64.0 — 2026-12-21
+
+Spec `docs/issues/definitions-d-agents/`, ticket 7 : le capitaine d'un dépôt sans la chaîne ne lit que la dernière exécution de chaque contrôle.
+
+### Ce qui change
+
+- **Un contrôle relancé ne renvoie plus la PR à tort** (décision `P-3`). Quand une session modifie le titre ou le corps d'une PR juste après un push, le workflow `attribution` repart et annule l'exécution en cours : le sommet porte deux check-runs du même nom, l'un `cancelled`, l'autre `success`. Le capitaine sans la chaîne lisait les deux et comptait le `cancelled` comme rouge. Il regroupe maintenant les check-runs du sommet par `name` et ne garde que celui dont l'`id` est le plus grand. Le capitaine de la chaîne complète le faisait déjà.
+
+### Ce qu'un projet fait pour en profiter
+
+- Relancer le capitaine d'un dépôt sans la chaîne : un capitaine déjà lancé garde l'ancienne procédure jusqu'à sa relance.
+
+## 9.63.0 — 2026-12-21
+
+Retour d'un audit des imports entre modules dans le premier projet : 69 fichiers importaient une classe concrète d'un autre module, et aucun critère de revue ne le relevait.
+
+### Ce qui change
+
+- **Le critère S1 de la revue adversariale juge les imports entre modules** (`criteres-socle.md`). D'un autre module, un fichier n'importe que ce que permet la liste du `apps/api/CLAUDE.md` du projet, jamais une classe concrète ; un module ne déclare pas le provider d'un autre module. Le relecteur résout un chemin relatif avant de juger : `../autre/…` franchit un module comme un alias.
+- **Le gabarit `apps/api/CLAUDE.md` du socle backend dit ce qu'est un module et ce qu'il peut importer d'un autre** (§ « Golden rule — dependency direction »). Chaque module fournit aux autres les interfaces dont ils ont besoin : des ports qu'il exporte par jeton depuis son module Nest. Un autre module utilise ces ports, les types de domaine qu'ils portent et le module Nest, jamais une classe concrète ni le port de repository d'un autre module. Un projet qui permet davantage, par exemple le port de repository d'un autre module, l'écrit dans une ADR et dans cette liste, et la revue juge contre elle. La décision « inter-module communication via exposed port only » renvoie à cette liste. `ARCHITECTURE_GUIDELINES.md` montre les trois erreurs fréquentes : un cas d'usage qui dépend de la classe d'un service d'un autre module, un module qui déclare l'adaptateur d'un autre, un cas d'usage qui utilise le port de repository d'un autre module.
+- **Les gabarits ne citent plus `eslint-plugin-boundaries`**, que le socle n'installe pas : `apps/api/CLAUDE.md`, `ARCHITECTURE_GUIDELINES.md` et `pare-feu-ci.md` disent ce que `no-restricted-imports` contrôle, et ce que la revue juge.
+- **Le critère A4 de la relecture du ticket seul suit le régime du dépôt** (`criteres-ticket-seul.md`). En régime 7, il demande `Label: contre-revue`, comme le gate `tickets`, et plus une ligne `Sensibles:` que ce régime n'exige pas. Dans le premier projet, il avait rendu un faux bloquant.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reporter dans `docs/agents/criteres-revue.md` la fin du critère S1, depuis `skills/chaine/revue-adversariale/references/criteres-socle.md`.
+- Reporter dans `apps/api/CLAUDE.md` le point « MUST — between modules » et la nouvelle décision « inter-module communication ». Un projet dont un module utilise le port de repository d'un autre choisit : ajouter au module qui possède les données un port exporté pour les autres, ou écrire une ADR qui le permet et compléter la liste du point « MUST — between modules ». Puis corriger les phrases qui citent `eslint-plugin-boundaries` dans `apps/api/CLAUDE.md`, `apps/api/docs/ARCHITECTURE_GUIDELINES.md` et `docs/methode/pare-feu-ci.md`, sauf si le projet l'a installé.
+- Rien à poser pour A4 : le skill `revue-de-ticket` lit ses critères dans le plugin.
 
 ## 9.62.0 — 2026-12-19
 
