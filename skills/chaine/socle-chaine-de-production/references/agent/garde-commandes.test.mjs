@@ -329,3 +329,46 @@ test('relecture-bornee 4 : sans clé relecture, le hook n’appelle jamais gh', 
   passe(lancer(d, 'git push'));
   assert.equal(existsSync(d.journal), false);
 });
+
+// ── Hooks git absents (spec hooks-git-absents) : le dépôt jouet versionne `.husky/` ──────────────────────────────
+
+/** Dépôt jouet qui versionne `.husky/pre-push` ; `hooksPath` pose `core.hooksPath`, `dossier` crée le dossier visé. */
+function depotHusky({ hooksPath = null, dossier = false } = {}) {
+  const d = depot('Modèle: sonnet');
+  mkdirSync(join(d.travail, '.husky'), { recursive: true });
+  writeFileSync(join(d.travail, '.husky/pre-push'), 'exit 0\n');
+  d.git('add', '.husky/pre-push');
+  d.git('commit', '-q', '-m', 'hooks');
+  if (hooksPath) d.git('config', 'core.hooksPath', hooksPath);
+  if (dossier) mkdirSync(join(d.travail, hooksPath ?? '.husky/_'), { recursive: true });
+  return d;
+}
+
+test('hooks git absents : git push est refusé avec le dossier manquant, et passe quand il est là', async () => {
+  const { RAISON_HOOKS_ABSENTS } = await import(new URL('regles.mjs', import.meta.url).href);
+  for (const commande of ['git push -u origin feat/x', 'git -C . push origin feat/x']) {
+    const absent = lancer(depotHusky({ hooksPath: '.husky/_' }), commande);
+    refuse(absent, commande);
+    assert.equal(absent.stderr, `${RAISON_HOOKS_ABSENTS('.husky/_')}\n`, commande);
+    passe(lancer(depotHusky({ hooksPath: '.husky/_', dossier: true }), commande), commande);
+  }
+  const nonPose = lancer(depotHusky(), 'git push origin feat/x');
+  refuse(nonPose, 'core.hooksPath non posé avec .husky/ versionné');
+  assert.equal(nonPose.stderr, `${RAISON_HOOKS_ABSENTS('.husky/_')}\n`);
+});
+
+test('hooks git absents : une commande sans push ne lit pas l’état, un dépôt sans .husky/ n’est pas concerné', () => {
+  const d = depotHusky({ hooksPath: '.husky/_' });
+  passe(lancer(d, 'git status'));
+  passe(lancer(depot('Modèle: sonnet'), 'git push origin feat/x'));
+});
+
+test('hooks git absents : un état des hooks illisible refuse le push (échec fermé)', async () => {
+  const { RAISON_HOOKS_ILLISIBLES } = await import(new URL('regles.mjs', import.meta.url).href);
+  const d = depotHusky({ hooksPath: '.husky/_', dossier: true });
+  writeFileSync(join(d.travail, '.git/config'), '[core\n  illisible\n', { flag: 'a' });
+  const r = lancer(d, 'git push origin feat/x');
+  refuse(r);
+  assert.equal(r.stderr, `${RAISON_HOOKS_ILLISIBLES}\n`);
+  passe(lancer(d, 'git status'));
+});
