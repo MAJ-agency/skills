@@ -92,8 +92,8 @@ const nomAffiche = (chemin, racine = process.cwd()) => {
 
 /**
  * Le chemin absolu d'un fichier à lire, vérifié avant toute lecture : un fichier ordinaire (jamais un lien symbolique,
- * jamais un dossier), dont le chemin réel est sous `racine` (ou sous `ailleurs`, un dossier admis en plus, pour la
- * grille du plugin). Les chemins lus viennent de `git ls-files`, du contrat ou de la ligne de commande : un lien suivi
+ * jamais un dossier), dont le chemin réel est sous `racine` (ou sous `ailleurs`, un dossier de plus que l'appelant
+ * admet). Les chemins lus viennent de `git ls-files`, du contrat ou de la ligne de commande : un lien suivi
  * par git, ou un `..`, ne fait jamais lire un fichier hors du projet. Lève `Illisible` sinon.
  */
 export function cheminSur(racine, chemin, { ailleurs = null } = {}) {
