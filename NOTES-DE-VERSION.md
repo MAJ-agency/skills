@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 9.68.0 — 2026-12-22
+## 9.69.0 — 2026-12-22
 
 Spec `docs/issues/couts-dossier/` : le suivi des coûts quitte les cartes pour un dossier `docs/couts/`.
 
@@ -21,6 +21,19 @@ Spec `docs/issues/couts-dossier/` : le suivi des coûts quitte les cartes pour u
 - Reposer aussi `docs/agents/chaine-de-production.md`, et reporter dans la fiche `.claude/rules/documentation.md` la ligne sur le coût d'une session.
 - Un projet qui repose le gate sans jouer la reprise voit `check:tickets` refuser chaque carte qui porte des coûts : le message nomme le script.
 - Le modèle de chaque session n'est pas repris : l'historique des cartes le garde.
+
+## 9.68.0 — 2026-12-22
+
+Spec `docs/issues/hooks-git-absents/`, ticket 1 : une session ne pousse plus sans les hooks git du projet.
+
+### Ce qui change
+
+- **Le démarrage réinstalle les hooks git absents.** Husky pose `core.hooksPath` et le dossier `.husky/_` par `pnpm install` (script `prepare`). Un `node_modules` déjà là, une installation sans scripts ou un dossier effacé laissaient la session sans hook, et git ne le disait pas. Le hook de démarrage a une étape `hooks-git` : quand le dépôt versionne `.husky/` et que les hooks ne sont pas actifs, il lance `pnpm exec husky` et le dit en une ligne.
+- **La garde de commandes refuse `git push` sans hooks actifs.** Sa raison nomme le dossier manquant et dit de lancer `pnpm exec husky`, puis de repousser. Quand l'état des hooks ne se lit pas, le push est refusé aussi : un push dont git ne sait pas lire les hooks n'est pas contrôlé.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/agent/` (`demarrage.mjs`, `garde-commandes.mjs`, `regles.mjs`, `entree.mjs`) : la correction est dans ces fichiers, un projet déjà posé ne la reçoit pas sans repose.
 
 ## 9.67.0 — 2026-12-22
 

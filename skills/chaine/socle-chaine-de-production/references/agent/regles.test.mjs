@@ -1026,6 +1026,11 @@ test('planDemarrage ne lance que les étapes manquantes et actives', async () =>
   const pret = { originDevelop: true, originHead: true, nodeModules: true, lockfileMtime: 1, installMtime: 2, postgres: null, baseTest: null };
   assert.deepEqual(planDemarrage(pret), []);
   assert.deepEqual(planDemarrage({ ...pret, originDevelop: false, lockfileMtime: 3 }), ['fetch-develop', 'install']);
+  const sansDossier = { huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: false };
+  assert.deepEqual(planDemarrage({ ...pret, hooksGit: sansDossier }), ['hooks-git'], 'node_modules présent, dossier de hooks absent');
+  assert.deepEqual(planDemarrage({ ...pret, lockfileMtime: 3, hooksGit: sansDossier }), ['install', 'hooks-git'], 'après install');
+  assert.deepEqual(planDemarrage({ ...pret, hooksGit: { ...sansDossier, dossierPresent: true } }), [], 'hooks actifs');
+  assert.deepEqual(planDemarrage({ ...pret, hooksGit: null }), [], 'état illisible : rien de plus');
   assert.deepEqual(planDemarrage({ ...pret, postgres: false, baseTest: false }), [], 'étapes de base désactivées tant que le projet n’a pas sa base');
 });
 
@@ -2336,4 +2341,37 @@ test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qu
     assert.equal(decisionCommande('git push', ctx), null);
     assert.equal(appels.n, 0);
   }
+});
+
+test('dossierDeHooksAbsent : le dossier attendu quand les hooks posés ne sont pas actifs, null sinon', async () => {
+  const { dossierDeHooksAbsent } = await import(REGLES);
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: true }), null, '.husky/_ présent');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: false }), '.husky/_', 'hooksPath posé, dossier absent');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: 'hooks/ailleurs', dossierPresent: false }), 'hooks/ailleurs', 'le dossier visé est nommé');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: null, dossierPresent: false }), '.husky/_', 'hooksPath non posé, .husky/ versionné');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: null, dossierPresent: true }), '.husky/_', 'hooksPath non posé : git ne lance rien même si .husky/_ existe');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: false, hooksPath: null, dossierPresent: false }), null, 'sans .husky/');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: false, hooksPath: 'x', dossierPresent: false }), null, 'sans .husky/, même hooksPath absent');
+  assert.equal(dossierDeHooksAbsent(null), null, 'état illisible');
+  assert.equal(dossierDeHooksAbsent(undefined), null);
+});
+
+test('decisionCommande : un git push est refusé quand les hooks posés sont absents ou que leur état ne se lit pas', async () => {
+  const { RAISON_HOOKS_ABSENTS, RAISON_HOOKS_ILLISIBLES } = await import(REGLES);
+  const absent = () => ({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: false });
+  const present = () => ({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: true });
+  for (const commande of ['git push -u origin feat/x', 'git -C . push origin feat/x', 'cd /tmp && git push origin feat/x']) {
+    assert.equal(decisionCommande(commande, { etatHooksGit: absent })?.raison, RAISON_HOOKS_ABSENTS('.husky/_'), commande);
+    assert.equal(decisionCommande(commande, { etatHooksGit: present }), null, commande);
+    assert.equal(decisionCommande(commande, { etatHooksGit: () => null })?.raison, RAISON_HOOKS_ILLISIBLES, `${commande} : lecture en échec`);
+  }
+  assert.match(RAISON_HOOKS_ABSENTS('.husky/_'), /`\.husky\/_`.*pnpm exec husky.*pnpm install.*repousser/s);
+  assert.equal(decisionCommande('git push origin feat/x'), null, 'sans fonction de lecture dans le contexte, rien n’est contrôlé');
+  let lectures = 0;
+  const compte = () => (lectures++, absent());
+  decisionCommande('git status', { etatHooksGit: compte });
+  decisionCommande('git commit -m x', { etatHooksGit: compte });
+  assert.equal(lectures, 0, 'une commande sans push ne lit pas l’état');
+  decisionCommande('git push origin a && git push origin b', { etatHooksGit: compte });
+  assert.equal(lectures, 1, 'une lecture au plus par commande');
 });
