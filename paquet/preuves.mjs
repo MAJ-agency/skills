@@ -355,7 +355,8 @@ export function titresEtiquetes(texte) {
     for (const m of lignes[i].matchAll(APPEL)) rendre(m[4], etatEnglobe(i, m[1], m[2], lignes[i].slice(m.index)));
     // Le titre seul sur sa ligne, l'appel ouvert à la ligne d'avant (`it(`, ou `it.each([…])(` sur plusieurs lignes) :
     // la forme que Prettier rend pour un titre long.
-    const seul = /^\s*(['"`])((?:\\.|(?!\1)[^\\\n])*)\1\s*,?\s*$/.exec(lignes[i]);
+    // La fin s'écrit `\s*(?:,\s*)?$`, jamais `\s*,?\s*$`, dont le temps croît comme le carré des blancs de la ligne.
+    const seul = /^\s*(['"`])((?:\\.|(?!\1)[^\\\n])*)\1\s*(?:,\s*)?$/.exec(lignes[i]);
     if (!seul) continue;
     let p = i - 1;
     while (p >= 0 && lignes[p].trim() === '') p--;

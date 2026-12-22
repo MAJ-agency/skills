@@ -131,6 +131,22 @@ test("titresEtiquetes : l'étiquette se lit partout dans le titre, sous it, test
   );
 });
 
+test('titresEtiquetes : un titre seul sur sa ligne, suivi de 50 000 tabulations, se lit en moins d\'une seconde', () => {
+  const titre = `[${ID}#nominal] long`;
+  const blancs = '\t'.repeat(50_000);
+  const lu = (ligne, fin = '\n') => titresEtiquetes(['it(', ligne, '  () => {},', ');'].join(fin)).map((l) => l.titre);
+  const debut = performance.now();
+  assert.deepEqual(lu(`  '${titre}'${blancs}x`), [], 'un autre signe après les blancs : pas un titre seul');
+  assert.deepEqual(lu(blancs), []);
+  assert.deepEqual(lu(`  '${titre}'${blancs},${blancs}`), [titre]);
+  assert.ok(performance.now() - debut < 1000, `${performance.now() - debut} ms`);
+  // Les fins de ligne admises après le titre, et la plus proche qui ne l'est pas.
+  for (const fin of ['\n', '\r\n']) {
+    for (const suite of ['', ',', ' ,', ', ', ' \t, \t', '  ']) assert.deepEqual(lu(`  '${titre}'${suite}`, fin), [titre], JSON.stringify(suite));
+    for (const suite of [',,', ' , ,', ';']) assert.deepEqual(lu(`  '${titre}'${suite}`, fin), [], JSON.stringify(suite));
+  }
+});
+
 test("le niveau et le verdict de chaque cas : level-too-low avec les niveaux acceptés, no-proof, prouvé au niveau ; à classer lu comme basse ; une règle rejetée rendue sans écart", () => {
   const regles = new Map([
     [ID, { fichier: 'r.md', criticite: 'medium', close: false, cas: ['nominal', 'montant-nul', 'arrondi'], genres: ['nominal', 'refusal', 'invalid'] }],
