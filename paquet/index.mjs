@@ -1,3 +1,4 @@
-// Le paquet des skills, @maj-agency/skills (spec paquet-des-skills, A-5). Vide pour l'instant : il n'exporte que
-// sa version, écrite en dur et égale à celle de package.json (banc index.test.mjs).
-export const version = "0.0.1";
+// Le paquet des skills, @maj-agency/skills (spec paquet-des-skills, A-5). Ce module n'exporte que la
+// version du paquet, écrite en dur et égale à celle de package.json (banc index.test.mjs) ; le calcul des preuves est
+// `@maj-agency/skills/preuves`.
+export const version = "0.1.0";

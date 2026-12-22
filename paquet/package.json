@@ -1,15 +1,23 @@
 {
   "name": "@maj-agency/skills",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "exports": {
-    ".": "./index.mjs"
+    ".": "./index.mjs",
+    "./preuves": "./preuves.mjs"
+  },
+  "bin": {
+    "maj-preuves": "./maj-preuves.mjs"
   },
   "files": [
-    "index.mjs"
+    "index.mjs",
+    "preuves.mjs",
+    "preuves-grille.json",
+    "en-tete-de-regle.mjs",
+    "maj-preuves.mjs"
   ],
   "license": "UNLICENSED",
   "publishConfig": {

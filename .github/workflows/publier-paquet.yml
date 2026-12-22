@@ -241,3 +241,22 @@ jobs:
             exit 1
           fi
           echo "installé : $PACKAGE@$VERSION"
+          # La commande installée, dans ce dossier sans contrat ni index : elle se lance, et rend « hors-pivot ».
+          preuves="$RUNNER_TEMP/preuves.json"
+          code=0
+          ./node_modules/.bin/maj-preuves > "$preuves" || code=$?
+          if [[ "$code" != "0" ]]; then
+            echo "::error::maj-preuves sort en $code"
+            exit 1
+          fi
+          source="$(PREUVES="$preuves" node -e '
+            let r;
+            try { r = JSON.parse(require("node:fs").readFileSync(process.env.PREUVES, "utf8")); } catch { r = null; }
+            process.stdout.write(r && typeof r.source === "string" ? r.source : "illisible");
+          ')"
+          if [[ "$source" != "hors-pivot" ]]; then
+            echo "::error::maj-preuves rend la source $source, attendue hors-pivot"
+            if [[ "$source" == "illisible" ]]; then cat "$preuves"; fi
+            exit 1
+          fi
+          echo "maj-preuves : hors-pivot, sortie 0"

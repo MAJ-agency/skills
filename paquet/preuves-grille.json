@@ -1,0 +1,61 @@
+{
+  "$comment": [
+    "La grille commune des niveaux de preuve, lue par la bibliothèque @maj-agency/skills/preuves et par la commande maj-preuves. Ses valeurs sont celles de la CLI Anchorpost, à l'identique.",
+    "reference : le paquet, la version et le commit de la CLI d'où viennent les valeurs, et les fichiers lus.",
+    "grille : pour chaque criticité (low, medium, high, aClasser pour une règle sans criticité, lue comme basse), les niveaux de preuve acceptés pour chaque genre de cas (nominal, edge, invalid, refusal). Valeurs de requiredLevels (cases.ts).",
+    "extensions : les extensions d'un fichier de test lu (TEST_EXTENSIONS de categories.ts).",
+    "nomDeTest : l'expression qu'un nom de fichier doit porter pour que la table chemins le range (TEST_FILE_NAME de categories.ts).",
+    "chemins : la table DEFAULT_CATEGORY_PATTERNS de categories.ts, dans son ordre ; le premier motif qui correspond donne le niveau, pour un fichier dont le nom porte nomDeTest. Dans un motif, ** vaut zéro, un ou plusieurs segments, * une partie d'un segment, le reste est littéral.",
+    "Un projet ne règle que cheminsDuProjet, dans son scripts/verify/preuves-grille.json : ses motifs, de même forme que chemins, se lisent avant chemins et décident seuls, sans exiger nomDeTest, comme les motifs proofs[] du manifeste d'Anchorpost. Il reçoit le reste par une mise à jour du paquet."
+  ],
+  "reference": {
+    "paquet": "@maj-agency/anchorpost",
+    "version": "2.0.4",
+    "commit": "2a43e9031121fe23524562978bf52ebb34a3d21b",
+    "fichiers": ["apps/cli/src/build/cases.ts", "apps/cli/src/proofs/categories.ts"]
+  },
+  "grille": {
+    "low": {
+      "nominal": ["P0", "P1", "P2"],
+      "edge": ["P0", "P1", "P2"],
+      "invalid": ["P0", "P1", "P2"],
+      "refusal": ["P0", "P1", "P2"]
+    },
+    "medium": {
+      "nominal": ["P0", "P1", "P2"],
+      "edge": ["P0", "P1", "P2"],
+      "invalid": ["P1", "P2"],
+      "refusal": ["P1", "P2"]
+    },
+    "high": {
+      "nominal": ["P2"],
+      "edge": ["P0", "P1", "P2"],
+      "invalid": ["P1", "P2"],
+      "refusal": ["P1", "P2"]
+    },
+    "aClasser": {
+      "nominal": ["P0", "P1", "P2"],
+      "edge": ["P0", "P1", "P2"],
+      "invalid": ["P0", "P1", "P2"],
+      "refusal": ["P0", "P1", "P2"]
+    }
+  },
+  "extensions": [".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs"],
+  "nomDeTest": "\\.(?:spec|test|e2e-spec|e2e\\.mobile)\\.",
+  "chemins": [
+    { "motif": "**/*.e2e-cli.spec.ts", "niveau": "P2" },
+    { "motif": "apps/api/**/*.e2e-spec.*", "niveau": "P1" },
+    { "motif": "apps/mobile/e2e/**", "niveau": "P2" },
+    { "motif": "**/*.e2e.mobile.*", "niveau": "P2" },
+    { "motif": "e2e/**", "niveau": "P2" },
+    { "motif": "apps/web/e2e/**", "niveau": "P2" },
+    { "motif": "tests/**", "niveau": "P2" },
+    { "motif": "apps/api/test/**", "niveau": "P1" },
+    { "motif": "**/*.e2e-spec.*", "niveau": "P0" },
+    { "motif": "**/*.property.spec.ts", "niveau": "P0" },
+    { "motif": "**/*.db.spec.ts", "niveau": "P0" },
+    { "motif": "**/*.spec.ts", "niveau": "P0" },
+    { "motif": "**/*.test.ts", "niveau": "P0" },
+    { "motif": "**/*.test.mjs", "niveau": "P0" }
+  ]
+}
