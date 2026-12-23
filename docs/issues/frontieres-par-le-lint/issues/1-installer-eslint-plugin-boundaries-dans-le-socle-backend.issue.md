@@ -1,6 +1,6 @@
 # Le socle backend installe eslint-plugin-boundaries et contrôle les imports entre modules
 
-Status: ready-for-agent
+Status: Fait — PR #359
 Type: task
 Modèle: sonnet — une configuration de lint et son banc ; les décisions sont prises dans la spec.
 Blocked by: aucun

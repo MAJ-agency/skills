@@ -1,6 +1,6 @@
 # Le lint du socle backend contrôle les imports entre modules
 
-État : demande du responsable du produit du 2026-12-23 ; pas encore validée par le produit.
+État : demande du responsable du produit du 2026-12-23 ; livrée par la PR #359.
 
 ## Le problème
 
