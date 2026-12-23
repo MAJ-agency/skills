@@ -1,6 +1,6 @@
 # Le plugin passe au paquet : le calcul des preuves quitte les projets, le registre privé se lit partout
 
-Status: ready-for-agent
+Status: Fait — PR #365
 Type: task
 Label: contre-revue
 Modèle: opus — deux scripts posés qui changent de source sans changer une sortie, une pièce absente à dire sans planter, une trentaine de textes et leurs bancs mot à mot, un jeton à faire lire par deux CI sans l'écrire, et une repose dont l'ordre décide si un projet reste vert.
@@ -233,3 +233,9 @@ Chaque décision est tranchée ; la session ne les rouvre pas. Un doute qui rest
 - 2026-12-23 — Ticket écrit par un sous-agent de l'architecte, d'après la spec (ticket prévu 3) ; `A-12` ajoutée à la spec avec lui.
 - 2026-12-23 — Premier passage de relecture seule : cinq bloquants (la CLI en 1.x, le pivot du gate, la réduction sans fichier, deux surfaces manquantes) et deux doutes, corrigés.
 - 2026-12-23 — Second passage de relecture seule : quatre bloquants (trois surfaces, la PR qui écrit le renvoi de `tickets`), corrigés. Lancement sans troisième passage (`P-14`).
+- 2026-12-23 — PR 1, le registre : MAJ-agency/skills#362, fusionnée, plugin 9.72.0 (la 9.71.0 est celle de MAJ-agency/skills#359).
+- 2026-12-23 — PR 1, fichiers hors de « Où » : `SKILL.md` et l'ADR de CI de `socle-chaine-de-production` nommaient un seul contexte CircleCI, ils nomment les deux ; `scripts/preuve-suffisante-socle-tests.test.mjs` suit le workflow `mutation` ; `references/rules/anchorpost.md` dit au présent l'alerte de la CLI 2.0.4 sur `floor.by`, lue dans l'archive publiée.
+- 2026-12-23 — PR 1, choix de la session : sur le job `pr-titre` de CircleCI, le contexte `paquets-lecture` s'écrit avant `github-lecture`. Le banc `pr-titre.test.mjs`, posé dans les projets, lit le second en fin de liste : il reste vert sans être reposé.
+- 2026-12-23 — PR 2, le calcul : MAJ-agency/skills#364, fusionnée, plugin 10.0.0.
+- 2026-12-23 — PR 2, deux écarts acceptés par l'architecte : `scripts/relecture.test.mjs`, absent de la table de la décision 19, suit les textes de la décision 18 (l'en-tête de `relecture/references/criteres-ticket.md` compte dix réécritures) ; `depot-jouet.mjs` exporte aussi `dossierDuPaquet()`, où les bancs lisent la commande et la grille du paquet.
+- 2026-12-23 — Jamais vérifié à la clôture, et dit tel quel dans la recette : `pnpm install` d'un paquet du scope par la CI GitHub Actions d'un projet, toute installation par CircleCI, une plateforme de déploiement. Le premier projet reposé le prouvera.
