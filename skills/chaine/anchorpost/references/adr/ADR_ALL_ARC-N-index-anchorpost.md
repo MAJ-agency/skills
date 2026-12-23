@@ -22,7 +22,7 @@ Ce projet est lu par Anchorpost, qui montre à la MOA ses règles métier, leurs
 - **Anchorpost analyse le dépôt** — chaque retouche de la forme d'un projet casse l'application ; le contrat est implicite et invérifiable côté projet.
 - **Calcul côté serveur sans fichier commis** — rien dans le dépôt pour les agents (la revue de ticket veut savoir quelles règles ont une preuve), pas de retour local avant le push, Anchorpost dans le chemin critique de la CI.
 - **Scripts copiés par le skill** — un analyseur et un validateur de schéma qui évoluent, copiés dans chaque dépôt, divergent au premier correctif.
-- **Paquet public sur npmjs.com** — la CLI doit utiliser un paquet privé de l'organisation, et un paquet public ne peut pas dépendre d'un paquet privé (Anchorpost `ADR_ALL_ARC-24`).
+- **Paquet public sur npmjs.com** — le code compilé de la CLI resterait lisible par tous (Anchorpost `ADR_ALL_ARC-24`).
 - **Une CLI connectée au service** — une authentification de plus, et un canal d'écriture qui contournerait le dépôt comme seule source de vérité.
 - **Un README du registre généré pour la lecture humaine** — l'index est l'annuaire, Anchorpost la lecture ; un second artefact généré double l'information.
 
