@@ -7,6 +7,7 @@
 # s'arrêtent par un `if:` d'étape. Un brouillon s'arrête vert sans vérification (P-79) ; `ready_for_review` relance.
 # Le titre et le corps sont écrits par l'auteur : ils passent par `env:`, jamais dans un `run:` (gate actions-durcie) ;
 # la tête, la base et le sommet sont confirmés par git dans pr-titre.mjs.
+# Paquets privés du scope `@maj-agency` : même réglage que ci.yml (setup-node, puis le jeton du run sur `pnpm install` seul).
 name: PR titre
 on:
   pull_request:
@@ -17,6 +18,7 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  packages: read
   pull-requests: read
 jobs:
   pr-titre:
@@ -30,6 +32,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: "@maj-agency"
       - name: Périmètre des changements
         id: perimetre
         run: node scripts/ci/perimetre.mjs
@@ -40,6 +44,8 @@ jobs:
           pnpm --version
       - name: pnpm install
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.titre == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
       - name: Titre et description, comme le capitaine
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.titre == 'true'

@@ -19,6 +19,8 @@
 #   - Aucune expression `${{ … }}` dans un `run:` : une valeur de l'événement passe par `env:`.
 #   - Permissions déclarées, en lecture seule ; actions épinglées par empreinte de 40 caractères, version en clair après.
 #   - Ni cache, ni action tierce pour pnpm : pnpm s'installe par npm, comme sous CircleCI.
+#   - Paquets privés du scope `@maj-agency` (GitHub Packages) : setup-node pose la ligne du registre dans un fichier
+#     hors du dépôt, et le jeton du run (`packages: read`) n'est donné qu'à l'étape `pnpm install`.
 #
 # MARQUEURS `# socle-tests:<lieu>` : le skill socle-tests insère ses morceaux juste avant chacun. Ne pas les retirer.
 name: CI
@@ -33,6 +35,7 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  packages: read
 jobs:
   # Les messages de commit (jumeau du hook commit-msg), puis le miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes qui lisent la
   # documentation que le diff touche, d'après leurs déclarations (CHECK_DOC_SEULE=1, CHECK_BASE=origin/<base de la PR>, la base lue dans
@@ -48,6 +51,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: "@maj-agency"
       - name: Périmètre des changements
         id: perimetre
         run: node scripts/ci/perimetre.mjs
@@ -58,6 +63,8 @@ jobs:
           pnpm --version
       - name: pnpm install
         if: steps.perimetre.outputs.pret == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
       # Jumeau CI du hook commit-msg, en tête : PR → les commits hors develop ; push → ceux du premier parent. `pnpm exec` :
       # commitlint cherche `@commitlint/config-conventional` dans le node_modules du dépôt.
@@ -156,6 +163,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: "@maj-agency"
       - name: Périmètre des changements
         id: perimetre
         run: node scripts/ci/perimetre.mjs
@@ -166,6 +175,8 @@ jobs:
           pnpm --version
       - name: pnpm install
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
       - name: Suites Postgres de l'API (test:db)
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'

@@ -118,7 +118,7 @@ test("le job mutation (CircleCI) : les règles chaque dimanche, le noyau à la d
   assert.ok(texte.indexOf("name: Synthèse par règle") < texte.indexOf("- store_artifacts:"), "la mesure se publie après que la synthèse l'a écrite");
   // La mutation a son workflow, sur `planifie` seul (planification du dimanche ou pipeline à la main) : jamais à un push.
   exiger(`${CIRCLECI_TESTS}/workflows.yml`, [
-    "mutation: when: or: - equal: [mutation, << pipeline.parameters.planifie >>] - equal: [mutation-noyau, << pipeline.parameters.planifie >>] jobs: - perimetre - mutation: requires: [perimetre]",
+    "mutation: when: or: - equal: [mutation, << pipeline.parameters.planifie >>] - equal: [mutation-noyau, << pipeline.parameters.planifie >>] jobs: - perimetre - mutation: context: [{{PROJET}}-paquets-lecture] requires: [perimetre]",
   ]);
   for (const f of ["parametres.yml", "workflow-push.yml"]) assert.ok(!existsSync(join(RACINE, CIRCLECI_TESTS, f)), `${f} : plus de paramètre cible ni de mutation à chaque push`);
   // La couverture et les preuves : sur une PR seule, la base lue dans le périmètre, jamais interpolée.

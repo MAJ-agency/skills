@@ -136,6 +136,16 @@ test('un paquet prévu et un non prévu, un alias ou une option de source : la c
   assert.equal(decisionCommande('pnpm add -E --filter=@x/web leaflet', ctx), null);
 });
 
+test('pnpm add -D -w d’un paquet prévu du scope passe, -Dw est refusé, pnpm update n’est pas un ajout', () => {
+  for (const [paquet, plage] of [['@maj-agency/skills', '^0.1.0'], ['@maj-agency/anchorpost', '^2.0.4']]) {
+    const ctx = prevus([paquet]);
+    assert.equal(decisionCommande(`pnpm add -D -w ${paquet}@${plage}`, ctx), null, paquet);
+    assert.equal(decisionCommande(`pnpm add -Dw ${paquet}@${plage}`, ctx).decision, 'refuser', `${paquet} : -Dw`);
+    assert.equal(decisionCommande(`pnpm add -D -w ${paquet}@${plage}`, prevus([])).decision, 'refuser', `${paquet} : non prévu`);
+    for (const commande of [`pnpm update -w ${paquet}`, `pnpm update -w --latest ${paquet}`]) assert.equal(decisionCommande(commande, prevus([])), null, commande);
+  }
+});
+
 test('ticket introuvable (contexte null ou vide) : refusé ; les refus restent', () => {
   assert.equal(decisionCommande('pnpm add leaflet', prevus(null)).decision, 'refuser');
   assert.equal(decisionCommande('pnpm add leaflet', prevus([])).decision, 'refuser');
