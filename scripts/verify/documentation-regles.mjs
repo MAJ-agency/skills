@@ -128,6 +128,86 @@ export function globEnRegex(motif) {
 export const correspond = (chemin, motifs) => motifs.some((m) => globEnRegex(m).test(chemin));
 /** Une marque `{{…}}` restée dans un motif : la fiche n'a pas été remplie pour le dépôt. */
 export const marqueNonRemplie = (motifs) => motifs.some((m) => m.includes('{{'));
+/** Les lignes de la fiche qu'on remplit pour le dépôt : une marque `{{…}}` y reste, accents graves dedans ou non. */
+const LIGNES_A_REMPLIR = ['Fichiers de règle :', 'Hors du contrôle des redites :', 'Hors de la fiche :', 'Glossaire :'];
+export const ligneNonRemplie = (fiche) =>
+  String(fiche)
+    .split(/\r?\n/)
+    .some((l) => LIGNES_A_REMPLIR.some((d) => l.startsWith(d)) && l.includes('{{'));
+
+// ── La fiche et la structure du dépôt ──
+
+/**
+ * Les documents `.md` suivis qui ne relèvent pas de la documentation : la ligne « Hors de la fiche : `<motif>`, … ».
+ * Ligne absente ou sans motif : aucun (chaque document `.md` suivi relève alors des `paths:`).
+ */
+export const motifsHorsFiche = (fiche) => motifsDeLigne(fiche, 'Hors de la fiche :') ?? [];
+
+/**
+ * L'endroit qu'un chemin de la fiche désigne dans le dépôt : le chemin lui-même s'il est littéral ; sinon le dossier qui
+ * précède sa première partie variable (`*`, `?`, `<…>`, `{…}`, `…`). `null` pour ce qui n'est pas un chemin du dépôt
+ * (espace, `#`, `@`, `:`, absolu, ou rien de littéral avant la partie variable).
+ */
+export function endroitDe(chemin) {
+  const c = String(chemin).trim().replace(/^(?:\.\/)+/, '');
+  if (!c || /[\s#@:]/.test(c) || c.startsWith('/') || c.startsWith('..')) return null;
+  if (!c.includes('/') && !c.endsWith('.md')) return null;
+  const i = c.search(/[*?<{…]/);
+  if (i === -1) return c;
+  const dossier = c.slice(0, c.lastIndexOf('/', i) + 1);
+  return dossier || null;
+}
+
+/**
+ * Les endroits où la fiche range la documentation : les chemins entre accents graves de la colonne « Son seul endroit »
+ * de la table de `## Quelle information va où`, et ceux de la ligne « Fichiers de règle : ». Uniques, dans l'ordre.
+ */
+export function endroitsNommes(fiche) {
+  const chemins = [];
+  for (const l of (section(fiche, 'Quelle information va où') ?? '').split('\n')) {
+    if (SEPARATEUR.test(l)) continue;
+    const cellules = l.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/);
+    if (cellules.length < 2) continue;
+    const cellule = cellules[1];
+    chemins.push(...[...cellule.matchAll(/`([^`]+)`/g)].map((m) => m[1]));
+  }
+  chemins.push(...(motifsRegles(fiche) ?? []));
+  return [...new Set(chemins.map(endroitDe).filter(Boolean))];
+}
+
+/** Un endroit existe quand un fichier suivi est ce chemin, ou vit sous ce dossier. */
+export const endroitPresent = (endroit, suivis) => suivis.some((f) => f === endroit || f.startsWith(endroit.endsWith('/') ? endroit : `${endroit}/`));
+
+/**
+ * Où un déplacement a mené un endroit : `renommages` sont les paires `[source, destination]` du commit qui en a retiré
+ * le dernier fichier ; rend la destination du premier fichier de l'endroit qui a été déplacé, ramenée à l'endroit
+ * (`docs/features/` et `docs/features/a/x.md` → `docs/fonctionnalites/a/x.md` donnent `docs/fonctionnalites/`), ou `null`
+ * si aucun fichier de l'endroit n'a été déplacé (l'endroit a été vidé, pas déplacé).
+ */
+export function destination(endroit, renommages) {
+  for (const [source, cible] of renommages) {
+    if (source === endroit) return cible;
+    if (!endroit.endsWith('/') || !source.startsWith(endroit)) continue;
+    const reste = source.slice(endroit.length);
+    return cible.endsWith(`/${reste}`) ? cible.slice(0, -reste.length) : cible;
+  }
+  return null;
+}
+
+/**
+ * Les endroits nommés par la fiche qui ont été déplacés : absents de l'arbre, et dont l'historique montre que le commit
+ * qui en a retiré le dernier fichier l'a déplacé (`deplacement(endroit)` rend `{ commit, vers }`, ou `null`). Un endroit
+ * qui n'a jamais existé, ou qui a été vidé sans être déplacé, n'est pas rendu : un dossier naît avec son premier fichier.
+ */
+export function endroitsDisparus(endroits, suivis, deplacement) {
+  return endroits.filter((e) => !endroitPresent(e, suivis)).flatMap((e) => {
+    const d = deplacement(e);
+    return d ? [{ endroit: e, ...d }] : [];
+  });
+}
+
+/** Les documents `.md` suivis que ni les `paths:` de la fiche ni sa ligne « Hors de la fiche : » ne couvrent. */
+export const documentsHorsFiche = (suivis, chemins, horsFiche) => suivis.filter((f) => f.endsWith('.md') && !correspond(f, chemins) && !correspond(f, horsFiche));
 
 // ── Le glossaire ──
 

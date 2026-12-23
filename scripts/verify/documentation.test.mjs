@@ -19,6 +19,12 @@ import {
   lignesTouchees,
   marqueurs,
   message,
+  documentsHorsFiche,
+  endroitDe,
+  endroitsDisparus,
+  destination,
+  endroitsNommes,
+  motifsHorsFiche,
   motifsHorsRedites,
   motifsRegles,
   motsInterdits,
@@ -47,6 +53,7 @@ const fiche = ({ interdits = ANCIENS, regles = 'docs/metier/regles/**/RULE_*.md'
 paths:
   - "docs/**"
   - "GLOSSARY.md"
+  - "CONTEXT.md"
   - "**/README.md"
 ---
 
@@ -57,6 +64,8 @@ paths:
 Fichiers de règle : \`${regles}\`.
 
 Hors du contrôle des redites : \`docs/sources/**\`.
+
+Hors de la fiche : \`apps/**/notes.md\`, \`.claude/rules/**\`.
 ${glossaire ? `\n## Le glossaire\n\n${nomme === null ? '' : `Glossaire : ${nomme}\n\n`}Interdit dans une entrée : ${interdits.map((m) => `« ${m} »`).join(', ')}.\n\nNi un renvoi : un identifiant \`RULE_\`, une décision \`A-n\`.\n` : ''}
 ## Ce qu'on ne fait jamais
 
@@ -503,4 +512,75 @@ test('contrôle : une dette du glossaire déjà gelée sans redites gèle les re
   assert.doesNotMatch(g.stdout, /entrée\(s\) du glossaire/);
   assert.deepEqual(lireDette(racine).entrees, ['GLOSSARY.md#club'], 'la dette du glossaire ne grandit pas');
   assert.equal(Object.keys(lireDette(racine).redites).length, 1);
+});
+
+// ── La fiche suit la structure du dépôt ──
+
+const TABLE = `## Quelle information va où
+
+| Information | Son seul endroit | Ne contient jamais |
+| --- | --- | --- |
+| Une spec | \`docs/features/<feature>/<ctx>/<ID>.spec.md\` | une tâche |
+| Une ADR | \`docs/adr/\` | une règle |
+| Démarrer | \`README.md\` (pour un humain), \`CLAUDE.md\` | un renvoi |
+| Une décision | \`P-n\` dans \`## Decisions-so-far\` de la carte | le contenu |
+`;
+
+test('fiche : les endroits nommés se lisent dans la colonne « Son seul endroit » et la ligne « Fichiers de règle »', () => {
+  const laFiche = fiche().replace('## Quelle information va où\n', TABLE);
+  assert.deepEqual(endroitsNommes(laFiche), ['docs/features/', 'docs/adr/', 'README.md', 'CLAUDE.md', 'docs/metier/regles/']);
+  assert.equal(endroitDe('docs/issues/*/sources/'), 'docs/issues/');
+  assert.equal(endroitDe('…/issues/x.md'), null, 'rien de littéral avant la partie variable');
+  assert.equal(endroitDe('./docs/adr/'), 'docs/adr/', 'le ./ de tête retiré');
+  const sansBarreDeTete = fiche().replace('## Quelle information va où\n', `## Quelle information va où\n\nInformation | Son seul endroit\n--- | ---\nUne ADR | \`docs/adr/\`\nUn choix \\| une option | \`docs/choix/\`\n`);
+  assert.deepEqual(endroitsNommes(sansBarreDeTete).slice(0, 2), ['docs/adr/', 'docs/choix/'], 'table sans | de tête, | échappé dans une cellule');
+  for (const pasUnChemin of ['P-n', '## Decisions-so-far', 'MAJ-agency/skills#<n>', 'sans objet', '/etc/x', '../x']) assert.equal(endroitDe(pasUnChemin), null, pasUnChemin);
+});
+
+test('fiche : la ligne « Hors de la fiche : » donne des motifs ; absente : aucun', () => {
+  assert.deepEqual(motifsHorsFiche(fiche()), ['apps/**/notes.md', '.claude/rules/**']);
+  assert.deepEqual(motifsHorsFiche('# Fiche\n'), []);
+  assert.deepEqual(documentsHorsFiche(['docs/a.md', 'apps/api/notes.md', 'AGENTS.md', 'src/a.ts'], ['docs/**'], ['apps/**/notes.md']), ['AGENTS.md']);
+});
+
+test('endroits disparus : absent et déplacé dans l’historique, refusé ; absent sans déplacement, ou présent, passe', () => {
+  const suivis = ['docs/fonctionnalites/a.md', 'README.md'];
+  const deplacement = (e) => (e === 'docs/features/' ? { commit: 'a1b2c3d', vers: 'docs/fonctionnalites/' } : null);
+  assert.deepEqual(endroitsDisparus(['docs/features/', 'docs/adr/', 'README.md'], suivis, deplacement), [{ endroit: 'docs/features/', commit: 'a1b2c3d', vers: 'docs/fonctionnalites/' }]);
+  assert.equal(destination('docs/features/', [['src/a.ts', 'src/b.ts'], ['docs/features/x/a.md', 'docs/fonctionnalites/x/a.md']]), 'docs/fonctionnalites/');
+  assert.equal(destination('docs/questions.md', [['docs/questions.md', 'docs/archives/questions.md']]), 'docs/archives/questions.md');
+  assert.equal(destination('docs/programmes/', [['docs/adr/a.md', 'docs/adr/b.md']]), null, 'vidé, pas déplacé');
+});
+
+test('contrôle : un dossier nommé par la fiche puis déplacé est refusé, avec le commit ; un dossier jamais créé passe', () => {
+  const laFiche = fiche().replace('## Quelle information va où\n', TABLE);
+  const { racine, git } = jouet({ laFiche, fichiers: { 'docs/features/x/all/SPEC_ALL_SOC-1-x.spec.md': '# Spec\n', 'README.md': '# Projet\n' } });
+  const avant = controle(racine);
+  assert.equal(avant.status, 0, avant.stderr);
+  git('mv', 'docs/features', 'docs/fonctionnalites');
+  git('commit', '-q', '-m', 'renomme le dossier des specs');
+  const commit = git('rev-parse', '--short', 'HEAD').trim();
+  const r = controle(racine);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, new RegExp(`nomme \`docs/features/\` comme endroit de la documentation, déplacé vers \`docs/fonctionnalites/\` au commit ${commit}`));
+  assert.doesNotMatch(r.stderr, /docs\/adr\//, 'docs/adr/ n’a jamais existé : il naîtra avec la première ADR');
+});
+
+test('contrôle : un dossier nommé par la fiche et vidé sans être déplacé passe', () => {
+  const laFiche = fiche().replace('## Quelle information va où\n', TABLE);
+  const { racine, git } = jouet({ laFiche, fichiers: { 'docs/features/x/all/SPEC_ALL_SOC-1-x.spec.md': '# Spec\n', 'README.md': '# Projet\n' } });
+  git('rm', '-q', '-r', 'docs/features');
+  git('commit', '-q', '-m', 'archive les specs');
+  const r = controle(racine);
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('contrôle : un document .md hors des paths: est refusé ; couvert par « Hors de la fiche : », il passe', () => {
+  const r = controle(jouet({ fichiers: { 'docs/guides/demarrer.md': '# Démarrer\n', 'AGENTS.md': '# Agents\n', 'apps/api/notes.md': '# Notes\n' } }).racine);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /AGENTS\.md : document hors de la fiche, aucun motif des paths: de \.claude\/rules\/documentation\.md ne le couvre/);
+  assert.doesNotMatch(r.stderr, /docs\/guides|apps\/api\/notes/);
+  const marque = controle(jouet({ laFiche: fiche().replace('`apps/**/notes.md`, `.claude/rules/**`', '{{les motifs, entre accents graves, des fichiers `.md` suivis qui ne sont pas de la documentation, ou « aucun »}}') }).racine);
+  assert.equal(marque.status, 1, 'la marque du gabarit, accents graves dedans');
+  assert.match(marque.stderr, /une marque \{\{…\}\} n'est pas remplie \(paths:, « Fichiers de règle : », « Hors du contrôle des redites : », « Hors de la fiche : »/);
 });
