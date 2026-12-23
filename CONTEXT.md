@@ -113,7 +113,7 @@ Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, 
 _Avoid_: label, dans la prose du régime 8
 
 **Étiquette de cas**:
-La marque `[RULE_…#<cas>]` dans le titre d'un test, qui dit le cas attendu d'une règle que ce test prouve ; sans `#<cas>`, elle nomme la règle seule. En code : `ETIQUETTE` et `etiquettesSansCas` (`preuves-cas.mjs`, skill `tickets`), les étiquettes qui visent un cas que l'en-tête de la règle ne déclare pas.
+La marque `[RULE_…#<cas>]` dans le titre d'un test, qui dit le cas attendu d'une règle que ce test prouve ; sans `#<cas>`, elle nomme la règle seule. En code : `ETIQUETTE` et `etiquettesSansCas` (`@maj-agency/skills/preuves`), les étiquettes qui visent un cas que l'en-tête de la règle ne déclare pas.
 _Avoid_: tag, label
 
 **Auteur**:
@@ -189,11 +189,11 @@ Le réglage d'un projet (`lots` du contrat, lu sur develop) sous lequel le capit
 _Avoid_: train, merge queue, batch
 
 **Niveau exigé**:
-Les niveaux de preuve (`P0`, `P1`, `P2`) qui suffisent à prouver un cas attendu d'une règle. En code : la grille `preuves-grille.json` et `preuves-cas.mjs --exigences`, skill `tickets`.
+Les niveaux de preuve (`P0`, `P1`, `P2`) qui suffisent à prouver un cas attendu d'une règle. En code : `maj-preuves --exigences`, et la grille commune de `@maj-agency/skills/preuves`.
 _Avoid_: niveau requis écrit dans la règle, nombre de tests
 
 **Mode des preuves**:
-Le réglage d'un projet qui dit la suite donnée à un écart dans les preuves des cas, sans index Anchorpost : un avertissement ou un arrêt. En code : `regles.preuves` du contrat (`observe`, `enforce`), lu par `preuves-cas.mjs` (`modeDesPreuves`).
+Le réglage d'un projet qui dit la suite donnée à un écart dans les preuves des cas, sans index Anchorpost : un avertissement ou un arrêt. En code : `regles.preuves` du contrat (`observe`, `enforce`), lu par `modeDesPreuves` (`@maj-agency/skills/preuves`).
 _Avoid_: mode strict, sufficiency (le réglage de l'index)
 
 **Verrou du passage**:

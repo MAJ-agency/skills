@@ -498,7 +498,8 @@ export function enTeteDeRegle(contenu) {
  * cas, casNonRetenus }`. Même lecteur que `enTeteDeRegle`, mêmes refus de forme (`Illisible`) ; une entrée sans `id` ou
  * sans `reason` lisible vaut `null` à sa place, que le contrôle refuse. `casNonRetenus` vaut `null` quand la clé
  * existe sans être une liste. `genres` : le `kind` de chaque cas, dans l'ordre de `cas` (`null` sans `kind` lisible),
- * pour le niveau exigé que compte `preuves-cas.mjs` du skill tickets.
+ * comme la même lecture dans le paquet `@maj-agency/skills` (`en-tete-de-regle.mjs`), dont `maj-preuves` tire le
+ * niveau exigé.
  */
 export function casDeRegle(contenu) {
   const m = EN_TETE.exec(contenu);

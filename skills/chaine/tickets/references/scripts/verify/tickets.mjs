@@ -60,17 +60,16 @@
  *      n'est pas du JSON : sortie 1, la cause dite, quel que soit le pivot ou le régime, `--elaguer` et `--geler-*` compris ;
  *      sans index au pivot 3 mais au pivot 3 par la clé `regles.schema` de `.claude/chaine.json` (un projet qui a retiré
  *      l'outil Anchorpost) : la même règle, la criticité, les cas et leurs genres lus dans l'en-tête de chaque règle par
- *      `preuves-cas.mjs`, au mode `regles.preuves` du contrat (`observe` par défaut, `enforce` refuse ; une autre valeur :
- *      sortie 2), et chaque étiquette de test `[RULE_…#cas]` qui vise un cas non déclaré signalée ; un contrat ou un
- *      en-tête de règle illisibles : sortie 2 ; `scripts/chaine/double-relecture.mjs` absent ou d'avant la lecture des
- *      cas : sortie 2. Avec la grille `preuves-grille.json` posée à côté de `preuves-cas.mjs` (avec ou sans index), le niveau
- *      du fichier prévu de chaque cas se juge aussi : le premier chemin entre accents graves de la colonne « Preuve » de
+ *      le calcul du paquet `@maj-agency/skills`, au mode `regles.preuves` du contrat (`observe` par défaut, `enforce`
+ *      refuse ; une autre valeur : sortie 2), et chaque étiquette de test `[RULE_…#cas]` qui vise un cas non déclaré
+ *      signalée ; un contrat ou un en-tête de règle illisibles : sortie 2. Au pivot 3, avec ou sans index, le niveau du
+ *      fichier prévu de chaque cas se juge aussi, par la grille commune du paquet et les `cheminsDuProjet` de
+ *      `scripts/verify/preuves-grille.json` : le premier chemin entre accents graves de la colonne « Preuve » de
  *      sa ligne ; un niveau que la grille refuse pour le genre du cas et la criticité de la règle, un fichier qu'aucun
  *      motif ne range, une ligne sans fichier prévu ni `sans test : prouvé par <ticket>` sont des écarts (une autre raison
- *      après `sans test :` ne dispense pas du fichier prévu). Une grille mal
- *      formée : sortie 2. Une pièce absente ou trop ancienne (`preuves-cas.mjs`, la grille, un lecteur d'en-tête qui ne
- *      rend pas les genres) : la part qu'elle porte n'est pas jugée, une ligne d'avertissement la nomme avec la commande
- *      de repose, la sortie ne change pas ;
+ *      après `sans test :` ne dispense pas du fichier prévu). Une grille mal formée au pivot 3 : sortie 2 ; hors du
+ *      pivot 3, elle n'est pas lue. Sans le paquet (absent, ou antérieur à 0.1.0) : la part qu'il porte n'est pas jugée,
+ *      une ligne d'avertissement le dit avec la commande d'installation, la sortie ne change pas ;
  *  17. un ticket `ready-for-agent` (hors dette) dit le test qui prouve chaque comportement attendu : chaque ligne du tableau
  *      de `## Surfaces` nomme dans sa colonne « Preuve » un fichier de test entre accents graves ou le titre exact d'un test
  *      entre « » ou "", ou porte `sans test : <raison>`, l'exception écrite (vérifié à la main, ou prouvé par un autre
@@ -85,7 +84,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 // La grammaire est posée par socle-monorepo, pas par ce skill : sans elle, un refus qui la nomme
 // plutôt qu'un module introuvable.
 if (!existsSync(new URL('../docs/identifiants.mjs', import.meta.url))) {
@@ -295,20 +294,61 @@ if (existsSync(INDEX_ANCHORPOST)) {
 }
 
 // Sans index au pivot 3, la clé `regles.schema` du contrat peut mettre le projet au pivot 3 (un projet qui a retiré
-// l'outil Anchorpost) : la criticité, les cas et leurs genres se lisent alors dans l'en-tête de chaque règle, par
-// `preuves-cas.mjs`, au mode `regles.preuves` du contrat (`observe` par défaut) ; les étiquettes de test qui visent un
-// cas non déclaré sont signalées. Avec la grille posée (`preuves-grille.json`, à côté de `preuves-cas.mjs`), le niveau
-// du fichier prévu de chaque cas se juge aussi, avec ou sans index. Une pièce absente ou trop ancienne (`preuves-cas.mjs`,
-// la grille, un lecteur d'en-tête sans `genres`) n'arrête rien : une ligne la nomme, avec la commande de repose ; une
-// pièce mal formée (grille, contrat, en-tête de règle) : sortie 2. Le lecteur d'en-tête lui-même absent, ou d'avant la
-// lecture des cas : sortie 2, comme au ticket 2 (sans lui, ni la criticité ni les cas ne se lisent).
+// l'outil Anchorpost) : la criticité, les cas et leurs genres se lisent alors dans l'en-tête de chaque règle, au mode
+// `regles.preuves` du contrat (`observe` par défaut) ; les étiquettes de test qui visent un cas non déclaré sont
+// signalées. Au pivot 3, avec ou sans index, le niveau du fichier prévu de chaque cas se juge aussi. Ce calcul vient du
+// paquet `@maj-agency/skills`, résolu depuis le dossier de ce script. Sans lui, rien ne s'arrête : une ligne le dit, avec
+// la commande d'installation. Une pièce mal formée (grille, contrat, en-tête de règle) : sortie 2.
 const etiquettesSansCas = [];
 const piecesManquantes = [];
-const PREUVES_CAS = new URL('./preuves-cas.mjs', import.meta.url);
-const REPOSE_TICKETS = 'rejouer /maj-skills:tickets poser (étape 1 : scripts/verify/, puis --reposer-grille)';
-const REPOSE_FUSIONNER = 'rejouer /maj-skills:fusionner poser (scripts/chaine/double-relecture.mjs)';
-const preuvesCas = existsSync(PREUVES_CAS) ? await import(PREUVES_CAS.href) : null;
-if (!preuvesCas) {
+/** Le calcul des preuves du paquet ; `null` s'il n'est pas installé, ou d'avant `./preuves`. Toute autre erreur remonte. */
+async function calculDesPreuves() {
+  try {
+    return await import('@maj-agency/skills/preuves');
+  } catch (e) {
+    if (e.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') return null;
+    if (e.code === 'ERR_MODULE_NOT_FOUND' && e.message.includes("Cannot find package '@maj-agency/skills'")) return null;
+    throw e;
+  }
+}
+const sansLePaquet = (nonJuge) =>
+  `@maj-agency/skills absent ou antérieur à 0.1.0 : ${nonJuge} ; installer : pnpm add -D -w @maj-agency/skills@^0.1.0 (accès au registre : docs/agents/chaine-admin.md)`;
+const preuves = await calculDesPreuves();
+/** Joue une lecture du paquet : une pièce mal formée (`Illisible`) arrête le gate en 2, `suite` après la cause. */
+const lireOuSortir = (lecture, suite = '') => {
+  try {
+    return lecture();
+  } catch (e) {
+    if (!(e instanceof preuves.Illisible)) throw e;
+    console.error(`tickets : ${e.message}${suite}`);
+    process.exit(2);
+  }
+};
+// La grille du projet qui porte ce script, jamais celle de l'arbre que `PROJET_RACINE` désigne ; lue au pivot 3 seulement.
+const lireLaGrille = () => lireOuSortir(() => preuves.lireGrille(fileURLToPath(new URL('../..', import.meta.url))));
+const niveauxDe = (grille) => ({
+  duChemin: (chemin) => preuves.niveauDuChemin(chemin, grille),
+  acceptes: (criticite, genre) => (preuves.GENRES.includes(genre) ? preuves.niveauxAcceptes(grille, criticite, genre) : preuves.NIVEAUX),
+  enMots: preuves.niveauxEnMots,
+});
+if (suffisance) {
+  // Avec un index au pivot 3 : le K3 de l'index, et le niveau prévu, les genres lus dans l'index.
+  if (!preuves) piecesManquantes.push(sansLePaquet("le niveau des fichiers prévus n'est pas jugé"));
+  else {
+    const lue = suffisance.regle;
+    const parCle = new Map((JSON.parse(readFileSync(INDEX_ANCHORPOST, 'utf8')).rules ?? []).filter((r) => typeof r?.key === 'string').map((r) => [r.key, r]));
+    suffisance = {
+      ...suffisance,
+      niveaux: niveauxDe(lireLaGrille()),
+      regle: (id) => {
+        const r = lue(id);
+        if (!r) return r;
+        const kinds = new Map((Array.isArray(parCle.get(id)?.cases) ? parCle.get(id).cases : []).map((c) => [c?.id, c?.kind]));
+        return { ...r, genres: r.cas.map((c) => kinds.get(c) ?? null) };
+      },
+    };
+  }
+} else if (!preuves) {
   let auContrat = false;
   try {
     const schema = JSON.parse(readFileSync(join(ROOT, '.claude/chaine.json'), 'utf8'))?.regles?.schema;
@@ -316,91 +356,36 @@ if (!preuvesCas) {
   } catch {
     // Sans contrat lisible, rien à dire ici : la règle 14 et les autres gates le jugent.
   }
-  if (auContrat && !suffisance) piecesManquantes.push(`scripts/verify/preuves-cas.mjs absent : la preuve suffisante n'est pas jugée sans index ; ${REPOSE_TICKETS}`);
-} else {
-  let grille = null;
-  try {
-    grille = preuvesCas.lireGrille(preuvesCas.GRILLE, ROOT);
-  } catch (e) {
-    console.error(`tickets : ${e.message}`);
-    process.exit(2);
-  }
-  if (!grille) piecesManquantes.push(`scripts/verify/preuves-grille.json absente : le niveau des fichiers prévus n'est pas jugé ; ${REPOSE_TICKETS}`);
-  const niveaux = grille && {
-    duChemin: (chemin) => preuvesCas.niveauDuChemin(chemin, grille),
-    acceptes: (criticite, genre) => (preuvesCas.GENRES.includes(genre) ? preuvesCas.niveauxAcceptes(grille, criticite, genre) : preuvesCas.NIVEAUX),
-    enMots: preuvesCas.niveauxEnMots,
-  };
-  if (suffisance) {
-    // Avec un index au pivot 3 : le K3 de l'index, et le niveau prévu, les genres lus dans l'index.
-    if (niveaux) {
-      const lue = suffisance.regle;
-      const parCle = new Map((JSON.parse(readFileSync(INDEX_ANCHORPOST, 'utf8')).rules ?? []).filter((r) => typeof r?.key === 'string').map((r) => [r.key, r]));
-      suffisance = {
-        ...suffisance,
-        niveaux,
-        regle: (id) => {
-          const r = lue(id);
-          if (!r) return r;
-          const kinds = new Map((Array.isArray(parCle.get(id)?.cases) ? parCle.get(id).cases : []).map((c) => [c?.id, c?.kind]));
-          return { ...r, genres: r.cas.map((c) => kinds.get(c) ?? null) };
-        },
-      };
-    }
-  } else {
-    let source;
-    let mode;
+  if (auContrat) piecesManquantes.push(sansLePaquet("la preuve suffisante n'est pas jugée sans index"));
+} else if (lireOuSortir(() => preuves.sourceDesCas(ROOT), ' : le pivot des règles ne se lit pas (skill criticite, étape 1)') === 'en-têtes') {
+  const mode = lireOuSortir(() => preuves.modeDesPreuves(ROOT));
+  const grille = lireLaGrille();
+  const lues = new Map();
+  for (const [id, f] of fichiersDesRegles)
     try {
-      source = preuvesCas.sourceDesCas(ROOT);
+      const r = preuves.regleSelonLEnTete(preuves.lireSur(ROOT, f));
+      // Un cas sans genre, ou d'un genre hors des quatre : un en-tête mal formé, comme pour `maj-preuves` ; le schéma de
+      // la CLI refuse aussi ces en-têtes.
+      r.cas.forEach((c, i) => {
+        if (!preuves.GENRES.includes(r.genres[i])) throw new Error(`le cas ${c} ${r.genres[i] == null ? "n'a pas de genre (`kind`)" : `a un genre illisible (${JSON.stringify(r.genres[i])})`} : attendu nominal, edge, invalid ou refusal`);
+      });
+      lues.set(id, { fichier: f, ...r });
     } catch (e) {
-      console.error(`tickets : ${e.message} : le pivot des règles ne se lit pas (skill criticite, étape 1)`);
+      // Un en-tête mal formé est une pièce mal formée : sortie 2, le fichier et la cause nommés.
+      console.error(`tickets : ${f} : en-tête illisible (${e.message}) : la criticité et les cas de la règle ne se lisent pas`);
       process.exit(2);
     }
-    if (source === 'en-têtes') {
-      try {
-        mode = preuvesCas.modeDesPreuves(ROOT);
-      } catch (e) {
-        console.error(`tickets : ${e.message}`);
-        process.exit(2);
+  suffisance = { mode, lieu: "l'en-tête de la règle", regle: (id) => lues.get(id) ?? null, niveaux: niveauxDe(grille) };
+  for (const chemin of preuves.fichiersDeTest(ROOT, grille, ls('*')))
+    for (const { titre, etiquettes, mort } of preuves.titresEtiquetes(preuves.lireSur(ROOT, chemin))) {
+      if (mort) continue;
+      for (const { regle, cas } of etiquettes) {
+        if (cas === null) continue;
+        const r = lues.get(regle);
+        if (r && r.cas.includes(cas)) continue;
+        etiquettesSansCas.push(`${chemin} : preuve suffisante (${mode}) : l'étiquette [${regle}#${cas}] de « ${titre} » vise un ${r ? "cas que l'en-tête de la règle ne déclare pas" : "cas d'une règle absente du registre"}`);
       }
-      let lecteur;
-      try {
-        lecteur = await preuvesCas.lecteurDEnTete(ROOT);
-      } catch (e) {
-        console.error(`tickets : ${e.message}`);
-        process.exit(2);
-      }
-      const avecGenres = typeof preuvesCas.lecteurAvecGenres === 'function' && preuvesCas.lecteurAvecGenres(lecteur);
-      if (!avecGenres && grille) piecesManquantes.push(`scripts/chaine/double-relecture.mjs ne rend pas le genre des cas : le niveau des fichiers prévus n'est pas jugé ; ${REPOSE_FUSIONNER}`);
-      const lues = new Map();
-      for (const [id, f] of fichiersDesRegles)
-        try {
-          const r = preuvesCas.regleSelonLEnTete(preuvesCas.lireSur(ROOT, f), lecteur);
-          // Un cas sans genre, ou d'un genre hors des quatre : un en-tête mal formé (décisions 7 et 18), comme pour
-          // preuves-cas.mjs ; le schéma de la CLI refuse aussi ces en-têtes.
-          if (avecGenres)
-            r.cas.forEach((c, i) => {
-              if (!preuvesCas.GENRES.includes(r.genres[i])) throw new Error(`le cas ${c} ${r.genres[i] == null ? "n'a pas de genre (`kind`)" : `a un genre illisible (${JSON.stringify(r.genres[i])})`} : attendu nominal, edge, invalid ou refusal`);
-            });
-          lues.set(id, { fichier: f, ...r });
-        } catch (e) {
-          // Un en-tête mal formé est une pièce mal formée : sortie 2, le fichier et la cause nommés.
-          console.error(`tickets : ${f} : en-tête illisible (${e.message}) : la criticité et les cas de la règle ne se lisent pas`);
-          process.exit(2);
-        }
-      suffisance = { mode, lieu: "l'en-tête de la règle", regle: (id) => lues.get(id) ?? null, ...(avecGenres && niveaux ? { niveaux } : {}) };
-      for (const chemin of preuvesCas.fichiersDeTest(ROOT, grille, ls('*')))
-        for (const { titre, etiquettes, mort } of preuvesCas.titresEtiquetes(preuvesCas.lireSur(ROOT, chemin))) {
-          if (mort) continue;
-          for (const { regle, cas } of etiquettes) {
-            if (cas === null) continue;
-            const r = lues.get(regle);
-            if (r && r.cas.includes(cas)) continue;
-            etiquettesSansCas.push(`${chemin} : preuve suffisante (${mode}) : l'étiquette [${regle}#${cas}] de « ${titre} » vise un ${r ? "cas que l'en-tête de la règle ne déclare pas" : "cas d'une règle absente du registre"}`);
-          }
-        }
     }
-  }
 }
 
 const erreurs = [...entetesIllisibles];

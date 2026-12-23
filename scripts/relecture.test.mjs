@@ -179,6 +179,8 @@ const RECRITS_TICKET = [
   // Le contrat aussi se lit sur la base (ticket 3 de criticite-sans-anchorpost, décision 20).
   ["    contrat .claude/chaine.json décide seule", "    contrat .claude/chaine.json de la base décide seule"],
   ["    .claude/chaine.json (skill criticite, étape 1)", "    .claude/chaine.json de la base (skill criticite, étape 1)"],
+  // Le compte est fait par le paquet que la base installe (ticket 3 de paquet-des-skills, décisions 8 et 18).
+  ["(paquet `@maj-agency/skills`) : pour chaque cas déclaré", "(paquet `@maj-agency/skills`, celui qu'installe la base) : pour chaque cas déclaré"],
 ];
 const RECRITS_DOCUMENTATION = [
   ["le relecteur", "l'axe"],
@@ -3579,10 +3581,10 @@ test("relecture-bornee, ticket 3 : la session, les gestes, le gabarit, les cas l
 });
 
 // Ticket 3 de criticite-sans-anchorpost : le prompt de l'axe Ticket de la relecture lit le niveau sans index, et son repli.
-test("le prompt de l'axe Ticket de la relecture : le pivot lu dans le contrat d'abord, le niveau sans index, la branche simplifiée d'un projet non reposé", () => {
+test("le prompt de l'axe Ticket de la relecture : le pivot lu dans le contrat d'abord, le niveau sans index, la branche simplifiée d'un projet sans le paquet", () => {
   exigerDans(`${REFERENCES}/prompt-ticket.md`, [
     "quand le projet est au pivot 3 : la clé `regles.schema` du contrat .claude/chaine.json décide seule si elle est présente, sinon le champ \"schema\" de l'index.",
     "pour chaque cas, son genre, les niveaux acceptés, ses preuves et leur niveau lu sur le chemin, `prouve` et `manque` (`no-proof` ou `level-too-low`)",
-    "Si cette section dit « absent » (projet non reposé) et qu'aucun index n'est au pivot 3, tu prends la branche simplifiée de T3",
+    "Si cette section dit « absent » (projet sans le paquet) et qu'aucun index n'est au pivot 3, tu prends la branche simplifiée de T3",
   ]);
 });

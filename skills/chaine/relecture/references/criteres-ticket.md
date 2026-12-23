@@ -1,8 +1,8 @@
 # Critères de l'axe Ticket (liste fermée)
 
-L'axe reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>`, joué sur l'arbre à part : le ticket, sa ligne de spec, ses règles — les lignes `Règles:` et `Prouve:` et chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit le pivot des règles dans la clé `regles.schema` du contrat `.claude/chaine.json` de la base, qui décide seule si elle est présente, sinon dans le champ `schema` de l'index commis du projet, `anchorpost/anchorpost.json` de l'arbre à part ; il lit dans cet index, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; sans index au pivot 3, le compte des preuves et de leur niveau dans la section « Preuves des cas » du contexte (`scripts/verify/preuves-cas.mjs` de la base). Il ne rend que des écarts rattachés à l'un de ces critères. Tout écart est un constat **bloquant** ; ce que le dépôt ne permet pas de trancher est un **doute**.
+L'axe reçoit le **contexte du ticket** (`scripts/chaine/contexte-ticket.mjs <ID>`, joué sur l'arbre à part : le ticket, sa ligne de spec, ses règles — les lignes `Règles:` et `Prouve:` et chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit le pivot des règles dans la clé `regles.schema` du contrat `.claude/chaine.json` de la base, qui décide seule si elle est présente, sinon dans le champ `schema` de l'index commis du projet, `anchorpost/anchorpost.json` de l'arbre à part ; il lit dans cet index, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; sans index au pivot 3, le compte des preuves et de leur niveau dans la section « Preuves des cas » du contexte (faite par `maj-preuves`, du paquet `@maj-agency/skills` installé dans la base). Il ne rend que des écarts rattachés à l'un de ces critères. Tout écart est un constat **bloquant** ; ce que le dépôt ne permet pas de trancher est un **doute**.
 
-Ce bloc est celui du skill `revue-de-ticket` (régime 7), mot pour mot, à neuf réécritures près, que `scripts/relecture.test.mjs` tient : le sous-agent s'y nomme « l'axe » (trois réécritures), « la section de PR » devient « le verdict », un index que le diff n'a pas régénéré est régénéré par son auteur, la session de relecture ne modifiant rien, et la fiche `.claude/rules/tests.md` et le contrat `.claude/chaine.json` se lisent sur la base (deux réécritures chacun) : l'arbre à part ne porte aucun fichier de `.claude/`, et une PR ne peut pas affaiblir la règle qui la juge ; ce qu'elle y change est dans le diff.
+Ce bloc est celui du skill `revue-de-ticket` (régime 7), mot pour mot, à dix réécritures près, que `scripts/relecture.test.mjs` tient : le sous-agent s'y nomme « l'axe » (trois réécritures), « la section de PR » devient « le verdict », un index que le diff n'a pas régénéré est régénéré par son auteur, la session de relecture ne modifiant rien, et la fiche `.claude/rules/tests.md` et le contrat `.claude/chaine.json` se lisent sur la base (deux réécritures chacun), comme le paquet `@maj-agency/skills` qui fait le compte des preuves (une réécriture) : l'arbre à part ne porte aucun fichier de `.claude/`, et une PR ne peut pas affaiblir la règle qui la juge ; ce qu'elle y change est dans le diff.
 
 ```text
 T1  Surfaces prouvées — ticket § « Surfaces ». Chaque ligne de la table surface → test a son test
@@ -65,10 +65,10 @@ T3  Règles citées et leurs preuves — registre de règles, `.claude/rules/tes
     Sans index au pivot 3 — le projet est au pivot 3 par la clé regles.schema du contrat
     .claude/chaine.json de la base (skill criticite, étape 1) et aucun index n'est au schéma "3" —, la
     branche vaut de même, et le compte que (d) lit est la section « Preuves des cas » du contexte,
-    faite par scripts/verify/preuves-cas.mjs (skill tickets) : pour chaque cas déclaré dans
+    faite par `maj-preuves` (paquet `@maj-agency/skills`, celui qu'installe la base) : pour chaque cas déclaré dans
     l'en-tête de la règle, son genre, les niveaux que la grille accepte (`niveaux`), les tests qui
     portent son étiquette avec le niveau de leur chemin, `prouve`, et `manque` quand il ne l'est
-    pas. (b) lit `criticality.level` dans l'en-tête de la règle. Le script compte le niveau
+    pas. (b) lit `criticality.level` dans l'en-tête de la règle. La commande compte le niveau
     d'après le chemin du test ; l'axe juge ce que le chemin ne dit pas : le test affirme ce
     que dit le cas, un `P1` passe vraiment par la route, un `P2` est un vrai parcours. (d) : un
     cas dont `prouve` vaut false est un écart, que `manque` dise `no-proof` ou `level-too-low`,
@@ -76,9 +76,9 @@ T3  Règles citées et leurs preuves — registre de règles, `.claude/rules/tes
     `etiquettesSansCas` qui vise une de ces règles (une étiquette vers un cas que l'en-tête ne
     déclare pas) est un écart. Rien n'est à régénérer : les signes d'un index ancien ne s'y
     appliquent pas, et l'axe ne refait pas le compte. Avec un index au pivot 3, la section
-    donne aussi, pour information, la comparaison du script et de l'index : (d) lit l'index.
-    Repli d'un projet non reposé — la section « Preuves des cas » dit « absent » (le script, sa
-    grille, ou le lecteur d'en-tête qui rend les genres manquent) : avec un index au pivot 3, rien
+    donne aussi, pour information, la comparaison de ce compte et de l'index : (d) lit l'index.
+    Repli d'un projet sans le paquet `@maj-agency/skills` — la section « Preuves des cas » dit
+    « absent » (le paquet manque) : avec un index au pivot 3, rien
     ne change, (d) lit l'index ; sans index, la branche simplifiée : (d) ne lit aucun compte, et
     l'axe juge sur le diff et le dépôt que chaque cas déclaré a un test qui porte son
     étiquette, au niveau que la grille de la fiche des tests du projet (`.claude/rules/tests.md`,

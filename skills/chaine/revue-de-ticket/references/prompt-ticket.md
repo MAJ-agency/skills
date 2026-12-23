@@ -30,11 +30,11 @@ contrat .claude/chaine.json décide seule si elle est présente, sinon le champ 
 Avec un index au pivot 3, la CLI Anchorpost compte les cas ; tu juges ce qu'elle ne juge pas, et
 tu lis dans l'index ce qu'elle a compté (critère T3), quelle que soit la criticité de la règle.
 Sans index au pivot 3, le compte est la section « Preuves des cas » du contexte, faite par
-scripts/verify/preuves-cas.mjs : pour chaque cas, son genre, les niveaux acceptés, ses preuves et
+`maj-preuves` (paquet `@maj-agency/skills`) : pour chaque cas, son genre, les niveaux acceptés, ses preuves et
 leur niveau lu sur le chemin, `prouve` et `manque` (`no-proof` ou `level-too-low`) ; tu le lis de
 même, sans le refaire, et tu juges ce que le chemin ne dit pas : le test affirme ce que dit le
 cas, un `P1` passe vraiment par la route, un `P2` est un vrai parcours. Si cette section dit
-« absent » (projet non reposé) et qu'aucun index n'est au pivot 3, tu prends la branche
+« absent » (projet sans le paquet) et qu'aucun index n'est au pivot 3, tu prends la branche
 simplifiée de T3 : chaque cas déclaré a un test étiqueté, au niveau que la grille de
 .claude/rules/tests.md exige, lu sur le chemin du test. Les règles que T3 regarde sont celles de « Règles
 du ticket » dans le contexte ; celles d'« Identifiants cités » sont du contexte, pas une liste à

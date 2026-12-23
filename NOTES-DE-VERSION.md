@@ -2,6 +2,23 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.0.0 — 2026-12-23
+
+Spec `docs/issues/paquet-des-skills/`, ticket 3, deuxième PR : le calcul des preuves des cas quitte les projets et vient du paquet privé `@maj-agency/skills`. **Version majeure** : le skill `tickets` ne pose plus `preuves-cas.mjs` ni la grille, et exige ce paquet.
+
+### Ce qui change
+
+- **`preuves-cas.mjs` et sa grille ne sont plus dans le plugin** (décision `A-9`). Leur calcul est celui du paquet, avec les mêmes sorties. La commande est `maj-preuves` : `check:tickets` joue `maj-preuves --controle`, et le découpage joue `pnpm exec maj-preuves --exigences <ticket>`.
+- **La grille commune vient du paquet** (décision `A-8`). Un projet ne conserve dans `scripts/verify/preuves-grille.json` que ses `cheminsDuProjet` ; la commande `--reposer-grille` disparaît.
+- **`tickets.mjs` et `contexte-ticket.mjs` utilisent le paquet installé.** Sans lui, au pivot 3, ils le disent avec la commande d'installation, et leur sortie ne change pas. Hors du pivot 3, ils ne disent rien et ne lisent plus la grille.
+- **`sujet.sh carte` lie le `node_modules` du dépôt** dans le worktree où il joue le gate `tickets`, pour que le gate y trouve le paquet.
+
+### Ce qu'un projet fait pour en profiter
+
+- D'abord l'accès au registre : la case « Lire les paquets privés de l'organisation » de `docs/agents/chaine-admin.md` (note 9.72.0).
+- Puis la section « Reposer un projet déjà posé » du skill `tickets`, dans son ordre : une PR pour le registre, puis une seule PR pour le calcul. Un projet qui repose les scripts sans installer le paquet a un `check:tickets` rouge.
+- Un projet qui ne repose pas garde sa copie et reste vert.
+
 ## 9.72.0 — 2026-12-23
 
 Spec `docs/issues/paquet-des-skills/`, ticket 3, première PR : un projet lit les paquets privés de l'organisation (`@maj-agency/skills`, `@maj-agency/anchorpost`) à chaque endroit où `pnpm install` tourne.
