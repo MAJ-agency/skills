@@ -34,6 +34,7 @@ Dans le premier projet, un audit a trouvé 69 fichiers qui importaient une class
 2. **Les éléments.** Un module est un dossier de premier niveau d'une couche (`domain/<module>`, `application/<module>`, `infrastructure/<module>`), comme le dit le gabarit. `domain/shared/`, `infrastructure/app/` et `infrastructure/providers/` ne sont pas des modules.
 3. **Le port de repository se reconnaît à son nom de fichier.** Le gabarit nomme `<entité>.repository.ts` un port de repository sous `domain/<module>/spi/`, et le lint refuse ce fichier depuis un autre module. Un port écrit pour les autres modules porte un autre nom.
 4. **La revue garde ce que le lint ne voit pas.** Tout fichier `*.module.ts` peut importer un adaptateur de `infrastructure/providers/`, et le lint ne sait pas à quel module cet adaptateur sert. Un module qui déclare le provider d'un autre module (`{ provide: X, useClass: AutreAdaptateur }`) reste donc jugé par la revue. Le critère S1 dit que le lint contrôle les imports entre modules, et garde ce cas.
+5. **La configuration ne liste pas les modules.** Elle décrit les dossiers, et le plugin déduit le module d'un fichier du nom de son dossier. Un module créé dans le projet est contrôlé dès son premier fichier, sans modification de la configuration. Ce qui diffère d'un projet à l'autre est écrit en tête de l'`eslint.rules.mjs` du service : les cibles permises entre modules (règle 3) et les dossiers qui ne sont pas des modules (décision 2).
 
 ## Hors périmètre
 
