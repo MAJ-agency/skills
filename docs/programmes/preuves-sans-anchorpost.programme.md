@@ -93,6 +93,8 @@ Décisions de l'architecte :
 | capitaine | —                             | capitaine skills du 2026-12-22 (4)               | Sonnet | 123 k        | 0,60   |
 | ticket    | `SPEC_ALL_ANC-4.62`           | ticket SPEC_ALL_ANC-4.62 du 2026-12-22           | Sonnet | 368 k        | 7,14   |
 | capitaine | —                             | capitaine anchorpost du 2026-12-22               | Sonnet | 215 k        | 3,10   |
+| ticket    | `paquet-des-skills` 3         | ticket paquet-des-skills 3 du 2026-12-23         | Opus   | 591 k        | 25,48  |
+| capitaine | —                             | capitaine skills du 2026-12-23                   | Sonnet | 141 k        | 1,33   |
 
 ## Passation
 
@@ -127,3 +129,4 @@ Aucune.
 - 2026-12-23 — Ticket 3 du chantier 4 écrit (sous-agent) ; `A-12` ajoutée à la spec. Deux passages de relecture seule (cinq bloquants et deux doutes, puis quatre bloquants), corrigés. Lancement dès la fusion (P-14).
 - 2026-12-23 — MAJ-agency/skills#361 (le ticket 3) fusionnée, session du ticket lancée. MAJ-agency/skills#362 (le registre, plugin 9.72.0) : un bloquant à la contre-relecture, une raison attribuée à tort à une ADR d'Anchorpost, corrigé ; fusionnée.
 - 2026-12-23 — MAJ-agency/skills#364 (le calcul, plugin 10.0.0) contre-relue conforme, fusionnée ; MAJ-agency/skills#365 (compte rendu) fusionnée. Ticket 3 fait, chantier 4 livré. Ce qui n'a jamais été vérifié est dans `## Comments` de `docs/issues/paquet-des-skills/issues/3-le-plugin-passe-au-paquet.issue.md`.
+- 2026-12-23 — Session du ticket 3 archivée. Le coût du capitaine du 2026-12-23 est relevé avant ses deux dernières fusions.
