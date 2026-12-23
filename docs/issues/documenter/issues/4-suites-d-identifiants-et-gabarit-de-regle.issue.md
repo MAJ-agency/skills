@@ -37,6 +37,7 @@ Les tests sont ceux de `documentation.test.mjs`.
 | Des identifiants et un seul mot d'énoncé recopiés sont refusés | « redite : des identifiants et un seul mot d’énoncé recopiés sont refusés, le mot après ou avant » |
 | Un énoncé recopié qui contient des identifiants est refusé, et compté une fois | « redite : un énoncé recopié qui contient des identifiants est refusé, et compté une fois » |
 | Une forme abrégée ou collée à une lettre reste jugée | « redite : un identifiant abrégé, sans type, ou collé à une lettre n’est pas un identifiant entier : la suite reste jugée » |
+| Une fin de ligne CRLF, ou une dernière ligne sans fin de ligne, ne change pas le jugement | « redite : fin de ligne CRLF, dernière ligne sans fin de ligne, même jugement d’une suite d’identifiants » |
 | `mots()` marque chaque mot sans changer le découpage | « mots : chaque mot dit s’il vient d’un identifiant entier ; les mots eux-mêmes ne changent pas » |
 | Le gabarit de règle sans son dernier paragraphe | sans test : un texte retiré, que la relecture juge |
 

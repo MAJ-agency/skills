@@ -15,7 +15,9 @@ La PR MAJ-agency/skills#299 (branche `feat/documenter`) porte le skill `skills/c
 
 ## Ce qui est livré
 
-Une seule PR, la #299 complétée : ticket 1.
+- La #299 complétée : ticket 1.
+- Le gel des redites qu'une consolidation laisse : ticket 2.
+- Les suites d'identifiants et le gabarit de règle : ticket 4.
 
 ## Hors périmètre
 

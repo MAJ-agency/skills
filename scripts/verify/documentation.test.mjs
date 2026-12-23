@@ -274,6 +274,13 @@ test('redite : un énoncé recopié qui contient des identifiants est refusé, e
   assert.equal(redites('a.md', long, indexDuCorps(long)).length, 1);
 });
 
+test('redite : fin de ligne CRLF, dernière ligne sans fin de ligne, même jugement d’une suite d’identifiants', () => {
+  const lignes = TROIS.split(', ').join('\r\n');
+  for (const texte of [lignes, `${lignes}\r\n`]) assert.deepEqual(redites('a.md', texte, indexDuCorps(texte)), [], JSON.stringify(texte));
+  const avecMot = `${lignes}\r\nbloquent`;
+  assert.equal(redites('a.md', avecMot, indexDuCorps(avecMot)).length, 1);
+});
+
 test('redite : un identifiant abrégé, sans type, ou collé à une lettre n’est pas un identifiant entier : la suite reste jugée', () => {
   for (const suite of [
     'FIN-01, FIN-02, FIN-03, FIN-04, FIN-05, FIN-06',
