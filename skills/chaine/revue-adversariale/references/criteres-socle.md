@@ -17,7 +17,9 @@ S1  Sens des dépendances — apps/api/CLAUDE.md § « Golden rule — dependenc
     jamais une classe concrète (service, cas d'usage, mapper, repository, adaptateur, fragment
     SQL) ; un module ne déclare pas le provider d'un autre module, il importe le module qui
     l'exporte. Un chemin relatif (`../autre/…`) se résout avant de juger : il franchit un module
-    comme un alias.
+    comme un alias. Quand le lint du service charge eslint-plugin-boundaries, il contrôle ces
+    imports : la revue juge alors le provider déclaré pour un autre module, et tout assouplissement
+    des listes du lint sans ADR.
 S2  Contrats partagés — packages/CLAUDE.md, apps/api/CLAUDE.md § « Contract boundaries ». Un corps
     d'écriture et une forme de réponse sont des schémas Zod de packages/contracts ; aucune
     interface locale qui les double ; un type de ligne (src/db/types.ts) ne sort jamais du repository ;

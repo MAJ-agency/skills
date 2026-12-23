@@ -80,7 +80,7 @@ src/
 │       ├── events/                      # domain events
 │       ├── errors/                      # domain error types
 │       ├── api/<feature>/               # API ports (inbound)
-│       └── spi/                         # SPI ports (outbound)
+│       └── spi/                         # SPI ports (outbound); repository port: <entity>.repository.ts
 │
 ├── application/                         # use cases, application services, mappers
 │   └── <domain>/
@@ -767,7 +767,7 @@ export class RequestModule {}
 
 When module A needs B, B provides the interface A needs: a port that B exports by token from its module. A imports B's module and uses that port and the domain types it carries, never B's concrete classes nor B's repository ports: B's repositories serve B's use cases, which enforce B's invariants. This keeps modules decoupled and their concrete classes substitutable. If two modules constantly need each other's internals, that's a signal the boundary is drawn in the wrong place.
 
-Three mistakes are common, and the review looks for all of them:
+Lint refuses the imports the list does not allow (`eslint-plugin-boundaries`, `eslint.rules.mjs`); a provider declared for another module is checked at review. Three mistakes are common:
 
 ```typescript
 // ❌ a use case of module A depends on the concrete service class of module B
@@ -786,7 +786,7 @@ constructor(@Inject(USER_REPOSITORY) private readonly users: IUserRepository) {}
 constructor(@Inject(USER_DIRECTORY) private readonly users: IUserDirectory) {}
 ```
 
-A project that lets a module use another module's repository port records it in an ADR and lists it in `CLAUDE.md` (« Golden rule — dependency direction »).
+A project that lets a module use another module's repository port records it in an ADR and lists it in `CLAUDE.md` (« Golden rule — dependency direction ») and at the top of `eslint.rules.mjs`.
 
 A cross-cutting adapter used by many modules (a journal, e-mail sending) is either a module that exports its port, or a declared shared folder: decide it once, write it in `CLAUDE.md`.
 
