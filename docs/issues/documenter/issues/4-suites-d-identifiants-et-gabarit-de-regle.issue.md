@@ -1,6 +1,6 @@
 # Le contrôle des redites accepte une suite d'identifiants, et le gabarit de règle ne se recopie plus
 
-Status: claimed
+Status: Fait — PR #367
 Type: task
 Blocked by: —
 Dépendances: aucune nouvelle
