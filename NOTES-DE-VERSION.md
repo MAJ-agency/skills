@@ -18,6 +18,27 @@ Spec `docs/issues/paquet-des-skills/`, ticket 3, première PR : un projet lit le
 - Pour installer un paquet privé : jouer la case « Lire les paquets privés de l'organisation », reprise du gabarit, puis reposer la CI. **Sous CircleCI, créer le contexte `<dépôt>-paquets-lecture` avant de reposer `.circleci/config.yml`.**
 - **Un projet dont la CLI Anchorpost vient de npmjs.com** la met à jour dans la PR qui ajoute la ligne du scope à `.npmrc` (skill `anchorpost`, étape 1, point 2 ; « Passer au pivot 3 », point 1, pour une CLI en 1.x). Sans cette mise à jour, `pnpm install --frozen-lockfile` échoue.
 
+## 9.71.0 — 2026-12-23
+
+Spec `docs/issues/frontieres-par-le-lint/`, ticket 1 : le lint du socle backend contrôle les imports entre modules, que seule la revue jugeait depuis la 9.63.0.
+
+### Ce qui change
+
+- **`pnpm lint` refuse un import interdit entre deux modules** (skill `socle-nest-hexagonal`, `apps/api/eslint.rules.mjs`, `eslint-plugin-boundaries` avec `eslint-import-resolver-typescript`). Le message cite le point « MUST — between modules » du gabarit `apps/api/CLAUDE.md`. Un alias et un chemin relatif sont jugés de la même façon.
+- **Aucun module n'est nommé dans la configuration** : un module nouveau est contrôlé dès son premier fichier. Trois listes en tête du fichier portent ce qu'un projet adapte : les dossiers qui ne sont pas des modules, les cibles permises et leurs exceptions.
+- **Le gabarit `apps/api/CLAUDE.md` nomme les dossiers permis** : il ajoute les événements de domaine (`events/`), place sous `models/` une fonction pure partagée, et compte `infrastructure/shared/` parmi les dossiers qui ne sont pas des modules. Un port de repository s'y nomme `<entity>.repository.ts`.
+- **Le critère S1** garde ce que le lint ne voit pas : un provider déclaré pour un autre module, et une liste assouplie sans ADR.
+- Un banc nouveau, `scripts/frontieres-entre-modules.test.mjs`, pose le squelette et compare les imports refusés à ceux attendus, depuis la racine et depuis `apps/api`.
+
+### Ce qu'un projet fait pour en profiter
+
+Un projet déjà posé le fait par son propre ticket :
+
+- Ajouter `eslint-plugin-boundaries` et `eslint-import-resolver-typescript` aux `devDependencies` de `apps/api/package.json`.
+- Reprendre du gabarit `eslint.rules.mjs` les imports et les listes en tête du fichier, et le bloc « Entre deux modules ».
+- Adapter les trois listes à son arbre et à ses ADR, et renommer ses ports de repository en `<entity>.repository.ts`.
+- Reporter le point « MUST — between modules » de `apps/api/CLAUDE.md` et la fin du critère S1 dans `docs/agents/criteres-revue.md`.
+
 ## 9.70.0 — 2026-12-22
 
 Spec `docs/issues/fiche-et-structure/`, ticket 1 : le contrôle `documentation` tient la fiche de documentation à la structure du dépôt.
