@@ -2,6 +2,21 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.70.0 — 2026-12-22
+
+Spec `docs/issues/fiche-et-structure/`, ticket 1 : le contrôle `documentation` tient la fiche de documentation à la structure du dépôt.
+
+### Ce qui change
+
+- **Un endroit que la fiche nomme et qui a été déplacé est refusé** (décision `A-1`). Un dossier ou un fichier de la colonne « Son seul endroit » de la table, ou de la ligne « Fichiers de règle », absent de l'arbre et que l'historique du clone montre déplacé (le commit qui en a retiré le dernier fichier en a renommé un ailleurs), fait échouer le contrôle, avec le commit et la destination : la fiche se corrige dans la PR qui change la structure. Un endroit qui n'a jamais existé, ou vidé sans être déplacé, passe ; un déplacement plus ancien que la fenêtre d'un clone superficiel n'est pas vu.
+- **Un document hors de la fiche est refusé** (décision `A-2`). Tout fichier `.md` suivi que les `paths:` de la fiche ne couvrent pas fait échouer le contrôle, sauf s'il est écarté par la nouvelle ligne « Hors de la fiche : » (motifs entre accents graves, ou « aucun »).
+- **Le gabarit de fiche** porte la ligne « Hors de la fiche » et rappelle que les `paths:` couvrent la fiche elle-même ; la fiche posée par `socle-monorepo` couvre `apps/*/docs/**`, où les socles de service posent leurs guides.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/verify/documentation.mjs`, `documentation-regles.mjs` et `documentation.test.mjs` (skill `documenter`, `references/scripts/verify/`).
+- Jouer `node scripts/verify/documentation.mjs`, puis compléter sa fiche dans la même PR : chaque document qu'il dit hors de la fiche entre dans les `paths:` (et dans la table) ou dans une ligne « Hors de la fiche : » ; chaque endroit disparu se corrige dans la table.
+
 ## 9.69.0 — 2026-12-22
 
 Spec `docs/issues/couts-dossier/` : le suivi des coûts quitte les cartes pour un dossier `docs/couts/`.
