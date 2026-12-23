@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { sautesAttendus } from "./sautes-admis.mjs";
 import { CONFIG_CIRCLECI, insererSocleTests, poserLaChaineSeule } from "./pose-du-socle.mjs";
+import { lierLePaquet } from "../skills/chaine/tickets/references/scripts/docs/depot-jouet.mjs";
 import { environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
 import { availableParallelism } from "node:os";
 import { readFileSync } from "node:fs";
@@ -84,6 +85,8 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), "utf8"), { api: false }));
     mkdirSync(join(projet, ".husky"), { recursive: true });
     writeFileSync(join(projet, ".husky/pre-commit"), PRE_COMMIT_PROJET, { mode: 0o755 });
+    // Le paquet que le projet installe (skill `tickets`, étape 1) : `contexte-ticket.test.mjs` le lit.
+    lierLePaquet(projet);
     // Les bancs posés à plat dans scripts/chaine/ et scripts/github/ (socle de la chaîne : PR titre).
     const bancs = ["scripts/chaine", "scripts/github"].flatMap((dossier) =>
       readdirSync(join(projet, dossier))

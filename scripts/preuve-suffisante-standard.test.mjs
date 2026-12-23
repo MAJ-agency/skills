@@ -40,7 +40,7 @@ test("le gabarit de ticket porte la ligne `Prouve:` sous `Règles:`, et une lign
   const regles = enTete.findIndex((l) => l.startsWith("Règles: "));
   assert.match(enTete[regles + 1] ?? "", /^Prouve: \{\{RULE_ALL_<TRI>-<n> — les règles que le ticket prouve sans les réaliser \(il écrit leurs tests, pas leur code\) ; jamais une règle de `Règles:` ; la criticité d'une feature ne descend pas par cette ligne, seulement par `Règles:` ; ou retirer la ligne\}\}$/);
   // Décision 15 du ticket 3 de criticite-sans-anchorpost : la ligne vaut pour tout projet au pivot 3, et sort de --exigences.
-  assert.match(texte, /^\| \{\{RULE_<CTX>_<TRI>-<n>#<cas>\}\} \| \{\{projet au pivot 3 : une ligne par cas attendu des règles de `Règles:` et de `Prouve:`, sortie de `node scripts\/verify\/preuves-cas\.mjs --exigences <ticket>`/m);
+  assert.match(texte, /^\| \{\{RULE_<CTX>_<TRI>-<n>#<cas>\}\} \| \{\{projet au pivot 3 : une ligne par cas attendu des règles de `Règles:` et de `Prouve:`, sortie de `pnpm exec maj-preuves --exigences <ticket>`/m);
 });
 
 // Contre-relecture de la PR 155 : la décision 3 du ticket 83 met `caseRevision` au gabarit de règle, après

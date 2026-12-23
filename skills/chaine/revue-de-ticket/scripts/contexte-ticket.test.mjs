@@ -349,18 +349,14 @@ test("une règle de la ligne Prouve: est rendue sous « Règles du ticket », ap
   assert.doesNotMatch(corpsSeul.stdout, /règle prouvée par le ticket/, "une ligne Prouve: du corps n'est pas la ligne de l'en-tête");
 });
 
-// « Preuves des cas » : au pivot 3, le compte de scripts/verify/preuves-cas.mjs (genres, niveaux, `prouve`, `manque`)
+// « Preuves des cas » : au pivot 3, le compte du paquet `@maj-agency/skills` (genres, niveaux, `prouve`, `manque`)
 // pour les seules règles du ticket, que T3, branche « cas déclarés », (d), lit sans index ; avec un index, la
-// comparaison pour information ; une pièce absente, une ligne ; une grille mal formée, sortie 2.
-const premierOutil = (...chemins) => chemins.map((c) => join(ICI, c)).find(existsSync);
-const OUTILS_PREUVES = {
-  "scripts/verify/preuves-cas.mjs": readFileSync(premierOutil("../verify/preuves-cas.mjs", "../../tickets/references/scripts/verify/preuves-cas.mjs"), "utf8"),
-  "scripts/verify/preuves-grille.json": readFileSync(premierOutil("../verify/preuves-grille.json", "../../tickets/references/scripts/verify/preuves-grille.json"), "utf8"),
-  "scripts/chaine/double-relecture.mjs": readFileSync(premierOutil("double-relecture.mjs", "../../fusionner/scripts/double-relecture.mjs"), "utf8"),
-};
+// comparaison pour information ; sans le paquet, une ligne ; une pièce mal formée, sortie 2.
+const { dossierDuPaquet, lierLePaquet } = await import(
+  [join(ICI, "../docs/depot-jouet.mjs"), join(ICI, "../../tickets/references/scripts/docs/depot-jouet.mjs")].find(existsSync)
+);
 const REGLE_CAS = "---\nid: RULE_ALL_LIC-3\ntitle: Une licence par saison\ncriticality:\n  level: medium\n  by: agent\n  reason: \"Une licence en trop se voit.\"\ncases:\n  - id: nominal\n    title: Une première licence est délivrée\n    kind: nominal\n    scope: business\n  - id: seconde\n    title: Une seconde licence est refusée\n    kind: refusal\n    scope: business\n---\n\nUne licence par saison.\n";
 const fichiersPreuves = (extra) => ({
-  ...OUTILS_PREUVES,
   [TICKET]: "# Couche licence\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_LIC-3\n",
   "docs/metier/regles/all/RULE_ALL_LIC-3.md": REGLE_CAS,
   // Un cas sans genre dans une règle hors du ticket ne gêne pas le compte des règles du ticket.
@@ -369,10 +365,10 @@ const fichiersPreuves = (extra) => ({
   ...extra,
 });
 const AU_3 = { ".claude/chaine.json": '{"regles":{"schema":3}}\n' };
-const jouerPreuves = (extra, sans = []) => {
-  const fichiers = fichiersPreuves(extra);
-  for (const s of sans) delete fichiers[s];
-  const racine = depot(fichiers);
+/** Joue le script dans un projet au paquet installé ; `paquet` : ce qui remplace la pose du lien (`null` : pas de paquet). */
+const jouerPreuves = (extra, { paquet = lierLePaquet } = {}) => {
+  const racine = depot(fichiersPreuves(extra));
+  paquet?.(racine);
   spawnSync("git", ["init", "-q"], { cwd: racine });
   spawnSync("git", ["add", "-A"], { cwd: racine });
   return { racine, r: lancer(racine, "SPEC_ALL_SOC-1.03") };
@@ -391,58 +387,67 @@ test("« Preuves des cas » porte genres, niveaux, prouve et manque pour les seu
     { id: "nominal", genre: "nominal", niveaux: ["P0", "P1", "P2"], preuves: [{ chemin: "apps/api/licence.spec.ts", titre: "[RULE_ALL_LIC-3#nominal] délivre une première licence", niveau: "P0" }], prouve: true },
     { id: "seconde", genre: "refusal", niveaux: ["P1", "P2"], preuves: [{ chemin: "apps/api/licence.spec.ts", titre: "[RULE_ALL_LIC-3#seconde] refuse une seconde licence", niveau: "P0" }], prouve: false, manque: { raison: "level-too-low", niveaux: ["P1", "P2"] } },
   ]);
+  assert.match(o, /^Compte de `maj-preuves` \(paquet `@maj-agency\/skills`\) pour les règles du ticket \(pivot 3, aucun index Anchorpost\)/m);
   assert.deepEqual(json.etiquettesSansCas.map((e) => e.etiquette), ["RULE_ALL_LIC-3#fantome"]);
   const index = { schema: "3", rules: [{ key: "RULE_ALL_LIC-3", cases: [{ id: "nominal", proven: true, proofs: [{ file: "apps/api/licence.spec.ts" }] }, { id: "seconde", proven: true, proofs: [{ file: "apps/api/licence.spec.ts" }] }] }] };
   const avecIndex = jouerPreuves({ ...AU_3, "anchorpost/anchorpost.json": JSON.stringify(index) }).r;
   assert.equal(avecIndex.status, 0, avecIndex.stderr);
-  assert.match(avecIndex.stdout, /donné pour information/);
+  assert.match(avecIndex.stdout, /^Compte de `maj-preuves` .* donné pour information/m);
   assert.deepEqual(jsonDesPreuves(avecIndex.stdout).comparaison.map((e) => [e.cas, e.script, e.index]), [["RULE_ALL_LIC-3#seconde", "level-too-low (P0)", "prouvé"]]);
   const hors = jouerPreuves({}).r;
   assert.equal(hors.status, 0, hors.stderr);
   assert.doesNotMatch(hors.stdout, /## Preuves des cas/);
 });
 
-test("« Preuves des cas » : sans preuves-cas.mjs, la ligne « absent » ; sans la grille ou avec un lecteur sans genres, la pièce et la repose nommées, sortie 0 ; une grille mal formée, sortie 2", () => {
-  const sansScript = jouerPreuves(AU_3, ["scripts/verify/preuves-cas.mjs", "scripts/verify/preuves-grille.json"]).r;
-  assert.equal(sansScript.status, 0, sansScript.stderr);
-  assert.ok(sansScript.stdout.includes("- absent : `scripts/verify/preuves-cas.mjs` n'est pas posé (projet non reposé) ; l'axe prend la branche simplifiée de `T3`."), sansScript.stdout);
-  // Sans le script, un contrat mal formé reste une pièce mal formée : sortie 2.
-  const contratCasse = jouerPreuves({ ".claude/chaine.json": "{ cassé" }, ["scripts/verify/preuves-cas.mjs", "scripts/verify/preuves-grille.json"]).r;
-  assert.equal(contratCasse.status, 2, contratCasse.stdout);
-  assert.match(contratCasse.stderr, /contexte-ticket : \.claude\/chaine\.json illisible/);
-  const sansGrille = jouerPreuves(AU_3, ["scripts/verify/preuves-grille.json"]).r;
-  assert.equal(sansGrille.status, 0, sansGrille.stderr);
-  assert.match(sansGrille.stdout, /- absent : scripts\/verify\/preuves-grille\.json absente .*--reposer-grille/);
-  const ancien = OUTILS_PREUVES["scripts/chaine/double-relecture.mjs"].replace("return { cas, genres, casNonRetenus };", "return { cas, casNonRetenus };");
-  const sansGenres = jouerPreuves({ ...AU_3, "scripts/chaine/double-relecture.mjs": ancien }).r;
-  assert.equal(sansGenres.status, 0, sansGenres.stderr);
-  assert.match(sansGenres.stdout, /- absent : scripts\/chaine\/double-relecture\.mjs ne rend pas le genre des cas .*fusionner poser/);
-  const malFormee = jouerPreuves({ ...AU_3, "scripts/verify/preuves-grille.json": '{"reference":{}}' }).r;
-  assert.equal(malFormee.status, 2);
-  assert.match(malFormee.stderr, /scripts\/verify\/preuves-grille\.json : grille absent/);
-  // Un contrat, un en-tête de règle du ticket ou un genre de cas mal formés : sortie 2, le fichier et la cause nommés.
-  for (const [quoi, extra, attendu] of [
-    ["contrat", { ".claude/chaine.json": '{"regles":{"schema":"trois"}}\n' }, /\.claude\/chaine\.json : `regles\.schema` illisible/],
-    ["en-tête", { ...AU_3, "docs/metier/regles/all/RULE_ALL_LIC-3.md": "---\nid: x\n  mal: aligné\n---\n" }, /RULE_ALL_LIC-3\.md : en-tête illisible/],
-    ["genre", { ...AU_3, "docs/metier/regles/all/RULE_ALL_LIC-3.md": REGLE_CAS.replace("kind: refusal", "kind: refus") }, /RULE_ALL_LIC-3\.md : le cas seconde a un genre illisible/],
+test("« Preuves des cas » : sans le paquet, un contrat ou un index illisible reste une sortie 2", () => {
+  for (const [f, attendu] of [
+    [".claude/chaine.json", /contexte-ticket : \.claude\/chaine\.json illisible/],
+    ["anchorpost/anchorpost.json", /contexte-ticket : anchorpost\/anchorpost\.json illisible/],
   ]) {
-    const r = jouerPreuves(extra).r;
-    assert.equal(r.status, 2, `${quoi} : ${r.stdout}`);
-    assert.match(r.stderr, attendu, quoi);
+    const { r } = jouerPreuves({ [f]: "{ cassé" }, { paquet: null });
+    assert.equal(r.status, 2, `${f} : ${r.stdout}`);
+    assert.match(r.stderr, attendu);
   }
 });
 
-test("« Preuves des cas » : la grille lue à côté du script, jamais celle de l'arbre relu", () => {
-  const grille = (niveau) => {
-    const g = JSON.parse(OUTILS_PREUVES["scripts/verify/preuves-grille.json"]);
-    g.cheminsDuProjet = [{ motif: "src/**", niveau }];
-    return JSON.stringify(g);
-  };
+/** Un faux paquet dans `racine`, dont `./preuves` porte `source`. */
+const fauxPaquet = (source) => (racine) => {
+  const d = join(racine, "node_modules/@maj-agency/skills");
+  mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, "package.json"), JSON.stringify({ name: "@maj-agency/skills", type: "module", exports: { "./preuves": "./preuves.mjs" } }));
+  writeFileSync(join(d, "preuves.mjs"), source);
+};
+test("« Preuves des cas » : avec le paquet, une grille entière, un contrat ou un index illisible sort en 2 ; toute autre erreur du calcul donne la ligne illisible, sortie 0", () => {
+  const entiere = readFileSync(join(dossierDuPaquet(), "preuves-grille.json"), "utf8");
+  for (const [quoi, extra, attendu] of [
+    ["grille", { ...AU_3, "scripts/verify/preuves-grille.json": entiere }, /contexte-ticket : scripts\/verify\/preuves-grille\.json : porte .* : le projet n'y garde que cheminsDuProjet/],
+    ["contrat", { ".claude/chaine.json": '{"regles":{"schema":"trois"}}\n' }, /\.claude\/chaine\.json : `regles\.schema` illisible/],
+    ["contrat cassé", { ".claude/chaine.json": "{ cassé" }, /\.claude\/chaine\.json/],
+    ["index", { ...AU_3, "anchorpost/anchorpost.json": "{ cassé" }, /anchorpost\/anchorpost\.json/],
+    ["en-tête", { ...AU_3, "docs/metier/regles/all/RULE_ALL_LIC-3.md": "---\nid: x\n  mal: aligné\n---\n" }, /RULE_ALL_LIC-3\.md : en-tête illisible/],
+    ["genre", { ...AU_3, "docs/metier/regles/all/RULE_ALL_LIC-3.md": REGLE_CAS.replace("kind: refusal", "kind: refus") }, /RULE_ALL_LIC-3\.md : le cas seconde a un genre illisible/],
+  ]) {
+    const { r } = jouerPreuves(extra);
+    assert.equal(r.status, 2, `${quoi} : ${r.stdout}`);
+    assert.match(r.stderr, attendu, quoi);
+  }
+  const faux = fauxPaquet("export class Illisible extends Error {}\nexport const sourceDesCas = () => 'en-têtes';\nexport const lireGrille = () => ({});\nexport const rapport = async () => { throw new TypeError('le calcul tombe'); };\n");
+  const { r } = jouerPreuves(AU_3, { paquet: faux });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /## Preuves des cas\n\n- illisible : le calcul tombe\n/);
+});
+
+test("« Preuves des cas » : la grille du dossier qui lance, jamais celle de l'arbre relu ; hors du pivot 3, elle n'est pas lue", () => {
+  const grille = (niveau) => JSON.stringify({ cheminsDuProjet: [{ motif: "src/**", niveau }] });
   // Le dossier qui lance : sa grille range src/** en P2. L'arbre relu : la sienne le range en P0.
-  const lanceur = depot({ ...OUTILS_PREUVES, "scripts/verify/preuves-grille.json": grille("P2") });
+  const lanceur = depot({ "scripts/verify/preuves-grille.json": grille("P2") });
+  lierLePaquet(lanceur);
   const { racine: relu } = jouerPreuves({ ...AU_3, "scripts/verify/preuves-grille.json": grille("P0"), "src/licence.spec.ts": "it('[RULE_ALL_LIC-3#seconde] refuse', () => {});\n" });
   const r = spawnSync(process.execPath, [join(lanceur, "scripts/chaine/contexte-ticket.mjs"), "SPEC_ALL_SOC-1.03"], { cwd: relu, env: { ...process.env, PROJET_RACINE: relu }, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   const seconde = jsonDesPreuves(r.stdout).regles[0].cas.find((c) => c.id === "seconde");
   assert.deepEqual(seconde.preuves.find((p) => p.chemin === "src/licence.spec.ts").niveau, "P2");
+  const hors = jouerPreuves({ "scripts/verify/preuves-grille.json": "{ cassé" }).r;
+  assert.equal(hors.status, 0, hors.stderr);
+  assert.doesNotMatch(hors.stdout, /## Preuves des cas/);
 });

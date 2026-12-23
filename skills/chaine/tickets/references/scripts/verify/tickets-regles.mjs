@@ -599,7 +599,7 @@ export function ecartsRegles(valeur, { contexte, regleExiste, nom = 'Règles' })
  * `{ criticite, cas, close }` lus dans l'index (`criticite` : le niveau, ou `null` pour « à classer » ; `cas` : leurs
  * identifiants ; `close` : rejetée ou obsolète), ou `null` pour une règle absente de l'index. `lieu` (facultatif, « l'index »
  * par défaut) dit où ils se lisent : « l'en-tête de la règle » quand le projet est au pivot 3 par son contrat, sans index.
- * `niveaux` (facultatif, posé quand la grille de `preuves-cas.mjs` l'est et que les genres des cas se lisent) :
+ * `niveaux` (facultatif, posé quand le paquet `@maj-agency/skills`, qui porte la grille commune, est installé) :
  * `{ duChemin(chemin), acceptes(criticite, genre), enMots(niveaux) }` ; `regle(id)` rend alors aussi `genres`, dans
  * l'ordre de `cas`. Le premier chemin entre accents graves de la colonne « Preuve » de la ligne d'un cas est le fichier
  * prévu : un niveau refusé, un fichier qu'aucun motif ne range, ou une ligne sans chemin ni `sans test : prouvé par …`
@@ -632,11 +632,11 @@ export function ecartsSuffisance({ ids, surfaces, suffisance }) {
       const exiges = suffisance.niveaux.acceptes(r.criticite, genre);
       const chemin = /`([^`]+)`/.exec(preuve)?.[1];
       if (!chemin) {
-        ecarts.push(`la ligne de ${id}#${c} ne nomme aucun fichier de test prévu (un chemin entre accents graves, ou \`sans test : prouvé par <ticket>\`) ; ${id}#${c} exige ${suffisance.niveaux.enMots(exiges)} (node scripts/verify/preuves-cas.mjs --exigences <ticket>)`);
+        ecarts.push(`la ligne de ${id}#${c} ne nomme aucun fichier de test prévu (un chemin entre accents graves, ou \`sans test : prouvé par <ticket>\`) ; ${id}#${c} exige ${suffisance.niveaux.enMots(exiges)} (pnpm exec maj-preuves --exigences <ticket>)`);
         return;
       }
       const niveau = suffisance.niveaux.duChemin(chemin);
-      if (niveau === null) ecarts.push(`le fichier prévu ${chemin} n'est rangé par aucun motif de la grille (scripts/verify/preuves-grille.json) : il ne prouve rien ; ${id}#${c} exige ${suffisance.niveaux.enMots(exiges)}`);
+      if (niveau === null) ecarts.push(`le fichier prévu ${chemin} n'est rangé par aucun motif de la grille (\`@maj-agency/skills\`, et \`cheminsDuProjet\` de scripts/verify/preuves-grille.json) : il ne prouve rien ; ${id}#${c} exige ${suffisance.niveaux.enMots(exiges)}`);
       else if (!exiges.includes(niveau)) ecarts.push(`le fichier prévu ${chemin} est ${niveau} ; ${id}#${c} exige ${suffisance.niveaux.enMots(exiges)}`);
     });
   }

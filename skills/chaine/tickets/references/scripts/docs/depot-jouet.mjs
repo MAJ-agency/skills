@@ -46,10 +46,28 @@ let pose;
 // `environnement-de-banc.mjs` est posé par le socle à côté de ce fichier ; dans le plugin, il est dans le skill `socle-monorepo`.
 const { environnementDeBanc } = await import(pathToFileURL(existsSync(join(ICI, 'environnement-de-banc.mjs')) ? join(ICI, 'environnement-de-banc.mjs') : join(SOCLE, 'environnement-de-banc.mjs')).href);
 
+/** Le dossier du paquet `@maj-agency/skills` installé, vu de ce fichier ; introuvable : une erreur qui dit comment l'installer. */
+export function dossierDuPaquet() {
+  try {
+    return dirname(fileURLToPath(import.meta.resolve('@maj-agency/skills')));
+  } catch (e) {
+    if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e;
+    throw new Error('@maj-agency/skills introuvable : les bancs en ont besoin ; installer : pnpm add -D -w @maj-agency/skills@^0.1.0 (accès au registre : docs/agents/chaine-admin.md)');
+  }
+}
+/** Pose dans `dossier` un lien `node_modules/@maj-agency/skills` vers le paquet installé : ses scripts l'importent alors. */
+export function lierLePaquet(dossier) {
+  const paquet = dossierDuPaquet();
+  const portee = join(dossier, 'node_modules/@maj-agency');
+  mkdirSync(portee, { recursive: true });
+  symlinkSync(paquet, join(portee, 'skills'), 'dir');
+}
+
 /**
  * Le dossier `scripts/` tel que le projet le porte : `docs/` et `verify/` côte à côte, la grammaire
  * du socle dans `docs/`. Dans un projet, c'est celui de ce fichier ; dans le plugin, une copie des
- * scripts du skill augmentée de ceux du socle, faite une fois par processus de test.
+ * scripts du skill augmentée de ceux du socle, faite une fois par processus de test, le paquet `@maj-agency/skills` lié
+ * à côté.
  */
 export function scripts() {
   if (existsSync(join(ICI, 'identifiants.mjs'))) return dirname(ICI);
@@ -57,6 +75,7 @@ export function scripts() {
     pose = join(dossierTemporaire('tickets-poses-'), 'scripts');
     cpSync(dirname(ICI), pose, { recursive: true });
     for (const f of DU_SOCLE) copyFileSync(join(SOCLE, f), join(pose, 'docs', f));
+    lierLePaquet(dirname(pose));
   }
   return pose;
 }

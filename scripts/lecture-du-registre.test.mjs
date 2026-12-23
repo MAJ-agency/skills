@@ -60,6 +60,8 @@ const renvoieSansRedire = (skill) => {
 };
 test("anchorpost renvoie à la case de admin.md et ne redit ni le jeton ni Manage Actions access", () => renvoieSansRedire("anchorpost"));
 
+test("tickets renvoie à la case de admin.md et ne redit ni le jeton ni Manage Actions access", () => renvoieSansRedire("tickets"));
+
 test("aucun skill ne fait écrire _authToken dans le .npmrc du projet, ni une valeur de jeton", () => {
   const permises = new Map([
     // Le poste (`~/.npmrc` de la personne) et le retrait de la ligne d'un projet : les deux seules mentions de la recette.
