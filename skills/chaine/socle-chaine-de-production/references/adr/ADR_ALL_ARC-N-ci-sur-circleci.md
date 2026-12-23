@@ -72,7 +72,7 @@ Des écarts de technique, sans effet sur les règles : sous CircleCI, la planifi
 
 ## Conséquences
 
-- Sous CircleCI, un jeton GitHub en lecture (dépôt seul, _Pull requests: read_, _Contents: read_) vit dans le contexte `{{PROJET}}-github-lecture` ; il expire au bout d'un an et se renouvelle à la main.
+- Sous CircleCI, un jeton GitHub en lecture (dépôt seul, _Pull requests: read_, _Contents: read_) vit dans le contexte `{{PROJET}}-github-lecture` ; il expire au bout d'un an et se renouvelle à la main. Un second, qui lit les paquets privés de l'organisation, vit dans le contexte `{{PROJET}}-paquets-lecture`, porté par chaque job qui installe (case « Lire les paquets privés de l'organisation » de `chaine-admin.md`).
 - Une PR en brouillon s'arrête verte sans rien vérifier (P-79) : un vert qui ne prouve rien, jamais lu comme une preuve. Sous CircleCI, une session qui pousse avant d'ouvrir sa PR la voit rouge si la PR n'est pas ouverte dans les 3 minutes : elle pousse de nouveau après l'ouverture.
 - Sous CircleCI, le déclencheur d'un pipeline GitHub App suffit, sans jeton, et le workflow de relance est désactivé. Seul le repli demande au dépôt un secret Actions `CIRCLECI_TOKEN` (un jeton personnel CircleCI) ; sans lui, ce workflow est rouge et la PR sortie du brouillon reste sans CI.
 - `pnpm check` gagne le gate de la CI posée, `check:circleci` ou `check:actions`, et `check:perimetre` ; en local, sans la CLI CircleCI, la validation est sautée et le dit.

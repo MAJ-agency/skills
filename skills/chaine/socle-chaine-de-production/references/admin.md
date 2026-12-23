@@ -35,6 +35,17 @@ Le skill ne peut pas le faire : l'API GitHub refuse ces réglages depuis une ses
 
   Sous Actions, la sortie du brouillon lance un run : le capitaine n'a rien à relancer. Un run rouge d'Actions peut être relancé par le capitaine (`boucle.sh`).
 
+- [ ] **Lire les paquets privés de l'organisation**, `@maj-agency/skills` et `@maj-agency/anchorpost`, publiés sur GitHub Packages. Le `.npmrc` du dépôt porte pour eux une seule ligne, `@maj-agency:registry=https://npm.pkg.github.com`. Le jeton de lecture se donne hors du dépôt, à chaque endroit qui joue `pnpm install`. Si le `.npmrc` du dépôt porte une ligne `_authToken`, la retirer : pnpm 12 l'ignore, même écrite avec une variable. Dans cet ordre :
+  1. **L'accès du dépôt**, par un administrateur du paquet. Sur GitHub, page du paquet → Package settings → « Manage Actions access » : ajouter ce dépôt avec le rôle Read. Une fois pour `@maj-agency/skills` ; une fois pour `@maj-agency/anchorpost`, si le projet l'installe.
+  2. **La CI**, selon la variante posée.
+     - **GitHub Actions** : aucun secret à créer. Les workflows posés donnent à l'étape `pnpm install` le jeton du run (`GITHUB_TOKEN`, permission `packages: read`), et `actions/setup-node` règle le registre. Jamais vérifié : `pnpm install` d'un de ces paquets par la CI GitHub Actions d'un projet.
+     - **CircleCI** : dans Organization Settings → Contexts, créer **`<dépôt>-paquets-lecture`**, y mettre la variable **`NODE_AUTH_TOKEN`** (un jeton GitHub classique au seul droit `read:packages`), et le **restreindre au projet** (Project restrictions). Le créer **avant** de reposer `.circleci/config.yml`, dont chaque job qui installe porte ce contexte. Jamais vérifié : toute installation d'un de ces paquets par CircleCI.
+  3. **La session cloud**, celle du capitaine comprise : un jeton GitHub classique au seul droit `read:packages`, enregistré dans l'environnement pour l'hôte `npm.pkg.github.com`. Le proxy de l'environnement l'ajoute aux requêtes ; il n'y a rien d'autre à régler.
+  4. **Le poste** : un jeton du même genre, dans le `~/.npmrc` de la personne, ligne `//npm.pkg.github.com/:_authToken=<jeton>`. Jamais dans le dépôt.
+  5. **Une plateforme de déploiement** qui joue `pnpm install` : le même genre de jeton, dans sa configuration d'utilisateur. Jamais vérifié.
+
+  Sans jeton, `pnpm install` échoue partout, dans le hook de démarrage et chez le capitaine compris (`passer.sh` sort en 3). Un jeton classique expire à la date choisie à sa création : la noter dans l'agenda.
+
 - [ ] **Sortie du brouillon par le capitaine** (décision du produit du 2026-12-08, P-79). Une PR reste en brouillon jusqu'à sa validation ; c'est le capitaine qui la sort du brouillon, par l'outil GitHub MCP `update_pull_request` (`draft: false`). Vérifier que son compte le peut sur ce dépôt : un essai sur une PR jetable. Sinon, donner le droit d'écriture au compte, ou la permission « Pull requests: write » à l'application GitHub qu'utilisent les sessions. Le capitaine n'a pas de repli : une PR validée n'est jamais fermée puis rouverte (la neuve n'aurait ni les distributions ni le verdict) ; un refus de GitHub lui fait l'écrire ici, et la PR attend ce droit.
 
 - [ ] **Environnement cloud Claude Code** (réglage du compte, pas du dépôt : menu de l'environnement dans la barre de titre d'une session cloud, puis Edit → Setup script). Pour que chaque session, fille comprise, ait les skills de la chaîne, le script installe le plugin depuis GitHub et le met à jour à chaque démarrage :

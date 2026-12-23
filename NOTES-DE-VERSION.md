@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 9.72.0 — 2026-12-23
+
+Spec `docs/issues/paquet-des-skills/`, ticket 3, première PR : un projet lit les paquets privés de l'organisation (`@maj-agency/skills`, `@maj-agency/anchorpost`) à chaque endroit où `pnpm install` tourne.
+
+### Ce qui change
+
+- **La recette du registre est écrite à un seul endroit** : la case « Lire les paquets privés de l'organisation » de `docs/agents/chaine-admin.md` (gabarit du skill `socle-chaine-de-production`). Elle couvre l'accès du dépôt, la CI, la session cloud, le poste et le déploiement, et dit ce qui n'a jamais été vérifié (décisions `A-11` et `A-12`).
+- **Les gabarits de CI lisent le registre privé.** Sous GitHub Actions, `ci.yml`, `pr-titre.yml` et `mutation.yml` donnent le jeton du run à la seule étape `pnpm install`. Sous CircleCI, chaque job qui installe porte un second contexte, `<dépôt>-paquets-lecture`.
+- **Le skill `anchorpost` installe la CLI à `^2.0.4`, privée, sur GitHub Packages.** Il disait la CLI publique sur npmjs.com et faisait retirer la ligne du registre : c'était faux depuis la 2.0.4.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet déjà posé n'a rien à faire pour rester vert.
+- Pour installer un paquet privé : jouer la case « Lire les paquets privés de l'organisation », reprise du gabarit, puis reposer la CI. **Sous CircleCI, créer le contexte `<dépôt>-paquets-lecture` avant de reposer `.circleci/config.yml`.**
+- **Un projet dont la CLI Anchorpost vient de npmjs.com** la met à jour dans la PR qui ajoute la ligne du scope à `.npmrc` (skill `anchorpost`, étape 1, point 2 ; « Passer au pivot 3 », point 1, pour une CLI en 1.x). Sans cette mise à jour, `pnpm install --frozen-lockfile` échoue.
+
 ## 9.70.0 — 2026-12-22
 
 Spec `docs/issues/fiche-et-structure/`, ticket 1 : le contrôle `documentation` tient la fiche de documentation à la structure du dépôt.
