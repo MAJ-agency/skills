@@ -16,7 +16,9 @@
  *    ligne de tableau ; une ligne hors entrée a pour clé `§ <titre de sa section>`.
  * 2. Redite. Aucune suite d'au moins `SEUIL` mots consécutifs du corps d'un fichier de règle n'apparaît dans un autre
  *    document des `paths:` de la fiche. Les mots se comparent normalisés (casse, ponctuation, espaces) ; un passage
- *    entre « » d'une règle, ou en commentaire HTML, n'en fait pas partie.
+ *    entre « » d'une règle, ou en commentaire HTML, n'en fait pas partie. Une suite faite uniquement d'identifiants
+ *    entiers (`IDENTIFIANT_ENTIER`) est une citation, pas une redite ; un seul mot d'énoncé dans la suite, et elle est
+ *    jugée.
  */
 
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
@@ -344,6 +346,18 @@ export function entreesTouchees(texte, lignes) {
 
 // ── Les redites ──
 
+/**
+ * Un identifiant entier : `RULE_NORD_LIC-4`, le cas d'une règle `RULE_NORD_LIC-4#licence-expiree`, le ticket d'une spec
+ * `SPEC_ALL_SOC-1.02`. La grammaire est celle de `scripts/docs/identifiants.mjs` (posé par `socle-monorepo`), réécrite
+ * ici parce que ce contrôle se pose aussi dans un dépôt qui ne l'a pas. Ni lettre, ni chiffre, ni `_` ne le touche ; une
+ * forme abrégée (`FIN-03`) n'en est pas un. Un seul groupe capturant : `split` rend les identifiants aux rangs impairs.
+ */
+const SUITE = '[A-Z][A-Z0-9]*_[A-Z]{2,4}-\\d+';
+const IDENTIFIANT_ENTIER = new RegExp(
+  `(?<!${LETTRE})(RULE_${SUITE}#[a-z0-9]+(?:-[a-z0-9]+)*|SPEC_${SUITE}\\.\\d{2}|(?:${TYPES.join('|')})_${SUITE})(?!${LETTRE})`,
+  'u',
+);
+
 /** Corps d'un fichier de règle : le texte après l'en-tête YAML, avec le numéro de sa première ligne. */
 export function corpsRegle(texte) {
   const m = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(texte);
@@ -379,17 +393,24 @@ export function statutRegle(texte) {
 /** Vrai quand le texte de la règle n'est plus une règle (statut `obsolete` ou `rejected`). */
 export const regleRetiree = (texte) => STATUTS_RETIRES.includes(statutRegle(texte));
 
-/** Mots normalisés d'un texte, chacun avec sa ligne (depuis `debut`) : minuscules, toute ponctuation réduite à un blanc. */
+/**
+ * Mots normalisés d'un texte, chacun avec sa ligne (depuis `debut`) : minuscules, toute ponctuation réduite à un blanc.
+ * `identifiant` dit si le mot vient d'un identifiant entier (`IDENTIFIANT_ENTIER`), cherché avant de retirer la
+ * ponctuation.
+ */
 export function mots(texte, debut = 1) {
   const sortie = [];
   texte.split(/\r?\n/).forEach((l, i) => {
-    const propre = l
-      .normalize('NFC')
-      .toLowerCase()
-      .replace(/[’‘ʼ`]/g, "'")
-      .replace(/[^\p{L}\p{N}']+/gu, ' ')
-      .replace(/'+/g, ' ');
-    for (const mot of propre.split(/\s+/)) if (mot) sortie.push({ mot, ligne: debut + i });
+    l.normalize('NFC')
+      .split(IDENTIFIANT_ENTIER)
+      .forEach((morceau, rang) => {
+        const propre = morceau
+          .toLowerCase()
+          .replace(/[’‘ʼ`]/g, "'")
+          .replace(/[^\p{L}\p{N}']+/gu, ' ')
+          .replace(/'+/g, ' ');
+        for (const mot of propre.split(/\s+/)) if (mot) sortie.push({ mot, ligne: debut + i, identifiant: rang % 2 === 1 });
+      });
   });
   return sortie;
 }
@@ -426,15 +447,18 @@ export function indexRegles(regles, seuil = SEUIL) {
 /** Redites d'un document : une erreur par passage recopié (suite maximale de fenêtres trouvées dans l'index). */
 /**
  * Les redites d'un document : un écart par passage recopié, avec sa ligne, la règle d'où il vient et sa clé de dette
- * (`<document>#<fichier de la règle>`, stable quand les lignes bougent).
+ * (`<document>#<fichier de la règle>`, stable quand les lignes bougent). Une fenêtre dont tous les mots viennent
+ * d'identifiants entiers n'ouvre pas de passage ; dans un passage déjà ouvert, elle le prolonge.
  */
 export function ecartsDeRedites(chemin, texte, index, seuil = SEUIL) {
   const m = mots(texte);
   const ecarts = [];
   let finPassage = -1;
   for (let i = 0; i + seuil <= m.length; i++) {
-    const source = index.get(m.slice(i, i + seuil).map((x) => x.mot).join(' '));
+    const fenetre = m.slice(i, i + seuil);
+    const source = index.get(fenetre.map((x) => x.mot).join(' '));
     if (!source) continue;
+    if (i > finPassage && fenetre.every((x) => x.identifiant)) continue;
     if (i > finPassage)
       ecarts.push({
         ligne: m[i].ligne,

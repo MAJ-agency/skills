@@ -19,6 +19,7 @@ import {
   lignesTouchees,
   marqueurs,
   message,
+  mots,
   documentsHorsFiche,
   endroitDe,
   endroitsDisparus,
@@ -241,6 +242,55 @@ test('redite : une citation par identifiant passe, cas compris', () => {
 test('redite : un passage entre « » ou en commentaire HTML dans la règle n’est pas son énoncé', () => {
   assert.deepEqual(redites('a.md', 'Votre licence a expiré, renouvelez-la avant de vous inscrire à une compétition.', INDEX), []);
   assert.deepEqual(redites('a.md', "Une note de rédaction qui ne fait pas partie de l'énoncé et que personne ne cite.", INDEX), []);
+});
+
+// ── Une suite d'identifiants entiers est une citation, pas un énoncé ──
+const indexDuCorps = (corps) => indexRegles([{ chemin: 'docs/metier/regles/nord/RULE_NORD_FIN-9.md', texte: `---\nid: RULE_NORD_FIN-9\n---\n\n${corps}\n` }]);
+const TROIS = 'RULE_NORD_LIC-1, RULE_NORD_LIC-2, RULE_NORD_LIC-3';
+
+test('redite : une suite de trois identifiants entiers passe, séparés par des virgules, entre accents graves ou en cellules de tableau', () => {
+  const index = indexDuCorps(TROIS);
+  for (const texte of [TROIS, '`RULE_NORD_LIC-1`, `RULE_NORD_LIC-2`, `RULE_NORD_LIC-3`', '| RULE_NORD_LIC-1 | RULE_NORD_LIC-2 | RULE_NORD_LIC-3 |', 'RULE_NORD_LIC-1\nRULE_NORD_LIC-2\nRULE_NORD_LIC-3'])
+    assert.deepEqual(redites('a.md', texte, index), [], texte);
+});
+
+test('redite : une suite d’identifiants passe avec un ticket et un cas, et coupée au milieu d’un identifiant', () => {
+  const suite = 'SPEC_ALL_SOC-1.02, RULE_NORD_LIC-4#licence-expiree, ADR_ALL_ARC-11';
+  assert.deepEqual(redites('a.md', suite, indexDuCorps(suite)), []);
+  // La suite commune commence et finit au milieu d'un identifiant : « nord lic 1 rule … rule », douze mots.
+  const index = indexDuCorps('RULE_NORD_LIC-1, RULE_NORD_LIC-2, RULE_NORD_LIC-3, RULE_NORD_LIC-4');
+  assert.deepEqual(redites('a.md', 'SPEC_NORD_LIC-1, RULE_NORD_LIC-2, RULE_NORD_LIC-3, RULE_SUD_LIC-4', index), []);
+});
+
+test('redite : des identifiants et un seul mot d’énoncé recopiés sont refusés, le mot après ou avant', () => {
+  for (const suite of [`${TROIS} bloquent`, `selon ${TROIS}`]) assert.equal(redites('a.md', suite, indexDuCorps(suite)).length, 1, suite);
+});
+
+test('redite : un énoncé recopié qui contient des identifiants est refusé, et compté une fois', () => {
+  const autour = `une licence expirée selon ${TROIS} bloque l’inscription à la compétition`;
+  assert.equal(redites('a.md', autour, indexDuCorps(autour)).length, 1);
+  // Assez d'identifiants pour que des fenêtres entières n'aient aucun mot d'énoncé : elles prolongent le passage ouvert.
+  const long = `selon ${TROIS}, RULE_NORD_LIC-4, RULE_NORD_LIC-5, RULE_NORD_LIC-6, RULE_NORD_LIC-7 la licence est refusée`;
+  assert.equal(redites('a.md', long, indexDuCorps(long)).length, 1);
+});
+
+test('redite : un identifiant abrégé, sans type, ou collé à une lettre n’est pas un identifiant entier : la suite reste jugée', () => {
+  for (const suite of [
+    'FIN-01, FIN-02, FIN-03, FIN-04, FIN-05, FIN-06',
+    'NORD_LIC-1, NORD_LIC-2, NORD_LIC-3, NORD_LIC-4',
+    'RULE_NORD_LIC-1a, RULE_NORD_LIC-2a, RULE_NORD_LIC-3a',
+    'éRULE_NORD_LIC-1, éRULE_NORD_LIC-2, éRULE_NORD_LIC-3',
+    'RULE_NORD_LIC-1.02, RULE_NORD_LIC-2.02, RULE_NORD_LIC-3.02',
+  ])
+    assert.equal(redites('a.md', suite, indexDuCorps(suite)).length, 1, suite);
+});
+
+test('mots : chaque mot dit s’il vient d’un identifiant entier ; les mots eux-mêmes ne changent pas', () => {
+  assert.deepEqual(mots('Voir `RULE_NORD_LIC-4#licence-expiree`,\nl’ADR LIC-3.'), [
+    { mot: 'voir', ligne: 1, identifiant: false },
+    ...['rule', 'nord', 'lic', '4', 'licence', 'expiree'].map((mot) => ({ mot, ligne: 1, identifiant: true })),
+    ...['l', 'adr', 'lic', '3'].map((mot) => ({ mot, ligne: 2, identifiant: false })),
+  ]);
 });
 
 // ── Une règle obsolète ou rejetée : son texte n'est plus une règle ──

@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.0.1 — 2026-12-23
+
+Spec `docs/issues/documenter/`, ticket 4 : le contrôle des redites accepte une suite d'identifiants, et le gabarit de règle ne fait plus recopier la même phrase dans chaque règle.
+
+### Ce qui change
+
+- **Le contrôle `documentation` accepte un passage fait uniquement d'identifiants entiers** (`RULE_NORD_LIC-1, RULE_NORD_LIC-2, RULE_NORD_LIC-3`), avec leurs cas (`#licence-expiree`) et leurs tickets (`SPEC_ALL_SOC-1.02`). Trois identifiants de suite comptaient pour douze mots, et le contrôle les refusait. Un passage qui contient un seul mot d'énoncé reste jugé, comme une suite de formes abrégées (`FIN-03`).
+- **Le gabarit de règle (`regle.md`, skill `tickets`) perd son dernier paragraphe**, sur l'étiquette des tests et la réalisation. Chaque règle le recopiait, et le contrôle le comptait comme une redite. Un commentaire du gabarit renvoie à `.claude/rules/tests.md` et à `docs/methode/decisions.md`, qui portent déjà ces deux consignes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer le contrôle (skill `documenter`, « Poser dans un dépôt », point 3) et le gabarit `docs/agents/gabarits/regle.md` (skill `tickets`).
+- Jouer `node scripts/verify/documentation.mjs --elaguer` : la dette baisse des redites gelées qui n'étaient que des suites d'identifiants.
+- Retirer ce paragraphe des règles déjà écrites, dans une PR à part.
+- Reporter dans sa fiche `.claude/rules/documentation.md`, sous « Ce qui la fait tenir », l'exception des identifiants entiers.
+
 ## 10.0.0 — 2026-12-23
 
 Spec `docs/issues/paquet-des-skills/`, ticket 3, deuxième PR : le calcul des preuves des cas quitte les projets et vient du paquet privé `@maj-agency/skills`. **Version majeure** : le skill `tickets` ne pose plus `preuves-cas.mjs` ni la grille, et exige ce paquet.
