@@ -52,7 +52,7 @@ Le 2026-12-08, le produit change le circuit des PR (P-79) : une sous-PR ne doit 
 | Durcissement de la CI                                            | `pnpm check`                                                            | `circleci-durcie`, `circleci config validate`                | `actions-durcie`                                      |
 | Checks exigés                                                    | develop et main                                                         | `ci/circleci: perimetre` (develop), `qualite`, `test-db`     | `qualite`, `test-db`                                  |
 
-Des écarts de technique, sans effet sur les règles : sous CircleCI, la planification du dimanche se crée dans l'interface (case **CI** de l'admin) et un jeton GitHub en lecture vit dans un contexte ; sous Actions, le capitaine relance un run rouge (point 6). La mesure précédente de la mutation n'est relue sous aucune des deux.
+Des écarts de technique, sans effet sur les règles : sous CircleCI, la planification du dimanche se crée dans l'interface (case **CI** de l'admin) et deux jetons GitHub en lecture vivent chacun dans un contexte ; sous Actions, le capitaine relance un run rouge (point 6). La mesure précédente de la mutation n'est relue sous aucune des deux.
 
 ## Alternatives écartées
 

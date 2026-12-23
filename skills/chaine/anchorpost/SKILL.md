@@ -146,7 +146,7 @@ L'espace Anchorpost se crée ensuite par un admin, dans l'application, en relian
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | « Je corrige l'index à la main, c'est une ligne »           | L'index est une fonction des sources. Le hook refuse, le gate refuse, et Anchorpost rejouerait la vérification. |
 | « Je mets `validated` sur les règles qui ont des tests »     | Un test prouve la réalisation, pas la validation. Seul un humain valide.                                       |
-| « Je copie la clé dans `.npmrc` pour que ça marche »        | Une clé dans le dépôt est une clé publiée. La recette la met dans l'environnement, jamais dans un fichier.     |
+| « Je copie la clé dans `.npmrc` pour que ça marche »        | Une clé dans le dépôt est une clé publiée. La case « Lire les paquets privés de l'organisation » dit où elle va, jamais dans un fichier du dépôt. |
 | « Le projet n'a qu'un contexte, pas besoin de `all/` »      | Le jour du second contexte, tout bouge. `all/` existe toujours, `ALL` s'écrit toujours.                        |
 | « Je pose un `anchorpost-config.json` pour les chemins »    | Les chemins se déduisent par convention ; une exception se déclare dans le manifeste, sur son contexte.        |
 | « J'écris un README du registre pour la lecture humaine »   | L'index est l'annuaire, et Anchorpost la lecture. Un README tenu à la main se périme sans prévenir.           |

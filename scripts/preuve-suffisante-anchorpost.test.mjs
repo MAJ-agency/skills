@@ -142,7 +142,7 @@ test("le skill anchorpost installe la CLI à ^2.0.4, partout, et dit que floor.b
   exiger("README.md", ["la CLI (≥ 2.0.4), le manifeste au schéma 3"]);
   exiger(FICHE_ANCHORPOST, [
     "**`floor.by` est une clé de `roles`** : la personne qui relève un plancher figure dans la table `roles` du manifeste, avec son rôle, et écrit elle-même son nom en `floor.by` ; un agent n'y écrit jamais de nom.",
-    "La règle vaut dès maintenant : `compare` tient déjà pour un écart la baisse d'un plancher sans `floor.by` connu des `roles` de la base (une personne ajoutée à `roles` dans la PR même n'y signe pas : elle s'y ajoute par une PR à part, avant), et la CLI 2.0.4 alertera, dans la santé de l'index (une alerte, jamais un refus), un `floor.by` que `roles` ne connaît pas.",
+    "La règle vaut dès maintenant : `compare` tient déjà pour un écart la baisse d'un plancher sans `floor.by` connu des `roles` de la base (une personne ajoutée à `roles` dans la PR même n'y signe pas : elle s'y ajoute par une PR à part, avant), et la CLI 2.0.4 alerte, dans la santé de l'index (une alerte, jamais un refus), un `floor.by` que `roles` ne connaît pas.",
   ]);
   const manifeste = JSON.parse(readFileSync(join(RACINE, ANCHORPOST, "references/manifest.json"), "utf8"));
   assert.match(manifeste.$comment, /avec une date nouvelle et la personne qui le pose \(`by`, une clé de `roles`\)/, "le gabarit dit floor.by une clé de roles");
