@@ -1,6 +1,6 @@
 # Sous CircleCI, le capitaine relance une fois avec un jeton, renvoie sinon
 
-Status: ready-for-agent
+Status: needs-info
 Type: task
 Modèle: opus — un script shell sous banc (`traiter_rouges`), un appel HTTP à une API tierce sans réseau dans les bancs, une mémoire par sommet ; les décisions sont prises ici.
 Blocked by: aucun
@@ -74,3 +74,4 @@ La PR #182 avait écrit la relance avec jeton (A-53). Sa conception est reprise 
 - 2026-12-18 — Le défaut du « Besoin » est constaté sur un projet sous CircleCI. Sur `main` 9.57.0, il tient toujours : `traiter_rouges` (`boucle.sh`, l. 342-371) ne lit que l'API Actions (l. 346-347). Sous CircleCI, elle ne trouve aucun run rouge. Elle passe alors à la PR suivante (l. 348), sans ligne au journal, sans relance ni renvoi. Cas vécu : une PR vers develop portait `à-fusionner`. Un contrôle e2e exigé y était rouge par intermittence. La PR est restée dix heures dans la file, et aucune session ne l'a vue. Deux autres PR étaient dans le même cas. Le capitaine du projet a relancé à la main par l'appel du point 2, corps `{"from_failed": true}` : CircleCI a relancé les jobs échoués. L'identifiant du workflow venait du `target_url` du statut `ci/circleci: <job>`, à la forme du point 1. Les points 1 à 6 couvrent le comportement attendu. Deux écarts restent à trancher avant le code (`## Fog` du programme) :
   - **Où est le jeton.** Dans la session de ce capitaine, le jeton n'était pas une variable `CIRCLECI_TOKEN`. Il était enregistré dans l'environnement de la session. Le proxy l'ajoutait lui-même aux appels vers `circleci.com`, en en-tête `Circle-Token`. Le point 4 lit le jeton dans `CIRCLECI_TOKEN`. Sans cette variable, le point 5 renvoie la PR sans relance. Ici, la boucle aurait donc renvoyé une PR que l'appel relançait.
   - **P-79.** Le point 6 de l'ADR gabarit `ADR_ALL_ARC-N-ci-sur-circleci.md` (skill `socle-chaine-de-production`) et B2 de la spec `circuit-des-brouillons` disent qu'aucune session n'a de jeton CircleCI. Le même point 6 renvoie une PR rouge sous CircleCI sans relance. A-32 et les points 2 à 4 donnent au contraire un jeton au capitaine.
+- 2026-12-23 — Mis en attente par le produit (P-5 de la carte `socles-a-jour`). La relance avec un jeton (points 2 à 4) est abandonnée. Le renvoi d'une PR rouge sous CircleCI reste à faire, sans jeton. Le projet qui avait constaté le défaut quitte CircleCI. Sa copie de `scripts/chaine/boucle.sh` a le même `traiter_rouges`, qui ne lit que l'API Actions. Le ticket se relance quand un projet utilise CircleCI ; il sera alors réécrit sans les points 2 à 4.
