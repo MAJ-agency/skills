@@ -10,7 +10,7 @@ Spec `docs/issues/cli-sur-la-grille-commune/`, ticket 1 : deux phrases du skill 
 
 - **La grille commune du paquet `@maj-agency/skills` est la source** (`A-13`). Le skill `tickets` et la description de ses références (`CONTENU.md`) ne disent plus que ses valeurs viennent de la CLI Anchorpost.
 
-### Ce qu'un projet fait
+### Ce qu'un projet fait pour en profiter
 
 Rien à reposer.
 
