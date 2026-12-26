@@ -2,6 +2,26 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.3.0 — 2026-12-26
+
+Spec `docs/issues/strategie-de-ci/`, ticket 3 : une seule règle pour le brouillon, et des prompts qui ne contredisent pas les skills.
+
+### Ce qui change
+
+- **Une PR reste en brouillon jusqu'à ce que le capitaine l'en sorte.** `sujet.sh demarrer`, les skills `revue-de-ticket`, `passe-de-forme`, `architecte` et `socle-chaine-de-production` disaient encore le contraire (`A-11`). Le repli « fermer la PR et la rouvrir hors brouillon » disparaît (`A-12`).
+- **Le capitaine met la branche à jour avant de sortir la PR du brouillon** (skill `fusionner`, « Les brouillons validés » ; `A-3`). La CI complète vérifie ainsi le code qui sera fusionné. La boucle lit sur GitHub si la base exige une branche à jour. Un conflit renvoie la PR à sa session ; tout autre échec s'écrit `BROUILLON NON MIS À JOUR` au journal.
+- **`sujet.sh relancer --brouillon <pr>`** est la commande de cette mise à jour.
+- **Les hooks d'agent laissent passer deux mutations GraphQL**, `markPullRequestReadyForReview` et `convertPullRequestToDraft`, une par requête, écrites en clair (`A-13`).
+- **Un écart avec un skill** s'écrit dans le prompt de lancement comme un écart, avec sa raison et l'accord du responsable du produit (`architecte/references/lancement.md`). La session lancée signale une consigne contraire avant de l'appliquer (`chaine-de-production.md` § 5).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer ensemble les scripts de la chaîne (`scripts/chaine/`) : `boucle.sh` appelle une option neuve de `sujet.sh` et une fonction neuve de `github.sh`.
+- Reposer `scripts/agent/regles.mjs` et son banc, selon la consigne « Un fichier que les gardes chargent s'écrit d'un seul coup » de `chaine-de-production.md` § 5.
+- Reposer `docs/agents/chaine-de-production.md` et `scripts/ci/perimetre.mjs`, dont seuls les commentaires changent.
+- Reporter dans ses ADR « chaîne de production » et « CI sur CircleCI ou GitHub Actions » les passages modifiés sur la sortie du brouillon.
+- Relancer la veille du capitaine, avec le filtre du `Monitor` du skill `fusionner`.
+
 ## 10.2.0 — 2026-12-26
 
 Spec `docs/issues/strategie-de-ci/`, ticket 1 : dans un dépôt sans la chaîne, le capitaine met la PR à jour et la sort du brouillon.
