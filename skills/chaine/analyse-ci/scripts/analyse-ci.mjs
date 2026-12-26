@@ -260,6 +260,20 @@ const definitionDocumentation = async (api) => {
   return (fichiers) => fichiers.length > 0 && fichiers.every((f) => expressions.some((re) => re.test(f)));
 };
 
+/** Le motif d'une lecture sans aucun run de `workflow`, avec les workflows que `pull_request` lance dans la période. */
+const sansRun = async (api, workflow, bornes) => {
+  const filtre = new URLSearchParams({ event: "pull_request", created: `${bornes.du}..${bornes.au}`, per_page: PAGE });
+  let autres = "liste illisible";
+  try {
+    const { workflow_runs: runs } = await api.un(`/actions/runs?${filtre}`);
+    const chemins = [...new Set(runs.map((r) => r.path.split("@")[0]))].filter((c) => c.startsWith(".github/workflows/") && c !== workflow).sort();
+    autres = chemins.join(", ") || "aucun autre trouvé";
+  } catch (e) {
+    if (!(e instanceof Illisible || e instanceof TypeError)) throw e;
+  }
+  return `aucun run de ${workflow} sur les PR lues. Un autre workflow l'appelle peut-être : donner le sien par --workflow. Lancés par pull_request : ${autres}`;
+};
+
 /** Lit la population de la période : `{ ci, prs, manques, apresFusion }`. `manques` : ce qui n'a pas pu être lu, par nature. */
 export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORKFLOW, complete = false, gh = ghReel }) => {
   const api = lecteur(depot, gh);
@@ -329,6 +343,10 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
     }
     for (const run of pr.runs) if (complete || estComplet(run)) await executions(run);
   });
+
+  // Aucun run sur toute la période : le workflow lu n'est sans doute pas celui qui part sur une PR. Zéro serait faux.
+  if (prs.length && !manques.runs && prs.every((p) => p.runs.length === 0))
+    manques.runs = [ci === "actions" ? await sansRun(api, workflow, bornes) : "aucun statut CircleCI sur les PR lues"];
 
   if (!complete) return { ci, prs, manques };
 
@@ -436,7 +454,7 @@ export const indicateursComplets = ({ ci, prs, manques, apresFusion, documentati
     documentationSeule: mesure(["pr", "fichiers", "definition"], () =>
       documentation && prs.length ? { prs: prs.filter((p) => documentation(p.fichiers)).length, sur: prs.length } : null,
     ),
-    apresFusion: mesure(["pr", "apresFusion"], () => apresFusion),
+    apresFusion: mesure(["pr", "runs", "apresFusion"], () => apresFusion),
   };
 };
 
@@ -493,7 +511,10 @@ export const rapport = ({ depot, bornes, lu, complete = false, seuils = SEUILS }
     );
   } else {
     const s = signaux(l, seuils);
-    lignes.push("", ...(s.length ? s.map((x) => `analyse complète à lancer : ${x}`) : ["aucun seuil dépassé"]));
+    const inconnus = [["attente", l.attente], ["CI complètes par PR", l.ciParPr], ["taux d'échec", l.tauxEchec]].filter(([, m]) => m.inconnu).map(([nom]) => nom);
+    lignes.push("", ...s.map((x) => `analyse complète à lancer : ${x}`));
+    if (inconnus.length) lignes.push(`seuil non comparé, indicateur inconnu : ${inconnus.join(", ")}`);
+    else if (!s.length) lignes.push("aucun seuil dépassé");
   }
   return `${lignes.join("\n")}\n`;
 };

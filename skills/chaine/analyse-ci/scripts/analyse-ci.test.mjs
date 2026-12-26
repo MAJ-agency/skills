@@ -73,6 +73,7 @@ const fauxGh = (depot) => {
       const tous = q.get("event") === "push" ? apresFusion : prs.filter((p) => p.head.ref === q.get("branch")).flatMap((p) => p.runs);
       return page([...new Set(tous)], "workflow_runs");
     }
+    if (chemin === "/actions/runs") return { workflow_runs: depot.lances ?? [] };
     if ((m = /^\/actions\/runs\/(\d+)\/jobs$/.exec(chemin))) return page(prs.flatMap((p) => p.runs).find((r) => r.id === +m[1]).jobs, "jobs");
     if ((m = /^\/contents\/(.+)$/.exec(chemin))) return contenus[m[1]] ?? null;
     if ((m = /^\/commits\/(.+)\/statuses$/.exec(chemin))) return page(statuts[m[1]] ?? []);
@@ -437,6 +438,20 @@ test("une réponse illisible rend « inconnu » chaque indicateur qui en dépend
   assert.match(t, /Attente, médiane des runs complets : inconnu \(non lu : jobs des runs\)/);
   assert.match(t, /CI complètes par PR, en moyenne : 1\n/);
   assert.match(await texte(depot([/workflows\/ci\.yml\/runs/])), /PR sans aucun run : inconnu \(non lu : runs\)/);
+});
+
+test("aucun run lu alors que des PR le sont : tout est « inconnu », et la sortie cite --workflow et les workflows de pull_request", async () => {
+  const lances = [".github/workflows/pr.yml@refs/heads/b1", ".github/workflows/pr.yml", ".github/workflows/ci.yml", "dynamic/analyse"].map((path) => ({ path }));
+  const t = await texte({ prs: [pr(1), pr(2)], lances });
+  assert.match(t, /aucun run de \.github\/workflows\/ci\.yml sur les PR lues.*donner le sien par --workflow\. Lancés par pull_request : \.github\/workflows\/pr\.yml\n/);
+  assert.match(t, /CI complètes par PR, en moyenne : inconnu/);
+  assert.match(t, /\nseuil non comparé, indicateur inconnu : attente, CI complètes par PR, taux d'échec\n$/);
+  assert.doesNotMatch(t, /aucun seuil dépassé/);
+  assert.match(await texte({ prs: [pr(1)], pannes: [/^\/actions\/runs$/] }), /Lancés par pull_request : liste illisible/);
+  assert.ok((await complete({ prs: [pr(1)] })).annules.inconnu);
+  assert.ok((await lecture({ contenus: CIRCLECI, prs: [pr(1)] })).ciParPr.inconnu);
+  const lu = { contenus: { ".github/workflows/pr.yml": enBase64("name: PR") }, prs: [pr(1, { runs: [simple(h("10:00"), h("10:10"), "success", { path: ".github/workflows/pr.yml" })] })] };
+  assert.equal((await lecture(lu, { workflow: ".github/workflows/pr.yml" })).ciParPr.valeur, 1);
 });
 
 test("aucune PR fusionnée : les indicateurs sont inconnus, jamais zéro", async () => {

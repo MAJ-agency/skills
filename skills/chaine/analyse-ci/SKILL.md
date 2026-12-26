@@ -22,6 +22,8 @@ node <dossier du skill>/scripts/analyse-ci.mjs complete
 - **Un run complet** : lancé hors brouillon, conclu en succès ou en échec.
 - **La CI lue** : celle dont le fichier est sur la branche par défaut, `.github/workflows/ci.yml` ou `.circleci/config.yml`. Le script s'arrête s'il n'en trouve aucune, ou s'il trouve les deux : donner alors `--ci actions` ou `--ci circleci`. Un workflow qui porte un autre nom se donne par `--workflow <chemin>`.
 
+**Avant la première lecture d'un dépôt sous GitHub Actions, vérifier le chemin du workflow** : il doit partir lui-même sur `pull_request`. Un `ci.yml` appelé par un autre workflow (`workflow_call`) n'a aucun run à son nom : donner à `--workflow` celui qui l'appelle.
+
 Trois points à savoir pour lire la sortie :
 
 - **« inconnu »** : une lecture a échoué, et l'indicateur en dépend. La sortie nomme la lecture. Rejouer le script ; ne jamais estimer la valeur à la main.
