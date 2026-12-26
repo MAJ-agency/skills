@@ -1,6 +1,6 @@
 # Stratégie de CI : que vérifier avant un push, sur une PR et après une fusion
 
-État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. À valider par lui avant le lancement du ticket 1.
+État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20.
 
 ## Le problème
 
@@ -31,8 +31,8 @@ Mesurés le 2026-12-23 sur 300 runs de la CI de `skills` (du 2026-12-05 au 2026-
 4. **Branche à jour exigée.** `develop` l'exige dans un projet, et `main` dans `skills`, qui n'a pas de `develop`. Les branches de promotion ne l'exigent pas. Les branches `sujet/…` n'ont pas de règle de protection : le capitaine y pousse directement.
 5. **Après une fusion.** Dans une branche qui exige une branche à jour, rien ne rejoue : le code fusionné est celui que la PR a vérifié. Dans une branche de promotion, la CI complète rejoue après chaque fusion.
 6. **Déploiement.** La production ne déploie qu'un commit de `main` dont la CI est verte.
-7. **Contrôles selon le diff.** Un job lourd, `test-db` compris, ne joue sur une PR vers `develop` que si le diff peut le faire échouer. Vers une branche de promotion, tout joue. Une PR de documentation seule ne joue que les contrôles qui lisent les fichiers touchés (spec `documentation-seule`).
-8. **Pre-push.** `test-db` ne joue pas au pre-push. Le dépôt `skills` n'a pas de hook pre-push : la session joue les bancs des fichiers qu'elle touche.
+7. **Contrôles selon le diff.** Un job lourd, `test-db` compris, ne joue sur une PR vers `develop` que si le diff peut le faire échouer. Vers une branche de promotion, tout joue. Une PR de documentation seule, quelle que soit sa base, ne joue que les contrôles qui lisent les fichiers touchés (spec `documentation-seule`).
+8. **Pre-push.** `test-db` ne joue pas au pre-push, sauf écart écrit dans une ADR (A-20). Le dépôt `skills` n'a pas de hook pre-push : la session joue les bancs des fichiers qu'elle touche.
 9. **Répartition.** Le job qui fixe l'attente d'une PR se répartit sur plusieurs machines. Aucun résultat de test n'est mis en cache.
 10. **Une seule source pour les réglages.** Les réglages de CI d'un projet sont dans la clé `ci` de `.claude/chaine.json`. Un réglage différent du défaut cite une ADR dans `ci.ecarts`. Aucun réglage ne retire un contrôle avant la fusion.
 11. **Prompts et skills.** Un prompt de lancement renvoie au skill, il ne le reformule pas. Un écart avec un skill demande d'abord l'accord du responsable du produit, et s'écrit dans le prompt comme un écart, avec sa raison. Une session qui reçoit une consigne contraire à un skill le signale avant de l'appliquer.
@@ -69,16 +69,16 @@ Décidées par le responsable du produit, sauf mention contraire.
 
   Un écart nomme son réglage et son ADR, par exemple `"machines.parcours": "ADR_ALL_ARC-12"`. 2026-12-26.
 - **A-15 — `check:ci` tient la clé et la réalité ensemble.** Il refuse une CI ou un hook qui ne font pas ce que dit la clé, un réglage changé sans ADR existante, et un réglage qui retire un contrôle avant la fusion. 2026-12-26.
-- **A-16 — Le formulaire à la pose.** Sa première question propose « Garder tous les réglages recommandés » ou « Choisir un par un ». Le choix recommandé est toujours le premier. Le choix entre CircleCI et GitHub Actions entre dans le même formulaire. L'outil n'accepte que quatre questions par appel : le formulaire se fait en deux appels. Un choix différent du recommandé écrit une ADR. 2026-12-26.
+- **A-16 — Le formulaire à la pose.** Sa première question propose « Garder tous les réglages recommandés » ou « Choisir un par un ». Le choix recommandé est toujours le premier. Le choix entre CircleCI et GitHub Actions entre dans le même formulaire. L'outil n'accepte que quatre questions par appel : le formulaire se fait en deux appels. Une valeur différente du défaut de A-14 écrit une ADR. 2026-12-26.
 - **A-17 — L'analyse de la CI est un skill à part, `analyse-ci`, avec son script.** L'architecte lit les indicateurs à chaque session. L'analyse complète ne se joue que sur un signal : un seuil dépassé, la pose de la chaîne sur un dépôt qui a déjà une CI, la mise en service d'un changement de CI, ou une demande. 2026-12-23.
 - **A-18 — Six tickets, un par lot, hors chantier** (architecte). Les tickets 1 et 2 apportent le gain sur `skills`, le ticket 3 corrige les consignes contradictoires, les tickets 4 à 6 préparent les projets. Raison : chacun se livre et se vérifie seul. 2026-12-26.
-- **A-19 — Le vert d'un brouillon ne compte jamais comme une preuve** (architecte). Avant de fusionner, le capitaine de `skills` écarte tout check-run antérieur à la dernière sortie du brouillon, lue dans l'événement `ready_for_review` de la PR. Raison : la mise à jour, puis la sortie du brouillon, laissent sur le même sommet le `bancs` vert du brouillon. Tant que la CI complète n'a pas créé le sien, ce vert est le dernier en date, et la règle de protection de `main` l'accepte. `checks_commit` applique déjà cette règle dans les projets (`fusionner/SKILL.md`, « Les brouillons validés »). Complète A-1. 2026-12-26.
-- **A-20 — Chaque réglage de la clé `ci` a une liste fermée de valeurs, qui ne peuvent qu'ajouter des contrôles** (architecte) : `prePush`, `qualite` ou `qualite+test-db` ; `brouillon`, une liste de jobs à jouer en plus ; `testDb`, `si-concerne` ou `toujours` ; `machines`, un entier à partir de 1 par job ; `apresFusionDevelop`, `rien` ou `tout`. Raison : la règle 10 est alors tenue par la forme de la clé. Un projet dont `develop` n'exige pas une branche à jour écrit `tout`. 2026-12-26.
+- **A-19 — Le vert d'un brouillon ne compte jamais comme une preuve** (architecte). Avant de fusionner, le capitaine de `skills` écarte le `bancs` d'un run de brouillon. Il le reconnaît à son run : le job `perimetre` y est sauté. CodeQL et Aikido ne sont pas écartés, car ils vérifient aussi un brouillon. Raison : la mise à jour, puis la sortie du brouillon, laissent sur le même sommet le `bancs` vert du brouillon. Tant que la CI complète n'a pas créé le sien, ce vert est le dernier en date, et la règle de protection de `main` l'accepte. `checks_commit` écarte déjà le vert du brouillon dans les projets (`fusionner/SKILL.md`, « Les brouillons validés »). Complète A-1. 2026-12-26.
+- **A-20 — Chaque réglage de la clé `ci` a une liste fermée de valeurs, qui ne peuvent qu'ajouter des contrôles** (architecte) : `prePush`, `qualite` ou `qualite+test-db` ; `brouillon`, une liste de jobs de la CI du projet à jouer en plus ; `testDb`, `si-concerne` ou `toujours` (toute PR hors brouillon, sauf de documentation seule) ; `machines`, un entier à partir de 1 par job ; `apresFusionDevelop`, `rien` ou `tout`. Raison : la règle 10 est alors tenue par la forme de la clé. Un projet dont `develop` n'exige pas une branche à jour écrit `tout`. 2026-12-26.
 
 ## Vérification
 
 - **Bancs (`pnpm test`)** : chaque ticket nomme les siens.
-- **En service, sur `skills`** : la PR du ticket 1 est la première à suivre la règle 2. Ses runs montrent `bancs` vert en brouillon, puis une seule CI complète. La mesure du fait 1 se refait par le skill `analyse-ci` après la livraison des tickets 1 et 2, et se compare aux faits 1 à 3.
+- **En service, sur `skills`** : la première PR qui suit la livraison du ticket 1 montre `bancs` vert en brouillon, puis une seule CI complète. La mesure du fait 1 se refait par le skill `analyse-ci` après la livraison des tickets 1 et 2, et se compare aux faits 1 à 3.
 - **Dans les projets** : la repose se fait projet par projet, dans un programme séparé. Elle commence par la vérification des réglages que `admin.md` demande.
 
 ## Les tickets, dans l'ordre

@@ -1,6 +1,6 @@
 # Le skill `analyse-ci` : mesurer la CI d'un dépôt et proposer des réglages
 
-Status: needs-triage
+Status: ready-for-agent
 Type: task
 Modèle: opus — un skill nouveau et un script qui lit deux CI ; une mesure fausse mènerait à un mauvais réglage.
 Blocked by: 4
@@ -16,10 +16,22 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 ## Ce qui est à faire
 
 1. **Le script `analyse-ci.mjs`**, en lecture seule, par `gh api` en REST, pagination lue jusqu'au bout.
-   - `lecture` rend trois indicateurs : l'attente médiane d'une PR, le nombre de CI complètes par PR après la sortie du brouillon, et le taux d'échec par contrôle.
-   - `complete` ajoute, par job, la durée médiane et le 90e centile, la part du temps machine, les runs annulés, les runs qui suivent une mise à jour, et la part des PR de documentation seule.
-   - Sous GitHub Actions, il lit les runs et leurs jobs. Sous CircleCI, il lit les statuts des commits sur GitHub, car aucune session n'a de jeton CircleCI (`admin.md`).
-   - La sortie dit la période, le nombre de runs lus et ce qui n'a pas pu être lu. Une donnée manquante s'écrit « inconnu », jamais zéro.
+   - **La période** : `--jours <n>`, 14 par défaut : les `n` derniers jours du calendrier UTC, celui du lancement compris. Ou `--du <date> --au <date>`, dates UTC comprises. **La population** : les PR fusionnées dans la période, et leurs runs de PR. Les runs d'après fusion se comptent à part, dans `complete`.
+   - **Un run** : sous GitHub Actions, un run du workflow de la CI (`.github/workflows/ci.yml` ; un autre chemin se donne par `--workflow`). Les autres workflows et les contrôles des applications ne comptent pas. Un run relancé reste un seul run : son attente va jusqu'à la fin de son dernier essai, et son résultat est celui de cet essai.
+   - **Un run complet** : un run lancé hors brouillon, conclu en succès ou en échec. Un run annulé, un run de brouillon et un run encore en cours n'en sont pas.
+   - `lecture` rend trois indicateurs :
+     - **l'attente** : la médiane, sur les runs complets, du temps entre la création du run et la fin de son dernier job, file d'attente comprise ;
+     - **les CI complètes par PR** : le nombre moyen de runs complets postérieurs à la première sortie du brouillon, ou à l'ouverture pour une PR ouverte hors brouillon. Une PR sans run compte pour zéro, et la sortie dit combien il y en a ;
+     - **le taux d'échec par contrôle** : les échecs rapportés aux exécutions conclues en succès ou en échec, chaque nouvel essai compris. Un contrôle sauté ou annulé ne compte pas.
+   - `complete` ajoute :
+     - par job, la durée médiane et le 90e centile de ses exécutions réussies, par le rang le plus proche ; la médiane d'un nombre pair est la moyenne des deux valeurs du milieu ;
+     - la part du temps machine par job, exécutions échouées et annulées comprises ;
+     - les runs annulés ;
+     - les runs qui suivent une mise à jour, dont le sommet est un commit de fusion de la base dans la branche ;
+     - la part des PR de documentation seule. La définition est celle du dépôt : `scripts/chemins-documentation.json`, ou `DOCUMENTATION_SEULE` de `scripts/bancs.mjs` dans `skills`. Sans l'une ni l'autre, « inconnu ».
+   - **Les deux CI.** Sous GitHub Actions, le script lit les runs et leurs jobs. Sous CircleCI, il lit les statuts des commits sur GitHub (`commits/<sha>/statuses`), car aucune session n'a de jeton CircleCI (`admin.md`). Un run y est l'ensemble des statuts d'un sommet dont le contexte commence par `ci/circleci`. Les durées viennent des dates de ses statuts. Une annulation ne s'y distingue pas toujours d'un échec : la sortie le dit.
+   - **Les données manquantes.** La sortie dit la période, le nombre de PR et de runs lus, et ce qui n'a pas pu être lu. Une lecture partielle rend « inconnu » chaque indicateur qui en dépend, jamais un nombre calculé sur le reste.
+   - **Les seuils** sont dans le script. `lecture` écrit « analyse complète à lancer : <indicateur> » pour chaque seuil dépassé (strictement).
 2. **Le skill.** L'analyse complète suit cet ordre : inventaire des contrôles, mesures, nature des échecs, doublons entre le pre-push et la CI, règles de protection des branches comparées à la clé `ci`, puis une proposition. Chaque proposition donne le réglage, la mesure qui la fonde et le gain attendu, présenté comme un objectif. Le skill ne change rien : il soumet la proposition au produit, une question à la fois.
 3. **L'architecte (§ 1).** Il joue `lecture` à chaque session et écrit les trois indicateurs dans son premier compte rendu. Il ne lance l'analyse complète que sur un signal de A-17.
 4. **Les seuils (`Q-1`).** La session joue le script sur `skills`, propose les seuils avec les mesures, et attend la réponse du produit avant de les écrire. La réponse est datée dans la spec.
@@ -28,9 +40,17 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 
 ## Tests attendus
 
-- Le banc du script, sur un faux `gh` : médiane et 90e centile sur un nombre pair et impair de runs, runs annulés, pagination, PR sans run, statuts CircleCI, réponse illisible rendue « inconnu ».
+- Le banc du script, sur un faux `gh`, un test par indicateur de `lecture` et de `complete`. Il couvre aussi :
+  - la médiane et le 90e centile sur un nombre pair et impair de valeurs ; la période, bornes comprises ; la pagination ;
+  - un run annulé, un run de brouillon, un run en cours, un run d'un autre workflow, une PR sans run, un run relancé ;
+  - un contrôle sauté et un contrôle annulé dans un run conclu, hors du taux d'échec ;
+  - une PR ouverte, une PR fermée sans fusion et une PR fusionnée hors de la période, toutes ignorées ; un run d'après fusion, absent de `lecture` et compté à part dans `complete` ;
+  - les statuts CircleCI, un statut d'une autre application ignoré, et l'avertissement sur les annulations ; une réponse illisible rendue « inconnu » ;
+  - la période et les nombres lus dans la sortie ; un seuil atteint, qui ne signale rien, et un seuil dépassé.
 - Un banc vérifie que le script n'écrit rien sur GitHub.
 - Le script joué sur `skills`, pour la période des faits 1 à 3 : la PR explique tout écart avec ces faits.
+- Un banc de texte : l'ordre de l'analyse et le contenu d'une proposition dans le `SKILL.md`, les trois indicateurs et les signaux de A-17 dans `architecte/SKILL.md`, le renvoi depuis `socle-chaine-de-production`.
+- Sans test automatique : la conduite d'une session (ne rien changer, une question à la fois, attendre la réponse à `Q-1`) ne se prouve pas par un test. La PR donne l'échange avec le produit sur les seuils.
 
 ## Hors périmètre
 
@@ -38,3 +58,5 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 - L'application des propositions.
 
 ## Comments
+
+2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet

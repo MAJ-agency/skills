@@ -1,6 +1,6 @@
 # Une seule règle pour le brouillon, et des prompts qui ne contredisent pas les skills
 
-Status: needs-triage
+Status: ready-for-agent
 Type: task
 Modèle: opus — la boucle du capitaine, les hooks d'agent et la méthode, lus par toutes les sessions.
 Blocked by: 1
@@ -24,19 +24,25 @@ Plusieurs textes des skills font ouvrir une PR hors brouillon, ou la font sortir
    - les commentaires de tête de `perimetre.mjs` qui disent que le capitaine relance la CI à la sortie du brouillon.
 2. **Le repli A-38 disparaît (A-12)** de `chaine-de-production.md` § 5, des deux ADR gabarits et de tout texte qui y renvoie. Le régime 7 suit la même règle.
 3. **L'ordre du capitaine (règles 2 et 3).** Dans `boucle.sh`, un brouillon validé est d'abord mis à jour avec sa base, ses index générés régénérés. La ligne `À SORTIR DU BROUILLON` ne s'écrit qu'ensuite.
-   - Une fonction de `github.sh` lit si la base exige une branche à jour : les rulesets (`rules/branches/<base>`), puis la protection classique (`branches/<base>/protection`). Illisible : mise à jour.
-   - Une base `sujet/…` est toujours mise à jour. Une base qui n'exige rien ne l'est pas.
-   - Un conflit renvoie la PR à sa session, qui la garde en brouillon.
+   - Une fonction de `github.sh` lit si la base exige une branche à jour : les rulesets (`rules/branches/<base>`), puis la protection classique (`branches/<base>/protection`). Les deux sources se lisent. L'une des deux exige une branche à jour : la réponse est oui. Aucune ne l'exige : la réponse est non ; sur la protection classique, un 404 dont le message est « Branch not protected » veut dire aucune exigence ; tout autre 404 est une lecture qui a échoué. Aucune ne l'exige, mais l'une des deux n'a pas pu être lue (403, autre 404, 5xx, réponse mal formée) : la règle est illisible, et la branche est mise à jour.
+   - Une base `sujet/…` est toujours mise à jour. Une base qui n'exige rien ne l'est pas. Une base `main` ou `staging` ne l'est jamais, même illisible : `file.sh` n'y classe aucun brouillon validé, et la fonction répond non.
+   - Un conflit renvoie la PR à sa session, qui la garde en brouillon. Tout autre échec de la mise à jour laisse la PR en brouillon et dans la file : la boucle l'écrit et la reprend au tour suivant.
    - `passer.sh` refuse toujours de fusionner un brouillon.
-4. **Les hooks (A-13).** `regles.mjs` laisse passer `gh api graphql` quand la requête est lisible et ne porte qu'une seule mutation, `markPullRequestReadyForReview` ou `convertPullRequestToDraft`. Toute autre mutation, une seconde mutation, ou une requête illisible (`query=@fichier`, `--input`, `$`) reste refusée.
-5. **La règle 11**, écrite une fois dans `lancement.md`. `architecte/SKILL.md` et `chantier/SKILL.md` y renvoient. Côté session qui reçoit la consigne, la même règle est dans les consignes communes de `chaine-de-production.md`, qui y renvoie aussi.
+4. **Les hooks (A-13).** `regles.mjs` laisse passer `gh api graphql` quand la requête est lisible et ne porte qu'une seule mutation, `markPullRequestReadyForReview` ou `convertPullRequestToDraft`. Toute autre mutation, une seconde mutation, ou une requête illisible (`query=@fichier`, `--input`, une expansion du shell) reste refusée. Une variable GraphQL entre apostrophes (`'mutation($id: ID!) {…}'`) n'est pas une expansion : elle passe.
+5. **La règle 11**, en deux endroits, chacun lu par celui qu'elle concerne. `lancement.md` porte la part de celui qui lance : renvoyer au skill, demander l'accord du produit pour un écart, et l'écrire dans le prompt comme un écart, avec sa raison. `architecte/SKILL.md` et `chantier/SKILL.md` y renvoient. Les consignes communes de `chaine-de-production.md` portent la part de la session lancée : signaler une consigne contraire avant de l'appliquer. Aucun des deux textes ne reprend la part de l'autre.
 6. **La version** : la mineure suivante de `main`, avec sa note. La note dit ce qu'un projet repose.
 
 ## Tests attendus
 
-- `circuit-des-brouillons.test.mjs` : un brouillon validé en retard est mis à jour, puis annoncé ; un brouillon à jour est annoncé tout de suite ; un conflit renvoie ; une base sans exigence n'est pas mise à jour ; une règle illisible fait mettre à jour ; une sous-PR est toujours mise à jour.
+- `circuit-des-brouillons.test.mjs` : un brouillon validé en retard est mis à jour, puis annoncé ; un brouillon à jour est annoncé tout de suite ; un conflit renvoie ; une base sans exigence n'est pas mise à jour ; une règle illisible fait mettre à jour ; une sous-PR est toujours mise à jour ; une base `main` ou `staging` ne l'est jamais ; la mise à jour d'un brouillon régénère les index générés.
+- La lecture de l'exigence, source par source : ruleset seul, protection classique seule, aucune des deux ; « Branch not protected », un autre 404, un 403, un 5xx et une réponse mal formée, sur chacune des deux sources, l'autre n'exigeant rien.
+- `passer.sh` refuse encore de fusionner un brouillon. Une mise à jour de brouillon qui échoue autrement que par un conflit laisse la PR en brouillon et dans la file.
 - `regles.test.mjs` : les deux mutations passent, seules ; les formes refusées du point 4, chacune par un test.
-- Un banc de texte refuse, dans les skills, une consigne qui fait sortir une PR du brouillon par sa session.
+- Un banc de texte, sur les skills et leurs références :
+  - il refuse une consigne qui fait sortir une PR du brouillon par sa session, ou qui fait ouvrir ou rouvrir une PR hors brouillon, passe de forme comprise ;
+  - il refuse tout renvoi au repli de A-38 (« rouvrir hors brouillon ») ;
+  - il vérifie que `fusionner` fait écrire à l'administrateur par le capitaine quand GitHub refuse la sortie du brouillon ;
+  - il vérifie que chaque part de la règle 11 est à son endroit, et que `architecte/SKILL.md` et `chantier/SKILL.md` y renvoient.
 
 ## Hors périmètre
 
@@ -44,3 +50,5 @@ Plusieurs textes des skills font ouvrir une PR hors brouillon, ou la font sortir
 - Les gabarits de CI et `admin.md` : ticket [4](4-gabarits-de-ci-des-projets.issue.md).
 
 ## Comments
+
+2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet

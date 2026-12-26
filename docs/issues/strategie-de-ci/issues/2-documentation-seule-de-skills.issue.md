@@ -1,6 +1,6 @@
 # La documentation seule dans `skills` : chaque banc déclare ce qu'il lit
 
-Status: needs-triage
+Status: ready-for-agent
 Type: task
 Modèle: opus — une déclaration fausse fait sauter un banc ; il faut lire le code de chaque banc.
 Blocked by: 1
@@ -18,10 +18,13 @@ Une PR de documentation seule joue encore tous les bancs du groupe `rapides` (fa
 1. **Les déclarations.** `scripts/bancs-lisent.json` donne, pour chaque banc des motifs de `pnpm test`, les chemins de documentation du dépôt qu'il lit. La forme est celle de la clé `controles` du skill `documentation-seule`, et la comparaison d'un chemin déclaré à un fichier passe par la fonction `correspond` de son module (`skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs`).
    - Les chemins se relèvent dans le code du banc et des scripts qu'il appelle. Un dossier `docs/` créé dans un projet temporaire n'est pas une lecture du dépôt.
    - Dans le doute, la session déclare un chemin plus large, ou ne déclare rien et inscrit le banc dans une liste `inconnus` : il joue alors toujours.
+   - Les bancs de `poses` et de `references` sautent déjà sur un diff de documentation seule. Ils se déclarent aussi : seule la déclaration « ne lit aucune documentation » (`[]`) est admise pour eux. Un banc de ces groupes qui lit un fichier de documentation, ou qui est dans `inconnus`, passe dans `rapides`.
 2. **Le choix des bancs.** `node scripts/bancs.mjs jouer rapides --base <ref>` ne joue, sur un diff de documentation seule, que les bancs qui lisent un fichier du diff. `DOCUMENTATION_SEULE` reste la définition du diff de documentation seule, `SKILL.md` compris.
    - Un diff vide ou illisible, un fichier de déclarations illisible ou un banc non déclaré font jouer.
+   - Un fichier renommé compte pour ses deux chemins, l'ancien et le nouveau (`git diff --no-renames`). Un script déplacé sous `docs/` n'est donc pas de la documentation seule.
+   - Sans `--base`, tous les bancs du groupe jouent, comme aujourd'hui.
    - Aucun banc à jouer : la commande sort verte et l'écrit.
-   - Le journal donne le nombre de bancs joués et sautés, et le nom des bancs joués.
+   - Le choix se fait avant les tranches. Chaque tranche écrit la même ligne, pour le groupe entier : le nombre de bancs choisis, le nombre de bancs sautés et le nom des bancs choisis. `--test-shard` répartit ensuite les bancs choisis.
 3. **`ci.yml`.** `rapides` reçoit la base par `env:`, avec l'historique complet (`fetch-depth: 0`). `documentation` joue toujours. `poses` et `references` ne changent pas.
 4. **Le contrôle.** Un banc de `scripts/bancs.test.mjs` refuse un banc absent des déclarations et de `inconnus`, et une déclaration sans banc. Le message nomme le fichier.
 5. **La fiche** `.claude/rules/documentation-seule.md`, tirée du gabarit du skill, avec pour chemins `scripts/bancs.mjs`, `scripts/bancs-lisent.json`, `scripts/**/*.test.mjs` et `skills/**/*.test.mjs`.
@@ -31,8 +34,13 @@ Une PR de documentation seule joue encore tous les bancs du groupe `rapides` (fa
 
 - Un ticket seul modifié : les bancs qui lisent `docs/` jouent, les autres non.
 - Un `SKILL.md` modifié : les bancs qui lisent ce fichier jouent.
-- Un diff mêlé (`docs/` et un script), un diff vide, un diff illisible, un banc non déclaré : tout joue, ou le banc joue.
-- Une vérification des déclarations : pour un échantillon de bancs déclarés sans lecture de `docs/`, la session les joue dans une copie du dépôt sans `docs/`. Ils passent. Le résultat est dans la PR.
+- Tout joue sur un diff mêlé (`docs/` et un script), un diff vide, un diff illisible, un fichier de déclarations illisible, et sans `--base`. Un banc non déclaré ou dans `inconnus` joue.
+- Aucun banc choisi : la sortie est verte, avec sa phrase. La ligne du journal porte les deux nombres et les noms.
+- Deux tranches jouées sur le même diff écrivent la même ligne ; ensemble, elles jouent les bancs choisis, chacun de leurs tests une fois, et aucun autre banc.
+- Un fichier renommé : un script déplacé sous `docs/` fait tout jouer ; un document déplacé fait jouer les bancs qui lisent l'ancien ou le nouveau chemin.
+- `scripts/depot.test.mjs` : dans `ci.yml`, `rapides` reçoit la base par `env:`, la passe à la commande et a `fetch-depth: 0`.
+- Le contrôle du point 4 : un banc sans déclaration, une déclaration sans banc, et un banc de `poses` ou de `references` qui déclare une lecture ou figure dans `inconnus` sont refusés, chacun avec le nom du fichier.
+- La vérification des déclarations, jouée une fois par la session, sur tous les bancs. Dans une copie jetable du dépôt, elle retire les fichiers de documentation qu'un banc ne déclare pas (`docs/`, les `SKILL.md`, les `.md` de la racine), puis joue ce banc. Les bancs aux mêmes déclarations se jouent ensemble. Un banc qui échoue a une déclaration à corriger. La PR donne le résultat, banc par banc.
 
 ## Vérification en service
 
@@ -43,3 +51,5 @@ La première PR qui ne touche que `docs/` après la livraison. Son journal donne
 - Un choix des bancs sur un diff de code.
 
 ## Comments
+
+2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
