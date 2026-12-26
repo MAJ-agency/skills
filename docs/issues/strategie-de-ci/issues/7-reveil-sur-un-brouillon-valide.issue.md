@@ -59,4 +59,5 @@ Deux cas voisins ont le même effet :
 - **La section « Veille »** de `fusionner/SKILL.md` est la fin de la section « Boucle ».
 - **Le test « pied altéré » de `scripts/depot.test.mjs`** comptait deux lignes vides comme un ordre mal formé : ce cas passe dans le test neuf, où il vaut (point 4).
 - **Fichiers touchés en plus de la liste** : `fusionner/references/CONTENU.md` (ce que fait la veille), `chaine-de-production.md` du socle (deux résumés de la veille, remplacés par un renvoi), la spec (A-22, fichiers changés) et le ticket 3 (sa limite relevée renvoie ici).
-- **Limite relevée, non traitée ici.** Une PR à l'état « vers sujet/<nom> » (son ticket déclare un sujet, elle vise encore `develop`), en brouillon ou non, ne relance pas la boucle non plus. La boucle la recible au lancement suivant. Ce comportement existait avant ce ticket.
+
+2026-12-26 — L'architecte étend le ticket : une PR à l'état « vers sujet/<nom> » (elle vise `develop`, son ticket déclare un sujet), en brouillon ou non, relance la boucle une fois, comme au point 1. L'état « prête (à recibler sur sujet/<nom>) » relançait déjà la boucle : `veille.sh` lit tout état « prête ». Un test le montre. Un fichier de plus : `fusionner/scripts/suites-du-lot-5.test.mjs`, où un test lit cet état sur le vrai `file.sh`, pour un brouillon.

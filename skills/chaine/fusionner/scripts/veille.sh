@@ -4,7 +4,8 @@
 # `boucle.sh` s'arrête sur FILE VIDE ; une PR étiquetée `à-fusionner` ensuite n'est vue par
 # personne. La veille lance la boucle, puis sonde la file (une lecture GitHub, pas de CI) toutes
 # les `pause` secondes et relance la boucle dès qu'une PR est « prête », « CI rouge » ou « brouillon
-# validé » (vers develop ou vers un sujet ; A-22 de strategie-de-ci). Une PR
+# validé » (vers develop ou vers un sujet ; A-22 de strategie-de-ci), ou « vers sujet/<nom> » (en brouillon ou non, à
+# regrouper dans le sujet de son ticket). Une PR
 # « CI en cours », « CI figée » (la boucle l'a dite, A-2 de defauts-capitaine-precontrole), « attend », « bloquée » ou
 # « brouillon » (de fourche, ou empilée) ne relance rien d'elle-même ; sauf, en régime 8 (A-243, A-256),
 # « CI en cours » : si la clé `relecture` est sur `origin/develop` ou sur un `origin/sujet/*` (lue par `git show`, sans
@@ -300,7 +301,7 @@ lancer() {
     jq -Rrs '[split("\n")[] | select(. != "") | fromdateiso8601] | min // empty | . + 5400' 2>/dev/null)
 }
 
-# Lignes « numéro état » des PR à traiter (prêtes, rouges ou brouillons validés), triées ; puis, pour chaque sous-PR qui attend son tour
+# Lignes « numéro état » des PR à traiter (prêtes, rouges, brouillons validés ou à regrouper), triées ; puis, pour chaque sous-PR qui attend son tour
 # et qui est encore dans la file, « n attend #m (<état de #m>) », l'état de celle qui tient son sujet.
 # `expire` : l'expiration lue au dernier lancement (lancer) ; `tire` : celle pour laquelle la boucle a déjà été relancée.
 # `retenus` : les brouillons validés dont le second essai est donné (en-tête), entre espaces.
@@ -326,6 +327,7 @@ etat_file() {
     $2 ~ /sans CI/  { print $1 " sans-ci"; next }
     $2 ~ /prête/    { print $1 " prête"; next }
     $2 ~ /^(sujet\/[^ ]+ : )?brouillon validé$/ { print $1 " brouillon-validé"; next }
+    $2 ~ /^vers sujet\// { print $1 " vers-sujet"; next }
     en_cours == 1 && $2 ~ /CI en cours$/ { print $1 " en-cours" }
     END {
       k = split(attentes, a, " ")

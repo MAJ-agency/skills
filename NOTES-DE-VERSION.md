@@ -8,7 +8,7 @@ Spec `docs/issues/strategie-de-ci/`, ticket 7 (`A-22`) : la veille du capitaine 
 
 ### Ce qui change
 
-- **`veille.sh` relance la boucle quand une PR devient « brouillon validé »**, vers `develop` ou vers un sujet. Avant, cette PR attendait un autre changement de la file, ou la veille suivante.
+- **`veille.sh` relance la boucle quand une PR devient « brouillon validé »**, vers `develop` ou vers un sujet, ou quand elle est à regrouper dans le sujet de son ticket (« vers sujet/<nom> »). Avant, cette PR attendait un autre changement de la file, ou la veille suivante.
 - **Un brouillon que la boucle n'a pas pu mettre à jour a un second essai, et un seul par veille** (skill `fusionner`, « Boucle »).
 - **Un brouillon validé qui attend son tour dans son sujet est suivi** comme une sous-PR prête : la boucle repart quand la PR qu'il attend change d'état ou quitte la file.
 - **Dans un dépôt sans la chaîne, une ou plusieurs lignes vides séparent la ligne d'ordre du pied de page** (`architecte/references/lancement.md`). Le commentaire de mise à jour du capitaine suit la même règle.

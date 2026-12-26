@@ -290,6 +290,19 @@ test("brouillon validé, vers develop ou vers un sujet : une relance à son arri
   }
 });
 
+test("PR à regrouper dans le sujet de son ticket (« vers sujet/<nom> », brouillon compris) ou à recibler sur lui : une relance à son arrivée, puis aucune ; déjà là au premier lancement, aucune", () => {
+  // `file.sh` écrit « vers sujet/<nom> » pour une PR vers develop dont le ticket déclare un sujet, en brouillon ou non.
+  assert.ok(readFileSync(new URL("./file.sh", import.meta.url), "utf8").includes('etat="vers sujet/$sujet_ticket"'));
+  for (const [etat, mot] of [["vers sujet/lot", "vers-sujet"], ["prête (à recibler sur sujet/lot)", "prête"]]) {
+    const pr = `31\t${etat}\t\n`;
+    const r = veilleJouet(["", pr, pr, pr]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.lancements, 2, `${etat} : ${r.stdout}`);
+    assert.match(r.stdout, new RegExp(`file à traiter \\(31 ${mot}\\), boucle relancée`));
+    assert.equal(veilleJouet([pr], { sondes: 3 }).lancements, 1, `${etat}, déjà là`);
+  }
+});
+
 test("brouillon de fourche ou empilé, ou brouillon validé déjà là au premier lancement et que la boucle n'a pas sorti : aucune relance", () => {
   assert.equal(veilleJouet(["", "31\tbrouillon\t\n"], { sondes: 2 }).lancements, 1);
   for (const brouillon of [valide(31), valideSujet(31)]) assert.equal(veilleJouet([brouillon], { sondes: 3 }).lancements, 1);
