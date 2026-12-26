@@ -1,6 +1,6 @@
 # La veille du capitaine voit un brouillon validé, et un ordre garde sa valeur avec une ligne vide de plus
 
-Status: ready-for-agent
+Status: Fait — PR #379
 Type: défaut
 Modèle: opus — la veille du capitaine, où une relance en rond ou une relance oubliée arrête la file de tous les projets.
 Blocked by: 3
