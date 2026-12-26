@@ -12,19 +12,27 @@
 // qui ne sait rien de la PR ; ouvrir une PR ou la sortir du brouillon n'en crée aucun. La PR (numéro, base,
 // brouillon) est lue dans l'API GitHub à partir de la branche, par un jeton en lecture seule
 // (GITHUB_TOKEN_LECTURE, contexte CircleCI `<dépôt>-github-lecture`). Décision (`verdict`) :
-//   - push sur develop ou main : tout est vérifié ;
-//   - PR prête vers develop, main ou `sujet/…` : vérifiée contre sa base ;
+//   - push sur develop, main ou staging : tout est vérifié (sur develop, la CI ne part que si `ci.apresFusionDevelop`
+//     vaut `tout`, ou à la main sous CircleCI) ;
+//   - PR prête vers develop, main, staging ou `sujet/…` : vérifiée contre sa base ;
 //   - PR en brouillon : arrêt vert immédiat, rien n'est vérifié (décision du produit du 2026-12-08, P-79 : ce vert ne
 //     prouve rien et n'est jamais lu comme une preuve, le capitaine refuse un brouillon et GitHub n'en fusionne aucun ;
 //     seul un pipeline déclenché par l'API, `api`, la vérifie ; la sortie du brouillon par le capitaine lance le pipeline
-//     de la PR, par le déclencheur du projet ou par `relancer-circleci.yml`, jamais par un geste du capitaine) ;
+//     de la PR, par le déclencheur du projet ou par `relancer-circleci.yml`, jamais par un geste du capitaine) ; seuls les
+//     jobs que nomme `ci.brouillon` jouent quand même, dans les mêmes cas que sur la PR prête ;
 //   - branche sans PR : la PR est relue pendant au plus 3 minutes (`lirePr`) ; toujours aucune : ROUGE ;
 //   - branche `sujet/…` ou `livraison/…` sans PR : vérifiée contre develop, sans attendre ;
 //   - PR vers une autre base : arrêt vert (`pret` faux), seul vert sans vérification.
 // Rouge, le script écrit quand même le JSON, puis sort en 1 : les autres jobs ne démarrent pas.
 // Aucune valeur `pipeline.event.github.*` n'est interpolée dans une commande (gate circleci-durcie).
 //
-// Écrit SORTIE : { evenement, pr, base, base_sha, tete_sha, de, a, hors, pret, code, doc, titre, corps, notes[] }
+// Réglages : la clé `ci` de .claude/chaine.json (`REGLAGES_CI`, contrôlée par scripts/verify/ci.mjs, `check:ci`). Ce
+// script y lit `testDb` et `brouillon`, et `prePush` pour le hook. Sans la clé, ou sans un réglage, son défaut.
+//
+// Écrit SORTIE : { evenement, pr, base, base_sha, tete_sha, de, a, hors, pret, brouillon, code, doc, titre, corps, notes[] }
+//   - pret  : la PR ou le push se vérifie ; faux sur un brouillon ;
+//   - brouillon : les jobs de `ci.brouillon` qui jouent sur ce brouillon, [] ailleurs. Sous CircleCI, `sauter-si` y
+//     cherche CIRCLE_JOB ; sous Actions, chaque job joue ce script, qui rend `pret` vrai au job (GITHUB_JOB) de la liste ;
 //   - corps : le corps de la PR vérifiée ('' sans PR ou sans corps), que lit scripts/verify/cas-criticite.mjs ;
 //   - code  : autre chose que de la documentation seule (`test-db`) ;
 //   - doc   : documentation seule (`pnpm check` en CHECK_DOC_SEULE=1 dans `qualite`, avec CHECK_BASE=origin/<base>),
@@ -33,9 +41,11 @@
 //             check.mjs et la CI. Module absent (dépôt non reposé) : aucun diff n'est de la documentation seule ;
 //   - titre : une PR lue vers develop ou un sujet (job `pr-titre`).
 // S'y ajoute un drapeau par job lourd de scripts/ci/jobs.json (`api` pour `test-db` dans le gabarit) : un job lourd
-// ne tourne que si le diff touche un de ses chemins (`jobsLourds`). Ce fichier est de la donnée propre au projet ; la
+// ne tourne que si le diff touche un de ses chemins (`jobsLourds`), sauf vers main ou staging, où tout joue. Ce fichier est de la donnée propre au projet ; la
 // fiche .claude/rules/perimetre-ci.md dit comment le tenir, et `node scripts/ci/perimetre.mjs --verifier` (gate
 // `check:perimetre`) refuse un dossier de apps/ ou packages/ qu'il ne classe pas.
+// `node scripts/ci/perimetre.mjs --pre-push [<base>]` : `test-db` si le diff de la branche le ferait jouer sur une PR
+// vers develop, rien sinon ; lu par le hook .husky/pre-push quand `ci.prePush` vaut `qualite+test-db`.
 //
 // Environnement : CIRCLE_BRANCH, CIRCLE_SHA1, EVENEMENT (`pipeline.event.name` : push, pull_request, api
 // pour un déclenchement à la main), CIRCLE_PROJECT_USERNAME et CIRCLE_PROJECT_REPONAME (ou DEPOT,
@@ -60,9 +70,30 @@ const MODULE_DOCUMENTATION_SEULE = [
   join(RACINE, 'scripts/verify/documentation-seule.mjs'),
   fileURLToPath(new URL('../../../../../monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs', import.meta.url)),
 ].find((c) => existsSync(c));
-const classer = MODULE_DOCUMENTATION_SEULE
-  ? await import(pathToFileURL(MODULE_DOCUMENTATION_SEULE).href).then((m) => (typeof m.classer === 'function' ? m.classer : null), () => null)
-  : null;
+const documentationSeule = MODULE_DOCUMENTATION_SEULE ? await import(pathToFileURL(MODULE_DOCUMENTATION_SEULE).href).catch(() => null) : null;
+const classer = typeof documentationSeule?.classer === 'function' ? documentationSeule.classer : null;
+
+/** Les réglages de la clé `ci` de .claude/chaine.json, avec leurs valeurs par défaut. */
+export const REGLAGES_CI = Object.freeze({ prePush: 'qualite', brouillon: Object.freeze([]), testDb: 'si-concerne', apresFusionDevelop: 'rien' });
+/** Les valeurs admises des réglages qui en ont une liste fermée ; toutes ne font qu'ajouter des contrôles. */
+export const VALEURS_CI = Object.freeze({
+  prePush: ['qualite', 'qualite+test-db'],
+  testDb: ['si-concerne', 'toujours'],
+  apresFusionDevelop: ['rien', 'tout'],
+});
+
+/**
+ * Les réglages lus dans la clé `ci`, défauts compris. Une valeur illisible fait jouer plus, jamais moins : `testDb` hors
+ * de ses valeurs vaut `toujours` ; `check:ci` la refuse.
+ */
+export function reglagesCi(ci) {
+  const lu = ci && typeof ci === 'object' && !Array.isArray(ci) ? ci : {};
+  const testDb = lu.testDb ?? REGLAGES_CI.testDb;
+  return {
+    testDb: VALEURS_CI.testDb.includes(testDb) ? testDb : 'toujours',
+    brouillon: Array.isArray(lu.brouillon) ? lu.brouillon.filter((j) => typeof j === 'string') : [],
+  };
+}
 
 /** Chemin fixe du JSON écrit, persisté par le job `perimetre` (racine /tmp/espace-sortie). */
 export const SORTIE = '/tmp/espace-sortie/ci/perimetre.json';
@@ -75,6 +106,10 @@ export const NOTE_SANS_PR = 'aucune PR : pousser après l’ouverture de la PR';
 /** Un brouillon : arrêt vert, rien n'est vérifié ; ce vert ne prouve rien (P-79). */
 export const NOTE_BROUILLON = (n) =>
   `PR #${n} en brouillon : arrêt immédiat, rien n'est vérifié. Ce vert ne prouve rien : le capitaine refuse un brouillon et GitHub n'en fusionne aucun. Le capitaine la sort du brouillon à sa validation, puis la CI la vérifie.`;
+
+/** Un brouillon dont certains jobs jouent (`ci.brouillon`) ; le vert des autres ne prouve rien. */
+export const NOTE_BROUILLON_JOBS = (n, jobs) =>
+  `PR #${n} en brouillon : seuls jouent ${jobs.join(', ')} (\`ci.brouillon\` de .claude/chaine.json). Le vert des autres jobs ne prouve rien : la CI complète tourne à la sortie du brouillon.`;
 
 /**
  * Diff de documentation seule : le classement du module `documentation-seule` (règle 1 de son en-tête). Une liste vide,
@@ -91,9 +126,13 @@ export function decider(fichiers, chemins) {
 
 /** Les drapeaux sans scripts/ci/jobs.json lisible : `api` (job `test-db`) suit `code`, comme avant ce fichier. */
 export const DRAPEAUX_PAR_DEFAUT = ['api'];
+/** Le drapeau du job `test-db`, que `ci.testDb` à `toujours` rend vrai. */
+export const DRAPEAU_TEST_DB = 'api';
 /** Un nom de drapeau : une clé du JSON du périmètre, et un nom de sortie d'étape sous Actions. */
 export const NOM_DRAPEAU = /^[a-z][a-z0-9_]*$/;
-const RESERVES = new Set(['evenement', 'pr', 'base', 'base_sha', 'tete_sha', 'de', 'a', 'hors', 'pret', 'code', 'doc', 'titre', 'notes']);
+/** Les branches de promotion : une PR qui les vise et un push qui y entre vérifient tout. */
+export const PROMOTION = ['main', 'staging'];
+const RESERVES = new Set(['evenement', 'pr', 'base', 'base_sha', 'tete_sha', 'de', 'a', 'hors', 'pret', 'brouillon', 'code', 'doc', 'titre', 'corps', 'notes']);
 
 /** Les défauts de scripts/ci/jobs.json, une phrase chacun ; aucun : le fichier est utilisable. */
 export function defautsJobs(jobs) {
@@ -111,18 +150,19 @@ export function defautsJobs(jobs) {
 }
 
 /**
- * Les drapeaux des jobs lourds d'un diff. Tous vrais quand le doute existe : PR vers develop ou main (livraison d'un
- * sujet, ou PR hors sujet), push, diff vide, fichier de jobs absent ou défectueux, ou un fichier qui n'est ni de la
+ * Les drapeaux des jobs lourds d'un diff. Tous vrais vers une branche de promotion et à un push (`tout`), et quand le
+ * doute existe : diff vide, fichier de jobs absent ou défectueux, ou un fichier qui n'est ni de la
  * documentation, ni sous un chemin d'un drapeau, ni sous `sansJobLourd` (garde-fou : un dossier inconnu joue tout).
- * Tous faux sur de la documentation seule. Sinon, un drapeau est vrai si un fichier est sous un de ses chemins.
+ * Tous faux sur de la documentation seule. Sinon, un drapeau est vrai si un fichier est sous un de ses chemins ; celui
+ * de `test-db` l'est toujours avec `testDb` à `toujours`.
  */
-export function jobsLourds(fichiers, { code, doc }, { jobs, chemins, tout = false } = {}) {
+export function jobsLourds(fichiers, { code }, { jobs, chemins, tout = false, testDb = REGLAGES_CI.testDb } = {}) {
   const valide = jobs && defautsJobs(jobs).length === 0;
   const noms = valide ? Object.keys(jobs.drapeaux) : DRAPEAUX_PAR_DEFAUT;
   const tous = (v, note) => ({ drapeaux: Object.fromEntries(noms.map((n) => [n, v])), note });
   if (!code) return tous(false, 'Jobs lourds : aucun (rien à vérifier, ou documentation seule).');
   if (!valide) return tous(true, 'Jobs lourds : tous (scripts/ci/jobs.json absent ou défectueux).');
-  if (tout) return tous(true, 'Jobs lourds : tous (PR vers develop ou main, ou push).');
+  if (tout) return tous(true, 'Jobs lourds : tous (PR vers main ou staging, ou push).');
   if (fichiers.length === 0) return tous(true, 'Jobs lourds : tous (diff vide ou illisible).');
   const sous = (f, prefixes) => prefixes.some((p) => f.startsWith(p));
   const lourds = Object.values(jobs.drapeaux).flat();
@@ -131,8 +171,9 @@ export function jobsLourds(fichiers, { code, doc }, { jobs, chemins, tout = fals
   );
   if (inconnus.length > 0) return tous(true, `Jobs lourds : tous (${inconnus.length} fichier(s) hors des chemins classés, dont ${inconnus[0]}).`);
   const drapeaux = Object.fromEntries(noms.map((n) => [n, fichiers.some((f) => sous(f, jobs.drapeaux[n]))]));
+  if (testDb === 'toujours' && DRAPEAU_TEST_DB in drapeaux) drapeaux[DRAPEAU_TEST_DB] = true;
   const actifs = noms.filter((n) => drapeaux[n]);
-  return { drapeaux, note: `Jobs lourds : ${actifs.length ? actifs.join(', ') : 'aucun'} (d'après scripts/ci/jobs.json).` };
+  return { drapeaux, note: `Jobs lourds : ${actifs.length ? actifs.join(', ') : 'aucun'} (d'après scripts/ci/jobs.json${testDb === 'toujours' ? ' et `ci.testDb` : toujours' : ''}).` };
 }
 
 /** Les dossiers de apps/ et packages/ qu'aucun chemin de scripts/ci/jobs.json ne classe (gate `check:perimetre`). */
@@ -141,15 +182,17 @@ export function nonClasses(dossiers, jobs) {
   return dossiers.filter((d) => !classes.some((p) => `${d}/`.startsWith(p) || p.startsWith(`${d}/`)));
 }
 
-/** `push` pour develop ou main hors événement de PR (fusion, ou pipeline manuel qui la rejoue), `pr` sinon. */
+const integreOuLivre = (branche) => branche === 'develop' || PROMOTION.includes(branche);
+
+/** `push` pour develop, main ou staging hors événement de PR (fusion, ou pipeline lancé à la main), `pr` sinon. */
 export function mode(evenement, branche) {
   if (evenement === 'pull_request') return 'pr';
-  return branche === 'develop' || branche === 'main' ? 'push' : 'pr';
+  return integreOuLivre(branche) ? 'push' : 'pr';
 }
 
-/** Base d'une PR que la CI vérifie : develop, main, un sujet. */
+/** Base d'une PR que la CI vérifie : develop, main, staging, un sujet. */
 export function baseVerifiee(base) {
-  return base === 'develop' || base === 'main' || base.startsWith('sujet/');
+  return integreOuLivre(base) || base.startsWith('sujet/');
 }
 
 /** Une branche du capitaine (`sujet/…`, `livraison/…`) : sans PR, vérifiée contre develop, sans attendre. */
@@ -160,18 +203,21 @@ export function brancheDuCapitaine(branche) {
 /**
  * La décision sur la PR lue. `{ etat: 'verifier', base, pr }`, `{ etat: 'rouge', note }` ou
  * `{ etat: 'arret', note }`. Un brouillon s'arrête vert, sans vérification ; un pipeline déclenché par l'API (`manuel` :
- * `relancer-circleci.yml` à la sortie du brouillon, ou un lancement à la main) le vérifie.
+ * `relancer-circleci.yml` à la sortie du brouillon, ou un lancement à la main) le vérifie, et les jobs de `brouillon`
+ * (`ci.brouillon`) y jouent : `etat` vaut alors `brouillon`.
  */
-export function verdict(pr, branche, manuel) {
+export function verdict(pr, branche, manuel, brouillon = []) {
   if (!pr) {
     if (brancheDuCapitaine(branche))
       return { etat: 'verifier', base: 'develop', pr: null, note: `Branche ${branche} sans PR : vérifiée contre develop.` };
     return { etat: 'rouge', note: `Branche ${branche} : ${NOTE_SANS_PR} (aucun pipeline ne part à son ouverture).` };
   }
-  if (pr.draft && !manuel)
+  const enBrouillon = pr.draft && !manuel;
+  if (enBrouillon && brouillon.length === 0)
     return { etat: 'arret', note: NOTE_BROUILLON(pr.number) };
   if (!baseVerifiee(pr.base.ref))
-    return { etat: 'arret', note: `PR #${pr.number} vers ${pr.base.ref} : base hors develop, main et sujet/, rien à vérifier.` };
+    return { etat: 'arret', note: `PR #${pr.number} vers ${pr.base.ref} : base hors develop, main, staging et sujet/, rien à vérifier.` };
+  if (enBrouillon) return { etat: 'brouillon', base: pr.base.ref, pr, note: NOTE_BROUILLON_JOBS(pr.number, brouillon) };
   return { etat: 'verifier', base: pr.base.ref, pr, note: `PR #${pr.number} vers ${pr.base.ref}.` };
 }
 
@@ -247,6 +293,31 @@ function verifier() {
   );
 }
 
+/** La clé `ci` de .claude/chaine.json ; contrat absent : les défauts ; illisible : `testDb` vaut `toujours`. */
+export function lireCi(racine = RACINE) {
+  let texte;
+  try {
+    texte = readFileSync(join(racine, '.claude/chaine.json'), 'utf8');
+  } catch {
+    return undefined;
+  }
+  try {
+    return JSON.parse(texte)?.ci;
+  } catch {
+    return { testDb: 'illisible' };
+  }
+}
+
+/**
+ * `ci.prePush` à `qualite+test-db` : le hook joue-t-il `test-db` ? Oui dans les cas d'une PR vers develop : le diff
+ * touche un chemin du drapeau `api`, ou le doute existe ; jamais pour de la documentation seule.
+ */
+export function testDbAuPrePush({ fichiers, chemins, jobs, ci }) {
+  const { testDb } = reglagesCi(ci);
+  const { drapeaux } = jobsLourds(fichiers, decider(fichiers, chemins), { jobs, chemins, testDb });
+  return drapeaux[DRAPEAU_TEST_DB] !== false;
+}
+
 function lireChemins() {
   try {
     return JSON.parse(readFileSync(join(RACINE, 'scripts/chemins-documentation.json'), 'utf8'));
@@ -261,11 +332,12 @@ function lireChemins() {
  * null ; `attendre(ms)` une promesse ; `chemins` la liste de documentation (undefined : contrôle complet). Seul un
  * pipeline déclenché par l'API (`api`, à la main) vérifie un brouillon : un nom d'événement inconnu ou vide ne l'excuse pas.
  */
-export async function executer({ env, git, chercher, attendre, chemins, jobs, delai = ATTENTE_MS, pas = PAS_MS }) {
+export async function executer({ env, git, chercher, attendre, chemins, jobs, ci, delai = ATTENTE_MS, pas = PAS_MS }) {
   const branche = env.CIRCLE_BRANCH ?? '';
   const tete = env.CIRCLE_SHA1 || git('rev-parse', 'HEAD');
   const evenement = env.EVENEMENT ?? '';
   const manuel = evenement === 'api';
+  const reglages = reglagesCi(ci);
 
   if (mode(evenement, branche) === 'push') {
     // La plage poussée, approchée par le premier parent (squash : le commit ; merge d'un sujet : ses commits).
@@ -279,20 +351,20 @@ export async function executer({ env, git, chercher, attendre, chemins, jobs, de
       code: 0,
       resultat: {
         evenement: 'push', pr: null, base: branche, base_sha: de, tete_sha: tete, de, a: tete, hors: '',
-        pret: true, code: true, doc: false, titre: false, ...jobsLourds([], { code: true }, { jobs, tout: true }).drapeaux,
+        pret: true, brouillon: [], code: true, doc: false, titre: false, ...jobsLourds([], { code: true }, { jobs, tout: true }).drapeaux,
         notes: [`Push sur ${branche} : contrôle complet.`],
       },
     };
   }
 
   const pr = await lirePr({ branche, chercher, attendre, delai, pas });
-  const v = verdict(pr, branche, manuel);
-  if (v.etat !== 'verifier')
+  const v = verdict(pr, branche, manuel, reglages.brouillon);
+  if (v.etat !== 'verifier' && v.etat !== 'brouillon')
     return {
       code: v.etat === 'rouge' ? 1 : 0,
       resultat: {
         evenement: 'pr', pr: pr?.number ?? null, base: pr?.base.ref ?? '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '',
-        pret: false, code: false, doc: false, titre: false, ...jobsLourds([], { code: false }, { jobs }).drapeaux, notes: [v.note],
+        pret: false, brouillon: [], code: false, doc: false, titre: false, ...jobsLourds([], { code: false }, { jobs }).drapeaux, notes: [v.note],
       },
     };
 
@@ -308,7 +380,7 @@ export async function executer({ env, git, chercher, attendre, chemins, jobs, de
       code: 1,
       resultat: {
         evenement: 'pr', pr: v.pr?.number ?? null, base: '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '',
-        pret: false, code: false, doc: false, titre: false, ...jobsLourds([], { code: false }, { jobs }).drapeaux,
+        pret: false, brouillon: [], code: false, doc: false, titre: false, ...jobsLourds([], { code: false }, { jobs }).drapeaux,
         notes: [`Base ${JSON.stringify(v.base)} absente des branches de origin : rien n'est vérifié.`],
       },
     };
@@ -316,7 +388,7 @@ export async function executer({ env, git, chercher, attendre, chemins, jobs, de
   const fusion = git('merge-base', `origin/${base}`, tete);
   const fichiers = git('diff', '--name-only', '--no-renames', fusion, tete).split('\n').filter(Boolean);
   const d = decider(fichiers, chemins);
-  const lourds = jobsLourds(fichiers, d, { jobs, chemins, tout: base === 'develop' || base === 'main' });
+  const lourds = jobsLourds(fichiers, d, { jobs, chemins, tout: PROMOTION.includes(base), testDb: reglages.testDb });
   return {
     code: 0,
     resultat: {
@@ -328,7 +400,8 @@ export async function executer({ env, git, chercher, attendre, chemins, jobs, de
       de: v.pr?.base.sha ?? fusion,
       a: tete,
       hors: 'origin/develop',
-      pret: true,
+      pret: v.etat === 'verifier',
+      brouillon: v.etat === 'brouillon' ? reglages.brouillon : [],
       code: d.code,
       doc: d.doc,
       titre: v.pr !== null && (base === 'develop' || base.startsWith('sujet/')),
@@ -346,7 +419,7 @@ const SHA = /^[0-9a-f]{40}$/;
 const nonVerifie = (code, evenement, tete, note, pr = null, jobs = undefined) => ({
   code,
   resultat: {
-    evenement, pr, base: '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '', pret: false, code: false, doc: false, titre: false,
+    evenement, pr, base: '', base_sha: '', tete_sha: tete, de: '', a: tete, hors: '', pret: false, brouillon: [], code: false, doc: false, titre: false,
     ...jobsLourds([], { code: false }, { jobs }).drapeaux, notes: [note],
   },
 });
@@ -357,22 +430,24 @@ const nonVerifie = (code, evenement, tete, note, pr = null, jobs = undefined) =>
  * vient de l'événement (`evenement()`, le JSON de GITHUB_EVENT_PATH), le clone est celui de `actions/checkout`
  * (tête de la PR, `fetch-depth: 0`, branches de base sous `refs/remotes/origin/`).
  *   - `pull_request` en brouillon : arrêt vert immédiat, rien n'est vérifié (P-79) ; la sortie du brouillon
- *     (`ready_for_review`) relance un run sur le même sommet, qui la vérifie ;
- *   - `pull_request` vers develop, main ou `sujet/…` : vérifiée contre sa base ;
+ *     (`ready_for_review`) relance un run sur le même sommet, qui la vérifie ; un job de `ci.brouillon` (GITHUB_JOB) y
+ *     joue comme sur la PR prête ;
+ *   - `pull_request` vers develop, main, staging ou `sujet/…` : vérifiée contre sa base ;
  *   - `pull_request` vers une autre base : arrêt vert (`pret` faux), comme sous CircleCI ;
- *   - `push` sur develop ou main : tout ;
+ *   - `push` sur develop, main ou staging : tout ;
  *   - tout autre événement ou branche (aucun déclencheur de ci.yml ne les produit) : rouge, rien n'est vérifié.
  * Ce qui devient un argument de git ne vient jamais tel quel de l'événement : la base est prise dans la liste des
  * branches de origin que git connaît (`git for-each-ref`), la tête est `HEAD`, égale au `head.sha` de l'événement.
  */
-export function executerActions({ env, git, evenement, chemins, jobs }) {
+export function executerActions({ env, git, evenement, chemins, jobs, ci }) {
+  const reglages = reglagesCi(ci);
   const nom = env.GITHUB_EVENT_NAME ?? '';
   const tete = git('rev-parse', 'HEAD');
 
   if (nom === 'push') {
     const branche = env.GITHUB_REF_NAME ?? '';
-    if (branche !== 'develop' && branche !== 'main')
-      return nonVerifie(1, 'push', tete, `Push sur ${JSON.stringify(branche)} : hors develop et main, rien n'est vérifié.`);
+    if (!integreOuLivre(branche))
+      return nonVerifie(1, 'push', tete, `Push sur ${JSON.stringify(branche)} : hors develop, main et staging, rien n'est vérifié.`);
     if (env.GITHUB_SHA && env.GITHUB_SHA !== tete)
       return nonVerifie(1, 'push', tete, `Le clone n'est pas au sommet poussé (${env.GITHUB_SHA}) : rien n'est vérifié.`);
     let de = '';
@@ -385,7 +460,7 @@ export function executerActions({ env, git, evenement, chemins, jobs }) {
       code: 0,
       resultat: {
         evenement: 'push', pr: null, base: branche, base_sha: de, tete_sha: tete, de, a: tete, hors: '',
-        pret: true, code: true, doc: false, titre: false, ...jobsLourds([], { code: true }, { jobs, tout: true }).drapeaux,
+        pret: true, brouillon: [], code: true, doc: false, titre: false, ...jobsLourds([], { code: true }, { jobs, tout: true }).drapeaux,
         notes: [`Push sur ${branche} : contrôle complet.`],
       },
     };
@@ -399,9 +474,10 @@ export function executerActions({ env, git, evenement, chemins, jobs }) {
     return nonVerifie(1, 'pr', tete, "Événement pull_request illisible (numéro, base ou sommet) : rien n'est vérifié.");
   if (pr.head.sha !== tete)
     return nonVerifie(1, 'pr', tete, `Le clone n'est pas à la tête de la PR #${numero} (${pr.head.sha}) : rien n'est vérifié (actions/checkout, ref: head.sha).`, numero);
-  if (pr.draft === true) return nonVerifie(0, 'pr', tete, NOTE_BROUILLON(numero), numero);
+  const enBrouillon = pr.draft === true;
+  if (enBrouillon && !reglages.brouillon.includes(env.GITHUB_JOB)) return nonVerifie(0, 'pr', tete, NOTE_BROUILLON(numero), numero);
   if (!baseVerifiee(pr.base.ref))
-    return nonVerifie(0, 'pr', tete, `PR #${numero} vers ${pr.base.ref} : base hors develop, main et sujet/, rien à vérifier.`, numero);
+    return nonVerifie(0, 'pr', tete, `PR #${numero} vers ${pr.base.ref} : base hors develop, main, staging et sujet/, rien à vérifier.`, numero);
 
   const connues = git('for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin/').split('\n').filter(Boolean);
   const base = connues.find((b) => b === pr.base.ref);
@@ -410,13 +486,13 @@ export function executerActions({ env, git, evenement, chemins, jobs }) {
   const fusion = git('merge-base', `origin/${base}`, tete);
   const fichiers = git('diff', '--name-only', '--no-renames', fusion, tete).split('\n').filter(Boolean);
   const d = decider(fichiers, chemins);
-  const lourds = jobsLourds(fichiers, d, { jobs, chemins, tout: base === 'develop' || base === 'main' });
+  const lourds = jobsLourds(fichiers, d, { jobs, chemins, tout: PROMOTION.includes(base), testDb: reglages.testDb });
   return {
     code: 0,
     resultat: {
       evenement: 'pr', pr: numero, base, base_sha: fusion, tete_sha: tete, de: fusion, a: tete, hors: 'origin/develop',
-      pret: true, code: d.code, doc: d.doc, titre: base === 'develop' || base.startsWith('sujet/'), corps: typeof pr.body === 'string' ? pr.body : '', ...lourds.drapeaux,
-      notes: [`PR #${numero} vers ${base}.`, d.note, lourds.note],
+      pret: true, brouillon: enBrouillon ? reglages.brouillon : [], code: d.code, doc: d.doc, titre: base === 'develop' || base.startsWith('sujet/'), corps: typeof pr.body === 'string' ? pr.body : '', ...lourds.drapeaux,
+      notes: [enBrouillon ? NOTE_BROUILLON_JOBS(numero, reglages.brouillon) : `PR #${numero} vers ${base}.`, d.note, lourds.note],
     },
   };
 }
@@ -429,9 +505,16 @@ async function principal(env = process.env) {
     process.stdout.write('✔ check:perimetre — scripts/ci/jobs.json classe chaque dossier de apps/ et packages/.\n');
     return;
   }
+  const prePush = process.argv.indexOf('--pre-push');
+  if (prePush !== -1) {
+    const base = process.argv[prePush + 1] || null;
+    const fichiers = documentationSeule?.lireDiff?.(RACINE, base) ?? [];
+    if (testDbAuPrePush({ fichiers, chemins: lireChemins(), jobs: lireJobs(), ci: lireCi() })) process.stdout.write('test-db\n');
+    return;
+  }
   if (env.GITHUB_ACTIONS === 'true') {
     const evenement = () => JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
-    const { code, resultat } = executerActions({ env, git, evenement, chemins: lireChemins(), jobs: lireJobs() });
+    const { code, resultat } = executerActions({ env, git, evenement, chemins: lireChemins(), jobs: lireJobs(), ci: lireCi() });
     ecrire(resultat, SORTIE_ACTIONS, env.GITHUB_OUTPUT);
     if (code !== 0) {
       process.stderr.write(`perimetre : ROUGE — ${resultat.notes[0]}\n`);
@@ -447,7 +530,7 @@ async function principal(env = process.env) {
     return prs.find((p) => p.head.sha === tete) ?? prs[0] ?? null;
   };
   const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
-  const { code, resultat } = await executer({ env, git, chercher, attendre, chemins: lireChemins(), jobs: lireJobs() });
+  const { code, resultat } = await executer({ env, git, chercher, attendre, chemins: lireChemins(), jobs: lireJobs(), ci: lireCi() });
   ecrire(resultat);
   if (code !== 0) {
     process.stderr.write(`perimetre : ROUGE — ${resultat.notes[0]}\n`);

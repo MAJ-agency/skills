@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
+import { VALEURS_CI } from '../skills/chaine/socle-chaine-de-production/references/scripts/ci/perimetre.mjs';
 import { ajouterAuPrePush, declarerDans, insererEtape, poserLaChaineSeule, RACINE } from './pose-du-socle.mjs';
 
 const GABARIT = join(RACINE, 'skills/monorepo/socle-monorepo/references');
@@ -212,6 +213,11 @@ for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm
     const inserees = ['pnpm check:settings', 'pnpm check:index-fusion', ...gates, 'pnpm check:perimetre'];
     for (const sautee of ['check:bancs', ...inserees.map((a) => a.replace('pnpm ', ''))])
       assert.match(doc.stdout, new RegExp(`sautée : ${sautee} — ne lit aucun fichier de documentation`), sautee);
+    // `check:ci` lit les ADR que citent les écarts de la clé `ci` : un ticket seul le saute, une ADR le joue.
+    assert.match(doc.stdout, /sautée : check:ci — le diff ne touche aucun des chemins qu'elle lit/);
+    ecrire(projet, 'docs/adr/ADR_ALL_ARC-99-x.md', '# x\n');
+    assert.deepEqual(sansMarque(jouer(projet, { CHECK_DOC_SEULE: '1' }).appels), ['pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:ci']);
+    rmSync(join(projet, 'docs/adr/ADR_ALL_ARC-99-x.md'));
     // Une règle seule hors de docs/ (le glossaire) : check:tickets la lit, les bancs non.
     rmSync(join(projet, 'docs/issues'), { recursive: true });
     ecrire(projet, 'GLOSSARY.md', 'glossaire\n');
@@ -219,7 +225,7 @@ for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm
     const controle = verifier(projet);
     assert.equal(controle.status, 0, controle.stdout + controle.stderr);
     const tout = jouer(projet);
-    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:bancs', 'pnpm check:contexte', 'pnpm check:documentation-seule', ...inserees, 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
+    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:bancs', 'pnpm check:contexte', 'pnpm check:documentation-seule', ...inserees, 'pnpm check:ci', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
   });
 
 test('dépôt posé avec la chaîne, socle-tests et Anchorpost : le pre-push d’un ticket seul ne lance pas la couverture du diff ; un diff de code lance tout', () => {
@@ -281,4 +287,46 @@ test('les gestes d’insertion du banc de pose : CRLF lu comme LF, dernière lig
   assert.ok(!place.includes('lint'));
   assert.equal(place[place.indexOf('typecheck') - 1], 'check:x');
   assert.equal(JSON.parse(declarerDans(chemins, [['check:x', []]], [], { avant: 'absente' })).controles.at(-1).nom, 'check:x');
+});
+
+// Ticket 4 de strategie-de-ci : `ci.prePush` du contrat, lu par le hook. Le hook se joue avec `sh -e`, comme husky le joue.
+test('le pre-push lit `ci.prePush` : test-db n’y joue qu’à `qualite+test-db`, sur un diff d’API ; jamais pour un diff sans API ni de documentation seule', () => {
+  const projet = join(temporaire(), 'projet');
+  poserLaChaineSeule(projet);
+  const contrat = join(projet, '.claude/chaine.json');
+  const base = JSON.parse(readFileSync(contrat, 'utf8'));
+  versionner(projet);
+  const TEST_DB = 'pnpm --recursive --if-present run test:db';
+  let n = 0;
+  /** Les appels du hook sur une branche neuve issue de develop, qui porte `ci` puis le seul fichier `fichier`. */
+  const pousser = (ci, fichier, { perimetre = true } = {}) => {
+    const git = (...args) => execFileSync('git', args, { cwd: projet, env: ENV, encoding: 'utf8' });
+    // Le contrat et le périmètre entrent dans develop d'abord : seul `fichier` est dans le diff.
+    git('switch', '-q', 'develop');
+    const { ci: _, ...sans } = base;
+    writeFileSync(contrat, `${JSON.stringify(ci === undefined ? sans : { ...sans, ci }, null, 2)}\n`);
+    if (!perimetre) rmSync(join(projet, 'scripts/ci/perimetre.mjs'));
+    git('add', '-A');
+    git('commit', '-q', '--allow-empty', '-m', 'contrat');
+    git('push', '-q', 'origin', 'develop');
+    git('switch', '-q', '-c', `claude/travail-${n++}`);
+    ecrire(projet, fichier, `${n}\n`);
+    git('add', '-A');
+    git('commit', '-q', '-m', 'travail');
+    const sha = git('rev-parse', 'HEAD').trim();
+    const r = jouer(projet, {}, ['sh', '-e', join(projet, '.husky/pre-push'), 'origin'], `refs/heads/x ${sha} refs/heads/x ${'0'.repeat(40)}\n`);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    return r.appels;
+  };
+  assert.deepEqual(VALEURS_CI.prePush, ['qualite', 'qualite+test-db'], 'chaque valeur est jouée ici');
+  for (const ci of [undefined, {}, { testDb: 'toujours' }, { prePush: 'qualite' }])
+    assert.deepEqual(pousser(ci, 'apps/api/src/a.ts'), ['pnpm run check'], JSON.stringify(ci));
+  const avec = { prePush: 'qualite+test-db' };
+  assert.deepEqual(pousser(avec, 'apps/api/src/a.ts'), ['pnpm run check', TEST_DB]);
+  assert.deepEqual(pousser(avec, 'apps/web/p.tsx'), ['pnpm run check'], 'un diff sans API');
+  assert.deepEqual(pousser(avec, 'docs/issues/x/a.md'), ['pnpm run check [doc]'], 'de la documentation seule');
+  const toujours = { ...avec, testDb: 'toujours' };
+  assert.deepEqual(pousser(toujours, 'apps/web/p.tsx'), ['pnpm run check', TEST_DB], 'testDb à toujours');
+  assert.deepEqual(pousser(toujours, 'docs/issues/x/a.md'), ['pnpm run check [doc]'], 'testDb à toujours, documentation seule');
+  assert.deepEqual(pousser(avec, 'apps/web/p.tsx', { perimetre: false }), ['pnpm run check', TEST_DB], 'périmètre absent : test-db joue');
 });

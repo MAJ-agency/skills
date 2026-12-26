@@ -11,6 +11,10 @@
 #     Le périmètre est rouge quand rien ne serait vérifié (événement illisible, base inconnue du clone).
 #   - Un brouillon n'est pas vérifié (P-79) : chaque job s'arrête vert tout de suite (`pret` faux) ; ce vert ne prouve
 #     rien et n'est jamais lu comme une preuve. La sortie du brouillon (`ready_for_review`) relance un run qui vérifie.
+#   - Les réglages de la clé `ci` de .claude/chaine.json : le périmètre lit `testDb` et `brouillon` (un job de cette liste
+#     joue aussi sur un brouillon) ; `machines` (la matrice d'un job) et `apresFusionDevelop` (les branches de `push:`)
+#     s'écrivent ici. À `rien`, un push sur develop ne lance rien : la PR a vérifié ce code, car develop exige une
+#     branche à jour ; à `tout`, `develop` s'ajoute à `push:`. `pnpm check:ci` refuse un écart entre la clé et ce fichier.
 #   - Le clone est la tête de la PR, jamais la fusion d'essai (`ref: head.sha`), avec tout l'historique
 #     (`fetch-depth: 0`) : les branches de base sont sous refs/remotes/origin/. Aucun job ne fait de `git fetch` :
 #     les identifiants ne sont pas gardés dans le clone (`persist-credentials: false`).
@@ -26,10 +30,10 @@
 name: CI
 on:
   pull_request:
-    branches: ["develop", "main", "sujet/**"]
+    branches: ["develop", "main", "staging", "sujet/**"]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: ["develop", "main"]
+    branches: ["main", "staging"]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -139,6 +143,7 @@ jobs:
           pnpm check:migrations-ordre
 
   # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
+  # Joué si la PR touche l'API ou un paquet (drapeau `api`, scripts/ci/jobs.json), et toujours vers main ou staging.
   test-db:
     runs-on: ubuntu-24.04
     services:

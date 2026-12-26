@@ -99,6 +99,7 @@
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/docs/index-fusion.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/github/pr-titre.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/verify/actions-durcie.test.mjs", "lit": [] },
+    { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/verify/ci.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/verify/circleci-durcie.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/verify/circleci-valider.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/verify/criteres-diff.test.mjs", "lit": [] },
