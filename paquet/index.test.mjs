@@ -9,7 +9,7 @@ const manifeste = JSON.parse(lire("./package.json"));
 test("package.json porte exactement les clés de la décision 1", () => {
   assert.deepEqual(manifeste, {
     name: "@maj-agency/skills",
-    version: "0.1.0",
+    version: "0.1.1",
     type: "module",
     engines: { node: ">=22" },
     exports: { ".": "./index.mjs", "./preuves": "./preuves.mjs" },
@@ -24,7 +24,7 @@ test("package.json porte exactement les clés de la décision 1", () => {
 test("index.mjs n'exporte que version, égale à celle de package.json", async () => {
   const module = await import("./index.mjs");
   assert.deepEqual(Object.keys(module), ["version"]);
-  assert.equal(module.version, "0.1.0");
+  assert.equal(module.version, "0.1.1");
   assert.equal(module.version, manifeste.version);
 });
 

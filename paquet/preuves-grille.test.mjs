@@ -1,15 +1,4 @@
-// Banc de preuves-grille.json, la grille commune du paquet, repris de celui du plugin : la grille reprend la CLI Anchorpost à l'identique.
-// Référence : @maj-agency/anchorpost 2.0.4, commit 2a43e9031121fe23524562978bf52ebb34a3d21b du dépôt MAJ-agency/anchorpost.
-// Cas copiés de apps/cli/src/build/cases.spec.ts : « une règle basse : chaque cas est prouvé par une preuve de tout
-// niveau », « une règle à classer se lit comme une règle basse », « une règle moyenne : un refus prouvé en P0 seulement
-// manque d'un niveau P1 ou P2 », « une règle haute : le cas normal n'est prouvé qu'en P2 », « une règle haute exige aussi
-// P1 ou P2 pour un cas invalide », « un cas qu'aucune preuve ne nomme manque d'une preuve, de tout niveau pour une règle
-// basse », « should accept any level for an edge case, whatever the criticality ».
-// Cas copiés de apps/cli/src/proofs/categories.spec.ts : « should give %s the category %s at level %s » (les douze
-// lignes), « un fichier .e2e-cli.spec.ts est une preuve de bout en bout, P2 », « [RULE_ALL_ANC-9] un fichier sans nom de
-// test n'est pas une preuve, même sous un dossier P1 ou P2 », « un .e2e-spec.ts hors d'apps/api est une preuve P0 »,
-// « should give a .e2e-spec under an end-to-end folder the level of its folder », « un motif proofs du manifeste décide
-// seul du niveau », « should ignore a file no pattern recognises or with another extension », et les cas de matchesGlob.
+// Banc de preuves-grille.json, la grille commune du paquet : il fixe ses valeurs. La CLI Anchorpost en est un lecteur.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,7 +24,7 @@ const EDGE = ['au-bord', 'edge'];
 const INVALID = ['mal-forme', 'invalid'];
 const REFUSAL = ['refuse', 'refusal'];
 
-test('la grille reprend requiredLevels de la CLI', () => {
+test('la grille : les niveaux acceptés par criticité et par genre de cas', () => {
   // Règle basse : tout niveau.
   assert.deepEqual(prouves(casDe([NOMINAL, EDGE, INVALID, REFUSAL], [['P0', 'nominal'], ['P0', 'au-bord'], ['P0', 'mal-forme'], ['P0', 'refuse']], 'low')), { nominal: true, 'au-bord': true, 'mal-forme': true, refuse: true });
   // À classer, lue comme basse.
@@ -57,12 +46,12 @@ test('la grille reprend requiredLevels de la CLI', () => {
   assert.deepEqual(GRILLE.grille.high.edge, ['P0', 'P1', 'P2']);
   // Aucune preuve : no-proof, de tout niveau pour une règle basse.
   assert.deepEqual(casDe([NOMINAL], [], 'low')[0].manque, { raison: 'no-proof', niveaux: ['P0', 'P1', 'P2'] });
-  // La grille entière, telle que requiredLevels la calcule.
-  const requiredLevels = (genre, c) => ((c === 'medium' || c === 'high') && (genre === 'invalid' || genre === 'refusal') ? ['P1', 'P2'] : genre === 'nominal' && c === 'high' ? ['P2'] : ['P0', 'P1', 'P2']);
-  for (const c of ['low', 'medium', 'high', 'aClasser']) for (const g of ['nominal', 'edge', 'invalid', 'refusal']) assert.deepEqual(GRILLE.grille[c][g], requiredLevels(g, c), `${c}.${g}`);
+  // La grille entière, case par case.
+  const attendus = (genre, c) => ((c === 'medium' || c === 'high') && (genre === 'invalid' || genre === 'refusal') ? ['P1', 'P2'] : genre === 'nominal' && c === 'high' ? ['P2'] : ['P0', 'P1', 'P2']);
+  for (const c of ['low', 'medium', 'high', 'aClasser']) for (const g of ['nominal', 'edge', 'invalid', 'refusal']) assert.deepEqual(GRILLE.grille[c][g], attendus(g, c), `${c}.${g}`);
 });
 
-test('la table des chemins reprend DEFAULT_CATEGORY_PATTERNS', () => {
+test('la table des chemins : le niveau de chaque chemin de test', () => {
   const lignes = [
     ['apps/mobile/e2e/login.spec.ts', 'P2'],
     ['src/login.e2e.mobile.ts', 'P2'],
@@ -106,11 +95,14 @@ test('la table des chemins reprend DEFAULT_CATEGORY_PATTERNS', () => {
     assert.equal(correspond(c, m), attendu, `${c} ~ ${m}`);
 });
 
-test('reference du fichier de grille : la version 2.0.4 et le commit relevé', () => {
-  assert.equal(GRILLE.reference.paquet, '@maj-agency/anchorpost');
-  assert.equal(GRILLE.reference.version, '2.0.4');
-  assert.equal(GRILLE.reference.commit, '2a43e9031121fe23524562978bf52ebb34a3d21b');
-  assert.deepEqual(GRILLE.reference.fichiers, ['apps/cli/src/build/cases.ts', 'apps/cli/src/proofs/categories.ts']);
+test('la grille commune : ses clés, ses extensions, aucun chemin de projet', () => {
+  const commune = lireGrilleCommune();
+  assert.deepEqual(Object.keys(commune), ['$comment', 'grille', 'extensions', 'nomDeTest', 'chemins']);
+  assert.equal(commune.$comment[0], 'La grille commune des niveaux de preuve, lue par la bibliothèque @maj-agency/skills/preuves et par la commande maj-preuves. Elle est la source : la CLI Anchorpost en reprend les valeurs.');
+  for (const ligne of commune.$comment) {
+    assert.equal(ligne.startsWith('reference :'), false, ligne);
+    for (const renvoi of ['requiredLevels', 'DEFAULT_CATEGORY_PATTERNS', 'TEST_EXTENSIONS', 'TEST_FILE_NAME', 'categories.ts', 'cases.ts', "à l'identique"]) assert.equal(ligne.includes(renvoi), false, `${renvoi} : ${ligne}`);
+  }
   assert.deepEqual(GRILLE.extensions, ['.ts', '.tsx', '.mts', '.js', '.mjs', '.cjs']);
   // La grille commune ne range aucun chemin de projet ; sans fichier du projet, `lireGrille` en rend une liste vide.
   assert.equal(Object.hasOwn(lireGrilleCommune(), 'cheminsDuProjet'), false);
