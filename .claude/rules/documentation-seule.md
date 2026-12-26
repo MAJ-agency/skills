@@ -30,6 +30,8 @@ Une session qui ajoute un banc écrit sa déclaration dans le même commit. Une 
 3. **Sinon, écrire ces chemins.** Un dossier se termine par `/` (`"docs/adr/"`). Un motif prend `*`, qui ne traverse pas `/`, ou `**/`, qui vaut tout sous-dossier (`"skills/**/SKILL.md"`). Tout autre chemin est un fichier exact (`"README.md"`).
 4. **Dans le doute, déclarer un chemin plus large**, ou inscrire le banc dans `inconnus` : il joue alors toujours. Un chemin trop large fait jouer un banc de trop. Un chemin trop étroit laisse passer une PR que le banc aurait refusée.
 
+Un banc ajouté n'exige pas de durée dans `scripts/bancs-durees.json` : sans elle, il joue avec la durée médiane. La commande `node scripts/bancs.mjs mesurer` remesure tout le fichier. Elle se joue quand l'écart de durée entre les deux tranches de `rapides` gêne, jamais à chaque banc ajouté.
+
 Un banc de `poses` ou de `references` (`LOURDS`, dans `scripts/bancs.mjs`) saute déjà en entier sur un diff de documentation seule : seule la déclaration `"lit": []` y est admise. Un banc de ces groupes qui lit de la documentation passe dans `rapides`.
 
 ## Ce qui vérifie

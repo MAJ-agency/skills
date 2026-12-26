@@ -19,13 +19,17 @@ import {
   bancsLourds,
   choisirBancs,
   DECLARATIONS,
+  DUREES,
   ecartsDesDeclarations,
   fichiersDuGroupe,
   GROUPES,
   lireDeclarations,
+  lireDurees,
   lirePart,
   LOURDS,
   motifs,
+  principal,
+  repartirBancs,
   tousLesBancs,
   VARIABLE_PART,
 } from "./bancs.mjs";
@@ -314,7 +318,7 @@ const depotJouet = (t) => {
     git("add", "-A");
     git("commit", "-q", "-m", "x");
   };
-  for (const f of ["scripts/bancs.mjs", MODULE]) {
+  for (const f of ["scripts/bancs.mjs", "scripts/bancs-durees-releve.mjs", "scripts/tranches.mjs", MODULE]) {
     mkdirSync(dirname(join(racine, f)), { recursive: true });
     cpSync(join(RACINE, f), join(racine, f));
   }
@@ -360,7 +364,10 @@ const depotJouet = (t) => {
     renameSync(join(racine, de), join(racine, vers));
   };
   const avancerLaBase = () => git("branch", "-f", "base");
-  return { ecrire, commit, jouer, lourds, deplacer, avancerLaBase };
+  const mesurer = () =>
+    spawnSync(process.execPath, ["scripts/bancs.mjs", "mesurer"], { cwd: racine, env, encoding: "utf8" });
+  const lire = (f) => readFileSync(join(racine, f), "utf8");
+  return { racine, ecrire, commit, jouer, lourds, deplacer, avancerLaBase, mesurer, lire };
 };
 const testsDe = (...bancs) => bancs.flatMap((b) => [`${b} 1`, `${b} 2`]).sort();
 const TOUS = testsDe("docs", "notes", "rien");
@@ -455,4 +462,145 @@ test("jouer --base : sans valeur, ou hors de rapides, refusé avant de rien joue
   const ailleurs = spawnSync(process.execPath, ["scripts/bancs.mjs", "jouer", "references", "--base", "HEAD"], { cwd: RACINE, encoding: "utf8" });
   assert.equal(ailleurs.status, 2);
   assert.match(ailleurs.stderr, /ne vaut que pour rapides/);
+});
+
+// Les tranches de `rapides` réparties selon la durée des bancs (spec `strategie-de-ci`, règle 9 ; A-23).
+const tranchesDe = (bancs, durees, n = 2, rapides = bancs) =>
+  repartirBancs(bancs, rapides, durees, n).map((t) => t.bancs);
+
+test("sur le vrai dépôt : les deux tranches portent chaque banc de rapides une fois, toujours les mêmes", () => {
+  const rapides = fichiersDuGroupe("rapides", tousLesBancs());
+  const durees = lireDurees();
+  assert.ok(durees, `${DUREES} : absent, illisible ou mal formé`);
+  const [un, deux] = tranchesDe(rapides, durees);
+  assert.deepEqual([...un, ...deux].sort(), rapides);
+  assert.ok(un.length > 0 && deux.length > 0);
+  assert.deepEqual(tranchesDe(rapides, durees), [un, deux], "deux appels, la même");
+});
+
+test("des durées très inégales : la répartition de repartir, et un banc d'une seconde ne déplace pas les longs", () => {
+  const durees = { a: 2, b: 300, c: 1, d: 200, e: 90 };
+  const bancs = Object.keys(durees);
+  const attendu = repartir(bancs.map((banc) => ({ banc, poids: durees[banc] })), 2).map(bancsDes);
+  assert.deepEqual(attendu, [["b"], ["d", "e", "a", "c"]]);
+  assert.deepEqual(tranchesDe(bancs, durees), attendu);
+  const plus = tranchesDe(["0", ...bancs], { ...durees, 0: 1 });
+  for (const long of ["b", "d", "e"])
+    assert.equal(plus[0].includes(long), attendu[0].includes(long), long);
+});
+
+test("un banc sans durée pèse la médiane des bancs qui existent, ou 1", () => {
+  const poids = (choisis, rapides, durees) => repartirBancs(choisis, rapides, durees, 1)[0].poids;
+  assert.equal(poids(["x"], ["a", "b", "c", "x"], { a: 1, b: 5, c: 9 }), 5, "nombre impair");
+  assert.equal(poids(["x"], ["a", "b", "c", "d", "x"], { a: 1, b: 5, c: 7, d: 9 }), 7, "nombre pair : la plus grande du milieu");
+  assert.equal(poids(["x"], ["a", "b", "c", "x"], { a: 1, b: 5, c: 9, disparu: 900, autre: 900 }), 5, "une durée sans banc ne change rien");
+  assert.equal(poids(["x", "y"], ["x", "y"], {}), 2, "aucune durée : 1 chacun");
+  assert.deepEqual(tranchesDe(["x", "a"], { a: 3 }, 2, ["a", "x"]), [["x"], ["a"]], "un banc sans durée joue");
+});
+
+const unePoignee = (t, durees) => {
+  const j = depotJouet(t);
+  if (durees !== undefined) j.ecrire(DUREES, durees);
+  return j;
+};
+const lancer = (j, args) => {
+  const appels = [];
+  const code = principal(args, {
+    racine: j.racine,
+    lancer: (_, a) => {
+      appels.push(a);
+      return { status: 0 };
+    },
+  });
+  return { code, appels };
+};
+
+test("jouer --tranche : fichier de durées absent, illisible ou mal formé, chaque banc pèse 1 et une ligne le dit", (t) => {
+  const egaux = [testsDe("docs", "rien"), testsDe("notes")];
+  const valides = '{"scripts/docs.test.mjs":1,"scripts/notes.test.mjs":50,"scripts/rien.test.mjs":1';
+  const bon = unePoignee(t, `${valides}}`);
+  assert.deepEqual(bon.jouer("rapides", "--tranche", "1/2").joues, testsDe("notes"), "des durées valides répartissent");
+  for (const texte of [undefined, "{", "[1]", "null", ...["0", "-2", "1.5", '"3"'].map((v) => `${valides},"x":${v}}`)]) {
+    const j = unePoignee(t, texte);
+    const tranches = ["1/2", "2/2"].map((n) => j.jouer("rapides", "--tranche", n));
+    assert.deepEqual(tranches.map((r) => r.joues), egaux, String(texte));
+    for (const r of tranches) {
+      assert.equal(r.code, 0);
+      assert.match(r.sortie, /^scripts\/bancs-durees\.json absent, illisible ou mal formé : chaque banc pèse 1$/m, String(texte));
+    }
+  }
+});
+
+test("jouer --tranche : 1/1 joue tout, les trois tiers jouent chaque banc une fois", (t) => {
+  const j = depotJouet(t);
+  assert.deepEqual(j.jouer("rapides", "--tranche", "1/1").joues, TOUS);
+  const tiers = ["1/3", "2/3", "3/3"].flatMap((n) => j.jouer("rapides", "--tranche", n).joues);
+  assert.deepEqual(tiers.sort(), TOUS);
+});
+
+test("jouer --tranche : documentation seule, la répartition porte sur les bancs choisis ; une tranche vide ne lance rien", (t) => {
+  const j = depotJouet(t);
+  j.ecrire("docs/issues/x.md", "un ticket\n");
+  j.commit();
+  const [un, deux] = ["1/2", "2/2"].map((n) => j.jouer("rapides", "--tranche", n, "--base", "base"));
+  assert.deepEqual([un.code, un.joues], [0, testsDe("docs")]);
+  assert.deepEqual([deux.code, deux.joues], [0, []]);
+  assert.match(deux.sortie, /^tranche 2\/2 vide : aucun banc à jouer$/m);
+  const r = lancer(j, ["jouer", "rapides", "--tranche", "2/2", "--base", "base"]);
+  assert.deepEqual([r.code, r.appels], [0, []], "node --test n'est pas lancé");
+});
+
+test("jouer --tranche : mal écrite, sans valeur ou hors de rapides, refusée avant de rien jouer", (t) => {
+  const j = depotJouet(t);
+  for (const mal of ["3/2", "0/2", "1/0", "a/2", "1", "1/2/3", ""]) {
+    const r = j.jouer("rapides", "--tranche", mal);
+    assert.deepEqual([r.code, r.joues], [2, []], mal);
+    assert.match(r.erreur, /tranche mal écrite/, mal);
+  }
+  const sans = j.jouer("rapides", "--tranche");
+  assert.deepEqual([sans.code, sans.joues], [2, []], "sans valeur");
+  for (const groupe of ["poses", "references"]) {
+    const r = spawnSync(process.execPath, ["scripts/bancs.mjs", "jouer", groupe, "--tranche", "1/2"], { cwd: RACINE, encoding: "utf8" });
+    assert.equal(r.status, 2, groupe);
+    assert.match(r.stderr, /ne vaut que pour rapides/, groupe);
+  }
+});
+
+test("mesurer et jouer lancent node --test une seule fois, sans option de parallélisme", (t) => {
+  const j = depotJouet(t);
+  for (const args of [["mesurer"], ["jouer", "rapides"], ["jouer", "rapides", "--tranche", "1/2"]]) {
+    const { appels } = lancer(j, args);
+    assert.equal(appels.length, 1, args.join(" "));
+    assert.equal(appels[0][0], "--test");
+    const options = appels[0].slice(1).filter((a) => a.startsWith("-"));
+    assert.ok(
+      options.every((o) => /^--test-reporter(-destination)?=/.test(o)),
+      `${args.join(" ")} : ${options.join(" ")}`,
+    );
+  }
+});
+
+test("mesurer : le fichier est réécrit en entier, trié, à la seconde supérieure ; un banc rouge le laisse tel quel", (t) => {
+  const j = unePoignee(t, '{"scripts/disparu.test.mjs":9,"scripts/docs.test.mjs":900}');
+  j.ecrire(
+    "scripts/lent.test.mjs",
+    'import { test } from "node:test";\ntest("lent", () => new Promise((r) => setTimeout(r, 1100)));\n',
+  );
+  const vert = j.mesurer();
+  assert.equal(vert.status, 0, vert.stdout + vert.stderr);
+  const texte = j.lire(DUREES);
+  const durees = JSON.parse(texte);
+  const noms = ["docs", "lent", "notes", "rien"].map((n) => `scripts/${n}.test.mjs`);
+  assert.deepEqual(Object.keys(durees), noms);
+  assert.equal(durees["scripts/lent.test.mjs"], 2, texte);
+  assert.equal(durees["scripts/rien.test.mjs"], 1, texte);
+  assert.ok(durees["scripts/docs.test.mjs"] < 900, "rien de l'ancien fichier n'est repris");
+  assert.deepEqual(lireDurees(j.racine), durees);
+  for (const rouge of ['import { test } from "node:test";\ntest("non", () => { throw new Error("non"); });\n', "process.exit(3);\n"]) {
+    j.ecrire("scripts/rouge.test.mjs", rouge);
+    const r = j.mesurer();
+    assert.equal(r.status, 1, rouge);
+    assert.match(r.stderr, /banc\(s\) rouge\(s\) : scripts\/rouge\.test\.mjs ; scripts\/bancs-durees\.json n'est pas réécrit/);
+    assert.equal(j.lire(DUREES), texte, rouge);
+  }
 });
