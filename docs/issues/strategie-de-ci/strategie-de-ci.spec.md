@@ -1,6 +1,6 @@
 # Stratégie de CI : que vérifier avant un push, sur une PR et après une fusion
 
-État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-24.
+État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25.
 
 ## Le problème
 
@@ -79,6 +79,7 @@ Décidées par le responsable du produit, sauf mention contraire.
 - **A-22 — Un brouillon validé relance la boucle du capitaine, et un ordre tolère plusieurs lignes vides avant le pied de page** (architecte). Raison : la règle 1 fait arriver toute PR en brouillon dans la file, et la veille ne voit pas cet état ; MAJ-agency/skills#367 a été renvoyée pour une ligne vide de plus. Ajoute un septième ticket à A-18. Écrit dans le ticket 7. 2026-12-26.
 - **A-23 — Les deux tranches de `rapides` se répartissent selon la durée des bancs** (architecte). Raison : depuis la coupe de `poses` (A-8), `rapides` fixe l'attente, et sa répartition change à chaque banc ajouté. Écrit dans le ticket 8, qui s'ajoute à A-18. 2026-12-26.
 - **A-24 — Une PR de code vers `develop` joue toujours la couverture du diff** (architecte). Quand `test-db`, qui la joue, est sauté, elle joue dans `qualite`, sans base. Raison : un fichier web ou mobile sans test la fait échouer, et la règle 7 ne saute un contrôle que si le diff ne peut pas le faire échouer. Écrit dans le ticket 4 et dans `perimetre-ci.md`. 2026-12-26.
+- **A-25 — Le blocage du pré-contrôle entre dans ce programme** (architecte). `pre-controle.sh` attend sans fin quand son entrée standard est ouverte et n'envoie rien. Raison : une session le joue avant de livrer sa PR en brouillon, et la fonction en cause sert aussi au capitaine. Écrit dans le ticket 9. 2026-12-26.
 
 ## Vérification
 
@@ -98,6 +99,7 @@ Décidées par le responsable du produit, sauf mention contraire.
 | [6](issues/6-skill-analyse-ci.issue.md) | Le skill `analyse-ci`, son script et la lecture à chaque session d'architecte | 4 | opus |
 | [7](issues/7-reveil-sur-un-brouillon-valide.issue.md) | La veille du capitaine voit un brouillon validé ; l'ordre tolère plusieurs lignes vides | 3 | opus |
 | [8](issues/8-rapides-repartis-selon-leur-duree.issue.md) | Les deux tranches de `rapides` réparties selon la durée des bancs | 2 | sonnet |
+| [9](issues/9-pre-controle-bloque-sur-une-entree-muette.issue.md) | Le pré-contrôle ne se bloque plus sur une entrée standard muette | 7 | sonnet |
 
 ## Questions au produit
 
