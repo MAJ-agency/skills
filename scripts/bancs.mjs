@@ -3,6 +3,7 @@
 // exacte (chaque fichier dans un seul groupe, aucun oublié), lue dans les mêmes motifs.
 //
 //   node scripts/bancs.mjs jouer <groupe> [--tranche i/n]   joue un groupe (rapides, poses, references)
+//   node scripts/bancs.mjs jouer poses --part <i>/2         joue une des deux parts de poses (spec strategie-de-ci, A-8)
 //   node scripts/bancs.mjs lourds [--base <ref>]            écrit lourds=true|false (et dans GITHUB_OUTPUT)
 //
 // Les bancs de pose (`poses`, `references`) posent un vrai projet et y lancent les vrais outils : ce sont eux
@@ -60,6 +61,16 @@ export const fichiersDuGroupe = (groupe, tous) => {
   return LOURDS[groupe];
 };
 
+// La part de `poses` à jouer, passée à `scripts/poses.test.mjs` par cette variable : ce banc choisit ses travaux lui-même.
+export const VARIABLE_PART = "POSES_PART";
+/** `"1/2"` ou `"2/2"` : `{ i, n }`. Absente : `null`, tout joue. Toute autre écriture est refusée. */
+export const lirePart = (texte) => {
+  if (texte === undefined) return null;
+  const m = /^([12])\/2$/.exec(texte);
+  if (!m) throw new Error(`part mal écrite : « ${texte} » (attendu : 1/2 ou 2/2)`);
+  return { i: Number(m[1]), n: 2 };
+};
+
 // Vrai sauf quand chaque fichier du diff est de la documentation seule. Un diff vide joue tout.
 export const bancsLourds = (fichiers) =>
   fichiers.length === 0 ||
@@ -104,15 +115,28 @@ const principal = (args) => {
       return 2;
     }
     const tranche = option(args, "--tranche");
+    const env = { ...process.env };
+    delete env[VARIABLE_PART]; // une part héritée du terminal ne réduit pas un groupe joué sans --part
+    if (args.includes("--part")) {
+      const part = option(args, "--part") ?? "";
+      try {
+        lirePart(part);
+        if (groupe !== "poses") throw new Error(`--part ne vaut que pour poses, pas pour ${groupe}`);
+      } catch (e) {
+        console.error(e.message);
+        return 2;
+      }
+      env[VARIABLE_PART] = part;
+    }
     const r = spawnSync(
       process.execPath,
       ["--test", ...(tranche ? [`--test-shard=${tranche}`] : []), ...fichiers],
-      { cwd: RACINE, stdio: "inherit" },
+      { cwd: RACINE, stdio: "inherit", env },
     );
     return r.status ?? 1;
   }
   console.error(
-    "usage : node scripts/bancs.mjs jouer <rapides|poses|references> [--tranche i/n] | lourds [--base <ref>]",
+    "usage : node scripts/bancs.mjs jouer <rapides|poses|references> [--tranche i/n] [--part i/2] | lourds [--base <ref>]",
   );
   return 2;
 };

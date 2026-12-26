@@ -149,12 +149,17 @@ test("aucun workflow n'utilise que des actions épinglées par empreinte", () =>
 test("le workflow de contrôle se lance sur toute PR vers main et joue tous les groupes de bancs", () => {
   const w = workflow();
   assert.ok(surPrVersMain(w), `${CI} : déclencheur pull_request vers main attendu`);
-  assert.ok(!aLigne(w, /^\s+types:/), `${CI} : pas de filtre types: (spec circuit-des-brouillons, A-5 : le dernier push d'une PR se fait hors brouillon)`);
+  assert.deepEqual(lignes(w).filter((l) => /^\s+types:/.test(l)).map((l) => l.trim()), ["types: [opened, synchronize, reopened, ready_for_review]"], `${CI} : les quatre types (spec strategie-de-ci, A-1 : la sortie du brouillon lance la CI)`);
   assert.ok(!aLigne(w, /^\s+push:/), `${CI} : pas de déclencheur push`);
   assert.ok(commande(w, "pnpm install --frozen-lockfile"), `${CI} : installation figée attendue`);
   assert.ok(aLigne(w, /^\s+run: node scripts\/bancs\.mjs jouer rapides --tranche "\$TRANCHE\/2"$/), `${CI} : groupe rapides en deux tranches attendu`);
   assert.ok(aLigne(w, /^\s+tranche: \[1, 2\]$/), `${CI} : les deux tranches du groupe rapides attendues`);
-  for (const g of ["poses", "references"]) assert.ok(commande(w, `node scripts/bancs.mjs jouer ${g}`), `${CI} : groupe ${g} attendu`);
+  assert.ok(commande(w, "node scripts/bancs.mjs jouer references"), `${CI} : groupe references attendu`);
+  // `poses` en deux parts (spec strategie-de-ci, A-8) : une matrice, dont une part rouge n'arrête pas l'autre.
+  const poses = blocJob(w, "poses").map((l) => l.trim());
+  const rang = poses.indexOf("strategy:");
+  assert.deepEqual(poses.slice(rang, rang + 4), ["strategy:", "fail-fast: false", "matrix:", "part: [1, 2]"], `${CI} : poses est une matrice de deux parts, avec fail-fast: false`);
+  assert.ok(poses.includes("PART: ${{ matrix.part }}") && poses.includes('run: node scripts/bancs.mjs jouer poses --part "$PART/2"'), `${CI} : chaque machine joue sa part de poses`);
   assert.ok(aLigne(w, /^ {2}bancs:$/), `${CI} : job bancs attendu (le check exigé sur main)`);
   assert.ok(aLigne(w, /^\s+needs: \[perimetre, rapides, poses, references, documentation\]$/), `${CI} : bancs rassemble perimetre, les trois groupes et le contrôle de la documentation`);
   // Le contrôle de la documentation (spec documenter-sur-skills, A-5) : un job à part, l'historique entier, la base de la PR.
@@ -207,8 +212,8 @@ test("lecteur sousCle : entrées piégées", () => {
   assert.equal(sousCle("on: push", "on"), null, "variante voisine : on: sur une ligne");
 });
 
-// Brouillon (spec circuit-des-brouillons, A-1 à A-3) : chaque job saute par une condition de job, sauf `bancs`, qui
-// tourne toujours et est rouge sur un brouillon.
+// Brouillon (spec strategie-de-ci, A-1 ; spec circuit-des-brouillons, A-3) : chaque job saute par une condition de job,
+// sauf `bancs`, qui tourne toujours et est vert sur un brouillon, en disant que rien n'est vérifié.
 const SANS_BROUILLON = "if: github.event.pull_request.draft == false";
 const SI_LOURDS = `${SANS_BROUILLON} && needs.perimetre.outputs.lourds == 'true'`;
 // Les lignes d'un job : de sa clé jusqu'à la clé suivante.
@@ -258,12 +263,13 @@ test("ci.yml : chaque job saute sur un brouillon, sauf bancs (A-1, A-3)", () => 
   assert.ok(aLigne(w, /^\s+BROUILLON: \$\{\{ github\.event\.pull_request\.draft \}\}$/) && blocJob(w, "bancs").some((x) => /^\s+BROUILLON: \$\{\{ github\.event\.pull_request\.draft \}\}$/.test(x)), `${CI} : bancs lit l'état de brouillon`);
 });
 
-test("ci.yml : bancs est rouge sur un brouillon ou une valeur inconnue, et inchangé hors brouillon (A-1, A-3)", () => {
+test("ci.yml : bancs est vert sur un brouillon avec sa ligne, rouge sur une valeur inconnue, et inchangé hors brouillon", () => {
   const script = scriptDuJob(workflow(), "bancs");
   assert.notEqual(script, "", `${CI} : script du job bancs introuvable`);
-  const brouillon = jouerBancs(script, ETATS({ BROUILLON: "true" }));
-  assert.notEqual(brouillon.code, 0);
-  assert.match(brouillon.sortie, /^brouillon : rien n'est vérifié ; la CI tourne au premier push hors brouillon$/m);
+  const sautes = { PERIMETRE: "skipped", RAPIDES: "skipped", POSES: "skipped", REFERENCES: "skipped", DOCUMENTATION: "skipped" };
+  const brouillon = jouerBancs(script, { BROUILLON: "true", ...sautes });
+  assert.equal(brouillon.code, 0);
+  assert.equal(brouillon.sortie, "brouillon : rien n'est vérifié ; la CI complète tourne à la sortie du brouillon\n");
   const oui = jouerBancs(script, ETATS({ BROUILLON: "oui" }));
   assert.notEqual(oui.code, 0);
   assert.match(oui.sortie, /^brouillon : valeur inconnue : oui$/m);
@@ -749,22 +755,19 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
   for (const phrase of [
     "ne fusionne qu'une PR dont la tête est une branche du dépôt (`head.repo.full_name` égal au dépôt) ; une PR de fourche, tu retires le label et le dis : elle va au produit.",
     "contrôle exigé en cours : laisse la PR au réveil suivant, sans retirer le label",
-    "`à-fusionner retiré par le capitaine : en retard sur <branche par défaut> :",
-    "`gh api -X PUT repos/<dépôt>/pulls/<n>/merge -f sha=<P> -f merge_method=squash`, jamais `rebase`",
+    "`gh api -X PUT repos/<dépôt>/pulls/<n>/merge -f sha=<S> -f merge_method=squash`, jamais `rebase`",
     "le sha complet (40 caractères hexadécimaux, en minuscules)",
     "ou qui abrège le sha, n'en est pas un",
     "ou exactement cette ligne suivie du pied de page qu'une session cloud ajoute à ses commentaires : une ligne vide, `---`, puis `_Generated by [Claude Code](https://claude.ai/code)_`, rien d'autre (fins de ligne `\\r\\n` admises dans le pied de page) ;",
     "Un ordre que tu écris toi-même suit l'une de ces deux formes, et aucune autre.",
     "L'ordre est le dernier commentaire `à-fusionner au sommet <sha>` qui suit ton dernier renvoi",
     "Trois de tes renvois ou plus sur la PR : elle est au plafond, tu ne la fusionnes pas",
-    "Si P n'est pas le `head.sha` que tu viens de lire",
     "l'ordre est mal formé : tu renvoies avec le commentaire `à-fusionner retiré par le capitaine : ordre mal formé : le commentaire d'ordre doit être la seule ligne « à-fusionner au sommet <sha> », sha complet (pied de page automatique toléré), sans autre texte ; écrire tout compte rendu dans un commentaire séparé, puis reposer l'ordre et le label`, label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois.",
     "Un renvoi « ordre mal formé » (son corps commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : `) ne compte pas parmi ces trois ; cinq de ces renvois ou plus sur la PR : tu ne la fusionnes pas, tu la signales au produit une seule fois dans ton compte rendu et tu n'y touches plus.",
-    "Un renvoi « en retard » (son corps commence exactement par `à-fusionner retiré par le capitaine : en retard sur `) ne compte pas parmi ces trois, ni parmi ces cinq : il n'a pas de plafond.",
     "`author_association` est `OWNER`, `MEMBER` ou `COLLABORATOR` et dont `updated_at` est égal à `created_at`",
-    "`gh api \"repos/<dépôt>/commits/<P>/check-runs?per_page=100&page=N\"`, toutes pages lues",
+    "`gh api \"repos/<dépôt>/commits/<S>/check-runs?per_page=100&page=N\"`, toutes pages lues",
     "seuls comptent les statuts de la liste `statuses` : une liste vide n'est pas un contrôle en cours",
-    "Parmi les check-runs du sommet, tu les regroupes par `name` et tu ne gardes, pour chaque nom, que celui dont l'`id` est le plus grand ; les autres ne sont pas lus. Les états « en cours », « rouge » et « vert » se jugent sur ces seuls check-runs, avec les conclusions listées ci-dessous, `cancelled` compris : un `cancelled` suivi d'un `success` du même nom, le contrôle est vert ; un `success` suivi d'un `cancelled` du même nom, ou un `cancelled` seul, le contrôle est rouge ; un check-run du même nom encore en cours, d'`id` plus grand, le contrôle est en cours.",
+    "Parmi les check-runs du sommet ainsi gardés, tu les regroupes par `name` et tu ne gardes, pour chaque nom, que celui dont l'`id` est le plus grand ; les autres ne sont pas lus. Les états « en cours », « rouge » et « vert » se jugent sur ces seuls check-runs, avec les conclusions listées ci-dessous, `cancelled` compris : un `cancelled` suivi d'un `success` du même nom, le contrôle est vert ; un `success` suivi d'un `cancelled` du même nom, ou un `cancelled` seul, le contrôle est rouge ; un check-run du même nom encore en cours, d'`id` plus grand, le contrôle est en cours.",
     "un contrôle rouge (conclusion `failure`, `cancelled`, `timed_out` ou `action_required`, statut `failure` ou `error`) : renvoie",
     "Tous terminés et verts (`success`, `neutral`, `skipped`) : fusion par",
     "Base (`base.ref`, lue à ce réveil) autre que la branche par défaut : la PR n'est pas à toi",
@@ -799,6 +802,7 @@ const formesDuCapitaine = (procedure) => ({
   longueur: Number(procedure.match(/le sha complet \((\d+) caractères hexadécimaux/)?.[1]),
   associations: procedure.match(/`author_association` est ((?:`[A-Z_]+`(?:, | ou )?)+)/)?.[1].match(/[A-Z_]+/g) ?? [],
   pied: procedure.match(/suivie du pied de page [^:]*: une ligne vide, `---`, puis `([^`]+)`, rien d'autre/)?.[1],
+  miseAJour: procedure.match(/est exactement `(mise à jour du capitaine) : <ancien sha> → <nouveau sha>`/)?.[1],
   crlf: procedure.includes("(fins de ligne `\\r\\n` admises dans le pied de page)"),
 });
 const formesLues = () => {
@@ -809,6 +813,7 @@ const formesLues = () => {
   assert.ok(formes.longueur > 0, "lancement.md : la longueur du sha complet est introuvable dans la procédure");
   assert.ok(formes.associations.length > 0, "lancement.md : les `author_association` admises sont introuvables dans la procédure");
   assert.ok(formes.pied, "lancement.md : la forme (b) de l'ordre, la ligne suivie du pied de page des sessions cloud, est introuvable dans la procédure");
+  assert.equal(formes.miseAJour, "mise à jour du capitaine", "lancement.md : la forme du commentaire de mise à jour est introuvable dans la procédure");
   return formes;
 };
 // Ce que le capitaine lit dans les commentaires d'une PR, dans l'ordre de GitHub : le sha du dernier ordre qui suit
@@ -817,9 +822,13 @@ const formesLues = () => {
 // L'ordre, forme (a) ou (b) : la ligne seule, ou la ligne et le pied de page lu dans la procédure, sans autre variante
 // que les fins de ligne `\r\n` du pied, si la procédure les admet.
 const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const lireFil = ({ ordre, renvoi, malForme, longueur, associations, pied, crlf }, fil) => {
+// `chaine` : le sommet auquel mènent, depuis l'ordre, les commentaires de mise à jour du capitaine (spec strategie-de-ci, A-2).
+const lireFil = ({ ordre, renvoi, malForme, longueur, associations, pied, crlf, miseAJour }, fil) => {
   const fin = crlf ? "\\r?\\n" : "\\n";
-  const motif = new RegExp(`^${ordre} ([0-9a-f]{${longueur}})(?:${fin}${fin}---${fin}${echapper(pied ?? "")})?$`);
+  const piedAdmis = `(?:${fin}${fin}---${fin}${echapper(pied ?? "")})?`;
+  const motif = new RegExp(`^${ordre} ([0-9a-f]{${longueur}})${piedAdmis}$`);
+  const motifMiseAJour = new RegExp(`^${miseAJour} : ([0-9a-f]{${longueur}}) → ([0-9a-f]{${longueur}})${piedAdmis}$`);
+  let chaine = null;
   let sha = null;
   let renvois = 0;
   let renvoisMalFormes = 0;
@@ -843,20 +852,24 @@ const lireFil = ({ ordre, renvoi, malForme, longueur, associations, pied, crlf }
     } else if (t.includes(`${ordre} `)) {
       // le dernier commentaire qui contient la chaîne décide : un ordre exact, ou un ordre mal formé
       sha = t.match(motif)?.[1] ?? null;
+      chaine = sha;
       ordreMalForme = sha === null;
+    } else {
+      const m = t.match(motifMiseAJour);
+      if (m && sha !== null && m[1] === chaine) chaine = m[2];
     }
   }
-  return { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite };
+  return { sha, chaine: sha === null ? null : chaine, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite };
 };
-// Ticket 20 : une tête qui n'est pas l'ordre est renvoyée, sans exception (le banc du bloc de texte, en fin de fichier, le tient).
+// Une tête qui n'est ni le sommet ordonné ni le bout d'une chaîne de mises à jour du capitaine est renvoyée (spec strategie-de-ci, A-2).
 const decider = (formes, fil, tete) => {
-  const { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite } = lireFil(formes, fil);
+  const { sha, chaine, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite } = lireFil(formes, fil);
   if (renvoiEdite) return "renvoi-edite";
   if (renvois >= 3) return "plafond";
   if (renvoisMalFormes >= 5) return "mal-forme-au-produit";
   if (ordreMalForme) return "ordre-mal-forme";
   if (sha === null) return "sommet-bouge";
-  if (sha === tete) return "fusion";
+  if (sha === tete || chaine === tete) return "fusion";
   return "sommet-bouge";
 };
 const A = "a".repeat(40);
@@ -926,6 +939,25 @@ test("le plafond : les renvois du capitaine se comptent dans le fil, un renvoi d
   assert.equal(decider(formes, [ordre(A), malForme], A), "sommet-bouge", "un renvoi « ordre mal formé » délie l'ordre qui le précède");
   assert.equal(decider(formes, [renvoi("conflit"), mal175, malForme, mal175, malForme, ordre(A)], A), "fusion", "la suite de la #175 rejouée : fusion, et non plafond");
   assert.equal(lireFil(formes, [ordre(A), ordre(B)]).renvois, 0, "l'ordre réécrit par le capitaine après une mise à jour n'est pas un renvoi");
+});
+
+test("la mise à jour du capitaine : l'ordre vaut au bout d'une chaîne qui part de lui, jamais pour un autre commit", () => {
+  const formes = formesLues();
+  const pied = "\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_";
+  const ordre = (sha) => dit(`à-fusionner au sommet ${sha}`);
+  const maj = (de, vers, options) => dit(`mise à jour du capitaine : ${de} → ${vers}`, options);
+  assert.equal(decider(formes, [ordre(A), maj(A, B)], B), "fusion", "une mise à jour");
+  assert.equal(decider(formes, [ordre(A), dit(`mise à jour du capitaine : ${A} → ${B}${pied}`)], B), "fusion", "avec le pied de page");
+  assert.equal(decider(formes, [ordre(A), maj(A, B), dit("relu, merci"), maj(B, T)], T), "fusion", "deux mises à jour");
+  assert.equal(decider(formes, [ordre(A), maj(A, B)], T), "sommet-bouge", "un autre commit après la mise à jour");
+  assert.equal(decider(formes, [ordre(A), maj(B, T)], T), "sommet-bouge", "une chaîne qui ne part pas de l'ordre");
+  assert.equal(decider(formes, [maj(A, B), ordre(A)], B), "sommet-bouge", "une mise à jour d'avant l'ordre");
+  assert.equal(decider(formes, [ordre(A), maj(A, B, { edite: true })], B), "sommet-bouge", "éditée");
+  assert.equal(decider(formes, [ordre(A), maj(A, B, { association: "NONE" })], B), "sommet-bouge", "d'un compte étranger");
+  for (const voisin of [`mise à jour du capitaine : ${A.slice(0, 7)} → ${B}`, `mise à jour du capitaine : ${A} -> ${B}`, `mise à jour du capitaine : ${A} → ${B} fait`, `Mise à jour : ${A} → ${B}`])
+    assert.equal(decider(formes, [ordre(A), dit(voisin)], B), "sommet-bouge", voisin);
+  assert.equal(decider(formes, [ordre(A), maj(A, B), dit(`${formes.renvoi}conflit`)], B), "sommet-bouge", "un renvoi délie l'ordre et sa chaîne");
+  assert.equal(lireFil(formes, [ordre(A), maj(A, B)]).renvois, 0, "une mise à jour n'est pas un renvoi");
 });
 
 test("le cas de la #175 : un ordre suivi d'un paragraphe est un ordre mal formé, renvoyé hors du plafond", () => {
@@ -1664,29 +1696,59 @@ test("le contrat du socle protège la CI CircleCI : .circleci/** et scripts/ci/*
   for (const c of [".circleci/**", "scripts/ci/**"]) assert.ok(contrat.cheminsSensibles.includes(c), c);
 });
 
-// Ticket 20 de capitaine-a-jour-et-teste (A-48, P-6) : le capitaine d'un dépôt sans la chaîne renvoie une PR
-// en retard ; il ne la met jamais à jour et ne lit plus un sommet par get_commit pour le prouver.
-test("la procédure du capitaine sans la chaîne renvoie une PR en retard, sans update_pull_request_branch ni garde get_commit", () => {
+// Ticket 1 de strategie-de-ci (A-2, A-3, A-19 ; remplace le ticket 20 de capitaine-a-jour-et-teste) : le capitaine d'un
+// dépôt sans la chaîne met à jour une PR en retard, la sort du brouillon, et n'écarte que le `bancs` d'un run de brouillon.
+test("la procédure du capitaine sans la chaîne : exigence, retard, mise à jour, conflit, sortie du brouillon, puis contrôles, dans cet ordre", () => {
   const texte = readFileSync(join(RACINE, LANCEMENT), "utf8");
   const procedure = blocsTexte(texte).find((b) => b.startsWith("Procédure : "));
   assert.ok(procedure, "bloc « Procédure : » du capitaine introuvable");
-  for (const interdit of ["update_pull_request_branch", "update-branch", "get_commit", "noreply@github.com", "verification"])
+  let position = -1;
+  for (const phrase of [
+    // le brouillon et la validité de l'ordre
+    "Brouillon (`draft` vrai) : la PR se traite comme une autre, et tu la sors du brouillon plus bas.",
+    "Le sommet S est le `head.sha` que tu viens de lire. L'ordre vaut pour S dans deux cas seulement. Premier cas : S est P. Second cas : S est le bout d'une chaîne de tes commentaires de mise à jour, qui suivent l'ordre et partent de P",
+    "`mise à jour du capitaine : <ancien sha> → <nouveau sha>`, les deux sha complets, avec les mêmes règles qu'un ordre : pied de page toléré à l'identique, `author_association` `OWNER`, `MEMBER` ou `COLLABORATOR`, `updated_at` égal à `created_at`",
+    "Il n'est ni un ordre ni un renvoi.",
+    "un autre commit est entré : tu renvoies avec ce même commentaire « le sommet a bougé », sans exception.",
+    "Une contre-relecture se juge toujours sur P, le sommet ordonné, jamais sur S : une mise à jour que tu as faite ne l'annule pas.",
+    // l'exigence et ses réponses
+    "`gh api repos/<dépôt>/rules/branches/<base>`",
+    "Une règle de type `required_status_checks` dont `strict_required_status_checks_policy` vaut `true` : la branche à jour est exigée.",
+    "Sans cette règle, ou avec `false`, lis `gh api repos/<dépôt>/branches/<base>`, champ `protection.enabled` : `false`, elle n'est pas exigée et tu ne mets pas la branche à jour ; `true`,",
+    "elle vaut « exigée ». Une lecture en échec, ou un champ absent, vaut aussi « exigée ».",
+    // le retard, la mise à jour, son commentaire
+    "`gh api repos/<dépôt>/compare/<base>...<S>`, champ `behind_by`",
+    "une PR en retard sur une base qui l'exige, en brouillon ou non, est mise à jour par `gh api -X PUT repos/<dépôt>/pulls/<n>/update-branch -f expected_head_sha=<S>`",
+    "il a deux parents, le premier est S, et le second est dans l'historique de la base",
+    "écris aussitôt sur la PR le commentaire `mise à jour du capitaine : <S> → <N>`, seul dans son corps ; N devient S.",
+    // le conflit et les autres refus
+    "si GitHub refuse la mise à jour (422), relis la PR ; `mergeable_state` `dirty` : renvoie, motif le conflit, comme plus haut, et ce renvoi compte dans le plafond de trois. Tout autre refus : laisse la PR au réveil suivant, sans renvoi",
+    "Un retard n'est jamais un motif de renvoi.",
+    // la sortie du brouillon, par ses deux voies
+    "Sortie du brouillon : après la mise à jour, ou sans elle quand il n'y en a pas à faire",
+    "par l'outil MCP `update_pull_request` (`draft: false`) ; en session cloud, si l'outil manque, par `gh api -X POST repos/<dépôt>/pulls/<n>/ccr/ready_for_review`",
+    "une réponse 404 ou 405 renvoie à `update_pull_request`",
+    // les contrôles : le bancs d'un brouillon écarté
+    "Contrôles, lus sur S, le sommet à fusionner",
+    "écarte chaque check-run `bancs` dont le run n'a pas joué `perimetre`. Un `bancs` ne compte que si un check-run `perimetre` du même run (même `check_suite.id`) existe et que sa conclusion n'est pas `skipped`. S'il n'en reste aucun, `bancs` est en cours. Les autres check-runs, CodeQL et Aikido compris, se lisent sans ce tri",
+    "tu ne gardes, pour chaque nom, que celui dont l'`id` est le plus grand",
+  ]) {
+    const i = procedure.indexOf(phrase, position + 1);
+    assert.ok(i > position, `lancement.md, la procédure : absent, ou hors de l'ordre : « ${phrase} »`);
+    position = i;
+  }
+  for (const interdit of ["en retard sur <", "retiré par le capitaine : en retard", "Tu ne mets jamais une branche à jour", "ignore la PR, sans retirer le label", "commits/<P>", "sha=<P>"])
     assert.ok(!procedure.includes(interdit), `la procédure ne contient plus « ${interdit} »`);
-  assert.ok(
-    procedure.includes("à-fusionner retiré par le capitaine : en retard sur <branche par défaut> : fusionner <branche par défaut> dans la branche (commit de merge, jamais de rebase), pousser, puis reposer le label et le commentaire au nouveau sommet"),
-    "le renvoi « en retard » a la forme exacte du ticket",
-  );
-  assert.ok(!/repos\/<dépôt>\/commits\/<P>(?!\/check-runs|\/status)/.test(procedure), "la procédure ne lit un sommet que par ses contrôles et son statut");
-  assert.ok(/Tu ne mets jamais une branche à jour/.test(procedure), "la procédure dit que le capitaine ne met jamais une branche à jour");
-  const retard = procedure.indexOf("puis reposer le label et le commentaire au nouveau sommet`");
-  assert.ok(retard >= 0 && procedure.slice(retard).includes("label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois. Tu ne mets jamais"), "le renvoi « en retard » ne compte pas dans le plafond de trois");
-  assert.ok(!procedure.slice(retard, retard + 400).includes("ce renvoi compte dans le plafond de trois"), "le renvoi « en retard » n'est plus dit compté dans le plafond");
   assert.ok(/Trois de tes renvois/.test(procedure), "le plafond de trois subsiste");
-  const limite = texte.split("\n").find((l) => l.startsWith("**Limite** (dépôt sans la chaîne)"));
-  assert.ok(limite, "paragraphe Limite introuvable");
-  assert.ok(!/éditeur web|garde de la mise à jour/.test(limite), "la Limite ne commente plus la garde de mise à jour");
   for (const f of ["skills/chaine/architecte/SKILL.md", "skills/chaine/architecte/references/CONTENU.md", LANCEMENT])
     assert.ok(!/signée par GitHub|noreply@github\.com/.test(readFileSync(join(RACINE, f), "utf8")), `${f} : plus de garde « signée par GitHub »`);
+});
+
+test("architecte/SKILL.md, § 7 : dans un dépôt sans la chaîne, la PR s'ouvre en brouillon et porte l'ordre et le label sans en sortir", () => {
+  const s7 = readFileSync(join(RACINE, `${SKILLS_CHAINE}/architecte/SKILL.md`), "utf8").split(/^## 7\./m)[1]?.split(/^## 8\./m)[0] ?? "";
+  const puce = lignes(s7).find((l) => l.startsWith("- **S'ouvre sans question**")) ?? "";
+  assert.ok(puce.includes("dans un dépôt sans la chaîne, il la pousse, l'ouvre en brouillon et ne l'en sort jamais : il pose l'ordre et le label sur le brouillon, que le capitaine met à jour puis sort du brouillon"), puce);
+  assert.doesNotMatch(puce, /dans un dépôt sans la chaîne, l'architecte la pousse, l'ouvre hors brouillon/);
 });
 
 // CODEOWNERS sort du plugin (ticket 54 ; décision du produit du 2026-11-18 : pas de blocage par GitHub sur les
@@ -1889,15 +1951,16 @@ const lireVerdicts = (formes, fil) => {
   }
   return { verdicts, edite, malforme };
 };
-// Le capitaine, une fois l'ordre lu : P est le sommet ordonné.
+// Le capitaine, une fois l'ordre lu : le verdict se juge sur P, le sommet ordonné, même quand la tête est une mise à jour.
 const decider21 = (formes, fil, tete) => {
   const base = decider(formes, fil, tete);
   if (base !== "fusion") return base === "sommet-bouge" ? "renvoyée" : base;
   const { verdicts, edite, malforme } = lireVerdicts(formes, fil);
+  const { sha: p } = lireFil(formes, fil);
   if (edite) return "verdict-edite";
   if (malforme) return "verdict-malforme";
-  if (verdicts.some((v) => !v.conforme && v.sha === tete)) return "renvoyée";
-  if (verdicts.length > 0 && !verdicts.some((v) => v.conforme && v.sha === tete)) return "renvoyée";
+  if (verdicts.some((v) => !v.conforme && v.sha === p)) return "renvoyée";
+  if (verdicts.length > 0 && !verdicts.some((v) => v.conforme && v.sha === p)) return "renvoyée";
   return "fusionnable";
 };
 test("verdict de contre-relecture : les deux lignes, le renvoi du capitaine, le cas de l'incident", () => {
@@ -1905,7 +1968,7 @@ test("verdict de contre-relecture : les deux lignes, le renvoi du capitaine, le 
   for (const v of [VERDICT_NON, VERDICT_OUI]) assert.ok(lancement.includes(`\`${v}\``), `lancement.md : la ligne de verdict « ${v} » manque`);
   const procedure = PROCEDURE_SANS_CHAINE();
   assert.ok(procedure.includes(`\`${RENVOI_VERDICT}\``), "lancement.md : le bloc « Procédure : » n'a pas le renvoi sur un verdict non conforme ou absent");
-  const ancre = procedure.indexOf("Si P n'est pas le `head.sha`");
+  const ancre = procedure.indexOf("Si P n'est pas S et qu'aucune chaîne");
   assert.ok(ancre >= 0 && procedure.indexOf(RENVOI_VERDICT) > ancre, "le renvoi sur verdict vient après la vérification du sommet");
   assert.ok(procedure.slice(procedure.indexOf(RENVOI_VERDICT)).startsWith(`${RENVOI_VERDICT}\`, label retiré dans le même geste ; ce renvoi compte dans le plafond de trois`), "le renvoi sur verdict compte dans le plafond");
   assert.match(procedure, /Un verdict édité[^.]*tu ne fusionnes pas la PR et tu le dis au produit/, "un verdict édité arrête la PR");
@@ -1926,6 +1989,9 @@ test("verdict de contre-relecture : les deux lignes, le renvoi du capitaine, le 
   assert.equal(decider21(formes, [non(A), oui(B), ordre(B)], B), "fusionnable", "contre-relu conforme depuis");
   assert.equal(decider21(formes, [oui(A), ordre(B)], B), "renvoyée", "un verdict, aucun conforme sur ce sommet");
   assert.equal(decider21(formes, [ordre(B)], B), "fusionnable", "aucun verdict : comme avant");
+  const maj = dit(`mise à jour du capitaine : ${A} → ${B}`);
+  assert.equal(decider21(formes, [oui(A), ordre(A), maj], B), "fusionnable", "conforme au sommet ordonné : la mise à jour ne l'annule pas");
+  assert.equal(decider21(formes, [non(A), ordre(A), maj], B), "renvoyée", "non conforme au sommet ordonné");
   assert.equal(decider21(formes, [dit("relu, rien à dire"), ordre(B)], B), "fusionnable", "un commentaire ordinaire n'est pas un verdict");
   assert.equal(decider21(formes, [non(A, { association: "NONE" }), ordre(B)], B), "fusionnable", "un verdict d'un compte étranger ne compte pas");
   assert.equal(decider21(formes, [non(A, { edite: true }), ordre(B)], B), "verdict-edite", "un verdict édité arrête la PR");
