@@ -1,6 +1,6 @@
 # Une seule règle pour le brouillon, et des prompts qui ne contredisent pas les skills
 
-Status: ready-for-agent
+Status: Fait — PR #374
 Type: task
 Modèle: opus — la boucle du capitaine, les hooks d'agent et la méthode, lus par toutes les sessions.
 Blocked by: 1
@@ -52,3 +52,13 @@ Plusieurs textes des skills font ouvrir une PR hors brouillon, ou la font sortir
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-26 — Choix faits en codant, là où le ticket ne tranchait pas :
+
+- **La commande de mise à jour.** `sujet.sh relancer --brouillon` reprend la mise à jour des sous-PR et accepte aussi une base `develop`. Le verrou du passage ne se pose que s'il y a une mise à jour à pousser.
+- **Un refus du hook pre-push** n'est pas un conflit : la PR reste en brouillon et dans la file, sans renvoi, comme le point 3 le demande.
+- **Une PR de mise à jour d'un sujet** (`maj/<nom>`) n'est pas mise à jour : une seconde fusion la ferait refuser. La boucle l'annonce telle quelle, et le passage la juge.
+- **Les deux mutations GraphQL** passent quand toute la commande se lit : des commandes simples, sans variable du shell, redirection ni substitution. Une valeur `@fichier` et `--input` restent refusées.
+- **Documentation de GitHub lue le 2026-12-26** : [règles d'une branche](https://docs.github.com/en/rest/repos/rules) (`strict_required_status_checks_policy`), [protection de branche](https://docs.github.com/en/rest/branches/branch-protection) (`required_status_checks.strict`), [mutations des PR](https://docs.github.com/en/graphql/reference/pulls). Le message « Branch not protected » n'y est pas écrit : il vient du ticket, et `checks_exiges` s'appuyait déjà dessus.
+- **Textes corrigés en plus de la liste** : `tickets/references/agents/issue-tracker.md` (CI d'un brouillon), `architecte/SKILL.md` (§ 7, régime 7), `fusionner/SKILL.md` (pré-contrôle) et `CONTENU.md` du socle (brouillon sous GitHub Actions).
+- **Limite relevée, non traitée ici.** `veille.sh` ne relance pas la boucle quand une PR devient un brouillon validé, ni après un `BROUILLON NON MIS À JOUR` : la PR attend le prochain changement de la file ou la veille suivante. Ce comportement existait avant ce ticket pour les brouillons validés.

@@ -2842,10 +2842,12 @@ export const amendeUnCommit = (commande) => lireGit(lireCommande(commande), comm
  *   passe sans question quand chacun de ses paquets y figure et qu'aucune option ne change la source
  *   (`--registry`, `--config.*`) ; un seul paquet absent ou une telle option, et elle est refusée.
  */
-export function decisionCommande(commande, contexte = {}) {
+export function decisionCommande(brute, contexte = {}) {
   // Le plafond avant toute lecture : la lecture par jetons, comme celle de 7.9.x, coûte au carré sur certaines formes
   // (`git commit -m x ` répété) ; au-delà, la commande est refusée sans être lue, bien avant le délai du hook.
-  if (commande.length > TAILLE_MAX_LECTURE_7_9) return { decision: 'refuser', raison: RAISON_TROP_LONGUE };
+  if (brute.length > TAILLE_MAX_LECTURE_7_9) return { decision: 'refuser', raison: RAISON_TROP_LONGUE };
+  // Sortir une PR du brouillon, ou l'y remettre, par GraphQL (A-13) : retiré avant les deux lectures.
+  const commande = sansMutationsPermises(brute);
   // Le contexte (lectures du dépôt : `git ls-remote`, ticket) est lu une fois au plus, pour les deux lectures.
   const memoire = {};
   for (const cle of ['dependancesPrevues', 'brancheCourante', 'brancheParDefaut', 'branchesARelire', 'etatHooksGit'])
@@ -3148,7 +3150,7 @@ const RAISON_OUTIL_FUSION =
 const RAISON_OUTIL_MISE_A_JOUR =
   "mettre à jour par un outil GitHub une PR dont la tête est un sujet, develop, main ou la branche par défaut, ou dont la tête ne se lit pas : jamais, l'outil écrirait sur cette branche. Un sujet se rafraîchit par sujet.sh rafraichir (le capitaine) ; une branche de travail se met à jour par l'outil, ou par git merge puis un push ordinaire.";
 const RAISON_GH_ECRIT =
-  "écrire par `gh` une branche, un fichier ou une règle de branche (gh api en écriture vers git/refs, contents, merges, merge-upstream, pulls/<n>/merge ou update-branch, branches/<b>/protection ou rename, rulesets, une mutation GraphQL ou une requête illisible, gh pr merge, gh pr update-branch, gh pr close --delete-branch, gh repo sync, gh alias set ou import) : jamais à la main. On pousse sa branche par git push, une PR se fusionne par le capitaine (passer.sh, sujet.sh fusionner), un sujet ne s'écrit que par sujet.sh ; une PR se met à jour par git merge puis un push ordinaire, ou, si l'outil GitHub MCP est chargé, par l'outil update_pull_request_branch.";
+  "écrire par `gh` une branche, un fichier ou une règle de branche (gh api en écriture vers git/refs, contents, merges, merge-upstream, pulls/<n>/merge ou update-branch, branches/<b>/protection ou rename, rulesets, une requête GraphQL illisible ou une mutation autre que markPullRequestReadyForReview et convertPullRequestToDraft, permises seules, gh pr merge, gh pr update-branch, gh pr close --delete-branch, gh repo sync, gh alias set ou import) : jamais à la main. On pousse sa branche par git push, une PR se fusionne par le capitaine (passer.sh, sujet.sh fusionner), un sujet ne s'écrit que par sujet.sh ; une PR se met à jour par git merge puis un push ordinaire, ou, si l'outil GitHub MCP est chargé, par l'outil update_pull_request_branch.";
 
 /** Outils GitHub d'écriture, par nom court (après le dernier `__`) : leur paramètre `branch` porte la branche visée. */
 export const OUTILS_GITHUB_ECRITURE = ['push_files', 'create_or_update_file', 'delete_file', 'create_branch'];
@@ -3254,6 +3256,106 @@ export function ecritParGh(commande) {
       return ecrit && chemin !== null && (/[$%]/.test(chemin) || /(^|\/)\.\.(\/|$|[?#])/.test(chemin) || routes.some((r) => CHEMIN_GH_ECRIT.test(r)));
     });
   });
+}
+
+// ——— Les deux mutations GraphQL permises (strategie-de-ci, A-13) ————————————————————————————————————————
+// GitHub ne sort une PR du brouillon, et ne l'y remet, que par GraphQL : un capitaine hors session cloud n'a pas d'autre
+// voie. La permission se lit par une petite grammaire, exacte sur ce qu'elle accepte, sur la commande entière : des
+// commandes simples séparées par `&&`, `||`, `;`, `|` ou un saut de ligne, aux mots nus, entre apostrophes, ou entre
+// guillemets sans expansion. Tout le reste (variable, substitution, redirection, here-doc, commentaire, motif) la rend
+// muette, et les lectures ordinaires refusent la mutation comme avant.
+const MUTATIONS_PERMISES = new Set(['markPullRequestReadyForReview', 'convertPullRequestToDraft']);
+const MOT_LISIBLE = /(?:[A-Za-z0-9_@%+=:,./-]+|'[^']*'|"(?:[^"\\$`]|\\["\\$])*")+/y;
+const BLANC_LISIBLE = /(?:[ \t]|\\\n)+/y;
+const SEPARATEUR_LISIBLE = /&&|\|\||;|\||\n/y;
+/** Les commandes simples d'une commande : `[{ debut, fin, mots }]`, ou `null` hors de la grammaire ci-dessus. */
+function commandesLisibles(commande) {
+  const commandes = [];
+  let courante = null;
+  for (let i = 0; i < commande.length; ) {
+    const lu = (motif) => ((motif.lastIndex = i), motif.exec(commande)?.[0]);
+    const blanc = lu(BLANC_LISIBLE);
+    if (blanc) {
+      i += blanc.length;
+      continue;
+    }
+    const separateur = lu(SEPARATEUR_LISIBLE);
+    if (separateur) {
+      courante = null;
+      i += separateur.length;
+      continue;
+    }
+    const mot = lu(MOT_LISIBLE);
+    // Deux mots sans blanc entre eux n'existent pas : MOT_LISIBLE est glouton, ce qui le suit est un blanc, un
+    // séparateur, ou un caractère hors de la grammaire.
+    if (!mot) return null;
+    if (!courante) commandes.push((courante = { debut: i, fin: i, mots: [] }));
+    courante.mots.push(mot.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/gs, (_, brut, cite) => brut ?? cite.replace(/\\(["\\$])/g, '$1')));
+    i += mot.length;
+    courante.fin = i;
+  }
+  return commandes;
+}
+/** Vrai si la requête GraphQL n'est qu'une opération `mutation`, d'un seul champ, l'une de `MUTATIONS_PERMISES`. */
+function requetePermise(requete) {
+  const jetons = [];
+  // Ni commentaire, ni directive, ni fragment, ni chaîne en bloc : hors de ces jetons, la requête ne se lit pas.
+  const motif = /[\s,]+|("(?:[^"\\\n]|\\.)*"(?!")|[A-Za-z_]\w*|-?\d+|[{}()[\]:!=$])/y;
+  while (motif.lastIndex < requete.length) {
+    const lu = motif.exec(requete);
+    if (!lu) return false;
+    if (lu[1]) jetons.push(lu[1]);
+  }
+  let k = 0;
+  const nom = () => (/^[A-Za-z_]/.test(jetons[k] ?? '') ? jetons[k++] : null);
+  /** Passe un bloc `ouvrant … fermant` s'il commence ici ; faux s'il ne se ferme pas. */
+  const bloc = (ouvrant, fermant) => {
+    if (jetons[k] !== ouvrant) return true;
+    for (let profondeur = 0; k < jetons.length; k++) {
+      if (jetons[k] === ouvrant) profondeur++;
+      else if (jetons[k] === fermant && --profondeur === 0) return k++ >= 0;
+    }
+    return false;
+  };
+  if (nom() !== 'mutation') return false;
+  nom();
+  if (!bloc('(', ')') || jetons[k++] !== '{') return false;
+  let champ = nom();
+  if (jetons[k] === ':') {
+    k++;
+    champ = nom();
+  }
+  return MUTATIONS_PERMISES.has(champ) && bloc('(', ')') && bloc('{', '}') && jetons[k] === '}' && k === jetons.length - 1;
+}
+/** Vrai si les mots sont ceux d'un `gh api graphql` qui ne fait qu'une mutation permise. */
+function mutationPermise(mots) {
+  if (mots[0] !== 'gh' || mots[1] !== 'api') return false;
+  const routes = [];
+  const champs = new Map();
+  for (let k = 2; k < mots.length; k++) {
+    if (['-f', '-F', '--raw-field', '--field'].includes(mots[k])) {
+      const [, cle, valeur] = /^([A-Za-z_]\w*)=(.*)$/s.exec(mots[++k] ?? '') ?? [];
+      // `@fichier` : une valeur lue ailleurs que dans la commande ; une clé donnée deux fois : laquelle part ?
+      if (cle === undefined || valeur.startsWith('@') || champs.has(cle)) return false;
+      champs.set(cle, valeur);
+    } else if (mots[k] === '--jq' || mots[k] === '-q') k++;
+    else if (mots[k] === '-X' || mots[k] === '--method') {
+      if (mots[++k] !== 'POST') return false;
+    } else if (mots[k].startsWith('-')) return false;
+    else routes.push(mots[k]);
+  }
+  return routes.length === 1 && /^\/?graphql$/.test(routes[0]) && champs.has('query') && requetePermise(champs.get('query'));
+}
+/**
+ * La commande où chaque `gh api graphql` d'une mutation permise est réduit à `gh api graphql`, que les deux lectures
+ * laissent passer ; le reste de la commande est jugé tel quel. Rien à permettre : la commande, inchangée.
+ */
+function sansMutationsPermises(commande) {
+  if (![...MUTATIONS_PERMISES].some((m) => commande.includes(m))) return commande;
+  let reste = commande;
+  for (const { debut, fin, mots } of (commandesLisibles(commande) ?? []).reverse())
+    if (mutationPermise(mots)) reste = `${reste.slice(0, debut)}gh api graphql${reste.slice(fin)}`;
+  return reste;
 }
 
 /**
