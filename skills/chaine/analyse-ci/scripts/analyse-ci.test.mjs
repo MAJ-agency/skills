@@ -319,29 +319,27 @@ test("runs d'après fusion : absents de lecture, comptés à part dans complete"
 
 // ─── CircleCI ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const statut = (contexte, state, created_at, description = "") => ({ id: suite++, context: contexte, state, created_at, description });
+// Identifiants fabriqués, dans la forme réelle d'une adresse de job : `w` le workflow, `j` le job.
+const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const statut = (nom, w, j, state, created_at, plus = {}) => ({ id: suite++, context: `ci/circleci: ${nom}`, target_url: `https://app.circleci.com/workflow/${uuid(w)}/job/${uuid(j)}`, state, created_at, description: "", ...plus });
+/** Un job du début à la fin : son `pending`, puis son statut final, à la même adresse. */
+const jobCi = (nom, w, j, debut, fin, state = "success", plus) => [statut(nom, w, j, "pending", debut), statut(nom, w, j, state, fin, plus)];
 const CIRCLECI = { ".circleci/config.yml": enBase64("version: 2.1") };
+const SORTIE = [evenement("ready_for_review", h("10:00"))];
+const surCircleci = (statuts, plus = {}) => ({ contenus: CIRCLECI, prs: [pr(1, plus)], statuts: { tete1: statuts } });
+const resume = async (statuts, plus) => (await lire(surCircleci(statuts, plus))).prs[0].runs.map((r) => [r.brouillon, r.etat, r.executions.length]);
 
-test("CircleCI : le run hors brouillon d'un sommet se sépare du run de brouillon du même sommet ; une autre application est ignorée", async () => {
-  const q = "ci/circleci: qualite";
-  const d = "ci/circleci: test-db";
-  const depot = {
-    contenus: CIRCLECI,
-    prs: [pr(1, { evenements: [evenement("ready_for_review", h("10:00"))] })],
-    statuts: {
-      tete1: [
-        statut(d, "failure", h("10:20")),
-        statut(q, "success", h("10:06")),
-        statut(q, "pending", h("10:02")),
-        statut(d, "pending", h("10:01")),
-        statut(q, "pending", h("10:01")),
-        statut(q, "success", h("09:01")),
-        statut(q, "pending", h("09:00")),
-        statut("autre/analyse", "failure", h("11:00")),
-      ],
-      fusion1: [statut(q, "pending", h("20:01")), statut(q, "success", h("20:05"))],
-    },
-  };
+test("CircleCI : un workflow de brouillon et la CI complète du même sommet font deux runs ; une autre application est ignorée", async () => {
+  const depot = surCircleci(
+    [
+      ...jobCi("test-db", 2, 3, h("10:01"), h("10:20"), "failure"),
+      ...jobCi("qualite", 2, 2, h("10:02"), h("10:06")),
+      ...jobCi("qualite", 1, 1, h("09:00"), h("09:01")),
+      { id: suite++, context: "autre/analyse", target_url: "https://exemple.test/1", state: "failure", created_at: h("11:00") },
+    ],
+    { evenements: SORTIE },
+  );
+  depot.statuts.fusion1 = jobCi("qualite", 3, 4, h("20:01"), h("20:05"));
   const lu = await lire(depot, { complete: true });
   assert.equal(lu.ci, "circleci");
   assert.deepEqual(lu.prs[0].runs.map((r) => [r.brouillon, r.etat]), [[true, "succes"], [false, "echec"]]);
@@ -356,14 +354,49 @@ test("CircleCI : le run hors brouillon d'un sommet se sépare du run de brouillo
   assert.doesNotMatch(await texte({ prs: [] }), /Avertissement/);
 });
 
-test("CircleCI : relance, annulation dite par la description, statut encore en attente", async () => {
-  const q = "ci/circleci: qualite";
-  const pour = async (statuts) => (await lire({ contenus: CIRCLECI, prs: [pr(1)], statuts: { tete1: statuts } })).prs[0].runs;
-  const [relance, ...reste] = await pour([statut(q, "pending", h("10:00")), statut(q, "failure", h("10:05")), statut(q, "pending", h("11:00")), statut(q, "success", h("11:05"))]);
+test("CircleCI : un workflow à cheval sur la sortie du brouillon reste un run de brouillon ; un retour en brouillon se lit de même", async () => {
+  const cheval = [...jobCi("qualite", 1, 1, h("09:58"), h("10:05")), ...jobCi("test-db", 1, 2, h("10:01"), h("10:10"))];
+  assert.deepEqual(await resume(cheval, { evenements: SORTIE }), [[true, "succes", 2]]);
+  const evenements = [...SORTIE, evenement("convert_to_draft", h("11:00")), evenement("ready_for_review", h("12:00"))];
+  const trois = [...jobCi("qualite", 1, 1, h("10:30"), h("10:40")), ...jobCi("qualite", 2, 2, h("11:30"), h("11:40")), ...jobCi("qualite", 3, 3, h("12:30"), h("12:40"))];
+  assert.deepEqual(await resume(trois, { evenements }), [[true, "succes", 1], [false, "succes", 2]]);
+});
+
+test("CircleCI : une relance sur le même sommet reste un seul run, au résultat du dernier essai de chaque job", async () => {
+  const depot = surCircleci([...jobCi("qualite", 1, 1, h("10:00"), h("10:05"), "failure"), ...jobCi("test-db", 1, 2, h("10:00"), h("10:08")), ...jobCi("qualite", 2, 3, h("11:00"), h("11:05"))]);
+  const [relance, ...reste] = (await lire(depot)).prs[0].runs;
   assert.equal(reste.length, 0);
-  assert.deepEqual([relance.etat, relance.executions.length, relance.fin - relance.debut], ["succes", 2, 65 * 60_000]);
-  assert.equal((await pour([statut(q, "pending", h("10:00")), statut(q, "failure", h("10:05"), "Your CircleCI tests were canceled")]))[0].etat, "annule");
-  assert.equal((await pour([statut(q, "pending", h("10:00"))]))[0].etat, "en-cours");
+  assert.deepEqual([relance.etat, relance.executions.length, relance.fin - relance.debut], ["succes", 3, 65 * 60_000]);
+  // Deux workflows du même push : le succès du dernier ne cache pas l'échec de l'autre.
+  assert.deepEqual(await resume([...jobCi("qualite", 1, 1, h("10:00"), h("10:05"), "failure"), ...jobCi("titre", 2, 2, h("10:01"), h("10:02"))]), [[false, "echec", 2]]);
+});
+
+test("CircleCI : annulation dite par la description, job en attente, pipeline refusé sans `pending`", async () => {
+  assert.deepEqual(await resume(jobCi("qualite", 1, 1, h("10:00"), h("10:05"), "failure", { description: "Your CircleCI tests were canceled" })), [[false, "annule", 1]]);
+  assert.deepEqual(await resume([statut("qualite", 1, 1, "pending", h("10:00"))]), [[false, "en-cours", 1]]);
+  const refuse = surCircleci([statut("qualite", 1, 1, "failure", h("10:00")), ...jobCi("qualite", 2, 2, h("11:00"), h("11:05"))]);
+  assert.equal((await lecture(refuse)).ciParPr.valeur, 1);
+  assert.deepEqual((await complete(refuse)).parts.valeur, [{ nom: "qualite", secondes: 300, part: 1 }]);
+});
+
+test("CircleCI : une adresse d'une autre forme, ou un début introuvable, rend « inconnu »", async () => {
+  const bons = jobCi("qualite", 1, 1, h("10:00"), h("10:05"));
+  for (const mauvais of [
+    statut("test-db", 1, 2, "success", h("10:06"), { target_url: "https://circleci.com/gh/maj/jouet/12" }),
+    statut("test-db", 1, 2, "success", h("10:06"), { target_url: null }),
+    statut("test-db", 2, 2, "success", h("10:06")),
+  ]) {
+    const i = await lecture(surCircleci([...bons, mauvais]));
+    assert.match(i.attente.inconnu, /non lu : runs/);
+    assert.match(i.ciParPr.inconnu, /non lu : runs/);
+  }
+});
+
+test("CircleCI : les runs commencés avant l'ouverture de la PR ne comptent pas, même finis après", async () => {
+  const avant = [...jobCi("qualite", 1, 1, h("07:00"), h("07:10")), ...jobCi("qualite", 2, 2, h("07:55"), h("08:10")), ...jobCi("qualite", 3, 3, h("09:00"), h("09:10"))];
+  assert.deepEqual(await resume(avant), [[false, "succes", 1]]);
+  const ancienne = statut("qualite", 9, 9, "success", h("07:00"), { target_url: "https://circleci.com/gh/maj/jouet/1" });
+  assert.deepEqual(await resume([ancienne, ...avant]), [[false, "succes", 1]]);
 });
 
 test("CircleCI : les sommets d'une PR qui en contient d'autres sont ceux de sa branche, premiers parents ; un push forcé rend « inconnu »", async () => {
@@ -372,7 +405,7 @@ test("CircleCI : les sommets d'une PR qui en contient d'autres sont ceux de sa b
     { sha: "s1", parents: [{ sha: "base" }] },
     { sha: "tete1", parents: [{ sha: "s1" }, { sha: "sous" }] },
   ];
-  const un = (heure) => [statut("ci/circleci: qualite", "pending", h(`${heure}:00`)), statut("ci/circleci: qualite", "success", h(`${heure}:05`))];
+  const un = (heure) => jobCi("qualite", Number(heure), Number(heure), h(`${heure}:00`), h(`${heure}:05`));
   const depot = {
     contenus: CIRCLECI,
     prs: [pr(1, { commits })],

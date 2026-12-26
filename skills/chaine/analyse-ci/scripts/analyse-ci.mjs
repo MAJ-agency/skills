@@ -165,38 +165,47 @@ export const executionsActions = (jobs) => {
   return [...vues.values()];
 };
 
+const JOB_CIRCLECI = /^https:\/\/app\.circleci\.com\/workflow\/([0-9a-f-]{36})\/job\/([0-9a-f-]{36})$/;
+
 /**
- * Les runs CircleCI d'un sommet, d'après ses statuts : ceux lancés en brouillon, et ceux lancés hors brouillon. Une
- * exécution va du premier `pending` d'un contexte à son statut suivant de fin ; sa durée part du dernier `pending`.
+ * Les runs CircleCI d'un sommet, d'après ses statuts, à partir de l'instant `depuis` : au plus un de brouillon et un hors
+ * brouillon. L'adresse d'un statut nomme son workflow et son job. Un workflow est de brouillon si son premier statut date
+ * d'un brouillon ; plusieurs workflows du même côté (une relance) font un seul run, où la dernière exécution de chaque job
+ * donne le résultat. Lève `Illisible` sur une adresse d'une autre forme, ou un début de workflow introuvable.
  */
-export const runsCircleci = (sommet, statuts, enBrouillon, dansLaFenetre = () => true) => {
-  const contextes = new Map();
+export const runsCircleci = (sommet, statuts, enBrouillon, depuis = -Infinity) => {
+  const workflows = new Map();
   const tries = statuts
     .filter((s) => s.context.startsWith("ci/circleci"))
     .map((s, i) => ({ ...s, t: instant(s.created_at), rang: s.id ?? -i }))
     .sort((a, b) => a.t - b.t || a.rang - b.rang);
   for (const s of tries) {
-    const executions = contextes.get(s.context) ?? contextes.set(s.context, []).get(s.context);
-    const ouverte = executions.at(-1)?.etat === "en-cours" ? executions.at(-1) : null;
+    const [, workflow, job] = JOB_CIRCLECI.exec(s.target_url ?? "") ?? [];
+    if (!workflow) {
+      if (s.t < depuis) continue;
+      throw new Illisible(`${sommet} : adresse de statut inconnue, son workflow ne se lit pas`);
+    }
+    const w = workflows.get(workflow) ?? workflows.set(workflow, { debut: s.t, jobs: new Map() }).get(workflow);
+    const e = w.jobs.get(job) ?? w.jobs.set(job, { nom: s.context.replace(/^ci\/circleci:\s*/, ""), debut: null, fin: null }).get(job);
     if (s.state === "pending") {
-      if (ouverte) ouverte.debut = s.t;
-      else executions.push({ nom: s.context.replace(/^ci\/circleci:\s*/, ""), lancement: s.t, debut: s.t, fin: null, etat: "en-cours", duree: null });
+      e.debut ??= s.t;
+      e.etat ??= "en-cours";
       continue;
     }
-    const e = ouverte ?? { nom: s.context.replace(/^ci\/circleci:\s*/, ""), lancement: s.t, debut: null };
     e.fin = s.t;
     e.etat = s.state !== "success" && /cancell?ed/i.test(s.description ?? "") ? "annule" : (ETATS[s.state] ?? "autre");
-    e.duree = secondes(e.debut, e.fin);
-    if (!ouverte) executions.push(e);
+    // Un pipeline refusé donne un échec sans début : aucune machine n'a tourné.
+    e.duree = e.debut === null && e.etat === "echec" ? 0 : secondes(e.debut, e.fin);
+    if (e.duree === null && w.debut === s.t) throw new Illisible(`${sommet} : début d'un workflow introuvable`);
   }
-  const parNom = [...contextes.values()].map((l) => l.filter((e) => dansLaFenetre(e.lancement)));
+  const vus = [...workflows.values()].filter((w) => w.debut >= depuis);
   return [true, false].flatMap((brouillon) => {
-    const groupes = parNom.map((l) => l.filter((e) => enBrouillon(e.lancement) === brouillon)).filter((l) => l.length);
-    if (groupes.length === 0) return [];
-    const executions = groupes.flat();
-    const derniers = groupes.map((l) => l.at(-1).etat);
+    const retenus = vus.filter((w) => enBrouillon(w.debut) === brouillon);
+    if (retenus.length === 0) return [];
+    const executions = retenus.flatMap((w) => [...w.jobs.values()]);
+    const derniers = [...new Map(executions.map((e) => [e.nom, e.etat])).values()];
     const etat = ["en-cours", "annule", "echec", "autre"].find((x) => derniers.includes(x)) ?? "succes";
-    return [{ sommet, brouillon, etat, executions, debut: Math.min(...executions.map((e) => e.lancement)), fin: maximum(executions.map((e) => e.fin)) }];
+    return [{ sommet, brouillon, etat, executions, debut: Math.min(...retenus.map((w) => w.debut)), fin: maximum(executions.map((e) => e.fin).filter((t) => t !== null)) }];
   });
 };
 
@@ -303,8 +312,8 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
       if (evenements?.some((e) => e.event === "head_ref_force_pushed"))
         await essayer("runs", () => { throw new Illisible(`PR #${pr.numero} : push forcé, les statuts des sommets remplacés ne se retrouvent pas`); });
       for (const sha of sommetsDeLaBranche(pr.tete, pr.commits)) {
-        const statuts = await essayer("runs", () => api.liste(`/commits/${sha}/statuses`));
-        if (statuts) pr.runs.push(...runsCircleci(sha, statuts, enBrouillon, vecue));
+        const runs = await essayer("runs", async () => runsCircleci(sha, await api.liste(`/commits/${sha}/statuses`), enBrouillon, pr.ouverte));
+        pr.runs.push(...(runs ?? []).filter((r) => vecue(r.debut)));
       }
       return;
     }
@@ -331,8 +340,8 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
     apresFusion = (runs ?? []).filter((r) => r.path?.split("@")[0] === workflow && r.event === "push" && fusions.has(r.head_sha)).length;
   } else
     await chacun(prs.filter((p) => p.fusion), async (p) => {
-      const statuts = await essayer("apresFusion", () => api.liste(`/commits/${p.fusion}/statuses`));
-      apresFusion += runsCircleci(p.fusion, statuts ?? [], () => false, (t) => t >= p.fusionnee).length;
+      const runs = await essayer("apresFusion", async () => runsCircleci(p.fusion, await api.liste(`/commits/${p.fusion}/statuses`), () => false, p.fusionnee));
+      apresFusion += runs?.length ?? 0;
     });
 
   // Un sommet qu'un push forcé a retiré de la branche n'est plus dans les commits de la PR : il se lit seul.
