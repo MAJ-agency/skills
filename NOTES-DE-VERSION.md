@@ -2,6 +2,20 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.4.2 — 2026-12-26
+
+Spec `docs/issues/strategie-de-ci/`, ticket 9 (`A-25`) : le pré-contrôle ne se bloque plus quand son entrée standard est ouverte et n'envoie rien.
+
+### Ce qui change
+
+- **`pre-controle.sh` ne lit plus son entrée standard.** Avant, dans une session cloud, lancé au premier plan, il attendait sans fin.
+- **`regime_de_la_pr` (`github.sh`) ne lit plus l'entrée standard de son appelant.** `passer.sh`, `renvoyer.sh` et `sujet.sh` utilisent aussi cette fonction.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reprendre du plugin `scripts/chaine/github.sh` et `scripts/chaine/pre-controle.sh` (skill `fusionner`, « poser »).
+- Une session qui joue le pré-contrôle du plugin installé finit, même avant cette repose.
+
 ## 10.4.1 — 2026-12-26
 
 Spec `docs/issues/strategie-de-ci/`, ticket 7 (`A-22`) : la veille du capitaine voit une PR validée qui est encore en brouillon, et un ordre de fusion reste valable avec plusieurs lignes vides.
