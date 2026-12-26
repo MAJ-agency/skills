@@ -46,6 +46,7 @@
     "./skills/chaine/fusionner",
     "./skills/chaine/architecte",
     "./skills/chaine/passation-architecte",
+    "./skills/chaine/analyse-ci",
     "./skills/chaine/chantier",
     "./skills/chaine/recette-humaine",
     "./skills/chaine/cahier-de-recette",

@@ -1,0 +1,457 @@
+// Banc d'analyse-ci.mjs, sur un faux `gh` : un dépôt décrit en objets, rendu comme l'API REST de GitHub, sans réseau.
+// Le faux refuse toute autre commande que `gh api --method GET <adresse>` : le script n'écrit rien sur GitHub.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { centile90, indicateursComplets, indicateursDeLecture, lireArguments, lirePeriode, mediane, periode, rapport, signaux } from "./analyse-ci.mjs";
+
+const SCRIPT = fileURLToPath(new URL("./analyse-ci.mjs", import.meta.url));
+const DEPOT = "maj/jouet";
+const BORNES = periode({ du: "2026-12-10", au: "2026-12-12" });
+const h = (heure, jour = "11") => `2026-12-${jour}T${heure}${heure.length === 5 ? ":00" : ""}Z`;
+const enBase64 = (texte) => ({ content: Buffer.from(texte).toString("base64") });
+const AUCUN_SEUIL = { attente: null, ciParPr: null, tauxEchec: null };
+
+// ─── Le faux dépôt ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+let suite = 1;
+const job = (name, debut, fin, conclusion = "success", plus = {}) => ({ id: suite++, name, status: "completed", conclusion, started_at: debut, completed_at: fin, run_attempt: 1, ...plus });
+const run = (created_at, conclusion, jobs, plus = {}) => ({
+  id: suite++,
+  path: ".github/workflows/ci.yml",
+  event: "pull_request",
+  status: conclusion ? "completed" : "in_progress",
+  conclusion,
+  created_at,
+  updated_at: created_at,
+  head_sha: "tete",
+  head_repository: { full_name: DEPOT },
+  jobs,
+  ...plus,
+});
+/** Une PR ouverte à 8 h et fusionnée à 20 h, hors brouillon ; `evenements`, `runs`, `commits` et `fichiers` à la demande. */
+const pr = (number, plus = {}) => ({
+  number,
+  draft: false,
+  created_at: h("08:00"),
+  merged_at: h("20:00"),
+  merge_commit_sha: `fusion${number}`,
+  head: { ref: `b${number}`, sha: `tete${number}`, repo: { full_name: DEPOT } },
+  evenements: [],
+  runs: [],
+  commits: [{ sha: `tete${number}`, parents: [{ sha: "base" }] }],
+  fichiers: [{ filename: "src/a.mjs" }],
+  ...plus,
+});
+const evenement = (event, created_at, plus = {}) => ({ event, created_at, ...plus });
+
+/** Le faux `gh` d'un dépôt `{ prs, apresFusion, contenus, statuts, commits, pannes }`, et le relevé de ses appels. */
+const fauxGh = (depot) => {
+  const appels = [];
+  const { prs = [], apresFusion = [], contenus = { ".github/workflows/ci.yml": enBase64("name: CI") }, statuts = {}, commits = {}, pannes = [] } = depot;
+  const repondre = (args) => {
+    assert.deepEqual(args.slice(0, 3), ["api", "--method", "GET"], "le script n'appelle que gh api en lecture");
+    assert.equal(args.length, 4, "aucun champ, aucun corps");
+    const url = new URL(args[3], "https://api.github.com/");
+    const chemin = url.pathname.replace(`/repos/${DEPOT}`, "");
+    if (pannes.some((p) => p.test(chemin))) return { panne: true };
+    const page = (l, cle) => {
+      const [taille, n] = [Number(url.searchParams.get("per_page")), Number(url.searchParams.get("page"))];
+      const lot = l.slice((n - 1) * taille, n * taille);
+      return cle ? { total_count: depot.total ?? l.length, [cle]: lot } : lot;
+    };
+    let m;
+    if (chemin === "/pulls") return page(prs);
+    if ((m = /^\/issues\/(\d+)\/events$/.exec(chemin))) return page(prs.find((p) => p.number === +m[1]).evenements);
+    if ((m = /^\/pulls\/(\d+)\/(commits|files)$/.exec(chemin))) return page(prs.find((p) => p.number === +m[1])[m[2] === "files" ? "fichiers" : "commits"]);
+    if (/^\/actions\/workflows\/[^/]+\/runs$/.test(chemin)) {
+      const q = url.searchParams;
+      const tous = q.get("event") === "push" ? apresFusion : prs.filter((p) => p.head.ref === q.get("branch")).flatMap((p) => p.runs);
+      return page([...new Set(tous)], "workflow_runs");
+    }
+    if ((m = /^\/actions\/runs\/(\d+)\/jobs$/.exec(chemin))) return page(prs.flatMap((p) => p.runs).find((r) => r.id === +m[1]).jobs, "jobs");
+    if ((m = /^\/contents\/(.+)$/.exec(chemin))) return contenus[m[1]] ?? null;
+    if ((m = /^\/commits\/(.+)\/statuses$/.exec(chemin))) return page(statuts[m[1]] ?? []);
+    if ((m = /^\/commits\/(.+)$/.exec(chemin))) return commits[m[1]] ?? null;
+    throw new Error(`adresse inconnue du faux gh : ${args[3]}`);
+  };
+  const gh = async (args) => {
+    appels.push(args);
+    const r = repondre(args);
+    if (r?.panne) return { code: 1, stdout: "", stderr: "gh: Server Error (HTTP 502)" };
+    if (r === null) return { code: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)" };
+    return { code: 0, stdout: typeof r === "string" ? r : JSON.stringify(r), stderr: "" };
+  };
+  return Object.assign(gh, { appels });
+};
+const lire = (depot, plus = {}) => lirePeriode({ depot: DEPOT, bornes: BORNES, gh: fauxGh(depot), ...plus });
+const lecture = async (depot, plus) => indicateursDeLecture(await lire(depot, plus));
+const complete = async (depot, plus) => indicateursComplets(await lire(depot, { complete: true, ...plus }));
+const texte = async (depot, plus = {}, seuils = AUCUN_SEUIL) => rapport({ depot: DEPOT, bornes: BORNES, lu: await lire(depot, plus), complete: plus.complete, seuils });
+/** Un run complet lancé à `debut`, d'un seul job `qualite`, qui finit à `fin`. */
+const simple = (debut, fin, conclusion = "success", plus) => run(debut, conclusion, [job("qualite", debut, fin, conclusion)], plus);
+
+// ─── Calculs et période ─────────────────────────────────────────────────────────────────────────────────────────────
+
+test("médiane : la valeur du milieu, ou la moyenne des deux valeurs du milieu ; rien sur une liste vide", () => {
+  assert.equal(mediane([30, 10, 20]), 20);
+  assert.equal(mediane([40, 10, 30, 20]), 25);
+  assert.equal(mediane([100, 9]), 54.5);
+  assert.equal(mediane([]), null);
+});
+
+test("90e centile : le rang le plus proche, sur un nombre pair et impair de valeurs", () => {
+  const jusqua = (n) => Array.from({ length: n }, (_, i) => n - i);
+  assert.equal(centile90(jusqua(10)), 9);
+  assert.equal(centile90(jusqua(11)), 10);
+  assert.equal(centile90(jusqua(20)), 18);
+  assert.equal(centile90([7]), 7);
+  assert.equal(centile90([]), null);
+});
+
+test("période : 14 jours UTC par défaut, celui du lancement compris ; --jours et --du/--au, bornes comprises", () => {
+  const maintenant = Date.parse("2026-12-26T23:59:59Z");
+  const p = periode({ maintenant });
+  assert.deepEqual([p.du, p.au], ["2026-12-13", "2026-12-26"]);
+  assert.deepEqual([p.debut, p.fin], [Date.parse("2026-12-13T00:00:00Z"), Date.parse("2026-12-27T00:00:00Z")]);
+  assert.deepEqual([periode({ jours: 1, maintenant }).du, periode({ jours: 1, maintenant }).au], ["2026-12-26", "2026-12-26"]);
+  assert.equal(periode({ jours: 1, maintenant: Date.parse("2026-12-26T00:00:00Z") }).du, "2026-12-26");
+  for (const mauvaise of [{ du: "2026-12-10" }, { au: "2026-12-10" }, { du: "2026-12-12", au: "2026-12-10" }, { du: "2026-02-30", au: "2026-12-10" }, { jours: 0 }, { jours: NaN }])
+    assert.throws(() => periode(mauvaise), JSON.stringify(mauvaise));
+});
+
+test("arguments : une commande connue, chaque option une fois avec sa valeur", () => {
+  assert.deepEqual(lireArguments(["lecture", "--jours", "3"]), { complete: false, jours: 3 });
+  assert.equal(lireArguments(["complete"]).complete, true);
+  for (const mauvais of [[], ["autre"], ["lecture", "--jours"], ["lecture", "--jours", "3", "--jours", "4"], ["lecture", "--inconnue", "1"], ["lecture", "--jours", "3", "--du", "2026-12-10", "--au", "2026-12-12"], ["lecture", "--ci", "autre"], ["lecture", "--depot", "a/b/c"]])
+    assert.throws(() => lireArguments(mauvais), mauvais.join(" "));
+});
+
+// ─── La population ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+test("population : les PR fusionnées dans la période, bornes comprises ; ouvertes, fermées et fusionnées ailleurs ignorées", async () => {
+  const lu = await lire({
+    prs: [
+      pr(1, { created_at: h("08:00", "01"), merged_at: h("00:00:00", "10") }),
+      pr(2, { merged_at: h("23:59:59", "12") }),
+      pr(3, { created_at: h("08:00", "01"), merged_at: h("23:59:59", "09") }),
+      pr(4, { merged_at: h("00:00:00", "13") }),
+      pr(5, { merged_at: null, state: "open" }),
+      pr(6, { merged_at: null, state: "closed" }),
+    ],
+  });
+  assert.deepEqual(lu.prs.map((p) => p.numero), [1, 2]);
+});
+
+test("pagination : toutes les pages des PR, des runs, des jobs et des événements sont lues", async () => {
+  const jobs = Array.from({ length: 101 }, (_, i) => job(`j${i}`, h("10:00"), h("10:01")));
+  jobs[100] = job("dernier", h("10:00"), h("10:30"));
+  const runs = [run(h("10:00"), "success", jobs), ...Array.from({ length: 100 }, () => simple(h("11:00"), h("11:01")))];
+  const evenements = [...Array.from({ length: 100 }, () => evenement("labeled", h("08:01"))), evenement("ready_for_review", h("10:30"))];
+  const prs = [...Array.from({ length: 200 }, (_, i) => pr(i + 1, { merged_at: null })), pr(201, { runs, evenements })];
+  const lu = await lire({ prs }, { complete: true });
+  assert.equal(lu.prs.length, 1);
+  assert.equal(lu.prs[0].runs.length, 101);
+  assert.equal(lu.prs[0].runs[0].executions.length, 101);
+  assert.equal(lu.prs[0].runs[0].fin, Date.parse(h("10:30")));
+  assert.equal(lu.prs[0].runs[0].brouillon, true, "la sortie du brouillon est en seconde page");
+  assert.equal(lu.prs[0].runs[1].brouillon, false);
+});
+
+// ─── lecture ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test("attente : médiane, sur les runs complets, de la création du run à la fin de son dernier job, file d'attente comprise", async () => {
+  const longue = run(h("10:00"), "success", [job("qualite", h("10:05"), h("10:06")), job("test-db", h("10:05"), h("10:10")), job("saute", h("10:00"), h("23:00"), "skipped")]);
+  assert.equal((await lecture({ prs: [pr(1, { runs: [longue] })] })).attente.valeur, 600);
+  const prs = [pr(1, { runs: [longue] }), pr(2, { runs: [simple(h("11:00"), h("11:20"), "failure")] })];
+  assert.equal((await lecture({ prs })).attente.valeur, 900);
+});
+
+test("CI complètes par PR : ni annulé, ni brouillon, ni en cours, ni autre workflow ; une PR sans run compte pour zéro et se dit", async () => {
+  const depot = {
+    prs: [
+      pr(1, {
+        evenements: [evenement("ready_for_review", h("10:00"))],
+        runs: [
+          simple(h("09:00"), h("09:10")),
+          simple(h("10:00"), h("10:10")),
+          simple(h("11:00"), h("11:10"), "failure"),
+          simple(h("12:00"), h("12:01"), "cancelled"),
+          run(h("13:00"), null, [{ id: 1, name: "qualite", status: "in_progress", conclusion: null, started_at: h("13:00"), completed_at: null }]),
+          simple(h("14:00"), h("14:50"), "success", { path: ".github/workflows/autre.yml" }),
+        ],
+      }),
+      pr(2),
+    ],
+  };
+  const i = await lecture(depot);
+  assert.equal(i.ciParPr.valeur, 1);
+  assert.equal(i.attente.valeur, 600);
+  const t = await texte(depot);
+  assert.match(t, /Lu : 2 PR fusionnées, 5 runs de PR, dont 2 complets, 1 en brouillon, 1 annulés hors brouillon et 1 en cours/);
+  assert.match(t, /PR sans aucun run : 1 ; PR sans run complet : 1/);
+  assert.match(t, /du 2026-12-10 au 2026-12-12/);
+});
+
+test("brouillon : une PR ouverte hors brouillon compte dès l'ouverture ; un retour en brouillon ne compte pas", async () => {
+  const runs = () => [simple(h("09:00"), h("09:10")), simple(h("11:00"), h("11:10")), simple(h("13:00"), h("13:10"))];
+  const avec = async (evenements) => (await lecture({ prs: [pr(1, { evenements, runs: runs() })] })).ciParPr.valeur;
+  assert.equal(await avec([]), 3);
+  assert.equal(await avec([evenement("convert_to_draft", h("10:00")), evenement("ready_for_review", h("12:00"))]), 2);
+  assert.equal(await avec([evenement("ready_for_review", h("10:00"))]), 2);
+});
+
+test("taux d'échec : échecs sur exécutions conclues des runs complets, chaque essai compris ; sauté et annulé hors du compte", async () => {
+  const prs = [
+    pr(1, {
+      runs: [
+        run(h("10:00"), "failure", [job("qualite", h("10:00"), h("10:05"), "failure"), job("test-db", h("10:00"), h("10:05"), "skipped"), job("mobile", h("10:00"), h("10:05"), "cancelled")]),
+        run(h("11:00"), "success", [job("qualite", h("11:00"), h("11:05")), job("test-db", h("11:00"), h("11:05"))]),
+        // Un run annulé : la synthèse y échoue parce que les autres jobs sont annulés.
+        run(h("12:00"), "cancelled", [job("qualite", h("12:00"), h("12:05"), "failure")]),
+      ],
+    }),
+  ];
+  assert.deepEqual((await lecture({ prs })).tauxEchec.valeur, [
+    { nom: "qualite", echecs: 1, executions: 2, taux: 0.5 },
+    { nom: "test-db", echecs: 0, executions: 1, taux: 0 },
+  ]);
+});
+
+test("run relancé : un seul run, jusqu'à la fin du dernier essai, avec son résultat ; un job recopié ne compte qu'une fois", async () => {
+  const relance = run(
+    h("10:00"),
+    "success",
+    [
+      job("qualite", h("10:00"), h("10:05")),
+      job("test-db", h("10:00"), h("10:05"), "failure"),
+      job("qualite", h("10:00"), h("10:05"), "success", { run_attempt: 2 }),
+      job("test-db", h("10:50"), h("11:00"), "success", { run_attempt: 2 }),
+    ],
+    { run_attempt: 2 },
+  );
+  const i = await lecture({ prs: [pr(1, { runs: [relance] })] });
+  assert.equal(i.ciParPr.valeur, 1);
+  assert.equal(i.attente.valeur, 3600);
+  assert.deepEqual(i.tauxEchec.valeur.map((t) => [t.nom, t.echecs, t.executions]), [["qualite", 0, 1], ["test-db", 1, 2]]);
+});
+
+test("une branche au nom réemployé, ou d'une fourche : seuls les runs de la vie de la PR et de son dépôt de tête comptent", async () => {
+  const runs = [simple(h("07:00"), h("07:10")), simple(h("10:00"), h("10:10")), simple(h("21:00"), h("21:10")), simple(h("11:00"), h("11:10"), "success", { head_repository: { full_name: "autre/jouet" } })];
+  assert.equal((await lecture({ prs: [pr(1, { runs })] })).ciParPr.valeur, 1);
+});
+
+// ─── complete ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test("complete : durées médiane et 90e centile des exécutions réussies, par job", async () => {
+  const minutes = ["01", "02", "03", "10"].map((m) => run(h("10:00"), "success", [job("qualite", h("10:00"), h(`10:${m}`))]));
+  minutes.push(run(h("10:00"), "failure", [job("qualite", h("10:00"), h("10:59"), "failure")]));
+  assert.deepEqual((await complete({ prs: [pr(1, { runs: minutes })] })).durees.valeur, [{ nom: "qualite", executions: 4, mediane: 150, centile90: 600 }]);
+});
+
+test("complete : part du temps machine par job, exécutions échouées et annulées comprises", async () => {
+  const runs = [
+    run(h("10:00"), "success", [job("qualite", h("10:00"), h("10:01")), job("test-db", h("10:00"), h("10:02")), job("saute", h("10:00"), h("10:59"), "skipped")]),
+    run(h("11:00"), "failure", [job("test-db", h("11:00"), h("11:02"), "failure")]),
+    run(h("12:00"), "cancelled", [job("test-db", h("12:00"), h("12:05"), "cancelled")]),
+  ];
+  assert.deepEqual((await complete({ prs: [pr(1, { runs })] })).parts.valeur, [
+    { nom: "test-db", secondes: 540, part: 0.9 },
+    { nom: "qualite", secondes: 60, part: 0.1 },
+  ]);
+});
+
+test("complete : runs annulés, et runs qui suivent une mise à jour par la base", async () => {
+  const commits = [
+    { sha: "a", parents: [{ sha: "base" }] },
+    { sha: "cote", parents: [{ sha: "base" }] },
+    { sha: "interne", parents: [{ sha: "a" }, { sha: "cote" }] },
+    { sha: "maj", parents: [{ sha: "interne" }, { sha: "base2" }] },
+  ];
+  const a = (heure, sha, conclusion = "success") => simple(h(heure), h(`${heure.slice(0, 3)}10`), conclusion, { head_sha: sha });
+  const runs = [a("09:00", "a"), a("10:00", "interne"), a("11:00", "maj"), a("12:00", "maj", "cancelled"), a("13:00", "retire")];
+  const i = await complete({ prs: [pr(1, { commits, runs })], commits: { retire: { sha: "retire", parents: [{ sha: "a" }, { sha: "base3" }] } } });
+  assert.equal(i.annules.valeur, 1);
+  assert.deepEqual(i.misesAJour.valeur, { runs: 3, complets: 2 });
+});
+
+test("complete : PR de documentation seule, par chemins-documentation.json, par DOCUMENTATION_SEULE, ou « inconnu »", async () => {
+  const ci = { ".github/workflows/ci.yml": enBase64("name: CI") };
+  const prs = [
+    pr(1, { fichiers: [{ filename: "docs/a.md" }] }),
+    pr(2, { fichiers: [{ filename: "docs/a.md" }, { filename: "src/a.mjs" }] }),
+    pr(3, { fichiers: [{ filename: "docs/b.mjs", previous_filename: "src/b.mjs" }] }),
+    pr(4, { fichiers: [{ filename: "README.md" }] }),
+  ];
+  const avec = async (contenus) => (await complete({ prs, contenus: { ...ci, ...contenus } })).documentationSeule;
+  const json = { "scripts/chemins-documentation.json": enBase64(JSON.stringify({ prefixes: ["docs/"], extensions: [".md"], controles: [] })) };
+  const bancs = (l) => ({ "scripts/bancs.mjs": enBase64(`export const DOCUMENTATION_SEULE = [\n${l}\n];\n`) });
+  assert.deepEqual((await avec(json)).valeur, { prs: 2, sur: 4 });
+  assert.deepEqual((await avec(bancs("  // les notes\n  /^docs\\//,"))).valeur, { prs: 1, sur: 4 });
+  assert.ok((await avec({})).inconnu);
+  assert.ok((await avec(bancs("  ...AILLEURS,"))).inconnu);
+  assert.ok((await avec({ "scripts/chemins-documentation.json": enBase64("{") })).inconnu);
+});
+
+test("la définition de la documentation seule de ce dépôt se lit dans scripts/bancs.mjs", async () => {
+  const source = readFileSync(new URL("../../../../scripts/bancs.mjs", import.meta.url), "utf8");
+  const contenus = { ".github/workflows/ci.yml": enBase64("name: CI"), "scripts/bancs.mjs": enBase64(source) };
+  const prs = [pr(1, { fichiers: [{ filename: "skills/chaine/sujet/SKILL.md" }, { filename: "docs/a.md" }] }), pr(2)];
+  assert.deepEqual((await complete({ prs, contenus })).documentationSeule.valeur, { prs: 1, sur: 2 });
+});
+
+test("runs d'après fusion : absents de lecture, comptés à part dans complete", async () => {
+  const push = (sha, plus) => simple(h("20:01"), h("21:00"), "failure", { event: "push", head_sha: sha, ...plus });
+  const depot = { prs: [pr(1, { runs: [simple(h("10:00"), h("10:10"))] })], apresFusion: [push("fusion1"), push("autre"), push("fusion1", { path: ".github/workflows/autre.yml" })] };
+  const i = await lecture(depot);
+  assert.deepEqual([i.attente.valeur, i.ciParPr.valeur, i.tauxEchec.valeur[0].echecs], [600, 1, 0]);
+  assert.doesNotMatch(await texte(depot), /après fusion/);
+  assert.equal((await complete(depot)).apresFusion.valeur, 1);
+  assert.match(await texte(depot, { complete: true }), /Runs d'après fusion, hors des mesures ci-dessus : 1/);
+});
+
+// ─── CircleCI ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const statut = (contexte, state, created_at, description = "") => ({ id: suite++, context: contexte, state, created_at, description });
+const CIRCLECI = { ".circleci/config.yml": enBase64("version: 2.1") };
+
+test("CircleCI : le run hors brouillon d'un sommet se sépare du run de brouillon du même sommet ; une autre application est ignorée", async () => {
+  const q = "ci/circleci: qualite";
+  const d = "ci/circleci: test-db";
+  const depot = {
+    contenus: CIRCLECI,
+    prs: [pr(1, { evenements: [evenement("ready_for_review", h("10:00"))] })],
+    statuts: {
+      tete1: [
+        statut(d, "failure", h("10:20")),
+        statut(q, "success", h("10:06")),
+        statut(q, "pending", h("10:02")),
+        statut(d, "pending", h("10:01")),
+        statut(q, "pending", h("10:01")),
+        statut(q, "success", h("09:01")),
+        statut(q, "pending", h("09:00")),
+        statut("autre/analyse", "failure", h("11:00")),
+      ],
+      fusion1: [statut(q, "pending", h("20:01")), statut(q, "success", h("20:05"))],
+    },
+  };
+  const lu = await lire(depot, { complete: true });
+  assert.equal(lu.ci, "circleci");
+  assert.deepEqual(lu.prs[0].runs.map((r) => [r.brouillon, r.etat]), [[true, "succes"], [false, "echec"]]);
+  const i = indicateursDeLecture(lu);
+  assert.equal(i.attente.valeur, 19 * 60);
+  assert.equal(i.ciParPr.valeur, 1);
+  assert.deepEqual(i.tauxEchec.valeur.map((t) => [t.nom, t.echecs, t.executions]), [["qualite", 0, 1], ["test-db", 1, 1]]);
+  const c = indicateursComplets(lu);
+  assert.deepEqual(c.durees.valeur, [{ nom: "qualite", executions: 2, mediane: 150, centile90: 240 }]);
+  assert.equal(c.apresFusion.valeur, 1);
+  assert.match(await texte(depot), /Avertissement : CircleCI ne distingue pas toujours une annulation d'un échec/);
+  assert.doesNotMatch(await texte({ prs: [] }), /Avertissement/);
+});
+
+test("CircleCI : relance, annulation dite par la description, statut encore en attente", async () => {
+  const q = "ci/circleci: qualite";
+  const pour = async (statuts) => (await lire({ contenus: CIRCLECI, prs: [pr(1)], statuts: { tete1: statuts } })).prs[0].runs;
+  const [relance, ...reste] = await pour([statut(q, "pending", h("10:00")), statut(q, "failure", h("10:05")), statut(q, "pending", h("11:00")), statut(q, "success", h("11:05"))]);
+  assert.equal(reste.length, 0);
+  assert.deepEqual([relance.etat, relance.executions.length, relance.fin - relance.debut], ["succes", 2, 65 * 60_000]);
+  assert.equal((await pour([statut(q, "pending", h("10:00")), statut(q, "failure", h("10:05"), "Your CircleCI tests were canceled")]))[0].etat, "annule");
+  assert.equal((await pour([statut(q, "pending", h("10:00"))]))[0].etat, "en-cours");
+});
+
+test("CircleCI : les sommets d'une PR qui en contient d'autres sont ceux de sa branche, premiers parents, et ceux d'avant un push forcé", async () => {
+  const commits = [
+    { sha: "sous", parents: [{ sha: "base" }] },
+    { sha: "s1", parents: [{ sha: "base" }] },
+    { sha: "tete1", parents: [{ sha: "s1" }, { sha: "sous" }] },
+  ];
+  const un = (heure) => [statut("ci/circleci: qualite", "pending", h(`${heure}:00`)), statut("ci/circleci: qualite", "success", h(`${heure}:05`))];
+  const depot = {
+    contenus: CIRCLECI,
+    prs: [pr(1, { commits, evenements: [evenement("head_ref_force_pushed", h("10:00"), { commit_id: "force" })] })],
+    statuts: { sous: un("09"), s1: un("10"), tete1: un("11"), force: un("12") },
+  };
+  assert.deepEqual((await lire(depot)).prs[0].runs.map((r) => r.sommet).sort(), ["force", "s1", "tete1"]);
+});
+
+// ─── Lectures en échec ──────────────────────────────────────────────────────────────────────────────────────────────
+
+test("une réponse illisible rend « inconnu » chaque indicateur qui en dépend, et la sortie dit ce qui n'a pas été lu", async () => {
+  const depot = (pannes, plus) => ({ prs: [1, 2].map((n) => pr(n, { runs: [simple(h("10:00"), h("10:10"), "success", { head_sha: `tete${n}` })] })), pannes, ...plus });
+  const inconnus = (i) => Object.entries(i).filter(([, m]) => m.inconnu).map(([nom]) => nom);
+  assert.deepEqual(inconnus(await lecture(depot([]))), []);
+  assert.deepEqual(inconnus(await lecture(depot([/^\/pulls$/]))), ["attente", "ciParPr", "tauxEchec"]);
+  assert.deepEqual(inconnus(await lecture(depot([/issues\/2\/events/]))), ["attente", "ciParPr", "tauxEchec"]);
+  assert.deepEqual(inconnus(await lecture(depot([/workflows\/ci\.yml\/runs/]))), ["attente", "ciParPr", "tauxEchec"]);
+  assert.deepEqual(inconnus(await lecture(depot([/\/jobs$/]))), ["attente", "tauxEchec"]);
+  assert.deepEqual(inconnus(await lecture(depot([], { total: 1500 }))), ["attente", "ciParPr", "tauxEchec"], "une liste coupée par GitHub");
+  const json = { contenus: { ".github/workflows/ci.yml": enBase64("name: CI"), "scripts/chemins-documentation.json": enBase64('{"prefixes":["docs/"]}') } };
+  assert.deepEqual(inconnus(await complete(depot([], json))), []);
+  assert.deepEqual(inconnus(await complete(depot([/pulls\/2\/files/], json))), ["documentationSeule"]);
+  assert.deepEqual(inconnus(await complete(depot([/pulls\/2\/commits/], json))), ["misesAJour"]);
+  assert.deepEqual(inconnus(await complete(depot([/\/jobs$/], json))), ["durees", "parts"]);
+  const t = await texte(depot([/\/jobs$/]));
+  assert.match(t, /Non lu, jobs des runs : 2 lecture\(s\) en échec\n {2}repos\/maj\/jouet\/actions\/runs\/\d+\/jobs\?filter=all&per_page=100&page=1 : gh: Server Error/);
+  assert.match(t, /Attente, médiane des runs complets : inconnu \(non lu : jobs des runs\)/);
+  assert.match(t, /CI complètes par PR, en moyenne : 1\n/);
+});
+
+test("aucune PR fusionnée : les indicateurs sont inconnus, jamais zéro", async () => {
+  const i = await lecture({ prs: [] });
+  for (const m of Object.values(i)) assert.equal(m.inconnu, "aucune donnée sur la période");
+});
+
+test("aucune CI, ou deux : le script demande --ci au lieu de choisir", async () => {
+  await assert.rejects(lire({ contenus: {} }), /aucune CI trouvée/);
+  const deux = { ...CIRCLECI, ".github/workflows/ci.yml": enBase64("name: CI") };
+  await assert.rejects(lire({ contenus: deux }), /deux CI trouvées/);
+  assert.equal((await lire({ contenus: deux }, { ci: "actions" })).ci, "actions");
+});
+
+// ─── Seuils ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test("seuils : atteint, rien ; dépassé, l'indicateur est nommé ; inconnu, rien", async () => {
+  const depot = { prs: [pr(1, { runs: [simple(h("10:00"), h("10:10")), simple(h("11:00"), h("11:10"), "failure")] })] };
+  const i = await lecture(depot);
+  assert.deepEqual(signaux(i, { attente: 600, ciParPr: 2, tauxEchec: 0.5 }), []);
+  assert.deepEqual(signaux(i, { attente: 599, ciParPr: 1.99, tauxEchec: 0.49 }), ["attente", "CI complètes par PR", "taux d'échec de qualite"]);
+  assert.deepEqual(signaux(await lecture({ prs: [] }), { attente: 0, ciParPr: 0, tauxEchec: 0 }), []);
+  assert.match(await texte(depot, {}, { attente: 599, ciParPr: 2, tauxEchec: 0.5 }), /\nanalyse complète à lancer : attente\n$/);
+  assert.match(await texte(depot, {}, { attente: 600, ciParPr: 2, tauxEchec: 0.5 }), /\naucun seuil dépassé\n$/);
+});
+
+// ─── Lecture seule ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+test("lecture seule : le script joué en ligne de commande n'appelle gh que par `api --method GET`, sans champ ni corps", (t) => {
+  const dossier = mkdtempSync(join(tmpdir(), "analyse-ci-"));
+  t.after(() => rmSync(dossier, { recursive: true, force: true }));
+  const journal = join(dossier, "appels.txt");
+  writeFileSync(
+    join(dossier, "gh"),
+    `#!${process.execPath}
+const args = process.argv.slice(2);
+require("node:fs").appendFileSync(${JSON.stringify(journal)}, JSON.stringify(args) + "\\n");
+const a = args.at(-1);
+if (/circleci|chemins-documentation|bancs/.test(a)) { console.error("gh: Not Found (HTTP 404)"); process.exit(1); }
+const merged_at = new Date().toISOString();
+if (/\\/pulls\\?/.test(a)) console.log(JSON.stringify([{ number: 1, draft: false, created_at: merged_at, merged_at, merge_commit_sha: "f", head: { ref: "b", sha: "t", repo: null } }]));
+else if (/\\/runs\\?/.test(a)) console.log('{"total_count":0,"workflow_runs":[]}');
+else console.log(/contents/.test(a) ? "{}" : "[]");
+`,
+  );
+  chmodSync(join(dossier, "gh"), 0o755);
+  const env = { ...process.env, PATH: `${dossier}${delimiter}${dirname(process.execPath)}` };
+  for (const commande of ["lecture", "complete"]) {
+    const r = spawnSync(process.execPath, [SCRIPT, commande, "--depot", DEPOT], { encoding: "utf8", env });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Lu : 1 PR fusionnées, 0 runs/);
+  }
+  const appels = readFileSync(journal, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.ok(appels.length > 8);
+  for (const a of appels) assert.ok(a.length === 4 && a.slice(0, 3).join(" ") === "api --method GET" && a[3].startsWith(`repos/${DEPOT}/`), a.join(" "));
+  assert.equal(spawnSync(process.execPath, [SCRIPT, "ecrire"], { encoding: "utf8", env }).status, 2);
+});

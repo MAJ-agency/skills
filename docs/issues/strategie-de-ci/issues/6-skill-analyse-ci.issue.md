@@ -29,7 +29,7 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
      - les runs annulés ;
      - les runs qui suivent une mise à jour, dont le sommet est un commit de fusion de la base dans la branche ;
      - la part des PR de documentation seule. La définition est celle du dépôt : `scripts/chemins-documentation.json`, ou `DOCUMENTATION_SEULE` de `scripts/bancs.mjs` dans `skills`. Sans l'une ni l'autre, « inconnu ».
-   - **Les deux CI.** Sous GitHub Actions, le script lit les runs et leurs jobs. Sous CircleCI, il lit les statuts des commits sur GitHub (`commits/<sha>/statuses`), car aucune session n'a de jeton CircleCI (`admin.md`). Un run y est l'ensemble des statuts d'un sommet dont le contexte commence par `ci/circleci`. Les durées viennent des dates de ses statuts. Une annulation ne s'y distingue pas toujours d'un échec : la sortie le dit.
+   - **Les deux CI.** Sous GitHub Actions, le script lit les runs et leurs jobs. Sous CircleCI, il lit les statuts des commits sur GitHub (`commits/<sha>/statuses`), car aucune session n'a de jeton CircleCI (`admin.md`). Un run y est l'ensemble des statuts d'un sommet dont le contexte commence par `ci/circleci`, séparés en deux quand le sommet a été vérifié en brouillon, puis hors brouillon. Les sommets lus sont ceux de la branche de la PR, sans ceux des PR qu'elle contient. Les durées viennent des dates de ses statuts. Une annulation ne s'y distingue pas toujours d'un échec : la sortie le dit.
    - **Les données manquantes.** La sortie dit la période, le nombre de PR et de runs lus, et ce qui n'a pas pu être lu. Une lecture partielle rend « inconnu » chaque indicateur qui en dépend, jamais un nombre calculé sur le reste.
    - **Les seuils** sont dans le script. `lecture` écrit « analyse complète à lancer : <indicateur> » pour chaque seuil dépassé (strictement).
 2. **Le skill.** L'analyse complète suit cet ordre : inventaire des contrôles, mesures, nature des échecs, doublons entre le pre-push et la CI, règles de protection des branches comparées à la clé `ci`, puis une proposition. Chaque proposition donne le réglage, la mesure qui la fonde et le gain attendu, présenté comme un objectif. Le skill ne change rien : il soumet la proposition au produit, une question à la fois.
@@ -60,3 +60,14 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-26 — Choix faits en codant, là où le ticket ne tranchait pas :
+
+- **CircleCI, brouillon et CI complète sur le même sommet.** Le capitaine met la branche à jour, puis sort la PR du brouillon : les deux runs portent sur le même sommet. Pris ensemble, aucun run ne serait complet. Le texte du ticket est corrigé. De même, une PR de sujet ou de promotion contient les commits d'autres PR : seuls les sommets de sa propre branche sont lus.
+- **Le taux d'échec** se calcule sur les runs complets. Constat sur `skills` : dans un run annulé, `bancs` échoue parce que les autres jobs sont annulés. Le compter donnerait un taux faux.
+- **Un job arrêté par son délai** (`timed_out`), ou un workflow qui n'a pas démarré, compte comme un échec.
+- **Un run relancé** : GitHub recopie dans le nouvel essai les jobs qu'il n'a pas rejoués. Ces copies ne comptent qu'une fois.
+- **Les listes que GitHub coupe** (1 000 runs, 250 commits, 3 000 fichiers) rendent « inconnu » les indicateurs qui en dépendent.
+- **Un dépôt sans CI connue, ou avec les deux** : le script s'arrête et demande `--ci`.
+- **Les mises à jour** se reconnaissent au second parent du commit de fusion, qui n'est pas un commit de la PR.
+- **Fichiers touchés hors de la liste** : `scripts/bancs-lisent.json`, `scripts/analyse-ci-textes.test.mjs` (le banc de texte), et `references-agent-integrees.json` de `socle-monorepo`, où un banc exige chaque skill du plugin.
