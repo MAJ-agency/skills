@@ -64,3 +64,5 @@ La première PR qui ne touche que `docs/` après la livraison. Son journal donne
 - **Aucun banc dans `inconnus`.** Les lectures de chacun se relèvent.
 - **`README.md`**, hors de la liste des fichiers, renvoie à la fiche pour qui ajoute un banc.
 - **La vérification des déclarations** est jouée sur les 137 bancs, celui de la PR #374 compris, sans échec. Son résultat, banc par banc, est dans la PR.
+
+2026-12-26 — Vérification en service, sur MAJ-agency/skills#375, première PR de documentation seule après la livraison (relevé de l'architecte). La même PR a passé la CI complète deux fois. Avant #373, `rapides` durait 595 s et 452 s. Après, les deux tranches durent 23 s et 13 s, `poses` et `references` sont sautés, et un banc sur 133 est choisi : `scripts/depot-public.test.mjs`. Relu : `scripts/depot.test.mjs` ne lit aucun des quatre fichiers de cette PR.
