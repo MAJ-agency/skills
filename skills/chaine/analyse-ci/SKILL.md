@@ -51,7 +51,7 @@ Chaque proposition donne trois choses :
 - **la mesure qui la fonde** : le nombre, la période et le nombre de runs lus ;
 - **le gain attendu**, présenté comme un objectif à vérifier après la mise en service, jamais comme un résultat acquis.
 
-Aucune proposition ne retire un contrôle avant la fusion. Un réglage différent du défaut de la clé `ci` demande une ADR, citée dans `ci.ecarts` : la proposition le dit.
+Aucune proposition ne retire un contrôle avant la fusion. Une proposition qui change un réglage de la clé `ci` suit `.claude/rules/perimetre-ci.md` du projet, « Les réglages de la CI ».
 
 La session soumet les propositions au produit **une à la fois**, celle au plus grand gain d'abord, et attend sa réponse avant de poser la suivante. La session d'un architecte pose la question elle-même ; toute autre session l'envoie à l'architecte. Une proposition refusée se note avec sa raison, et n'est pas reposée sans mesure nouvelle.
 

@@ -69,7 +69,8 @@ export const periode = ({ jours = 14, du, au, maintenant = Date.now() }) => {
 export const brouillonA = (evenements, brouillonAujourdHui = false) => {
   const changements = evenements
     .filter((e) => e.event === "ready_for_review" || e.event === "convert_to_draft")
-    .map((e) => ({ t: instant(e.created_at), brouillon: e.event === "convert_to_draft" }));
+    .map((e) => ({ t: instant(e.created_at), brouillon: e.event === "convert_to_draft" }))
+    .sort((a, b) => a.t - b.t);
   const depart = changements.length ? !changements[0].brouillon : brouillonAujourdHui;
   return (t) => changements.reduce((etat, c) => (c.t <= t ? c.brouillon : etat), depart);
 };
@@ -199,12 +200,11 @@ export const runsCircleci = (sommet, statuts, enBrouillon, dansLaFenetre = () =>
   });
 };
 
-/** Les sommets de la branche d'une PR : les premiers parents de sa tête, et les têtes qu'un push forcé a remplacées. */
-export const sommetsDeLaBranche = (tete, commits, evenements) => {
+/** Les sommets de la branche d'une PR : les premiers parents de sa tête, sans ceux des PR qu'elle contient. */
+export const sommetsDeLaBranche = (tete, commits) => {
   const parents = new Map(commits.map((c) => [c.sha, c.parents.map((p) => p.sha)]));
   const sommets = new Set();
   for (let sha = tete; parents.has(sha) && !sommets.has(sha); sha = parents.get(sha)[0]) sommets.add(sha);
-  for (const e of evenements) if (e.event === "head_ref_force_pushed" && e.commit_id) sommets.add(e.commit_id);
   return [...sommets];
 };
 
@@ -240,9 +240,10 @@ const definitionDocumentation = async (api) => {
     if (!chemins) throw new Illisible(`${FICHIER} : mal formé`);
     return (fichiers) => classer(fichiers, chemins) === "documentation";
   }
-  const bancs = await lire("scripts/bancs.mjs");
-  const bloc = bancs && /DOCUMENTATION_SEULE\s*=\s*\[\n([\s\S]*?)\n\];/.exec(bancs);
-  if (!bloc) return null;
+  const bancs = (await lire("scripts/bancs.mjs"))?.replace(/\r\n/g, "\n") ?? "";
+  if (!/\bDOCUMENTATION_SEULE\s*=/.test(bancs)) return null;
+  const bloc = /\bDOCUMENTATION_SEULE\s*=\s*\[\n([\s\S]*?)\n\];/.exec(bancs);
+  if (!bloc) throw new Illisible("DOCUMENTATION_SEULE de scripts/bancs.mjs : écriture inconnue");
   const lignes = bloc[1].split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//"));
   const motifs = lignes.map((l) => /^\/(.+)\/,?$/.exec(l)?.[1]);
   if (motifs.includes(undefined)) throw new Illisible("DOCUMENTATION_SEULE de scripts/bancs.mjs : écriture inconnue");
@@ -298,7 +299,10 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
 
     if (ci === "circleci") {
       if (!pr.commits) return;
-      for (const sha of sommetsDeLaBranche(pr.tete, pr.commits, evenements ?? [])) {
+      // GitHub ne dit pas quels sommets un push forcé a remplacés : leurs statuts manquent.
+      if (evenements?.some((e) => e.event === "head_ref_force_pushed"))
+        await essayer("runs", () => { throw new Illisible(`PR #${pr.numero} : push forcé, les statuts des sommets remplacés ne se retrouvent pas`); });
+      for (const sha of sommetsDeLaBranche(pr.tete, pr.commits)) {
         const statuts = await essayer("runs", () => api.liste(`/commits/${sha}/statuses`));
         if (statuts) pr.runs.push(...runsCircleci(sha, statuts, enBrouillon, vecue));
       }
@@ -381,6 +385,7 @@ export const indicateursDeLecture = ({ ci, prs, manques }) => {
   const complets = prs.flatMap((p) => p.runs).filter(estComplet);
   const base = ["pr", "evenements", "runs", ...sommetsLus(ci)];
   return {
+    prSansRun: mesure(base, () => ({ aucun: prs.filter((p) => p.runs.length === 0).length, sansComplet: prs.filter((p) => !p.runs.some(estComplet)).length })),
     attente: mesure([...base, "jobs"], () => mediane(complets.map((r) => secondes(r.debut, r.fin)))),
     ciParPr: mesure(base, () => (prs.length ? complets.length / prs.length : null)),
     // Dans un run annulé, un contrôle de synthèse échoue parce que les autres sont annulés : seuls les runs complets comptent.
@@ -455,7 +460,7 @@ export const rapport = ({ depot, bornes, lu, complete = false, seuils = SEUILS }
   const lignes = [
     `CI de ${depot} (${ci === "circleci" ? "CircleCI" : "GitHub Actions"}), du ${bornes.du} au ${bornes.au}, jours UTC compris`,
     `Lu : ${prs.length} PR fusionnées, ${runs.length} runs de PR, dont ${compte(estComplet)} complets, ${compte((r) => r.brouillon)} en brouillon, ${compte((r) => !r.brouillon && r.etat === "annule")} annulés hors brouillon et ${compte((r) => r.etat === "en-cours")} en cours`,
-    `PR sans aucun run : ${prs.filter((p) => p.runs.length === 0).length} ; PR sans run complet : ${prs.filter((p) => !p.runs.some(estComplet)).length}`,
+    ...ecrire("PR sans aucun run", l.prSansRun, (v) => `${v.aucun} ; PR sans run complet : ${v.sansComplet}`),
     ...Object.entries(manques).flatMap(([nature, motifs]) => [
       `Non lu, ${NATURES[nature]} : ${motifs.length} lecture(s) en échec`,
       ...motifs.slice(0, 3).map((m) => `  ${m}`),
@@ -488,6 +493,9 @@ export const rapport = ({ depot, bornes, lu, complete = false, seuils = SEUILS }
 
 const USAGE = "usage : node analyse-ci.mjs lecture|complete [--depot <propriétaire/nom>] [--jours <n> | --du <date> --au <date>] [--ci actions|circleci] [--workflow <chemin>]";
 
+// Ces valeurs entrent dans des adresses : aucun segment `.` ni `..`.
+const DEPOT = /^(?!\.{1,2}\/)[\w.-]+\/(?!\.{1,2}$)[\w.-]+$/;
+
 export const lireArguments = ([commande, ...reste]) => {
   if (commande !== "lecture" && commande !== "complete") throw new Error(USAGE);
   const o = {};
@@ -501,7 +509,8 @@ export const lireArguments = ([commande, ...reste]) => {
     o.jours = /^\d+$/.test(o.jours) ? Number(o.jours) : NaN;
   }
   if (o.ci && o.ci !== "actions" && o.ci !== "circleci") throw new Error("--ci vaut actions ou circleci");
-  if (o.depot && !/^[\w.-]+\/[\w.-]+$/.test(o.depot)) throw new Error("--depot s'écrit <propriétaire>/<nom>");
+  if (o.depot !== undefined && !DEPOT.test(o.depot)) throw new Error("--depot s'écrit <propriétaire>/<nom>");
+  if (o.workflow !== undefined && !/^\.github\/workflows\/[\w-][\w.-]*\.ya?ml$/.test(o.workflow)) throw new Error("--workflow s'écrit .github/workflows/<nom>.yml");
   return { complete: commande === "complete", ...o };
 };
 
@@ -513,7 +522,7 @@ const depotCourant = () => {
     // dit plus bas
   }
   const m = /[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(adresse);
-  if (!m) throw new Error("dépôt inconnu : donner --depot <propriétaire>/<nom>");
+  if (!m || !DEPOT.test(m[1])) throw new Error("dépôt inconnu : donner --depot <propriétaire>/<nom>");
   return m[1];
 };
 

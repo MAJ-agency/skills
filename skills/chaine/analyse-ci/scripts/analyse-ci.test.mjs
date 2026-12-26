@@ -127,7 +127,7 @@ test("période : 14 jours UTC par défaut, celui du lancement compris ; --jours 
 test("arguments : une commande connue, chaque option une fois avec sa valeur", () => {
   assert.deepEqual(lireArguments(["lecture", "--jours", "3"]), { complete: false, jours: 3 });
   assert.equal(lireArguments(["complete"]).complete, true);
-  for (const mauvais of [[], ["autre"], ["lecture", "--jours"], ["lecture", "--jours", "3", "--jours", "4"], ["lecture", "--inconnue", "1"], ["lecture", "--jours", "3", "--du", "2026-12-10", "--au", "2026-12-12"], ["lecture", "--ci", "autre"], ["lecture", "--depot", "a/b/c"]])
+  for (const mauvais of [[], ["autre"], ["lecture", "--jours"], ["lecture", "--jours", "3", "--jours", "4"], ["lecture", "--inconnue", "1"], ["lecture", "--jours", "3", "--du", "2026-12-10", "--au", "2026-12-12"], ["lecture", "--ci", "autre"], ["lecture", "--depot", "a/b/c"], ["lecture", "--depot", "../.."], ["lecture", "--depot", "a/.."], ["lecture", "--depot", "a/b?c"], ["lecture", "--workflow", "../ci.yml"], ["lecture", "--workflow", ".github/workflows/..?x.yml"]])
     assert.throws(() => lireArguments(mauvais), mauvais.join(" "));
 });
 
@@ -202,6 +202,7 @@ test("brouillon : une PR ouverte hors brouillon compte dès l'ouverture ; un ret
   const avec = async (evenements) => (await lecture({ prs: [pr(1, { evenements, runs: runs() })] })).ciParPr.valeur;
   assert.equal(await avec([]), 3);
   assert.equal(await avec([evenement("convert_to_draft", h("10:00")), evenement("ready_for_review", h("12:00"))]), 2);
+  assert.equal(await avec([evenement("ready_for_review", h("12:00")), evenement("convert_to_draft", h("10:00"))]), 2, "événements dans le désordre");
   assert.equal(await avec([evenement("ready_for_review", h("10:00"))]), 2);
 });
 
@@ -292,7 +293,9 @@ test("complete : PR de documentation seule, par chemins-documentation.json, par 
   const bancs = (l) => ({ "scripts/bancs.mjs": enBase64(`export const DOCUMENTATION_SEULE = [\n${l}\n];\n`) });
   assert.deepEqual((await avec(json)).valeur, { prs: 2, sur: 4 });
   assert.deepEqual((await avec(bancs("  // les notes\n  /^docs\\//,"))).valeur, { prs: 1, sur: 4 });
-  assert.ok((await avec({})).inconnu);
+  assert.deepEqual((await avec({ "scripts/bancs.mjs": enBase64("export const DOCUMENTATION_SEULE = [\r\n  /^docs\\//,\r\n];") })).valeur, { prs: 1, sur: 4 }, "CRLF, sans dernière fin de ligne");
+  assert.match((await avec({ "scripts/bancs.mjs": enBase64("export const DOCUMENTATION_SEULE = [/^docs\\//];\n") })).inconnu, /définition de la documentation seule/, "liste sur une seule ligne");
+  assert.equal((await avec({})).inconnu, "aucune donnée sur la période");
   assert.ok((await avec(bancs("  ...AILLEURS,"))).inconnu);
   assert.ok((await avec({ "scripts/chemins-documentation.json": enBase64("{") })).inconnu);
 });
@@ -363,7 +366,7 @@ test("CircleCI : relance, annulation dite par la description, statut encore en a
   assert.equal((await pour([statut(q, "pending", h("10:00"))]))[0].etat, "en-cours");
 });
 
-test("CircleCI : les sommets d'une PR qui en contient d'autres sont ceux de sa branche, premiers parents, et ceux d'avant un push forcé", async () => {
+test("CircleCI : les sommets d'une PR qui en contient d'autres sont ceux de sa branche, premiers parents ; un push forcé rend « inconnu »", async () => {
   const commits = [
     { sha: "sous", parents: [{ sha: "base" }] },
     { sha: "s1", parents: [{ sha: "base" }] },
@@ -372,10 +375,12 @@ test("CircleCI : les sommets d'une PR qui en contient d'autres sont ceux de sa b
   const un = (heure) => [statut("ci/circleci: qualite", "pending", h(`${heure}:00`)), statut("ci/circleci: qualite", "success", h(`${heure}:05`))];
   const depot = {
     contenus: CIRCLECI,
-    prs: [pr(1, { commits, evenements: [evenement("head_ref_force_pushed", h("10:00"), { commit_id: "force" })] })],
-    statuts: { sous: un("09"), s1: un("10"), tete1: un("11"), force: un("12") },
+    prs: [pr(1, { commits })],
+    statuts: { sous: un("09"), s1: un("10"), tete1: un("11") },
   };
-  assert.deepEqual((await lire(depot)).prs[0].runs.map((r) => r.sommet).sort(), ["force", "s1", "tete1"]);
+  assert.deepEqual((await lire(depot)).prs[0].runs.map((r) => r.sommet).sort(), ["s1", "tete1"]);
+  depot.prs[0].evenements = [evenement("head_ref_force_pushed", h("10:00"), { commit_id: "tete1" })];
+  assert.match((await lecture(depot)).ciParPr.inconnu, /non lu : runs/);
 });
 
 // ─── Lectures en échec ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -384,11 +389,11 @@ test("une réponse illisible rend « inconnu » chaque indicateur qui en dépend
   const depot = (pannes, plus) => ({ prs: [1, 2].map((n) => pr(n, { runs: [simple(h("10:00"), h("10:10"), "success", { head_sha: `tete${n}` })] })), pannes, ...plus });
   const inconnus = (i) => Object.entries(i).filter(([, m]) => m.inconnu).map(([nom]) => nom);
   assert.deepEqual(inconnus(await lecture(depot([]))), []);
-  assert.deepEqual(inconnus(await lecture(depot([/^\/pulls$/]))), ["attente", "ciParPr", "tauxEchec"]);
-  assert.deepEqual(inconnus(await lecture(depot([/issues\/2\/events/]))), ["attente", "ciParPr", "tauxEchec"]);
-  assert.deepEqual(inconnus(await lecture(depot([/workflows\/ci\.yml\/runs/]))), ["attente", "ciParPr", "tauxEchec"]);
+  assert.deepEqual(inconnus(await lecture(depot([/^\/pulls$/]))), ["prSansRun", "attente", "ciParPr", "tauxEchec"]);
+  assert.deepEqual(inconnus(await lecture(depot([/issues\/2\/events/]))), ["prSansRun", "attente", "ciParPr", "tauxEchec"]);
+  assert.deepEqual(inconnus(await lecture(depot([/workflows\/ci\.yml\/runs/]))), ["prSansRun", "attente", "ciParPr", "tauxEchec"]);
   assert.deepEqual(inconnus(await lecture(depot([/\/jobs$/]))), ["attente", "tauxEchec"]);
-  assert.deepEqual(inconnus(await lecture(depot([], { total: 1500 }))), ["attente", "ciParPr", "tauxEchec"], "une liste coupée par GitHub");
+  assert.deepEqual(inconnus(await lecture(depot([], { total: 1500 }))), ["prSansRun", "attente", "ciParPr", "tauxEchec"], "une liste coupée par GitHub");
   const json = { contenus: { ".github/workflows/ci.yml": enBase64("name: CI"), "scripts/chemins-documentation.json": enBase64('{"prefixes":["docs/"]}') } };
   assert.deepEqual(inconnus(await complete(depot([], json))), []);
   assert.deepEqual(inconnus(await complete(depot([/pulls\/2\/files/], json))), ["documentationSeule"]);
@@ -398,11 +403,12 @@ test("une réponse illisible rend « inconnu » chaque indicateur qui en dépend
   assert.match(t, /Non lu, jobs des runs : 2 lecture\(s\) en échec\n {2}repos\/maj\/jouet\/actions\/runs\/\d+\/jobs\?filter=all&per_page=100&page=1 : gh: Server Error/);
   assert.match(t, /Attente, médiane des runs complets : inconnu \(non lu : jobs des runs\)/);
   assert.match(t, /CI complètes par PR, en moyenne : 1\n/);
+  assert.match(await texte(depot([/workflows\/ci\.yml\/runs/])), /PR sans aucun run : inconnu \(non lu : runs\)/);
 });
 
 test("aucune PR fusionnée : les indicateurs sont inconnus, jamais zéro", async () => {
   const i = await lecture({ prs: [] });
-  for (const m of Object.values(i)) assert.equal(m.inconnu, "aucune donnée sur la période");
+  for (const m of [i.attente, i.ciParPr, i.tauxEchec]) assert.equal(m.inconnu, "aucune donnée sur la période");
 });
 
 test("aucune CI, ou deux : le script demande --ci au lieu de choisir", async () => {

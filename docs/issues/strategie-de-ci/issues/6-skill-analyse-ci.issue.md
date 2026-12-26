@@ -22,7 +22,7 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
    - `lecture` rend trois indicateurs :
      - **l'attente** : la médiane, sur les runs complets, du temps entre la création du run et la fin de son dernier job, file d'attente comprise ;
      - **les CI complètes par PR** : le nombre moyen de runs complets postérieurs à la première sortie du brouillon, ou à l'ouverture pour une PR ouverte hors brouillon. Une PR sans run compte pour zéro, et la sortie dit combien il y en a ;
-     - **le taux d'échec par contrôle** : les échecs rapportés aux exécutions conclues en succès ou en échec, chaque nouvel essai compris. Un contrôle sauté ou annulé ne compte pas.
+     - **le taux d'échec par contrôle** : dans les runs complets, les échecs rapportés aux exécutions conclues en succès ou en échec, chaque nouvel essai compris. Un contrôle sauté ou annulé ne compte pas.
    - `complete` ajoute :
      - par job, la durée médiane et le 90e centile de ses exécutions réussies, par le rang le plus proche ; la médiane d'un nombre pair est la moyenne des deux valeurs du milieu ;
      - la part du temps machine par job, exécutions échouées et annulées comprises ;
@@ -64,10 +64,12 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 2026-12-26 — Choix faits en codant, là où le ticket ne tranchait pas :
 
 - **CircleCI, brouillon et CI complète sur le même sommet.** Le capitaine met la branche à jour, puis sort la PR du brouillon : les deux runs portent sur le même sommet. Pris ensemble, aucun run ne serait complet. Le texte du ticket est corrigé. De même, une PR de sujet ou de promotion contient les commits d'autres PR : seuls les sommets de sa propre branche sont lus.
-- **Le taux d'échec** se calcule sur les runs complets. Constat sur `skills` : dans un run annulé, `bancs` échoue parce que les autres jobs sont annulés. Le compter donnerait un taux faux.
+- **Le taux d'échec** se calcule sur les runs complets. Constat sur `skills` : dans un run annulé, `bancs` échoue parce que les autres jobs sont annulés. Le compter donnerait un taux faux. Le texte du ticket est corrigé.
 - **Un job arrêté par son délai** (`timed_out`), ou un workflow qui n'a pas démarré, compte comme un échec.
 - **Un run relancé** : GitHub recopie dans le nouvel essai les jobs qu'il n'a pas rejoués. Ces copies ne comptent qu'une fois.
 - **Les listes que GitHub coupe** (1 000 runs, 250 commits, 3 000 fichiers) rendent « inconnu » les indicateurs qui en dépendent.
 - **Un dépôt sans CI connue, ou avec les deux** : le script s'arrête et demande `--ci`.
 - **Les mises à jour** se reconnaissent au second parent du commit de fusion, qui n'est pas un commit de la PR.
+- **Un push forcé sous CircleCI** rend les runs « inconnus » : GitHub ne documente pas quels sommets il a remplacés.
+- **Documentation de GitHub, lue le 2026-12-26** : `docs.github.com/en/rest`, pages « Workflow runs » (1 000 résultats au plus par recherche), « Workflow jobs » (`filter=all`), « Pulls » (250 commits et 3 000 fichiers au plus), « Commit statuses » et « Issue events ».
 - **Fichiers touchés hors de la liste** : `scripts/bancs-lisent.json`, `scripts/analyse-ci-textes.test.mjs` (le banc de texte), et `references-agent-integrees.json` de `socle-monorepo`, où un banc exige chaque skill du plugin.
