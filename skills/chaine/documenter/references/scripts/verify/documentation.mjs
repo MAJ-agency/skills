@@ -12,7 +12,8 @@
  *      `P-<n>` ou `A-<n>`, ni un mot interdit que la fiche liste (ligne « Interdit dans une entrée », lue ici) ;
  *   2. aucune suite d'au moins 12 mots du corps d'un fichier de règle (la ligne « Fichiers de règle : » de la fiche)
  *      n'apparaît dans un autre document `.md` suivi des `paths:` de la fiche, hors de ce que sa ligne « Hors du
- *      contrôle des redites : » écarte ;
+ *      contrôle des redites : » écarte ; une suite faite uniquement d'identifiants entiers (`RULE_NORD_LIC-4`, un cas
+ *      `#licence-expiree`, un ticket `SPEC_ALL_SOC-1.02`) est une citation et passe ;
  *   3. la fiche suit la structure du dépôt : un endroit qu'elle nomme (colonne « Son seul endroit » de la table, ligne
  *      « Fichiers de règle : ») absent de l'arbre, et que l'historique du clone montre déplacé (le commit qui en a retiré
  *      le dernier fichier en a renommé un ailleurs), est refusé ; un endroit jamais créé, ou vidé sans être déplacé,
