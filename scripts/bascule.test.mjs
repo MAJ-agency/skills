@@ -321,7 +321,7 @@ test("le gabarit du contrat porte la clé relecture, lue par le capitaine telle 
   const skillSocle = lire(`${S4}/SKILL.md`);
   assert.ok(skillSocle.includes("effort élevé dans le gabarit") && !skillSocle.includes("effort extra"), "SKILL.md : l'effort élevé du gabarit");
   const NOMBRES = ["Une", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix"];
-  const ORDINAUX = ["", "", "", "", "", "", "", "huitième", "neuvième", "dixième"];
+  const ORDINAUX = ["", "", "", "", "", "", "", "huitième", "neuvième", "dixième", "onzième"];
   const cles = Object.keys(gabarit).filter((k) => k !== "$comment");
   const contenu = lire(`${C}/socle-chaine-de-production/references/CONTENU.md`);
   assert.ok(contenu.includes(`${NOMBRES[cles.length - 1]} clés, et rien d'autre, que les skills d'exploitation lisent`), `CONTENU.md : « ${NOMBRES[cles.length - 1]} clés » (${cles.join(", ")})`);

@@ -126,7 +126,7 @@ En complément des gates CI, un hook Git `pre-push` (Husky, installé au `pnpm i
 build + lint + typecheck + check:cycles
 ```
 
-Les tests en sont exclus parce qu'ils exigent Postgres ; ils restent à la CI. Le but est d'attraper à la seconde ce qui coûterait un aller-retour CI.
+Les tests en sont exclus parce qu'ils exigent Postgres ; ils restent à la CI, sauf réglage `ci.prePush` de `.claude/chaine.json`, qui les ajoute au hook. Le but est d'attraper à la seconde ce qui coûterait un aller-retour CI.
 
 ---
 
