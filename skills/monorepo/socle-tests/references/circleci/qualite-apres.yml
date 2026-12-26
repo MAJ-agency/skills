@@ -8,3 +8,15 @@
             [ "$(jq -r .evenement "$f")" = pr ] || { echo "Hors PR : rapport de preuves sauté"; exit 0; }
             BASE=$(jq -r .base "$f")
             node scripts/verify/preuves.mjs --base "origin/$BASE"
+      # La couverture du diff (socle-tests, gate `coverage-diff`) quand `test-db`, qui la joue, est sauté : une PR vers develop
+      # avec du code, sans API (`api` faux). Un tel diff ne touche que des chemins de `sansJobLourd` (web, mobile) : ni base,
+      # ni suites Postgres. Une sous-PR de sujet ne la joue pas : la PR de livraison du sujet la joue. Même règle que GitHub Actions.
+      - run:
+          name: Couverture du diff, sans test-db (PR vers develop)
+          command: |
+            f=/tmp/espace/ci/perimetre.json
+            [ "$(jq -r .evenement "$f")" = pr ] && [ "$(jq -r .base "$f")" = develop ] ||
+              { echo "Hors PR vers develop : couverture du diff sautée"; exit 0; }
+            [ "$(jq -r .code "$f")" = true ] || { echo "Documentation seule : couverture du diff sautée"; exit 0; }
+            [ "$(jq -r .api "$f")" != true ] || { echo "Diff de l'API : test-db joue la couverture du diff"; exit 0; }
+            pnpm check:coverage --base origin/develop

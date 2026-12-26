@@ -5,7 +5,9 @@
 // `socle-tests` posent pour une CI et pas pour l'autre : les fichiers de la CI, ses gates et leurs bancs
 // (`scripts/verify/`), son script de `package.json`, son étape de `scripts/check.mjs` et sa déclaration dans
 // `scripts/chemins-documentation.json`, les fragments de `socle-tests`
-// et le workflow de mutation sous GitHub Actions. Il réutilise les fonctions de pose du plugin (`scripts/pose-du-socle.mjs`).
+// et le workflow de mutation sous GitHub Actions. La clé `ci` de `.claude/chaine.json` et ses écarts ne changent pas : la
+// nouvelle CI reçoit les déclencheurs que demande `apresFusionDevelop`, et un job que `machines` met sur plusieurs machines
+// se signale (`découpage …`), son découpage se reportant à la main (`check:ci` refuse tant qu'il manque). Il réutilise les fonctions de pose du plugin (`scripts/pose-du-socle.mjs`).
 // Les placeholders `{{PROJET}}`, `{{SCOPE}}` et `{{PROJET_SNAKE}}` se lisent dans la CI retirée (la commande
 // `pnpm --filter @<scope>/<projet>-api test:db` et la ligne `POSTGRES_DB: <projet_snake>_test`), ou se donnent par `--valeur`.
 // Sortie 0 avec la liste des fichiers changés ; 1, sans rien écrire, si le projet ne porte pas exactement l'autre CI ou si
@@ -13,7 +15,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CI, CONFIG_ACTIONS, CONFIG_CIRCLECI, declarerDans, etapeDeCheck, horsDeLaCi, insererSocleTests, insererSocleTestsActions, RACINE } from '../../../../scripts/pose-du-socle.mjs';
+import { CI, CONFIG_ACTIONS, CONFIG_CIRCLECI, declarerDans, ecrireApresFusion, etapeDeCheck, horsDeLaCi, insererSocleTests, insererSocleTestsActions, RACINE } from '../../../../scripts/pose-du-socle.mjs';
 
 const GATES = 'skills/chaine/socle-chaine-de-production/references/scripts/verify';
 const MUTATION_ACTIONS = ['skills/monorepo/socle-tests/references/actions/mutation.yml', '.github/workflows/mutation.yml'];
@@ -57,6 +59,17 @@ function lireValeurs(config, chemin, donnees) {
 
 export { lireValeurs };
 
+/** La clé `ci` du contrat du projet ; sans contrat ni clé, `{}` : les défauts. */
+function lireReglages(projet) {
+  const f = join(projet, '.claude/chaine.json');
+  if (!existsSync(f)) return {};
+  try {
+    return JSON.parse(readFileSync(f, 'utf8'))?.ci ?? {};
+  } catch {
+    throw new Refus('.claude/chaine.json : illisible, les déclencheurs de la nouvelle CI (`ci.apresFusionDevelop`) ne se lisent pas : le corriger, puis rejouer');
+  }
+}
+
 const substituer = (texte, valeurs) => texte.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (CLES.includes(k) ? valeurs[k] : m));
 
 /**
@@ -78,6 +91,7 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
   const valeurs = lireValeurs(ancienne, CONFIG[depuis], donnees);
   const socleTests = existsSync(join(projet, SOCLE_TESTS));
   const api = existsSync(join(projet, 'apps/api'));
+  const reglages = lireReglages(projet);
   const ecrire = new Map();
   const retirer = fichiersDeLaCi(projet, depuis);
   // Ce que le script ne convertit pas se signale, sans être retiré : une retouche de l'ancienne config (comparée à ce que
@@ -85,7 +99,7 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
   const signales = [];
   const configDuPlugin = (ci) => {
     const [source] = CI[ci].fichiers.find(([, d]) => d === CONFIG[ci]);
-    let texte = readFileSync(join(RACINE, source), 'utf8');
+    let texte = ecrireApresFusion(readFileSync(join(RACINE, source), 'utf8'), ci, reglages.apresFusionDevelop);
     if (socleTests) texte = ci === 'circleci' ? insererSocleTests(texte, { api }) : insererSocleTestsActions(texte);
     return substituer(texte, valeurs);
   };
@@ -99,11 +113,13 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
   if (existsSync(verify)) for (const nom of readdirSync(verify)) if (horsDeLaCi(nom, vers)) inconnus.push(`scripts/verify/${nom}`);
   for (const f of inconnus.sort()) if (!connus.has(f)) signales.push(`resté ${f} : inconnu du plugin, à retirer à la main s'il servait ${NOM[depuis]}`);
 
-  // Les fichiers de la nouvelle CI, placeholders substitués ; `socle-tests` insère ses fragments dans sa config.
+  for (const [job, n] of Object.entries(reglages.machines ?? {}))
+    if (Number.isInteger(n) && n > 1)
+      signales.push(`découpage ${job} : ${n} machines dans \`ci.machines\` ; reporter à la main son découpage de ${CONFIG[depuis]} dans ${CONFIG[vers]}, \`check:ci\` refuse tant qu'il manque`);
+
+  // Les fichiers de la nouvelle CI, déclencheurs du contrat, placeholders substitués ; `socle-tests` insère ses fragments dans sa config.
   for (const [source, destination] of CI[vers].fichiers) {
-    let texte = readFileSync(join(RACINE, source), 'utf8');
-    if (destination === CONFIG[vers] && socleTests) texte = vers === 'circleci' ? insererSocleTests(texte, { api }) : insererSocleTestsActions(texte);
-    ecrire.set(destination, substituer(texte, valeurs));
+    ecrire.set(destination, destination === CONFIG[vers] ? configDuPlugin(vers) : substituer(readFileSync(join(RACINE, source), 'utf8'), valeurs));
   }
   if (vers === 'actions' && socleTests && api) ecrire.set(MUTATION_ACTIONS[1], substituer(readFileSync(join(RACINE, MUTATION_ACTIONS[0]), 'utf8'), valeurs));
   // Ses gates et leurs bancs, tels quels (un script se pose sans substitution).
@@ -168,7 +184,7 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
   return { ecrire, retirer, signales, socleTests, api };
 }
 
-/** Applique le plan sur `projet` et rend les lignes du compte rendu : `retiré <f>`, `posé <f>`, `modifié <f>` triées, puis `écart …` et `resté …`. */
+/** Applique le plan sur `projet` et rend les lignes du compte rendu : `retiré <f>`, `posé <f>`, `modifié <f>` triées, puis `écart …`, `resté …` et `découpage …`. */
 export function changerDeCi(projet, vers, options) {
   const { ecrire, retirer, signales } = planDeChangement(projet, vers, options);
   const lignes = [];
@@ -218,7 +234,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   try {
     const lignes = changerDeCi(resolve(args.projet), args.vers, { valeurs: args.valeurs });
-    console.log(`changer-de-ci : vers ${NOM[args.vers]}, ${lignes.filter((l) => !/^(écart|resté) /.test(l)).length} fichiers changés`);
+    console.log(`changer-de-ci : vers ${NOM[args.vers]}, ${lignes.filter((l) => !/^(écart|resté|découpage) /.test(l)).length} fichiers changés`);
     for (const l of lignes) console.log(l);
   } catch (e) {
     if (!(e instanceof Refus) && !/marqueur|checkout/.test(e.message)) throw e;
