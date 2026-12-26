@@ -10,7 +10,7 @@ import boundaries from "eslint-plugin-boundaries";
 // ---- Imports entre modules (apps/api/CLAUDE.md, Golden rule, « MUST — between modules »).
 //
 // Un module est un dossier de premier niveau d'une couche : le plugin déduit son nom du chemin. Aucun module
-// n'est nommé ici, et un module nouveau est contrôlé dès son premier fichier. Les trois listes ci-dessous,
+// n'est nommé ici, et un module nouveau est contrôlé dès son premier fichier. Les quatre listes ci-dessous,
 // relatives à `src/`, sont tout ce qu'un projet adapte. Un projet qui permet davantage entre ses modules
 // ajoute une cible ou retire une exception, avec l'identifiant de son ADR en commentaire, et met à jour la
 // liste d'apps/api/CLAUDE.md dans le même commit.
@@ -35,11 +35,24 @@ const CIBLES_PERMISES = [
 // Ce qui reste refusé parmi ces cibles : le port de repository d'un autre module. Une liste à part, parce
 // qu'un motif de négation dans la liste ci-dessus refuserait aussi les autres ports de `spi/`.
 const EXCEPTIONS_REFUSEES = ["domain/*/spi/**/*.repository.ts"];
+// Les adaptateurs concrets de `infrastructure/` : seul un `*.module.ts`, ou un autre adaptateur, les importe. La
+// liste décrit l'arbre du projet, la changer ne demande pas d'ADR. Un projet qui range ses repositories dans le
+// dossier de leur module y ajoute, tests compris : "infrastructure/*/**/*.repository{,.spec}.ts".
+const ADAPTATEURS_CONCRETS = ["infrastructure/providers/**"];
 
 const SRC = "apps/api/src/";
 const MODULE = { element: { type: "module" } };
+const HORS = { element: { type: "hors-module" } };
+const MEME_MODULE = {
+  element: { type: "module", captured: { module: "{{from.element.captured.module}}" } },
+};
+const ADAPTATEUR = { file: { categories: "adaptateur" } };
 const MESSAGE =
   "Import interdit entre modules ({{from.element.captured.module}} → {{to.element.captured.module}}) : passe par un port que l'autre module exporte (apps/api/CLAUDE.md, Golden rule, « MUST — between modules »).";
+const MESSAGE_ADAPTATEUR =
+  "Seul un *.module.ts importe un adaptateur concret : injecte son port par token (apps/api/CLAUDE.md, Golden rule, « concrete adapter classes »).";
+const MESSAGE_BASE =
+  "Un adaptateur d'entrée n'accède pas à la base : appelle un cas d'usage par son port (apps/api/CLAUDE.md, Infrastructure).";
 
 export default ({ globals }) => [
   // Node / TypeScript
@@ -117,7 +130,29 @@ export default ({ globals }) => [
       ],
     },
   },
-  // ---- Entre deux modules : les listes en tête de ce fichier.
+  // ---- Couche infrastructure, adaptateurs d'entrée : ni Kysely, ni `src/db/`, ni un port de repository.
+  // Tout fichier d'un module qui n'est ni un `*.module.ts` ni un adaptateur concret.
+  {
+    files: ["apps/api/src/infrastructure/*/**/*.ts"],
+    ignores: [
+      "apps/api/src/infrastructure/**/*.module.ts",
+      ...HORS_MODULE.map((dossier) => `${SRC}${dossier}/**`),
+      ...ADAPTATEURS_CONCRETS.map((motif) => SRC + motif),
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { regex: "^kysely(/|$)", message: MESSAGE_BASE },
+            { regex: "^(@db|(\\.\\./)+db)(/|$)", message: MESSAGE_BASE },
+            { regex: "^(@domain|(\\.\\./)+domain)/.+\\.repository$", message: MESSAGE_BASE },
+          ],
+        },
+      ],
+    },
+  },
+  // ---- Entre deux modules, et vers un adaptateur concret : les listes en tête de ce fichier.
   {
     files: ["apps/api/src/**/*.ts"],
     plugins: { boundaries },
@@ -142,6 +177,9 @@ export default ({ globals }) => [
           pattern: SRC + motif,
           category: "exception-refusee",
         })),
+        { pattern: `${SRC}infrastructure/**`, category: "infrastructure" },
+        { pattern: `${SRC}infrastructure/**/*.module.ts`, category: "module-nest" },
+        ...ADAPTATEURS_CONCRETS.map((motif) => ({ pattern: SRC + motif, category: "adaptateur" })),
       ],
     },
     rules: {
@@ -150,6 +188,9 @@ export default ({ globals }) => [
         "error",
         {
           default: "allow",
+          // Sans cette option, un import interne à un module n'est pas jugé : un contrôleur importerait le
+          // repository rangé dans son propre dossier.
+          checkInternals: true,
           policies: [
             { from: MODULE, disallow: { to: MODULE }, message: MESSAGE },
             { from: MODULE, allow: { to: { file: { categories: "cible-permise" } } } },
@@ -158,17 +199,25 @@ export default ({ globals }) => [
               disallow: { to: { file: { categories: "exception-refusee" } } },
               message: MESSAGE,
             },
-            {
-              from: MODULE,
-              allow: {
-                to: {
-                  element: {
-                    type: "module",
-                    captured: { module: "{{from.element.captured.module}}" },
-                  },
-                },
+            { from: MODULE, allow: { to: MEME_MODULE } },
+            // Un adaptateur concret. Depuis un module, seules les cibles du même module et des dossiers hors
+            // module sont visées : un import entre deux modules reste jugé par les politiques ci-dessus.
+            ...[
+              { depuis: MODULE, vers: MEME_MODULE },
+              { depuis: MODULE, vers: HORS },
+              { depuis: HORS, vers: MODULE },
+              { depuis: HORS, vers: HORS },
+            ].flatMap(({ depuis, vers }) => [
+              {
+                from: { ...depuis, file: { categories: "infrastructure" } },
+                disallow: { to: { ...vers, ...ADAPTATEUR } },
+                message: MESSAGE_ADAPTATEUR,
               },
-            },
+              {
+                from: { ...depuis, file: { categories: ["module-nest", "adaptateur"] } },
+                allow: { to: { ...vers, ...ADAPTATEUR } },
+              },
+            ]),
           ],
         },
       ],
