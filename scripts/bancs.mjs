@@ -2,7 +2,9 @@
 // `pnpm test` reste la référence : il joue tous les bancs d'un coup, et les groupes en sont une partition
 // exacte (chaque fichier dans un seul groupe, aucun oublié), lue dans les mêmes motifs.
 //
-//   node scripts/bancs.mjs jouer <groupe> [--tranche i/n]   joue un groupe (rapides, poses, references)
+//   node scripts/bancs.mjs jouer <groupe>                   joue un groupe (rapides, poses, references)
+//   node scripts/bancs.mjs jouer rapides --tranche <i>/<n>  joue une tranche de rapides, répartie selon la durée des bancs
+//   node scripts/bancs.mjs mesurer                          joue les bancs de rapides et réécrit scripts/bancs-durees.json
 //   node scripts/bancs.mjs jouer rapides --base <ref>       sur un diff de documentation seule, les seuls bancs qui en lisent un fichier
 //   node scripts/bancs.mjs jouer poses --part <i>/2         joue une des deux parts de poses (spec strategie-de-ci, A-8)
 //   node scripts/bancs.mjs lourds [--base <ref>]            écrit lourds=true|false (et dans GITHUB_OUTPUT)
@@ -13,14 +15,26 @@
 //
 // Les bancs de `rapides` se choisissent un par un sur ce même diff (spec strategie-de-ci, A-7) : `scripts/bancs-lisent.json`
 // déclare la documentation que chacun lit, comme le dit `.claude/rules/documentation-seule.md`.
+//
+// Les tranches de `rapides` (spec strategie-de-ci, A-23) se répartissent par `repartir`, avec pour poids la durée de
+// chaque banc dans `scripts/bancs-durees.json`. Quand remesurer : `.claude/rules/documentation-seule.md`.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, globSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  globSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   correspond,
   valider,
 } from "../skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs";
+import { repartir } from "./tranches.mjs";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 
@@ -77,6 +91,99 @@ export const lirePart = (texte) => {
   const m = /^([12])\/2$/.exec(texte);
   if (!m) throw new Error(`part mal écrite : « ${texte} » (attendu : 1/2 ou 2/2)`);
   return { i: Number(m[1]), n: 2 };
+};
+
+export const DUREES = "scripts/bancs-durees.json";
+/** Les durées `{ <chemin du banc>: <secondes> }` ; null si le fichier est absent, illisible ou mal formé. */
+export const lireDurees = (racine = RACINE) => {
+  try {
+    const d = JSON.parse(readFileSync(join(racine, DUREES), "utf8"));
+    return d !== null &&
+      typeof d === "object" &&
+      !Array.isArray(d) &&
+      Object.values(d).every((s) => Number.isInteger(s) && s >= 1)
+      ? d
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Les bancs `choisis` en `n` tranches, par `repartir`, avec leur durée pour poids. Un banc sans durée pèse la médiane des
+ * durées des bancs de `rapides` (la plus grande des deux du milieu), ou 1 sans aucune ; `durees` null : chacun pèse 1.
+ * Rend `[{ bancs, poids }]`.
+ */
+export const repartirBancs = (choisis, rapides, durees, n) => {
+  const connues = rapides
+    .filter((b) => Object.hasOwn(durees ?? {}, b))
+    .map((b) => durees[b])
+    .sort((a, b) => a - b);
+  const mediane = connues[Math.floor(connues.length / 2)] ?? 1;
+  const liste = choisis.map((banc) => ({
+    banc,
+    poids: Object.hasOwn(durees ?? {}, banc) ? durees[banc] : mediane,
+  }));
+  return repartir(liste, n).map((part) => ({
+    bancs: part.map((t) => t.banc),
+    poids: part.reduce((s, t) => s + t.poids, 0),
+  }));
+};
+
+/** `"i/n"`, avec 1 ≤ i ≤ n : `{ i, n }`. Toute autre écriture est refusée. */
+export const lireTranche = (texte) => {
+  const m = /^([1-9]\d*)\/([1-9]\d*)$/.exec(texte ?? "");
+  if (!m || Number(m[1]) > Number(m[2]))
+    throw new Error(`tranche mal écrite : « ${texte ?? ""} » (attendu : i/n, avec i de 1 à n)`);
+  return { i: Number(m[1]), n: Number(m[2]) };
+};
+
+// Joue les bancs de `rapides` d'un seul appel à `node --test`, et réécrit les durées si tous sont verts.
+const mesurer = (racine, lancer) => {
+  const bancs = fichiersDuGroupe("rapides", tousLesBancs(racine));
+  const dossier = mkdtempSync(join(tmpdir(), "bancs-durees-"));
+  const releve = join(dossier, "releve");
+  const env = { ...process.env };
+  delete env[VARIABLE_PART];
+  try {
+    const r = lancer(
+      process.execPath,
+      [
+        "--test",
+        "--test-reporter=spec",
+        "--test-reporter-destination=stdout",
+        `--test-reporter=${new URL("./bancs-durees-releve.mjs", import.meta.url).href}`,
+        `--test-reporter-destination=${releve}`,
+        ...bancs,
+      ],
+      { cwd: racine, stdio: "inherit", env },
+    );
+    let lus = [];
+    try {
+      lus = readFileSync(releve, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    } catch {
+      // aucun relevé : chaque banc manque, dit plus bas
+    }
+    const rouges = lus.filter((l) => !l.vert).map((l) => l.banc);
+    const manquants = bancs.filter((b) => !lus.some((l) => l.banc === b));
+    if (r.status !== 0 || rouges.length || manquants.length) {
+      const cause = rouges.length
+        ? `banc(s) rouge(s) : ${rouges.join(", ")}`
+        : manquants.length
+          ? `banc(s) sans durée relevée : ${manquants.join(", ")}`
+          : `node --test est sorti en erreur (${r.status ?? r.signal})`;
+      console.error(`${cause} ; ${DUREES} n'est pas réécrit`);
+      return 1;
+    }
+    const durees = Object.fromEntries(
+      bancs.map((b) => [b, Math.max(1, Math.ceil(lus.find((l) => l.banc === b).ms / 1000))]),
+    );
+    writeFileSync(join(racine, DUREES), `${JSON.stringify(durees, null, 2)}\n`);
+    console.log(`${DUREES} réécrit : ${bancs.length} banc(s)`);
+    return 0;
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
 };
 
 // Vrai sauf quand chaque fichier du diff est de la documentation seule. Un diff vide joue tout.
@@ -147,11 +254,11 @@ export const ecartsDesDeclarations = (tous, declarations) => {
 };
 
 // Un renommage compte pour ses deux chemins (`--no-renames`) : un script déplacé sous docs/ reste un diff de code.
-const diff = (base) => {
+const diff = (base, racine = RACINE) => {
   const r = spawnSync(
     "git",
     ["diff", "--name-only", "--no-renames", "-z", `${base}...HEAD`],
-    { cwd: RACINE, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    { cwd: racine, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   return r.status === 0 ? r.stdout.split("\0").filter(Boolean) : null;
 };
@@ -161,8 +268,9 @@ const option = (args, nom) => {
   return i < 0 ? undefined : args[i + 1];
 };
 
-const principal = (args) => {
+export const principal = (args, { racine = RACINE, lancer = spawnSync } = {}) => {
   const [commande, groupe] = args;
+  if (commande === "mesurer") return mesurer(racine, lancer);
   if (commande === "lourds") {
     const fichiers = diff(option(args, "--base") ?? "origin/main");
     const lourds = fichiers === null ? true : bancsLourds(fichiers);
@@ -177,7 +285,7 @@ const principal = (args) => {
     return 0;
   }
   if (commande === "jouer") {
-    const tous = tousLesBancs();
+    const tous = tousLesBancs(racine);
     let fichiers = fichiersDuGroupe(groupe, tous);
     const manquants = fichiers.filter((f) => !tous.includes(f));
     if (manquants.length) {
@@ -186,7 +294,17 @@ const principal = (args) => {
       );
       return 2;
     }
-    const tranche = option(args, "--tranche");
+    let tranche = null;
+    if (args.includes("--tranche")) {
+      try {
+        tranche = lireTranche(option(args, "--tranche"));
+        if (groupe !== "rapides") throw new Error(`--tranche ne vaut que pour rapides, pas pour ${groupe}`);
+      } catch (e) {
+        console.error(e.message);
+        return 2;
+      }
+    }
+    const rapides = fichiers;
     const env = { ...process.env };
     delete env[VARIABLE_PART]; // une part héritée du terminal ne réduit pas un groupe joué sans --part
     if (args.includes("--part")) {
@@ -211,7 +329,7 @@ const principal = (args) => {
         return 2;
       }
       // Avant les tranches : chacune écrit la même ligne, pour le groupe entier.
-      const { choisis, raison } = choisirBancs(fichiers, diff(base), lireDeclarations());
+      const { choisis, raison } = choisirBancs(fichiers, diff(base, racine), lireDeclarations(racine));
       console.log(
         `${groupe}, ${raison} — ${choisis.length} banc(s) choisi(s), ${fichiers.length - choisis.length} sauté(s) : ${choisis.join(", ") || "aucun"}`,
       );
@@ -221,15 +339,24 @@ const principal = (args) => {
       }
       fichiers = choisis;
     }
-    const r = spawnSync(
-      process.execPath,
-      ["--test", ...(tranche ? [`--test-shard=${tranche}`] : []), ...fichiers],
-      { cwd: RACINE, stdio: "inherit", env },
-    );
+    if (tranche) {
+      const durees = lireDurees(racine);
+      if (!durees) console.log(`${DUREES} absent, illisible ou mal formé : chaque banc pèse 1`);
+      const { bancs, poids } = repartirBancs(fichiers, rapides, durees, tranche.n)[tranche.i - 1];
+      const nom = `tranche ${tranche.i}/${tranche.n}`;
+      // Sans fichier, `node --test` jouerait tous les tests qu'il trouve : on s'arrête ici.
+      if (bancs.length === 0) {
+        console.log(`${nom} vide : aucun banc à jouer`);
+        return 0;
+      }
+      console.log(`${nom} : ${bancs.length} banc(s), poids total ${poids}`);
+      fichiers = bancs;
+    }
+    const r = lancer(process.execPath, ["--test", ...fichiers], { cwd: racine, stdio: "inherit", env });
     return r.status ?? 1;
   }
   console.error(
-    "usage : node scripts/bancs.mjs jouer <rapides|poses|references> [--tranche i/n] [--part i/2] [--base <ref>] | lourds [--base <ref>]",
+    "usage : node scripts/bancs.mjs jouer <rapides|poses|references> [--tranche i/n] [--part i/2] [--base <ref>] | mesurer | lourds [--base <ref>]",
   );
   return 2;
 };
