@@ -133,11 +133,11 @@ test("l'étape 1 renvoie au fichier, garde ses trois autres questions et nomme l
   const etape = skill.slice(skill.indexOf('## Étape 1 — les questions'), skill.indexOf('## Étape 2 — poser'));
   assert.ok(etape.includes('[`references/formulaire-ci.json`](references/formulaire-ci.json)'));
   for (const q of [
-    '1. **Chemins sensibles** — les dossiers du code où un diff passe en plus `/security-review` : authentification, droits, chiffrement, paiement, export de données. _(Recommandé : `apps/api/src/infrastructure/**/auth/`, et ce que le projet a déjà nommé.)_',
-    '2. **Filles par vague** — combien de sessions filles en parallèle par défaut. _(Recommandé : 6.)_',
-    '3. **Dossier des migrations** — ce que le hook de fichiers protège. _(Recommandé : `apps/api/src/db/migrations/` pour le socle API ; `apps/api/prisma/migrations/` pour un projet Prisma.)_',
+    "1. **Chemins sensibles** — les dossiers du code où un diff passe en plus `/security-review` : authentification, droits, chiffrement, paiement, export de données. _(Recommandé : `apps/api/src/infrastructure/**/auth/`, et ce que le projet a déjà nommé.)_ Les gardes de la chaîne (`scripts/agent/**`, `scripts/chaine/**`, `scripts/github/**`, `.husky/**`, `.circleci/**`, `scripts/ci/**`, `.github/workflows/**`, `.github/actions/**`, `scripts/docs/identifiants.mjs`, `.claude/**`) y sont déjà : un diff qui touche un hook, un script de la chaîne ou la CI est relu en régime sensible (le couple `relecture.sensible`, effort élevé dans le gabarit, et `/security-review`), et ne s'écrit qu'avec l'accord du produit (ligne `Sensibles:` du ticket).",
+    "2. **Filles par vague** — combien de sessions filles en parallèle par défaut. _(Recommandé : 6.)_",
+    "3. **Dossier des migrations** — ce que le hook de fichiers protège. _(Recommandé : `apps/api/src/db/migrations/` pour le socle API ; `apps/api/prisma/migrations/` pour un projet Prisma.)_",
   ])
-    assert.ok(etape.includes(q), q);
+    assert.ok(etape.split('\n').includes(q), q);
   assert.match(etape, /Sans l'outil `AskUserQuestion`, la session pose les mêmes questions en texte, dans le même ordre\./);
   assert.ok(!questions().some((q) => q.options.some((o) => etape.includes(o.effet))), "l'étape 1 ne recopie pas le formulaire");
 });

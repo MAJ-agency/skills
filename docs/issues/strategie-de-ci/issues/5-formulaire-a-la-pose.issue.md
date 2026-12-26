@@ -1,6 +1,6 @@
 # Le formulaire des réglages de CI, à la pose et à la repose
 
-Status: ready-for-agent
+Status: Fait — PR #383
 Type: task
 Modèle: sonnet — un texte de skill et un gabarit d'ADR, sur des réglages déjà définis.
 Blocked by: 4
@@ -62,9 +62,9 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (règle 10 ; A
 
 2026-12-26 — Choix faits en codant, là où le ticket ne tranchait pas :
 
-- **Les deux essais dans une vraie session ne sont pas joués.** La session qui a codé n'avait personne pour répondre au formulaire : une question part à l'architecte, jamais au produit. La conduite de la session reste donc non prouvée.
+- **Les deux essais dans une vraie session ne sont pas joués.** La session qui a codé n'avait personne pour répondre au formulaire : une question part à l'architecte, jamais au produit. La conduite de la session reste donc non prouvée. Les deux essais restent à faire après la fusion : l'architecte les organise avec le produit.
 - **« (Recommandé) »** est ajouté à « CircleCI » et à la première option de chaque réglage. « Garder tous les réglages recommandés » garde son libellé.
 - **La protection de `develop`** se lit aux deux endroits que GitHub cumule, comme le fait `fusionner` (rulesets et ancienne protection).
 - **Une ADR par écart**, numérotée à la pose après les ADR du socle (étape 2, point 8 bis).
 - **Le banc** est dans `skills/chaine/socle-chaine-de-production/scripts/formulaire-ci.test.mjs` : `pnpm test` ne joue pas un banc posé à la racine de `references/`.
-- **Fichiers touchés hors de la liste** : `CONTENU.md` du socle de la chaîne (le gabarit d'ADR neuf, et le renvoi à la « question 4 » qui n'existe plus) et `scripts/bancs-lisent.json`.
+- **Fichiers touchés hors de la liste** : `CONTENU.md` du socle de la chaîne (le gabarit d'ADR neuf, et le renvoi à la « question 4 » qui n'existe plus), `README.md` et `scripts/bancs-lisent.json`.

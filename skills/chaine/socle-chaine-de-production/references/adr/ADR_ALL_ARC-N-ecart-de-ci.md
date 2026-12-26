@@ -20,4 +20,4 @@ Raison : <raison donnée par le responsable du produit ; pour `apresFusionDevelo
 
 ## Conséquences
 
-`ci.ecarts` cite cette ADR pour `<réglage>`, et `pnpm check:ci` refuse le réglage sans elle. Au retour à la valeur par défaut, la session retire l'entrée de `ci.ecarts` et passe le statut de cette ADR à « remplacée ».
+`ci.ecarts` cite cette ADR pour `<réglage>`, et `pnpm check:ci` refuse le réglage sans elle. Le retour à la valeur par défaut suit « La repose des réglages de CI » du skill `architecte`.

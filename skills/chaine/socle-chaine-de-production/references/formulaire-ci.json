@@ -59,7 +59,7 @@
             {
               "label": "Sur toute PR",
               "valeur": "toujours",
-              "effet": "La CI joue test-db sur toute PR hors brouillon, sauf une PR de documentation seule.",
+              "effet": "La CI joue test-db sur chaque PR prête, sauf une PR de documentation seule.",
               "exemple": "Par exemple, une PR qui ne change qu'un écran le joue aussi."
             }
           ]
