@@ -1,6 +1,6 @@
 # Les deux tranches de `rapides` se répartissent selon la durée des bancs
 
-Status: ready-for-agent
+Status: Fait — PR #385
 Type: amélioration
 Modèle: sonnet — la répartition par poids existe déjà (`repartir`, `scripts/tranches.mjs`) ; il s'agit de l'appliquer à `rapides` avec des durées mesurées.
 Blocked by: 2
