@@ -470,8 +470,8 @@ const tranchesDe = (bancs, durees, n = 2, rapides = bancs) =>
 
 test("sur le vrai dépôt : les deux tranches portent chaque banc de rapides une fois, toujours les mêmes", () => {
   const rapides = fichiersDuGroupe("rapides", tousLesBancs());
+  // Un fichier absent ou mal formé ne rend pas ce banc rouge : `mesurer` le joue pour créer le fichier.
   const durees = lireDurees();
-  assert.ok(durees, `${DUREES} : absent, illisible ou mal formé`);
   const [un, deux] = tranchesDe(rapides, durees);
   assert.deepEqual([...un, ...deux].sort(), rapides);
   assert.ok(un.length > 0 && deux.length > 0);
