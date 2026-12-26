@@ -19,6 +19,18 @@ Spec `docs/issues/strategie-de-ci/`, ticket 1 : dans un dépôt sans la chaîne,
 - Un projet qui a la chaîne : rien. Son capitaine suit le skill `fusionner`, qui ne change pas.
 - Un dépôt sans la chaîne : relancer son capitaine avec la nouvelle procédure. Elle nomme les contrôles `bancs` et `perimetre` du dépôt `skills` ; un autre dépôt y met les siens.
 
+## 10.1.1 — 2026-12-26
+
+Spec `docs/issues/cli-sur-la-grille-commune/`, ticket 1 : deux phrases du skill `tickets` disaient que la grille des niveaux de preuve reprend les valeurs de la CLI Anchorpost.
+
+### Ce qui change
+
+- **La grille commune du paquet `@maj-agency/skills` est la source** (`A-13`). Le skill `tickets` et la description de ses références (`CONTENU.md`) ne disent plus que ses valeurs viennent de la CLI Anchorpost.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien à reposer.
+
 ## 10.1.0 — 2026-12-26
 
 Spec `docs/issues/frontieres-par-le-lint/`, ticket 2 : le lint du socle backend contrôle les imports de la couche infrastructure.

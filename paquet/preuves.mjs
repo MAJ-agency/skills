@@ -10,7 +10,7 @@
 // `hors-pivot`, rien n'est compté.
 //
 // La grille. La grille commune, `preuves-grille.json` de ce paquet, dit pour chaque criticité et chaque genre de cas les
-// niveaux acceptés, et pour chaque chemin de test son niveau (table `chemins`, celle de la CLI). La part du projet,
+// niveaux acceptés, et pour chaque chemin de test son niveau (table `chemins`, celle de la grille commune). La part du projet,
 // `cheminsDuProjet`, vient de `scripts/verify/preuves-grille.json` de la racine lue (sans ce fichier, aucun motif) ; elle
 // est lue d'abord et décide seule. Une grille donnée par l'appelant (option `grille`) l'emporte sur le fichier. Une
 // criticité absente (« à classer ») se lit `aClasser`, comme basse.
@@ -175,7 +175,7 @@ export function modeDesPreuves(racine) {
 /** La cause qui rend une grille mal formée, ou `null` si elle est bien formée. */
 export function causeDeGrilleMalFormee(g) {
   if (g === null || typeof g !== 'object' || Array.isArray(g)) return "la grille n'est pas un objet";
-  for (const cle of ['reference', 'grille', 'extensions', 'nomDeTest', 'chemins', 'cheminsDuProjet']) if (!Object.hasOwn(g, cle)) return `${cle} absent`;
+  for (const cle of ['grille', 'extensions', 'nomDeTest', 'chemins', 'cheminsDuProjet']) if (!Object.hasOwn(g, cle)) return `${cle} absent`;
   if (g.grille === null || typeof g.grille !== 'object' || Array.isArray(g.grille)) return "grille n'est pas un objet";
   for (const c of CRITICITES) {
     const parGenre = g.grille[c];
