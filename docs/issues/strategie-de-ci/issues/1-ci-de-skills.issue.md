@@ -72,3 +72,4 @@ Après la fusion, l'architecte relance le capitaine avec le nouveau texte. La pr
 - **Mise à jour sans commentaire.** Si le capitaine s'arrête entre la mise à jour et son commentaire, le réveil suivant renvoie la PR pour un sommet qui a bougé : rien ne prouve alors que le commit vient de lui.
 - **Refus de la sortie du brouillon.** Le capitaine l'écrit à l'administrateur dans son compte rendu, comme le veut A-12.
 - **Anciens renvois « en retard ».** Leur exception de plafond a disparu : ceux qu'une PR ouverte porte déjà comptent parmi les trois.
+- **Durées de `poses`, mesurées en local** (quatre cœurs, les parts jouées l'une après l'autre) : 693 s en un seul bloc, 405 s pour la part 1 et 386 s pour la part 2, 71 travaux chacune. Le bloc unique tournait en même temps que d'autres bancs : sa durée est un peu surestimée.
