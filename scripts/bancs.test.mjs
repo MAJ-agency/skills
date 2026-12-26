@@ -1,13 +1,28 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
 import {
   bancsLourds,
+  choisirBancs,
+  DECLARATIONS,
+  ecartsDesDeclarations,
   fichiersDuGroupe,
   GROUPES,
+  lireDeclarations,
   lirePart,
   LOURDS,
   motifs,
@@ -206,4 +221,238 @@ test("poses.test.mjs : les tests des déclarations tournent dans la part 1, sont
   const deux = jouer("2/2");
   assert.deepEqual([deux.code, deux.joues, deux.sautes], [0, 0, 4], deux.sortie);
   assert.notEqual(jouer("3/2").code, 0);
+});
+
+// La documentation seule (spec `strategie-de-ci`, A-7) : chaque banc déclare ce qu'il lit.
+test("chaque banc du dépôt a sa déclaration, et chaque déclaration son banc", () => {
+  assert.deepEqual(ecartsDesDeclarations(tousLesBancs(), lireDeclarations()), []);
+});
+
+test("le contrôle des déclarations refuse chaque écart en nommant le banc", () => {
+  const poses = LOURDS.poses[0];
+  const tous = ["scripts/a.test.mjs", "scripts/b.test.mjs", poses];
+  const ecarts = (controles, inconnus = []) =>
+    ecartsDesDeclarations(tous, { controles: controles.map(([nom, ...lit]) => ({ nom, lit })), inconnus });
+  const conformes = [["scripts/a.test.mjs", "docs/"], ["scripts/b.test.mjs"], [poses]];
+  assert.deepEqual(ecarts(conformes), []);
+  assert.deepEqual(ecarts([conformes[0], conformes[2]], ["scripts/b.test.mjs"]), [], "un inconnu est déclaré");
+  const seul = (liste, nom, motif) => {
+    assert.equal(liste.length, 1, liste.join("\n"));
+    assert.ok(liste[0].startsWith(`${nom} : `), liste[0]);
+    assert.match(liste[0], motif);
+  };
+  seul(ecarts([conformes[0], conformes[2]]), "scripts/b.test.mjs", /banc sans déclaration/);
+  seul(ecarts([...conformes, ["scripts/c.test.mjs"]]), "scripts/c.test.mjs", /déclaration sans banc/);
+  seul(ecarts(conformes, ["scripts/c.test.mjs"]), "scripts/c.test.mjs", /déclaration sans banc/);
+  seul(ecarts(conformes, ["scripts/a.test.mjs"]), "scripts/a.test.mjs", /à la fois/);
+  seul(ecarts([conformes[0], conformes[1], [poses, "README.md"]]), poses, /poses ou de references/);
+  seul(ecarts([conformes[0], conformes[1]], [poses]), poses, /poses ou de references/);
+  seul(ecartsDesDeclarations(tous, null), DECLARATIONS, /absent, illisible ou mal formé/);
+});
+
+test("choisirBancs : sur la documentation seule, les bancs qui lisent un fichier du diff, les non déclarés et les inconnus ; sinon tous", () => {
+  const bancs = ["docs", "skill", "rien", "oublie", "inconnu"];
+  const declarations = {
+    controles: [
+      { nom: "docs", lit: ["docs/"] },
+      { nom: "skill", lit: ["skills/*/*/SKILL.md"] },
+      { nom: "rien", lit: [] },
+    ],
+    inconnus: ["inconnu"],
+  };
+  const choisis = (fichiers, d = declarations) => choisirBancs(bancs, fichiers, d).choisis;
+  assert.deepEqual(choisis(["docs/issues/x/issues/1-y.issue.md"]), ["docs", "oublie", "inconnu"]);
+  assert.deepEqual(choisis(["skills/chaine/sujet/SKILL.md"]), ["skill", "oublie", "inconnu"]);
+  assert.deepEqual(choisis(["README.md"]), ["oublie", "inconnu"]);
+  assert.deepEqual(choisis(["docs/a.md", "scripts/x.mjs"]), bancs, "diff mêlé");
+  assert.deepEqual(choisis([]), bancs, "diff vide");
+  assert.deepEqual(choisis(null), bancs, "diff illisible");
+  assert.deepEqual(choisis(["docs/a.md"], null), bancs, "déclarations illisibles");
+});
+
+test("sur le vrai dépôt : un ticket seul fait jouer les bancs qui lisent docs/, un SKILL.md ceux qui le lisent, et aucun des autres", () => {
+  const rapides = fichiersDuGroupe("rapides", tousLesBancs());
+  const pour = (f) => choisirBancs(rapides, [f], lireDeclarations()).choisis;
+  const ticket = pour("docs/issues/strategie-de-ci/issues/2-documentation-seule-de-skills.issue.md");
+  assert.ok(ticket.includes("scripts/depot-public.test.mjs"), "depot-public lit tout fichier suivi");
+  assert.ok(!ticket.includes("scripts/veille-du-capitaine.test.mjs"), "ne lit que le SKILL.md de fusionner");
+  const skill = pour("skills/chaine/fusionner/SKILL.md");
+  assert.ok(skill.includes("scripts/veille-du-capitaine.test.mjs"));
+  for (const choisis of [ticket, skill]) {
+    assert.ok(!choisis.includes("scripts/tranches.test.mjs"), "ne lit aucune documentation");
+    assert.ok(choisis.length < rapides.length / 2, `${choisis.length} bancs sur ${rapides.length}`);
+  }
+});
+
+// Un dépôt jouet qui porte le vrai `bancs.mjs`, trois bancs de deux tests et leurs déclarations. Chaque test écrit son
+// nom dans un journal hors du dépôt : c'est lui qui dit ce qui a tourné, et combien de fois.
+const MODULE = "skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs";
+const depotJouet = (t) => {
+  const d = mkdtempSync(join(tmpdir(), "bancs-"));
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  const racine = join(d, "depot");
+  const journal = join(d, "journal");
+  const env = {
+    ...environnementDeBanc(),
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "t",
+    GIT_AUTHOR_EMAIL: "t@example.org",
+    GIT_COMMITTER_NAME: "t",
+    GIT_COMMITTER_EMAIL: "t@example.org",
+    JOURNAL: journal,
+  };
+  const ecrire = (f, texte) => {
+    mkdirSync(dirname(join(racine, f)), { recursive: true });
+    writeFileSync(join(racine, f), texte);
+  };
+  const git = (...args) => {
+    const r = spawnSync("git", args, { cwd: racine, env, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  const commit = () => {
+    git("add", "-A");
+    git("commit", "-q", "-m", "x");
+  };
+  for (const f of ["scripts/bancs.mjs", MODULE]) {
+    mkdirSync(dirname(join(racine, f)), { recursive: true });
+    cpSync(join(RACINE, f), join(racine, f));
+  }
+  ecrire("package.json", JSON.stringify({ type: "module", scripts: { test: "node --test 'scripts/*.test.mjs'" } }));
+  for (const n of ["docs", "notes", "rien"])
+    ecrire(
+      `scripts/${n}.test.mjs`,
+      `import { appendFileSync } from "node:fs";\nimport { test } from "node:test";\nfor (const i of [1, 2]) test(\`${n} \${i}\`, () => appendFileSync(process.env.JOURNAL, \`${n} \${i}\\n\`));\n`,
+    );
+  ecrire(
+    DECLARATIONS,
+    JSON.stringify({
+      controles: [
+        { nom: "scripts/docs.test.mjs", lit: ["docs/"] },
+        { nom: "scripts/notes.test.mjs", lit: ["docs/notes/", "README.md"] },
+        { nom: "scripts/rien.test.mjs", lit: [] },
+      ],
+      inconnus: [],
+    }),
+  );
+  ecrire("scripts/outil.mjs", "export const outil = 1;\n".repeat(20));
+  ecrire("docs/notes/a.md", "une note\n".repeat(20));
+  ecrire("README.md", "lisez-moi\n");
+  ecrire("CONTEXT.md", "glossaire\n");
+  git("init", "-q", "-b", "main");
+  commit();
+  git("branch", "base");
+  const jouer = (...args) => {
+    writeFileSync(journal, "");
+    const r = spawnSync(process.execPath, ["scripts/bancs.mjs", "jouer", ...args], { cwd: racine, env, encoding: "utf8" });
+    return {
+      code: r.status,
+      sortie: r.stdout,
+      erreur: r.stderr,
+      ligne: r.stdout.split("\n").find((l) => l.startsWith("rapides, ")),
+      joues: readFileSync(journal, "utf8").split("\n").filter(Boolean).sort(),
+    };
+  };
+  const lourds = () =>
+    spawnSync(process.execPath, ["scripts/bancs.mjs", "lourds", "--base", "base"], { cwd: racine, env: { ...env, GITHUB_OUTPUT: "" }, encoding: "utf8" }).stdout;
+  const deplacer = (de, vers) => {
+    mkdirSync(dirname(join(racine, vers)), { recursive: true });
+    renameSync(join(racine, de), join(racine, vers));
+  };
+  const avancerLaBase = () => git("branch", "-f", "base");
+  return { ecrire, commit, jouer, lourds, deplacer, avancerLaBase };
+};
+const testsDe = (...bancs) => bancs.flatMap((b) => [`${b} 1`, `${b} 2`]).sort();
+const TOUS = testsDe("docs", "notes", "rien");
+
+test("jouer rapides --base : un document seul ne joue que ses bancs, un diff mêlé, vide ou illisible joue tout, comme sans --base", (t) => {
+  const j = depotJouet(t);
+  assert.deepEqual(j.jouer("rapides", "--base", "base").joues, TOUS, "diff vide");
+  j.ecrire("docs/issues/é.md", "un ticket\n");
+  j.commit();
+  const seul = j.jouer("rapides", "--base", "base");
+  assert.equal(seul.code, 0, seul.sortie);
+  assert.deepEqual(seul.joues, testsDe("docs"));
+  assert.equal(seul.ligne, "rapides, documentation seule (1 fichier(s)) — 1 banc(s) choisi(s), 2 sauté(s) : scripts/docs.test.mjs");
+  const illisible = j.jouer("rapides", "--base", "absente");
+  assert.deepEqual(illisible.joues, TOUS, "diff illisible");
+  assert.match(illisible.ligne, /diff illisible : tout joue — 3 banc\(s\) choisi\(s\), 0 sauté/);
+  const sansBase = j.jouer("rapides");
+  assert.deepEqual(sansBase.joues, TOUS, "sans --base");
+  assert.equal(sansBase.ligne, undefined, "sans --base, aucun choix à écrire");
+  j.ecrire("scripts/outil.mjs", "export const outil = 2;\n");
+  j.commit();
+  assert.deepEqual(j.jouer("rapides", "--base", "base").joues, TOUS, "diff mêlé");
+});
+
+test("jouer rapides --base : déclarations illisibles ou mal formées, tout joue", (t) => {
+  const j = depotJouet(t);
+  j.ecrire("docs/b.md", "un document\n");
+  j.commit();
+  // Non commité : le diff reste de la documentation seule.
+  for (const texte of ["{", "null", '{"controles":[]}', '{"controles":[{"nom":"scripts/docs.test.mjs"}],"inconnus":[]}', '{"controles":[],"inconnus":"tous"}']) {
+    j.ecrire(DECLARATIONS, texte);
+    const r = j.jouer("rapides", "--base", "base");
+    assert.deepEqual(r.joues, TOUS, texte);
+    assert.match(r.ligne, /bancs-lisent\.json illisible : tout joue/, texte);
+  }
+});
+
+test("jouer rapides --base : aucun banc choisi, la commande est verte et le dit", (t) => {
+  const j = depotJouet(t);
+  j.ecrire("CONTEXT.md", "glossaire, suite\n");
+  j.commit();
+  for (const plus of [[], ["--tranche", "1/2"], ["--tranche", "2/2"]]) {
+    const r = j.jouer("rapides", "--base", "base", ...plus);
+    assert.equal(r.code, 0);
+    assert.deepEqual(r.joues, []);
+    assert.equal(r.sortie, "rapides, documentation seule (1 fichier(s)) — 0 banc(s) choisi(s), 3 sauté(s) : aucun\naucun banc à jouer : aucun ne lit un fichier du diff\n");
+  }
+});
+
+test("jouer rapides --base --tranche : les deux tranches écrivent la même ligne et jouent ensemble chaque test choisi une fois", (t) => {
+  const j = depotJouet(t);
+  const deuxTranches = () => {
+    const [un, deux] = ["1/2", "2/2"].map((n) => j.jouer("rapides", "--tranche", n, "--base", "base"));
+    assert.deepEqual([un.code, deux.code], [0, 0]);
+    assert.equal(un.ligne, deux.ligne);
+    return { ligne: un.ligne, joues: [...un.joues, ...deux.joues].sort() };
+  };
+  j.ecrire("docs/notes/b.md", "une note\n");
+  j.commit();
+  const r = deuxTranches();
+  assert.match(r.ligne, /2 banc\(s\) choisi\(s\), 1 sauté\(s\) : scripts\/docs\.test\.mjs, scripts\/notes\.test\.mjs$/);
+  assert.deepEqual(r.joues, testsDe("docs", "notes"));
+});
+
+test("un renommage compte pour ses deux chemins, pour rapides comme pour lourds", (t) => {
+  const code = depotJouet(t);
+  code.deplacer("scripts/outil.mjs", "docs/outil.mjs");
+  code.commit();
+  assert.deepEqual(code.jouer("rapides", "--base", "base").joues, TOUS, "un script déplacé sous docs/");
+  assert.match(code.lourds(), /^lourds=true /);
+  const ancien = depotJouet(t);
+  ancien.deplacer("docs/notes/a.md", "docs/autres/a.md");
+  ancien.commit();
+  assert.deepEqual(ancien.jouer("rapides", "--base", "base").joues, testsDe("docs", "notes"), "l'ancien chemin");
+  assert.match(ancien.lourds(), /^lourds=false /);
+  const nouveau = depotJouet(t);
+  nouveau.ecrire("docs/autres/c.md", "un document\n".repeat(20));
+  nouveau.commit();
+  nouveau.avancerLaBase();
+  nouveau.deplacer("docs/autres/c.md", "docs/notes/c.md");
+  nouveau.commit();
+  assert.deepEqual(nouveau.jouer("rapides", "--base", "base").joues, testsDe("docs", "notes"), "le nouveau chemin");
+});
+
+test("jouer --base : sans valeur, ou hors de rapides, refusé avant de rien jouer", (t) => {
+  const j = depotJouet(t);
+  for (const args of [["rapides", "--base"], ["rapides", "--base", "--tranche", "1/2"]]) {
+    const r = j.jouer(...args);
+    assert.deepEqual([r.code, r.joues], [2, []], args.join(" "));
+    assert.match(r.erreur, /--base demande une référence git/);
+  }
+  const ailleurs = spawnSync(process.execPath, ["scripts/bancs.mjs", "jouer", "references", "--base", "HEAD"], { cwd: RACINE, encoding: "utf8" });
+  assert.equal(ailleurs.status, 2);
+  assert.match(ailleurs.stderr, /ne vaut que pour rapides/);
 });
