@@ -1,6 +1,6 @@
 # La documentation seule dans `skills` : chaque banc déclare ce qu'il lit
 
-Status: ready-for-agent
+Status: Fait — PR #373
 Type: task
 Modèle: opus — une déclaration fausse fait sauter un banc ; il faut lire le code de chaque banc.
 Blocked by: 1
@@ -53,3 +53,12 @@ La première PR qui ne touche que `docs/` après la livraison. Son journal donne
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-26 — Livré par la PR #373. Choix que le ticket ne tranchait pas :
+
+- **`--base` mal employé.** Sans valeur, ou sur un autre groupe que `rapides`, la commande sort en erreur avant de jouer un banc. Une référence introuvable est un diff illisible : tout joue.
+- **La ligne du journal.** Avec `--base`, elle s'écrit aussi quand tout joue, avec la raison. Sans `--base`, rien de plus ne s'écrit.
+- **`lourds` et les renommages.** La commande `lourds` lit le même diff que `jouer` : un script déplacé sous `docs/` fait donc jouer aussi `poses` et `references`.
+- **Un banc à la fois dans `controles` et dans `inconnus`** est refusé par le contrôle.
+- **Aucune version.** La livraison ne change aucun fichier que le plugin distribue.
+- **Aucun banc dans `inconnus`.** Les lectures de chacun se relèvent.
