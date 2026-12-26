@@ -1,6 +1,6 @@
 # La grille du paquet devient la source, version 0.1.1
 
-Status: ready-for-agent
+Status: Fait — PR #372
 Type: task
 Label: contre-revue
 Modèle: sonnet — une clé retirée d'un JSON et de son contrôle, des commentaires et deux bancs ajustés, un numéro de version, puis une publication par un workflow existant.
