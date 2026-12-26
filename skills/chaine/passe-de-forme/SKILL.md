@@ -29,7 +29,7 @@ Chaque geste est une commande de `node scripts/chaine/corrections-de-forme.mjs` 
 6. **Sinon**, dans cet ordre, quel que soit le nombre de corrections retenues, sans commit vide ni push forcé :
    - `appliquer <base> <retenues> --corps <corps>`, un seul appel. `## Non appliquées` du brouillon liste les corrections en attente non `applicable`, avec leur `etat` ; les `applicable` non nommées à `appliquer` n'y sont pas : la session les ajoute elle-même avec la raison `sens`, et corrige la ligne de tête `<a> appliquées, <b> non appliquées`. Ce qu'elle ajoute suit la forme des puces, `id` en tête : ``- `<id>` `<fichier>:<ligne>` remplacer `<ancien>` par `<nouveau>` — sens`` (ou la forme « ajouter après »), les textes recopiés de la ligne de `lister`. Sortie non nulle (21, 69 ou 4) : la ligne, la cause, et s'arrêter ;
    - un commit `docs: passe de forme <nom>`, son push ;
-   - aussitôt, la PR **hors brouillon** vers la base, titre identique, corps `<corps>`. Sous CircleCI, `perimetre` attend la PR de la branche jusqu'à 3 minutes et vérifie ce sommet ; sous Actions, l'ouverture lance le run. Aucun brouillon, donc aucune sortie de brouillon ni second push ;
+   - aussitôt, la PR **en brouillon** vers la base, titre identique, corps `<corps>`. Elle y reste : la relecture peut demander des corrections, et le capitaine la sort du brouillon à sa validation (skill `fusionner`, « Les brouillons validés ») ;
    - juste après l'ouverture : la déclaration `Périmètre — passe de forme`, `Fichiers:` les fichiers du commit, `Décisions: —`, `Sujets: —` ; puis la marque `Forme — passe #<p>` sur chaque PR source ;
    - puis la demande de relecture, comme une fille (`chaine-de-production.md` § 5, étape 5) : la ligne de `node scripts/chaine/demande.mjs`, puis `à-relire`.
 7. **La ligne** : `passe de forme <base> : PR #<p>, <a> appliquées, <b> signalées`.
@@ -47,7 +47,8 @@ Rien n'est automatique : l'architecte, ou la personne qui livre, joue `node scri
 
 - Éditer un fichier à la main, écrire le corps dans le dépôt, ajouter, reformuler ou « améliorer » un texte.
 - Appliquer une correction dont l'`etat` n'est pas `applicable`, ou dont le sens change ou fait douter.
-- Pousser en force, remettre la branche à zéro, ouvrir un brouillon, commiter à vide.
+- Pousser en force, remettre la branche à zéro, commiter à vide.
+- Ouvrir la PR autrement qu'en brouillon, ou l'en sortir : le capitaine le fait.
 - Poser `à-fusionner` ou arbitrer : le Relecteur et le capitaine le font.
 - Contester un bloquant de la relecture de sa PR : elle retire les corrections qu'il nomme.
 - Lancer le skill par l'outil Skill, ou s'en servir pour chercher un défaut.

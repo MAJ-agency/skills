@@ -2,6 +2,42 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.3.1 — 2026-12-26
+
+Spec `docs/issues/documenter/`, ticket 4 : le contrôle des redites accepte une suite d'identifiants, et le gabarit de règle ne fait plus recopier la même phrase dans chaque règle.
+
+### Ce qui change
+
+- **Le contrôle `documentation` accepte un passage fait uniquement d'identifiants entiers** (`RULE_NORD_LIC-1, RULE_NORD_LIC-2, RULE_NORD_LIC-3`), avec leurs cas (`#licence-expiree`) et leurs tickets (`SPEC_ALL_SOC-1.02`). Trois identifiants de suite comptaient pour douze mots, et le contrôle les refusait. Un passage qui contient un seul mot d'énoncé reste jugé, comme une suite de formes abrégées (`FIN-03`).
+- **Le gabarit de règle (`regle.md`, skill `tickets`) perd son dernier paragraphe**, sur l'étiquette des tests et la réalisation. Chaque règle le recopiait, et le contrôle le comptait comme une redite. Un commentaire du gabarit renvoie à `.claude/rules/tests.md` et à `docs/methode/decisions.md`, qui portent déjà ces deux consignes.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer le contrôle (skill `documenter`, « Poser dans un dépôt », point 3) et le gabarit `docs/agents/gabarits/regle.md` (skill `tickets`).
+- Jouer `node scripts/verify/documentation.mjs --elaguer` : la dette baisse des redites gelées qui n'étaient que des suites d'identifiants.
+- Retirer ce paragraphe des règles déjà écrites, dans une PR à part.
+- Reporter dans sa fiche `.claude/rules/documentation.md`, sous « Ce qui la fait tenir », l'exception des identifiants entiers.
+
+## 10.3.0 — 2026-12-26
+
+Spec `docs/issues/strategie-de-ci/`, ticket 3 : une seule règle pour le brouillon, et des prompts qui ne contredisent pas les skills.
+
+### Ce qui change
+
+- **Une PR reste en brouillon jusqu'à ce que le capitaine l'en sorte.** `sujet.sh demarrer`, les skills `revue-de-ticket`, `passe-de-forme`, `architecte` et `socle-chaine-de-production` disaient encore le contraire (`A-11`). Le repli « fermer la PR et la rouvrir hors brouillon » disparaît (`A-12`).
+- **Le capitaine met la branche à jour avant de sortir la PR du brouillon** (skill `fusionner`, « Les brouillons validés » ; `A-3`). La CI complète vérifie ainsi le code qui sera fusionné. La boucle lit sur GitHub si la base exige une branche à jour. Un conflit renvoie la PR à sa session ; tout autre échec s'écrit `BROUILLON NON MIS À JOUR` au journal.
+- **`sujet.sh relancer --brouillon <pr>`** est la commande de cette mise à jour.
+- **Les hooks d'agent laissent passer deux mutations GraphQL**, `markPullRequestReadyForReview` et `convertPullRequestToDraft`, une par requête, écrites en clair (`A-13`).
+- **Un écart avec un skill** s'écrit dans le prompt de lancement comme un écart, avec sa raison et l'accord du responsable du produit (`architecte/references/lancement.md`). La session lancée signale une consigne contraire avant de l'appliquer (`chaine-de-production.md` § 5).
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer ensemble les scripts de la chaîne (`scripts/chaine/`) : `boucle.sh` appelle une option neuve de `sujet.sh` et une fonction neuve de `github.sh`.
+- Reposer `scripts/agent/regles.mjs` et son banc, selon la consigne « Un fichier que les gardes chargent s'écrit d'un seul coup » de `chaine-de-production.md` § 5.
+- Reposer `docs/agents/chaine-de-production.md` et `scripts/ci/perimetre.mjs`, dont seuls les commentaires changent.
+- Reporter dans ses ADR « chaîne de production » et « CI sur CircleCI ou GitHub Actions » les passages modifiés sur la sortie du brouillon.
+- Relancer la veille du capitaine, avec le filtre du `Monitor` du skill `fusionner`.
+
 ## 10.2.0 — 2026-12-26
 
 Spec `docs/issues/strategie-de-ci/`, ticket 1 : dans un dépôt sans la chaîne, le capitaine met la PR à jour et la sort du brouillon.
