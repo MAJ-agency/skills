@@ -1,6 +1,6 @@
 # La CI de `skills` : brouillon vert, sortie du brouillon par le capitaine, `poses` en deux parts
 
-Status: ready-for-agent
+Status: Fait — PR #371
 Type: task
 Modèle: opus — la procédure du capitaine et le contrôle exigé de `main`, où une erreur laisserait passer une PR non vérifiée.
 Blocked by: aucun
@@ -63,3 +63,12 @@ Après la fusion, l'architecte relance le capitaine avec le nouveau texte. La pr
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-26 — Livré par la PR #371. Choix que le ticket ne tranchait pas :
+
+- **Part de `poses`.** `bancs.mjs` transmet la part à `scripts/poses.test.mjs` par la variable `POSES_PART`, et la retire quand `--part` est absent. `--part` est refusé hors de `poses`. À charge égale, un travail va à la première part. La répartition et le choix d'une part sont dans `scripts/tranches.mjs`.
+- **Sauts admis.** Un saut admis (`scripts/sautes-admis.mjs`) ne se juge que dans la part dont un travail joue ce test. Sinon, l'autre part serait rouge.
+- **Lecture de `behind_by` en échec.** Le capitaine laisse la PR au réveil suivant.
+- **Mise à jour sans commentaire.** Si le capitaine s'arrête entre la mise à jour et son commentaire, le réveil suivant renvoie la PR pour un sommet qui a bougé : rien ne prouve alors que le commit vient de lui.
+- **Refus de la sortie du brouillon.** Le capitaine l'écrit à l'administrateur dans son compte rendu, comme le veut A-12.
+- **Anciens renvois « en retard ».** Leur exception de plafond a disparu : ceux qu'une PR ouverte porte déjà comptent parmi les trois.
