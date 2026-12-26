@@ -6,7 +6,7 @@
 // `fusion-bloquée` et sa forme de retrait. Dépôt jouet et faux `gh` : aucun réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -448,3 +448,55 @@ test("pre-controle.sh : les sorties 0, 4, 5, 7 et 69 des scripts de la base sont
   assert.equal(soixanteNeuf.status, 69, soixanteNeuf.stdout + soixanteNeuf.stderr);
   assert.equal(dernier(soixanteNeuf), "pré-contrôle #30 : jugé par develop");
 });
+
+// L'entrée standard d'une session cloud au premier plan : ouverte, et elle n'envoie rien.
+const DELAI_MS = 60_000;
+const preMuet = (d) =>
+  new Promise((resoudre) => {
+    const enfant = spawn("bash", [PRE, "30"], { cwd: d.travail, env: d.env, detached: true });
+    let stdout = "";
+    let stderr = "";
+    enfant.stdout.on("data", (x) => (stdout += x));
+    enfant.stderr.on("data", (x) => (stderr += x));
+    const minuterie = setTimeout(() => process.kill(-enfant.pid, "SIGKILL"), DELAI_MS);
+    enfant.on("close", (status, signal) => {
+      clearTimeout(minuterie);
+      resoudre({ status, signal, stdout, stderr });
+    });
+  });
+// Le `github.sh` d'avant la correction, reconstruit depuis celui d'aujourd'hui : le chemin du module en premier argument,
+// sans `/dev/null`. Une base qui n'a pas été reposée le porte encore.
+function githubAncien() {
+  const actuel = readFileSync(scriptDe("fusionner", "github.sh"), "utf8");
+  const [module, appel, args] = ["await import(process.argv[3])", "{ base: process.argv[1], ouverte: process.argv[2] }", `"$1" "$2" "$(script_de_la_base "$dossier" revue-exigee.mjs)" </dev/null`];
+  for (const morceau of [module, appel, args]) assert.ok(actuel.includes(morceau), `l'appel de regime_de_la_pr a changé de forme : reprendre ce banc (${morceau})`);
+  return actuel
+    .replace(module, () => "await import(process.argv[1])")
+    .replace(appel, () => "{ base: process.argv[2], ouverte: process.argv[3] }")
+    .replace(args, () => `"$(script_de_la_base "$dossier" revue-exigee.mjs)" "$1" "$2"`);
+}
+
+for (const [nom, ancien] of [["le github.sh corrigé", false], ["l'ancien github.sh", true]]) {
+  test(`une entrée standard muette ou fermée : même sortie et même code qu'avec /dev/null, avec ${nom} sur la base`, async () => {
+    const d = monter();
+    d.publierChaine();
+    if (ancien) {
+      d.ecrire("scripts/chaine/github.sh", githubAncien());
+      d.commit("chore(chaine): ancien github.sh");
+      d.git("push", "-q", "origin", "HEAD:develop");
+      d.git("fetch", "-q", "origin");
+    }
+    ouvrir(d, { fichiers: { "docs/a.md": "a\n" }, titre: "docs(demo): a" });
+    const jouer = (redirection) => spawnSync("bash", ["-c", `exec bash "$1" 30 ${redirection}`, "bash", PRE], { cwd: d.travail, env: d.env, encoding: "utf8", timeout: DELAI_MS });
+    const reference = jouer("</dev/null");
+    assert.equal(reference.status, 0, reference.stdout + reference.stderr);
+    const muet = await preMuet(d);
+    assert.equal(muet.signal, null, "attente sans fin sur l'entrée standard");
+    assert.equal(muet.status, reference.status, muet.stdout + muet.stderr);
+    assert.equal(muet.stdout, reference.stdout);
+    const ferme = jouer("<&-");
+    assert.equal(ferme.status, reference.status, ferme.stdout + ferme.stderr);
+    assert.equal(ferme.stdout, reference.stdout);
+    aucuneEcriture(d);
+  });
+}
