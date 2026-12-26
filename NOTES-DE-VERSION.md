@@ -2,6 +2,25 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.1.0 — 2026-12-26
+
+Spec `docs/issues/frontieres-par-le-lint/`, ticket 2 : le lint du socle backend contrôle les imports de la couche infrastructure.
+
+### Ce qui change
+
+- **Un adaptateur d'entrée n'accède pas à la base** (skill `socle-nest-hexagonal`, `apps/api/eslint.rules.mjs`). Dans `infrastructure/<module>/`, le lint refuse à un contrôleur, un webhook ou une tâche planifiée l'import de Kysely, de `src/db/` et d'un port de repository.
+- **Seul un `*.module.ts` importe un adaptateur concret**, ou un autre adaptateur. Une quatrième liste en tête du fichier, `ADAPTATEURS_CONCRETS`, nomme leurs dossiers : `infrastructure/providers/` dans le gabarit.
+- **Le gabarit `apps/api/CLAUDE.md`** énonce l'interdiction faite aux adaptateurs d'entrée, et le critère S1 dit ce que la revue juge encore.
+- Le banc `scripts/frontieres-entre-modules.test.mjs` vérifie les imports refusés, les imports permis et la section que cite chaque message.
+
+### Ce qu'un projet fait pour en profiter
+
+Un projet déjà posé le fait par son propre ticket, après celui de la 9.71.0 :
+
+- Adapter d'abord `ADAPTATEURS_CONCRETS` à son arbre. Un projet qui range ses repositories dans le dossier de leur module y ajoute `infrastructure/*/**/*.repository{,.spec}.ts`, et le motif de ses autres adaptateurs.
+- Reprendre du gabarit `eslint.rules.mjs` la liste, les constantes, le bloc des adaptateurs d'entrée et le bloc « Entre deux modules ».
+- Reporter les passages de `apps/api/CLAUDE.md` (« Golden rule », « Infrastructure », « Contract boundaries ») et la fin du critère S1 dans `docs/agents/criteres-revue.md`.
+
 ## 10.0.0 — 2026-12-23
 
 Spec `docs/issues/paquet-des-skills/`, ticket 3, deuxième PR : le calcul des preuves des cas quitte les projets et vient du paquet privé `@maj-agency/skills`. **Version majeure** : le skill `tickets` ne pose plus `preuves-cas.mjs` ni la grille, et exige ce paquet.
