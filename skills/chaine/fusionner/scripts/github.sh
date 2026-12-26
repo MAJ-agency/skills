@@ -721,12 +721,14 @@ DEMANDE_DE_RELECTURE="le commentaire que rend \`node scripts/chaine/demande.mjs 
 
 # Le régime d'une PR (A-97) : `regime_de_la_pr <base> <created_at>` écrit 7, 8, ou `illisible` (clé mal formée, date),
 # par `regimeDeLaPr` de `revue-exigee.mjs`, sur `origin/<base>` tel qu'il est là. Pour les messages et les renvois
-# (lot 5c) ; la fusion se juge par `revue_du_capitaine`.
+# (lot 5c) ; la fusion se juge par `revue_du_capitaine`. Le chemin du module passe en dernier argument : en premier, le
+# module se croirait lancé en commande (`estPointEntree`) et attendrait l'entrée standard. Rien n'est lu de celle de
+# l'appelant.
 regime_de_la_pr() {
   local dossier='' rc=0
   dossier=$(outils_de_la_base "$1" 2>/dev/null) || dossier=''
-  node --input-type=module -e 'const m = await import(process.argv[1]); const r = m.regimeDeLaPr({ base: process.argv[2], ouverte: process.argv[3] }); process.stdout.write(`${r.regime ?? "illisible"}\n`);' \
-    "$(script_de_la_base "$dossier" revue-exigee.mjs)" "$1" "$2" && rc=0 || rc=$?
+  node --input-type=module -e 'const m = await import(process.argv[3]); const r = m.regimeDeLaPr({ base: process.argv[1], ouverte: process.argv[2] }); process.stdout.write(`${r.regime ?? "illisible"}\n`);' \
+    "$1" "$2" "$(script_de_la_base "$dossier" revue-exigee.mjs)" </dev/null && rc=0 || rc=$?
   [ -z "$dossier" ] || rm -rf "$dossier"
   return "$rc"
 }

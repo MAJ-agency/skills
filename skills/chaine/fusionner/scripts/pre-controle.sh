@@ -42,6 +42,9 @@
 # =============================================================================
 set -euo pipefail
 N=${1:?usage : pre-controle.sh <numéro de PR>}
+# Rien n'est lu sur l'entrée standard : dans une session cloud, elle est ouverte et n'envoie rien. Remplacée avant de
+# charger `github.sh`, pour finir aussi avec l'ancien `github.sh` d'une base qui n'a pas été reposée.
+exec </dev/null
 outils=$(cd "$(dirname "$0")" && pwd)
 . "$outils/github.sh"
 # sujet.sh : à côté (scripts/chaine/), sinon dans le skill sujet du plugin.
