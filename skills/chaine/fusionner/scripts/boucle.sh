@@ -527,6 +527,44 @@ fourche_sautee() { # <n> <fichier de la sortie>
 # dernière pose de `à-fusionner`, puis le plus petit numéro), et les autres attendent leur tour
 # (`[#n] brouillon validé, attend son tour : …`). Dates illisibles (GitHub en panne) : aucun brouillon du sujet à ce
 # tour. `brouillons` : « sujet/<nom>:<numéro> », entre espaces, comme `tenus` ; « panne » à la place du numéro.
+# La mise à jour d'abord (spec strategie-de-ci, règles 2 et 3) : la sortie du brouillon lance la CI complète, qui doit
+# vérifier le code qui sera fusionné. `brouillon_a_jour` précède donc la ligne À SORTIR DU BROUILLON.
+# `brouillon_a_jour <n> <base>` : sortie 0, le brouillon peut sortir (à jour, mis à jour à l'instant, ou base qui n'exige
+# pas une branche à jour) ; 1, il ne sort pas à ce tour. La base décide par `exige_branche_a_jour` (github.sh) ; règle
+# illisible : mise à jour. Le geste est `sujet.sh relancer --brouillon` : index régénérés, push en avance rapide. Un
+# conflit hors index (2) renvoie la PR, qui reste en brouillon ; tout autre échec la laisse en brouillon et dans la file,
+# dit sur une ligne BROUILLON NON MIS À JOUR, repris au tour suivant, sans renvoi. L'échéance se relit avant la mise à
+# jour, qui rejoue le pre-push. `exige_lue` (traiter_sujets) garde la réponse pour develop, lue une fois par tour.
+brouillon_a_jour() {
+  local n=$1 base=$2 exige rc fin fichiers
+  if [[ "$base" == sujet/* ]]; then exige=$(exige_branche_a_jour "$base")
+  else
+    if [ -z "$exige_lue" ]; then
+      exige_lue=$(exige_branche_a_jour "$base")
+      [ "$exige_lue" != illisible ] || echo "[$base] règle de protection illisible (cause ci-dessus) : les brouillons validés sont mis à jour avant leur sortie"
+    fi
+    exige=$exige_lue
+  fi
+  [ "$exige" != non ] || return 0
+  ! echeance_passee || exit "$ECHEANCE_TUBE"
+  bash "$SUJET" relancer --brouillon "$n" 2>&1 | tee "$sortie" | sed "s#^#[\#$n] #"
+  rc=${PIPESTATUS[0]}
+  case "$rc" in
+    0) return 0 ;;
+    2)
+      fichiers=$(fichiers_en_conflit "$base" "$sortie")
+      bash "$outils/renvoyer.sh" "$n" "conflit avec $base hors index générés : ${fichiers:-voir la sortie de sujet.sh relancer}. Fusionner $base dans la branche et le résoudre ; la PR reste en brouillon" ;;
+    *)
+      fin=$({ grep . "$sortie" || true; } | tail -n 1 | tr -d '\r')
+      echo "[#$n] BROUILLON NON MIS À JOUR (sortie $rc) : ${fin:-aucun motif écrit} ; laissée en brouillon et dans la file, reprise au tour suivant (aucun renvoi)" ;;
+  esac
+  return 1
+}
+# Les fichiers d'une sortie 2 de `sujet.sh relancer` : la ligne `conflit avec <base> hors index générés :`, puis les
+# fichiers indentés de deux espaces ; la liste s'arrête à la première autre ligne (fin de ligne CRLF tolérée).
+fichiers_en_conflit() { # <base> <fichier de la sortie>
+  awk -v d="conflit avec $1 hors index générés :" '{ sub(/\r$/, "") } index($0, d) == 1 { f = 1; next } f && /^  [^ ]/ { sub(/^  /, ""); printf "%s`%s`", (k++ ? ", " : ""), $0; next } { f = 0 }' "$2"
+}
 choisir_brouillons() { # <file lue> <sous-PR en route>
   local sujet n d choix lignes
   while IFS= read -r sujet; do
@@ -543,7 +581,7 @@ choisir_brouillons() { # <file lue> <sous-PR en route>
   printf ' '
 }
 traiter_sujets() {
-  local n etat sujet rc tient par liste lue enroute verrou geste tenus=' ' suspendus=' ' brouillons
+  local n etat sujet rc tient par liste lue enroute verrou geste tenus=' ' suspendus=' ' brouillons exige_lue=''
   verifier_arret
   # Séries par spec et piles : regroupées d'office (hors prio:haute et hors-sujet).
   bash "$SUJET" regrouper-series 2>&1 | sed 's#^série #[sujets] REGROUPÉE série #; s#^#  #'
@@ -623,15 +661,17 @@ traiter_sujets() {
         esac ;;
     esac
     case "$etat" in
-      # P-79 : l'agent capitaine sort du brouillon la PR validée, et la sortie du brouillon lance sa CI ; la boucle la
-      # reprend au tour suivant.
+      # P-79 : la PR validée est mise à jour avec sa base (`brouillon_a_jour`), puis l'agent capitaine la sort du
+      # brouillon, ce qui lance sa CI ; la boucle la reprend au tour suivant.
       'brouillon validé')
-        echo "[#$n] À SORTIR DU BROUILLON (develop, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
+        ! brouillon_a_jour "$n" develop ||
+          echo "[#$n] À SORTIR DU BROUILLON (develop, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
       sujet/*' : brouillon validé')
         sujet=${etat%% : *}
         case "$brouillons" in
           *" $sujet:$n "*)
-            echo "[#$n] À SORTIR DU BROUILLON ($sujet, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
+            ! brouillon_a_jour "$n" "$sujet" ||
+              echo "[#$n] À SORTIR DU BROUILLON ($sujet, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
           *" $sujet:panne "*) echo "[#$n] REPRISE à la veille suivante : événements illisibles (GitHub), aucun brouillon de $sujet n'est sorti à ce tour" ;;
           *" $sujet:"*)
             par=${brouillons#*" $sujet:"}
@@ -675,10 +715,8 @@ traiter_sujets() {
         geste="sortie $rc de relancer"
         [ "$rc" != 7 ] || geste="$geste$(date_du_verrou "$n" "$sortie")"
         case "$rc" in
-          # Conflit hors index : `relancer` écrit `conflit avec <sujet> hors index générés :`, puis les fichiers indentés de
-          # deux espaces ; la liste s'arrête à la première autre ligne (fin de ligne CRLF tolérée).
           2)
-            fichiers=$(awk -v d="conflit avec ${etat%% :*} hors index générés :" '{ sub(/\r$/, "") } index($0, d) == 1 { f = 1; next } f && /^  [^ ]/ { sub(/^  /, ""); printf "%s`%s`", (k++ ? ", " : ""), $0; next } { f = 0 }' "$sortie")
+            fichiers=$(fichiers_en_conflit "${etat%% :*}" "$sortie")
             bash "$outils/renvoyer.sh" "$n" "conflit avec ${etat%% :*} hors index générés : ${fichiers:-voir la sortie de sujet.sh relancer}. Fusionner ${etat%% :*} dans la branche et le résoudre" ;;
           # Classée sur la DERNIÈRE ligne de relancer (son `sortir`), jamais sur un motif cherché dans toute la sortie :
           # celle d'un hook relayée peut porter ces mots. Trace de husky (A-22) : le pre-push refuse la mise à jour,

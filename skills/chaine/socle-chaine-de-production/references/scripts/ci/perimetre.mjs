@@ -16,7 +16,8 @@
 //   - PR prête vers develop, main ou `sujet/…` : vérifiée contre sa base ;
 //   - PR en brouillon : arrêt vert immédiat, rien n'est vérifié (décision du produit du 2026-12-08, P-79 : ce vert ne
 //     prouve rien et n'est jamais lu comme une preuve, le capitaine refuse un brouillon et GitHub n'en fusionne aucun ;
-//     seul un pipeline déclenché par l'API, `api`, la vérifie : le capitaine le relance à la sortie du brouillon) ;
+//     seul un pipeline déclenché par l'API, `api`, la vérifie ; la sortie du brouillon par le capitaine lance le pipeline
+//     de la PR, par le déclencheur du projet ou par `relancer-circleci.yml`, jamais par un geste du capitaine) ;
 //   - branche sans PR : la PR est relue pendant au plus 3 minutes (`lirePr`) ; toujours aucune : ROUGE ;
 //   - branche `sujet/…` ou `livraison/…` sans PR : vérifiée contre develop, sans attendre ;
 //   - PR vers une autre base : arrêt vert (`pret` faux), seul vert sans vérification.
@@ -158,8 +159,8 @@ export function brancheDuCapitaine(branche) {
 
 /**
  * La décision sur la PR lue. `{ etat: 'verifier', base, pr }`, `{ etat: 'rouge', note }` ou
- * `{ etat: 'arret', note }`. Un brouillon s'arrête vert, sans vérification ; un pipeline déclenché par l'API (`manuel`, la
- * relance du capitaine à la sortie du brouillon, ou à la main) le vérifie.
+ * `{ etat: 'arret', note }`. Un brouillon s'arrête vert, sans vérification ; un pipeline déclenché par l'API (`manuel` :
+ * `relancer-circleci.yml` à la sortie du brouillon, ou un lancement à la main) le vérifie.
  */
 export function verdict(pr, branche, manuel) {
   if (!pr) {

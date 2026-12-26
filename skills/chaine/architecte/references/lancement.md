@@ -8,6 +8,12 @@ Une session créée par une autre ne reçoit que le dépôt du projet. Les skill
 
 Le prompt est court et renvoie : la procédure est dans le skill que la session lit, le travail dans la spec et les cartes. Il ne recopie aucune règle ; il nomme seulement ce qui ne s'y lit pas. Modèle de forme : le prompt d'une fille, `chaine-de-production.md` § 5.
 
+**Un écart avec un skill.** Qui écrit un prompt de lancement renvoie au skill et ne le reformule pas : une reformulation devient une consigne différente dès que le skill change. S'il faut faire autrement que le skill, il demande d'abord l'accord du responsable du produit (dans un chantier d'un programme, le conducteur passe par l'architecte). Il écrit ensuite l'écart dans le prompt, comme un écart, avec sa raison :
+
+```text
+Écart avec le skill <nom>, « <section> » : <ce que la session fait à la place>. Raison : <raison>. Accord du responsable du produit : <AAAA-MM-JJ>.
+```
+
 ## La mise à niveau, en tête de toute session lancée
 
 Une session cloud ne joue pas le script de son environnement : elle part d'un instantané du disque pris au dernier passage du script (« New sessions start with your dependencies, tools, and Docker images already on disk, and skip the setup script step », documentation de Claude Code, page des environnements cloud) ; le script ne repasse qu'à un changement du script ou des hôtes autorisés, ou à l'expiration de l'instantané (« after roughly seven days »). Constat du 2026-11-14 : quatre sessions lancées dans un même environnement cloud sont parties avec le plugin en 5.0.2 quand `main` était en 7.3.2. Dans la session, `claude plugin marketplace update maj` puis `claude plugin update maj-skills@maj` réussissent en quelques secondes, mais ne changent pas les skills chargés : « Changes to settings or to disk don't reach this layer until you run `/reload-plugins` or start a new session » (page du chargement des plugins), et `/reload-plugins`, que la documentation dit sans effet quand il n'est pas tapé dans la session par un humain (page des commandes de plugin), n'est pas joué ici : un prompt ne peut pas s'ouvrir par « / ». Constaté le même jour : un skill invoqué après la mise à jour par l'outil Skill se charge encore depuis l'ancienne version, alors que les fichiers du marketplace, sous `~/.claude/plugins/marketplaces/maj/`, sont à jour et se lisent avec l'outil de lecture, le `SKILL.md` d'un skill marqué compris ; une session lancée avec cette consigne a suivi le plugin à jour et l'a dit.
