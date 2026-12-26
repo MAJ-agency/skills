@@ -224,6 +224,23 @@ test("une sous-PR est toujours mise à jour avec son sujet, quelle que soit la r
   assert.ok(contient(d, "feat/pr-50", "sujet/lot"));
 });
 
+test("une PR de mise à jour d'un sujet, en retard sur lui, n'est pas mise à jour (une seconde fusion la ferait refuser) : annoncée telle quelle", () => {
+  const { d } = unBrouillon({ base: "sujet/lot" });
+  // develop avance, puis entre dans maj/lot par une fusion partie du sujet ; le sujet avance ensuite.
+  d.branche("develop", "origin/develop", { "docs/de-develop.md": "d\n" });
+  d.git("switch", "-q", "-C", "maj/lot", "origin/sujet/lot");
+  d.git("merge", "-q", "--no-edit", "origin/develop");
+  d.git("push", "-q", "origin", "HEAD:refs/heads/maj/lot");
+  d.branche("sujet/lot", "origin/sujet/lot", { "docs/avance-2.md": "a\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ pulls: d.etat().pulls.map((p) => ({ ...p, head: "maj/lot" })) });
+  const sommet = distant(d, "maj/lot");
+  const r = tour(d);
+  assert.match(r.stdout, /^\[#50\] #50 : PR de mise à jour de sujet\/lot, jamais une seconde fusion : laissée telle quelle$/m, r.stdout + r.stderr);
+  assert.match(r.stdout, aSortir(50, "sujet/lot", VALIDE_LE));
+  assert.equal(distant(d, "maj/lot"), sommet);
+});
+
 test("un échec de la mise à jour autre qu'un conflit : la PR reste en brouillon et dans la file, sans renvoi ; le tour suivant la reprend", () => {
   const { d, sommet } = unBrouillon();
   // Le distant refuse le push de la branche (une règle du dépôt), une seule fois.
