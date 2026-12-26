@@ -34,6 +34,7 @@
     { "nom": "scripts/preuves-sans-repose.test.mjs", "lit": ["skills/chaine/architecte/SKILL.md", "skills/chaine/chantier/SKILL.md", "skills/chaine/tickets/SKILL.md"] },
     { "nom": "scripts/publier-paquet.test.mjs", "lit": ["README.md"] },
     { "nom": "scripts/references-posees.test.mjs", "lit": [] },
+    { "nom": "scripts/regles-du-brouillon.test.mjs", "lit": ["skills/*/*/SKILL.md"] },
     { "nom": "scripts/relancer-circleci.test.mjs", "lit": ["skills/*/*/SKILL.md"] },
     { "nom": "scripts/relecteur.test.mjs", "lit": ["README.md", "skills/*/*/SKILL.md"] },
     { "nom": "scripts/relecture.test.mjs", "lit": ["CONTEXT.md", "NOTES-DE-VERSION.md", "README.md", "skills/chaine/*/SKILL.md"] },
