@@ -73,3 +73,10 @@ Après la fusion, l'architecte relance le capitaine avec le nouveau texte. La pr
 - **Refus de la sortie du brouillon.** Le capitaine l'écrit à l'administrateur dans son compte rendu, comme le veut A-12.
 - **Anciens renvois « en retard ».** Leur exception de plafond a disparu : ceux qu'une PR ouverte porte déjà comptent parmi les trois.
 - **Durées de `poses`, mesurées en local** (quatre cœurs, les parts jouées l'une après l'autre) : 693 s en un seul bloc, 405 s pour la part 1 et 386 s pour la part 2, 71 travaux chacune. Le bloc unique tournait en même temps que d'autres bancs : sa durée est un peu surestimée.
+
+2026-12-26 — Vérification en service, sur MAJ-agency/skills#374, première PR passée par le nouveau circuit (relevé de l'architecte) :
+
+- **Brouillon.** À 15 h 49 UTC, `bancs` est vert en sept secondes, et `perimetre`, `documentation`, `rapides`, `references` et `poses` sont sautés.
+- **Ordre et label** posés sur le brouillon à 16 h 24. Le capitaine sort la PR du brouillon à 16 h 34. La branche était déjà à jour avec `main` : la mise à jour par le capitaine reste à constater sur une autre PR.
+- **Une seule CI complète**, de 16 h 34 à 16 h 44, puis la fusion à 16 h 47.
+- **Durée : 627 s**, soit celle du fait 1. `poses` ne fixe plus l'attente (402 s et 392 s), mais `rapides` dure 617 s et 424 s. Sur la CI de MAJ-agency/skills#371, le même jour, `rapides` durait 351 s et 456 s, pour un run de 494 s. Entre les deux, un banc ajouté a changé la répartition des fichiers entre les deux parts. Suite : ticket [8](8-rapides-repartis-selon-leur-duree.issue.md).
