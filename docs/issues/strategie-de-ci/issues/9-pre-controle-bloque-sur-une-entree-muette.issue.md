@@ -1,6 +1,6 @@
 # Le pré-contrôle ne se bloque plus sur une entrée standard muette
 
-Status: ready-for-agent
+Status: Fait — PR #384
 Type: bug
 Modèle: sonnet — la cause est lue et reproduite ; la correction tient dans deux fichiers, avec un banc.
 Blocked by: 7
@@ -39,3 +39,5 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (règle 1 ; A-
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant du premier est corrigé dans le ticket. Second passage : aucun écart — maj-skills:axe-de-relecture, Opus
+
+2026-12-26 — Choix de la session : `regime_de_la_pr` passe le chemin du module en dernier argument de `node`, après la base et la date d'ouverture. L'ancien `github.sh` que joue le banc du pré-contrôle est reconstruit depuis l'actuel : le banc échoue, avec un message, si l'appel change de forme.
