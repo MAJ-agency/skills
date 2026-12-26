@@ -1928,9 +1928,9 @@ test("CODEOWNERS n'est plus nommé que là où le plugin dit qu'il est retiré",
   const cles = Object.keys(gabarit).filter((c) => c !== "$comment").length;
   exiger(`${REF}/CONTENU.md`, [`${NOMBRES[cles - 1]} clés, et rien d'autre,`, `Une ${ORDINAUX[cles]}, facultative et absente du gabarit : \`preparerCapitaine\``]);
   // Le compte des ADR que le socle pose est celui des gabarits suivis par git sous references/adr/ (pas celui du
-  // disque : un fichier non suivi n'y compte pas), moins celui de CODEOWNERS, gardé pour mémoire : le skill, son
+  // disque : un fichier non suivi n'y compte pas), moins celui de CODEOWNERS, gardé pour mémoire, et celui d'un écart de CI, posé seulement pour un écart : le skill, son
   // CONTENU.md et le README disent ce nombre, et le skill nomme chaque gabarit posé.
-  const poses = fichiers.filter((f) => f.startsWith(`${REF}/adr/`) && f !== ADR_CODEOWNERS).map((f) => f.slice(`${REF}/adr/`.length));
+  const poses = fichiers.filter((f) => f.startsWith(`${REF}/adr/`) && f !== ADR_CODEOWNERS && f !== `${REF}/adr/ADR_ALL_ARC-N-ecart-de-ci.md`).map((f) => f.slice(`${REF}/adr/`.length));
   const combien = NOMBRES[poses.length - 1];
   exiger(`${SOCLE_CHAINE}/SKILL.md`, [`la méthode docs/agents/chaine-de-production.md et ${combien.toLowerCase()} ADR`, `\`node scripts/docs/next-id.mjs ADR ALL ARC\` ${combien.toLowerCase()} fois, de suite`, ...poses.map((f) => `${f}\``)]);
   exiger(`${REF}/CONTENU.md`, [`${combien} gabarits, numérotés à l'installation`]);

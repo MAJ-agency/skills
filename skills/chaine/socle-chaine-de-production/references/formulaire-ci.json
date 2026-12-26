@@ -1,0 +1,155 @@
+{
+  "$comment": "Formulaire des réglages de CI (skill socle-chaine-de-production, étape 1 ; skill architecte, « La repose des réglages de CI »). Chaque entrée de `appels` est un appel de l'outil AskUserQuestion, dans l'ordre ; le second se fait seulement après l'option que nomme son `apres`. La description d'une option est son `effet` suivi de son `exemple`. `valeur` est ce que la réponse écrit : le choix de la CI pour la question `ci`, la clé `ci.<reglage>` de .claude/chaine.json pour les autres. `repose` et `developSansExigence` changent ces questions ; ils se cumulent.",
+  "appels": [
+    {
+      "questions": [
+        {
+          "id": "reglages",
+          "header": "Réglages",
+          "question": "Quels réglages de CI ?",
+          "options": [
+            {
+              "label": "Garder tous les réglages recommandés",
+              "effet": "La session écrit les réglages recommandés et ne pose plus de question sur eux.",
+              "exemple": "Par exemple, la CI ne joue les tests de base de données que si le diff peut les faire échouer."
+            },
+            {
+              "label": "Choisir un par un",
+              "effet": "La session pose une question pour chaque réglage.",
+              "exemple": "Par exemple, vous choisissez ce que le hook joue avant un push."
+            }
+          ]
+        },
+        {
+          "id": "ci",
+          "header": "CI",
+          "question": "Les deux CI appliquent les mêmes règles de qualité, et diffèrent par la facturation et les réglages de l'administrateur. Quelle CI ?",
+          "options": [
+            {
+              "label": "CircleCI (Recommandé)",
+              "valeur": "circleci",
+              "effet": "Le socle pose la CI sur CircleCI, la CI des projets de l'organisation depuis le 2026-11-26.",
+              "exemple": "Par exemple, l'administrateur crée un jeton GitHub en lecture et la planification hebdomadaire."
+            },
+            {
+              "label": "GitHub Actions",
+              "valeur": "actions",
+              "effet": "Le socle pose la CI sur GitHub Actions, si le projet a ses minutes Actions.",
+              "exemple": "Par exemple, l'administrateur ne crée ni jeton GitHub en lecture ni planification."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "apres": "Choisir un par un",
+      "questions": [
+        {
+          "id": "testDb",
+          "reglage": "testDb",
+          "header": "test-db",
+          "question": "Quand la CI joue-t-elle les tests de base de données (test-db) sur une PR ?",
+          "options": [
+            {
+              "label": "Si le diff le demande (Recommandé)",
+              "valeur": "si-concerne",
+              "effet": "La CI joue test-db sur une PR vers develop seulement si le diff peut le faire échouer.",
+              "exemple": "Par exemple, une PR qui ne change qu'un écran ne le joue pas."
+            },
+            {
+              "label": "Sur toute PR",
+              "valeur": "toujours",
+              "effet": "La CI joue test-db sur toute PR hors brouillon, sauf une PR de documentation seule.",
+              "exemple": "Par exemple, une PR qui ne change qu'un écran le joue aussi."
+            }
+          ]
+        },
+        {
+          "id": "apresFusionDevelop",
+          "reglage": "apresFusionDevelop",
+          "header": "Après fusion",
+          "question": "Que rejoue la CI après une fusion dans develop ?",
+          "options": [
+            {
+              "label": "Rien (Recommandé)",
+              "valeur": "rien",
+              "effet": "La fusion dans develop ne lance aucun job : la PR a déjà vérifié ce code, car develop exige une branche à jour.",
+              "exemple": "Par exemple, le capitaine fusionne une PR et la CI ne tourne pas."
+            },
+            {
+              "label": "Toute la CI",
+              "valeur": "tout",
+              "effet": "La CI rejoue tous les jobs après chaque fusion dans develop.",
+              "exemple": "Par exemple, chaque PR fusionnée lance une CI complète de plus."
+            }
+          ]
+        },
+        {
+          "id": "brouillon",
+          "reglage": "brouillon",
+          "header": "Brouillon",
+          "question": "Quels jobs la CI joue-t-elle sur une PR en brouillon ?",
+          "options": [
+            {
+              "label": "Rien de plus (Recommandé)",
+              "valeur": [],
+              "effet": "La CI ne joue aucun job du projet sur un brouillon.",
+              "exemple": "Par exemple, les tests tournent quand le capitaine sort la PR du brouillon."
+            },
+            {
+              "label": "qualite",
+              "valeur": ["qualite"],
+              "effet": "La CI joue aussi le job qualite (la commande pnpm check) sur un brouillon.",
+              "exemple": "Par exemple, une erreur de lint apparaît dès le premier push du brouillon."
+            },
+            {
+              "label": "qualite et test-db",
+              "valeur": ["qualite", "test-db"],
+              "effet": "La CI joue aussi qualite et test-db sur un brouillon, dans les mêmes cas que sur la PR prête.",
+              "exemple": "Par exemple, un test de base de données en échec apparaît avant la sortie du brouillon."
+            }
+          ]
+        },
+        {
+          "id": "prePush",
+          "reglage": "prePush",
+          "header": "Pre-push",
+          "question": "Que joue le hook pre-push sur la machine avant un push ?",
+          "options": [
+            {
+              "label": "qualite (Recommandé)",
+              "valeur": "qualite",
+              "effet": "Avant un push, le hook joue la commande pnpm check.",
+              "exemple": "Par exemple, une erreur de type arrête le push, et les tests de base de données tournent en CI."
+            },
+            {
+              "label": "qualite et test-db",
+              "valeur": "qualite+test-db",
+              "effet": "Le hook joue aussi les tests de base de données avant un push, dans les cas d'une PR vers develop.",
+              "exemple": "Par exemple, un push qui change une requête attend la fin de ces tests."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "repose": {
+    "sans": ["ci"],
+    "options": [
+      "Garder tous les réglages recommandés",
+      {
+        "label": "Garder les réglages en place",
+        "effet": "La session écrit les réglages que le projet applique aujourd'hui et demande seulement ceux qu'elle ne sait pas lire.",
+        "exemple": "Par exemple, un projet qui rejoue la CI après chaque fusion la rejoue encore."
+      },
+      "Choisir un par un"
+    ],
+    "valeurEnPlace": "Valeur en place : <valeur>.",
+    "inconnue": "inconnue"
+  },
+  "developSansExigence": {
+    "sans": ["apresFusionDevelop"],
+    "impose": { "apresFusionDevelop": "tout" },
+    "annonce": "develop n'exige pas une branche à jour : la CI rejouera tous les jobs après chaque fusion dans develop (réglage « tout »). Avec la case « Require branches to be up to date before merging » de chaine-admin.md, le réglage « rien » devient possible."
+  }
+}
