@@ -52,3 +52,11 @@ Deux cas voisins ont le même effet :
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Opus
+
+2026-12-26 — Choix de la session :
+
+- **Un brouillon renvoyé par la boucle** (`RENVOI`) perd aussi sa retenue : il a quitté la file, même si la veille ne l'a pas vu. Étiqueté de nouveau avant la sonde suivante, il retrouve un essai.
+- **La section « Veille »** de `fusionner/SKILL.md` est la fin de la section « Boucle ».
+- **Le test « pied altéré » de `scripts/depot.test.mjs`** comptait deux lignes vides comme un ordre mal formé : ce cas passe dans le test neuf, où il vaut (point 4).
+- **Fichiers touchés en plus de la liste** : `fusionner/references/CONTENU.md` (ce que fait la veille), `chaine-de-production.md` du socle (deux résumés de la veille, remplacés par un renvoi), la spec (A-22, fichiers changés) et le ticket 3 (sa limite relevée renvoie ici).
+- **Limite relevée, non traitée ici.** Une PR à l'état « vers sujet/<nom> » (son ticket déclare un sujet, elle vise encore `develop`), en brouillon ou non, ne relance pas la boucle non plus. La boucle la recible au lancement suivant. Ce comportement existait avant ce ticket.
