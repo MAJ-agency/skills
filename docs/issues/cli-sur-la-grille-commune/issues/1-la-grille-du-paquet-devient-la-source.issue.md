@@ -1,6 +1,6 @@
 # La grille du paquet devient la source, version 0.1.1
 
-Status: ready-for-agent
+Status: Fait — PR #372
 Type: task
 Label: contre-revue
 Modèle: sonnet — une clé retirée d'un JSON et de son contrôle, des commentaires et deux bancs ajustés, un numéro de version, puis une publication par un workflow existant.
@@ -37,7 +37,7 @@ Spec : [`../cli-sur-la-grille-commune.spec.md`](../cli-sur-la-grille-commune.spe
 6. **La version est `0.1.1`** dans `paquet/package.json`, `paquet/index.mjs` et les deux assertions de `paquet/index.test.mjs`. Un correctif, pas `0.2.0` : la plage `^0.1.0` que pose le skill `tickets` le reçoit, et aucune sortie de `maj-preuves` ne change. Les mentions « `^0.1.0` » et « antérieur à 0.1.0 » sous `skills/` et `scripts/` ne changent pas. Si un cas de `scripts/publier-paquet.test.mjs` dépend de la version de `paquet/package.json`, seule la version attendue y change.
 7. **La publication**, après la fusion de la PR 1 : les décisions 17 et 18 de `../../paquet-des-skills/issues/2-calcul-et-grille-dans-le-paquet.issue.md` valent ici, avec `inputs[version]=0.1.1`.
 8. **Sous `## Comments`**, dans la PR 2 : la PR 1, le lien et les lignes de chaque run, puis « version 0.1.1 publiée et installée » ou « version 0.1.1 non publiée — <cause> ». `Status:` devient `Fait — PR #<numéro de la PR 2>`.
-9. **Pas de version du plugin, pas de note** : ni `NOTES-DE-VERSION.md`, ni `.claude-plugin/plugin.json`, ni aucun fichier sous `skills/` ne change.
+9. ~~**Pas de version du plugin, pas de note** : ni `NOTES-DE-VERSION.md`, ni `.claude-plugin/plugin.json`, ni aucun fichier sous `skills/` ne change.~~ Amendée par l'architecte le 2026-12-26 : deux phrases du skill `tickets` (`SKILL.md` et `references/CONTENU.md`) disaient encore que la grille reprend les valeurs de la CLI. La PR 1 les corrige, passe le plugin à 10.1.1 et ajoute sa note dans `NOTES-DE-VERSION.md`. Rien d'autre sous `skills/` ne change.
 
 ## Surfaces
 
@@ -51,7 +51,7 @@ Spec : [`../cli-sur-la-grille-commune.spec.md`](../cli-sur-la-grille-commune.spe
 | Les commentaires de `preuves.mjs`, décision 3                             | sans test : la contre-revue lit le diff                                                                                                                  |
 | La version, décision 6                                                    | `paquet/index.test.mjs`                                                                                                                                  |
 | La publication et le compte rendu, décisions 7 et 8                       | sans test : deux runs réels, leurs liens et leurs lignes sous `## Comments`, lus à la contre-revue de la PR 2                                            |
-| Rien dans le plugin, décision 9                                           | sans test : la contre-revue lit le diff                                                                                                                  |
+| Le plugin, décision 9 amendée                                             | sans test : la contre-revue lit le diff                                                                                                                  |
 
 ## Vérification
 
@@ -69,3 +69,8 @@ Spec : [`../cli-sur-la-grille-commune.spec.md`](../cli-sur-la-grille-commune.spe
 - 2026-12-26 — Ticket écrit par l'architecte, d'après la spec (ticket prévu 1).
 - 2026-12-26 — Relu seul avant le code, premier passage : deux bloquants (la preuve du refus de `reference` dans la grille d'un projet, la preuve du texte de `$comment`), corrigés aux décisions 4 et 5 — maj-skills:axe-de-relecture, Sonnet.
 - 2026-12-26 — Relu seul avant le code, second passage : un bloquant (l'ordre des clés de `ANCIENNE`), corrigé à la décision 5 et vérifié en jouant les décisions 1, 5 et 6 dans une copie jetable du dépôt — maj-skills:axe-de-relecture, Sonnet.
+- 2026-12-26 — Décision 9 amendée par l'architecte : deux phrases du skill `tickets` corrigées, plugin 10.1.1. Trouvé par la revue de ticket (axe Documentation).
+- 2026-12-26 — PR 1 : MAJ-agency/skills#370, fusionnée.
+- 2026-12-26 — Essai à blanc de la version 0.1.1 sur `main` : https://github.com/MAJ-agency/skills/actions/runs/51963565551. Job `publier` réussi, job `installer` non joué (essai à blanc). Ligne « le paquet existe ; la version 0.1.1 n'est pas publiée ».
+- 2026-12-26 — Publication de la version 0.1.1 sur `main` : https://github.com/MAJ-agency/skills/actions/runs/51963630605. Jobs `publier` et `installer` réussis. Lignes « installé : @maj-agency/skills@0.1.1 » et « maj-preuves : hors-pivot, sortie 0 ».
+- 2026-12-26 — version 0.1.1 publiée et installée.
