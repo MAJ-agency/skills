@@ -57,4 +57,4 @@ En service : la CI complète suivante donne la durée des deux tranches, à comp
 - **Ligne de tranche.** `jouer rapides --tranche` écrit le nombre de bancs et le poids total de sa tranche.
 - **Banc du vrai dépôt.** Il passe sans `scripts/bancs-durees.json` : sinon `mesurer`, qui le joue, ne pourrait pas créer le fichier.
 
-2026-12-26 — Première mesure, sur une session cloud à quatre cœurs : 134 bancs, joués en 857 s. La tranche 1 compte 67 bancs pour 1 286 s de durées cumulées, la tranche 2 compte 67 bancs pour 1 286 s. Le banc le plus long, `une-sous-pr-a-la-fois.test.mjs`, dure 424 s.
+2026-12-26 — Première mesure, sur une session cloud à quatre cœurs : 134 bancs, joués en 861 s. La tranche 1 compte 66 bancs pour 1 292 s de durées cumulées, la tranche 2 compte 68 bancs pour 1 292 s. Le banc le plus long, `une-sous-pr-a-la-fois.test.mjs`, dure 425 s.
