@@ -1008,6 +1008,49 @@ checks_exiges() {
   printf '%s\n' "$exiges"
 }
 
+# La branche `<base>` exige-t-elle une branche à jour avant une fusion ? Écrit « oui », « non » ou « illisible » (la cause
+# sur la sortie d'erreur), sortie 0. Un `sujet/…` : oui, sans lecture (aucune règle de protection, une sous-PR est toujours
+# mise à jour) ; `main` et `staging`, les branches de promotion : non, sans lecture. Toute autre base : les rulesets
+# (`rules/branches/<base>`, `strict_required_status_checks_policy`) ET l'ancienne protection (`branches/<base>/protection`,
+# `required_status_checks.strict`), que GitHub cumule. L'une exige : oui. Aucune, les deux lues : non. Aucune, et l'une
+# n'a pas pu être lue : illisible, que l'appelant traite comme oui. Un 404 « Branch not protected » de l'ancienne
+# protection est une réponse (aucune exigence) ; tout autre 404 est une lecture qui a échoué.
+exige_branche_a_jour() {
+  local base=$1 route lu ruleset=illisible classique=illisible erreur causes=''
+  case $base in
+    sujet/*) echo oui; return 0 ;;
+    main | staging) echo non; return 0 ;;
+  esac
+  erreur=$(mktemp)
+  route="$DEPOT/rules/branches/$(uri "$base")"
+  if lu=$(lire_github "$route?per_page=100" --paginate 2>"$erreur"); then
+    ruleset=$(jq -rs 'if all(.[]; type == "array") then [.[][]] else error("forme") end
+      | if all(.[]; type == "object" and (.type | type) == "string") then . else error("forme") end
+      | [.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy]
+      | if all(.[]; type == "boolean") then (if any then "oui" else "non" end) else error("forme") end' <<<"$lu" 2>/dev/null) ||
+      { ruleset=illisible; causes="GitHub illisible ($route) : règles d'une forme inattendue"$'\n'; }
+  else
+    causes=$(cat "$erreur")$'\n'
+  fi
+  route="$DEPOT/branches/$(uri "$base")/protection"
+  if lu=$(lire_github "$route" 2>"$erreur"); then
+    classique=$(jq -r 'if type != "object" then error("forme") else .required_status_checks end
+      | if . == null then "non" elif type == "object" and (.strict | type) == "boolean" then (if .strict then "oui" else "non" end)
+        else error("forme") end' <<<"$lu" 2>/dev/null) ||
+      { classique=illisible; causes+="GitHub illisible ($route) : protection d'une forme inattendue"$'\n'; }
+  elif grep -qE 'Branch not protected \(HTTP 404\)' "$erreur"; then
+    classique=non
+  else
+    causes+=$(cat "$erreur")$'\n'
+  fi
+  rm -f "$erreur"
+  case "$ruleset $classique" in
+    *oui*) echo oui ;;
+    'non non') echo non ;;
+    *) printf '%s' "$causes" >&2; echo illisible ;;
+  esac
+}
+
 # Attend la CI exigée de `<sommet>`, la tête de la PR `<pr>` : le sommet sur la PR (5 min au plus), un check exigé
 # apparu (5 min), puis le verdict de tous (60 min). Liste des exigés lue dans la protection de develop : les checks du
 # sommet ne montrent que ceux déjà créés, et un check de synthèse (qui attend toute une matrice) n'apparaît qu'en fin

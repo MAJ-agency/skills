@@ -103,7 +103,7 @@ Remettre à l'humain **la liste de `chaine-admin.md`** : rien de la chaîne ne t
 
    La nouvelle config est celle du gabarit : une retouche propre au projet dans l'ancienne ne passe pas. Le script le signale par une ligne `écart <config>` quand l'ancienne config diffère de ce que cette version du plugin y poserait, et par une ligne `resté <fichier>` chaque fichier de l'ancienne CI qu'il ne connaît pas, laissé en place. La session lit l'ancienne config dans l'historique (`git show HEAD:<config>`), reporte chaque retouche propre au projet dans la nouvelle et retire un fichier resté qui servait l'ancienne CI, dans la même PR, et le dit dans le corps de la PR.
 4. **Le contrôle.** `pnpm check` du projet, vert.
-5. **La PR.** Commit `chore(ci): passe à <CircleCI|GitHub Actions>`, push, puis la PR par `gh api` (REST, `POST repos/{owner}/{repo}/pulls`), vers la base du projet. Son corps liste les fichiers changés (la sortie du script) et les cases **CI** et **Lire les paquets privés de l'organisation** de `docs/agents/chaine-admin.md`, que l'admin joue. La PR touche des chemins sensibles (`.circleci/**`, `.github/workflows/**`) : elle est relue en régime sensible.
+5. **La PR.** Commit `chore(ci): passe à <CircleCI|GitHub Actions>`, push, puis la PR **en brouillon** par `gh api` (REST, `POST repos/{owner}/{repo}/pulls`, `-F draft=true`), vers la base du projet ; elle y reste, le capitaine la sort du brouillon. Son corps liste les fichiers changés (la sortie du script) et les cases **CI** et **Lire les paquets privés de l'organisation** de `docs/agents/chaine-admin.md`, que l'admin joue. La PR touche des chemins sensibles (`.circleci/**`, `.github/workflows/**`) : elle est relue en régime sensible.
 
 ## Ce que ce skill ne fait pas
 

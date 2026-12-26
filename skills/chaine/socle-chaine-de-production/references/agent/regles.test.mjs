@@ -452,6 +452,46 @@ test('gh en écriture vers une branche, un fichier ou une règle de branche est 
     assert.equal(decisionCommande(commande), null, commande);
 });
 
+test('GraphQL : markPullRequestReadyForReview et convertPullRequestToDraft passent, seules dans une requête lisible (strategie-de-ci, A-13)', () => {
+  const corps = (m, id = '$id') => `${m}(input: {pullRequestId: ${id}}) { pullRequest { isDraft } }`;
+  const avecVariable = (m) => `'mutation($id: ID!) { ${corps(m)} }'`;
+  for (const m of ['markPullRequestReadyForReview', 'convertPullRequestToDraft'])
+    for (const commande of [
+      `gh api graphql -f query=${avecVariable(m)} -f id=PR_kwDO1`,
+      `gh api graphql -f id=PR_kwDO1 -f query=${avecVariable(m)} --jq '.data'`,
+      `gh api -X POST /graphql -F id=PR_kwDO1 -f query='mutation Sortir($id: ID!) { pr: ${corps(m)} }'`,
+      `gh api graphql -f query='mutation { ${corps(m, '"PR_kwDO1"')} }'`,
+      `gh api graphql -f query="mutation { ${corps(m, '\\"PR_kwDO1\\"')} }"`,
+      `gh api graphql \\\n  -f query=${avecVariable(m)} \\\n  -f id=PR_kwDO1`,
+      `gh api repos/o/r/pulls/3 --jq .node_id && gh api graphql -f query=${avecVariable(m)} -f id=PR_kwDO1`,
+    ])
+      assert.equal(decisionCommande(commande), null, commande);
+});
+
+const PRETE = 'markPullRequestReadyForReview(input: {pullRequestId: $id}) { clientMutationId }';
+for (const [forme, commande] of Object.entries({
+  'une autre mutation': `gh api graphql -f query='mutation($id: ID!) { mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une autre mutation sous le nom d’une permise, en alias': `gh api graphql -f query='mutation($id: ID!) { markPullRequestReadyForReview: mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une opération nommée comme une permise': `gh api graphql -f query='mutation markPullRequestReadyForReview($id: ID!) { mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une seconde mutation dans la même opération': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'les deux permises ensemble': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} convertPullRequestToDraft(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une seconde opération': `gh api graphql -f query='mutation A($id: ID!) { ${PRETE} } mutation B($id: ID!) { mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f operationName=B -f id=PR_1`,
+  'une seconde mutation dans une autre commande': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -f id=PR_1 && gh api graphql -f query='mutation { deleteRef(input: {refId: "R"}) { clientMutationId } }'`,
+  'query=@fichier': 'gh api graphql -F query=@markPullRequestReadyForReview.graphql',
+  'query=@fichier après une requête permise': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -F query=@q.graphql`,
+  'une variable lue dans un fichier': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -F id=@id.txt`,
+  '--input': `gh api graphql --input markPullRequestReadyForReview.json`,
+  '--input à côté d’une requête permise': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -f id=PR_1 --input q.json`,
+  'une requête dans une variable du shell': `Q='mutation($id: ID!) { ${PRETE} }'; gh api graphql -f query="$Q" -f id=PR_1`,
+  'une expansion du shell entre guillemets': `gh api graphql -f query="mutation { markPullRequestReadyForReview(input: {pullRequestId: \\"$ID\\"}) { clientMutationId } }"`,
+  'une substitution dans un champ': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -f id=$(cat id.txt)`,
+  'un commentaire GraphQL qui cache la fin': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} # }\n mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une requête non fermée': `gh api graphql -f query='mutation($id: ID!) { ${PRETE}' -f id=PR_1`,
+  'une permise dans un texte relu par bash -c': `bash -c "gh api graphql -f query='mutation { mergePullRequest }' # markPullRequestReadyForReview"`,
+  'une permise à côté d’une fusion': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -f id=PR_1 && gh pr merge 3`,
+}))
+  test(`GraphQL refusé : ${forme}`, () => assert.equal(decisionCommande(commande)?.decision, 'refuser', commande));
+
 test('contournements relevés pendant le ticket 27 : champ gh collé ou route après un champ à blancs, $\'git\', casse, programme caché derrière un mot en /git, séparateur cité, option en /git après le programme, fragment ou option groupée de gh, git après une substitution, branche en ./ ou à barre finale, substitution parenthésée, -n et --no-veri… de git commit, mot cité seul', () => {
   const ctx = { brancheCourante: () => 'feat/x' };
   const sujet = 'sujet/x';
