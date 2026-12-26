@@ -528,7 +528,10 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     const pkg = JSON.parse(readFileSync(p, 'utf8'));
     // `tickets` (son étape 1) : le gate des tickets d'un côté, les bancs des scripts de l'autre (A-6 de la spec
     // `documentation-seule`) ; l'étape 6 du socle ajoute `scripts/ci/*.test.mjs` aux bancs.
-    pkg.scripts['check:tickets'] = 'node scripts/verify/tickets.mjs && node scripts/verify/coherence-doc.mjs && node scripts/verify/preuves-cas.mjs --controle && node scripts/docs/poses-du-plugin.mjs --check';
+    // Avant la copie : la ligne du scope et le paquet du calcul des preuves, que `node_modules` du dépôt porte déjà.
+    pkg.devDependencies = { ...pkg.devDependencies, '@maj-agency/skills': '^0.1.0' };
+    writeFileSync(join(projet, '.npmrc'), '@maj-agency:registry=https://npm.pkg.github.com\n');
+    pkg.scripts['check:tickets'] = 'node scripts/verify/tickets.mjs && node scripts/verify/coherence-doc.mjs && maj-preuves --controle && node scripts/docs/poses-du-plugin.mjs --check';
     pkg.scripts['check:bancs'] = 'node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs scripts/ci/*.test.mjs';
     pkg.scripts['check:migrations-ordre'] = 'node scripts/chaine/migrations-ordre.mjs origin/develop HEAD';
     pkg.scripts['check:settings'] = 'node scripts/verify/settings-json.mjs';
@@ -553,8 +556,8 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     for (const [etape, avant] of etapes) t = insererEtape(t, etape, { avant });
     writeFileSync(k, t);
     // Les déclarations des étapes de la chaîne (skill `documentation-seule`) : les chemins que leurs scripts ouvrent.
-    // `check:tickets` : `docs/` (tickets.mjs, coherence-doc.mjs et preuves-cas.mjs lisent les tickets, specs, cartes,
-    // règles et fiches sous docs/ ; preuves-cas.mjs, tout ticket changé, où qu'il soit), le glossaire (coherence-doc.mjs : GLOSSARY.md, sinon CONTEXT.md) ;
+    // `check:tickets` : `docs/` (tickets.mjs, coherence-doc.mjs et maj-preuves lisent les tickets, specs, cartes,
+    // règles et fiches sous docs/ ; maj-preuves, tout ticket changé, où qu'il soit), le glossaire (coherence-doc.mjs : GLOSSARY.md, sinon CONTEXT.md) ;
     // poses-du-plugin.mjs ne lit que .prettierignore. Les autres ne lisent que des scripts ou de la configuration.
     declarer(
       ['check:tickets', ['docs/', '**/*.issue.md', 'GLOSSARY.md', 'CONTEXT.md']],

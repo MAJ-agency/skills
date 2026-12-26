@@ -1948,8 +1948,9 @@ clore() {
 }
 
 # A-249, A-256 (8) : le gate `tickets` du projet (`scripts/verify/tickets.mjs`, skill `tickets`) joué sur le sommet qui
-# part, dans un worktree détaché, jamais dans l'arbre de travail : la CI le jouera sur ce sommet. Un script `node` sans
-# dépendance, jamais `pnpm`. Sortie 0 : rien ; 2 (il ne peut pas se lancer) : dit, non joué ; autre : le worktree retiré
+# part, dans un worktree détaché, jamais dans l'arbre de travail : la CI le jouera sur ce sommet. Un script `node`,
+# jamais `pnpm` ; il lit le calcul des preuves dans le paquet `@maj-agency/skills` : le `node_modules` du dépôt courant,
+# s'il existe, est lié dans le worktree, comme le fait `jouer_dans_worktree` (`github.sh`, skill fusionner). Sortie 0 : rien ; 2 (il ne peut pas se lancer) : dit, non joué ; autre : le worktree retiré
 # d'abord, puis le refus (sortie 9 de `carte <nom>`). Le worktree est retiré dans tous les cas.
 GATE_DOSSIER='' GATE_ERREUR=''
 retirer_gate_tickets() {
@@ -1959,7 +1960,7 @@ retirer_gate_tickets() {
   GATE_DOSSIER='' GATE_ERREUR=''
 }
 gate_tickets_du_sommet() {
-  local sommet=$1 dossier erreur statut=0 derniere
+  local sommet=$1 dossier erreur statut=0 derniere racine
   if ! git cat-file -e "$sommet:scripts/verify/tickets.mjs" 2>/dev/null; then
     echo "gate tickets absent du sommet : non joué"
     return 0
@@ -1976,6 +1977,8 @@ gate_tickets_du_sommet() {
     retirer_gate_tickets
     refuser "worktree du sommet impossible ($derniere) : gate tickets non joué, rien n'est poussé"
   fi
+  racine=$(git rev-parse --show-toplevel)
+  [ ! -d "$racine/node_modules" ] || [ -e "$dossier/sommet/node_modules" ] || ln -s "$racine/node_modules" "$dossier/sommet/node_modules"
   (cd "$dossier/sommet" && env -u PROJET_RACINE node scripts/verify/tickets.mjs) >&2 2>"$erreur" || statut=$?
   git worktree remove --force "$dossier/sommet" >/dev/null 2>&1 || true
   rm -rf "$dossier"

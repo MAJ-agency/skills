@@ -17,25 +17,15 @@ const exiger = (chemin, phrases) => {
 };
 const FICHE_ANCHORPOST = `${SKILLS_CHAINE}/anchorpost/references/rules/anchorpost.md`;
 
-// K5 de la preuve suffisante (SPEC_ALL_ANC-5 § 8) : le skill `anchorpost` suit la CLI 2.0.0, publique, au pivot 3.
-test("le skill anchorpost suit la CLI 2.0.0 : manifeste au schéma 3, CLI publique sans jeton, passage au pivot 3", () => {
+// K5 de la preuve suffisante (SPEC_ALL_ANC-5 § 8) : le skill `anchorpost` suit la CLI 2.0.x, au pivot 3.
+test("le skill anchorpost suit la CLI 2.0.x : manifeste au schéma 3, passage au pivot 3", () => {
   const ANCHORPOST = `${SKILLS_CHAINE}/anchorpost`;
   const manifeste = JSON.parse(readFileSync(join(RACINE, ANCHORPOST, "references/manifest.json"), "utf8"));
   assert.equal(manifeste.schema, "3");
   assert.equal(manifeste.sufficiency, "observe", "un projet adopte en observe ; enforce est une décision du produit");
   assert.deepEqual(Object.keys(manifeste.contexts[0].floor), ["date", "proven", "partial"]);
   assert.match(manifeste.$comment, /prouvées \(un cas nominal déclaré, chaque cas attendu prouvé et, dès medium, chaque famille répondue\)/, "le commentaire du gabarit dit « prouvée » comme la CLI");
-  const skill = readFileSync(join(RACINE, ANCHORPOST, "SKILL.md"), "utf8");
-  assert.doesNotMatch(skill.split("## Étape 2")[0], /read:packages|_authToken=\$\{NODE_AUTH_TOKEN\}/, "l'installation ne demande plus de jeton");
-  const etape1 = skill.split("## Étape 1")[1].split("## Étape 2")[0];
-  assert.ok(etape1.indexOf("retire d'abord ces deux lignes") >= 0 && etape1.indexOf("retire d'abord ces deux lignes") < etape1.indexOf("pnpm add -Dw"), "les lignes de GitHub Packages se retirent avant pnpm add, qui sinon y cherche le paquet");
-  assert.doesNotMatch(skill, /paquet privé|CLI privée/, "le skill ne dit plus nulle part la CLI privée (l'étape 7, l'ADR)");
-  for (const f of ["references/fragments/admin.md", "references/adr/ADR_ALL_ARC-N-index-anchorpost.md"])
-    assert.doesNotMatch(readFileSync(join(RACINE, ANCHORPOST, f), "utf8"), /paquet (npm )?privé sur GitHub Packages, installé|network secret pour l'hôte/, `${f} : la recette du jeton est retirée`);
   exiger(`${ANCHORPOST}/SKILL.md`, [
-    "La CLI est un paquet npm **public** sur npmjs.com (Anchorpost `ADR_ALL_ARC-16`) : une installation ordinaire, sans jeton ni `.npmrc` particulier.",
-    "2. `pnpm add -Dw @maj-agency/anchorpost@^2.0.3`",
-    "1. Les deux lignes de GitHub Packages retirées de `.npmrc` s'il les porte (étape 1, point 1), puis `pnpm add -Dw @maj-agency/anchorpost@^2.0.3`",
     "2. `pnpm exec anchorpost migrate manifest` (le plan, rien n'est écrit), puis `pnpm exec anchorpost migrate manifest --apply` : la commande que nomme l'alerte `manifest-schema-old`.",
     "Jamais `init --force`.",
     "## Passer au pivot 3 (`pivot-3`)",
@@ -94,24 +84,54 @@ test("la fiche anchorpost dit comment écrire une criticité, un cas, une étiqu
   assert.ok(lignesFiche < 200, `${FICHE_ANCHORPOST} : ${lignesFiche} lignes, moins de deux cents (budget-contexte)`);
 });
 
-// Ticket 92 : la CLI 2.0.3 publiée (npmjs.com, 2026-11-23), et `floor.by` une clé de `roles` (A-284 d'Anchorpost).
-test("le skill anchorpost installe la CLI à ^2.0.3, partout, et dit que floor.by est une clé de roles", () => {
+// Ticket 3 de paquet-des-skills, décision 6 : la CLI est privée, sur GitHub Packages (Anchorpost `ADR_ALL_ARC-24`).
+const CASE_DU_REGISTRE = "« Lire les paquets privés de l'organisation »";
+const etape1 = () => plat(readFileSync(join(RACINE, SKILLS_CHAINE, "anchorpost/SKILL.md"), "utf8").split("## Étape 1")[1].split("## Étape 2")[0]);
+test("le skill anchorpost dit la CLI privée sur GitHub Packages : la ligne du scope se pose avant l'installation", () => {
   const ANCHORPOST = `${SKILLS_CHAINE}/anchorpost`;
-  // Aucune installation de la CLI à une autre plage que ^2.0.3, dans aucun texte du plugin hors des tickets : `@^2` seul,
-  // ou `@^2.0.2`, garde une 2.0.x plus ancienne déjà installée ; de même la forme de dépendance `"@maj-agency/anchorpost": "<plage>"`.
+  const ADR = `${ANCHORPOST}/references/adr/ADR_ALL_ARC-N-index-anchorpost.md`;
+  const ADMIN = `${ANCHORPOST}/references/fragments/admin.md`;
+  exiger(`${ANCHORPOST}/SKILL.md`, ["La CLI est un paquet **privé** de l'organisation, publié sur GitHub Packages (Anchorpost `ADR_ALL_ARC-24`).", "généré par la CLI, paquet privé de l'organisation"]);
+  exiger(ADR, ["**La CLI est un paquet privé de l'organisation, sur GitHub Packages** (Anchorpost `ADR_ALL_ARC-24`)", "- **Paquet public sur npmjs.com** —", "Un jeton de lecture partout où `pnpm install` tourne"]);
+  exiger(ADMIN, ["est un paquet privé de l'organisation", CASE_DU_REGISTRE, "**Jamais une valeur de clé dans le dépôt.**"]);
+  const e = etape1();
+  const [laCase, ligne, ajout] = [CASE_DU_REGISTRE, "`@maj-agency:registry=https://npm.pkg.github.com` dans `.npmrc`", "pnpm add -D -w @maj-agency/anchorpost"].map((x) => e.indexOf(x));
+  assert.ok(laCase >= 0 && laCase < ligne && ligne < ajout, "l'accès, puis la ligne du scope, puis l'installation");
+  const description = /^description: (.*)$/m.exec(readFileSync(join(RACINE, ANCHORPOST, "SKILL.md"), "utf8"))[1];
+  assert.doesNotMatch(description, /npmjs/, "la description ne nomme plus npmjs.com");
+  for (const f of [`${ANCHORPOST}/SKILL.md`, ADR, ADMIN]) {
+    const texte = plat(readFileSync(join(RACINE, f), "utf8"));
+    assert.doesNotMatch(texte, /sans jeton|sans clé|aucun(?:e)? (?:jeton|clé) (?:n'est|à)|paquet (?:npm )?\**public\**(?! sur npmjs\.com\*\* —| ne peut pas)/i, `${f} : la CLI n'est plus dite publique ni sans jeton`);
+    assert.doesNotMatch(texte, /(?:retire|retirer|retirées)[^.]{0,60}(?:lignes? de GitHub Packages|ces deux lignes|@maj-agency:registry)/i, `${f} : la ligne du scope ne se retire plus`);
+  }
+});
+
+test("une CLI venue de npmjs.com : pnpm update dans la PR qui pose la ligne du scope, avec --latest pour une 1.x", () => {
+  assert.ok(etape1().includes("**Un dépôt dont la CLI vient de npmjs.com** joue `pnpm update -w @maj-agency/anchorpost` **dans la PR qui pose la ligne du scope** : sinon `pnpm install --frozen-lockfile` échoue."));
+  exiger(`${SKILLS_CHAINE}/anchorpost/SKILL.md`, [
+    "1. La ligne du scope présente dans `.npmrc` (étape 1, point 1), puis `pnpm update -w @maj-agency/anchorpost`, jusqu'à la 2.0.4 au moins",
+    "Un dépôt en 1.x joue à la place `pnpm update -w --latest @maj-agency/anchorpost`, dans la même PR que la ligne du scope",
+  ]);
+});
+
+// Ticket 92, puis ticket 3 de paquet-des-skills : la CLI 2.0.4, et `floor.by` une clé de `roles` (A-284 d'Anchorpost).
+test("le skill anchorpost installe la CLI à ^2.0.4, partout, et dit que floor.by est une clé de roles", () => {
+  const ANCHORPOST = `${SKILLS_CHAINE}/anchorpost`;
+  // Aucune installation de la CLI à une autre plage que ^2.0.4, dans aucun texte du plugin hors des tickets : `@^2` seul,
+  // ou `@^2.0.3`, garde une 2.0.x plus ancienne déjà installée ; de même la forme de dépendance `"@maj-agency/anchorpost": "<plage>"`.
   const textes = (dossier) =>
     readdirSync(join(RACINE, dossier), { withFileTypes: true }).flatMap((e) =>
       e.isDirectory() ? (e.name === "node_modules" ? [] : textes(join(dossier, e.name))) : /\.(md|json|mjs|sh|ya?ml)$/.test(e.name) ? [join(dossier, e.name)] : [],
     );
   const plages = [...textes("skills"), "README.md"].flatMap((f) =>
-    [...readFileSync(join(RACINE, f), "utf8").matchAll(/@maj-agency\/anchorpost(?:@|"\s*:\s*")(\S*)/g)].filter((m) => !/^\^2\.0\.3[`"]/.test(m[1])).map((m) => `${f} : ${m[0]}`),
+    [...readFileSync(join(RACINE, f), "utf8").matchAll(/@maj-agency\/anchorpost(?:@|"\s*:\s*")(\S*)/g)].filter((m) => !/^\^2\.0\.4[`"]/.test(m[1])).map((m) => `${f} : ${m[0]}`),
   );
-  assert.deepEqual(plages, [], "la CLI s'installe à ^2.0.3");
+  assert.deepEqual(plages, [], "la CLI s'installe à ^2.0.4");
   exiger(`${ANCHORPOST}/SKILL.md`, [
-    "installe la CLI `@maj-agency/anchorpost` (≥ 2.0.3, publique sur npmjs.com)",
-    "Ce skill suit la **CLI 2.0.3 et les suivantes**",
-    "2. `pnpm add -Dw @maj-agency/anchorpost@^2.0.3` (`@^2` seul garde une 2.0.x plus ancienne déjà installée ;",
-    "`pnpm add -Dw @maj-agency/anchorpost@^2.0.3` (`migrate manifest` est de la 2.0.2 et garde la mise en forme du manifeste depuis la 2.0.3 ; `@^2` seul garde une 2.0.x plus ancienne déjà installée)",
+    "installe la CLI `@maj-agency/anchorpost` (≥ 2.0.4, privée à l'organisation, sur GitHub Packages)",
+    "Ce skill suit la **CLI 2.0.4 et les suivantes**",
+    "2. `pnpm add -D -w @maj-agency/anchorpost@^2.0.4` (`@^2` seul garde une 2.0.x plus ancienne déjà installée ;",
+    "(`migrate manifest` est de la 2.0.2 et garde la mise en forme du manifeste depuis la 2.0.3)",
     "(`floor { date, by, proven, partial }`) ; `by` est une clé de la table `roles` du manifeste, que la personne écrit elle-même, et qui y figure déjà sur la base",
     "la personne qui en relève un écrit son nom en `floor.by`, une clé de `roles`.",
     "Facultative pour un projet où personne ne signe de `by` : toute personne qui signe un `by` du manifeste (par exemple un plancher, une criticité de feature, une validation des preuves) y figure ; sans elle, aucun `by` n'est connu.",
@@ -119,10 +139,10 @@ test("le skill anchorpost installe la CLI à ^2.0.3, partout, et dit que floor.b
     "deux formes restent non lues (README de la CLI, « Limites tenues par la revue »)",
     "qui y figure déjà sur la base : une personne ajoutée à `roles` dans la PR même n'y signe pas, elle s'y ajoute par une PR à part, avant.",
   ]);
-  exiger("README.md", ["la CLI (≥ 2.0.3), le manifeste au schéma 3"]);
+  exiger("README.md", ["la CLI (≥ 2.0.4), le manifeste au schéma 3"]);
   exiger(FICHE_ANCHORPOST, [
     "**`floor.by` est une clé de `roles`** : la personne qui relève un plancher figure dans la table `roles` du manifeste, avec son rôle, et écrit elle-même son nom en `floor.by` ; un agent n'y écrit jamais de nom.",
-    "La règle vaut dès maintenant : `compare` tient déjà pour un écart la baisse d'un plancher sans `floor.by` connu des `roles` de la base (une personne ajoutée à `roles` dans la PR même n'y signe pas : elle s'y ajoute par une PR à part, avant), et la CLI 2.0.4 alertera, dans la santé de l'index (une alerte, jamais un refus), un `floor.by` que `roles` ne connaît pas.",
+    "La règle vaut dès maintenant : `compare` tient déjà pour un écart la baisse d'un plancher sans `floor.by` connu des `roles` de la base (une personne ajoutée à `roles` dans la PR même n'y signe pas : elle s'y ajoute par une PR à part, avant), et la CLI 2.0.4 alerte, dans la santé de l'index (une alerte, jamais un refus), un `floor.by` que `roles` ne connaît pas.",
   ]);
   const manifeste = JSON.parse(readFileSync(join(RACINE, ANCHORPOST, "references/manifest.json"), "utf8"));
   assert.match(manifeste.$comment, /avec une date nouvelle et la personne qui le pose \(`by`, une clé de `roles`\)/, "le gabarit dit floor.by une clé de roles");

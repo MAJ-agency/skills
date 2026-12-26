@@ -1,5 +1,5 @@
 // Le banc d'équivalence du paquet et du plugin (paquet-des-skills, ticket 2, décision 13) : tant que les deux portent la
-// lecture de l'en-tête d'une règle et la grille des niveaux de preuve, elles lisent et valent la même chose. Une
+// lecture de l'en-tête d'une règle, elles lisent la même chose. Une
 // correction faite d'un seul côté rougit ici.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -647,12 +647,4 @@ test("la lecture de l'en-tête d'une règle : la copie du paquet lit ce que lit 
     }
     assert.ok(vus.valeur > 0 && vus.refus > 0, `${fonction} : le corpus porte des textes lus et des textes refusés`);
   }
-});
-
-// Ce test disparaît avec la grille du plugin (ticket 3).
-test("la grille commune du paquet : les valeurs de la grille du plugin", () => {
-  const lire = (chemin) => JSON.parse(readFileSync(new URL(chemin, import.meta.url), "utf8"));
-  const { $comment: _a, ...commune } = lire("../paquet/preuves-grille.json");
-  const { $comment: _b, cheminsDuProjet: _c, ...duPlugin } = lire("../skills/chaine/tickets/references/scripts/verify/preuves-grille.json");
-  assert.deepEqual(commune, duPlugin);
 });

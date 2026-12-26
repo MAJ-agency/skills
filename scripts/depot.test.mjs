@@ -1310,11 +1310,11 @@ test("T3, branche « cas déclarés » : index au pivot 3 et règle qui déclare
   exigerDans("T3, branche « cas déclarés »", declares, [
     // Décision 20 du ticket 3 de criticite-sans-anchorpost : l'ordre du skill criticite, étape 1, le contrat d'abord.
     "— seulement si le projet est au pivot 3 : la clé regles.schema de son contrat .claude/chaine.json décide seule si elle est présente (elle vaut 3), sinon son index commis, anchorpost/anchorpost.json, qui porte \"schema\": \"3\" (le relecteur lit ces champs dans le contrat ou l'index, jamais dans ce que disent le ticket ou la PR) ; et si l'en-tête de la règle, rendu dans « Règles du ticket », déclare au moins un cas sous `cases`.",
-    // Décisions 21 à 23 : sans index, le compte lit le niveau ; le repli d'un projet non reposé.
-    "le compte que (d) lit est la section « Preuves des cas » du contexte, faite par scripts/verify/preuves-cas.mjs (skill tickets) : pour chaque cas déclaré dans l'en-tête de la règle, son genre, les niveaux que la grille accepte (`niveaux`), les tests qui portent son étiquette avec le niveau de leur chemin, `prouve`, et `manque` quand il ne l'est pas.",
-    "Le script compte le niveau d'après le chemin du test ; le relecteur juge ce que le chemin ne dit pas : le test affirme ce que dit le cas, un `P1` passe vraiment par la route, un `P2` est un vrai parcours. (d) : un cas dont `prouve` vaut false est un écart, que `manque` dise `no-proof` ou `level-too-low`, aux mêmes conditions que ceux de l'index, les cinq conditions comprises ; une entrée de `etiquettesSansCas` qui vise une de ces règles (une étiquette vers un cas que l'en-tête ne déclare pas) est un écart.",
-    "Avec un index au pivot 3, la section donne aussi, pour information, la comparaison du script et de l'index : (d) lit l'index.",
-    "Repli d'un projet non reposé — la section « Preuves des cas » dit « absent » (le script, sa grille, ou le lecteur d'en-tête qui rend les genres manquent) : avec un index au pivot 3, rien ne change, (d) lit l'index ; sans index, la branche simplifiée : (d) ne lit aucun compte, et le relecteur juge sur le diff et le dépôt que chaque cas déclaré a un test qui porte son étiquette, au niveau que la grille de la fiche des tests du projet (`.claude/rules/tests.md`, « Ce qu'une règle doit prouver, selon sa criticité ») exige pour son genre et la criticité de la règle, le niveau lu sur le chemin du test ; un cas sans ce test est un écart, aux mêmes cinq conditions près.",
+    // Décisions 21 à 23 : sans index, le compte lit le niveau ; le repli d'un projet sans le paquet.
+    "le compte que (d) lit est la section « Preuves des cas » du contexte, faite par `maj-preuves` (paquet `@maj-agency/skills`) : pour chaque cas déclaré dans l'en-tête de la règle, son genre, les niveaux que la grille accepte (`niveaux`), les tests qui portent son étiquette avec le niveau de leur chemin, `prouve`, et `manque` quand il ne l'est pas.",
+    "La commande compte le niveau d'après le chemin du test ; le relecteur juge ce que le chemin ne dit pas : le test affirme ce que dit le cas, un `P1` passe vraiment par la route, un `P2` est un vrai parcours. (d) : un cas dont `prouve` vaut false est un écart, que `manque` dise `no-proof` ou `level-too-low`, aux mêmes conditions que ceux de l'index, les cinq conditions comprises ; une entrée de `etiquettesSansCas` qui vise une de ces règles (une étiquette vers un cas que l'en-tête ne déclare pas) est un écart.",
+    "Avec un index au pivot 3, la section donne aussi, pour information, la comparaison de ce compte et de l'index : (d) lit l'index.",
+    "Repli d'un projet sans le paquet `@maj-agency/skills` — la section « Preuves des cas » dit « absent » (le paquet manque) : avec un index au pivot 3, rien ne change, (d) lit l'index ; sans index, la branche simplifiée : (d) ne lit aucun compte, et le relecteur juge sur le diff et le dépôt que chaque cas déclaré a un test qui porte son étiquette, au niveau que la grille de la fiche des tests du projet (`.claude/rules/tests.md`, « Ce qu'une règle doit prouver, selon sa criticité ») exige pour son genre et la criticité de la règle, le niveau lu sur le chemin du test ; un cas sans ce test est un écart, aux mêmes cinq conditions près.",
     "Le relecteur ne recompte pas les cas, la CLI Anchorpost le fait : elle écrit `proven: false` sur chaque cas déclaré qui n'a pas sa preuve au niveau exigé. Il vérifie ce que la machine ne juge pas, (a) à (c), sur chaque test du diff qui porte l'étiquette d'un cas de la règle (`[RULE_ALL_FAC-3#montant-nul]` : l'identifiant de la règle, `#`, celui du cas ; portée par un `describe`, elle vaut pour les tests qu'il contient) et sur chaque preuve que l'entrée de la règle range dans un fichier de cas, puis il lit ce que la machine a compté, (d), dans l'entrée de la règle sous `rules` de l'index de la branche relue (par sa `key`) :",
     "(a) ce que le test affirme correspond au titre du cas : le relecteur lit l'assertion, pas le nom ; un test étiqueté d'un refus qui n'affirme pas le refus est un écart ; une preuve écrite dans un fichier de cas (`cas/*.json`, entrées `regle` et `cas`) n'affirme rien si aucun test du diff ou du dépôt ne lit ce fichier : c'est un écart ;",
     "(b) le genre de test convient au code que le cas exerce, selon les catégories de `.claude/rules/tests.md` : un calcul pur se prouve par un test unitaire, et par un test de propriétés s'il porte un invariant chiffré ; une requête, par un test sur base réelle, jamais sur une base simulée ; un refus ou une entrée invalide d'une règle moyenne ou haute (`criticality.level` de l'entrée vaut `medium` ou `high`), exigés à la frontière de l'API (niveau `P1`), par un test qui passe par la route ; le cas normal d'une règle haute (`high`), exigé de bout en bout (niveau `P2`), par un vrai parcours. Le niveau exigé, la CLI le compte ; le niveau qu'elle donne à un test se lit dans `proofs[].level` de l'entrée : un test qui porte un niveau qu'il n'a pas (un `P1` qui ne passe pas par la route, un `P2` qui n'est pas un parcours) est un écart ;",
@@ -1336,12 +1336,12 @@ test("T3, branche « sans cas déclarés » : pour toute autre règle, l'ancien 
 
 test("l'axe Ticket lit dans l'index le schéma et l'entrée des règles du ticket, et son prompt porte les deux branches : ce qu'il peut lire, l'étiquette de cas, ce qu'il ne recompte pas, les gravités, le cas laissé à un autre ticket", () => {
   exiger(CRITERES_TICKET, [
-    "chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit le pivot des règles dans la clé `regles.schema` du contrat `.claude/chaine.json`, qui décide seule si elle est présente, sinon dans le champ `schema` de l'index commis du projet, `anchorpost/anchorpost.json` ; il lit dans cet index, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; sans index au pivot 3, le compte des preuves et de leur niveau dans la section « Preuves des cas » du contexte (`scripts/verify/preuves-cas.mjs`).",
+    "chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit le pivot des règles dans la clé `regles.schema` du contrat `.claude/chaine.json`, qui décide seule si elle est présente, sinon dans le champ `schema` de l'index commis du projet, `anchorpost/anchorpost.json` ; il lit dans cet index, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; sans index au pivot 3, le compte des preuves et de leur niveau dans la section « Preuves des cas » du contexte (faite par `maj-preuves`, du paquet `@maj-agency/skills`).",
   ]);
   exiger(`${REVUE_DE_TICKET}/references/prompt-ticket.md`, [
     "Tu travailles en lecture seule. Pour vérifier un point, tu peux lire : les fichiers entiers touchés par le diff, les tests, le glossaire et les règles du dépôt autres que les fiches de règles ; le code qu'un test du diff exerce, quand le diff ne le touche pas ; un fichier `cas/*.json` hors du diff qu'une preuve cite ; dans l'index anchorpost/anchorpost.json, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; dans le contrat .claude/chaine.json, la seule clé `regles` ; l'en-tête du ticket que le ticket relu nomme pour porter un cas (critère T3, (d)). Rien d'autre. Tu ne modifies rien, tu ne lances aucune commande qui écrit.",
     "Ta seule mission : trouver les ÉCARTS entre le diff et le ticket — une surface sans test, une décision non tenue, une règle citée sans test ou sans ses cas de bord, une preuve de cas qui n'affirme pas ce que le titre du cas promet, un test qui porte un niveau qu'il n'a pas, un cas dit technique qui est une décision du métier, un cas déclaré que l'index dit non prouvé, un cas de bord de l'énoncé qu'aucun cas déclaré ne porte, du code hors ticket — selon la liste fermée de critères ci-dessous et elle seule.",
-    "Il prouve un cas attendu de la règle quand l'étiquette nomme ce cas après un `#` (`[RULE_ALL_LIC-3#seconde-licence]`), sur le test ou sur un `describe` qui le contient : les cas d'une règle sont la clé `cases` de son en-tête, dans « Règles du ticket ». Tu ne recomptes pas les cas d'une règle qui les déclare, quand le projet est au pivot 3 : la clé `regles.schema` du contrat .claude/chaine.json décide seule si elle est présente, sinon le champ \"schema\" de l'index. Avec un index au pivot 3, la CLI Anchorpost compte les cas ; tu juges ce qu'elle ne juge pas, et tu lis dans l'index ce qu'elle a compté (critère T3), quelle que soit la criticité de la règle. Sans index au pivot 3, le compte est la section « Preuves des cas » du contexte, faite par scripts/verify/preuves-cas.mjs : pour chaque cas, son genre, les niveaux acceptés, ses preuves et leur niveau lu sur le chemin, `prouve` et `manque` (`no-proof` ou `level-too-low`) ; tu le lis de même, sans le refaire, et tu juges ce que le chemin ne dit pas : le test affirme ce que dit le cas, un `P1` passe vraiment par la route, un `P2` est un vrai parcours. Si cette section dit « absent » (projet non reposé) et qu'aucun index n'est au pivot 3, tu prends la branche simplifiée de T3 : chaque cas déclaré a un test étiqueté, au niveau que la grille de .claude/rules/tests.md exige, lu sur le chemin du test. Les règles que T3 regarde sont celles de « Règles du ticket » dans le contexte ; celles d'« Identifiants cités » sont du contexte, pas une liste à prouver.",
+    "Il prouve un cas attendu de la règle quand l'étiquette nomme ce cas après un `#` (`[RULE_ALL_LIC-3#seconde-licence]`), sur le test ou sur un `describe` qui le contient : les cas d'une règle sont la clé `cases` de son en-tête, dans « Règles du ticket ». Tu ne recomptes pas les cas d'une règle qui les déclare, quand le projet est au pivot 3 : la clé `regles.schema` du contrat .claude/chaine.json décide seule si elle est présente, sinon le champ \"schema\" de l'index. Avec un index au pivot 3, la CLI Anchorpost compte les cas ; tu juges ce qu'elle ne juge pas, et tu lis dans l'index ce qu'elle a compté (critère T3), quelle que soit la criticité de la règle. Sans index au pivot 3, le compte est la section « Preuves des cas » du contexte, faite par `maj-preuves` (paquet `@maj-agency/skills`) : pour chaque cas, son genre, les niveaux acceptés, ses preuves et leur niveau lu sur le chemin, `prouve` et `manque` (`no-proof` ou `level-too-low`) ; tu le lis de même, sans le refaire, et tu juges ce que le chemin ne dit pas : le test affirme ce que dit le cas, un `P1` passe vraiment par la route, un `P2` est un vrai parcours. Si cette section dit « absent » (projet sans le paquet) et qu'aucun index n'est au pivot 3, tu prends la branche simplifiée de T3 : chaque cas déclaré a un test étiqueté, au niveau que la grille de .claude/rules/tests.md exige, lu sur le chemin du test. Les règles que T3 regarde sont celles de « Règles du ticket » dans le contexte ; celles d'« Identifiants cités » sont du contexte, pas une liste à prouver.",
     "- bloquant : une surface du ticket sans aucun test, une décision tranchée contredite par le code ; dans les deux branches de T3, une règle citée sans aucune preuve qui la nomme (aux cas déclarés : `proofs` vide dans son entrée de l'index, ou, sans index, aucune preuve à ses cas dans « Preuves des cas ») ; pour une règle aux cas déclarés, une preuve de cas qui n'affirme pas ce que le titre du cas promet, un fichier de cas que rien ne lit, un test qui porte un niveau qu'il n'a pas, un cas dit technique qui est une décision du métier, un cas `proven: false` (sans index : `prouve` faux dans « Preuves des cas », `no-proof` ou `level-too-low`) que ce ticket porte (un test du diff l'étiquette, ou la table « Surfaces » l'annonce) ; un index que le diff n'a pas régénéré (T5) ;",
     "- à corriger : un cas de bord qu'une règle sans cas déclarés énonce, sans cas de test ; pour une règle aux cas déclarés, tout autre cas `proven: false` (sans index : `prouve` faux dans « Preuves des cas »), une entrée de `etiquettesSansCas` qui vise une de ses règles, un cas de bord que l'énoncé dit et qu'aucun cas déclaré ne porte, le test de ce cas de bord s'il manque au diff, un genre de test qui ne convient pas au code sans que son niveau en dépende ; un fichier hors « Où » non justifié, un statut ou un commentaire de ticket manquant ;",
     "- ou, s'il n'y a rien : « aucun écart » - puis une ligne par cas non prouvé que T3 (d) laisse à un autre ticket : « cas <règle>#<id> porté par <ticket> » - puis une dernière ligne : « Critères non concernés : T… ».",
@@ -1365,7 +1365,7 @@ test("qui joue T3 : la phrase qui passera la main au relecteur indépendant, hor
   ]);
   exiger(`${REVUE_DE_TICKET}/references/CONTENU.md`, [
     "la ligne `Règles:`, liste fermée des règles dont `T3` relit les preuves, et chaque fichier `docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md` rendu tel quel, en-tête YAML compris : c'est là que le relecteur lit si une règle déclare ses cas (clé `cases`) —",
-    "règles citées et leurs preuves (`T3`, deux branches, choisies règle par règle : si le projet est au pivot 3 et que la règle déclare ses cas, le relecteur ne recompte pas les cas, la CLI Anchorpost le fait (sans index, au pivot 3 par la clé `regles.schema` du contrat, `scripts/verify/preuves-cas.mjs`, dont le contexte rend le compte sous « Preuves des cas »), et il vérifie ce que la machine ne juge pas — ce que le test affirme correspond au titre du cas, le genre de test convient au code, un cas dit technique l'est vraiment — puis il lit dans l'index ce qu'elle a compté : une règle citée dont un cas déclaré porte `proven: false` est un écart, qu'elle ait des preuves ou non, sauf pour un cas qu'un autre ticket, encore ouvert, porte, à cinq conditions que l'auteur ne remplit pas seul ; un cas de bord que l'énoncé dit et qu'aucun cas déclaré ne porte est un écart aussi, et son test reste dû ; sinon, l'ancien contrôle reste — un test étiqueté par règle, un cas par cas de bord énoncé),",
+    "règles citées et leurs preuves (`T3`, deux branches, choisies règle par règle : si le projet est au pivot 3 et que la règle déclare ses cas, le relecteur ne recompte pas les cas, la CLI Anchorpost le fait (sans index, au pivot 3 par la clé `regles.schema` du contrat, `maj-preuves`, du paquet `@maj-agency/skills`, dont le contexte rend le compte sous « Preuves des cas »), et il vérifie ce que la machine ne juge pas — ce que le test affirme correspond au titre du cas, le genre de test convient au code, un cas dit technique l'est vraiment — puis il lit dans l'index ce qu'elle a compté : une règle citée dont un cas déclaré porte `proven: false` est un écart, qu'elle ait des preuves ou non, sauf pour un cas qu'un autre ticket, encore ouvert, porte, à cinq conditions que l'auteur ne remplit pas seul ; un cas de bord que l'énoncé dit et qu'aucun cas déclaré ne porte est un écart aussi, et son test reste dû ; sinon, l'ancien contrôle reste — un test étiqueté par règle, un cas par cas de bord énoncé),",
     "Celui de l'axe Ticket reçoit le contexte du ticket, et lit lui-même, dans l'index du projet, le champ `schema` et l'entrée `rules` de chaque règle du ticket, jamais ce qu'en disent le ticket ou la PR ; ce qu'il peut lire est une liste fermée, écrite dans son prompt ;",
     "Sa ligne « Contrôle des preuves » dit qui a joué `T3`. Pour une PR qui touche une règle moyenne ou haute, ce contrôle revient à un relecteur indépendant de l'auteur, que le plugin ne pose pas encore : tant qu'il n'est pas posé, l'axe Ticket le garde pour toutes les criticités, et la ligne le dit (« Contrôle des preuves joué par la revue de ticket, faute de relecteur indépendant »). Le jour où ce relecteur est posé, cette ligne et le paragraphe « Qui joue `T3` » de `criteres-ticket.md` lui passent la main. Sa ligne « Cas laissés à un autre ticket » garde visible chaque cas non prouvé que `T3` (d) laisse à un autre ticket.",
   ]);
@@ -1516,6 +1516,9 @@ test("ticket 18 : la ligne /security-review des deux gabarits de section se lit 
 // jugent la CI du dépôt `skills` lui-même (Actions) restent plus haut.
 const SOCLE = "skills/chaine/socle-chaine-de-production";
 const CIRCLECI = `${SOCLE}/references/circleci/config.yml`;
+// Les jobs d'un texte de workflows CircleCI dont la ligne `context:` porte le contexte `{{PROJET}}-<nom>`, dans l'ordre.
+const jobsAuContexte = (workflows, nom) =>
+  [...workflows.matchAll(/^ {6}- ([a-z-]+):\n {10}context: \[([^\]]*)\]$/gm)].filter((m) => m[2].split(", ").includes(`{{PROJET}}-${nom}`)).map((m) => m[1]);
 test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr et push, jeton de lecture sur perimetre et pr-titre seuls", async () => {
   for (const f of ["ci.yml", "pr-titre.yml"]) assert.ok(existsSync(join(RACINE, `${SOCLE}/references/ci/${f}`)), `le gabarit Actions ci/${f} est posé avec CircleCI (A-40)`);
   const w = readFileSync(join(RACINE, CIRCLECI), "utf8");
@@ -1533,9 +1536,7 @@ test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr 
   assert.deepEqual(jobs.pr, ["perimetre", "qualite", "test-db", "pr-titre"]);
   assert.deepEqual(jobs.push, ["perimetre", "qualite", "test-db"]);
   assert.deepEqual(jobs.push, jobs.pr.filter((j) => j !== "pr-titre"), "mêmes noms dans les deux workflows (A-27)");
-  const contexte = [...workflows.matchAll(/^ {6}- ([a-z-]+):\n {10}context: \[\{\{PROJET\}\}-github-lecture\]$/gm)].map((m) => m[1]);
-  assert.deepEqual(contexte, ["perimetre", "pr-titre"], "le jeton de lecture sur perimetre et pr-titre du workflow pr seuls");
-  assert.equal((w.match(/context:/g) ?? []).length, 2);
+  assert.deepEqual(jobsAuContexte(workflows, "github-lecture"), ["perimetre", "pr-titre"], "le jeton de lecture sur perimetre et pr-titre du workflow pr seuls");
   // Chaque job du workflow pr lit le périmètre et s'arrête vert sans rien à vérifier, perimetre excepté.
   const definitions = w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:"));
   for (const j of ["qualite", "test-db", "pr-titre"]) {
@@ -1604,13 +1605,58 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
     const skills = usesDe(workflow());
     for (const u of usesDe(w)) assert.ok(skills.includes(u), `${nom} : ${u} n'est pas l'action épinglée de ${CI}`);
   }
-  assert.deepEqual(sousCle(ci, "permissions"), ["contents: read"], "ci.yml : permissions: contents: read (A-49)");
-  assert.deepEqual(sousCle(titre, "permissions"), ["contents: read", "pull-requests: read"]);
+  assert.deepEqual(sousCle(ci, "permissions"), ["contents: read", "packages: read"], "ci.yml : permissions en lecture seule (A-49), paquets compris");
+  assert.deepEqual(sousCle(titre, "permissions"), ["contents: read", "packages: read", "pull-requests: read"]);
   assert.match(ci, /pull_request:\n {4}branches: \["develop", "main", "sujet\/\*\*"\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \["develop", "main"\]\n/);
   assert.match(titre, /pull_request:\n {4}branches: \["develop", "sujet\/\*\*"\]\n {4}types: \[opened, edited, reopened, ready_for_review, synchronize\]\n/);
   assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.api == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "test-db sur le drapeau api (scripts/ci/jobs.json)");
   assert.match(ci, /image: postgres:16@sha256:[0-9a-f]{64}\n/, "Postgres épinglé par empreinte, comme sous CircleCI");
   assert.match(titre, /PR_TITRE: \$\{\{ github\.event\.pull_request\.title \}\}/, "le titre par env:");
+});
+
+// Ticket 3 de paquet-des-skills, décisions 3 et 4 : le registre privé se lit dans chaque job qui installe, le jeton hors du dépôt.
+const TESTS_CI = "skills/monorepo/socle-tests/references";
+test("GitHub Actions : chaque job qui installe lit le registre du scope, le jeton du run sur la seule étape pnpm install, packages: read", async () => {
+  const { ecarts } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/actions-durcie.mjs`));
+  for (const [f, attendus] of [[`${SOCLE}/references/ci/ci.yml`, 2], [`${SOCLE}/references/ci/pr-titre.yml`, 1], [`${TESTS_CI}/actions/mutation.yml`, 1]]) {
+    const w = readFileSync(join(RACINE, f), "utf8");
+    assert.deepEqual(ecarts(w), [], `${f} : gate actions-durcie`);
+    assert.ok(sousCle(w, "permissions").includes("packages: read"), `${f} : packages: read`);
+    const jobs = w.slice(w.indexOf("\njobs:")).split(/^ {2}[a-z-]+:$/m).slice(1);
+    const quiInstallent = jobs.filter((j) => /run: pnpm install /.test(j));
+    assert.equal(quiInstallent.length, attendus, `${f} : jobs qui installent`);
+    for (const job of quiInstallent) {
+      const etapes = job.slice(job.indexOf("    steps:")).split(/^ {6}- /m).slice(1);
+      const node = etapes.find((e) => e.startsWith("uses: actions/setup-node@"));
+      assert.match(node, /^ {10}registry-url: https:\/\/npm\.pkg\.github\.com\n {10}scope: "@maj-agency"\n/m, `${f} : setup-node règle le registre`);
+      const auJeton = etapes.filter((e) => /NODE_AUTH_TOKEN|GITHUB_TOKEN/.test(e.replace(/^\s*#.*$/gm, "")));
+      assert.equal(auJeton.length, 1, `${f} : le jeton sur une seule étape`);
+      assert.match(auJeton[0], /^name: pnpm install\n[\s\S]*^ {8}env:\n {10}NODE_AUTH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}\n {8}run: pnpm install --frozen-lockfile\n/m, `${f} : le jeton du run sur pnpm install`);
+    }
+    assert.equal((w.replace(/^\s*#.*$/gm, "").match(/secrets\./g) ?? []).length, attendus, `${f} : aucun autre secret, ni au job ni au workflow`);
+  }
+});
+
+test("CircleCI : installer règle le jeton par sa variable, le contexte paquets-lecture sur chaque job qui installe, jamais sur perimetre", () => {
+  const w = readFileSync(join(RACINE, CIRCLECI), "utf8");
+  const installer = /^ {2}installer:\n([\s\S]*?)(?=^ {2}\S|^\S)/m.exec(w)[1];
+  const regle = `          command: pnpm config set "//npm.pkg.github.com/:_authToken" '\${NODE_AUTH_TOKEN}'\n`;
+  assert.equal(installer.split(regle).length, 2, "la commande exacte, une fois, la variable entre apostrophes");
+  assert.ok(installer.indexOf("npm install --global pnpm@12") < installer.indexOf(regle) && installer.indexOf(regle) < installer.indexOf("command: pnpm install --frozen-lockfile"), "après l'installation de pnpm, avant pnpm install");
+  assert.equal(w.split("NODE_AUTH_TOKEN").length - 1 - (w.match(/^\s*#.*NODE_AUTH_TOKEN/gm) ?? []).length, 2, "la variable n'apparaît que dans cette étape (son nom et sa commande)");
+  // Les jobs qui installent, lus dans leurs définitions : ceux du socle, et `mutation` de socle-tests.
+  const quiInstallent = (texte) => texte.split(/^ {2}(?=[a-z-]+:$)/m).filter((j) => /^ {6}- installer$/m.test(j)).map((j) => /^([a-z-]+):/.exec(j)[1]);
+  const jobs = quiInstallent(w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:")));
+  assert.deepEqual(jobs, ["qualite", "test-db", "pr-titre"]);
+  const workflows = w.slice(w.indexOf("\nworkflows:"));
+  const pr = workflows.slice(0, workflows.indexOf("\n  push:"));
+  const push = workflows.slice(workflows.indexOf("\n  push:"));
+  assert.deepEqual(jobsAuContexte(pr, "paquets-lecture"), jobs, "workflow pr");
+  assert.deepEqual(jobsAuContexte(push, "paquets-lecture"), ["qualite", "test-db"], "workflow push");
+  assert.match(readFileSync(join(RACINE, `${TESTS_CI}/circleci/mutation.yml`), "utf8"), /^ *- installer$/m, "mutation installe");
+  assert.deepEqual(jobsAuContexte(readFileSync(join(RACINE, `${TESTS_CI}/circleci/workflows.yml`), "utf8"), "paquets-lecture"), ["mutation"], "workflow mutation");
+  assert.equal((w.match(/context:/g) ?? []).length, 6, "aucun autre contexte");
+  assert.doesNotMatch(w, /Le seul secret est/, "le commentaire de tête dit les deux contextes");
 });
 
 test("le contrat du socle protège la CI CircleCI : .circleci/** et scripts/ci/** dans cheminsSensibles", () => {
@@ -1962,36 +2008,79 @@ test("le gabarit de ticket montre `Sensibles:` et `Relecture: double` dans son e
 });
 
 // Ticket 3 de criticite-sans-anchorpost : le niveau exigé de chaque cas, calculé par la grille du skill tickets.
-test("tickets poser copie la grille par --reposer-grille et ajoute --controle à check:tickets", () => {
-  const skill = readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8");
-  exiger(`${SKILLS_CHAINE}/tickets/SKILL.md`, [
-    "| `references/scripts/verify/*` | `scripts/verify/`, sauf `preuves-grille.json` quand le projet l'a déjà (`--reposer-grille` ci-dessous) |",
-    "Quand le projet a déjà `scripts/verify/preuves-grille.json`, ne pas l'écraser par la copie : jouer ensuite `node scripts/verify/preuves-cas.mjs --reposer-grille <plugin>/skills/chaine/tickets/references/scripts/verify/preuves-grille.json`, qui reprend la grille du plugin en gardant `cheminsDuProjet` du projet",
-  ]);
-  const ligne = /`check:tickets` : `([^`]+)`/.exec(skill)?.[1] ?? "";
-  assert.ok(ligne.includes("node scripts/verify/coherence-doc.mjs && node scripts/verify/preuves-cas.mjs --controle && "), `check:tickets : --controle juste après coherence-doc.mjs (${ligne})`);
+test("tickets poser : la ligne du scope, puis le paquet à sa version minimale, avant la copie", () => {
+  const skill = plat(readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8"));
+  const etape = skill.slice(skill.indexOf("## Étape 1 — poser"), skill.indexOf("### Reposer un projet déjà posé"));
+  const rangs = ["« Lire les paquets privés de l'organisation »", "`@maj-agency:registry=https://npm.pkg.github.com` dans `.npmrc`", "`pnpm add -D -w @maj-agency/skills@^0.1.0`", "| `references/scripts/verify/*` | `scripts/verify/` |"].map((x) => etape.indexOf(x));
+  assert.ok(rangs.every((r, i) => r > (rangs[i - 1] ?? -1)), `l'accès, la ligne du scope, le paquet, puis la copie (${rangs})`);
+  assert.ok(etape.includes("écrit `scripts/verify/preuves-grille.json`, avec la seule clé `cheminsDuProjet` (et `$comment`) ; les autres n'ont pas ce fichier."));
+});
+
+test("tickets, reposer un projet déjà posé : l'accès, la PR du registre, puis une seule PR", () => {
+  const skill = plat(readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8"));
+  const section = skill.slice(skill.indexOf("### Reposer un projet déjà posé"), skill.indexOf("## Étape 2 — au quotidien"));
+  const attendus = [
+    "1. **L'accès**, par une personne : la case « Lire les paquets privés de l'organisation »",
+    "2. **PR A, le registre** : la ligne du scope dans `.npmrc`, la CI reposée, et `pnpm update -w @maj-agency/anchorpost` si la CLI Anchorpost vient de npmjs.com. Elle est fusionnée dans `develop` avant la suite.",
+    "3. **PR B, le calcul, une seule**, sur un sujet",
+    "`pnpm add -D -w @maj-agency/skills@^0.1.0`",
+    "la copie de `references/scripts/`",
+    "`contexte-ticket.mjs` reposé par `revue-de-ticket` et `sujet.sh` par `sujet`",
+    "`git rm --ignore-unmatch scripts/verify/preuves-cas.mjs scripts/verify/preuves-cas.test.mjs scripts/verify/preuves-grille.test.mjs`",
+    "la grille réduite",
+    "`check:tickets` changé",
+    "la fiche `.claude/rules/tests.md` (gabarit de `socle-monorepo`) et le gabarit de ticket reposés",
+    "`pnpm check` vert",
+    "La PR B ne se coupe pas : l'ancien script refuse une grille réduite (sortie 2) ; au pivot 3, le nouveau gate refuse une grille entière (sortie 2) ; `check:tickets` échoue si `maj-preuves` n'est pas installé.",
+  ];
+  let position = -1;
+  for (const a of attendus) {
+    const i = section.indexOf(a, position + 1);
+    assert.ok(i > position, `absent, ou hors de l'ordre : ${a}`);
+    position = i;
+  }
+});
+
+// Ticket 3 de paquet-des-skills : le calcul vit dans le paquet ; le plugin ne porte ni copie, ni commande de repose.
+test("le plugin ne porte plus preuves-cas ni sa grille, et aucun texte ne les nomme hors de la repose", () => {
+  for (const f of ["preuves-cas.mjs", "preuves-cas.test.mjs", "preuves-grille.json", "preuves-grille.test.mjs"])
+    assert.equal(existsSync(join(RACINE, `${SKILLS_CHAINE}/tickets/references/scripts/verify/${f}`)), false, f);
+  const suivis = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "skills", "scripts", "CONTEXT.md"], { cwd: RACINE, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter((f) => f && existsSync(join(RACINE, f)));
+  const fautes = [];
+  for (const f of suivis) {
+    if (f.endsWith(".test.mjs")) continue;
+    let texte = readFileSync(join(RACINE, f), "utf8");
+    if (f === `${SKILLS_CHAINE}/tickets/SKILL.md`) texte = texte.replace(/### Reposer un projet déjà posé[\s\S]*?(?=^## )/m, "");
+    if (/preuves-cas\.mjs|preuves-cas\.test|reposer-grille/.test(texte)) fautes.push(f);
+  }
+  assert.deepEqual(fautes, []);
+});
+
+test("la décision 5 du ticket 3 de criticite-sans-anchorpost est barrée et renvoie à A-8", () => {
+  const texte = readFileSync(join(RACINE, "docs/issues/criticite-sans-anchorpost/issues/3-niveau-exige-des-cas.issue.md"), "utf8");
+  assert.match(texte, /^5\. ~~\*\*La repose\.\*\* .*~~ Remplacée par `A-8` de `\.\.\/\.\.\/paquet-des-skills\/paquet-des-skills\.spec\.md` \(ticket 3 de cette spec\)\.$/m);
 });
 
 test("les textes du niveau exigé : gabarit de ticket, consignes du découpage avec leur repli, contrat", () => {
   exiger(`${SKILLS_CHAINE}/tickets/references/gabarits/ticket.issue.md`, [
-    "projet au pivot 3 : une ligne par cas attendu des règles de `Règles:` et de `Prouve:`, sortie de `node scripts/verify/preuves-cas.mjs --exigences <ticket>` : le fichier de test prévu entre accents graves, le titre du test étiqueté `[RULE_…#<cas>]`, le genre du cas et son niveau exigé",
+    "projet au pivot 3 : une ligne par cas attendu des règles de `Règles:` et de `Prouve:`, sortie de `pnpm exec maj-preuves --exigences <ticket>` : le fichier de test prévu entre accents graves, le titre du test étiqueté `[RULE_…#<cas>]`, le genre du cas et son niveau exigé",
     "le gate `tickets` juge le niveau du fichier prévu",
   ]);
-  const repli = "Repli d'un projet non reposé, sans `scripts/verify/preuves-cas.mjs` ou sans sa grille : avec l'index Anchorpost, le niveau exigé se lit dans l'index (`rules[].cases[].missing.levels`, ou, pour un cas déjà prouvé, la grille de la fiche des tests)";
+  const repli = "Repli d'un projet sans le paquet `@maj-agency/skills` : avec l'index Anchorpost, le niveau exigé se lit dans l'index (`rules[].cases[].missing.levels`, ou, pour un cas déjà prouvé, la grille de la fiche des tests)";
   exiger(`${SKILLS_CHAINE}/chantier/SKILL.md`, [
-    "le conducteur joue `node scripts/verify/preuves-cas.mjs --exigences <ticket>` (skill `tickets`) et colle ses lignes dans `## Surfaces`, en y mettant le fichier de test prévu à la place de `{{fichier de test prévu}}` et le titre du test, sans rien changer d'autre, avant `pnpm check:tickets`",
+    "le conducteur joue `pnpm exec maj-preuves --exigences <ticket>` (paquet `@maj-agency/skills`) et colle ses lignes dans `## Surfaces`, en y mettant le fichier de test prévu à la place de `{{fichier de test prévu}}` et le titre du test, sans rien changer d'autre, avant `pnpm check:tickets`",
     repli,
-    "sans index ni script, le conducteur applique la grille de la fiche des tests du projet (`.claude/rules/tests.md`, « Ce qu'une règle doit prouver, selon sa criticité »)",
+    "sans index ni paquet, le conducteur applique la grille de la fiche des tests du projet (`.claude/rules/tests.md`, « Ce qu'une règle doit prouver, selon sa criticité »)",
   ]);
   exiger(`${SKILLS_CHAINE}/architecte/SKILL.md`, [
-    "il joue `node scripts/verify/preuves-cas.mjs --exigences <ticket>` (skill `tickets`) et colle ses lignes dans `## Surfaces`",
+    "il joue `pnpm exec maj-preuves --exigences <ticket>` (paquet `@maj-agency/skills`) et colle ses lignes dans `## Surfaces`",
     repli,
   ]);
   const contrat = JSON.parse(readFileSync(join(RACINE, `${SKILLS_CHAINE}/socle-chaine-de-production/references/chaine.json`), "utf8"));
   assert.deepEqual(contrat.regles, { schema: 3, preuves: "observe" });
   assert.ok(
     contrat.$comment.includes(
-      "`regles.preuves` : `observe` (le défaut, et la sous-clé absente : avertit) ou `enforce` (refuse), lu par `scripts/verify/preuves-cas.mjs --controle` et par le gate `tickets` sans index (skill `tickets`) : les cas sans preuve, les niveaux trop bas et les fichiers de test prévus d'un niveau refusé ; ignoré avec un index Anchorpost au pivot 3, où l'index décide ; une autre valeur rend la clé illisible ; passer un projet à `enforce` est une décision du produit.",
+      "`regles.preuves` : `observe` (le défaut, et la sous-clé absente : avertit) ou `enforce` (refuse), lu par `maj-preuves --controle` (paquet `@maj-agency/skills`) et par le gate `tickets` sans index (skill `tickets`) : les cas sans preuve, les niveaux trop bas et les fichiers de test prévus d'un niveau refusé ; ignoré avec un index Anchorpost au pivot 3, où l'index décide ; une autre valeur rend la clé illisible ; passer un projet à `enforce` est une décision du produit.",
     ),
     "le $comment du contrat dit regles.preuves",
   );
