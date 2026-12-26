@@ -188,6 +188,14 @@ _Avoid_: dispense de CI, exception documentaire
 Le réglage d'un projet (`lots` du contrat, lu sur develop) sous lequel le capitaine fusionne plusieurs PR prêtes vers develop dans une branche `lot/…`, attend une seule CI sur son sommet et le fait entrer par un commit de merge dont l'arbre est l'arbre testé.
 _Avoid_: train, merge queue, batch
 
+**Réglages de la CI**:
+Les choix d'un projet sur ce que vérifient sa CI et son hook pre-push, et à quel moment. En code : la clé `ci` du contrat, `REGLAGES_CI` dans `perimetre.mjs`.
+_Avoid_: configuration de la CI (le fichier de CI lui-même)
+
+**Branche de promotion**:
+La branche où entre le code déjà intégré dans develop, avant ou pour sa livraison : `main`, et `staging` dans un projet qui en a une. En code : `PROMOTION` dans `perimetre.mjs`.
+_Avoid_: branche de livraison (`livraison/…`, celle du capitaine), environnement
+
 **Niveau exigé**:
 Les niveaux de preuve (`P0`, `P1`, `P2`) qui suffisent à prouver un cas attendu d'une règle. En code : `maj-preuves --exigences`, et la grille commune de `@maj-agency/skills/preuves`.
 _Avoid_: niveau requis écrit dans la règle, nombre de tests

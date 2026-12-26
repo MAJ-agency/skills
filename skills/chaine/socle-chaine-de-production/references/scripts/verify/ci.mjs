@@ -9,7 +9,9 @@
 //   4. un job de `brouillon` qui ne passe pas par scripts/ci/perimetre.mjs ;
 //   5. un push sur develop qui lance la CI avec `apresFusionDevelop` à `rien`, ou ne la lance pas avec `tout` ;
 //   6. un job qui n'a pas le nombre de machines de `machines` (1 pour un job que la clé ne nomme pas) : `parallelism:` ou
-//      `matrix:` sous CircleCI, `strategy.matrix` sous Actions. Un job de la clé absent de la CI n'est pas comparé.
+//      `matrix:` sous CircleCI, `strategy.matrix` sous Actions. Un job de la clé absent de la CI n'est pas comparé ;
+//   7. si `socle-tests` est posé (scripts/verify/coverage-diff.mjs), une CI qui ne joue la couverture du diff que sous le
+//      drapeau `api` : une PR vers develop sans API, qui saute `test-db`, entrerait sans elle.
 // Sans la clé, ou sans l'un de ses réglages, le défaut vaut, et la CI lui est comparée.
 //
 // Le YAML se lit ligne à ligne, sans bibliothèque (aucune dépendance nouvelle) : une forme que ce script ne sait pas lire
@@ -29,6 +31,7 @@ export const ACTIONS = '.github/workflows/ci.yml';
 const ACTIONS_TITRE = '.github/workflows/pr-titre.yml';
 const CONTRAT = '.claude/chaine.json';
 const HOOK = '.husky/pre-push';
+const COUVERTURE = 'scripts/verify/coverage-diff.mjs';
 
 // ── Lecture d'un YAML en bloc ────────────────────────────────────────────────
 const lignesDe = (texte) => texte.replace(/\r\n?/g, '\n').split('\n');
@@ -42,9 +45,12 @@ function morceaux(lignes) {
   const premiere = lignes.find((l) => !vide(l));
   if (premiere === undefined) return [];
   const base = retrait(premiere);
+  const liste = /^\s*-(\s|$)/.test(premiere);
   const out = [];
   for (const l of lignes) {
-    if (!vide(l) && retrait(l) <= base) out.push({ tete: l.slice(base), lignes: [] });
+    // Une liste écrite au retrait de sa clé, ou la fin d'une valeur en ligne coupée, appartient à la clé qui précède.
+    const suite = out.length > 0 && !liste && retrait(l) === base && /^\s*(-(\s|$)|[\]}])/.test(l);
+    if (!vide(l) && retrait(l) <= base && !suite) out.push({ tete: l.slice(base), lignes: [] });
     else if (out.length) out.at(-1).lignes.push(l);
   }
   return out;
@@ -55,15 +61,46 @@ function cles(lignes) {
   const out = new Map();
   for (const m of morceaux(lignes)) {
     const lu = /^(["']?)([^\s"':]+)\1:(?:\s+(.*))?$/.exec(m.tete);
-    if (lu) out.set(lu[2], { valeur: sansCommentaire(lu[3] ?? ''), lignes: m.lignes });
+    if (lu) out.set(lu[2], recoller({ valeur: sansCommentaire(lu[3] ?? ''), lignes: m.lignes }));
   }
   return out;
+}
+
+/** Une valeur en ligne (`[…`, `{…`) coupée sur plusieurs lignes, rendue sur une seule. */
+function recoller({ valeur, lignes }) {
+  if (!/^[[{]/.test(valeur) || (valeur.startsWith('[') ? /\]$/ : /\}$/).test(valeur)) return { valeur, lignes };
+  return { valeur: [valeur, ...lignes.filter((l) => !vide(l)).map((l) => sansCommentaire(l))].join(' '), lignes: [] };
+}
+
+/** Le contenu d'une valeur en ligne, coupé à ses virgules de premier niveau. */
+function decouper(contenu) {
+  const out = [''];
+  let profondeur = 0;
+  let guillemet = '';
+  for (const c of contenu) {
+    if (guillemet) guillemet = c === guillemet ? '' : guillemet;
+    else if (c === '"' || c === "'") guillemet = c;
+    else if (c === '[' || c === '{') profondeur++;
+    else if (c === ']' || c === '}') profondeur--;
+    if (c === ',' && profondeur === 0 && !guillemet) out.push('');
+    else out[out.length - 1] += c;
+  }
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+
+/** Les clés d'une valeur, en ligne (`{ a: 1 }`) ou en bloc ; lève sur une autre forme. */
+function champs({ valeur, lignes }) {
+  if (!valeur) return cles(lignes);
+  const enLigne = /^\{(.*)\}$/.exec(valeur);
+  const paires = enLigne ? decouper(enLigne[1]).map((p) => /^(["']?)([^\s"':]+)\1:(?:\s+(.*))?$/.exec(p)) : [null];
+  if (paires.includes(null)) throw new Error(`« ${valeur} » ne se lit pas`);
+  return new Map(paires.map((p) => [p[2], { valeur: p[3] ?? '', lignes: [] }]));
 }
 
 /** Les éléments d'une liste, en ligne (`[a, b]`) ou en bloc (`- a`) : `[{ texte, lignes }]` ; null si ce n'en est pas une. */
 function elements({ valeur, lignes }) {
   const enLigne = /^\[(.*)\]$/.exec(valeur);
-  if (enLigne) return enLigne[1].split(',').map(sansGuillemets).filter(Boolean).map((texte) => ({ texte, lignes: [] }));
+  if (enLigne) return decouper(enLigne[1]).map(sansGuillemets).map((texte) => ({ texte, lignes: [] }));
   if (valeur) return null;
   const bloc = morceaux(lignes);
   if (!bloc.length || bloc.some((m) => !/^-(\s|$)/.test(m.tete))) return null;
@@ -73,13 +110,11 @@ function elements({ valeur, lignes }) {
 /** Le nombre de combinaisons d'une matrice (`{ valeur, lignes }`) ; null si elle ne se compte pas. */
 function taille(matrice) {
   let axes;
-  const enLigne = /^\{(.*)\}$/.exec(matrice.valeur);
-  if (enLigne) {
-    const reste = enLigne[1].replace(/([\w-]+):\s*(\[[^\]]*\])/g, '').replace(/[\s,]/g, '');
-    if (reste) return null;
-    axes = new Map([...enLigne[1].matchAll(/([\w-]+):\s*(\[[^\]]*\])/g)].map((m) => [m[1], { valeur: m[2], lignes: [] }]));
-  } else if (matrice.valeur) return null;
-  else axes = cles(matrice.lignes);
+  try {
+    axes = champs(matrice);
+  } catch {
+    return null;
+  }
   if (axes.size === 0 || (axes.size > 1 && (axes.has('include') || axes.has('exclude'))) || axes.has('exclude')) return null;
   let n = 1;
   for (const axe of axes.values()) {
@@ -90,6 +125,9 @@ function taille(matrice) {
   return n;
 }
 
+/** Une de ces lignes, hors commentaire, lance-t-elle la couverture du diff ? */
+const joueCouverture = (lignes) => lignes.some((l) => !vide(l) && /\bcheck:coverage\b|\bcoverage-diff\.mjs\b/.test(l));
+
 // ── GitHub Actions ───────────────────────────────────────────────────────────
 /** Un motif de branche de GitHub (`*` sans `/`, `**`) couvre-t-il `branche` ? */
 function couvre(motif, branche) {
@@ -97,15 +135,23 @@ function couvre(motif, branche) {
   return new RegExp(`^${re}$`).test(branche);
 }
 
-/** Un événement `nom` (`push`, `pull_request`) sur la branche ou la base `branche` lance-t-il ce workflow Actions ? */
+/**
+ * Un événement `nom` (`push`, `pull_request`) sur la branche ou la base `branche` lance-t-il ce workflow Actions ? Lève
+ * sur une forme de `on:` qui ne se lit pas.
+ */
 export function lanceActions(texte, nom, branche) {
   const on = cles(lignesDe(texte)).get('on');
   if (!on) return false;
-  if (on.valeur) return (elements(on) ?? [{ texte: on.valeur }]).some((e) => e.texte === nom);
-  const evenements = cles(on.lignes);
-  if (!evenements.has(nom)) return (elements(on) ?? []).some((e) => e.texte === nom);
-  const filtres = cles(evenements.get(nom).lignes);
-  const motifs = (cle) => (elements(filtres.get(cle)) ?? []).map((e) => e.texte);
+  const liste = /^[\w-]+$/.test(on.valeur) ? [{ texte: on.valeur }] : elements(on);
+  if (liste) return liste.some((e) => e.texte === nom);
+  const evenements = champs(on);
+  if (!evenements.has(nom)) return false;
+  const filtres = champs(evenements.get(nom));
+  const motifs = (cle) => {
+    const lus = elements(filtres.get(cle));
+    if (!lus) throw new Error(`la liste \`${cle}\` de \`${nom}\` ne se lit pas`);
+    return lus.map((e) => e.texte);
+  };
   if (filtres.has('branches')) {
     let lance = false;
     for (const m of motifs('branches')) if (couvre(m.replace(/^!/, ''), branche)) lance = !m.startsWith('!');
@@ -121,15 +167,15 @@ function jobsActions(texte) {
   for (const [nom, { lignes }] of jobs ? cles(jobs.lignes) : []) {
     const strategie = cles(lignes).get('strategy');
     let machines = 1;
-    if (strategie?.valeur) {
-      const m = /\bmatrix:\s*(.*)$/.exec(strategie.valeur.replace(/^\{(.*)\}$/, '$1'));
-      if (m) machines = taille({ valeur: m[1].trim(), lignes: [] });
-    } else if (strategie) {
-      const matrice = cles(strategie.lignes).get('matrix');
+    if (strategie) {
+      const matrice = champs(strategie).get('matrix');
       if (matrice) machines = taille(matrice);
     }
     const perimetre = lignes.some((l) => !vide(l) && /\bnode\s+(\.\/)?scripts\/ci\/perimetre\.mjs(\s|$)/.test(l));
-    out.set(nom, { machines: [machines], surPr: true, perimetre });
+    // Une étape arrêtée quand `api` est faux ne compte pas : c'est le cas à couvrir.
+    const etapes = elements(cles(lignes).get('steps') ?? { valeur: '', lignes: [] }) ?? [];
+    const couverture = etapes.some((e) => joueCouverture(e.lignes) && !e.lignes.some((l) => !vide(l) && /outputs\.api\s*==\s*'true'/.test(l)));
+    out.set(nom, { machines: [machines], surPr: true, perimetre, couverture });
   }
   return out;
 }
@@ -199,7 +245,8 @@ function workflowsCircleci(texte) {
   const lu = cles(lignesDe(texte)).get('workflows');
   return [...(lu ? cles(lu.lignes) : [])].filter(([nom]) => nom !== 'version').map(([nom, { lignes }]) => {
     const c = cles(lignes);
-    return { nom, quand: c.get('when') ?? c.get('unless'), inverse: !c.has('when') && c.has('unless'), jobs: c.has('jobs') ? (elements(c.get('jobs')) ?? []) : [] };
+    if (c.has('jobs') && !elements(c.get('jobs'))) throw new Error(`la liste \`jobs:\` du workflow ${nom} ne se lit pas`);
+    return { nom, quand: c.get('when') ?? c.get('unless'), inverse: !c.has('when') && c.has('unless'), jobs: c.has('jobs') ? elements(c.get('jobs')) : [] };
   });
 }
 
@@ -236,8 +283,10 @@ function jobsCircleci(texte, surPr) {
     const p = cles(lignes).get('parallelism')?.valeur;
     const parallele = p === undefined ? 1 : /^\d+$/.test(p) ? Number(p) : null;
     const saut = (elements(cles(lignes).get('steps') ?? { valeur: '', lignes: [] }) ?? []).find((e) => e.texte === 'sauter-si:');
-    const pret = (saut?.lignes ?? []).some((l) => !vide(l) && /^\s*drapeaux:.*\bpret\b/.test(l));
-    out.set(nom, { machines: [], parallele, surPr: false, perimetre: pret && litBrouillon });
+    const drapeaux = (saut?.lignes ?? []).filter((l) => !vide(l) && /^\s*drapeaux:/.test(l)).join(' ');
+    // Un job arrêté quand `api` est faux ne compte pas pour la couverture du diff : c'est le cas à couvrir.
+    const couverture = joueCouverture(lignes) && !/\bapi\b/.test(drapeaux);
+    out.set(nom, { machines: [], parallele, surPr: false, perimetre: /\bpret\b/.test(drapeaux) && litBrouillon, couverture });
   }
   for (const w of workflowsCircleci(texte))
     for (const e of w.jobs) {
@@ -271,10 +320,13 @@ function lesCi(racine, fautes) {
       fautes.push(`ci.apresFusionDevelop : ${CIRCLECI}, ${e.message}.`);
     }
   const actions = lire(racine, ACTIONS);
-  if (actions !== null) {
-    const titre = lire(racine, ACTIONS_TITRE);
-    out.push({ fichier: ACTIONS, jobs: new Map([...jobsActions(actions), ...(titre === null ? [] : jobsActions(titre))]), lanceDevelop: lanceActions(actions, 'push', 'develop') });
-  }
+  if (actions !== null)
+    try {
+      const titre = lire(racine, ACTIONS_TITRE);
+      out.push({ fichier: ACTIONS, jobs: new Map([...jobsActions(actions), ...(titre === null ? [] : jobsActions(titre))]), lanceDevelop: lanceActions(actions, 'push', 'develop') });
+    } catch (e) {
+      fautes.push(`ci.apresFusionDevelop : ${ACTIONS}, ${e.message}.`);
+    }
   if (circleci === null && actions === null) fautes.push(`ci : aucune CI posée (ni ${CIRCLECI}, ni ${ACTIONS}), la clé ne se compare à rien.`);
   for (const { fichier, jobs } of out) if (jobs.size === 0) fautes.push(`ci : aucun job lu dans ${fichier}.`);
   return out;
@@ -335,7 +387,8 @@ export function verifier(racine) {
   if (!code.some((l) => /\bprePush\b/.test(l)) || !code.some((l) => /\btest:db\b/.test(l)))
     fautes.push(`ci.prePush : ${HOOK} ne lit pas ce réglage ; reposer le hook du socle (\`socle-monorepo\`).`);
 
-  // 4 à 6. La CI.
+  // 4 à 7. La CI.
+  const socleTests = existsSync(join(racine, COUVERTURE));
   for (const { fichier, jobs, lanceDevelop } of lesFichiers) {
     for (const j of listeLue ? brouillon : []) {
       if (j === 'perimetre') fautes.push('ci.brouillon : "perimetre" refusé, il joue déjà sur un brouillon.');
@@ -343,6 +396,8 @@ export function verifier(racine) {
       else if (!jobs.get(j).perimetre)
         fautes.push(`ci.brouillon : le job ${j} de ${fichier} ne passe pas par scripts/ci/perimetre.mjs (${fichier === CIRCLECI ? 'étape `sauter-si` sur `pret`, dont la commande lit `.brouillon`' : 'première étape « Périmètre des changements »'}) ; il ne joue pas en brouillon.`);
     }
+    if (socleTests && ![...jobs.values()].some((j) => j.surPr && j.couverture))
+      fautes.push(`couverture du diff : ${fichier} ne la joue pas quand \`test-db\` est sauté (PR vers develop sans API) ; reposer le fragment \`qualite-apres.yml\` de \`socle-tests\`.`);
     const apres = ci.apresFusionDevelop ?? REGLAGES_CI.apresFusionDevelop;
     if (apres === 'rien' && lanceDevelop) fautes.push(`ci.apresFusionDevelop : "rien", mais un push sur develop lance ${fichier}.`);
     if (apres === 'tout' && !lanceDevelop) fautes.push(`ci.apresFusionDevelop : "tout", mais un push sur develop ne lance pas ${fichier}.`);

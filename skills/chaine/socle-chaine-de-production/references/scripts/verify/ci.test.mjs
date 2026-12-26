@@ -99,6 +99,8 @@ for (const [nom, fichier, texte] of CIS) {
     assert.deepEqual(verifier(avec({ machines: { parcours: 3 }, ecarts: { 'machines.parcours': ADR } })), [], 'parcours absent de la CI : sa valeur et son écart seuls');
     refuse(avec({ machines: { parcours: 3 } }), /^ci\.machines\.parcours : différent du défaut sans entrée/);
     assert.deepEqual(verifier(projet(DEFAUT, { [fichier]: texte().replace(/\n/g, '\r\n'), '.husky/pre-push': HOOK.replace(/\n/g, '\r\n') })), [], 'CRLF');
+    const sansFin = (t) => t.replace(/\n+$/, '');
+    for (const forme of [sansFin, (t) => sansFin(t).replace(/\n/g, '\r\n')]) assert.deepEqual(verifier(projet(DEFAUT, { [fichier]: forme(texte()), '.husky/pre-push': forme(HOOK) })), [], 'dernière ligne sans fin de ligne');
     refuse(projet(DEFAUT, { [fichier]: texte({ develop: 'pipeline.git.branch == "develop"', push: '["develop"]' }).replace(/\n/g, '\r\n') }), /^ci\.apresFusionDevelop : "rien"/);
   });
 
@@ -159,9 +161,12 @@ test('machines, CircleCI : `parallelism`, la matrice du workflow, et une valeur 
   refuse(avec(DEFAUT, { qualite: '    parallelism: 3\n' }), /^ci\.machines\.qualite : 1 dans la clé, 3 dans/);
   refuse(avec(undefined, { qualite: '    parallelism: 3 # trois\n' }), /1 dans la clé, 3 dans/);
   refuse(avec(deux, { qualite: '    parallelism: << parameters.n >>\n' }), /^ci\.machines\.qualite : le nombre de machines .* ne se lit pas/);
+  // La même matrice dans une liste `jobs:` écrite au retrait de sa clé.
+  const auRetrait = (t) => t.replace(/ {4}jobs:\n(?: {6}.*\n)+/g, (b) => b.replace(/^ {6}/gm, '    '));
   const matrice = '          matrix:\n            parameters:\n              part: [1, 2]\n';
   assert.deepEqual(verifier(avec(deux, { matrice })), []);
   refuse(avec(DEFAUT, { matrice }), /1 dans la clé, 2 dans/);
+  refuse(projet(DEFAUT, { [CIRCLECI]: auRetrait(circleci({ matrice })) }), /1 dans la clé, 2 dans/);
 });
 
 test('machines, GitHub Actions : la matrice en liste, en bloc, à deux axes, en ligne, `include` seul ; calculée ou mêlée, elle ne se lit pas', () => {
@@ -205,16 +210,19 @@ test('sans CI, ou une CI dont le `when:` ne se lit pas : refusé, jamais suppos�
   refuse(projet(DEFAUT), /^ci : aucune CI posée/);
   refuse(projet(DEFAUT, { [ACTIONS]: 'name: CI\non: pull_request\n' }), /^ci : aucun job lu dans/);
   refuse(projet(DEFAUT, { [CIRCLECI]: circleci({ develop: 'pipeline.git.branch ~ "develop"' }) }), /^ci\.apresFusionDevelop : .*`when:` du workflow push ne se lit pas/);
+  refuse(projet(DEFAUT, { [ACTIONS]: actions({ push: '*branches' }) }), /^ci\.apresFusionDevelop : \.github\/workflows\/ci\.yml, la liste `branches` de `push` ne se lit pas/);
+  refuse(projet(DEFAUT, { [CIRCLECI]: circleci().replace('    jobs:\n      - mutation\n', '    jobs: *jobs\n') }), /la liste `jobs:` du workflow mutation ne se lit pas/);
   const enListe = circleci().replace(/ {2}push:\n {4}when: >-\n.*\n.*\n/, '  push:\n    when:\n      equal: [develop, << pipeline.git.branch >>]\n');
   refuse(projet(DEFAUT, { [CIRCLECI]: enListe }), /`when:` du workflow push ne se lit pas/);
 });
 
 test('lanceActions : les formes de `on:` et de ses filtres de branches', () => {
   const sur = (on, evenement = 'push', branche = 'develop') => lanceActions(`${on}\njobs:\n  a:\n    steps: []\n`, evenement, branche);
-  for (const on of ['on: push', 'on: [push, pull_request]', 'on:\n  - push', 'on:\n  push:', 'on:\n  push:\n    branches: ["**"]', 'on:\n  push:\n    branches:\n      - main\n      - "dev*"', 'on:\n  push:\n    branches-ignore: [main]', "'on':\n  push:\n    paths: [src/**]"])
+  for (const on of ['on: push', 'on: [push, pull_request]', 'on:\n  - push', 'on:\n  push:', 'on:\n  push:\n    branches: ["**"]', 'on:\n  push:\n    branches:\n      - main\n      - "dev*"', 'on:\n  push:\n    branches-ignore: [main]', "'on':\n  push:\n    paths: [src/**]", 'on:\n  push:\n    branches:\n    - develop\n    - main', 'on:\n- push', 'on:\n  push:\n    branches: [\n      main, # un\n      develop,\n    ]', 'on: { push: { branches: [develop] } }', 'on:\n  push: { branches: ["develop", "main"] }'])
     assert.equal(sur(on), true, on);
-  for (const on of ['on: pull_request', 'on:\n  pull_request:', 'on:\n  push:\n    branches: [main]', 'on:\n  push:\n    branches: ["**", "!develop"]', 'on:\n  push:\n    branches-ignore: ["dev*"]', 'on:\n  push:\n    tags: ["v*"]', 'on:\n  push:\n    branches: [developpement]', 'on:\n  # push:\n  schedule:\n    - cron: "0 0 * * 0"'])
+  for (const on of ['on: pull_request', 'on:\n  pull_request:', 'on:\n  push:\n    branches: [main]', 'on:\n  push:\n    branches: ["**", "!develop"]', 'on:\n  push:\n    branches-ignore: ["dev*"]', 'on:\n  push:\n    tags: ["v*"]', 'on:\n  push:\n    branches: [developpement]', 'on:\n  # push:\n  schedule:\n    - cron: "0 0 * * 0"', 'on:\n  push: { branches: [main] }', 'on:\n  push:\n    branches:\n    - main\n  pull_request:\n    branches: [develop]'])
     assert.equal(sur(on), false, on);
+  for (const on of ['on:\n  push:\n    branches: main', 'on:\n  push: *ancre', 'on:\n  push: { branches }']) assert.throws(() => sur(on), /ne se lit pas/, on);
   assert.equal(sur('on:\n  pull_request:\n    branches: ["sujet/**"]', 'pull_request', 'sujet/a/b'), true);
   assert.equal(sur('on:\n  pull_request:\n    branches: ["sujet/*"]', 'pull_request', 'sujet/a/b'), false);
 });
@@ -251,4 +259,23 @@ test('en ligne de commande : 0 et une ligne quand tout concorde, 1 et le réglag
   const rouge = jouer(projet({ testDb: 'toujours' }, { [ACTIONS]: actions() }));
   assert.equal(rouge.status, 1);
   assert.match(rouge.stderr, /✗ ci\.testDb : différent du défaut/);
+});
+
+test('la couverture du diff, si socle-tests est posé : une CI qui ne la joue que sous le drapeau `api` est refusée', () => {
+  const POSE = { 'scripts/verify/coverage-diff.mjs': '' };
+  const etapeA = (si) => `      - name: Couverture\n        if: ${si}\n        run: |\n          pnpm check:coverage --base x\n`;
+  const sousApi = etapeA("steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'");
+  const pret = etapeA("steps.perimetre.outputs.pret == 'true'");
+  const enActions = (etapes, plus = POSE) => projet(DEFAUT, { [ACTIONS]: actions() + etapes, ...plus });
+  assert.deepEqual(verifier(enActions(sousApi + pret)), []);
+  for (const etapes of ['', sousApi, `      # pnpm check:coverage\n${sousApi}`]) {
+    refuse(enActions(etapes), /^couverture du diff : \.github\/workflows\/ci\.yml ne la joue pas quand `test-db` est sauté/);
+    assert.deepEqual(verifier(enActions(etapes, {})), [], 'sans socle-tests');
+  }
+  const etapeC = '      - run:\n          command: |\n            pnpm check:coverage --base x\n';
+  const enCircleci = (job, drapeaux) => projet(DEFAUT, { [CIRCLECI]: circleci().replace(new RegExp(`( {2}${job}:\\n[\\s\\S]*?drapeaux: )pret\\n {6}- checkout\\n`), (_, avant) => `${avant}${drapeaux}\n      - checkout\n${etapeC}`), ...POSE });
+  assert.deepEqual(verifier(enCircleci('qualite', 'pret')), []);
+  refuse(enCircleci('test-db', 'pret api'), /^couverture du diff : \.circleci\/config\.yml ne la joue pas/);
+  refuse(enCircleci('mutation', 'pret'), /^couverture du diff/);
+  refuse(projet(DEFAUT, { [CIRCLECI]: circleci(), ...POSE }), /^couverture du diff/);
 });

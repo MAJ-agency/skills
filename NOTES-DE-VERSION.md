@@ -9,7 +9,7 @@ Spec `docs/issues/strategie-de-ci/`, ticket 4 : la CI des projets ne joue que ce
 ### Ce qui change
 
 - **La clé `ci` de `.claude/chaine.json`** porte les réglages de la CI et du hook pre-push (`A-14`, `A-20`). Le `$comment` du gabarit décrit chaque réglage. Sans la clé, les valeurs du gabarit s'appliquent.
-- **`test-db` suit le diff sur une PR vers `develop`**, comme sur une PR vers un sujet. Vers `main` ou `staging`, tout joue. La couverture du diff (`socle-tests`) joue dans `test-db` : une PR vers `develop` sans API ne la joue plus en CI, seulement au pre-push, puis sur la PR de `develop` vers `main`.
+- **`test-db` suit le diff sur une PR vers `develop`**, comme sur une PR vers un sujet. Vers `main` ou `staging`, tout joue. La couverture du diff (`socle-tests`), qui joue dans `test-db`, joue dans `qualite` quand une PR vers `develop` saute `test-db`.
 - **Un push sur `develop` ne lance plus la CI**, sous CircleCI comme sous GitHub Actions. La mutation planifiée tourne toujours.
 - **La branche `staging`** est reconnue comme `main`.
 - **Un contrôle neuf, `check:ci`** (`scripts/verify/ci.mjs`) : il refuse une valeur inconnue, un écart sans ADR, et une CI ou un hook pre-push qui ne font pas ce que dit la clé (`A-15`).
@@ -21,6 +21,7 @@ Spec `docs/issues/strategie-de-ci/`, ticket 4 : la CI des projets ne joue que ce
 - **D'abord, vérifier la règle de `develop`** : `gh api repos/{owner}/{repo}/rules/branches/develop --jq '.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy'` rend `true`. Sinon, cocher « Require branches to be up to date before merging » avant de reposer la CI, ou écrire `"apresFusionDevelop": "tout"` avec son ADR dans `ci.ecarts`.
 - Ajouter la clé `ci` du gabarit à `.claude/chaine.json`.
 - Reposer dans la même PR le fichier de CI, `scripts/ci/perimetre.mjs` et son banc, `scripts/verify/ci.mjs` et son banc, `.husky/pre-push` (en reportant les contrôles que d'autres skills y ont ajoutés) et `.claude/rules/perimetre-ci.md`.
+- Avec `socle-tests` : reposer aussi le fragment `qualite-apres.yml` de sa CI. `check:ci` est rouge sans lui.
 - Ajouter le script `check:ci` à `package.json`, son étape à `scripts/check.mjs` après `check:perimetre`, et sa déclaration `"lit": ["docs/adr/"]` à `scripts/chemins-documentation.json`.
 - Reporter le point 11 dans son ADR « CI sur CircleCI ou GitHub Actions », et jouer les cases modifiées de `docs/agents/chaine-admin.md`.
 - Sous CircleCI, ouvrir en brouillon la PR de `develop` vers `main`, puis la sortir du brouillon : ce geste lance sa CI.

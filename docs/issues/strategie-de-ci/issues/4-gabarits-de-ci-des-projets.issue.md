@@ -1,6 +1,6 @@
 # Les gabarits de CI des projets : `test-db` selon le diff, rien après une fusion dans `develop`, la clé `ci` et `check:ci`
 
-Status: ready-for-agent
+Status: Fait — PR #377
 Type: task
 Modèle: opus — les deux CI, un script de CI sensible, le contrat de la chaîne et un gate nouveau.
 Blocked by: 3
@@ -57,9 +57,11 @@ Voir le fait 6 : `test-db` joue sur toute PR vers `develop`, la CI complète rej
 
 2026-12-26 — Choix faits en codant, là où le ticket ne tranchait pas :
 
-- **Couverture du diff.** Elle joue dans `test-db`, sous le même drapeau : une PR vers `develop` sans API ne la joue plus en CI. Le ticket demande ce saut ; l'effet est écrit dans la fiche `perimetre-ci.md` et dans la note de version, et signalé à l'architecte.
+- **Couverture du diff** (décision `A-24` de l'architecte, 2026-12-26). Elle jouait dans `test-db` seul : une PR vers `develop` sans API l'aurait perdue avant la fusion. Elle joue alors dans `qualite`, sans base, et `check:ci` refuse une CI où elle manque. Raison : la règle 7 ne saute un job que si le diff ne peut pas le faire échouer, et un fichier web ou mobile sans test fait échouer la couverture. Vérifié dans `coverage-diff.mjs` : seul un paquet qui a `vitest.db.config.ts` demande une base.
 - **PR de `develop` vers `main` sous CircleCI.** Un push sur `develop` ne publie plus ses contrôles exigés. Sa sortie du brouillon lance le pipeline : `admin.md` demande de l'ouvrir en brouillon.
 - **`brouillon` sous CircleCI.** `pret` reste faux dans le périmètre, qui donne la liste des jobs ; la commande `sauter-si` y cherche le job courant. Une CI non reposée ne joue donc rien en brouillon, et `check:ci` le dit.
 - **Une valeur de `testDb` que le périmètre ne connaît pas** vaut `toujours` : elle fait jouer plus, et `check:ci` la refuse.
 - **`check:ci` refuse aussi** un réglage inconnu, une matrice calculée et un `when:` qu'il ne sait pas lire. Un job que `machines` ne nomme pas vaut 1.
 - **Le hook joue `test:db` par `pnpm --recursive --if-present`** : le gabarit du hook n'a pas de placeholder, et un projet sans API n'échoue pas.
+- **`changer-de-ci.mjs` n'a pas été essayé sur une copie d'un dépôt réel** : la session n'a accès qu'à ce dépôt. Ses bancs jouent les deux poses jouets, dans les deux sens.
+- **Fichiers touchés hors de la liste** : `CONTENU.md` et `jobs.json` du socle de la chaîne, `socle-tests` et la fiche `tests.md` (`A-24`), la décision A-27 de `socles-ci-circleci`, et `scripts/bascule.test.mjs`, qui compte les clés du contrat.

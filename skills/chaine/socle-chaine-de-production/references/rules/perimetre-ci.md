@@ -26,7 +26,8 @@ Comment classer :
 - Un dossier dont le code atteint la base, ou qu'importe l'API (contrats, utilitaires partagés), va sous `api`. **Dans le doute, sous `api`.** Le classer à tort sous `sansJobLourd` fait sauter `test-db` sur une PR qui en a besoin, et rien ne le rejoue après la fusion dans `develop`. Le classer à tort sous `api` ne coûte qu'un job de trop.
 - Un chemin plus fin qu'un dossier est permis (`packages/ui/` sous `sansJobLourd`, `packages/` sous `api`) : le préfixe le plus long ne gagne pas ; un fichier sous un chemin d'un drapeau le rend vrai.
 - Un nouveau job lourd prend un nouveau drapeau ici, et la même condition dans les deux CI.
-- La couverture du diff (socle-tests) tourne dans `test-db` : sur une PR qui saute `test-db`, elle n'est jouée que par le hook pre-push, puis sur la PR de `develop` vers `main`.
+- La couverture du diff (socle-tests) joue dans `test-db`. Une PR vers `develop` qui saute `test-db` la joue dans `qualite`, sans base. Une sous-PR de sujet qui saute `test-db` ne la joue qu'au pre-push, et la PR de livraison la rejoue sur tout le sujet. `pnpm check:ci` refuse une CI où cette étape manque.
+- Un chemin sous `sansJobLourd` n'a donc aucune suite sur base (`vitest.db.config.ts`) : sa couverture se mesure sans Postgres.
 
 ## Les réglages de la CI — la clé `ci` de `.claude/chaine.json`
 
