@@ -17,8 +17,7 @@
 // déclare la documentation que chacun lit, comme le dit `.claude/rules/documentation-seule.md`.
 //
 // Les tranches de `rapides` (spec strategie-de-ci, A-23) se répartissent par `repartir`, avec pour poids la durée de
-// chaque banc dans `scripts/bancs-durees.json`. Ce fichier se remesure (`mesurer`) quand l'écart entre les tranches
-// gêne, jamais à chaque banc ajouté.
+// chaque banc dans `scripts/bancs-durees.json`. Quand remesurer : `.claude/rules/documentation-seule.md`.
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
