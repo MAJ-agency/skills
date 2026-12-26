@@ -1,6 +1,6 @@
 # Stratégie de CI : que vérifier avant un push, sur une PR et après une fusion
 
-État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20.
+État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 et A-22.
 
 ## Le problème
 
@@ -27,7 +27,8 @@ Mesurés le 2026-12-23 sur 300 runs de la CI de `skills` (du 2026-12-05 au 2026-
 3. **Mise à jour avant la sortie du brouillon.** Le capitaine lit sur GitHub la règle de protection de la branche de base de la PR :
    - si elle exige une branche à jour, il met la branche à jour ; si elle est illisible, il la met à jour aussi ;
    - si la base est un `sujet/…`, il met toujours la sous-PR à jour ;
-   - si la base est une branche de promotion (`main` ou `staging` d'un projet), il ne la met pas à jour.
+   - si la base est une branche de promotion (`main` ou `staging` d'un projet), il ne la met pas à jour ;
+   - si la PR est elle-même la mise à jour d'un sujet avec `develop` (branche `maj/<nom>`), il ne la met pas à jour (A-21).
 4. **Branche à jour exigée.** `develop` l'exige dans un projet, et `main` dans `skills`, qui n'a pas de `develop`. Les branches de promotion ne l'exigent pas. Les branches `sujet/…` n'ont pas de règle de protection : le capitaine y pousse directement.
 5. **Après une fusion.** Dans une branche qui exige une branche à jour, rien ne rejoue : le code fusionné est celui que la PR a vérifié. Dans une branche de promotion, la CI complète rejoue après chaque fusion.
 6. **Déploiement.** La production ne déploie qu'un commit de `main` dont la CI est verte.
@@ -74,6 +75,8 @@ Décidées par le responsable du produit, sauf mention contraire.
 - **A-18 — Six tickets, un par lot, hors chantier** (architecte). Les tickets 1 et 2 apportent le gain sur `skills`, le ticket 3 corrige les consignes contradictoires, les tickets 4 à 6 préparent les projets. Raison : chacun se livre et se vérifie seul. 2026-12-26.
 - **A-19 — Le vert d'un brouillon ne compte jamais comme une preuve** (architecte). Avant de fusionner, le capitaine de `skills` écarte le `bancs` d'un run de brouillon. Il le reconnaît à son run : le job `perimetre` y est sauté. CodeQL et Aikido ne sont pas écartés, car ils vérifient aussi un brouillon. Raison : la mise à jour, puis la sortie du brouillon, laissent sur le même sommet le `bancs` vert du brouillon. Tant que la CI complète n'a pas créé le sien, ce vert est le dernier en date, et la règle de protection de `main` l'accepte. `checks_commit` écarte déjà le vert du brouillon dans les projets (`fusionner/SKILL.md`, « Les brouillons validés »). Complète A-1. 2026-12-26.
 - **A-20 — Chaque réglage de la clé `ci` a une liste fermée de valeurs, qui ne peuvent qu'ajouter des contrôles** (architecte) : `prePush`, `qualite` ou `qualite+test-db` ; `brouillon`, une liste de jobs de la CI du projet à jouer en plus ; `testDb`, `si-concerne` ou `toujours` (toute PR hors brouillon, sauf de documentation seule) ; `machines`, un entier à partir de 1 par job ; `apresFusionDevelop`, `rien` ou `tout`. Raison : la règle 10 est alors tenue par la forme de la clé. Un projet dont `develop` n'exige pas une branche à jour écrit `tout`. 2026-12-26.
+- **A-21 — Une PR de mise à jour d'un sujet (`maj/<nom>`) sort du brouillon sans autre mise à jour** (architecte). Raison : elle porte déjà la fusion de `develop` dans le sujet, et `sujet.sh` refuse une PR de ce type qui contient une seconde fusion. Écrit dans la règle 3 et dans `fusionner/SKILL.md` (« Les brouillons validés »). 2026-12-26.
+- **A-22 — Un brouillon validé relance la boucle du capitaine, et un ordre tolère plusieurs lignes vides avant le pied de page** (architecte). Raison : la règle 1 fait arriver toute PR en brouillon dans la file, et la veille ne voit pas cet état ; MAJ-agency/skills#367 a été renvoyée pour une ligne vide de plus. Ajoute un septième ticket à A-18. Écrit dans le ticket 7. 2026-12-26.
 
 ## Vérification
 
@@ -91,6 +94,7 @@ Décidées par le responsable du produit, sauf mention contraire.
 | [4](issues/4-gabarits-de-ci-des-projets.issue.md) | Les gabarits de CI des projets : règles 4 à 7, clé `ci` et `check:ci` | 3 | opus |
 | [5](issues/5-formulaire-a-la-pose.issue.md) | Le formulaire à la pose et à la repose | 4 | sonnet |
 | [6](issues/6-skill-analyse-ci.issue.md) | Le skill `analyse-ci`, son script et la lecture à chaque session d'architecte | 4 | opus |
+| [7](issues/7-reveil-sur-un-brouillon-valide.issue.md) | La veille du capitaine voit un brouillon validé ; l'ordre tolère plusieurs lignes vides | 3 | opus |
 
 ## Questions au produit
 
