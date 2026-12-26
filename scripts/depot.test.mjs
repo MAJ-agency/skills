@@ -152,7 +152,11 @@ test("le workflow de contrôle se lance sur toute PR vers main et joue tous les 
   assert.deepEqual(lignes(w).filter((l) => /^\s+types:/.test(l)).map((l) => l.trim()), ["types: [opened, synchronize, reopened, ready_for_review]"], `${CI} : les quatre types (spec strategie-de-ci, A-1 : la sortie du brouillon lance la CI)`);
   assert.ok(!aLigne(w, /^\s+push:/), `${CI} : pas de déclencheur push`);
   assert.ok(commande(w, "pnpm install --frozen-lockfile"), `${CI} : installation figée attendue`);
-  assert.ok(aLigne(w, /^\s+run: node scripts\/bancs\.mjs jouer rapides --tranche "\$TRANCHE\/2"$/), `${CI} : groupe rapides en deux tranches attendu`);
+  // `rapides` choisit ses bancs sur le diff de la PR (spec strategie-de-ci, A-7) : la base par env:, et l'historique entier.
+  const rapides = blocJob(w, "rapides").map((l) => l.trim());
+  assert.ok(rapides.includes('run: node scripts/bancs.mjs jouer rapides --tranche "$TRANCHE/2" --base "origin/$BASE"'), `${CI} : groupe rapides en deux tranches, sur le diff de la base, attendu`);
+  assert.ok(rapides.includes("BASE: ${{ github.base_ref }}"), `${CI} : rapides reçoit la base par env:`);
+  assert.ok(rapides.includes("with: { fetch-depth: 0, persist-credentials: false }"), `${CI} : rapides lit l'historique entier (fetch-depth: 0)`);
   assert.ok(aLigne(w, /^\s+tranche: \[1, 2\]$/), `${CI} : les deux tranches du groupe rapides attendues`);
   assert.ok(commande(w, "node scripts/bancs.mjs jouer references"), `${CI} : groupe references attendu`);
   // `poses` en deux parts (spec strategie-de-ci, A-8) : une matrice, dont une part rouge n'arrête pas l'autre.
