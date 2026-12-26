@@ -358,11 +358,11 @@ export function verifier(racine) {
     if (!valeurs.includes(ci[cle])) fautes.push(`ci.${cle} : ${dit(ci[cle])} refusé ; valeurs admises : ${valeurs.map(dit).join(', ')}.`);
     else if (ci[cle] !== REGLAGES_CI[cle]) differents.push(cle);
   }
-  const brouillon = ci.brouillon ?? [];
+  const brouillon = ci.brouillon === undefined ? [] : ci.brouillon;
   const listeLue = Array.isArray(brouillon) && brouillon.every((j) => typeof j === 'string');
   if (!listeLue) fautes.push(`ci.brouillon : ${dit(brouillon)} refusé ; une liste de noms de jobs est attendue.`);
   else if (brouillon.length) differents.push('brouillon');
-  const machines = ci.machines ?? {};
+  const machines = ci.machines === undefined ? {} : ci.machines;
   if (!estObjet(machines)) fautes.push(`ci.machines : ${dit(machines)} refusé ; un objet { "<job>": <nombre> } est attendu.`);
   const nombre = (job) => (estObjet(machines) && Object.hasOwn(machines, job) ? machines[job] : 1);
   const entier = (n) => Number.isInteger(n) && n >= 1;
@@ -370,7 +370,7 @@ export function verifier(racine) {
     if (!entier(n)) fautes.push(`ci.machines.${job} : ${dit(n)} refusé ; un entier à partir de 1 est attendu.`);
     else if (n !== 1) differents.push(`machines.${job}`);
   }
-  const ecarts = ci.ecarts ?? {};
+  const ecarts = ci.ecarts === undefined ? {} : ci.ecarts;
   if (!estObjet(ecarts)) fautes.push(`ci.ecarts : ${dit(ecarts)} refusé ; un objet { "<réglage>": "<ADR>" } est attendu.`);
   else {
     for (const cle of differents)

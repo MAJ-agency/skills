@@ -120,6 +120,7 @@ for (const [nom, fichier, texte] of CIS) {
     for (const v of [0, -1, 1.5, '2', null]) refuse(avec({ machines: { qualite: v } }), /^ci\.machines\.qualite : .* refusé ; un entier à partir de 1/);
     refuse(avec({ machines: [1] }), /^ci\.machines : \[1\] refusé/);
     refuse(avec({ brouillon: 'test-db' }), /^ci\.brouillon : "test-db" refusé/);
+    for (const cle of ['brouillon', 'machines', 'ecarts']) refuse(avec({ [cle]: null }), new RegExp(`^ci\\.${cle} : null refusé`));
     refuse(avec({ prepush: 'qualite' }), /^ci\.prepush : réglage inconnu/);
     refuse(avec([]), /^ci : \[\] n'est pas un objet/);
     refuse(avec(undefined, {}, { '.claude/chaine.json': '{ "ci": ' }), /^ci : \.claude\/chaine\.json illisible/);
