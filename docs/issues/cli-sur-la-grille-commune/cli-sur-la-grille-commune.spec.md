@@ -1,6 +1,6 @@
 # La CLI Anchorpost sur la grille commune
 
-Programme : [`../../programmes/preuves-sans-anchorpost.programme.md`](../../programmes/preuves-sans-anchorpost.programme.md), chantier 3. État : écrite le 2026-12-26 sur la décision du produit `P-15`, à valider par le produit.
+Programme : [`../../programmes/preuves-sans-anchorpost.programme.md`](../../programmes/preuves-sans-anchorpost.programme.md), chantier 3. État : validée par le produit le 2026-12-26 (`P-16`), sur sa décision `P-15`.
 
 ## Le problème
 
@@ -15,6 +15,7 @@ La grille des niveaux de preuve est écrite deux fois : dans `paquet/preuves-gri
 5. Les deux applications Scalingo d'Anchorpost installent tout l'espace de travail, dépendances de développement comprises (`ADR_ALL_ARC-23` d'Anchorpost). Une dépendance de la CLI vers un paquet privé demanderait donc un jeton de lecture à chaque mise en ligne, à chaque job de CI et sur chaque poste.
 6. Ce dépôt est public : `paquet/preuves-grille.json` se télécharge sans jeton, à un commit donné.
 7. La grille du paquet se présente comme une reprise de la CLI : `$comment`, `reference`, et le banc `paquet/preuves-grille.test.mjs`.
+8. Dans `anchorpost`, la branche `sujet/preuve-suffisante-cas` (`SPEC_ALL_ANC-11`, chantier en cours) réécrit `matchesGlob`, dans `categories.ts`. Elle ne change aucune valeur de la grille.
 
 ## Ce qui change, vu par le produit
 
