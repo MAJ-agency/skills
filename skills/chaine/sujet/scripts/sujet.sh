@@ -72,6 +72,11 @@
 #                         générés :` puis chaque fichier hors index générés, indenté de deux espaces, branche intacte ;
 #                         déjà à jour : 3 ; mise à jour refusée par le pre-push : 3, dernière ligne `mise à jour de #<n>
 #                         refusée par le hook pre-push…` ; sous-PR qui a bougé depuis sa lecture : 5
+#   relancer --brouillon <pr>
+#                         (capitaine) un brouillon validé, vers un sujet ou vers develop, mis à jour avec sa base avant sa
+#                         sortie du brouillon : mêmes gestes et mêmes sorties, sauf un brouillon déjà à jour, sortie 0 sans
+#                         rien écrire ; une PR de mise à jour d'un sujet, sortie 0 sans rien fusionner (une seconde
+#                         fusion la ferait refuser) ; une PR qui n'est plus en brouillon, ou plus ouverte : 7
 #   series                séries repérées dans la file du capitaine (PR vers develop ou empilées) :
 #                         même spec (SPEC_ALL_SOC-1.xx), même pile, même préfixe de branche
 #   regrouper-series [--dry-run]
@@ -494,7 +499,7 @@ demande_de_relecture() {
     echo "puis poser soi-même l'étiquette à-fusionner : le capitaine fusionne la PR dans $1 quand ses contrôles exigés sont verts."
     return 0
   fi
-  echo "régime 8 : relecture indépendante ; PR hors brouillon (si GitHub refuse la sortie du brouillon : fermer la PR et la rouvrir hors brouillon, chaine-de-production.md § 5), puis le dernier push (il crée le pipeline qui compte), demander la relecture : $DEMANDE_DE_RELECTURE ; puis l'étiquette à-relire,"
+  echo "régime 8 : relecture indépendante ; la PR reste en brouillon (le capitaine l'en sort à sa validation, et la CI la vérifie alors) ; après le dernier push, demander la relecture : $DEMANDE_DE_RELECTURE ; puis l'étiquette à-relire,"
   echo "jamais à-fusionner : le Relecteur la pose sur un verdict validé, puis le capitaine la fusionne dans $1 quand sa CI est verte."
 }
 
@@ -617,7 +622,7 @@ recibler_specs() {
 # documentation comprise : le capitaine met la branche à jour (merge, avance rapide, jamais de force : la branche
 # appartient à une autre session), régénère les index (un index ne se fusionne jamais à la main : en conflit, la
 # version du sujet, puis la régénération fait foi), committe et pousse ; `SOMMET_POUSSE` est le nouveau sommet, dont
-# l'appelant attend la CI. Conflit hors index : annulé, sortie 3 (renvoi), branche intacte. La branche part du sommet
+# l'appelant attend la CI (`[<suite>]`, cinquième argument, remplace ces mots dans la ligne écrite). Conflit hors index : annulé, sortie 3 (renvoi), branche intacte. La branche part du sommet
 # déjà jugé (`<sommet>`) : une tête qui a bougé depuis porte des commits ni revus, ni contrôlés (liens sur les index,
 # commitlint) : sortie 5, rien n'est poussé, la sous-PR est rejugée au tour suivant.
 mettre_a_jour_sous_pr() {
@@ -669,7 +674,7 @@ mettre_a_jour_sous_pr() {
   fi
   SOMMET_POUSSE=$(git rev-parse HEAD)
   git switch -q --detach origin/develop
-  echo "#$n en retard sur $base : mise à jour poussée ($(git rev-parse --short "$SOMMET_POUSSE")), attente de la CI"
+  echo "#$n en retard sur $base : mise à jour poussée ($(git rev-parse --short "$SOMMET_POUSSE")), ${5:-attente de la CI}"
 }
 
 # Sous-PR dont la tête est develop, main, la branche par défaut ou un sujet : mettre_a_jour_sous_pr et
@@ -912,9 +917,9 @@ est_livraison() {
 # sortie 11 (côté capitaine, aucun renvoi). Une seule trappe EXIT, posée avant `prendre_passage`, le termine
 # à toute sortie, TERM et INT compris, même pendant sa pose ou sa relecture. Puis la PR relue : l'éligibilité a été lue avant le verrou, un autre capitaine a
 # pu finir son passage entre les deux ; fermée, en brouillon, `fusion-bloquée` posé, `à-fusionner` retiré (s'il y était)
-# ou sommet changé : sortie 7.
+# ou sommet changé : sortie 7. `<brouillon>` (troisième argument, `true`) : la PR attendue en brouillon, elle ne l'est plus : 7.
 verrouiller() {
-  local n=$1 lu=$2 statut relu raison
+  local n=$1 lu=$2 brouillon=${3:-false} statut relu raison
   # Trappe posée avant le verrou : un TERM ou un INT pendant sa pose ou sa relecture le termine (signal pendant le
   # POST, réponse perdue : finir_passage relit les commentaires et termine les marques vivantes du capitaine).
   trap 'finir_passage' EXIT
@@ -928,8 +933,8 @@ verrouiller() {
     *) sortir 11 "#$n : verrou du passage non posé (cause ci-dessus), côté capitaine : sous-PR laissée dans la file, aucun renvoi" ;;
   esac
   relu=$(pr_json "$n") || sortir 5 "#$n : GitHub illisible à la relecture de la PR, verrou pris (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
-  raison=$(jq -r --argjson lu "$lu" '[.labels[].name] as $l | ([$lu.labels[].name] | index("à-fusionner")) as $avait
-    | if .state != "open" then "non ouverte" elif .draft != false then "en brouillon"
+  raison=$(jq -r --argjson lu "$lu" --argjson brouillon "$brouillon" '[.labels[].name] as $l | ([$lu.labels[].name] | index("à-fusionner")) as $avait
+    | if .state != "open" then "non ouverte" elif .draft != $brouillon then (if $brouillon then "plus en brouillon" else "en brouillon" end)
       elif ($l | index("fusion-bloquée")) != null then "label fusion-bloquée"
       elif $avait != null and ($l | index("à-fusionner")) == null then "sans le label à-fusionner"
       elif .head.sha != $lu.head.sha then "sommet changé" else "" end' <<<"$relu")
@@ -1506,6 +1511,8 @@ EOT
 }
 
 relancer() {
+  local brouillon=false
+  [ "${1:-}" != --brouillon ] || { brouillon=true; shift; }
   local n=${1:?numéro de la sous-PR} pr base tete sommet verdict
   pr=$(pr_json "$n") || sortir 5 "#$n : GitHub illisible à la lecture de la PR (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
   # Une PR de fourche : sautée sans renvoi, comme dans `fusionner` et passer.sh (A-192, point 2), avant tout fetch : sa
@@ -1515,12 +1522,23 @@ relancer() {
   base=$(jq -r .base.ref <<<"$pr")
   tete=$(jq -r .head.ref <<<"$pr")
   sommet=$(jq -r .head.sha <<<"$pr")
-  [[ "$base" == sujet/* ]] || sortir 4 "#$n vise $base, pas un sujet"
-  refuser_tete_gardee "$n" "$pr"
+  if [ "$brouillon" = true ]; then
+    [ "$(jq -r '.state + " " + (.draft | tostring)' <<<"$pr")" = 'open true' ] || sortir 7 "#$n n'est plus un brouillon ouvert : sautée"
+    [ "$base" = develop ] || [[ "$base" == sujet/* ]] || sortir 4 "#$n vise $base, ni develop ni un sujet"
+  else
+    [[ "$base" == sujet/* ]] || sortir 4 "#$n vise $base, pas un sujet"
+  fi
+  # Une livraison (tête sujet/<nom>, base develop) se met à jour sur sa tête, comme dans passer.sh.
+  if [ "$base" = develop ] && [[ "$tete" == sujet/* ]]; then :; else refuser_tete_gardee "$n" "$pr"; fi
   [ -z "$(git status --porcelain)" ] || sortir 6 "arbre de travail pas propre : committer ou ranger d'abord, puis relancer (rien à corriger côté PR)"
   # Joué aussi à la main par la session propriétaire, qui n'est pas un capitaine : sans CAPITAINE_ID, aucun verrou (son
   # push ne fait que relancer la CI) ; mal formé, refusé.
-  if [ -z "${CAPITAINE_ID-}" ]; then
+  # Un brouillon : le verrou se pose plus bas, seulement s'il y a une mise à jour à pousser (la boucle relit chaque
+  # brouillon validé à chaque tour, un commentaire de verrou par tour pour rien sinon).
+  if [ "$brouillon" = true ]; then
+    capitaine_id_valide "${CAPITAINE_ID-}" ||
+      sortir 64 "CAPITAINE_ID absent ou mal formé (l'id de la session du capitaine, lettres, chiffres, - et _) : aucune mise à jour"
+  elif [ -z "${CAPITAINE_ID-}" ]; then
     echo "relancer sans CAPITAINE_ID : aucun verrou posé"
   else
     capitaine_id_valide "$CAPITAINE_ID" ||
@@ -1534,12 +1552,19 @@ relancer() {
   # conflit) n'est ni jugée ni renvoyée sur un sommet périmé.
   [ "$(git rev-parse "origin/$tete")" = "$sommet" ] ||
     sortir 5 "la sous-PR #$n a bougé depuis sa lecture : rien n'est poussé, reprise au tour suivant, aucun renvoi"
+  # Une PR de mise à jour d'un sujet n'a qu'une fusion (`verifier_mise_a_jour`) : le passage la juge telle quelle.
+  if [ "$brouillon" = true ] && [ "$base" != develop ] && est_mise_a_jour "$sommet" "$base"; then
+    echo "#$n : PR de mise à jour de $base, jamais une seconde fusion : laissée telle quelle"
+    return 0
+  fi
   # Règle d'ascendance avant toute fusion (skill `fusionner`) : GitHub ne lance pas la CI d'une sous-PR en conflit avec
   # son sujet. Conflit limité aux index générés : mise à jour comme par `fusionner` ; tout autre conflit : sortie 2.
   verdict=$(ascendance "$sommet" "origin/$base") ||
     sortir 11 "#$n : contrôle d'ascendance illisible (ascendance de github.sh, cause ci-dessus) : sous-PR laissée dans la file, rien à corriger côté PR"
   case ${verdict%%$'\n'*} in
-    à-jour) sortir 3 "#$n contient déjà $base : aucun commit à pousser, CI non déclenchable" ;;
+    à-jour)
+      [ "$brouillon" = false ] || { echo "#$n : brouillon déjà à jour avec $base"; return 0; }
+      sortir 3 "#$n contient déjà $base : aucun commit à pousser, CI non déclenchable" ;;
     conflit)
       # Seuls les fichiers hors index générés : un index en conflit se régénère, la session n'a rien à y faire.
       printf 'conflit avec %s hors index générés :\n' "$base"
@@ -1548,6 +1573,11 @@ relancer() {
     retard | conflit-index) ;;
     *) sortir 11 "#$n : contrôle d'ascendance illisible (verdict « ${verdict%%$'\n'*} ») : sous-PR laissée dans la file, rien à corriger côté PR" ;;
   esac
+  if [ "$brouillon" = true ]; then
+    verrouiller "$n" "$pr" true
+    mettre_a_jour_sous_pr "$n" "$base" "$tete" "$sommet" "la sortie du brouillon lancera la CI"
+    return 0
+  fi
   mettre_a_jour_sous_pr "$n" "$base" "$tete" "$sommet"
   echo "#$n : $base fusionné dans sa branche ($(git rev-parse --short "$SOMMET_POUSSE")), CI lancée"
 }
@@ -2053,5 +2083,5 @@ case "$commande" in
   a-juger) a_juger "$@" ;;
   est-livraison) est_livraison "$@" ;;
   regrouper-series) regrouper_series "$@" ;;
-  *) sed -n '3,/^# =====/p' "$0" | sed '$d; s/^# \{0,1\}//'; sortir 4 "usage : sujet.sh demarrer <ticket|nom> | ouvrir <nom> [--specs <pr>] | fusionner [--eligibilite | --pre-controle] <pr> | rafraichir <nom> | livrer <nom> <titre> | livrer-prets [--dry-run] | relancer <pr> | series | regrouper-series [--dry-run] | regrouper <nom> <pr>… | carte | carte <nom> | etat | geler <nom> \"<raison>\" | degeler <nom> | gel <nom> | clore <nom> | de <ticket> | a-juger <sommet> <base> [<pr>] | est-livraison <tête> <sommet>" ;;
+  *) sed -n '3,/^# =====/p' "$0" | sed '$d; s/^# \{0,1\}//'; sortir 4 "usage : sujet.sh demarrer <ticket|nom> | ouvrir <nom> [--specs <pr>] | fusionner [--eligibilite | --pre-controle] <pr> | rafraichir <nom> | livrer <nom> <titre> | livrer-prets [--dry-run] | relancer [--brouillon] <pr> | series | regrouper-series [--dry-run] | regrouper <nom> <pr>… | carte | carte <nom> | etat | geler <nom> \"<raison>\" | degeler <nom> | gel <nom> | clore <nom> | de <ticket> | a-juger <sommet> <base> [<pr>] | est-livraison <tête> <sommet>" ;;
 esac
