@@ -19,7 +19,12 @@ S1  Sens des dépendances — apps/api/CLAUDE.md § « Golden rule — dependenc
     l'exporte. Un chemin relatif (`../autre/…`) se résout avant de juger : il franchit un module
     comme un alias. Quand le lint du service charge eslint-plugin-boundaries, il contrôle ces
     imports : la revue juge alors le provider déclaré pour un autre module, et tout assouplissement
-    des listes du lint sans ADR.
+    des listes du lint sans ADR. Quand il porte la liste ADAPTATEURS_CONCRETS (elle décrit
+    l'arbre du projet et ne demande pas d'ADR), le lint
+    contrôle aussi, dans infrastructure/, l'accès à la base depuis un adaptateur d'entrée et
+    l'import d'un adaptateur concret : la revue juge alors l'import d'un adaptateur vers un autre,
+    les adaptateurs de infrastructure/shared/, l'accès à la base depuis infrastructure/app/ et
+    infrastructure/shared/, et les fichiers hors des trois couches.
 S2  Contrats partagés — packages/CLAUDE.md, apps/api/CLAUDE.md § « Contract boundaries ». Un corps
     d'écriture et une forme de réponse sont des schémas Zod de packages/contracts ; aucune
     interface locale qui les double ; un type de ligne (src/db/types.ts) ne sort jamais du repository ;

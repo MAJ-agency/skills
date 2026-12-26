@@ -62,7 +62,7 @@ Inbound Adapter ─▶ API Port ─▶ Use Case ─▶ SPI Port ◀─ Outbound 
 - The domain depends on nothing.
 - The application depends only on the domain and on port interfaces.
 - Infrastructure depends on the application and domain — never the reverse.
-- Concrete adapters are wired to ports **only** in the module (composition root), via string tokens. No layer imports a concrete adapter class except the module that registers it.
+- Concrete adapters are wired to ports **only** in the module (composition root), via string tokens. No layer imports a concrete adapter class except the module that registers it; lint refuses it inside `infrastructure/` (`eslint.rules.mjs`, `ADAPTATEURS_CONCRETS`).
 
 **Litmus test:** if you deleted the entire `infrastructure/` folder, `domain/` and `application/` must still compile. If they don't, a dependency is pointing the wrong way. `check:arch` enforces this in CI.
 
@@ -506,7 +506,7 @@ A table that is deliberately not tenant-scoped is an **ADR**: which table, why, 
 
 ## Inbound Adapters
 
-All inbound adapters do the same three things: (1) translate transport input into a port param object, (2) call `execute()` on the API port, (3) translate the result/exception back to the transport. They contain **no business logic**.
+All inbound adapters do the same three things: (1) translate transport input into a port param object, (2) call `execute()` on the API port, (3) translate the result/exception back to the transport. They contain **no business logic**, and lint refuses them Kysely, `src/db/` and the repository ports (`CLAUDE.md`, « Infrastructure »).
 
 > **Exception — pure infra/security tools.** When a route exposes an infrastructure/security _tool_ rather than a business capability (e.g. re-issuing a CSRF token), there is no use case: the controller calls the relevant **SPI service directly**, exactly as a guard does. This is not a business request, so wrapping it in a use case would be empty ceremony.
 
