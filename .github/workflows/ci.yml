@@ -2,20 +2,20 @@
 # `pnpm test` joue tout d'un coup, en local ; ici, `scripts/bancs.mjs` en joue des groupes, dont il vérifie qu'ils
 # couvrent exactement les mêmes fichiers (banc `bancs.test.mjs`) :
 #   - rapides : tous les bancs sauf ceux de pose, en deux tranches ;
-#   - poses et references : les bancs qui posent un vrai projet, sautés sur une PR de documentation seule ;
+#   - poses et references : les bancs qui posent un vrai projet, sautés sur une PR de documentation seule ; poses se joue
+#     en deux parts, sur deux machines ;
 #   - documentation : le contrôle de la documentation contre la fiche `.claude/rules/documentation.md`.
 # Le job `bancs` rassemble leurs résultats : c'est son nom qu'un administrateur rend obligatoire dans la protection
 # de main. Il est rouge dès qu'un groupe échoue ou est annulé, et dès que `perimetre` n'a pas conclu.
-# Brouillon : aucun job ne tourne, sauf `bancs`, qui est rouge avec la ligne « brouillon : rien n'est vérifié ; la CI
-# tourne au premier push hors brouillon ». Pas de ligne `types:` : la sortie du brouillon ne lance rien. Une PR sort
-# du brouillon, puis pousse son dernier commit : ce push joue la CI complète sur un sommet qu'aucun run de brouillon
-# n'a touché. Écart voulu avec le gabarit des projets (spec `circuit-des-brouillons`, A-1 et A-5) : le capitaine de ce
-# dépôt tient un job sauté pour vert et lit tous les check-runs du sommet.
+# Brouillon (spec `strategie-de-ci`, A-1 et A-19) : aucun job ne tourne, sauf `bancs`, qui est vert avec la ligne
+# « brouillon : rien n'est vérifié ; la CI complète tourne à la sortie du brouillon ». Le type `ready_for_review` lance
+# cette CI. Le vert d'un brouillon ne prouve rien : le capitaine l'écarte, car `perimetre` est sauté dans le même run.
 # Ni `packageManager` ni `.nvmrc` dans ce dépôt : les versions de Node et de pnpm sont données ici.
 name: CI
 on:
   pull_request:
     branches: ['main']
+    types: [opened, synchronize, reopened, ready_for_review]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -60,6 +60,10 @@ jobs:
     needs: perimetre
     if: github.event.pull_request.draft == false && needs.perimetre.outputs.lourds == 'true'
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
@@ -68,7 +72,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/bancs.mjs jouer poses
+      - env:
+          PART: ${{ matrix.part }}
+        run: node scripts/bancs.mjs jouer poses --part "$PART/2"
 
   references:
     needs: perimetre
@@ -110,8 +116,8 @@ jobs:
           DOCUMENTATION: ${{ needs.documentation.result }}
         run: |
           if [ "$BROUILLON" = true ]; then
-            echo "brouillon : rien n'est vérifié ; la CI tourne au premier push hors brouillon"
-            exit 1
+            echo "brouillon : rien n'est vérifié ; la CI complète tourne à la sortie du brouillon"
+            exit 0
           fi
           if [ "$BROUILLON" != false ]; then
             echo "brouillon : valeur inconnue : $BROUILLON"

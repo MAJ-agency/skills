@@ -21,7 +21,7 @@ Relevés à la source, sur `main`.
 
 ## Ce qui change, vu par le produit
 
-Un projet ajoute `@maj-agency/skills` à ses dépendances de développement. Il ne garde plus de copie du calcul : il le reçoit par une mise à jour du paquet. La CLI Anchorpost lira le même calcul au chantier 3. Chaque endroit qui installe les dépendances d'un projet porte une clé de lecture (`P-6`).
+Un projet ajoute `@maj-agency/skills` à ses dépendances de développement. Il ne garde plus de copie du calcul : il le reçoit par une mise à jour du paquet. La CLI Anchorpost : chantier 3 de la carte (`P-15`). Chaque endroit qui installe les dépendances d'un projet porte une clé de lecture (`P-6`).
 
 ## Décisions de conception (architecte)
 
@@ -59,5 +59,5 @@ La repose dans chaque projet se fait par l'architecte de ce projet.
 ## Hors périmètre
 
 - Les autres familles de scripts copiés par les skills : chacune entre dans le paquet par son propre chantier (`P-5`).
-- La CLI Anchorpost : le chantier 3 (`P-5`, `P-7`).
+- La CLI Anchorpost : le chantier 3 (`P-7`, `P-15`).
 - La repose dans les projets.

@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 10.0.1 — 2026-12-23
+## 10.2.1 — 2026-12-26
 
 Spec `docs/issues/documenter/`, ticket 4 : le contrôle des redites accepte une suite d'identifiants, et le gabarit de règle ne fait plus recopier la même phrase dans chaque règle.
 
@@ -17,6 +17,54 @@ Spec `docs/issues/documenter/`, ticket 4 : le contrôle des redites accepte une 
 - Jouer `node scripts/verify/documentation.mjs --elaguer` : la dette baisse des redites gelées qui n'étaient que des suites d'identifiants.
 - Retirer ce paragraphe des règles déjà écrites, dans une PR à part.
 - Reporter dans sa fiche `.claude/rules/documentation.md`, sous « Ce qui la fait tenir », l'exception des identifiants entiers.
+
+## 10.2.0 — 2026-12-26
+
+Spec `docs/issues/strategie-de-ci/`, ticket 1 : dans un dépôt sans la chaîne, le capitaine met la PR à jour et la sort du brouillon.
+
+### Ce qui change
+
+- **La procédure du capitaine d'un dépôt sans la chaîne** (skill `architecte`, `references/lancement.md`) traite aussi les PR en brouillon. Quand la règle de protection exige une branche à jour, le capitaine met la PR à jour, l'écrit dans un commentaire, puis la sort du brouillon. Le renvoi « en retard » disparaît.
+- **L'ordre de fusion reste valable** après une mise à jour faite par le capitaine. Tout autre commit l'annule, comme avant.
+- **Le contrôle `bancs` d'un brouillon ne compte pas** : le capitaine attend celui de la CI complète.
+- **L'architecte**, dans un dépôt sans la chaîne, ouvre sa PR en brouillon et ne la sort plus (skill `architecte`, § 7).
+- Dans le dépôt `skills` seulement : `bancs` est vert sur un brouillon, la sortie du brouillon lance la CI, et le job `poses` se joue sur deux machines.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet qui a la chaîne : rien. Son capitaine suit le skill `fusionner`, qui ne change pas.
+- Un dépôt sans la chaîne : relancer son capitaine avec la nouvelle procédure. Elle nomme les contrôles `bancs` et `perimetre` du dépôt `skills` ; un autre dépôt y met les siens.
+
+## 10.1.1 — 2026-12-26
+
+Spec `docs/issues/cli-sur-la-grille-commune/`, ticket 1 : deux phrases du skill `tickets` disaient que la grille des niveaux de preuve reprend les valeurs de la CLI Anchorpost.
+
+### Ce qui change
+
+- **La grille commune du paquet `@maj-agency/skills` est la source** (`A-13`). Le skill `tickets` et la description de ses références (`CONTENU.md`) ne disent plus que ses valeurs viennent de la CLI Anchorpost.
+
+### Ce qu'un projet fait pour en profiter
+
+Rien à reposer.
+
+## 10.1.0 — 2026-12-26
+
+Spec `docs/issues/frontieres-par-le-lint/`, ticket 2 : le lint du socle backend contrôle les imports de la couche infrastructure.
+
+### Ce qui change
+
+- **Un adaptateur d'entrée n'accède pas à la base** (skill `socle-nest-hexagonal`, `apps/api/eslint.rules.mjs`). Dans `infrastructure/<module>/`, le lint refuse à un contrôleur, un webhook ou une tâche planifiée l'import de Kysely, de `src/db/` et d'un port de repository.
+- **Seul un `*.module.ts` importe un adaptateur concret**, ou un autre adaptateur. Une quatrième liste en tête du fichier, `ADAPTATEURS_CONCRETS`, nomme leurs dossiers : `infrastructure/providers/` dans le gabarit.
+- **Le gabarit `apps/api/CLAUDE.md`** énonce l'interdiction faite aux adaptateurs d'entrée, et le critère S1 dit ce que la revue juge encore.
+- Le banc `scripts/frontieres-entre-modules.test.mjs` vérifie les imports refusés, les imports permis et la section que cite chaque message.
+
+### Ce qu'un projet fait pour en profiter
+
+Un projet déjà posé le fait par son propre ticket, après celui de la 9.71.0 :
+
+- Adapter d'abord `ADAPTATEURS_CONCRETS` à son arbre. Un projet qui range ses repositories dans le dossier de leur module y ajoute `infrastructure/*/**/*.repository{,.spec}.ts`, et le motif de ses autres adaptateurs.
+- Reprendre du gabarit `eslint.rules.mjs` la liste, les constantes, le bloc des adaptateurs d'entrée et le bloc « Entre deux modules ».
+- Reporter les passages de `apps/api/CLAUDE.md` (« Golden rule », « Infrastructure », « Contract boundaries ») et la fin du critère S1 dans `docs/agents/criteres-revue.md`.
 
 ## 10.0.0 — 2026-12-23
 

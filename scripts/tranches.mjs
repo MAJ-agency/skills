@@ -249,6 +249,39 @@ export function ordre(liste) {
   return [...liste].sort((a, b) => b.poids - a.poids);
 }
 
+// Les parts de `poses` (spec `strategie-de-ci`, A-8) : la CI joue les travaux sur deux machines, une part chacune. `--test-shard`
+// répartit des fichiers, et `poses` n'en a qu'un : `poses.test.mjs` choisit donc ses travaux ici.
+/**
+ * Les travaux de `liste` en `n` parts : chaque travail, du plus lourd au plus léger, va à la part la moins chargée (la
+ * somme des poids) ; à charge égale, à la première. Fixe pour une liste donnée ; la liste reçue ne change pas.
+ */
+export function repartir(liste, n) {
+  if (!Number.isInteger(n) || n < 1) throw new Error(`repartir : ${n} parts : attendu un entier ≥ 1`);
+  const parts = Array.from({ length: n }, () => ({ poids: 0, travaux: [] }));
+  for (const t of ordre(liste)) {
+    const cible = parts.reduce((min, p) => (p.poids < min.poids ? p : min));
+    cible.travaux.push(t);
+    cible.poids += t.poids;
+  }
+  return parts.map((p) => p.travaux);
+}
+
+/** Ce travail joue-t-il le test `nom` de son banc ? Un nom que la lecture ne connaît pas tourne dans le reste. */
+const porte = (t, nom) => t.sorte === "entier" || t.noms.includes(nom) === (t.sorte === "tranche");
+
+/**
+ * Ce que joue une part `{ i, n }` : `{ liste, plancher, admis }`. Sans part (`null`), tout, avec le plancher entier. Une part a
+ * ses travaux, sa fraction du plancher, et les seuls sauts admis qu'un de ses travaux porte : l'autre part juge les siens.
+ */
+export function choisir(liste, part, { plancher, admis = [] }) {
+  const choisis = part ? repartir(liste, part.n)[part.i - 1] : ordre(liste);
+  return {
+    liste: choisis,
+    plancher: part ? plancher / part.n : plancher,
+    admis: part ? admis.filter((a) => choisis.some((t) => t.banc === a.banc && porte(t, a.nom))) : admis,
+  };
+}
+
 /** La durée si chaque travail allait jusqu'à sa borne : la somme des bornes sur `parallele`, plus la plus grande. */
 export function pireCas(liste, parallele) {
   return liste.reduce((s, t) => s + t.borne, 0) / parallele + Math.max(0, ...liste.map((t) => t.borne));

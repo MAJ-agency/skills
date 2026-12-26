@@ -24,7 +24,7 @@ Programme : carte du programme, retirée de `main` le 2026-11-29 ; dans l'histor
 
 ## Décisions
 
-1. **Renvoi plutôt que mise à jour** (ci-dessus, point 1). Écartée : lire les parents par `list_commits` (`sha` le sommet) ; ses champs varient selon le serveur MCP, et la mise à jour faite par GitHub resterait suivie d'une CI que le capitaine sans la chaîne n'attend pas.
+1. ~~**Renvoi plutôt que mise à jour** (ci-dessus, point 1). Écartée : lire les parents par `list_commits` (`sha` le sommet) ; ses champs varient selon le serveur MCP, et la mise à jour faite par GitHub resterait suivie d'une CI que le capitaine sans la chaîne n'attend pas.~~ Remplacée le 2026-12-26 par A-2 et A-3 de `docs/issues/strategie-de-ci/strategie-de-ci.spec.md`.
 2. ~~**Le compteur de renvois** (plafond à trois) compte aussi les renvois « en retard » : une PR renvoyée trois fois va au produit, comme aujourd'hui.~~ Remplacée le 2026-12-18 par `P-2` de `docs/issues/definitions-d-agents/definitions-d-agents.spec.md`.
 3. **La fille tranche seule**, par défaut prudent, et le note sous `## Comments` : la formulation exacte des textes, à condition de garder la forme exacte du commentaire de renvoi (`à-fusionner retiré par le capitaine : ` puis le motif).
 
