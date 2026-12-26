@@ -62,3 +62,5 @@ La première PR qui ne touche que `docs/` après la livraison. Son journal donne
 - **Un banc à la fois dans `controles` et dans `inconnus`** est refusé par le contrôle.
 - **Aucune version.** La livraison ne change aucun fichier que le plugin distribue.
 - **Aucun banc dans `inconnus`.** Les lectures de chacun se relèvent.
+- **`README.md`**, hors de la liste des fichiers, renvoie à la fiche pour qui ajoute un banc.
+- **La vérification des déclarations** est jouée sur les 136 bancs, sans échec. Son résultat, banc par banc, est dans la PR.
