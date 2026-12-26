@@ -54,3 +54,12 @@ Voir le fait 6 : `test-db` joue sur toute PR vers `develop`, la CI complète rej
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-26 — Choix faits en codant, là où le ticket ne tranchait pas :
+
+- **Couverture du diff.** Elle joue dans `test-db`, sous le même drapeau : une PR vers `develop` sans API ne la joue plus en CI. Le ticket demande ce saut ; l'effet est écrit dans la fiche `perimetre-ci.md` et dans la note de version, et signalé à l'architecte.
+- **PR de `develop` vers `main` sous CircleCI.** Un push sur `develop` ne publie plus ses contrôles exigés. Sa sortie du brouillon lance le pipeline : `admin.md` demande de l'ouvrir en brouillon.
+- **`brouillon` sous CircleCI.** `pret` reste faux dans le périmètre, qui donne la liste des jobs ; la commande `sauter-si` y cherche le job courant. Une CI non reposée ne joue donc rien en brouillon, et `check:ci` le dit.
+- **Une valeur de `testDb` que le périmètre ne connaît pas** vaut `toujours` : elle fait jouer plus, et `check:ci` la refuse.
+- **`check:ci` refuse aussi** un réglage inconnu, une matrice calculée et un `when:` qu'il ne sait pas lire. Un job que `machines` ne nomme pas vaut 1.
+- **Le hook joue `test:db` par `pnpm --recursive --if-present`** : le gabarit du hook n'a pas de placeholder, et un projet sans API n'échoue pas.

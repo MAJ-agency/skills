@@ -18,11 +18,14 @@
 #     dans l'API GitHub et échoue, ROUGE, quand rien ne serait vérifié : branche toujours sans PR après 3 minutes de
 #     relecture. Seule exception (P-79) : une PR en brouillon s'arrête verte tout de suite, sans rien vérifier ; ce vert
 #     ne prouve rien et n'est jamais lu comme une preuve (le capitaine refuse un brouillon, GitHub n'en fusionne aucun). Une branche `sujet/*` ou `livraison/*` sans PR se
-#     vérifie contre develop, sans attendre. Seule une PR vers une base hors develop, main et `sujet/`
+#     vérifie contre develop, sans attendre. Seule une PR vers une base hors develop, main, staging et `sujet/`
 #     s'arrête verte. Rouge, `perimetre` ne lance aucun autre job : la PR reste rouge.
 #   - Chaque job est un check `ci/circleci: <nom>`. Les workflows `pr` et `push` portent les mêmes
 #     noms : `develop` exige ceux de `pr` (sauf `pr-titre`, jamais exigé : le
 #     capitaine reste le juge), `main` ceux de `push`, sans `perimetre`.
+#   - Les réglages de la clé `ci` de .claude/chaine.json : `perimetre` lit `testDb` et `brouillon` (les jobs de cette liste
+#     jouent aussi sur un brouillon, par `sauter-si`) ; `machines` (`parallelism:` d'un job) et `apresFusionDevelop` (le
+#     `when:` du workflow `push`) s'écrivent ici. `pnpm check:ci` refuse un écart entre la clé et ce fichier.
 #   - Pas de relance de la CI par le capitaine : une PR rouge est renvoyée à sa session, qui corrige
 #     et pousse. Jamais de commit vide pour relancer la CI.
 #   - Le cache est commun à toutes les branches et immuable : une clé déjà prise n'est jamais réécrite.
@@ -83,7 +86,8 @@ executors:
 
 commands:
   # Le job s'arrête, vert, si le périmètre dit qu'il n'a rien à vérifier. `drapeaux` : clés de
-  # ci/perimetre.json qui doivent toutes valoir true. Avant tout checkout : un job arrêté ne coûte que
+  # ci/perimetre.json qui doivent toutes valoir true ; sur un brouillon, `pret` vaut aussi true pour un job de sa liste
+  # `brouillon` (`ci.brouillon` de .claude/chaine.json). Avant tout checkout : un job arrêté ne coûte que
   # le démarrage de son conteneur.
   sauter-si:
     parameters:
@@ -100,6 +104,9 @@ commands:
             f=/tmp/espace/ci/perimetre.json
             jq -r '.notes[]' "$f"
             for d in $DRAPEAUX; do
+              if [ "$d" = pret ] && jq -e --arg j "$CIRCLE_JOB" '(.brouillon // []) | index($j) != null' "$f" > /dev/null; then
+                continue
+              fi
               if [ "$(jq -r --arg d "$d" '.[$d]' "$f")" != true ]; then
                 echo "Rien à vérifier ici ($d : faux). Job arrêté, statut vert."
                 circleci-agent step halt
@@ -260,7 +267,7 @@ jobs:
             pnpm check:migrations-ordre
 
   # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
-  # Joué si la PR touche l'API ou un paquet (drapeau `api`, scripts/ci/jobs.json), et toujours vers develop ou main.
+  # Joué si la PR touche l'API ou un paquet (drapeau `api`, scripts/ci/jobs.json), et toujours vers main ou staging.
   test-db:
     executor: pile-test
     steps:
@@ -303,16 +310,18 @@ jobs:
   # socle-tests:jobs
 
 workflows:
-  # Toute branche autre que develop et main (push d'une organisation OAuth, ou pipeline déclenché à la
-  # main) ; ou un événement de PR vers develop, main ou un sujet (si l'organisation passe un jour à
+  # Toute branche autre que develop, main et staging (push d'une organisation OAuth, ou pipeline déclenché à la
+  # main) ; ou un événement de PR vers develop, main, staging ou un sujet (si l'organisation passe un jour à
   # l'application GitHub). La PR est lue par la branche.
   pr:
     when: >-
       pipeline.parameters.planifie == "" and
       ((pipeline.event.name == "pull_request" and
       (pipeline.event.github.pull_request.base.ref == "develop" or pipeline.event.github.pull_request.base.ref == "main"
+      or pipeline.event.github.pull_request.base.ref == "staging"
       or pipeline.event.github.pull_request.base.ref starts-with "sujet/"))
-      or (pipeline.event.name != "pull_request" and pipeline.git.branch != "develop" and pipeline.git.branch != "main"))
+      or (pipeline.event.name != "pull_request" and pipeline.git.branch != "develop" and pipeline.git.branch != "main"
+      and pipeline.git.branch != "staging"))
     jobs:
       - perimetre:
           context: [{{PROJET}}-github-lecture]
@@ -326,12 +335,14 @@ workflows:
           context: [{{PROJET}}-paquets-lecture, {{PROJET}}-github-lecture]
           requires: [perimetre]
 
-  # Fusion sur develop ou main, ou pipeline déclenché à la main sur l'une d'elles : tout, le diff n'est
-  # pas lu. Mêmes noms de jobs que `pr` : `main` exige ceux-ci, sans `perimetre`.
+  # Push sur main ou staging, ou pipeline déclenché à la main sur l'une d'elles ou sur develop : tout, le diff n'est
+  # pas lu. Un push sur develop ne lance rien (`apresFusionDevelop` à `rien`) : la PR a vérifié ce code, car develop exige
+  # une branche à jour. À `tout`, la condition de develop est `pipeline.git.branch == "develop"` seule. Mêmes noms de jobs que `pr` : `main` exige ceux-ci, sans `perimetre`.
   push:
     when: >-
       pipeline.parameters.planifie == "" and
-      pipeline.event.name != "pull_request" and (pipeline.git.branch == "develop" or pipeline.git.branch == "main")
+      pipeline.event.name != "pull_request" and (pipeline.git.branch == "main" or pipeline.git.branch == "staging" or
+      (pipeline.git.branch == "develop" and pipeline.event.name == "api"))
     jobs:
       - perimetre
       - qualite:

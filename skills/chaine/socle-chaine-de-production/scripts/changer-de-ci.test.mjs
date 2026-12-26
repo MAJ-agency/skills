@@ -6,13 +6,14 @@
 // script se joue depuis le dossier du skill.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CONFIG_ACTIONS, CONFIG_CIRCLECI, poserLaChaineSeule, poserLeSocle } from '../../../../scripts/pose-du-socle.mjs';
 import { environnementDeBanc } from '../../../monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
+import { verifier } from '../references/scripts/verify/ci.mjs';
 import { changerDeCi, lireValeurs, Refus } from './changer-de-ci.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'changer-de-ci.mjs');
@@ -178,4 +179,45 @@ test('un appel mal formé sort en 2, sans rien écrire : --vers inconnu, argumen
     assert.match(r.stderr, /usage :/);
   }
   egaux(arbre(projet), avant, 'le projet après un appel mal formé');
+});
+
+// Ticket 4 de strategie-de-ci : la clé `ci` du contrat et ses écarts traversent un changement de CI.
+for (const [depuis, vers] of [
+  ['circleci', 'actions'],
+  ['actions', 'circleci'],
+]) {
+  test(`${depuis} → ${vers} : la clé \`ci\` reste intacte, « tout » s'écrit dans la nouvelle CI, un découpage se signale et check:ci le refuse tant qu'il manque`, () => {
+    for (const poserProjet of [socle, chaineSeule]) {
+      const projet = poserProjet(depuis);
+      mkdirSync(join(projet, 'docs/adr'), { recursive: true });
+      writeFileSync(join(projet, 'docs/adr/ADR_ALL_ARC-99-reglages.md'), '# ADR\n');
+      const f = join(projet, '.claude/chaine.json');
+      const contrat = JSON.parse(readFileSync(f, 'utf8'));
+      const ecrire = (ci) => writeFileSync(f, `${JSON.stringify({ ...contrat, ci }, null, 2)}\n`);
+      const ADR = 'ADR_ALL_ARC-99';
+      ecrire({ testDb: 'toujours', apresFusionDevelop: 'tout', ecarts: { testDb: ADR, apresFusionDevelop: ADR } });
+      const avant = readFileSync(f, 'utf8');
+      assert.match(verifier(projet).join('\n'), /^ci\.apresFusionDevelop : "tout", mais un push sur develop ne lance pas/, 'la CI du gabarit ne suit pas « tout »');
+      const lignes = changerDeCi(projet, vers);
+      assert.ok(!lignes.some((l) => l.startsWith('découpage')), lignes.join('\n'));
+      assert.equal(readFileSync(f, 'utf8'), avant, 'le contrat, écarts compris');
+      assert.deepEqual(verifier(projet), [], 'la nouvelle CI suit la clé');
+      // Le retour, avec un découpage : l'ancienne CI écrite pour « tout » n'est pas une retouche.
+      ecrire({ apresFusionDevelop: 'tout', machines: { qualite: 2, parcours: 3, 'test-db': 1 }, ecarts: { apresFusionDevelop: ADR, 'machines.qualite': ADR, 'machines.parcours': ADR } });
+      const cle = readFileSync(f, 'utf8');
+      const retour = changerDeCi(projet, depuis);
+      assert.deepEqual(retour.filter((l) => /^(écart|resté) /.test(l)), []);
+      assert.deepEqual(retour.filter((l) => l.startsWith('découpage')).map((l) => l.split(' : ')[0]), ['découpage qualite', 'découpage parcours']);
+      assert.equal(readFileSync(f, 'utf8'), cle);
+      const fautes = verifier(projet);
+      assert.equal(fautes.length, 1, fautes.join('\n'));
+      assert.match(fautes[0], /^ci\.machines\.qualite : 2 dans la clé, 1 dans/);
+    }
+  });
+}
+
+test('refus : un contrat illisible, rien n’est écrit', () => {
+  const projet = socle('circleci');
+  writeFileSync(join(projet, '.claude/chaine.json'), '{ "ci": ');
+  refuse(projet, 'actions', /\.claude\/chaine\.json : illisible/);
 });

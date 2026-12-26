@@ -2,6 +2,29 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.4.0 — 2026-12-26
+
+Spec `docs/issues/strategie-de-ci/`, ticket 4 : la CI des projets ne joue que ce que le diff peut faire échouer, et ses réglages ont un seul endroit.
+
+### Ce qui change
+
+- **La clé `ci` de `.claude/chaine.json`** porte les réglages de la CI et du hook pre-push (`A-14`, `A-20`). Le `$comment` du gabarit décrit chaque réglage. Sans la clé, les valeurs du gabarit s'appliquent.
+- **`test-db` suit le diff sur une PR vers `develop`**, comme sur une PR vers un sujet. Vers `main` ou `staging`, tout joue. La couverture du diff (`socle-tests`) joue dans `test-db` : une PR vers `develop` sans API ne la joue plus en CI, seulement au pre-push, puis sur la PR de `develop` vers `main`.
+- **Un push sur `develop` ne lance plus la CI**, sous CircleCI comme sous GitHub Actions. La mutation planifiée tourne toujours.
+- **La branche `staging`** est reconnue comme `main`.
+- **Un contrôle neuf, `check:ci`** (`scripts/verify/ci.mjs`) : il refuse une valeur inconnue, un écart sans ADR, et une CI ou un hook pre-push qui ne font pas ce que dit la clé (`A-15`).
+- **`changer-de-ci`** conserve la clé, écrit les déclencheurs qu'elle demande et signale les découpages à reporter.
+- **La recette de l'administrateur** demande que `main` et `staging` n'exigent pas une branche à jour (`A-4`), que la production ne déploie qu'un commit de `main` dont la CI est verte, et qu'Aikido soit actif sur le dépôt (`A-9`).
+
+### Ce qu'un projet fait pour en profiter
+
+- **D'abord, vérifier la règle de `develop`** : `gh api repos/{owner}/{repo}/rules/branches/develop --jq '.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy'` rend `true`. Sinon, cocher « Require branches to be up to date before merging » avant de reposer la CI, ou écrire `"apresFusionDevelop": "tout"` avec son ADR dans `ci.ecarts`.
+- Ajouter la clé `ci` du gabarit à `.claude/chaine.json`.
+- Reposer dans la même PR le fichier de CI, `scripts/ci/perimetre.mjs` et son banc, `scripts/verify/ci.mjs` et son banc, `.husky/pre-push` (en reportant les contrôles que d'autres skills y ont ajoutés) et `.claude/rules/perimetre-ci.md`.
+- Ajouter le script `check:ci` à `package.json`, son étape à `scripts/check.mjs` après `check:perimetre`, et sa déclaration `"lit": ["docs/adr/"]` à `scripts/chemins-documentation.json`.
+- Reporter le point 11 dans son ADR « CI sur CircleCI ou GitHub Actions », et jouer les cases modifiées de `docs/agents/chaine-admin.md`.
+- Sous CircleCI, ouvrir en brouillon la PR de `develop` vers `main`, puis la sortir du brouillon : ce geste lance sa CI.
+
 ## 10.3.0 — 2026-12-26
 
 Spec `docs/issues/strategie-de-ci/`, ticket 3 : une seule règle pour le brouillon, et des prompts qui ne contredisent pas les skills.

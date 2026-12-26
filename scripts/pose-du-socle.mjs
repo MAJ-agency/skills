@@ -106,6 +106,19 @@ export const CI = Object.freeze({
   },
 });
 
+/** Ce qui lance la CI à un push sur develop, `[à rien, à tout]` (`ci.apresFusionDevelop` du contrat) ; le gabarit est à `rien`. */
+const APRES_FUSION = Object.freeze({
+  circleci: ['      (pipeline.git.branch == "develop" and pipeline.event.name == "api"))\n', '      pipeline.git.branch == "develop")\n'],
+  actions: ['  push:\n    branches: ["main", "staging"]\n', '  push:\n    branches: ["develop", "main", "staging"]\n'],
+});
+
+/** Le gabarit de la CI `ci` avec les déclencheurs que demande `ci.apresFusionDevelop` : `rien` (le gabarit) ou `tout`. */
+export function ecrireApresFusion(gabarit, ci, valeur = 'rien') {
+  const [rien, tout] = APRES_FUSION[ci];
+  if (gabarit.split(rien).length !== 2) throw new Error(`gabarit ${ci} : déclencheur du push sur develop introuvable`);
+  return valeur === 'tout' ? gabarit.replace(rien, () => tout) : gabarit;
+}
+
 /** Une étape de `scripts/check.mjs`, au format du gabarit de `socle-monorepo`. */
 export const etapeDeCheck = (nom, cmd, msg) => `  [\n    "${nom}",\n    "${cmd}",\n    "${msg}",\n  ],\n`;
 
@@ -520,9 +533,9 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
   poser(join(C, 'admin.md'), 'docs/agents/chaine-admin.md');
   // package.json : check:tickets et check:bancs (tickets ; check:bancs avec scripts/ci/ de l'étape 6), check:migrations-ordre (fusionner),
   // check:settings (étape 2.4 bis), check:circleci sous CircleCI, check:actions sous les deux (le workflow de relance de
-  // CircleCI, P-79), et check:perimetre (étape 6) ;
-  // scripts/check.mjs : check:tickets puis check:bancs après lint, check:settings après check:contexte, puis le gate de la CI et
-  // check:perimetre.
+  // CircleCI, P-79), check:perimetre et check:ci (étape 6) ;
+  // scripts/check.mjs : check:tickets puis check:bancs après lint, check:settings après check:contexte, puis le gate de la CI,
+  // check:perimetre et check:ci.
   {
     const p = join(projet, 'package.json');
     const pkg = JSON.parse(readFileSync(p, 'utf8'));
@@ -541,6 +554,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     // Sous CircleCI aussi : le workflow de relance (P-79) est lu par actions-durcie.
     pkg.scripts['check:actions'] = 'node scripts/verify/actions-durcie.mjs';
     pkg.scripts['check:perimetre'] = 'node scripts/ci/perimetre.mjs --verifier';
+    pkg.scripts['check:ci'] = 'node scripts/verify/ci.mjs';
     writeFileSync(p, `${JSON.stringify(pkg, null, 2)}\n`);
     const k = join(projet, 'scripts/check.mjs');
     let t = readFileSync(k, 'utf8');
@@ -552,13 +566,15 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
       ...(CI[ci].check ? [[[CI[ci].check.nom, `pnpm ${CI[ci].check.nom}`, CI[ci].check.message], 'typecheck']] : []),
       [['check:actions', 'pnpm check:actions', 'un workflow de .github/workflows/ n’est pas durci : le message nomme la ligne.'], 'typecheck'],
       [['check:perimetre', 'pnpm check:perimetre', 'un dossier de apps/ ou packages/ n’est classé nulle part dans scripts/ci/jobs.json : le message dit lequel.'], 'typecheck'],
+      [['check:ci', 'pnpm check:ci', 'la clé `ci` de .claude/chaine.json, le fichier de CI et le hook pre-push ne disent pas la même chose, ou un réglage changé n’a pas son ADR : le message nomme le réglage.'], 'typecheck'],
     ];
     for (const [etape, avant] of etapes) t = insererEtape(t, etape, { avant });
     writeFileSync(k, t);
     // Les déclarations des étapes de la chaîne (skill `documentation-seule`) : les chemins que leurs scripts ouvrent.
     // `check:tickets` : `docs/` (tickets.mjs, coherence-doc.mjs et maj-preuves lisent les tickets, specs, cartes,
     // règles et fiches sous docs/ ; maj-preuves, tout ticket changé, où qu'il soit), le glossaire (coherence-doc.mjs : GLOSSARY.md, sinon CONTEXT.md) ;
-    // poses-du-plugin.mjs ne lit que .prettierignore. Les autres ne lisent que des scripts ou de la configuration.
+    // poses-du-plugin.mjs ne lit que .prettierignore. `check:ci` cherche dans `docs/adr/`
+    // les ADR des écarts. Les autres ne lisent que des scripts ou de la configuration.
     declarer(
       ['check:tickets', ['docs/', '**/*.issue.md', 'GLOSSARY.md', 'CONTEXT.md']],
       ['check:bancs', []],
@@ -567,6 +583,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
       ...(CI[ci].check ? [[CI[ci].check.nom, []]] : []),
       ['check:actions', []],
       ['check:perimetre', []],
+      ['check:ci', ['docs/adr/']],
     );
   }
   if (tests) {

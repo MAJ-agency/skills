@@ -1,6 +1,6 @@
 // `node --test scripts/ci/perimetre.test.mjs` : décisions du job `perimetre` de CircleCI (scripts/ci/perimetre.mjs).
 // Un vert prouve une vérification : branche sans PR rouge, branche du capitaine vérifiée contre develop sans attendre,
-// base hors develop, main et sujet/ arrêtée verte. Exception (décision du produit du 2026-12-08, P-79) : un brouillon
+// base hors develop, main, staging et sujet/ arrêtée verte. Exception (décision du produit du 2026-12-08, P-79) : un brouillon
 // s'arrête vert sans vérification, au lieu du rouge d'avant ; ce vert ne prouve rien, le capitaine refuse un brouillon.
 // L'attente est injectée.
 import assert from 'node:assert/strict';
@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import {
   ATTENTE_MS,
   NOTE_SANS_PR,
+  REGLAGES_CI,
   baseVerifiee,
   brancheDuCapitaine,
   decider,
@@ -20,6 +21,8 @@ import {
   jobsLourds,
   lirePr,
   nonClasses,
+  reglagesCi,
+  testDbAuPrePush,
   mode,
   verdict,
 } from './perimetre.mjs';
@@ -64,17 +67,18 @@ test('decider : un diff vide, ou sans liste lisible, vérifie tout ; de la docum
   assert.deepEqual([code.code, code.doc], [true, false]);
 });
 
-test('mode : develop et main hors événement de PR sont des fusions, toute autre branche une PR', () => {
+test('mode : develop, main et staging hors événement de PR sont des fusions, toute autre branche une PR', () => {
   assert.equal(mode('push', 'develop'), 'push');
   assert.equal(mode('push', 'main'), 'push');
+  assert.equal(mode('push', 'staging'), 'push');
   assert.equal(mode('api', 'develop'), 'push');
   assert.equal(mode('push', 'feat/x'), 'pr');
   assert.equal(mode('push', 'sujet/x'), 'pr');
   assert.equal(mode('pull_request', 'develop'), 'pr');
 });
 
-test('bases vérifiées : develop, main et les sujets ; branches du capitaine : sujet/ et livraison/', () => {
-  for (const b of ['develop', 'main', 'sujet/refonte']) assert.equal(baseVerifiee(b), true, b);
+test('bases vérifiées : develop, main, staging et les sujets ; branches du capitaine : sujet/ et livraison/', () => {
+  for (const b of ['develop', 'main', 'staging', 'sujet/refonte']) assert.equal(baseVerifiee(b), true, b);
   assert.equal(baseVerifiee('feat/x'), false);
   assert.equal(brancheDuCapitaine('sujet/refonte'), true);
   assert.equal(brancheDuCapitaine('livraison/refonte-20261129-1200'), true);
@@ -116,10 +120,10 @@ test('branche sujet/<nom> ou livraison/<nom> sans PR : vérifiée contre develop
   }
 });
 
-test('PR vers une base hors develop, main et sujet/ : arrêt vert, seul vert sans vérification', () => {
+test('PR vers une base hors develop, main, staging et sujet/ : arrêt vert, seul vert sans vérification', () => {
   const v = verdict(pr(false, 'feat/y'), 'feat/x', false);
   assert.equal(v.etat, 'arret');
-  assert.match(v.note, /base hors develop, main et sujet\//);
+  assert.match(v.note, /base hors develop, main, staging et sujet\//);
 });
 
 /** Une horloge injectée : `attendre` avance le temps sans dormir ; `chercher` rend la PR à partir de `apres` ms. */
@@ -187,7 +191,7 @@ function fauxGit(fichiers = ['apps/a.ts']) {
     if (args[0] === 'rev-parse') return args[1] === 'HEAD' ? 't'.repeat(40) : 'p'.repeat(40);
     if (args[0] === 'merge-base') return 'm'.repeat(40);
     if (args[0] === 'diff') return fichiers.join('\n');
-    if (args[0] === 'ls-remote') return ['develop', 'main', 'sujet/a', 'sujet/refonte'].map((b) => `${'0'.repeat(40)}\trefs/heads/${b}`).join('\n');
+    if (args[0] === 'ls-remote') return ['develop', 'main', 'staging', 'sujet/a', 'sujet/refonte'].map((b) => `${'0'.repeat(40)}\trefs/heads/${b}`).join('\n');
     return '';
   };
   return { git, appels };
@@ -297,7 +301,7 @@ function fauxGitActions(fichiers = ['apps/api/src/a.ts'], { tete = TETE } = {}) 
   const git = (...args) => {
     appels.push(args.join(' '));
     if (args[0] === 'rev-parse') return args[1] === 'HEAD' ? tete : 'p'.repeat(40);
-    if (args[0] === 'for-each-ref') return ['HEAD', 'develop', 'main', 'sujet/a'].join('\n');
+    if (args[0] === 'for-each-ref') return ['HEAD', 'develop', 'main', 'staging', 'sujet/a'].join('\n');
     if (args[0] === 'merge-base') return 'm'.repeat(40);
     if (args[0] === 'diff') return fichiers.join('\n');
     return '';
@@ -378,7 +382,7 @@ test('jobsLourds : vrai si le diff touche un chemin du drapeau, faux sous sansJo
   assert.deepEqual(jobsLourds(['docs/adr/x.md'], { code: false, doc: true }, { jobs, chemins }).drapeaux, { api: false });
 });
 
-test('jobsLourds : dans le doute tout tourne — fichier hors des chemins classés, base develop ou main, diff vide, fichier de jobs absent ou défectueux', () => {
+test('jobsLourds : dans le doute tout tourne — fichier hors des chemins classés, base main ou staging, diff vide, fichier de jobs absent ou défectueux', () => {
   const r = jobsLourds(['apps/web/p.tsx', 'pnpm-lock.yaml'], code, { jobs, chemins });
   assert.deepEqual(r.drapeaux, { api: true });
   assert.match(r.note, /hors des chemins classés, dont pnpm-lock\.yaml/);
@@ -404,21 +408,110 @@ test('nonClasses : un dossier de apps/ ou packages/ sous aucun chemin est nommé
   assert.deepEqual(nonClasses(['packages/ui'], { drapeaux: { api: ['packages/ui/src/'] } }), [], 'un chemin plus fin classe le dossier');
 });
 
-test('executer : sous-PR de sujet hors API : test-db arrêté ; PR vers develop : test-db joué ; push : joué ; brouillon : arrêté', async () => {
+// Ticket 4 de strategie-de-ci (règle 7) : l'ancienne attente (PR vers develop : tout joue) change ; `jobs.json` y décide.
+test('executer : hors API, vers un sujet comme vers develop : test-db arrêté ; push : joué ; brouillon : arrêté', async () => {
   const web = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit(['apps/web/p.tsx']).git, chercher: async () => pr(false, 'sujet/a'), attendre: immediat, chemins, jobs });
   assert.equal(web.resultat.api, false);
   const develop = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit(['apps/web/p.tsx']).git, chercher: async () => pr(false), attendre: immediat, chemins, jobs });
-  assert.equal(develop.resultat.api, true);
+  assert.equal(develop.resultat.api, false);
   const push = await executer({ env: env({ CIRCLE_BRANCH: 'develop', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => null, attendre: immediat, chemins, jobs });
   assert.equal(push.resultat.api, true);
   const brouillon = await executer({ env: env({ CIRCLE_BRANCH: 'feat/x', EVENEMENT: 'push' }), git: fauxGit().git, chercher: async () => pr(true), attendre: immediat, chemins, jobs });
   assert.equal(brouillon.resultat.api, false);
 });
 
-test('Actions : sous-PR de sujet hors API : api faux ; la même vers develop : api vrai', () => {
+test('Actions : hors API, vers un sujet comme vers develop : api faux', () => {
   const g = () => fauxGitActions(['apps/web/p.tsx']).git;
   const sujet = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false, 'sujet/a'), chemins, jobs });
   assert.equal(sujet.resultat.api, false);
   const develop = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false), chemins, jobs });
-  assert.equal(develop.resultat.api, true);
+  assert.equal(develop.resultat.api, false);
+});
+
+// Ticket 4 de strategie-de-ci : la clé `ci` du contrat (`testDb`, `brouillon`), la branche staging, le pre-push.
+/** Le même cas sous les deux CI : `{ code, resultat }`. `job` : le job qui joue le périmètre sous Actions. */
+const CI_JOUEES = {
+  CircleCI: ({ base = 'develop', draft = false, fichiers, ci, push }) =>
+    executer({ env: env({ CIRCLE_BRANCH: push ?? 'feat/x', EVENEMENT: 'push' }), git: fauxGit(fichiers).git, chercher: async () => pr(draft, base), attendre: immediat, chemins, jobs, ci }),
+  'GitHub Actions': async ({ base = 'develop', draft = false, fichiers, ci, push, job = 'test-db' }) =>
+    executerActions({
+      env: actions(push ? { GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: push, GITHUB_SHA: TETE } : { GITHUB_EVENT_NAME: 'pull_request', GITHUB_JOB: job }),
+      git: fauxGitActions(fichiers).git, evenement: evenementPr(draft, base), chemins, jobs, ci,
+    }),
+};
+const WEB = ['apps/web/p.tsx'];
+const API = ['apps/api/src/a.ts'];
+const DOC = ['docs/adr/x.md'];
+const DEFAUTS = [undefined, null, {}, { prePush: 'qualite' }];
+
+for (const [nom, jouer] of Object.entries(CI_JOUEES)) {
+  const api = async (cas) => (await jouer(cas)).resultat.api;
+
+  test(`${nom}, test-db vers develop : un diff sans API le saute, un diff d’API et un diff illisible le jouent ; la clé absente ou partielle vaut le défaut`, async () => {
+    for (const ci of DEFAUTS)
+      for (const base of ['develop', 'sujet/a']) {
+        const dire = `${JSON.stringify(ci)} vers ${base}`;
+        assert.equal(await api({ base, fichiers: WEB, ci }), false, dire);
+        assert.equal(await api({ base, fichiers: API, ci }), true, dire);
+        assert.equal(await api({ base, fichiers: [], ci }), true, `${dire}, diff illisible`);
+        assert.equal(await api({ base, fichiers: DOC, ci }), false, `${dire}, documentation seule`);
+      }
+  });
+
+  test(`${nom}, testDb à toujours : test-db joue vers develop et vers un sujet, jamais sur de la documentation seule ni sur un brouillon ; une valeur inconnue fait jouer`, async () => {
+    for (const testDb of ['toujours', 'parfois'])
+      for (const base of ['develop', 'sujet/a']) {
+        assert.equal(await api({ base, fichiers: WEB, ci: { testDb } }), true, `${testDb} vers ${base}`);
+        assert.equal(await api({ base, fichiers: DOC, ci: { testDb } }), false, `${testDb} vers ${base}, documentation seule`);
+        assert.equal(await api({ base, draft: true, fichiers: API, ci: { testDb } }), false, `${testDb} vers ${base}, brouillon`);
+      }
+  });
+
+  test(`${nom}, main et staging : tout joue sur une PR et à un push, la documentation seule saute test-db`, async () => {
+    for (const branche of ['main', 'staging']) {
+      const lue = await jouer({ base: branche, fichiers: WEB });
+      assert.deepEqual([lue.code, lue.resultat.pret, lue.resultat.api, lue.resultat.titre], [0, true, true, false], branche);
+      assert.equal(await api({ base: branche, fichiers: DOC }), false, `${branche}, documentation seule`);
+      const push = await jouer({ push: branche, fichiers: WEB });
+      assert.deepEqual([push.code, push.resultat.evenement, push.resultat.pret, push.resultat.api, push.resultat.base], [0, 'push', true, true, branche]);
+    }
+  });
+}
+
+test('brouillon, CircleCI : `ci.brouillon` nomme les jobs qui jouent ; `pret` reste faux, et le diff est lu comme sur la PR prête', async () => {
+  const jouer = (cas) => CI_JOUEES.CircleCI({ draft: true, ci: { brouillon: ['test-db'] }, ...cas });
+  for (const [fichiers, attendu] of [[API, true], [WEB, false], [DOC, false], [[], true]]) {
+    const { code: sortie, resultat } = await jouer({ fichiers });
+    assert.deepEqual([sortie, resultat.pret, resultat.brouillon, resultat.api], [0, false, ['test-db'], attendu], fichiers.join());
+    assert.equal(resultat.base, 'develop');
+    assert.match(resultat.notes[0], /en brouillon : seuls jouent test-db .*Le vert des autres jobs ne prouve rien/);
+  }
+  assert.equal((await jouer({ fichiers: WEB, ci: { brouillon: ['test-db'], testDb: 'toujours' } })).resultat.api, true, 'test-db y suit testDb');
+  assert.deepEqual((await jouer({ fichiers: API, base: 'feat/y' })).resultat.brouillon, [], 'une base non vérifiée : rien ne joue');
+  for (const ci of [...DEFAUTS, { brouillon: 'test-db' }]) {
+    const { code: sortie, resultat } = await jouer({ fichiers: API, ci });
+    assert.deepEqual([sortie, resultat.pret, resultat.brouillon, resultat.api], [0, false, [], false], JSON.stringify(ci));
+  }
+  assert.deepEqual((await CI_JOUEES.CircleCI({ fichiers: API, ci: { brouillon: ['test-db'] } })).resultat.brouillon, [], 'hors brouillon');
+});
+
+test('brouillon, GitHub Actions : le job que nomme `ci.brouillon` joue, les autres s’arrêtent verts', async () => {
+  const jouer = (cas) => CI_JOUEES['GitHub Actions']({ draft: true, ci: { brouillon: ['test-db'] }, ...cas });
+  for (const [fichiers, attendu] of [[API, true], [WEB, false], [DOC, false]]) {
+    const { code: sortie, resultat } = await jouer({ fichiers });
+    assert.deepEqual([sortie, resultat.pret, resultat.api], [0, true, attendu], fichiers.join());
+  }
+  for (const cas of [{ job: 'qualite' }, { job: undefined, ci: { brouillon: ['qualite'] } }, { ci: undefined }, { ci: {} }]) {
+    const { code: sortie, resultat } = await jouer({ fichiers: API, ...cas });
+    assert.deepEqual([sortie, resultat.pret, resultat.api], [0, false, false], JSON.stringify(cas));
+  }
+});
+
+test('reglagesCi : les défauts du gabarit ; testDbAuPrePush : les cas d’une PR vers develop', () => {
+  assert.deepEqual(REGLAGES_CI, { prePush: 'qualite', brouillon: [], testDb: 'si-concerne', apresFusionDevelop: 'rien' });
+  for (const ci of [...DEFAUTS, 'x', []]) assert.deepEqual(reglagesCi(ci), { testDb: 'si-concerne', brouillon: [] }, JSON.stringify(ci));
+  const joue = (fichiers, ci) => testDbAuPrePush({ fichiers, chemins, jobs, ci });
+  assert.deepEqual([joue(API), joue(WEB), joue(DOC), joue([])], [true, false, false, true]);
+  assert.deepEqual([joue(WEB, { testDb: 'toujours' }), joue(DOC, { testDb: 'toujours' })], [true, false]);
+  assert.equal(testDbAuPrePush({ fichiers: WEB, chemins }), true, 'sans jobs.json : il joue');
 });
