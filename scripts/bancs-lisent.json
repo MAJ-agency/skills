@@ -36,7 +36,7 @@
     { "nom": "scripts/references-posees.test.mjs", "lit": [] },
     { "nom": "scripts/relancer-circleci.test.mjs", "lit": ["skills/*/*/SKILL.md"] },
     { "nom": "scripts/relecteur.test.mjs", "lit": ["README.md", "skills/*/*/SKILL.md"] },
-    { "nom": "scripts/relecture.test.mjs", "lit": [] },
+    { "nom": "scripts/relecture.test.mjs", "lit": ["CONTEXT.md", "NOTES-DE-VERSION.md", "README.md", "skills/chaine/*/SKILL.md"] },
     { "nom": "scripts/renvois-et-contexte.test.mjs", "lit": ["skills/chaine/tickets/SKILL.md"] },
     { "nom": "scripts/sautes-admis.test.mjs", "lit": [] },
     { "nom": "scripts/second-avis.test.mjs", "lit": ["CONTEXT.md", "skills/chaine/chantier/SKILL.md", "skills/chaine/relecteur/SKILL.md"] },
