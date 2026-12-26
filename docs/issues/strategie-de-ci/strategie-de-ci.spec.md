@@ -1,6 +1,6 @@
 # Stratégie de CI : que vérifier avant un push, sur une PR et après une fusion
 
-État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-23.
+État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-24.
 
 ## Le problème
 
@@ -77,7 +77,8 @@ Décidées par le responsable du produit, sauf mention contraire.
 - **A-20 — Chaque réglage de la clé `ci` a une liste fermée de valeurs, qui ne peuvent qu'ajouter des contrôles** (architecte) : `prePush`, `qualite` ou `qualite+test-db` ; `brouillon`, une liste de jobs de la CI du projet à jouer en plus ; `testDb`, `si-concerne` ou `toujours` (toute PR hors brouillon, sauf de documentation seule) ; `machines`, un entier à partir de 1 par job ; `apresFusionDevelop`, `rien` ou `tout`. Raison : la règle 10 est alors tenue par la forme de la clé. Un projet dont `develop` n'exige pas une branche à jour écrit `tout`. 2026-12-26.
 - **A-21 — Une PR de mise à jour d'un sujet (`maj/<nom>`) sort du brouillon sans autre mise à jour** (architecte). Raison : elle porte déjà la fusion de `develop` dans le sujet, et `sujet.sh` refuse une PR de ce type qui contient une seconde fusion. Écrit dans la règle 3 et dans `fusionner/SKILL.md` (« Les brouillons validés »). 2026-12-26.
 - **A-22 — Un brouillon validé relance la boucle du capitaine, et un ordre tolère plusieurs lignes vides avant le pied de page** (architecte). Raison : la règle 1 fait arriver toute PR en brouillon dans la file, et la veille ne voit pas cet état ; MAJ-agency/skills#367 a été renvoyée pour une ligne vide de plus. Ajoute un septième ticket à A-18. Écrit dans le ticket 7. 2026-12-26.
-- **A-23 — Les deux parts de `rapides` se répartissent selon la durée des bancs** (architecte). Raison : depuis la coupe de `poses` (A-8), `rapides` fixe l'attente, et sa répartition change à chaque banc ajouté. Écrit dans le ticket 8, qui s'ajoute à A-18. 2026-12-26.
+- **A-23 — Les deux tranches de `rapides` se répartissent selon la durée des bancs** (architecte). Raison : depuis la coupe de `poses` (A-8), `rapides` fixe l'attente, et sa répartition change à chaque banc ajouté. Écrit dans le ticket 8, qui s'ajoute à A-18. 2026-12-26.
+- **A-24 — Une PR de code vers `develop` joue toujours la couverture du diff** (architecte). Quand `test-db`, qui la joue, est sauté, elle joue dans `qualite`, sans base. Raison : un fichier web ou mobile sans test la fait échouer, et la règle 7 ne saute un contrôle que si le diff ne peut pas le faire échouer. Écrit dans le ticket 4 et dans `perimetre-ci.md`. 2026-12-26.
 
 ## Vérification
 
@@ -96,7 +97,7 @@ Décidées par le responsable du produit, sauf mention contraire.
 | [5](issues/5-formulaire-a-la-pose.issue.md) | Le formulaire à la pose et à la repose | 4 | sonnet |
 | [6](issues/6-skill-analyse-ci.issue.md) | Le skill `analyse-ci`, son script et la lecture à chaque session d'architecte | 4 | opus |
 | [7](issues/7-reveil-sur-un-brouillon-valide.issue.md) | La veille du capitaine voit un brouillon validé ; l'ordre tolère plusieurs lignes vides | 3 | opus |
-| [8](issues/8-rapides-repartis-selon-leur-duree.issue.md) | Les deux parts de `rapides` réparties selon la durée des bancs | 2 | sonnet |
+| [8](issues/8-rapides-repartis-selon-leur-duree.issue.md) | Les deux tranches de `rapides` réparties selon la durée des bancs | 2 | sonnet |
 
 ## Questions au produit
 
