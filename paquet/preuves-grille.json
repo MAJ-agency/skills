@@ -1,19 +1,12 @@
 {
   "$comment": [
-    "La grille commune des niveaux de preuve, lue par la bibliothèque @maj-agency/skills/preuves et par la commande maj-preuves. Ses valeurs sont celles de la CLI Anchorpost, à l'identique.",
-    "reference : le paquet, la version et le commit de la CLI d'où viennent les valeurs, et les fichiers lus.",
-    "grille : pour chaque criticité (low, medium, high, aClasser pour une règle sans criticité, lue comme basse), les niveaux de preuve acceptés pour chaque genre de cas (nominal, edge, invalid, refusal). Valeurs de requiredLevels (cases.ts).",
-    "extensions : les extensions d'un fichier de test lu (TEST_EXTENSIONS de categories.ts).",
-    "nomDeTest : l'expression qu'un nom de fichier doit porter pour que la table chemins le range (TEST_FILE_NAME de categories.ts).",
-    "chemins : la table DEFAULT_CATEGORY_PATTERNS de categories.ts, dans son ordre ; le premier motif qui correspond donne le niveau, pour un fichier dont le nom porte nomDeTest. Dans un motif, ** vaut zéro, un ou plusieurs segments, * une partie d'un segment, le reste est littéral.",
+    "La grille commune des niveaux de preuve, lue par la bibliothèque @maj-agency/skills/preuves et par la commande maj-preuves. Elle est la source : la CLI Anchorpost en reprend les valeurs.",
+    "grille : pour chaque criticité (low, medium, high, aClasser pour une règle sans criticité, lue comme basse), les niveaux de preuve acceptés pour chaque genre de cas (nominal, edge, invalid, refusal).",
+    "extensions : les extensions d'un fichier de test lu.",
+    "nomDeTest : l'expression qu'un nom de fichier doit porter pour que la table chemins le range.",
+    "chemins : la table des chemins de test, dans l'ordre ; le premier motif qui correspond donne le niveau, pour un fichier dont le nom porte nomDeTest. Dans un motif, ** vaut zéro, un ou plusieurs segments, * une partie d'un segment, le reste est littéral.",
     "Un projet ne règle que cheminsDuProjet, dans son scripts/verify/preuves-grille.json : ses motifs, de même forme que chemins, se lisent avant chemins et décident seuls, sans exiger nomDeTest, comme les motifs proofs[] du manifeste d'Anchorpost. Il reçoit le reste par une mise à jour du paquet."
   ],
-  "reference": {
-    "paquet": "@maj-agency/anchorpost",
-    "version": "2.0.4",
-    "commit": "2a43e9031121fe23524562978bf52ebb34a3d21b",
-    "fichiers": ["apps/cli/src/build/cases.ts", "apps/cli/src/proofs/categories.ts"]
-  },
   "grille": {
     "low": {
       "nominal": ["P0", "P1", "P2"],

@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { casDeRegle, enTeteDeRegle } from './en-tete-de-regle.mjs';
-import { cheminSur, compter, controle, exigences, Illisible, lireGrille, lireGrilleCommune, rapport, regleSelonLEnTete, reglesDuTicket, sourceDesCas, titresEtiquetes } from './preuves.mjs';
+import { causeDeGrilleMalFormee, cheminSur, compter, controle, exigences, Illisible, lireGrille, lireGrilleCommune, rapport, regleSelonLEnTete, reglesDuTicket, sourceDesCas, titresEtiquetes } from './preuves.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./maj-preuves.mjs', import.meta.url));
 // L'environnement des bancs, sans les GIT_* hérités, qui sous un hook git viseraient le vrai dépôt. Écrit ici : le banc
@@ -61,7 +61,8 @@ const FICHIER_GRILLE = 'scripts/verify/preuves-grille.json';
 /** La part du projet : ses `cheminsDuProjet`, dans son fichier. */
 const grilleDuProjet = (...cheminsDuProjet) => ({ [FICHIER_GRILLE]: { cheminsDuProjet } });
 /** La grille entière que le plugin posait dans un projet : la grille commune, `$comment` en tête, et `cheminsDuProjet`. */
-const ANCIENNE = { ...lireGrilleCommune(), cheminsDuProjet: [] };
+const COMMUNE = lireGrilleCommune();
+const ANCIENNE = { $comment: COMMUNE.$comment, reference: {}, ...COMMUNE, cheminsDuProjet: [] };
 
 // La criticité d'une entrée de l'index, écrite par une fonction : un texte du plugin ne montre jamais la forme en ligne.
 const niveauDIndex = (level) => ({ level });
@@ -412,7 +413,7 @@ test('la grille commune mal formée', async () => {
   for (const [texte, cause] of [
     [cassee, `JSON illisible (${messageDuJson})`],
     [commune((g) => (g.cheminsDuProjet = [])), 'porte cheminsDuProjet : la grille commune ne range aucun chemin de projet'],
-    [commune((g) => delete g.reference), 'reference absent'],
+    [commune((g) => delete g.extensions), 'extensions absent'],
     [commune((g) => delete g.grille.medium.refusal), 'grille.medium.refusal absent'],
     [commune((g) => (g.grille.high.nominal = ['P3'])), 'grille.high.nominal : niveau "P3" hors de P0, P1, P2'],
     [commune((g) => (g.chemins[0].motif = '')), 'chemins[0] : motif vide'],
@@ -427,6 +428,10 @@ test('la grille commune mal formée', async () => {
     const module = await import(pathToFileURL(join(copie, 'preuves.mjs')).href);
     assert.throws(() => module.lireGrilleCommune(), (e) => e instanceof module.Illisible && e.message === message, cause);
   }
+});
+
+test('une grille commune qui porte encore reference est lue', () => {
+  assert.equal(causeDeGrilleMalFormee({ ...lireGrilleCommune(), cheminsDuProjet: [], reference: {} }), null);
 });
 
 test("hors du pivot 3, la grille n'est pas lue", () => {
