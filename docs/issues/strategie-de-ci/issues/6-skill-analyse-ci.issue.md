@@ -1,6 +1,6 @@
 # Le skill `analyse-ci` : mesurer la CI d'un dépôt et proposer des réglages
 
-Status: Fait — PR #382
+Status: Fait — PR #382, correction PR #388
 Type: task
 Modèle: opus — un skill nouveau et un script qui lit deux CI ; une mesure fausse mènerait à un mauvais réglage.
 Blocked by: 4
