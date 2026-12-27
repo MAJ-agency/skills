@@ -192,6 +192,10 @@ _Avoid_: train, merge queue, batch
 Les choix d'un projet sur ce que vérifient sa CI et son hook pre-push, et à quel moment. En code : la clé `ci` du contrat, `REGLAGES_CI` dans `perimetre.mjs`.
 _Avoid_: configuration de la CI (le fichier de CI lui-même)
 
+**Seuils de l'analyse de la CI**:
+Les valeurs au-delà desquelles la lecture des indicateurs de la CI appelle une analyse complète, communes ou propres à un projet. En code : `SEUILS` dans `analyse-ci.mjs`, et la clé `analyseCi.seuils` du contrat.
+_Avoid_: seuil d'alerte, réglage de la CI (la clé `ci`)
+
 **Branche de promotion**:
 La branche où entre le code déjà intégré dans develop, avant ou pour sa livraison : `main`, et `staging` dans un projet qui en a une. En code : `PROMOTION` dans `perimetre.mjs`.
 _Avoid_: branche de livraison (`livraison/…`, celle du capitaine), environnement
