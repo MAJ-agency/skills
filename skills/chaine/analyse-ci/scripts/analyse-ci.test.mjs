@@ -371,12 +371,61 @@ test("CircleCI : une relance sur le même sommet reste un seul run, au résultat
   assert.deepEqual(await resume([...jobCi("qualite", 1, 1, h("10:00"), h("10:05"), "failure"), ...jobCi("titre", 2, 2, h("10:01"), h("10:02"))]), [[false, "echec", 2]]);
 });
 
-test("CircleCI : annulation dite par la description, job en attente, pipeline refusé sans `pending`", async () => {
+test("CircleCI : annulation dite par la description, job en attente", async () => {
   assert.deepEqual(await resume(jobCi("qualite", 1, 1, h("10:00"), h("10:05"), "failure", { description: "Your CircleCI tests were canceled" })), [[false, "annule", 1]]);
   assert.deepEqual(await resume([statut("qualite", 1, 1, "pending", h("10:00"))]), [[false, "en-cours", 1]]);
-  const refuse = surCircleci([statut("qualite", 1, 1, "failure", h("10:00")), ...jobCi("qualite", 2, 2, h("11:00"), h("11:05"))]);
-  assert.equal((await lecture(refuse)).ciParPr.valeur, 1);
-  assert.deepEqual((await complete(refuse)).parts.valeur, [{ nom: "qualite", secondes: 300, part: 1 }]);
+});
+
+// Un job que CircleCI refuse sans le démarrer (crédits épuisés) : un seul statut `failure`, sans aucun `pending`.
+const refus = (nom, w, j, heure) => statut(nom, w, j, "failure", heure);
+
+test("CircleCI : un run dont aucun job n'a démarré n'est pas complet ; il s'écrit à part et la sortie le signale", async () => {
+  const depot = {
+    contenus: CIRCLECI,
+    prs: [pr(1), pr(2)],
+    statuts: { tete1: [refus("perimetre", 1, 1, h("10:00")), refus("qualite", 1, 2, h("10:00"))], tete2: jobCi("qualite", 2, 3, h("10:00"), h("10:20")) },
+  };
+  const i = await lecture(depot);
+  assert.equal(i.attente.valeur, 1200);
+  assert.equal(i.ciParPr.valeur, 0.5);
+  assert.deepEqual(i.tauxEchec.valeur, [{ nom: "qualite", echecs: 0, executions: 1, taux: 0 }]);
+  const t = await texte(depot);
+  assert.match(t, /Lu : 2 PR fusionnées, 2 runs de PR, dont 1 complets/);
+  assert.match(t, /\nRefusés sans démarrer : 1 run\(s\), dont 0 en partie, sur 1 PR\. Leurs PR n'ont pas été vérifiées par ces runs \(crédits ou quota épuisés, le plus souvent\)\.\n/);
+  assert.doesNotMatch(await texte({ ...depot, prs: [pr(2)] }), /Refusés/);
+  const seuls = await lecture({ ...depot, prs: [pr(1)] });
+  assert.equal(seuls.ciParPr.valeur, 0);
+  assert.equal(seuls.attente.inconnu, "aucune donnée sur la période");
+});
+
+test("CircleCI : un run où un job est refusé après d'autres jobs joués n'est pas complet, et se dit « en partie »", async () => {
+  const depot = surCircleci([...jobCi("qualite", 1, 1, h("10:00"), h("10:05")), refus("test-db", 1, 2, h("10:05"))]);
+  assert.equal((await lecture(depot)).ciParPr.valeur, 0);
+  assert.match(await texte(depot), /Refusés sans démarrer : 1 run\(s\), dont 1 en partie, sur 1 PR/);
+  assert.deepEqual((await complete(depot)).parts.valeur, [{ nom: "qualite", secondes: 300, part: 1 }], "le temps joué reste compté");
+});
+
+test("CircleCI : un run refusé puis relancé est complet, et son attente part du workflow qui a démarré", async () => {
+  const depot = surCircleci([refus("qualite", 1, 1, h("10:00")), ...jobCi("qualite", 2, 2, h("15:00"), h("15:05"))]);
+  const i = await lecture(depot);
+  assert.deepEqual([i.ciParPr.valeur, i.attente.valeur], [1, 300]);
+  assert.deepEqual(i.tauxEchec.valeur, [{ nom: "qualite", echecs: 0, executions: 1, taux: 0 }]);
+});
+
+test("GitHub Actions : `startup_failure`, ou un job en échec sans aucune étape, est un run refusé, tout ou partie", async () => {
+  const sansEtape = (nom) => job(nom, h("10:00"), h("10:00"), "failure", { steps: [] });
+  const joue = (nom, conclusion) => job(nom, h("10:00"), h("10:10"), conclusion, { steps: [{ name: "test" }] });
+  const compte = async (r) => {
+    const depot = { prs: [pr(1, { runs: [r, simple(h("12:00"), h("12:10"))] })] };
+    const m = /Refusés sans démarrer : (\d+) run\(s\), dont (\d+) en partie/.exec(await texte(depot));
+    return [(await lecture(depot)).ciParPr.valeur, m ? [Number(m[1]), Number(m[2])] : null];
+  };
+  assert.deepEqual(await compte(run(h("10:00"), "startup_failure", [])), [1, [1, 0]]);
+  assert.deepEqual(await compte(run(h("10:00"), "failure", [sansEtape("qualite"), sansEtape("test-db")])), [1, [1, 0]]);
+  assert.deepEqual(await compte(run(h("10:00"), "failure", [joue("qualite", "success"), sansEtape("test-db")])), [1, [1, 1]]);
+  assert.deepEqual(await compte(run(h("10:00"), "failure", [joue("qualite", "failure")])), [2, null], "un vrai échec reste un run complet");
+  const relance = run(h("10:00"), "success", [sansEtape("qualite"), job("qualite", h("11:00"), h("11:10"), "success", { run_attempt: 2, steps: [{ name: "test" }] })], { run_attempt: 2 });
+  assert.deepEqual(await compte(relance), [2, null], "un refus relancé avec succès");
 });
 
 test("CircleCI : une adresse d'une autre forme, ou un début introuvable, rend « inconnu »", async () => {
@@ -436,6 +485,8 @@ test("une réponse illisible rend « inconnu » chaque indicateur qui en dépend
   assert.match(t, /Non lu, jobs des runs : 2 lecture\(s\) en échec\n {2}repos\/maj\/jouet\/actions\/runs\/\d+\/jobs\?filter=all&per_page=100&page=1 : gh: Server Error/);
   assert.match(t, /Attente, médiane des runs complets : inconnu \(non lu : jobs des runs\)/);
   assert.match(t, /CI complètes par PR, en moyenne : 1\n/);
+  const enEchec = { prs: [pr(1, { runs: [simple(h("10:00"), h("10:10"), "failure")] })], pannes: [/\/jobs$/] };
+  assert.ok((await lecture(enEchec)).ciParPr.inconnu, "sans ses jobs, un échec ne se distingue pas d'un refus");
   assert.match(await texte(depot([/workflows\/ci\.yml\/runs/])), /PR sans aucun run : inconnu \(non lu : runs\)/);
 });
 

@@ -7,7 +7,7 @@
 //   --workflow <chemin>     sous GitHub Actions, le workflow de la CI (défaut : .github/workflows/ci.yml)
 //
 // La population : les PR fusionnées dans la période (jours UTC, bornes comprises), et leurs runs de PR.
-// Un run complet : lancé hors brouillon, conclu en succès ou en échec.
+// Un run complet : lancé hors brouillon, conclu en succès ou en échec, dont aucun job n'a été refusé sans démarrer.
 // Une lecture qui échoue rend « inconnu » chaque indicateur qui en dépend, jamais un nombre calculé sur le reste.
 // Sorties : 0, la mesure est écrite (indicateurs inconnus compris) ; 2, arguments ou CI introuvables.
 import { execFile, execFileSync } from "node:child_process";
@@ -152,18 +152,22 @@ const chacun = async (elements, geste) => {
 // ─── Les runs ───────────────────────────────────────────────────────────────────────────────────────────────────────
 // Un run : { sommet, debut, fin, etat, brouillon, executions } ; une exécution : { nom, debut, fin, etat, duree }.
 
-const ETATS = { success: "succes", failure: "echec", timed_out: "echec", startup_failure: "echec", error: "echec", cancelled: "annule", skipped: "saute" };
+const ETATS = { success: "succes", failure: "echec", timed_out: "echec", startup_failure: "refuse", error: "echec", cancelled: "annule", skipped: "saute" };
 const etatActions = (x) => (x.status === "completed" ? (ETATS[x.conclusion] ?? "autre") : "en-cours");
+
+// Un job « refusé » n'a jamais démarré (crédits ou quota épuisés) : il échoue sans avoir rien vérifié.
+const AVEC_REFUS = "refuse";
 
 /** Les exécutions d'un run d'Actions. Un essai relancé rend aussi, recopiés, les jobs qu'il n'a pas rejoués : comptés une fois. */
 export const executionsActions = (jobs) => {
   const vues = new Map();
   for (const j of jobs) {
-    const etat = etatActions(j);
-    const joue = etat !== "saute";
+    const brut = etatActions(j);
+    const etat = brut === "echec" && j.steps?.length === 0 ? AVEC_REFUS : brut;
+    const joue = etat !== "saute" && etat !== AVEC_REFUS;
     const debut = joue ? instant(j.started_at) : null;
     const fin = joue ? instant(j.completed_at) : null;
-    vues.set(joue ? `${j.name}|${j.started_at}|${j.completed_at}` : `${j.name}|${j.id}`, { nom: j.name, debut, fin, etat, duree: secondes(debut, fin) });
+    vues.set(joue ? `${j.name}|${j.started_at}|${j.completed_at}` : `${j.name}|${j.id}`, { nom: j.name, debut, fin, etat, duree: secondes(debut, fin), essai: j.run_attempt });
   }
   return [...vues.values()];
 };
@@ -197,18 +201,21 @@ export const runsCircleci = (sommet, statuts, enBrouillon, depuis = -Infinity) =
     }
     e.fin = s.t;
     e.etat = s.state !== "success" && /cancell?ed/i.test(s.description ?? "") ? "annule" : (ETATS[s.state] ?? "autre");
-    // Un pipeline refusé donne un échec sans début : aucune machine n'a tourné.
-    e.duree = e.debut === null && e.etat === "echec" ? 0 : secondes(e.debut, e.fin);
-    if (e.duree === null && w.debut === s.t) throw new Illisible(`${sommet} : début d'un workflow introuvable`);
+    // CircleCI publie un échec sans aucun `pending` pour un job qu'il refuse sans le démarrer.
+    if (e.debut === null && e.etat === "echec") e.etat = AVEC_REFUS;
+    e.duree = secondes(e.debut, e.fin);
+    if (e.duree === null && e.etat !== AVEC_REFUS && w.debut === s.t) throw new Illisible(`${sommet} : début d'un workflow introuvable`);
   }
   const vus = [...workflows.values()].filter((w) => w.debut >= depuis);
   return [true, false].flatMap((brouillon) => {
     const retenus = vus.filter((w) => enBrouillon(w.debut) === brouillon);
     if (retenus.length === 0) return [];
+    // Un workflow refusé en entier, puis relancé, n'allonge pas l'attente.
+    const demarres = retenus.filter((w) => [...w.jobs.values()].some((e) => e.etat !== AVEC_REFUS));
     const executions = retenus.flatMap((w) => [...w.jobs.values()]);
     const derniers = [...new Map(executions.map((e) => [e.nom, e.etat])).values()];
-    const etat = ["en-cours", "annule", "echec", "autre"].find((x) => derniers.includes(x)) ?? "succes";
-    return [{ sommet, brouillon, etat, executions, debut: Math.min(...retenus.map((w) => w.debut)), fin: maximum(executions.map((e) => e.fin).filter((t) => t !== null)) }];
+    const etat = ["en-cours", AVEC_REFUS, "annule", "echec", "autre"].find((x) => derniers.includes(x)) ?? "succes";
+    return [{ sommet, brouillon, etat, executions, debut: Math.min(...(demarres.length ? demarres : retenus).map((w) => w.debut)), fin: maximum(executions.map((e) => e.fin).filter((t) => t !== null)) }];
   });
 };
 
@@ -335,8 +342,14 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
 
   const executions = async (run) => {
     const jobs = await essayer("jobs", () => api.liste(`/actions/runs/${run.id}/jobs?filter=all`, "jobs"));
-    if (!jobs) return;
+    if (!jobs) {
+      // Sans ses jobs, un échec ne se distingue pas d'un refus : le nombre de runs complets n'est plus sûr.
+      if (run.etat === "echec") (manques.runs ??= []).push(`run ${run.id} en échec : ses jobs n'ont pas été lus`);
+      return;
+    }
     run.executions = executionsActions(jobs);
+    const dernier = maximum(jobs.map((j) => j.run_attempt ?? 1));
+    if (run.etat === "echec" && run.executions.some((e) => (e.essai ?? 1) === dernier && e.etat === AVEC_REFUS)) run.etat = AVEC_REFUS;
     run.fin = maximum(run.executions.map((e) => e.fin).filter((t) => t !== null)) ?? run.fin;
   };
   const pris = new Set();
@@ -530,6 +543,15 @@ const comparaison = (l, { valeurs, propres, erreur }) => {
   ];
 };
 
+/** La ligne des runs hors brouillon refusés sans démarrer, tout ou partie ; aucune s'il n'y en a pas. */
+const refus = (prs) => {
+  const estRefuse = (r) => !r.brouillon && r.etat === AVEC_REFUS;
+  const runs = prs.flatMap((p) => p.runs).filter(estRefuse);
+  if (runs.length === 0) return [];
+  const enPartie = runs.filter((r) => r.executions.some((e) => ["succes", "echec", "annule"].includes(e.etat))).length;
+  return [`Refusés sans démarrer : ${runs.length} run(s), dont ${enPartie} en partie, sur ${prs.filter((p) => p.runs.some(estRefuse)).length} PR. Leurs PR n'ont pas été vérifiées par ces runs (crédits ou quota épuisés, le plus souvent).`];
+};
+
 export const rapport = ({ depot, bornes, lu, complete = false }) => {
   const { ci, prs, manques } = lu;
   const runs = prs.flatMap((p) => p.runs);
@@ -539,6 +561,7 @@ export const rapport = ({ depot, bornes, lu, complete = false }) => {
     `CI de ${depot} (${ci === "circleci" ? "CircleCI" : "GitHub Actions"}), du ${bornes.du} au ${bornes.au}, jours UTC compris`,
     `Lu : ${prs.length} PR fusionnées, ${runs.length} runs de PR, dont ${compte(estComplet)} complets, ${compte((r) => r.brouillon)} en brouillon, ${compte((r) => !r.brouillon && r.etat === "annule")} annulés hors brouillon et ${compte((r) => r.etat === "en-cours")} en cours`,
     ...ecrire("PR sans aucun run", l.prSansRun, (v) => `${v.aucun} ; PR sans run complet : ${v.sansComplet}`),
+    ...refus(prs),
     ...Object.entries(manques).flatMap(([nature, motifs]) => [
       `Non lu, ${NATURES[nature]} : ${motifs.length} lecture(s) en échec`,
       ...motifs.slice(0, 3).map((m) => `  ${m}`),
