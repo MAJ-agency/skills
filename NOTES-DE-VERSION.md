@@ -2,6 +2,24 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.6.0 — 2026-12-27
+
+Spec `docs/issues/strategie-de-ci/`, ticket 6 (`A-17`, `A-27`) : un skill mesure la CI d'un dépôt et propose des réglages.
+
+### Ce qui change
+
+- **Un skill neuf, `analyse-ci`.** Son script lit GitHub en lecture seule, sous GitHub Actions ou CircleCI. `lecture` rend l'attente d'une CI complète, le nombre de CI complètes par PR et le taux d'échec par contrôle, puis les compare aux seuils. `complete` ajoute les mesures d'une analyse complète. Le skill ne change aucun réglage : il soumet ses propositions au produit, une à la fois.
+- **L'architecte joue `lecture` à chaque session** (skill `architecte`, § 1) et écrit les trois indicateurs dans son premier compte rendu.
+- **La pose de la chaîne** renvoie à ce skill pour un dépôt qui a déjà une CI.
+- **Une clé facultative du contrat, `analyseCi.seuils`**, donne à un projet ses propres seuils.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : le script se lance depuis le plugin.
+- Vérifier quel workflow part sur une PR, et le donner par `--workflow` si ce n'est pas `.github/workflows/ci.yml`.
+- Ne pas écrire `analyseCi.seuils` d'avance : le produit fixe un seuil propre au projet après une analyse complète.
+- Pour citer le skill dans la documentation du projet : reprendre `scripts/verify/references-agent-integrees.json` (skill `socle-monorepo`).
+
 ## 10.5.0 — 2026-12-27
 
 Spec `docs/issues/strategie-de-ci/`, ticket 5 : la pose demande les réglages de CI par un formulaire.

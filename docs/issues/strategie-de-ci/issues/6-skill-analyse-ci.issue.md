@@ -1,6 +1,6 @@
 # Le skill `analyse-ci` : mesurer la CI d'un dépôt et proposer des réglages
 
-Status: ready-for-agent
+Status: Fait — PR #382
 Type: task
 Modèle: opus — un skill nouveau et un script qui lit deux CI ; une mesure fausse mènerait à un mauvais réglage.
 Blocked by: 4
@@ -22,16 +22,16 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
    - `lecture` rend trois indicateurs :
      - **l'attente** : la médiane, sur les runs complets, du temps entre la création du run et la fin de son dernier job, file d'attente comprise ;
      - **les CI complètes par PR** : le nombre moyen de runs complets postérieurs à la première sortie du brouillon, ou à l'ouverture pour une PR ouverte hors brouillon. Une PR sans run compte pour zéro, et la sortie dit combien il y en a ;
-     - **le taux d'échec par contrôle** : les échecs rapportés aux exécutions conclues en succès ou en échec, chaque nouvel essai compris. Un contrôle sauté ou annulé ne compte pas.
+     - **le taux d'échec par contrôle** : dans les runs complets, les échecs rapportés aux exécutions conclues en succès ou en échec, chaque nouvel essai compris. Un contrôle sauté ou annulé ne compte pas.
    - `complete` ajoute :
      - par job, la durée médiane et le 90e centile de ses exécutions réussies, par le rang le plus proche ; la médiane d'un nombre pair est la moyenne des deux valeurs du milieu ;
      - la part du temps machine par job, exécutions échouées et annulées comprises ;
      - les runs annulés ;
      - les runs qui suivent une mise à jour, dont le sommet est un commit de fusion de la base dans la branche ;
      - la part des PR de documentation seule. La définition est celle du dépôt : `scripts/chemins-documentation.json`, ou `DOCUMENTATION_SEULE` de `scripts/bancs.mjs` dans `skills`. Sans l'une ni l'autre, « inconnu ».
-   - **Les deux CI.** Sous GitHub Actions, le script lit les runs et leurs jobs. Sous CircleCI, il lit les statuts des commits sur GitHub (`commits/<sha>/statuses`), car aucune session n'a de jeton CircleCI (`admin.md`). Un run y est l'ensemble des statuts d'un sommet dont le contexte commence par `ci/circleci`. Les durées viennent des dates de ses statuts. Une annulation ne s'y distingue pas toujours d'un échec : la sortie le dit.
-   - **Les données manquantes.** La sortie dit la période, le nombre de PR et de runs lus, et ce qui n'a pas pu être lu. Une lecture partielle rend « inconnu » chaque indicateur qui en dépend, jamais un nombre calculé sur le reste.
-   - **Les seuils** sont dans le script. `lecture` écrit « analyse complète à lancer : <indicateur> » pour chaque seuil dépassé (strictement).
+   - **Les deux CI.** Sous GitHub Actions, le script lit les runs et leurs jobs. Sous CircleCI, il lit les statuts des commits sur GitHub (`commits/<sha>/statuses`), car aucune session n'a de jeton CircleCI (`admin.md`). Un run y est l'ensemble des statuts d'un sommet qui ont le même identifiant de workflow, lu dans leur `target_url`, et dont le contexte commence par `ci/circleci`. Un run est de brouillon si son premier statut date d'un brouillon. Hors brouillon, plusieurs workflows d'un même sommet restent un seul run. Une `target_url` d'une autre forme rend le run « inconnu ». Les sommets lus sont ceux de la branche de la PR (premier parent), et seuls comptent les runs commencés après l'ouverture de la PR. Les durées viennent des dates de ses statuts. Une annulation ne s'y distingue pas toujours d'un échec : la sortie le dit.
+   - **Les données manquantes.** La sortie dit la période, le nombre de PR et de runs lus, et ce qui n'a pas pu être lu. Une lecture partielle rend « inconnu » chaque indicateur qui en dépend, jamais un nombre calculé sur le reste. De même quand des PR sont lues sans aucun run : la sortie cite alors `--workflow` et les workflows lancés par `pull_request`.
+   - **Les seuils** sont dans le script. `lecture` écrit « analyse complète à lancer : <indicateur> » pour chaque seuil dépassé (strictement). Un contrôle joué moins de dix fois dans la période n'est pas comparé. Un projet peut avoir ses propres seuils, un ou plusieurs, dans la clé `analyseCi.seuils` de `.claude/chaine.json`, lue sur la branche par défaut ; un seuil absent garde la valeur commune. Une valeur mal formée, une clé inconnue ou une lecture en échec est une erreur dite, jamais un seuil ignoré. La sortie dit quel seuil elle a comparé, commun ou propre au projet.
 2. **Le skill.** L'analyse complète suit cet ordre : inventaire des contrôles, mesures, nature des échecs, doublons entre le pre-push et la CI, règles de protection des branches comparées à la clé `ci`, puis une proposition. Chaque proposition donne le réglage, la mesure qui la fonde et le gain attendu, présenté comme un objectif. Le skill ne change rien : il soumet la proposition au produit, une question à la fois.
 3. **L'architecte (§ 1).** Il joue `lecture` à chaque session et écrit les trois indicateurs dans son premier compte rendu. Il ne lance l'analyse complète que sur un signal de A-17.
 4. **Les seuils (`Q-1`).** La session joue le script sur `skills`, propose les seuils avec les mesures, et attend la réponse du produit avant de les écrire. La réponse est datée dans la spec.
@@ -60,3 +60,20 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-26 — Choix faits en codant, là où le ticket ne tranchait pas :
+
+- **CircleCI, brouillon et CI complète sur le même sommet** (tranché par l'architecte, 2026-12-26). Le capitaine met la branche à jour, puis sort la PR du brouillon : les deux runs portent sur le même sommet. Pris ensemble, aucun run ne serait complet. Le texte du ticket est corrigé, avec la forme de `target_url` que l'architecte a lue sur de vrais statuts.
+- **CircleCI, résultat d'un run à plusieurs workflows** : la dernière exécution de chaque job le donne. Pour une relance, c'est le résultat du dernier workflow. Pour deux workflows du même push, l'échec de l'un n'est pas caché par le succès de l'autre.
+- **CircleCI, pipeline refusé** : un échec sans `pending` compte comme un échec, d'une durée nulle.
+- **Le taux d'échec** se calcule sur les runs complets. Constat sur `skills` : dans un run annulé, `bancs` échoue parce que les autres jobs sont annulés. Le compter donnerait un taux faux. Le texte du ticket est corrigé.
+- **Un job arrêté par son délai** (`timed_out`), ou un workflow qui n'a pas démarré, compte comme un échec.
+- **Un run relancé** : GitHub recopie dans le nouvel essai les jobs qu'il n'a pas rejoués. Ces copies ne comptent qu'une fois.
+- **Les listes que GitHub coupe** (1 000 runs, 250 commits, 3 000 fichiers) rendent « inconnu » les indicateurs qui en dépendent.
+- **Un dépôt sans CI connue, ou avec les deux** : le script s'arrête et demande `--ci`.
+- **Les mises à jour** se reconnaissent au second parent du commit de fusion, qui n'est pas un commit de la PR.
+- **Aucun run lu** (défaut trouvé par l'architecte en jouant le script sur un projet, 2026-12-26) : le `ci.yml` lu était appelé par un autre workflow, et la sortie donnait zéro. Le texte du ticket est corrigé.
+- **Un push forcé sous CircleCI** rend les runs « inconnus » : GitHub ne documente pas quels sommets il a remplacés.
+- **Documentation de GitHub, lue le 2026-12-26** : `docs.github.com/en/rest`, pages « Workflow runs » (1 000 résultats au plus par recherche), « Workflow jobs » (`filter=all`), « Pulls » (250 commits et 3 000 fichiers au plus), « Commit statuses » et « Issue events ». Lues le 2026-12-27 : « Repository contents » (`/contents/<chemin>`) et « Commits » (`/commits/<sha>`).
+- **Le minimum de dix exécutions et le seuil propre à un projet** ne figuraient pas au ticket : le produit les a acceptés avec les seuils, le 2026-12-27 (spec, `A-27`). Le point 1 est complété.
+- **Fichiers touchés hors de la liste** : `scripts/bancs-lisent.json`, `scripts/analyse-ci-textes.test.mjs` (le banc de texte), `CONTEXT.md`, `chaine.json` du socle de la chaîne (la clé décrite dans son `$comment`), et `references-agent-integrees.json` de `socle-monorepo`, où un banc exige chaque skill du plugin.
