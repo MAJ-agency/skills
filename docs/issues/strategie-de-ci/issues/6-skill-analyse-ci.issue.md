@@ -67,7 +67,7 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 - **CircleCI, résultat d'un run à plusieurs workflows** : la dernière exécution de chaque job le donne. Pour une relance, c'est le résultat du dernier workflow. Pour deux workflows du même push, l'échec de l'un n'est pas caché par le succès de l'autre.
 - **CircleCI, pipeline refusé** : ~~un échec sans `pending` compte comme un échec, d'une durée nulle~~ (remplacé le 2026-12-27, voir plus bas).
 - **Le taux d'échec** se calcule sur les runs complets. Constat sur `skills` : dans un run annulé, `bancs` échoue parce que les autres jobs sont annulés. Le compter donnerait un taux faux. Le texte du ticket est corrigé.
-- **Un job arrêté par son délai** (`timed_out`), ou un workflow qui n'a pas démarré, compte comme un échec.
+- **Un job arrêté par son délai** (`timed_out`) compte comme un échec. ~~De même un workflow qui n'a pas démarré~~ (remplacé le 2026-12-27, voir plus bas).
 - **Un run relancé** : GitHub recopie dans le nouvel essai les jobs qu'il n'a pas rejoués. Ces copies ne comptent qu'une fois.
 - **Les listes que GitHub coupe** (1 000 runs, 250 commits, 3 000 fichiers) rendent « inconnu » les indicateurs qui en dépendent.
 - **Un dépôt sans CI connue, ou avec les deux** : le script s'arrête et demande `--ci`.

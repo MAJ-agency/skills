@@ -175,12 +175,12 @@ export const executionsActions = (jobs) => {
 const JOB_CIRCLECI = /^https:\/\/app\.circleci\.com\/workflow\/([0-9a-f-]{36})\/job\/([0-9a-f-]{36})$/;
 
 /**
- * Les runs CircleCI d'un sommet, d'après ses statuts, à partir de l'instant `depuis` : au plus un de brouillon et un hors
+ * Les runs CircleCI d'un sommet, d'après ses statuts, lancés de `depuis` à `jusqua` : au plus un de brouillon et un hors
  * brouillon. L'adresse d'un statut nomme son workflow et son job. Un workflow est de brouillon si son premier statut date
  * d'un brouillon ; plusieurs workflows du même côté (une relance) font un seul run, où la dernière exécution de chaque job
  * donne le résultat. Lève `Illisible` sur une adresse d'une autre forme, ou un début de workflow introuvable.
  */
-export const runsCircleci = (sommet, statuts, enBrouillon, depuis = -Infinity) => {
+export const runsCircleci = (sommet, statuts, enBrouillon, depuis = -Infinity, jusqua = Infinity) => {
   const workflows = new Map();
   const tries = statuts
     .filter((s) => s.context.startsWith("ci/circleci"))
@@ -206,7 +206,7 @@ export const runsCircleci = (sommet, statuts, enBrouillon, depuis = -Infinity) =
     e.duree = secondes(e.debut, e.fin);
     if (e.duree === null && e.etat !== AVEC_REFUS && w.debut === s.t) throw new Illisible(`${sommet} : début d'un workflow introuvable`);
   }
-  const vus = [...workflows.values()].filter((w) => w.debut >= depuis);
+  const vus = [...workflows.values()].filter((w) => w.debut >= depuis && w.debut <= jusqua);
   return [true, false].flatMap((brouillon) => {
     const retenus = vus.filter((w) => enBrouillon(w.debut) === brouillon);
     if (retenus.length === 0) return [];
@@ -344,7 +344,7 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
     const jobs = await essayer("jobs", () => api.liste(`/actions/runs/${run.id}/jobs?filter=all`, "jobs"));
     if (!jobs) {
       // Sans ses jobs, un échec ne se distingue pas d'un refus : le nombre de runs complets n'est plus sûr.
-      if (run.etat === "echec") (manques.runs ??= []).push(`run ${run.id} en échec : ses jobs n'ont pas été lus`);
+      if (run.etat === "echec" && !run.brouillon) (manques.echecs ??= []).push(`run ${run.id} en échec : ses jobs n'ont pas été lus`);
       return;
     }
     run.executions = executionsActions(jobs);
@@ -377,8 +377,8 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
       if (evenements?.some((e) => e.event === "head_ref_force_pushed"))
         await essayer("runs", () => { throw new Illisible(`PR #${pr.numero} : push forcé, les statuts des sommets remplacés ne se retrouvent pas`); });
       for (const sha of sommetsDeLaBranche(pr.tete, pr.commits)) {
-        const runs = await essayer("runs", async () => runsCircleci(sha, await api.liste(`/commits/${sha}/statuses`), enBrouillon, pr.ouverte));
-        pr.runs.push(...(runs ?? []).filter((r) => vecue(r.debut)));
+        const runs = await essayer("runs", async () => runsCircleci(sha, await api.liste(`/commits/${sha}/statuses`), enBrouillon, pr.ouverte, pr.fusionnee));
+        pr.runs.push(...(runs ?? []));
       }
       return;
     }
@@ -437,6 +437,7 @@ const NATURES = {
   evenements: "sorties du brouillon",
   runs: "runs",
   jobs: "jobs des runs",
+  echecs: "jobs des runs en échec",
   commits: "commits des PR",
   fichiers: "fichiers des PR",
   apresFusion: "runs d'après fusion",
@@ -463,9 +464,9 @@ export const indicateursDeLecture = ({ ci, prs, manques }) => {
   const complets = prs.flatMap((p) => p.runs).filter(estComplet);
   const base = ["pr", "evenements", "runs", ...sommetsLus(ci)];
   return {
-    prSansRun: mesure(base, () => ({ aucun: prs.filter((p) => p.runs.length === 0).length, sansComplet: prs.filter((p) => !p.runs.some(estComplet)).length })),
+    prSansRun: mesure([...base, "echecs"], () => ({ aucun: prs.filter((p) => p.runs.length === 0).length, sansComplet: prs.filter((p) => !p.runs.some(estComplet)).length })),
     attente: mesure([...base, "jobs"], () => mediane(complets.map((r) => secondes(r.debut, r.fin)))),
-    ciParPr: mesure(base, () => (prs.length ? complets.length / prs.length : null)),
+    ciParPr: mesure([...base, "echecs"], () => (prs.length ? complets.length / prs.length : null)),
     // Dans un run annulé, un contrôle de synthèse échoue parce que les autres sont annulés : seuls les runs complets comptent.
     tauxEchec: mesure([...base, "jobs"], () => {
       const taux = parNom(complets.flatMap((r) => r.executions).filter((e) => e.etat === "succes" || e.etat === "echec")).map(([nom, l]) => {
@@ -498,7 +499,7 @@ export const indicateursComplets = ({ ci, prs, manques, apresFusion, documentati
       return total ? parNom(jouees).map(([nom, l]) => ({ nom, secondes: somme(l), part: somme(l) / total })).sort((a, b) => b.part - a.part) : null;
     }),
     annules: mesure(base, () => runs.filter((r) => r.etat === "annule").length),
-    misesAJour: mesure([...new Set([...base, "evenements", "commits"])], () => {
+    misesAJour: mesure([...new Set([...base, "evenements", "commits", "echecs"])], () => {
       const l = runs.filter((r) => r.miseAJour);
       return { runs: l.length, complets: l.filter(estComplet).length };
     }),

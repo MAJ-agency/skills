@@ -19,7 +19,7 @@ node <dossier du skill>/scripts/analyse-ci.mjs complete
 
 - **La période** : les 14 derniers jours du calendrier UTC, celui du lancement compris. `--jours <n>` en change la longueur ; `--du <AAAA-MM-JJ> --au <AAAA-MM-JJ>` donne deux dates, comprises.
 - **La population** : les PR fusionnées dans la période, et tous leurs runs de PR.
-- **Un run complet** : lancé hors brouillon, conclu en succès ou en échec, sans aucun job refusé.
+- **Un run complet** : lancé hors brouillon, conclu en succès ou en échec, sans aucun job refusé. Un job refusé puis relancé compte pour son dernier essai.
 - **La CI lue** : celle dont le fichier est sur la branche par défaut, `.github/workflows/ci.yml` ou `.circleci/config.yml`. Le script s'arrête s'il n'en trouve aucune, ou s'il trouve les deux : donner alors `--ci actions` ou `--ci circleci`. Un workflow qui porte un autre nom se donne par `--workflow <chemin>`.
 
 **Avant la première lecture d'un dépôt sous GitHub Actions, vérifier le chemin du workflow** : il doit partir lui-même sur `pull_request`. Un `ci.yml` appelé par un autre workflow (`workflow_call`) n'a aucun run à son nom : donner à `--workflow` celui qui l'appelle.
