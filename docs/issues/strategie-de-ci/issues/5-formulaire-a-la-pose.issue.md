@@ -1,6 +1,6 @@
 # Le formulaire des réglages de CI, à la pose et à la repose
 
-Status: ready-for-agent
+Status: Fait — PR #383
 Type: task
 Modèle: sonnet — un texte de skill et un gabarit d'ADR, sur des réglages déjà définis.
 Blocked by: 4
@@ -18,7 +18,7 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (règle 10 ; A
 1. **Le texte du formulaire** est dans `references/formulaire-ci.json` : les deux appels, leurs questions, leurs options dans l'ordre, l'option recommandée, l'effet et l'exemple de chacune, et la valeur qu'elle écrit. L'étape 1 du skill le lit et ne le recopie pas.
 2. **Premier appel** de l'outil `AskUserQuestion`, deux questions :
    - « Quels réglages de CI ? » : « Garder tous les réglages recommandés », puis « Choisir un par un » ;
-   - « Quelle CI ? » : CircleCI, puis GitHub Actions, avec les raisons que donne aujourd'hui la question 4.
+   - « Quelle CI ? » : GitHub Actions, puis CircleCI, chacune avec sa raison.
 3. **Second appel**, seulement après « Choisir un par un », quatre questions : `testDb`, `apresFusionDevelop`, `brouillon`, `prePush`. Le choix recommandé est le premier et porte « (Recommandé) ». Chaque option dit son effet en une phrase, avec un exemple. Les options sont les valeurs de A-20. Pour `brouillon`, un choix unique : rien de plus, `qualite`, ou `qualite` et `test-db`.
    - Avant le premier appel, la session lit si `develop` exige une branche à jour. La valeur de `apresFusionDevelop` en découle (A-20) :
      - `develop` n'existe pas encore, ou l'exige : la question se pose, et `rien` est recommandé. Sur un dépôt neuf, la case de `admin.md` pose cette exigence ;
@@ -41,7 +41,7 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (règle 10 ; A
 ## Tests attendus
 
 - Le banc de `formulaire-ci.json` :
-  - au plus quatre questions par appel ; CircleCI avant GitHub Actions ;
+  - au plus quatre questions par appel ; GitHub Actions avant CircleCI ;
   - chaque réglage de A-20 a sa question, sauf `machines`, dont la question est refusée ;
   - chaque valeur écrite passe `check:ci`, avec une ADR citée quand elle n'est pas le défaut ;
   - la première est le défaut du gabarit `chaine.json` et porte « (Recommandé) », et chaque option a son effet et son exemple ;
@@ -59,3 +59,14 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (règle 10 ; A
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, chaque doute y a sa réponse. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-26 — Choix faits en codant, là où le ticket ne tranchait pas :
+
+- **Les deux essais dans une vraie session ne sont pas joués.** La session qui a codé n'avait personne pour répondre au formulaire : une question part à l'architecte, jamais au produit. La conduite de la session reste donc non prouvée. L'architecte a accepté, le 2026-12-26, de livrer sans eux : les deux essais restent à faire après la fusion, et il les organise avec le produit.
+- **« (Recommandé) »** est ajouté à « CircleCI » et à la première option de chaque réglage. « Garder tous les réglages recommandés » garde son libellé.
+- **La protection de `develop`** se lit aux deux endroits que GitHub cumule, comme le fait `fusionner` (rulesets et ancienne protection).
+- **Une ADR par écart**, numérotée à la pose après les ADR du socle (étape 2, point 8 bis).
+- **Le banc** est dans `skills/chaine/socle-chaine-de-production/scripts/formulaire-ci.test.mjs` : `pnpm test` ne joue pas un banc posé à la racine de `references/`.
+- **Fichiers touchés hors de la liste** : `CONTENU.md` du socle de la chaîne (le gabarit d'ADR neuf, et le renvoi à la « question 4 » qui n'existe plus), `README.md` et `scripts/bancs-lisent.json`.
+
+2026-12-27 — Le responsable du produit tranche : GitHub Actions est la CI recommandée à la pose, CircleCI reste proposé en second. L'architecte écrit la décision dans la spec, sous `A-26`. Le point 2 et les tests attendus sont mis à jour, et « (Recommandé) » porte sur GitHub Actions, non sur « CircleCI » comme noté plus haut. À la repose, le formulaire nomme la CI en place. L'architecte confie à ce ticket un fichier hors liste : `references/adr/ADR_ALL_ARC-N-ci-sur-circleci.md`, dont le contexte disait que GitHub Actions ne démarrait plus aucun job.
