@@ -1,6 +1,6 @@
 # Les deux tranches de `rapides` se répartissent selon la durée des bancs
 
-Status: ready-for-agent
+Status: Fait — PR #385
 Type: amélioration
 Modèle: sonnet — la répartition par poids existe déjà (`repartir`, `scripts/tranches.mjs`) ; il s'agit de l'appliquer à `rapides` avec des durées mesurées.
 Blocked by: 2
@@ -49,3 +49,14 @@ En service : la CI complète suivante donne la durée des deux tranches, à comp
 ## Comments
 
 2026-12-26 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant du premier est corrigé dans le ticket, chaque doute y a sa réponse. Second passage : aucun écart — maj-skills:axe-de-relecture, Opus
+
+2026-12-26 — Choix que le ticket ne tranchait pas :
+
+- **Format de `scripts/bancs-durees.json`.** Un objet `{ "<chemin du banc>": <secondes> }`. Toute autre forme est « mal formée ».
+- **Relevé des durées.** `mesurer` ajoute à `node --test` un rapporteur, `scripts/bancs-durees-releve.mjs`, qui relève la fin de chaque fichier. La durée d'un banc est celle qu'il prend quand les autres tournent en même temps, comme dans la CI.
+- **Ligne de tranche.** `jouer rapides --tranche` écrit le nombre de bancs et le poids total de sa tranche.
+- **Banc du vrai dépôt.** Il passe sans `scripts/bancs-durees.json` : sinon `mesurer`, qui le joue, ne pourrait pas créer le fichier.
+
+2026-12-26 — Première mesure, sur une session cloud à quatre cœurs : 134 bancs, joués en 861 s. La tranche 1 compte 66 bancs pour 1 292 s de durées cumulées, la tranche 2 compte 68 bancs pour 1 292 s. Le banc le plus long, `une-sous-pr-a-la-fois.test.mjs`, dure 425 s.
+
+2026-12-26 — Durée réelle des deux tranches, sur les deux CI complètes de MAJ-agency/skills#385 : 442 s et 412 s, puis 520 s et 503 s. Avant le ticket, sur trois CI : 595 à 617 s pour la tranche 1, 424 à 460 s pour la tranche 2. Dans la première CI, `poses (2)` est le job le plus long (452 s) ; dans la seconde, c'est `rapides (1)`.

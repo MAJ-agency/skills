@@ -1,6 +1,6 @@
 # Stratégie de CI : que vérifier avant un push, sur une PR et après une fusion
 
-État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-24.
+État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25. Complétée le 2026-12-27 par le responsable du produit : A-26 et A-27.
 
 ## Le problème
 
@@ -76,9 +76,12 @@ Décidées par le responsable du produit, sauf mention contraire.
 - **A-19 — Le vert d'un brouillon ne compte jamais comme une preuve** (architecte). Avant de fusionner, le capitaine de `skills` écarte le `bancs` d'un run de brouillon. Il le reconnaît à son run : le job `perimetre` y est sauté. CodeQL et Aikido ne sont pas écartés, car ils vérifient aussi un brouillon. Raison : la mise à jour, puis la sortie du brouillon, laissent sur le même sommet le `bancs` vert du brouillon. Tant que la CI complète n'a pas créé le sien, ce vert est le dernier en date, et la règle de protection de `main` l'accepte. `checks_commit` écarte déjà le vert du brouillon dans les projets (`fusionner/SKILL.md`, « Les brouillons validés »). Complète A-1. 2026-12-26.
 - **A-20 — Chaque réglage de la clé `ci` a une liste fermée de valeurs, qui ne peuvent qu'ajouter des contrôles** (architecte) : `prePush`, `qualite` ou `qualite+test-db` ; `brouillon`, une liste de jobs de la CI du projet à jouer en plus ; `testDb`, `si-concerne` ou `toujours` (toute PR hors brouillon, sauf de documentation seule) ; `machines`, un entier à partir de 1 par job ; `apresFusionDevelop`, `rien` ou `tout`. Raison : la règle 10 est alors tenue par la forme de la clé. Un projet dont `develop` n'exige pas une branche à jour écrit `tout`. 2026-12-26.
 - **A-21 — Une PR de mise à jour d'un sujet (`maj/<nom>`) sort du brouillon sans autre mise à jour** (architecte). Raison : elle porte déjà la fusion de `develop` dans le sujet, et `sujet.sh` refuse une PR de ce type qui contient une seconde fusion. Écrit dans la règle 3 et dans `fusionner/SKILL.md` (« Les brouillons validés »). 2026-12-26.
-- **A-22 — Un brouillon validé relance la boucle du capitaine, et un ordre tolère plusieurs lignes vides avant le pied de page** (architecte). Raison : la règle 1 fait arriver toute PR en brouillon dans la file, et la veille ne voit pas cet état ; MAJ-agency/skills#367 a été renvoyée pour une ligne vide de plus. Ajoute un septième ticket à A-18. Écrit dans le ticket 7. 2026-12-26.
+- **A-22 — Un brouillon validé relance la boucle du capitaine, comme une PR à regrouper dans le sujet de son ticket (« vers sujet/<nom> », ajoutée le même jour), et un ordre tolère plusieurs lignes vides avant le pied de page** (architecte). Raison : la règle 1 fait arriver toute PR en brouillon dans la file, et la veille ne voit pas cet état ; MAJ-agency/skills#367 a été renvoyée pour une ligne vide de plus. Ajoute un septième ticket à A-18. Écrit dans le ticket 7, `fusionner/SKILL.md` (« Boucle »), `fusionner/references/CONTENU.md`, l'en-tête de `veille.sh`, `chaine-de-production.md` du socle (rôle du capitaine et point 6) et `architecte/references/lancement.md` (« Procédure d'un dépôt sans la chaîne »). Amende la décision 1 du ticket 47 de `gouverner-nos-boucles`. 2026-12-26.
 - **A-23 — Les deux tranches de `rapides` se répartissent selon la durée des bancs** (architecte). Raison : depuis la coupe de `poses` (A-8), `rapides` fixe l'attente, et sa répartition change à chaque banc ajouté. Écrit dans le ticket 8, qui s'ajoute à A-18. 2026-12-26.
 - **A-24 — Une PR de code vers `develop` joue toujours la couverture du diff** (architecte). Quand `test-db`, qui la joue, est sauté, elle joue dans `qualite`, sans base. Raison : un fichier web ou mobile sans test la fait échouer, et la règle 7 ne saute un contrôle que si le diff ne peut pas le faire échouer. Écrit dans le ticket 4 et dans `perimetre-ci.md`. 2026-12-26.
+- **A-25 — Le blocage du pré-contrôle entre dans ce programme** (architecte). `pre-controle.sh` attend sans fin quand son entrée standard est ouverte et n'envoie rien. Raison : une session le joue avant de livrer sa PR en brouillon, et la fonction en cause sert aussi au capitaine. Écrit dans le ticket 9. 2026-12-26.
+- **A-26 — GitHub Actions est la CI recommandée à la pose, CircleCI le second choix** (responsable du produit). Raison : c'est la CI qu'utilisent les projets de l'organisation. Précise A-16. Écrit dans `socle-chaine-de-production` : le formulaire de la CI et le gabarit d'ADR de CircleCI, par le ticket 5. 2026-12-27.
+- **A-27 — Une analyse complète se lance au-delà de 15 minutes d'attente, de 2 CI complètes par PR, ou de 10 % d'échecs d'un même contrôle joué au moins 10 fois ; un projet peut avoir ses propres seuils** (responsable du produit). Raison : les mesures de quatre dépôts, dont `skills`. Un projet dont la CI reste longue après une analyse donnerait sinon un signal à chaque session. Tranche `Q-1`, précise A-17. Écrit dans le ticket 6 et dans le skill `analyse-ci`. 2026-12-27.
 
 ## Vérification
 
@@ -98,10 +101,11 @@ Décidées par le responsable du produit, sauf mention contraire.
 | [6](issues/6-skill-analyse-ci.issue.md) | Le skill `analyse-ci`, son script et la lecture à chaque session d'architecte | 4 | opus |
 | [7](issues/7-reveil-sur-un-brouillon-valide.issue.md) | La veille du capitaine voit un brouillon validé ; l'ordre tolère plusieurs lignes vides | 3 | opus |
 | [8](issues/8-rapides-repartis-selon-leur-duree.issue.md) | Les deux tranches de `rapides` réparties selon la durée des bancs | 2 | sonnet |
+| [9](issues/9-pre-controle-bloque-sur-une-entree-muette.issue.md) | Le pré-contrôle ne se bloque plus sur une entrée standard muette | 7 | sonnet |
 
 ## Questions au produit
 
-- **`Q-1` — Quels seuils déclenchent une analyse complète ?** Le ticket 6 propose des valeurs, tirées des mesures du premier usage, et les soumet avant de les écrire.
+- **`Q-1` — Quels seuils déclenchent une analyse complète ?** Tranchée le 2026-12-27 : A-27.
 
 ## Hors périmètre
 

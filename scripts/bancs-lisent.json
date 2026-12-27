@@ -108,6 +108,7 @@
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/verify/settings-json.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/scripts/changer-de-ci.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/scripts/develop.test.mjs", "lit": [] },
+    { "nom": "skills/chaine/socle-chaine-de-production/scripts/formulaire-ci.test.mjs", "lit": ["skills/chaine/architecte/SKILL.md", "skills/chaine/socle-chaine-de-production/SKILL.md"] },
     { "nom": "skills/chaine/sujet/scripts/environnement-des-bancs.test.mjs", "lit": [] },
     { "nom": "skills/chaine/sujet/scripts/faux-gh.test.mjs", "lit": [] },
     { "nom": "skills/chaine/sujet/scripts/sujet-carte.test.mjs", "lit": [] },
