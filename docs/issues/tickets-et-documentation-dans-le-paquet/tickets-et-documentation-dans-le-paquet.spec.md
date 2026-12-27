@@ -1,6 +1,6 @@
 # Les scripts des tickets et de la documentation dans le paquet des skills
 
-Programme : [`../../programmes/preuves-sans-anchorpost.programme.md`](../../programmes/preuves-sans-anchorpost.programme.md), chantier 5. État : à valider par le produit. Préparée à sa demande (`P-17`), sur sa décision `P-5`. Part de `main` (plugin 10.4.2, paquet 0.1.1).
+Programme : [`../../programmes/preuves-sans-anchorpost.programme.md`](../../programmes/preuves-sans-anchorpost.programme.md), chantier 5. État : validée par le produit le 2026-12-27 (`P-18`). Préparée à sa demande (`P-17`), sur sa décision `P-5`. Part de `main` (plugin 10.4.2, paquet 0.1.1).
 
 ## Le problème
 
@@ -50,7 +50,7 @@ Aucun ticket ne se lance avant le compte rendu de l'installation du paquet dans 
 
 ## Questions au produit
 
-- **Q-2** — Après le ticket 3, les skills ne copient plus ces scripts. Un projet dont l'équipe n'a pas accès aux paquets privés de l'organisation (`P-6`) ne pourra donc plus recevoir leurs mises à jour. Proposition : ce projet reste à la dernière version du plugin qui les copie, ou reçoit son propre kit ; le plugin ne maintient pas deux façons de faire.
+- ~~**Q-2** — Que devient un projet dont l'équipe n'a pas accès aux paquets privés de l'organisation (`P-6`), quand les skills ne copient plus ces scripts ?~~ Tranchée le 2026-12-27 (`P-18`) : il reste à la dernière version du plugin qui les copie, ou reçoit son propre kit ; le plugin ne maintient pas deux façons de faire.
 
 ## Hors périmètre
 
