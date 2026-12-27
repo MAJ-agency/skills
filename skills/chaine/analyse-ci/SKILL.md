@@ -32,7 +32,18 @@ Trois points à savoir pour lire la sortie :
 
 ## La lecture
 
-`lecture` rend les trois indicateurs. Elle écrit « analyse complète à lancer : <indicateur> » pour chaque seuil dépassé. Les seuils sont dans le script (`SEUILS`). L'architecte joue cette lecture ; les signaux qui lancent une analyse complète sont dans `architecte/SKILL.md` § 1.
+`lecture` rend les trois indicateurs. Elle écrit « analyse complète à lancer : <indicateur> » pour chaque seuil dépassé. Une ligne dit les seuils comparés, et si chacun est commun ou propre au projet.
+
+- **Les seuils communs** sont dans le script (`SEUILS`). Un contrôle joué moins de dix fois dans la période n'est pas comparé au seuil du taux d'échec.
+- **Un seuil propre à un projet** remplace le seuil commun, par exemple pour un projet dont la CI est longue. Il s'écrit dans `.claude/chaine.json`, clé `analyseCi.seuils`, que le script lit sur la branche par défaut. Chaque nom est facultatif : `attenteMinutes` (en minutes), `ciParPr` (un nombre de CI complètes) et `tauxEchecPourcent` (en pour cent).
+
+  ```json
+  "analyseCi": { "seuils": { "attenteMinutes": 45 } }
+  ```
+
+  **Le produit fixe ce seuil, après une analyse complète ; une session ne l'écrit jamais d'elle-même.** Un nom inconnu, une valeur mal formée ou un fichier illisible donne une ligne « erreur, aucun seuil comparé » : la corriger, puis rejouer la lecture.
+
+L'architecte joue cette lecture ; les signaux qui lancent une analyse complète sont dans `architecte/SKILL.md` § 1.
 
 ## L'analyse complète
 

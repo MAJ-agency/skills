@@ -15,8 +15,11 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { classer, FICHIER, valider } from "../../../monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs";
 
-/** Au-delà, strictement, `lecture` demande une analyse complète. `null` : aucun seuil. */
-export const SEUILS = Object.freeze({ attente: null, ciParPr: null, tauxEchec: null });
+/** Les seuils communs (spec strategie-de-ci, Q-1) : au-delà, strictement, `lecture` demande une analyse complète. */
+export const SEUILS = Object.freeze({ attenteMinutes: 15, ciParPr: 2, tauxEchecPourcent: 10 });
+/** En dessous de ce nombre d'exécutions, le taux d'échec d'un contrôle ne se compare pas au seuil. */
+export const EXECUTIONS_MIN = 10;
+const CONTRAT = ".claude/chaine.json";
 
 const WORKFLOW = ".github/workflows/ci.yml";
 const CONFIG_CIRCLECI = ".circleci/config.yml";
@@ -260,6 +263,41 @@ const definitionDocumentation = async (api) => {
   return (fichiers) => fichiers.length > 0 && fichiers.every((f) => expressions.some((re) => re.test(f)));
 };
 
+/**
+ * Les seuils à comparer, `{ valeurs, propres }` : les seuils communs, remplacés par ceux de `analyseCi.seuils` du contrat
+ * du projet, dont `propres` donne les noms. `{ erreur }` si le contrat ne se lit pas ou si la clé est mal formée.
+ */
+const lireSeuils = async (api) => {
+  let brut;
+  try {
+    brut = await api.texte(CONTRAT);
+  } catch (e) {
+    if (!(e instanceof Illisible)) throw e;
+    return e.absent ? { valeurs: SEUILS, propres: [] } : { erreur: e.message };
+  }
+  const objet = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  let contrat;
+  try {
+    contrat = JSON.parse(brut);
+  } catch {
+    // dit à la ligne suivante
+  }
+  if (!objet(contrat)) return { erreur: `${CONTRAT} : JSON illisible` };
+  if (!("analyseCi" in contrat)) return { valeurs: SEUILS, propres: [] };
+  const { analyseCi } = contrat;
+  if (!objet(analyseCi) || !objet(analyseCi.seuils)) return { erreur: `${CONTRAT} : \`analyseCi\` attend un objet \`seuils\`` };
+  const connus = Object.keys(SEUILS);
+  const fautes = [
+    ...Object.keys(analyseCi).filter((c) => c !== "seuils").map((c) => `analyseCi.${c} : clé inconnue`),
+    ...Object.entries(analyseCi.seuils).flatMap(([nom, v]) => {
+      if (!connus.includes(nom)) return [`analyseCi.seuils.${nom} : clé inconnue ; connues : ${connus.join(", ")}`];
+      const juste = typeof v === "number" && v > 0 && (nom !== "tauxEchecPourcent" || v <= 100);
+      return juste ? [] : [`analyseCi.seuils.${nom} : ${JSON.stringify(v)} n'est pas ${nom === "tauxEchecPourcent" ? "un pourcentage" : "un nombre positif"}`];
+    }),
+  ];
+  return fautes.length ? { erreur: `${CONTRAT} : ${fautes.join(" ; ")}` } : { valeurs: { ...SEUILS, ...analyseCi.seuils }, propres: Object.keys(analyseCi.seuils) };
+};
+
 /** Le motif d'une lecture sans aucun run de `workflow`, avec les workflows que `pull_request` lance dans la période. */
 const sansRun = async (api, workflow, bornes) => {
   const filtre = new URLSearchParams({ event: "pull_request", created: `${bornes.du}..${bornes.au}`, per_page: PAGE });
@@ -274,7 +312,7 @@ const sansRun = async (api, workflow, bornes) => {
   return `aucun run de ${workflow} sur les PR lues. Un autre workflow l'appelle peut-être : donner le sien par --workflow. Lancés par pull_request : ${autres}`;
 };
 
-/** Lit la population de la période : `{ ci, prs, manques, apresFusion }`. `manques` : ce qui n'a pas pu être lu, par nature. */
+/** Lit la population de la période : `{ ci, prs, manques }`, plus `seuils` en lecture, et les autres mesures en complète. `manques` : ce qui n'a pas pu être lu, par nature. */
 export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORKFLOW, complete = false, gh = ghReel }) => {
   const api = lecteur(depot, gh);
   const ci = await choisirCi(api, ciVoulue, workflow);
@@ -348,7 +386,7 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
   if (prs.length && !manques.runs && prs.every((p) => p.runs.length === 0))
     manques.runs = [ci === "actions" ? await sansRun(api, workflow, bornes) : "aucun statut CircleCI sur les PR lues"];
 
-  if (!complete) return { ci, prs, manques };
+  if (!complete) return { ci, prs, manques, seuils: await lireSeuils(api) };
 
   const fusions = new Set(prs.map((p) => p.fusion).filter(Boolean));
   let apresFusion = 0;
@@ -459,14 +497,14 @@ export const indicateursComplets = ({ ci, prs, manques, apresFusion, documentati
 };
 
 /** Le nom de chaque indicateur dont le seuil est dépassé, strictement. Un indicateur inconnu ne signale rien. */
-export const signaux = (indicateurs, seuils = SEUILS) => {
-  const depasse = (valeur, seuil) => seuil !== null && valeur !== undefined && valeur > seuil;
-  return [
-    ...(depasse(indicateurs.attente.valeur, seuils.attente) ? ["attente"] : []),
-    ...(depasse(indicateurs.ciParPr.valeur, seuils.ciParPr) ? ["CI complètes par PR"] : []),
-    ...(indicateurs.tauxEchec.valeur ?? []).filter((t) => depasse(t.taux, seuils.tauxEchec)).map((t) => `taux d'échec de ${t.nom}`),
-  ];
-};
+export const signaux = ({ attente, ciParPr, tauxEchec }, seuils = SEUILS) => [
+  ...(attente.valeur > seuils.attenteMinutes * 60 ? ["attente"] : []),
+  ...(ciParPr.valeur > seuils.ciParPr ? ["CI complètes par PR"] : []),
+  // Comparés en entiers : un taux égal au seuil ne le dépasse pas, sans arrondi.
+  ...(tauxEchec.valeur ?? [])
+    .filter((t) => t.executions >= EXECUTIONS_MIN && t.echecs * 100 > seuils.tauxEchecPourcent * t.executions)
+    .map((t) => `taux d'échec de ${t.nom}`),
+];
 
 // ─── La sortie ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -479,7 +517,20 @@ const ecrire = (titre, mesure, forme) => {
   return Array.isArray(f) ? [`${titre} :`, ...f.map((l) => `  ${l}`)] : [`${titre} : ${f}`];
 };
 
-export const rapport = ({ depot, bornes, lu, complete = false, seuils = SEUILS }) => {
+/** Les lignes qui comparent les indicateurs aux seuils : lesquels, d'où ils viennent, et les signaux. */
+const comparaison = (l, { valeurs, propres, erreur }) => {
+  if (erreur) return [`erreur, aucun seuil comparé : ${erreur}`];
+  const origine = (nom) => (propres.includes(nom) ? "propre au projet" : "commun");
+  const inconnus = [["attente", l.attente], ["CI complètes par PR", l.ciParPr], ["taux d'échec", l.tauxEchec]].filter(([, m]) => m.inconnu).map(([nom]) => nom);
+  const s = signaux(l, valeurs);
+  return [
+    `Seuils comparés : attente ${nombre(valeurs.attenteMinutes, 2)} min (${origine("attenteMinutes")}) ; CI complètes par PR ${nombre(valeurs.ciParPr, 2)} (${origine("ciParPr")}) ; taux d'échec ${nombre(valeurs.tauxEchecPourcent, 2)} % (${origine("tauxEchecPourcent")}), pour un contrôle joué au moins ${EXECUTIONS_MIN} fois`,
+    ...s.map((x) => `analyse complète à lancer : ${x}`),
+    ...(inconnus.length ? [`seuil non comparé, indicateur inconnu : ${inconnus.join(", ")}`] : s.length ? [] : ["aucun seuil dépassé"]),
+  ];
+};
+
+export const rapport = ({ depot, bornes, lu, complete = false }) => {
   const { ci, prs, manques } = lu;
   const runs = prs.flatMap((p) => p.runs);
   const compte = (f) => runs.filter(f).length;
@@ -510,11 +561,7 @@ export const rapport = ({ depot, bornes, lu, complete = false, seuils = SEUILS }
       ...ecrire("Runs d'après fusion, hors des mesures ci-dessus", c.apresFusion, (v) => nombre(v)),
     );
   } else {
-    const s = signaux(l, seuils);
-    const inconnus = [["attente", l.attente], ["CI complètes par PR", l.ciParPr], ["taux d'échec", l.tauxEchec]].filter(([, m]) => m.inconnu).map(([nom]) => nom);
-    lignes.push("", ...s.map((x) => `analyse complète à lancer : ${x}`));
-    if (inconnus.length) lignes.push(`seuil non comparé, indicateur inconnu : ${inconnus.join(", ")}`);
-    else if (!s.length) lignes.push("aucun seuil dépassé");
+    lignes.push("", ...comparaison(l, lu.seuils));
   }
   return `${lignes.join("\n")}\n`;
 };

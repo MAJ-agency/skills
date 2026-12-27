@@ -7,14 +7,13 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { centile90, indicateursComplets, indicateursDeLecture, lireArguments, lirePeriode, mediane, periode, rapport, signaux } from "./analyse-ci.mjs";
+import { centile90, SEUILS, indicateursComplets, indicateursDeLecture, lireArguments, lirePeriode, mediane, periode, rapport, signaux } from "./analyse-ci.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./analyse-ci.mjs", import.meta.url));
 const DEPOT = "maj/jouet";
 const BORNES = periode({ du: "2026-12-10", au: "2026-12-12" });
 const h = (heure, jour = "11") => `2026-12-${jour}T${heure}${heure.length === 5 ? ":00" : ""}Z`;
 const enBase64 = (texte) => ({ content: Buffer.from(texte).toString("base64") });
-const AUCUN_SEUIL = { attente: null, ciParPr: null, tauxEchec: null };
 
 // ─── Le faux dépôt ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -92,7 +91,7 @@ const fauxGh = (depot) => {
 const lire = (depot, plus = {}) => lirePeriode({ depot: DEPOT, bornes: BORNES, gh: fauxGh(depot), ...plus });
 const lecture = async (depot, plus) => indicateursDeLecture(await lire(depot, plus));
 const complete = async (depot, plus) => indicateursComplets(await lire(depot, { complete: true, ...plus }));
-const texte = async (depot, plus = {}, seuils = AUCUN_SEUIL) => rapport({ depot: DEPOT, bornes: BORNES, lu: await lire(depot, plus), complete: plus.complete, seuils });
+const texte = async (depot, plus = {}) => rapport({ depot: DEPOT, bornes: BORNES, lu: await lire(depot, plus), complete: plus.complete });
 /** Un run complet lancé à `debut`, d'un seul job `qualite`, qui finit à `fin`. */
 const simple = (debut, fin, conclusion = "success", plus) => run(debut, conclusion, [job("qualite", debut, fin, conclusion)], plus);
 
@@ -468,14 +467,58 @@ test("aucune CI, ou deux : le script demande --ci au lieu de choisir", async () 
 
 // ─── Seuils ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test("seuils : atteint, rien ; dépassé, l'indicateur est nommé ; inconnu, rien", async () => {
-  const depot = { prs: [pr(1, { runs: [simple(h("10:00"), h("10:10")), simple(h("11:00"), h("11:10"), "failure")] })] };
-  const i = await lecture(depot);
-  assert.deepEqual(signaux(i, { attente: 600, ciParPr: 2, tauxEchec: 0.5 }), []);
-  assert.deepEqual(signaux(i, { attente: 599, ciParPr: 1.99, tauxEchec: 0.49 }), ["attente", "CI complètes par PR", "taux d'échec de qualite"]);
-  assert.deepEqual(signaux(await lecture({ prs: [] }), { attente: 0, ciParPr: 0, tauxEchec: 0 }), []);
-  assert.match(await texte(depot, {}, { attente: 599, ciParPr: 2, tauxEchec: 0.5 }), /\nanalyse complète à lancer : attente\n$/);
-  assert.match(await texte(depot, {}, { attente: 600, ciParPr: 2, tauxEchec: 0.5 }), /\naucun seuil dépassé\n$/);
+const ACTIONS = { ".github/workflows/ci.yml": enBase64("name: CI") };
+const contrat = (contenu) => ({ ...ACTIONS, ".claude/chaine.json": enBase64(typeof contenu === "string" ? contenu : JSON.stringify(contenu)) });
+const propres = (seuils) => contrat({ equipe: 1, analyseCi: { seuils } });
+
+test("seuils communs : ceux que le produit a validés le 2026-12-27", () => {
+  assert.deepEqual({ ...SEUILS }, { attenteMinutes: 15, ciParPr: 2, tauxEchecPourcent: 10 });
+});
+
+test("seuils communs : atteints, rien ; dépassés, l'indicateur est nommé ; inconnus, rien", () => {
+  const i = (attente, ciParPr, echecs, executions) => ({ attente: { valeur: attente }, ciParPr: { valeur: ciParPr }, tauxEchec: { valeur: [{ nom: "qualite", echecs, executions }] } });
+  assert.deepEqual(signaux(i(900, 2, 1, 10)), []);
+  assert.deepEqual(signaux(i(901, 2.01, 2, 10)), ["attente", "CI complètes par PR", "taux d'échec de qualite"]);
+  assert.deepEqual(signaux(i(0, 0, 9, 9)), [], "moins de 10 exécutions");
+  assert.deepEqual(signaux(i(0, 0, 7, 100), { ...SEUILS, tauxEchecPourcent: 7 }), [], "7 sur 100 ne dépasse pas 7 %, sans arrondi");
+  const inconnu = { inconnu: "non lu" };
+  assert.deepEqual(signaux({ attente: inconnu, ciParPr: inconnu, tauxEchec: inconnu }), []);
+});
+
+test("la sortie dit le signal, les seuils comparés et leur origine", async () => {
+  const depot = (fin) => ({ prs: [pr(1, { runs: [simple(h("10:00"), h(fin))] })] });
+  const communs = /\nSeuils comparés : attente 15 min \(commun\) ; CI complètes par PR 2 \(commun\) ; taux d'échec 10 % \(commun\), pour un contrôle joué au moins 10 fois\n/;
+  assert.match(await texte(depot("10:15")), communs);
+  assert.match(await texte(depot("10:15")), /\naucun seuil dépassé\n$/);
+  assert.match(await texte(depot("10:16")), /\nanalyse complète à lancer : attente\n$/);
+  assert.match(await texte({ ...depot("10:15"), contenus: contrat({ equipe: 1 }) }), communs, "contrat sans la clé");
+  assert.doesNotMatch(await texte(depot("10:16"), { complete: true }), /Seuils comparés|à lancer/);
+});
+
+test("seuil propre à un projet : il remplace le seuil commun, les autres restent communs", async () => {
+  const depot = { prs: [pr(1, { runs: [simple(h("10:00"), h("10:40"))] })] };
+  const t = await texte({ ...depot, contenus: propres({ attenteMinutes: 40 }) });
+  assert.match(t, /attente 40 min \(propre au projet\) ; CI complètes par PR 2 \(commun\) ; taux d'échec 10 % \(commun\)/);
+  assert.match(t, /\naucun seuil dépassé\n$/);
+  assert.match(await texte({ ...depot, contenus: propres({ attenteMinutes: 39.5 }) }), /à lancer : attente\n$/);
+  assert.match(await texte({ ...depot, contenus: propres({ attenteMinutes: 40, ciParPr: 0.5, tauxEchecPourcent: 100 }) }), /à lancer : CI complètes par PR\n$/);
+});
+
+test("seuil propre mal formé, clé inconnue ou contrat illisible : une erreur dite, aucun seuil comparé", async () => {
+  const depot = { prs: [pr(1, { runs: [simple(h("10:00"), h("10:40"))] })] };
+  const refus = async (contenus, motif, pannes) => {
+    const t = await texte({ ...depot, contenus, pannes });
+    assert.match(t, motif);
+    assert.match(t, /\nerreur, aucun seuil comparé : [^\n]+\n$/);
+    assert.match(t, /Attente, médiane des runs complets : 2 400 s/, "les indicateurs restent");
+  };
+  for (const v of ["40", null, 0, -1, true]) await refus(propres({ attenteMinutes: v }), /analyseCi\.seuils\.attenteMinutes : .+ n'est pas un nombre positif/);
+  await refus(propres({ tauxEchecPourcent: 101 }), /tauxEchecPourcent : 101 n'est pas un pourcentage/);
+  await refus(propres({ attente: 40 }), /analyseCi\.seuils\.attente : clé inconnue ; connues : attenteMinutes, ciParPr, tauxEchecPourcent/);
+  await refus(contrat({ analyseCi: { seuils: {}, seuil: 1 } }), /analyseCi\.seuil : clé inconnue/);
+  for (const mauvais of [null, [], {}, { seuils: 3 }, { seuils: null }]) await refus(contrat({ analyseCi: mauvais }), /`analyseCi` attend un objet `seuils`/);
+  for (const mauvais of ["{", "[]", "null"]) await refus(contrat(mauvais), /chaine\.json : JSON illisible/);
+  await refus(ACTIONS, /contents\/\.claude\/chaine\.json : gh: Server Error/, [/chaine\.json$/]);
 });
 
 // ─── Lecture seule ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -490,7 +533,7 @@ test("lecture seule : le script joué en ligne de commande n'appelle gh que par 
 const args = process.argv.slice(2);
 require("node:fs").appendFileSync(${JSON.stringify(journal)}, JSON.stringify(args) + "\\n");
 const a = args.at(-1);
-if (/circleci|chemins-documentation|bancs/.test(a)) { console.error("gh: Not Found (HTTP 404)"); process.exit(1); }
+if (/circleci|chemins-documentation|bancs|chaine/.test(a)) { console.error("gh: Not Found (HTTP 404)"); process.exit(1); }
 const merged_at = new Date().toISOString();
 if (/\\/pulls\\?/.test(a)) console.log(JSON.stringify([{ number: 1, draft: false, created_at: merged_at, merged_at, merge_commit_sha: "f", head: { ref: "b", sha: "t", repo: null } }]));
 else if (/\\/runs\\?/.test(a)) console.log('{"total_count":0,"workflow_runs":[]}');
