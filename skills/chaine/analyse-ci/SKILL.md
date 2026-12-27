@@ -19,15 +19,16 @@ node <dossier du skill>/scripts/analyse-ci.mjs complete
 
 - **La période** : les 14 derniers jours du calendrier UTC, celui du lancement compris. `--jours <n>` en change la longueur ; `--du <AAAA-MM-JJ> --au <AAAA-MM-JJ>` donne deux dates, comprises.
 - **La population** : les PR fusionnées dans la période, et tous leurs runs de PR.
-- **Un run complet** : lancé hors brouillon, conclu en succès ou en échec.
+- **Un run complet** : lancé hors brouillon, conclu en succès ou en échec, sans aucun job refusé.
 - **La CI lue** : celle dont le fichier est sur la branche par défaut, `.github/workflows/ci.yml` ou `.circleci/config.yml`. Le script s'arrête s'il n'en trouve aucune, ou s'il trouve les deux : donner alors `--ci actions` ou `--ci circleci`. Un workflow qui porte un autre nom se donne par `--workflow <chemin>`.
 
 **Avant la première lecture d'un dépôt sous GitHub Actions, vérifier le chemin du workflow** : il doit partir lui-même sur `pull_request`. Un `ci.yml` appelé par un autre workflow (`workflow_call`) n'a aucun run à son nom : donner à `--workflow` celui qui l'appelle.
 
-Trois points à savoir pour lire la sortie :
+Quatre points à savoir pour lire la sortie :
 
 - **« inconnu »** : une lecture a échoué, et l'indicateur en dépend. La sortie nomme la lecture. Rejouer le script ; ne jamais estimer la valeur à la main.
 - **Le taux d'échec** ne porte que sur les runs complets. Dans un run annulé, un contrôle de synthèse échoue parce que les autres jobs sont annulés, et ce n'est pas un défaut.
+- **« Refusés sans démarrer »** : la CI a refusé des jobs sans les lancer, le plus souvent parce que les crédits ou le quota sont épuisés. Ces runs n'entrent dans aucun des trois indicateurs. Dire la ligne au produit dès qu'elle paraît : ces runs n'ont pas vérifié leurs PR, en tout ou en partie.
 - **Sous CircleCI**, une annulation peut être comptée comme un échec : les statuts de commit ne distinguent pas toujours les deux.
 
 ## La lecture
