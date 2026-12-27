@@ -26,16 +26,16 @@
           "question": "Les deux CI appliquent les mêmes règles de qualité, et diffèrent par la facturation et les réglages de l'administrateur. Quelle CI ?",
           "options": [
             {
-              "label": "CircleCI (Recommandé)",
-              "valeur": "circleci",
-              "effet": "Le socle pose la CI sur CircleCI, la CI des projets de l'organisation depuis le 2026-11-26.",
-              "exemple": "Par exemple, l'administrateur crée un jeton GitHub en lecture et la planification hebdomadaire."
+              "label": "GitHub Actions (Recommandé)",
+              "valeur": "actions",
+              "effet": "Le socle pose la CI sur GitHub Actions, la CI qu'utilisent les projets de l'organisation.",
+              "exemple": "Par exemple, l'administrateur ne crée ni jeton GitHub en lecture ni planification."
             },
             {
-              "label": "GitHub Actions",
-              "valeur": "actions",
-              "effet": "Le socle pose la CI sur GitHub Actions, si le projet a ses minutes Actions.",
-              "exemple": "Par exemple, l'administrateur ne crée ni jeton GitHub en lecture ni planification."
+              "label": "CircleCI",
+              "valeur": "circleci",
+              "effet": "Le socle pose la CI sur CircleCI, si le projet n'a pas de minutes GitHub Actions disponibles.",
+              "exemple": "Par exemple, l'administrateur crée un jeton GitHub en lecture et la planification hebdomadaire."
             }
           ]
         }
@@ -135,6 +135,7 @@
   ],
   "repose": {
     "sans": ["ci"],
+    "annonce": "La CI de ce projet est <ci>, et ces réglages ne la changent pas (pour en changer : changer-de-ci).",
     "options": [
       "Garder tous les réglages recommandés",
       {

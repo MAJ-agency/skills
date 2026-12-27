@@ -68,3 +68,5 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (règle 10 ; A
 - **Une ADR par écart**, numérotée à la pose après les ADR du socle (étape 2, point 8 bis).
 - **Le banc** est dans `skills/chaine/socle-chaine-de-production/scripts/formulaire-ci.test.mjs` : `pnpm test` ne joue pas un banc posé à la racine de `references/`.
 - **Fichiers touchés hors de la liste** : `CONTENU.md` du socle de la chaîne (le gabarit d'ADR neuf, et le renvoi à la « question 4 » qui n'existe plus), `README.md` et `scripts/bancs-lisent.json`.
+
+2026-12-27 — Le responsable du produit tranche : GitHub Actions est la CI recommandée à la pose, CircleCI reste proposé en second (décision `A-26` de la spec). Elle remplace l'ordre et la raison du point 2, et la conduite ci-dessus sur « (Recommandé) » pour la CI. À la repose, le formulaire nomme la CI en place. L'architecte confie à ce ticket un fichier hors liste : `references/adr/ADR_ALL_ARC-N-ci-sur-circleci.md`, dont le contexte disait que GitHub Actions ne démarrait plus aucun job.

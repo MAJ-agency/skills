@@ -28,7 +28,8 @@ function appels({ repose = false, sansExigence = false } = {}) {
       .map((q) => {
         if (q.id !== 'reglages') return q;
         const options = repose ? formulaire.repose.options.map((o) => (typeof o === 'string' ? q.options.find((x) => x.label === o) : o)) : q.options;
-        return { ...q, options, question: sansExigence ? `${formulaire.developSansExigence.annonce} ${q.question}` : q.question };
+        const annonces = [repose && formulaire.repose.annonce, sansExigence && formulaire.developSansExigence.annonce].filter(Boolean);
+        return { ...q, options, question: [...annonces, q.question].join(' ') };
       }),
   );
 }
@@ -52,10 +53,12 @@ test("chaque appel respecte les bornes de l'outil AskUserQuestion, et chaque opt
       }
 });
 
-test('CircleCI vient avant GitHub Actions, avec les raisons de la question', () => {
+test('GitHub Actions vient avant CircleCI et porte seule « (Recommandé) », avec une raison sans date', () => {
   const ci = questions().find((q) => q.id === 'ci');
-  assert.deepEqual(ci.options.map((o) => o.valeur), ['circleci', 'actions']);
-  assert.equal(ci.options[0].label, 'CircleCI (Recommandé)');
+  assert.deepEqual(ci.options.map((o) => o.valeur), ['actions', 'circleci']);
+  assert.deepEqual(ci.options.map((o) => o.label), ['GitHub Actions (Recommandé)', 'CircleCI']);
+  assert.match(ci.options[0].effet, /la CI qu'utilisent les projets de l'organisation\.$/);
+  assert.doesNotMatch(JSON.stringify(ci), /\d{4}-\d{2}-\d{2}/);
   assert.match(ci.question, /facturation/);
 });
 
@@ -77,6 +80,8 @@ test('la variante de la repose a ses trois options, dans l’ordre, sans la ques
   const [premier] = appels({ repose: true });
   assert.deepEqual(premier.map((q) => q.id), ['reglages']);
   assert.deepEqual(premier[0].options.map((o) => o.label), ['Garder tous les réglages recommandés', 'Garder les réglages en place', 'Choisir un par un']);
+  // La CI en place est nommée avant tout choix : « Garder tous les réglages recommandés » ne la change pas en silence.
+  assert.match(premier[0].question, /^La CI de ce projet est <ci>, et ces réglages ne la changent pas/);
 });
 
 test("la variante d'un develop sans exigence annonce « tout » et la case de chaine-admin.md, sans question sur apresFusionDevelop", () => {

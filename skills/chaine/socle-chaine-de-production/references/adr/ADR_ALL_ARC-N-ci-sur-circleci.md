@@ -7,7 +7,7 @@
 
 ## Contexte
 
-Depuis le 2026-11-26, GitHub Actions ne démarre plus aucun job dans les projets de l'organisation : une PR ne peut plus satisfaire ses checks exigés. CircleCI est branché sur GitHub par une organisation de type OAuth. Trois faits de CircleCI changent la CI :
+Les deux CI tiennent les mêmes règles de qualité ; elles diffèrent par la facturation et les réglages de l'administrateur. Un projet choisit CircleCI, par exemple, quand il n'a pas de minutes GitHub Actions disponibles. CircleCI est branché sur GitHub par une organisation de type OAuth. Trois faits de CircleCI changent la CI :
 
 - **un push crée un pipeline, rien d'autre.** Ouvrir une PR, la sortir du brouillon ou retoucher sa description n'en crée aucun ; le pipeline ne sait rien de la PR ;
 - **un job absent du pipeline ne publie aucun statut** : un check exigé resterait en attente pour toujours (sur Actions, un job sauté par son `if:` comptait comme réussi) ;

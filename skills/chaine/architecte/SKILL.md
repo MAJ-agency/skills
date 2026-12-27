@@ -129,7 +129,7 @@ La version 8.0.0 du plugin rend le régime 8 posable ; il ne s'allume dans un d�
 
 **La repose des réglages de CI**, indépendante du régime, dans un dépôt existant : quand le produit demande à revoir les réglages de sa CI, ou quand `.claude/chaine.json` n'a pas la clé `ci`. L'architecte suit l'étape 1 et l'étape 2 du skill `socle-chaine-de-production` (formulaire `references/formulaire-ci.json`, lecture de la protection de `develop`, écarts, déclencheurs, repli sans l'outil `AskUserQuestion`), avec ces différences :
 
-- La première question a les trois options de `repose`, dans leur ordre : « Garder tous les réglages recommandés », « Garder les réglages en place », « Choisir un par un ». La question « Quelle CI ? » ne se pose pas : changer de CI est l'entrée `changer-de-ci` de ce skill de pose.
+- La première question a les trois options de `repose`, dans leur ordre : « Garder tous les réglages recommandés », « Garder les réglages en place », « Choisir un par un ». La question « Quelle CI ? » ne se pose pas : changer de CI est l'entrée `changer-de-ci` de ce skill de pose. La première question commence par le texte `annonce` de `repose`, `<ci>` remplacé par la CI dont le fichier est posé : la personne voit la CI en place, qui ne change pas, même si le formulaire de pose en recommande une autre.
 - Chaque question du second appel dit la valeur en place. Sans la clé `ci`, l'architecte la lit dans le fichier de CI et le hook pre-push ; s'il ne sait pas la lire, il écrit « inconnue ».
 - Avec « Garder les réglages en place », il pose la question des seuls réglages « inconnus ».
 - Le formulaire ne change jamais `machines`, « Garder tous les réglages recommandés » compris.

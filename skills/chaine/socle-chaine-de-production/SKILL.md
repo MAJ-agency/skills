@@ -13,7 +13,7 @@ Tous les gabarits vivent dans [`references/`](references/). Les copier **verbati
 
 1. **La racine est-elle posée ?** `pnpm-workspace.yaml` absent → invoquer `/maj-skills:socle-monorepo` d'abord.
 2. **Le dépôt a-t-il un remote GitHub ?** `git remote get-url origin`. Sans lui, les labels, la CI et la protection des branches n'ont pas de sens : s'arrêter et le dire.
-3. Si `.claude/chaine.json` existe, le socle est posé : **s'arrêter et demander** ; une mise à jour se fait pièce par pièce. Reposer l'étape 6 sur un projet déjà posé en est une : elle pose la CI choisie, et ajoute `.circleci/**`, `scripts/ci/**` et `.github/workflows/**` à `cheminsSensibles` de son contrat s'ils y manquent, qui ne se réécrit pas. Un projet posé depuis le plugin 7.13.0 peut porter un `.github/CODEOWNERS` généré, que le produit a retiré : [`references/retrait-codeowners.md`](references/retrait-codeowners.md).
+3. Si `.claude/chaine.json` existe, le socle est posé : **s'arrêter et demander** ; une mise à jour se fait pièce par pièce. Reposer l'étape 6 sur un projet déjà posé en est une : elle repose la CI dont le fichier est posé, sans la question « Quelle CI ? » (en changer passe par `changer-de-ci`), et ajoute `.circleci/**`, `scripts/ci/**` et `.github/workflows/**` à `cheminsSensibles` de son contrat s'ils y manquent, qui ne se réécrit pas. Un projet posé depuis le plugin 7.13.0 peut porter un `.github/CODEOWNERS` généré, que le produit a retiré : [`references/retrait-codeowners.md`](references/retrait-codeowners.md).
 4. Les skills `tickets` et ce socle vont ensemble : `scripts/verify/tickets.mjs` absent → l'étape 2 l'invoque (il exige `scripts/docs/identifiants.mjs`, posé avec la racine).
 
 ## Étape 1 — les questions
