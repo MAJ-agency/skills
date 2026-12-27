@@ -361,20 +361,22 @@ if (suffisance) {
   const mode = lireOuSortir(() => preuves.modeDesPreuves(ROOT));
   const grille = lireLaGrille();
   const lues = new Map();
+  let malFormees = 0;
   for (const [id, f] of fichiersDesRegles)
     try {
       const r = preuves.regleSelonLEnTete(preuves.lireSur(ROOT, f));
-      // Un cas sans genre, ou d'un genre hors des quatre : un en-tête mal formé, comme pour `maj-preuves` ; le schéma de
+      // Un cas sans genre, ou d'un genre hors des quatre : un en-tête mal formé ; le schéma de
       // la CLI refuse aussi ces en-têtes.
       r.cas.forEach((c, i) => {
         if (!preuves.GENRES.includes(r.genres[i])) throw new Error(`le cas ${c} ${r.genres[i] == null ? "n'a pas de genre (`kind`)" : `a un genre illisible (${JSON.stringify(r.genres[i])})`} : attendu nominal, edge, invalid ou refusal`);
       });
       lues.set(id, { fichier: f, ...r });
     } catch (e) {
-      // Un en-tête mal formé est une pièce mal formée : sortie 2, le fichier et la cause nommés.
+      // Un en-tête mal formé est une pièce mal formée : sortie 2, chaque fichier et sa cause nommés.
       console.error(`tickets : ${f} : en-tête illisible (${e.message}) : la criticité et les cas de la règle ne se lisent pas`);
-      process.exit(2);
+      malFormees++;
     }
+  if (malFormees > 0) process.exit(2);
   suffisance = { mode, lieu: "l'en-tête de la règle", regle: (id) => lues.get(id) ?? null, niveaux: niveauxDe(grille) };
   for (const chemin of preuves.fichiersDeTest(ROOT, grille, ls('*')))
     for (const { titre, etiquettes, mort } of preuves.titresEtiquetes(preuves.lireSur(ROOT, chemin))) {

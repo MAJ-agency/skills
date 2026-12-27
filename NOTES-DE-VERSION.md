@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.6.2 — 2026-12-27
+
+Spec `docs/issues/paquet-des-skills/`, ticket 4 (`A-28`) : des en-têtes de règle valides en YAML étaient refusés. Avec elle, la version 0.1.2 du paquet `@maj-agency/skills`.
+
+### Ce qui change
+
+- **Le contrôle des tickets et le calcul de la double relecture lisent quatre écritures de plus** dans l'en-tête d'une règle : un texte qui commence par `«`, `—` ou `§`, une clé entre guillemets, une liste en ligne dans un mappage en ligne, un texte sous sa clé ou qui continue sur les lignes suivantes.
+- **Le contrôle des tickets nomme toutes les règles illisibles** avant de refuser, au lieu de la première seule. Il refuse aussi au mode `observe`.
+- **`maj-preuves` (0.1.2) ne s'arrête plus à la première règle illisible** au mode `observe` : il les nomme toutes et compte les autres. Au mode `enforce`, il refuse toujours.
+- **`maj-preuves` (0.1.2) compte les règles dont le numéro commence par zéro**, par exemple `RULE_NORD_LIC-05`. Avant, elles manquaient sans message : le nombre de cas non prouvés peut monter.
+
+### Ce qu'un projet fait pour en profiter
+
+- Passer le paquet à 0.1.2 : `pnpm update -r @maj-agency/skills`.
+- Reposer `scripts/chaine/double-relecture.mjs` (`/maj-skills:fusionner poser`) et `scripts/verify/tickets.mjs` (`/maj-skills:tickets poser`).
+
 ## 10.6.1 — 2026-12-27
 
 Spec `docs/issues/strategie-de-ci/`, ticket 6 : `analyse-ci` ne compte plus comme une CI complète un run que la CI a refusé.

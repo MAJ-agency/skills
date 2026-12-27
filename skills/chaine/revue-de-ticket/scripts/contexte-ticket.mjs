@@ -351,6 +351,8 @@ if (reglesARendre.length > 0) {
           regles: compte.regles,
           etiquettesSansCas: compte.etiquettesSansCas,
           horsTable: compte.horsTable,
+          // Des règles hors du ticket : une règle du ticket illisible sort en 2.
+          ...(compte.illisibles ? { illisibles: compte.illisibles } : {}),
           ...(compte.comparaison ? { comparaison: compte.comparaison } : {}),
         };
         section = [

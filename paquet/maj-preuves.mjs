@@ -3,7 +3,7 @@
 // dit les trois modes, leurs sorties et leurs codes de retour). La racine lue est le dossier courant.
 import { controle, exigences, rapport } from './preuves.mjs';
 
-const ID_REGLE = /^RULE_[A-Z0-9]+_[A-Z0-9]+-[1-9][0-9]*$/;
+const ID_REGLE = /^RULE_[A-Z0-9]+_[A-Z0-9]+-[0-9]+$/;
 const args = process.argv.slice(2);
 const usage = () => {
   console.error(
@@ -31,9 +31,11 @@ try {
     process.exit(refus ? 1 : 0);
   } else {
     if (args.length > 1 || (args.length === 1 && !ID_REGLE.test(args[0]))) usage();
-    process.stdout.write(`${JSON.stringify(await rapport(racine, args[0] ?? null), null, 2)}\n`);
+    const compte = await rapport(racine, args[0] ?? null);
+    for (const x of compte.illisibles ?? []) console.error(`preuves-cas : ${x.cause}`);
+    process.stdout.write(`${JSON.stringify(compte, null, 2)}\n`);
   }
 } catch (e) {
-  console.error(`preuves-cas : ${e.message}`);
+  for (const ligne of e.message.split('\n')) console.error(`preuves-cas : ${ligne}`);
   process.exit(2);
 }
