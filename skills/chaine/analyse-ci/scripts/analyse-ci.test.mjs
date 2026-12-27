@@ -412,6 +412,14 @@ test("CircleCI : un run refusé puis relancé est complet, et son attente part d
   assert.deepEqual(i.tauxEchec.valeur, [{ nom: "qualite", echecs: 0, executions: 1, taux: 0 }]);
 });
 
+test("CircleCI : un refus avant la fusion, relancé après, reste signalé ; ce qui part après la fusion ne compte pas", async () => {
+  const depot = surCircleci([refus("qualite", 1, 1, h("10:00")), ...jobCi("qualite", 2, 2, h("21:00"), h("21:05"))]);
+  assert.equal((await lecture(depot)).ciParPr.valeur, 0);
+  const t = await texte(depot);
+  assert.match(t, /Refusés sans démarrer : 1 run/);
+  assert.match(t, /PR sans aucun run : 0 ; PR sans run complet : 1/);
+});
+
 test("GitHub Actions : `startup_failure`, ou un job en échec sans aucune étape, est un run refusé, tout ou partie", async () => {
   const sansEtape = (nom) => job(nom, h("10:00"), h("10:00"), "failure", { steps: [] });
   const joue = (nom, conclusion) => job(nom, h("10:00"), h("10:10"), conclusion, { steps: [{ name: "test" }] });
@@ -487,6 +495,9 @@ test("une réponse illisible rend « inconnu » chaque indicateur qui en dépend
   assert.match(t, /CI complètes par PR, en moyenne : 1\n/);
   const enEchec = { prs: [pr(1, { runs: [simple(h("10:00"), h("10:10"), "failure")] })], pannes: [/\/jobs$/] };
   assert.ok((await lecture(enEchec)).ciParPr.inconnu, "sans ses jobs, un échec ne se distingue pas d'un refus");
+  assert.equal((await complete(enEchec)).annules.valeur, 0, "un refus ne change pas le nombre de runs annulés");
+  enEchec.prs[0].evenements = [evenement("ready_for_review", h("12:00"))];
+  assert.equal(indicateursDeLecture(await lire(enEchec, { complete: true })).ciParPr.valeur, 0, "un run de brouillon n'en dépend pas");
   assert.match(await texte(depot([/workflows\/ci\.yml\/runs/])), /PR sans aucun run : inconnu \(non lu : runs\)/);
 });
 
