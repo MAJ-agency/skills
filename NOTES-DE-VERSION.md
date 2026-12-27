@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.6.1 — 2026-12-27
+
+Spec `docs/issues/strategie-de-ci/`, ticket 6 : `analyse-ci` ne compte plus comme une CI complète un run que la CI a refusé.
+
+### Ce qui change
+
+- **Un run dont un job n'a jamais démarré n'est plus un run complet**, par exemple quand les crédits de CircleCI sont épuisés. Avant, il comptait comme une CI complète en échec, d'une durée nulle : l'attente était trop basse et le taux d'échec trop haut.
+- **La sortie signale ces runs** par une ligne « Refusés sans démarrer », car ils n'ont pas vérifié leurs PR.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer. Rejouer `lecture` sur un dépôt sous CircleCI déjà mesuré : ses chiffres peuvent changer.
+
 ## 10.6.0 — 2026-12-27
 
 Spec `docs/issues/strategie-de-ci/`, ticket 6 (`A-17`, `A-27`) : un skill mesure la CI d'un dépôt et propose des réglages.
