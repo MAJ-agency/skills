@@ -1,6 +1,6 @@
 # Le skill `analyse-ci` : mesurer la CI d'un dépôt et proposer des réglages
 
-Status: Fait — PR #382
+Status: Fait — PR #382, correction PR #388
 Type: task
 Modèle: opus — un skill nouveau et un script qui lit deux CI ; une mesure fausse mènerait à un mauvais réglage.
 Blocked by: 4
@@ -18,7 +18,7 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 1. **Le script `analyse-ci.mjs`**, en lecture seule, par `gh api` en REST, pagination lue jusqu'au bout.
    - **La période** : `--jours <n>`, 14 par défaut : les `n` derniers jours du calendrier UTC, celui du lancement compris. Ou `--du <date> --au <date>`, dates UTC comprises. **La population** : les PR fusionnées dans la période, et leurs runs de PR. Les runs d'après fusion se comptent à part, dans `complete`.
    - **Un run** : sous GitHub Actions, un run du workflow de la CI (`.github/workflows/ci.yml` ; un autre chemin se donne par `--workflow`). Les autres workflows et les contrôles des applications ne comptent pas. Un run relancé reste un seul run : son attente va jusqu'à la fin de son dernier essai, et son résultat est celui de cet essai.
-   - **Un run complet** : un run lancé hors brouillon, conclu en succès ou en échec. Un run annulé, un run de brouillon et un run encore en cours n'en sont pas.
+   - **Un run complet** : un run lancé hors brouillon, conclu en succès ou en échec. Un run annulé, un run de brouillon et un run encore en cours n'en sont pas, ni un run dont un job a été refusé sans démarrer : la sortie compte ces runs à part et le signale.
    - `lecture` rend trois indicateurs :
      - **l'attente** : la médiane, sur les runs complets, du temps entre la création du run et la fin de son dernier job, file d'attente comprise ;
      - **les CI complètes par PR** : le nombre moyen de runs complets postérieurs à la première sortie du brouillon, ou à l'ouverture pour une PR ouverte hors brouillon. Une PR sans run compte pour zéro, et la sortie dit combien il y en a ;
@@ -65,9 +65,9 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 
 - **CircleCI, brouillon et CI complète sur le même sommet** (tranché par l'architecte, 2026-12-26). Le capitaine met la branche à jour, puis sort la PR du brouillon : les deux runs portent sur le même sommet. Pris ensemble, aucun run ne serait complet. Le texte du ticket est corrigé, avec la forme de `target_url` que l'architecte a lue sur de vrais statuts.
 - **CircleCI, résultat d'un run à plusieurs workflows** : la dernière exécution de chaque job le donne. Pour une relance, c'est le résultat du dernier workflow. Pour deux workflows du même push, l'échec de l'un n'est pas caché par le succès de l'autre.
-- **CircleCI, pipeline refusé** : un échec sans `pending` compte comme un échec, d'une durée nulle.
+- **CircleCI, pipeline refusé** : ~~un échec sans `pending` compte comme un échec, d'une durée nulle~~ (remplacé le 2026-12-27, voir plus bas).
 - **Le taux d'échec** se calcule sur les runs complets. Constat sur `skills` : dans un run annulé, `bancs` échoue parce que les autres jobs sont annulés. Le compter donnerait un taux faux. Le texte du ticket est corrigé.
-- **Un job arrêté par son délai** (`timed_out`), ou un workflow qui n'a pas démarré, compte comme un échec.
+- **Un job arrêté par son délai** (`timed_out`) compte comme un échec. ~~De même un workflow qui n'a pas démarré~~ (remplacé le 2026-12-27, voir plus bas).
 - **Un run relancé** : GitHub recopie dans le nouvel essai les jobs qu'il n'a pas rejoués. Ces copies ne comptent qu'une fois.
 - **Les listes que GitHub coupe** (1 000 runs, 250 commits, 3 000 fichiers) rendent « inconnu » les indicateurs qui en dépendent.
 - **Un dépôt sans CI connue, ou avec les deux** : le script s'arrête et demande `--ci`.
@@ -77,3 +77,12 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 - **Documentation de GitHub, lue le 2026-12-26** : `docs.github.com/en/rest`, pages « Workflow runs » (1 000 résultats au plus par recherche), « Workflow jobs » (`filter=all`), « Pulls » (250 commits et 3 000 fichiers au plus), « Commit statuses » et « Issue events ». Lues le 2026-12-27 : « Repository contents » (`/contents/<chemin>`) et « Commits » (`/commits/<sha>`).
 - **Le minimum de dix exécutions et le seuil propre à un projet** ne figuraient pas au ticket : le produit les a acceptés avec les seuils, le 2026-12-27 (spec, `A-27`). Le point 1 est complété.
 - **Fichiers touchés hors de la liste** : `scripts/bancs-lisent.json`, `scripts/analyse-ci-textes.test.mjs` (le banc de texte), `CONTEXT.md`, `chaine.json` du socle de la chaîne (la clé décrite dans son `$comment`), et `references-agent-integrees.json` de `socle-monorepo`, où un banc exige chaque skill du plugin.
+
+2026-12-27 — Correction 10.6.1, après la lecture de deux dépôts sous CircleCI par l'architecte :
+
+- **Jobs refusés sans démarrer.** Sans crédits, CircleCI publie un `failure` sans aucun `pending`. Le script y voyait une CI complète en échec, d'une durée nulle, et les trois indicateurs étaient faux.
+- **Un job refusé après d'autres jobs joués** : le run n'est pas complet, car la PR n'a pas passé tous ses contrôles. La sortie le compte « en partie ». Le temps de ses jobs joués reste dans la part du temps machine.
+- **Un run refusé, puis relancé avec succès** est complet. Sous CircleCI, son attente part du premier workflow qui a démarré.
+- **GitHub Actions** : `startup_failure`, et un job en échec sans aucune étape, sont traités de même. Quand la facturation bloque, GitHub met chaque job en `failure`, avec une liste `steps` vide.
+- **Jobs illisibles d'un run en échec** : le nombre de CI complètes devient « inconnu », car un refus ne s'y distingue pas d'un échec.
+- **Vérifié sur de vrais dépôts** par l'architecte, le 2026-12-27, sous CircleCI et sous GitHub Actions pour les jobs refusés. `startup_failure` n'a été vu sur aucun vrai run.
