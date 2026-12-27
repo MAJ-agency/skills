@@ -2,7 +2,9 @@
 # `pnpm test` joue tout d'un coup, en local ; ici, `scripts/bancs.mjs` en joue des groupes, dont il vérifie qu'ils
 # couvrent exactement les mêmes fichiers (banc `bancs.test.mjs`) :
 #   - rapides : tous les bancs sauf ceux de pose, en deux tranches ; sur une PR de documentation seule, les seuls bancs
-#     qui lisent un fichier du diff (`scripts/bancs-lisent.json`) ;
+#     qui lisent un fichier du diff (`scripts/bancs-lisent.json`). Les tranches se répartissent selon la durée des bancs
+#     (`scripts/bancs-durees.json`) : remesurer par `node scripts/bancs.mjs mesurer` quand l'écart entre les deux
+#     tranches gêne, jamais à chaque banc ajouté ;
 #   - poses et references : les bancs qui posent un vrai projet, sautés sur une PR de documentation seule ; poses se joue
 #     en deux parts, sur deux machines ;
 #   - documentation : le contrôle de la documentation contre la fiche `.claude/rules/documentation.md`.

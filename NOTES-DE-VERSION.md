@@ -2,20 +2,50 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 10.5.0 — 2026-12-26
+## 10.5.0 — 2026-12-27
 
 Spec `docs/issues/strategie-de-ci/`, ticket 5 : la pose demande les réglages de CI par un formulaire.
 
 ### Ce qui change
 
-- **La pose pose les réglages de CI dans un formulaire** (outil `AskUserQuestion`), après les trois autres questions, qui restent en texte. La personne garde tous les réglages recommandés ou les choisit un par un, et choisit la CI dans le même formulaire. Sans l'outil, les mêmes questions se posent en texte. Les textes sont dans `references/formulaire-ci.json` du skill `socle-chaine-de-production`.
+- **La pose pose les réglages de CI dans un formulaire** (outil `AskUserQuestion`), après les trois autres questions, qui restent en texte. La personne garde tous les réglages recommandés ou les choisit un par un, et choisit la CI dans le même formulaire. GitHub Actions est la CI recommandée, CircleCI reste proposé. Sans l'outil, les mêmes questions se posent en texte. Les textes sont dans `references/formulaire-ci.json` du skill `socle-chaine-de-production`.
 - **La session lit la protection de `develop` avant le formulaire.** Si `develop` n'exige pas une branche à jour, la CI rejoue après chaque fusion (`apresFusionDevelop` à `tout`), et le formulaire le dit.
 - **Un réglage différent du défaut reçoit son ADR**, depuis le gabarit neuf `ADR_ALL_ARC-N-ecart-de-ci.md`.
-- **La repose des réglages de CI** est une section du skill `architecte` (§ 8).
+- **La repose des réglages de CI** est une section du skill `architecte` (§ 8). Le formulaire y nomme la CI en place et ne la change pas.
 
 ### Ce qu'un projet fait pour en profiter
 
-- Rien à reposer. Pour revoir ses réglages, le demander à l'architecte du projet.
+- Rien à reposer. Un projet sous CircleCI garde sa CI. Pour revoir ses réglages, le demander à l'architecte du projet.
+
+## 10.4.2 — 2026-12-26
+
+Spec `docs/issues/strategie-de-ci/`, ticket 9 (`A-25`) : le pré-contrôle ne se bloque plus quand son entrée standard est ouverte et n'envoie rien.
+
+### Ce qui change
+
+- **`pre-controle.sh` ne lit plus son entrée standard.** Avant, dans une session cloud, lancé au premier plan, il attendait sans fin.
+- **`regime_de_la_pr` (`github.sh`) ne lit plus l'entrée standard de son appelant.** `passer.sh`, `renvoyer.sh` et `sujet.sh` utilisent aussi cette fonction.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reprendre du plugin `scripts/chaine/github.sh` et `scripts/chaine/pre-controle.sh` (skill `fusionner`, « poser »).
+- Une session qui joue le pré-contrôle du plugin installé finit, même avant cette repose.
+
+## 10.4.1 — 2026-12-26
+
+Spec `docs/issues/strategie-de-ci/`, ticket 7 (`A-22`) : la veille du capitaine voit une PR validée qui est encore en brouillon, et un ordre de fusion reste valable avec plusieurs lignes vides.
+
+### Ce qui change
+
+- **`veille.sh` relance la boucle quand une PR devient « brouillon validé »**, vers `develop` ou vers un sujet, ou quand elle est à regrouper dans le sujet de son ticket (« vers sujet/<nom> »). Avant, cette PR attendait un autre changement de la file, ou la veille suivante.
+- **Un brouillon que la boucle n'a pas pu mettre à jour a un second essai, et un seul par veille** (skill `fusionner`, « Boucle »).
+- **Un brouillon validé qui attend son tour dans son sujet est suivi** comme une sous-PR prête : la boucle repart quand la PR qu'il attend change d'état ou quitte la file.
+- **Dans un dépôt sans la chaîne, une ou plusieurs lignes vides séparent la ligne d'ordre du pied de page** (`architecte/references/lancement.md`). Le commentaire de mise à jour du capitaine suit la même règle.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts du skill `fusionner` (« poser »), puis copier de nouveau `veille.sh` et relancer la veille du capitaine : une veille en cours garde l'ancienne version.
+- Pour l'architecte de `skills` : relancer le capitaine avec la procédure à jour.
 
 ## 10.4.0 — 2026-12-26
 
