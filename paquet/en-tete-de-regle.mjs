@@ -27,16 +27,31 @@ const illisible = (message) => {
 //   <retrait>- <valeur>                              un élément de liste
 //   <retrait>- clé: <valeur>   |   <retrait>- clé:   un élément qui ouvre un mappage, au retrait de sa clé
 //
-//   <valeur>   un scalaire nu | "…" | '…' | { clé: scalaire, … } | [ scalaire, … ], le tout sur la ligne ;
+//   <retrait>clé:                                    puis, plus profond, un texte nu seul, sur une ligne ou plié sur
+//   <retrait+>texte                                  plusieurs ; `clé:` sans rien après, pas même un commentaire
+//   <retrait+>suite
+//   <retrait>clé: texte   |   <retrait>- texte       un texte nu qui continue sur des lignes plus profondes
+//   <retrait+>suite
+//                                                    Dans les deux : des lignes qui se suivent, au même retrait, sans
+//                                                    ligne vide ni commentaire, jointes par une espace. Une ligne sous la
+//                                                    clé ne porte ni `: `, ni ` #`, ni `:` final, et ne commence ni par
+//                                                    `mot:` (sauf `mot://`), ni par `- ` ou `? ` ; la première sous
+//                                                    `clé:` ne commence pas par `-`.
+//   <retrait>clé:                                    puis, à la ligne suivante, plus profonde, une chaîne entre
+//   <retrait+>"…"                                    guillemets ou apostrophes, seule et fermée sur sa ligne
+//
+//   <valeur>   un scalaire nu | "…" | '…' | { clé: valeur, … } | [ valeur, … ], le tout sur la ligne ;
 //              ` # commentaire` peut suivre.
 //   retrait    des espaces seules ; les lignes d'un bloc ont toutes le même ; un bloc est plus profond que sa clé.
 //   clé        [A-Za-z_][A-Za-z0-9_-]*, nue, 100 caractères au plus, `:` collé, puis une espace ou la fin ; jamais
 //              `true`, `false`, `null` ni un nombre (YAML n'y lit pas un texte : `true:` et `True:` seraient la même
-//              clé) ; deux fois dans un mappage : illisible.
-//   nu         commence par une lettre, un chiffre, `.` ou `_` ; ne porte ni `: `, ni `:` final ; ` #` ouvre le
-//              commentaire. Dans { } et [ ] : lettres, chiffres, espace et _ . / ( ) ' ’ « » ; - seulement.
+//              clé) ; deux fois dans un mappage : illisible. Hors de { }, une clé peut aussi être entre guillemets ou
+//              apostrophes, sans échappement : c'est alors un texte, `'0':` compris ; `'level'` et `level` sont la même.
+//   nu         ne commence ni par une espace, ni par un signe que YAML réserve (? : , [ ] { } # & * ! | > ' " % @ `) ;
+//              par -, si un autre caractère le suit sans espace (`-1`) ; par ~, = ou <<, jamais seuls ; ne porte ni `: `, ni `:` final ; ` #` ouvre le commentaire. Dans { } et [ ] : lettres,
+//              chiffres, espace et _ . / ( ) ' ’ « » § — – ; - seulement, sans commencer par ' ; ou -.
 //   "…"        fermée sur la ligne ; seuls échappements `\"` et `\\`.      '…'   fermée sur la ligne ; `''` pour l'apostrophe.
-//   { } [ ]    ouverts et fermés sur la ligne, sans imbrication, sans virgule finale ; `{}` et `[]`.
+//   { } [ ]    ouverts et fermés sur la ligne, sans virgule finale ; `{}` et `[]` ; imbriqués sur 8 niveaux au plus.
 //
 // Et les trois formes qu'un formateur (Prettier 3) donne à un mappage ou à une liste en ligne trop longs, à ses
 // retraits exacts, R étant le retrait de la clé ou du tiret :
@@ -50,31 +65,45 @@ const illisible = (message) => {
 //   <R+4>clé: scalaire,<R+2>}              <R+2>}              une entrée par ligne, au retrait R+4, virgule finale
 //   <R+2>}                                                     collée, la dernière comprise ; le fermant au retrait
 //                                                              R+2, ` # commentaire` pouvant le suivre.
-//   Entre l'ouvrant et le fermant : ni ligne vide, ni commentaire, ni entrée sur deux lignes, ni imbrication.
+//   Entre l'ouvrant et le fermant : ni ligne vide, ni commentaire, ni entrée sur deux lignes.
 //   Hors liste, donc : ce que Prettier écrit sous `proseWrap: always` (une chaîne pliée), sous `trailingComma: none`
-//   (la dernière entrée sans virgule) ou à un retrait autre que 2 ; le réglage du socle n'en écrit aucune.
+//   (la dernière entrée sans virgule) ou à un retrait autre que 2 ; le réglage du socle n'en écrit aucune. Il en
+//   écrit une, hors liste : un mappage ou une liste en ligne trop longs qui en portent un autre, pliés sur plusieurs
+//   niveaux ; l'écrire en bloc.
 //
 // Tabulation, `\r` isolé, caractère de commande, marque d'ordre des octets, espace insécable et autres blancs
-// d'Unicode : illisible, où qu'ils soient. Scalaire en bloc (`|`, `>`), texte plié sur plusieurs lignes, étiquette,
-// ancre, alias, clé entre guillemets, clé explicite (`? `) : hors liste, donc illisible.
+// d'Unicode : illisible, où qu'ils soient. Scalaire en bloc (`|`, `>`),
+// chaîne entre guillemets sur plusieurs lignes, étiquette, ancre, alias, clé entre guillemets dans { }, clé explicite
+// (`? `) : hors liste, donc illisible.
 const EN_TETE = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const INTERDITS = /[\u0000-\u001f\u007f-\u00a0\u00ad\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff\ufffd-\uffff]/;
-const CLE = /^([A-Za-z_][A-Za-z0-9_-]*):(?: +(.*))?$/;
-const CLE_D_ELEMENT = /^[A-Za-z_][A-Za-z0-9_-]*:(?: |$)/;
+const CLE = /^(?:([A-Za-z_][A-Za-z0-9_-]*)|"([^"\\]+)"|'([^']+)'):(?: +(.*))?$/;
+const CLE_D_ELEMENT = /^(?:[A-Za-z_][A-Za-z0-9_-]*|"[^"\\]+"|'[^']+'):(?: |$)/;
 // Motifs « collants » : ils se jouent à une position de la ligne, qui n'est jamais recopiée (lecture en temps linéaire).
 const CITE = /"((?:[^"\\]|\\["\\])*)"|'((?:[^']|'')*)'/y;
-const NU_EN_FLUX = /[\p{L}\p{N}._][\p{L}\p{N} _.\/()'’«»;-]*/uy;
+const NU_EN_FLUX = /[\p{L}\p{N}._\/()’«»§—–][\p{L}\p{N} _.\/()'’«»§—–;-]*/uy;
 const CLE_EN_FLUX = /([A-Za-z_][A-Za-z0-9_-]*): +/y;
-const DEBUT_DE_NU = /^[\p{L}\p{N}._]/u;
+const DEBUT_DE_NU = /^(?:(?!<<)[^ \-?:,[\]{}#&*!|>'"%@`~=]|-[^ ]|(?:[~=]|<<)(?! *(?:#|$)))/;
+// Une ligne de texte plié qui ressemble à une paire (`status:rejected`, l'espace oubliée) ou à un élément de liste.
+const RESSEMBLE_A_UNE_CLE = /^(?:[A-Za-z_][A-Za-z0-9_-]*:(?!\/\/)|[-?] )/;
 // Ce que YAML ne lit pas comme un texte : nul, booléen, nombre. Ni une clé ni un chemin de `code` nu ne peuvent en être un.
 const PAS_UN_TEXTE = /^(?:null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/;
 const LONGUEUR_DE_CLE = 100; // YAML refuse une clé de plus de 1 024 caractères
+const PROFONDEUR_DE_FLUX = 8;
 
 /** Une ligne de l'en-tête est refusée : le numéro est celui de la ligne dans le fichier, la première étant `---`. */
 const ligneRefusee = (n, raison, texte = '') => illisible(`ligne ${n} : ${raison}${texte === '' ? '' : ` : ${texte.slice(0, 60)}`}`);
 
 /** Une clé admise : assez courte, et un texte pour YAML. */
 const cleAdmise = (cle) => cle.length <= LONGUEUR_DE_CLE && !PAS_UN_TEXTE.test(cle);
+
+/** La clé que `CLE` a lue, ou `null` : entre guillemets, elle est un texte quoi qu'elle dise. */
+const cleLue = (m) => {
+  if (!m) return null;
+  if (m[1] !== undefined) return cleAdmise(m[1]) ? m[1] : null;
+  const cle = m[2] ?? m[3];
+  return cle.length <= LONGUEUR_DE_CLE ? cle : null;
+};
 
 /** Un scalaire lu : son texte, et s'il était nu. */
 const unTexte = (texte, nu) => ({ texte, nu });
@@ -111,23 +140,27 @@ function finDeLigne(s, p, n) {
 }
 
 /**
- * Une entrée d'un mappage ou d'une liste en ligne, à la position `p` de `s` : `clé: scalaire` (dans une `Map`) ou
- * `scalaire` (dans une liste), rangée dans `lu` → la position qui suit le scalaire, espaces finales d'un nu comprises.
+ * Une entrée d'un mappage ou d'une liste en ligne, à la position `p` de `s` : `clé: valeur` (dans une `Map`) ou
+ * `valeur` (dans une liste), rangée dans `lu` → la position qui suit la valeur, espaces finales d'un nu comprises.
+ * `niveau` : la profondeur du flux qui porte l'entrée.
  */
-function entreeDeFlux(s, p, lu, n) {
+function entreeDeFlux(s, p, lu, n, niveau = 1) {
   let cle;
   let q = p;
   if (lu instanceof Map) {
     const k = colle(CLE_EN_FLUX, s, q);
-    if (!k || !cleAdmise(k[0][1])) ligneRefusee(n, 'dans un mappage en ligne, attendu `clé: scalaire`', s.slice(q));
+    if (!k || !cleAdmise(k[0][1])) ligneRefusee(n, 'dans un mappage en ligne, attendu `clé: valeur`', s.slice(q));
     if (lu.has(k[0][1])) ligneRefusee(n, `clé \`${k[0][1]}\` écrite deux fois`);
     [cle, q] = [k[0][1], k[1]];
   }
   let valeur;
   const cite = chaine(s, q);
   if (cite) [valeur, q] = cite;
-  else {
-    const nu = colle(NU_EN_FLUX, s, q) ?? ligneRefusee(n, 'dans un mappage ou une liste en ligne, attendu un scalaire entre guillemets, ou nu et sans autre signe que _ . / ( ) \' ’ « » ; -', s.slice(q));
+  else if (s[q] === '{' || s[q] === '[') {
+    if (niveau === PROFONDEUR_DE_FLUX) ligneRefusee(n, `des mappages ou des listes en ligne imbriqués sur plus de ${PROFONDEUR_DE_FLUX} niveaux`);
+    [valeur, q] = fluxEnLigne(s, n, q, niveau + 1);
+  } else {
+    const nu = colle(NU_EN_FLUX, s, q) ?? ligneRefusee(n, 'dans un mappage ou une liste en ligne, attendu un scalaire entre guillemets, ou nu et sans autre signe que _ . / ( ) \' ’ « » § — – ; -', s.slice(q));
     valeur = unTexte(sansEspacesFinales(nu[0][0]), true);
     q = nu[1];
   }
@@ -136,15 +169,15 @@ function entreeDeFlux(s, p, lu, n) {
   return q;
 }
 
-/** `{ clé: scalaire, … }` ou `[ scalaire, … ]` en tête de `s`, sur une ligne, sans imbrication → `[Map | liste, position suivante]`. */
-function fluxEnLigne(s, n) {
-  const fermant = s[0] === '{' ? '}' : ']';
-  const lu = s[0] === '{' ? new Map() : [];
-  let p = 1;
+/** `{ clé: valeur, … }` ou `[ valeur, … ]` à la position `debut` de `s`, sur une ligne → `[Map | liste, position suivante]`. */
+function fluxEnLigne(s, n, debut = 0, niveau = 1) {
+  const fermant = s[debut] === '{' ? '}' : ']';
+  const lu = s[debut] === '{' ? new Map() : [];
+  let p = debut + 1;
   while (s[p] === ' ') p++;
   if (s[p] === fermant) return [lu, p + 1];
   for (;;) {
-    p = entreeDeFlux(s, p, lu, n);
+    p = entreeDeFlux(s, p, lu, n, niveau);
     while (s[p] === ' ') p++;
     if (s[p] === fermant) return [lu, p + 1];
     if (s[p] !== ',') ligneRefusee(n, `dans un mappage ou une liste en ligne, attendu \`,\` ou \`${fermant}\` sur la même ligne`, s.slice(p));
@@ -165,7 +198,7 @@ function valeurDeLigne(s, n) {
     finDeLigne(s, suite, n);
     return lu;
   }
-  if (!DEBUT_DE_NU.test(s)) ligneRefusee(n, 'une valeur nue commence par une lettre, un chiffre, `.` ou `_`', s);
+  if (!DEBUT_DE_NU.test(s)) ligneRefusee(n, 'une valeur nue ne commence pas par ce signe, que YAML réserve : la mettre entre guillemets', s);
   const i = s.indexOf(' #');
   const nu = sansEspacesFinales(i === -1 ? s : s.slice(0, i));
   if (nu.includes(': ') || nu.endsWith(':')) ligneRefusee(n, 'des deux-points dans un texte nu, à mettre entre guillemets', nu);
@@ -209,10 +242,35 @@ function arbreDeLEnTete(lignes) {
     return lu;
   };
 
+  // Un texte nu dont les lignes sont sous sa clé : `R`, leur retrait ; `n`, la ligne qui les précède ; `debut`, le texte
+  // déjà lu sur la ligne de la clé ou du tiret, s'il y en a.
+  const textePlie = (R, n, debut = null) => {
+    const morceaux = debut === null ? [] : [debut];
+    for (let attendue = n + 1; i < utiles.length && utiles[i].retrait >= R; attendue++, i++) {
+      const u = utiles[i];
+      if (u.n !== attendue || u.retrait !== R) refuser(u, 'dans un texte sous sa clé, des lignes qui se suivent, au même retrait, sans ligne vide ni commentaire');
+      if (debut !== null && CLE.test(u.texte)) break; // une paire mal alignée : `arbreDeLEnTete` le dit
+      if ((morceaux.length === 0 && (u.texte[0] === '-' || !DEBUT_DE_NU.test(u.texte))) || RESSEMBLE_A_UNE_CLE.test(u.texte)) refuser(u, 'ni `clé: valeur`, ni `clé:`, ni `- valeur`, ni un texte');
+      if (u.texte.includes(': ') || u.texte.endsWith(':') || u.texte.includes(' #')) refuser(u, 'des deux-points ou un ` #` dans un texte : mettre le texte entre guillemets, ou la clé si la ligne est une paire');
+      morceaux.push(u.texte);
+    }
+    return unTexte(morceaux.join(' '), true);
+  };
+
+  // La valeur écrite après `clé: ` ou `- ` à la ligne `u`, au retrait `R`, et la suite d'un texte nu sur les lignes plus profondes.
+  const valeurEtSuite = (u, s, R) => {
+    const lu = valeurDeLigne(s, u.n);
+    if (!estScalaire(lu) || !lu.nu || !(utiles[i]?.retrait > R)) return lu;
+    if (lu.texte.length !== s.length) refuser(utiles[i], 'un texte ne continue pas après un commentaire');
+    // Sous un élément de liste, un tiret collé est plutôt un élément mal écrit que la suite du texte : refusé.
+    if (u.texte[0] === '-' && utiles[i].texte[0] === '-') refuser(utiles[i], 'un tiret sous un élément de liste : mettre le texte entre guillemets, ou une espace après le tiret');
+    return textePlie(utiles[i].retrait, u.n, lu.texte);
+  };
+
   // Ce qu'une clé du retrait `R` ouvre, `reste` étant ce qui suit `clé: ` sur sa ligne.
   const valeurDeCle = (u, reste, R) => {
     if (reste === '{' || reste === '[') return fluxPlie(R, reste, u.n);
-    if (reste !== '' && reste[0] !== '#') return valeurDeLigne(reste, u.n);
+    if (reste !== '' && reste[0] !== '#') return valeurEtSuite(u, reste, R);
     const suivante = utiles[i];
     if (suivante && suivante.retrait > R) {
       if (suivante.texte === '{' || suivante.texte === '[') {
@@ -229,7 +287,13 @@ function arbreDeLEnTete(lignes) {
         finDeLigne(suivante.texte, suite, suivante.n);
         return lu;
       }
-      return suivante.texte.startsWith('- ') ? liste(suivante.retrait) : mappage(suivante.retrait);
+      if (suivante.texte.startsWith('- ')) return liste(suivante.retrait);
+      if (reste !== '' || CLE.test(suivante.texte)) return mappage(suivante.retrait);
+      if (suivante.n === u.n + 1 && (suivante.texte[0] === '"' || suivante.texte[0] === "'")) {
+        i++;
+        return valeurDeLigne(suivante.texte, suivante.n);
+      }
+      return textePlie(suivante.retrait, u.n);
     }
     return suivante && suivante.retrait === R && suivante.texte.startsWith('- ') ? liste(R) : null;
   };
@@ -238,12 +302,12 @@ function arbreDeLEnTete(lignes) {
     const lu = new Map();
     while (i < utiles.length && utiles[i].retrait === R) {
       const u = utiles[i];
-      const cle = CLE.exec(u.texte);
-      if (!cle || !cleAdmise(cle[1])) refuser(u, 'ni `clé: valeur`, ni `clé:`, ni `- valeur`');
-      if (lu.has(cle[1])) refuser(u, `clé \`${cle[1]}\` écrite deux fois`);
-      if (R === 0) lignesDesCles.set(cle[1], u.n);
+      const m = CLE.exec(u.texte);
+      const cle = cleLue(m) ?? refuser(u, 'ni `clé: valeur`, ni `clé:`, ni `- valeur`');
+      if (lu.has(cle)) refuser(u, `clé \`${cle}\` écrite deux fois`);
+      if (R === 0) lignesDesCles.set(cle, u.n);
       i++;
-      lu.set(cle[1], valeurDeCle(u, cle[2] ?? '', R));
+      lu.set(cle, valeurDeCle(u, m[4] ?? '', R));
     }
     return lu;
   };
@@ -262,7 +326,7 @@ function arbreDeLEnTete(lignes) {
         lu.push(mappage(R + 2));
       } else {
         i++;
-        lu.push(valeurDeLigne(reste, u.n));
+        lu.push(valeurEtSuite(u, reste, R));
       }
     }
     return lu;

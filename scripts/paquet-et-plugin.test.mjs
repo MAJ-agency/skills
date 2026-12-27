@@ -119,6 +119,10 @@ const REGLES = [
 ];
 /** Les lignes passées par `enTete`. */
 const EN_TETES = [
+  "note: « neuf » sur demande\ncas:\n  - — sans objet\n  - -1\n  - ~20 %\n  - = la somme\ncriticality: high\n",
+  "noms:\n  '0': Siège\n  \"1\": Agence\n'criticality':\n  \"level\": high\n",
+  "config:\n  - { key: a, value: [b, { c: d }] }\ncriticality: { level: high, by: [a] }\n",
+  "criticality:\n  level: high\n  reason:\n    Un texte plié\n    sur deux lignes.\n",
   "criticality: high\n",
   "criticality:high\n",
   "1a: x\ncriticality: high\n",

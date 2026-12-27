@@ -503,6 +503,13 @@ test("K3 sans index : un cas sans genre, sortie 2, sans double-relecture.mjs pos
   }
 });
 
+test('K3 sans index : chaque règle illisible est nommée avant la sortie 2, pas la première seule', () => {
+  const MAL = '---\nid: x\n  mal: aligné\n---\n';
+  const r = nJouer(N_BIEN, { fichiers: { 'docs/metier/regles/all/RULE_ALL_SOC-1.md': MAL, 'docs/metier/regles/all/RULE_ALL_SOC-2.md': MAL } });
+  assert.equal(r.status, 2, r.stdout);
+  for (const id of ['RULE_ALL_SOC-1', 'RULE_ALL_SOC-2']) assert.match(r.stderr, new RegExp(`${id}\\.md : en-tête illisible \\(ligne 3 : `));
+});
+
 test("K3, la grille : cheminsDuProjet du dossier du gate, jamais ceux de l'arbre lu", () => {
   // Le dossier du gate range src/** en P2, l'arbre lu en P0 : P2 l'emporte, le refus moyen passe ; et l'inverse refuse.
   const ligne = [N_BIEN[0], '| RULE_ALL_SOC-1#refus | `src/a.spec.ts` |'];

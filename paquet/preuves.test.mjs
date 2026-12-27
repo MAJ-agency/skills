@@ -228,15 +228,17 @@ test('au pivot 3 par la clé du contrat, sans index : le compte en JSON, avec le
   assert.deepEqual(seule.etiquettesSansCas.map((e) => e.etiquette), [`${ID}#inconnu`]);
 });
 
-test('le genre lu dans l\'en-tête : un cas sans kind ou d\'un genre inconnu refuse, sortie 2, règle, cas et valeur nommés', () => {
+test('le genre lu dans l\'en-tête : un cas sans kind ou d\'un genre inconnu est signalé en observe, refusé en enforce ou quand la règle est demandée ; règle, cas et valeur nommés', () => {
   for (const [genre, attendu] of [
     [null, /docs\/metier\/regles\/all\/RULE_ALL_FAC-3\.md : le cas montant-nul n'a pas de genre/],
     ['mauvais', /docs\/metier\/regles\/all\/RULE_ALL_FAC-3\.md : le cas montant-nul a un genre illisible \("mauvais"\)/],
   ]) {
-    const racine = projet({ ...AU_CONTRAT(), [FICHIER_REGLE]: regle(ID, { cas: [['nominal', 'nominal'], ['montant-nul', genre]] }) });
-    const r = lancer(racine);
-    assert.equal(r.status, 2, String(genre));
-    assert.match(r.stderr, attendu);
+    const mal = { [FICHIER_REGLE]: regle(ID, { cas: [['nominal', 'nominal'], ['montant-nul', genre]] }) };
+    for (const [preuves, args, sortie] of [[undefined, [], 0], [undefined, [ID], 2], ['enforce', [], 2]]) {
+      const r = lancer(projet({ ...AU_CONTRAT(preuves), ...mal }), ...args);
+      assert.equal(r.status, sortie, `${genre} ${preuves} ${args}`);
+      assert.match(r.stderr, attendu);
+    }
   }
 });
 
@@ -274,9 +276,65 @@ test('refus, sortie 2 : usage, règle introuvable, contrat illisible, en-tête i
   const contrat = lancer(projet({ ...PROJET, '.claude/chaine.json': '{ cassé' }));
   assert.equal(contrat.status, 2);
   assert.match(contrat.stderr, /\.claude\/chaine\.json illisible/);
-  const entete = lancer(projet({ ...AU_CONTRAT(), [FICHIER_REGLE]: '---\nid: x\n  mal: aligné\n---\n' }));
+  const entete = lancer(projet({ ...AU_CONTRAT('enforce'), [FICHIER_REGLE]: '---\nid: x\n  mal: aligné\n---\n' }));
   assert.equal(entete.status, 2);
   assert.match(entete.stderr, /en-tête illisible/);
+});
+
+test('des règles illisibles : en observe, chacune est nommée et les autres sont comptées ; en enforce, ou demandées, sortie 2, toutes nommées', async () => {
+  const MAL = '---\nid: x\n  mal: aligné\n---\n';
+  const AUTRE = 'RULE_ALL_FAC-5';
+  const chemin = (id) => `docs/metier/regles/all/${id}.md`;
+  const fichiers = { ...PROJET, [chemin(VOISINE)]: MAL, [chemin(AUTRE)]: MAL, 'apps/api/test/voisine.spec.ts': `it('[${VOISINE}#a] t', () => {});\nit('[RULE_ALL_FAC-99#a] t', () => {});\n` };
+  const cause = (id) => `${chemin(id)} : en-tête illisible (ligne 3 : ligne mal alignée : ni au retrait de son bloc, ni le bloc de la clé qui la précède : mal: aligné)`;
+  const stderr = [VOISINE, AUTRE].map((id) => `preuves-cas : ${cause(id)}\n`).join('');
+
+  const observe = projetCommite({ ...fichiers, ...AU_CONTRAT() });
+  const r = lancer(observe);
+  assert.deepEqual([r.status, r.stderr], [0, stderr]);
+  const lu = JSON.parse(r.stdout);
+  assert.deepEqual(lu.regles.map((x) => x.regle), [ID]);
+  assert.deepEqual(lu.illisibles, [VOISINE, AUTRE].map((id) => ({ regle: id, fichier: chemin(id), cause: cause(id) })));
+  // Les cas d'une règle illisible ne sont pas connus : son étiquette n'est pas « sans cas » ; celle d'une règle absente l'est.
+  assert.deepEqual(lu.etiquettesSansCas.map((e) => e.etiquette).filter((e) => e.endsWith('#a')), ['RULE_ALL_FAC-99#a']);
+  assert.equal('illisibles' in JSON.parse(lancer(projet({ ...PROJET, ...AU_CONTRAT() })).stdout), false, 'sans règle illisible, la sortie ne change pas');
+
+  // La règle demandée, par la commande ou par `seules`, refuse ; une autre que celle demandée, non.
+  const demandee = lancer(observe, VOISINE);
+  assert.deepEqual([demandee.status, demandee.stdout, demandee.stderr], [2, '', `preuves-cas : ${cause(VOISINE)}\n`]);
+  assert.equal(lancer(observe, ID).status, 0);
+  await assert.rejects(rapport(observe, null, { seules: new Set([ID, AUTRE]) }), (e) => e instanceof Illisible && e.message === cause(AUTRE));
+
+  const enforce = projetCommite({ ...fichiers, ...AU_CONTRAT('enforce') });
+  for (const args of [[], ['--controle']]) {
+    const e = lancer(enforce, ...args);
+    assert.deepEqual([e.status, e.stdout, e.stderr], [2, '', stderr], JSON.stringify(args));
+  }
+
+  // `--controle` en observe : la règle que touche le diff a sa ligne, l'autre est dénombrée.
+  ecrire(observe, { [chemin(VOISINE)]: `${MAL}\nUn énoncé.\n` });
+  const c = lancer(observe, '--controle');
+  assert.equal(c.status, 0);
+  assert.deepEqual(c.stdout.split('\n').slice(0, 2), [`preuves-cas : ${cause(VOISINE)} : ses cas ne sont pas comptés`, 'preuves-cas : règles illisibles que ce diff ne touche pas : 1 ; `maj-preuves` les nomme']);
+
+  ecrire(observe, { [TICKET]: ticket(`${ID}, ${VOISINE}, ${AUTRE}`) });
+  const x = lancer(observe, '--exigences', TICKET);
+  assert.deepEqual([x.status, x.stdout, x.stderr], [2, '', stderr]);
+});
+
+test("un numéro de règle qui commence par zéro : la règle est comptée, demandée, jugée et lue dans un ticket ; l'étiquette de test aussi", () => {
+  const id = 'RULE_NORD_LIC-05';
+  const racine = projetCommite({ ...AU_CONTRAT('enforce'), [`docs/metier/regles/nord/${id}.md`]: regle(id), 'apps/api/test/a.spec.ts': `it('[${id}#nominal] t', () => {});\n`, [TICKET]: ticket(id) });
+  for (const args of [[], [id]]) {
+    const lu = JSON.parse(lancer(racine, ...args).stdout);
+    assert.deepEqual(lu.regles.map((r) => [r.regle, r.cas.map((c) => c.preuves.length)]), [[id, [1, 0]]]);
+  }
+  assert.deepEqual(reglesDuTicket(ticket(id)), [id]);
+  assert.match(lancer(racine, '--exigences', TICKET).stdout, new RegExp(id));
+  ecrire(racine, { 'apps/api/test/a.spec.ts': `it('[${id}#nominal] t2', () => {});\n` });
+  const c = lancer(racine, '--controle');
+  assert.equal(c.status, 1);
+  assert.match(c.stdout, new RegExp(`${id}#montant-nul`));
 });
 
 // ── La grille du projet ───────────────────────────────────────────────────────────────────────────────────────────

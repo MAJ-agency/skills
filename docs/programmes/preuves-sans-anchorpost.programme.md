@@ -146,3 +146,4 @@ Aucune.
 - 2026-12-27 — Spec du chantier 5 rédigée et soumise au produit, avec sa question Q-2.
 - 2026-12-27 — Spec du chantier 5 validée (P-18).
 - 2026-12-27 — Ticket 1 du chantier 5 écrit, deux passages de relecture seule (deux bloquants corrigés, puis aucun).
+- 2026-12-27 — Un premier projet signale un défaut du paquet 0.1.1 ; corrigé par le ticket 4 du chantier 4 (`A-28`).

@@ -41,7 +41,9 @@
 //   maj-preuves [<RULE_…>]
 //     Le compte, en JSON : `{ source, regles: [{ regle, fichier, criticite, enVigueur, cas: [{ id, genre, niveaux,
 //     preuves: [{ chemin, titre, niveau }], prouve, manque?: { raison, niveaux } }] }], etiquettesSansCas, horsTable,
-//     comparaison? }`. Sorties : 0 le compte rendu · 2 usage, règle introuvable, pièce illisible.
+//     illisibles?: [{ regle, fichier, cause }], comparaison? }`. En `observe`, une règle illisible va dans `illisibles`
+//     et sur la sortie d'erreur, et les autres sont comptées ; en `enforce`, ou quand elle est la règle demandée, sortie 2,
+//     toutes les règles illisibles nommées. Sorties : 0 le compte rendu · 2 usage, règle introuvable, pièce illisible.
 //   maj-preuves --exigences <fichier du ticket>
 //     Une ligne de `## Surfaces` par cas de chaque règle en vigueur que citent `Règles:` et `Prouve:`, le niveau exigé
 //     dit. Sorties : 0 · 1 une règle à classer ou sans cas (nommée sur la sortie d'erreur, avec /maj-skills:criticite) ·
@@ -50,8 +52,9 @@
 //     Les règles que touche le diff entre la base (`origin/develop` par défaut) et l'arbre de travail : une ligne par cas
 //     sans preuve ou de niveau trop bas, par étiquette sans cas, par test hors table étiqueté, et les écarts de la
 //     comparaison. Le mode est `regles.preuves` du contrat : `observe` (défaut) avertit, `enforce` refuse. Avec un index
-//     au pivot 3, seules la comparaison et les lignes des tests hors table, jamais un refus. Sorties : 0 · 1 refus en `enforce` · 2 pièce mal formée, base
-//     donnée illisible.
+//     au pivot 3, seules la comparaison et les lignes des tests hors table, jamais un refus. En `observe`, une règle
+//     illisible que touche le diff a sa ligne, les autres sont dénombrées. Sorties : 0 · 1 refus en `enforce` · 2 pièce
+//     mal formée, règle illisible en `enforce`, base donnée illisible.
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
@@ -71,8 +74,8 @@ export const CRITICITES = ['low', 'medium', 'high', 'aClasser'];
 export const MODES = ['observe', 'enforce'];
 export const BASE_PAR_DEFAUT = 'origin/develop';
 const NOM_DE_LA_COMMUNE = '@maj-agency/skills/preuves-grille.json';
-const ID_REGLE = /^RULE_[A-Z0-9]+_[A-Z0-9]+-[1-9][0-9]*$/;
-const ETIQUETTE = /\[(RULE_[A-Z0-9]+_[A-Z0-9]+-[1-9][0-9]*)(?:#([a-z0-9]+(?:-[a-z0-9]+)*))?\]/g;
+const ID_REGLE = /^RULE_[A-Z0-9]+_[A-Z0-9]+-[0-9]+$/;
+const ETIQUETTE = /\[(RULE_[A-Z0-9]+_[A-Z0-9]+-[0-9]+)(?:#([a-z0-9]+(?:-[a-z0-9]+)*))?\]/g;
 // Un nom de fichier de test au sens large : ce qui n'a pas de niveau dans la table est rendu « hors table ».
 const NOM_DE_TEST_LARGE = /\.(?:test|spec|e2e-spec|e2e)\./;
 const EXTENSIONS_LARGES = ['.jsx', '.cts'];
@@ -527,29 +530,42 @@ function motifsDuManifeste(racine) {
 
 // ── Le rapport ────────────────────────────────────────────────────────────────────────────────────────────────────
 /**
- * Les règles lues dans les en-têtes (Map identifiant → `{ fichier, criticite, cas, genres, close }`).
- * Lève `Illisible` sur un en-tête illisible, ou un genre de cas illisible dans une règle de `seules` (toutes si `null`).
+ * Les règles lues dans les en-têtes : `{ regles, illisibles }`. `regles` : Map identifiant → `{ fichier, criticite, cas,
+ * genres, close }`. `illisibles` : `{ regle, fichier, cause }`, une par règle dont l'en-tête ne se lit pas, ou dont un
+ * genre de cas ne se lit pas dans une règle de `seules` (toutes si `null`) ; ces règles ne sont pas dans `regles`.
  */
 async function reglesLues(racine, fichiers, seules = null) {
   const regles = new Map();
+  const illisibles = [];
   for (const [id, fichier] of fichiers) {
     let r;
     try {
       r = regleSelonLEnTete(lireSur(racine, fichier));
     } catch (e) {
-      throw new Illisible(`${fichier} : en-tête illisible (${e.message})`);
+      illisibles.push({ regle: id, fichier, cause: `${fichier} : en-tête illisible (${e.message})` });
+      continue;
     }
-    if (seules === null || seules.has(id)) verifierGenres(fichier, r);
-    regles.set(id, { fichier, ...r });
+    try {
+      if (seules === null || seules.has(id)) verifierGenres(fichier, r);
+      regles.set(id, { fichier, ...r });
+    } catch (e) {
+      if (!(e instanceof Illisible)) throw e;
+      illisibles.push({ regle: id, fichier, cause: e.message });
+    }
   }
-  return regles;
+  return { regles, illisibles };
 }
+
+/** Lève `Illisible` si `illisibles` n'est pas vide : toutes les causes, une par ligne. */
+const refuserIllisibles = (illisibles) => {
+  if (illisibles.length > 0) throw new Illisible(illisibles.map((x) => x.cause).join('\n'));
+};
 
 /**
  * Le rapport entier pour le projet de `racine` (et la seule règle `seule`, si elle est donnée, ou les règles de
  * l'ensemble `seules`). `grille` : la grille lue (par défaut celle de `racine`, par `lireGrille`).
  */
-export async function rapport(racine, seule = null, { grille: donnee, seules: donnees = null } = {}) {
+export async function rapport(racine, seule = null, { grille: donnee, seules: donnees = null, signaler = false } = {}) {
   const source = sourceDesCas(racine);
   if (source === 'hors-pivot') return { source, regles: [], etiquettesSansCas: [], horsTable: [] };
   const grille = donnee ?? lireGrille(racine);
@@ -557,9 +573,18 @@ export async function rapport(racine, seule = null, { grille: donnee, seules: do
   const parId = fichiersDesRegles(racine, fichiers);
   if (seule !== null && !parId.has(seule)) throw new Illisible(`${seule} : règle introuvable sous ${REGLES}/<ctx>/${seule}.md`);
   const seules = seule !== null ? new Set([seule]) : donnees;
-  const regles = await reglesLues(racine, parId, seules);
+  const { regles, illisibles } = await reglesLues(racine, parId, seules);
+  // Une règle demandée et illisible refuse toujours : l'appelant croirait sinon qu'elle n'a rien à dire.
+  if (!signaler) refuserIllisibles(illisibles.filter((x) => seules?.has(x.regle)));
+  if (illisibles.length > 0 && modeDesPreuves(racine) === 'enforce') refuserIllisibles(illisibles);
   const tests = fichiersDeTest(racine, grille, fichiers).map((chemin) => ({ chemin, texte: lireSur(racine, chemin) }));
   const { conditionnels, ...compte } = compter({ regles, tests, grille, seules });
+  if (illisibles.length > 0) {
+    // Leurs cas ne sont pas connus : une étiquette qui en vise un n'est pas une étiquette sans cas.
+    const sansLecture = new Set(illisibles.map((x) => x.regle));
+    compte.etiquettesSansCas = compte.etiquettesSansCas.filter((e) => !sansLecture.has(e.etiquette.split('#')[0]));
+    compte.illisibles = illisibles;
+  }
   if (source !== 'index') return { source, ...compte };
   const index = lireJson(racine, INDEX);
   return { source, ...compte, comparaison: comparer({ compte, index, grille, motifsDuManifeste: motifsDuManifeste(racine), conditionnels }) };
@@ -577,7 +602,7 @@ export function reglesDuTicket(texte) {
     const m = ligneDEnTete('Règles').exec(l) ?? ligneDEnTete('Prouve').exec(l);
     if (!m) continue;
     vue = true;
-    for (const [id] of m[1].matchAll(/RULE_[A-Z0-9]+_[A-Z0-9]+-[1-9][0-9]*/g)) if (!ids.includes(id)) ids.push(id);
+    for (const [id] of m[1].matchAll(/RULE_[A-Z0-9]+_[A-Z0-9]+-[0-9]+/g)) if (!ids.includes(id)) ids.push(id);
   }
   return vue ? ids : null;
 }
@@ -599,7 +624,8 @@ export async function exigences(racine, fichier, { grille: donnee } = {}) {
   const source = sourceDesCas(racine);
   const parId = fichiersDesRegles(racine);
   for (const id of ids) if (!parId.has(id)) throw new Illisible(`${id} : règle introuvable sous ${REGLES}/<ctx>/${id}.md`);
-  const regles = await reglesLues(racine, new Map(ids.map((id) => [id, parId.get(id)])));
+  const { regles, illisibles } = await reglesLues(racine, new Map(ids.map((id) => [id, parId.get(id)])));
+  refuserIllisibles(illisibles);
   const deLIndex = new Map();
   if (source === 'index') for (const r of lireJson(racine, INDEX).rules ?? []) if (typeof r?.key === 'string') deLIndex.set(r.key, ['low', 'medium', 'high'].includes(r.criticality?.level) ? r.criticality.level : null);
   const lignes = [];
@@ -674,10 +700,15 @@ export async function controle(racine, { base = null, grille: donnee } = {}) {
   const tests = new Set(fichiersDeTest(racine, grille, fichiers));
   const changes = fichiersChanges(racine, sha).filter((c) => !c.endsWith('.issue.md') || existsSync(join(racine, c)));
   const touchees = reglesTouchees({ changes, parId, tests: changes.filter((c) => tests.has(c)), lireTexte });
-  const compte = await rapport(racine, null, { grille, seules: touchees });
+  const compte = await rapport(racine, null, { grille, seules: touchees, signaler: true });
   const juge = (id) => touchees.has(id);
   const lignes = [];
   let ecartsQuiRefusent = 0;
+  // En `enforce`, `rapport` a déjà refusé.
+  const illisibles = compte.illisibles ?? [];
+  for (const x of illisibles) if (juge(x.regle)) lignes.push(`${x.cause} : ses cas ne sont pas comptés`);
+  const ailleurs = illisibles.filter((x) => !juge(x.regle)).length;
+  if (ailleurs > 0) lignes.push(`règles illisibles que ce diff ne touche pas : ${ailleurs} ; \`maj-preuves\` les nomme`);
   if (source === 'en-têtes') {
     for (const r of compte.regles) {
       if (!juge(r.regle) || !r.enVigueur) continue;

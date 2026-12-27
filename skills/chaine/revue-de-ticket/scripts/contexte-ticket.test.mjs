@@ -394,6 +394,14 @@ test("« Preuves des cas » porte genres, niveaux, prouve et manque pour les seu
   assert.equal(avecIndex.status, 0, avecIndex.stderr);
   assert.match(avecIndex.stdout, /^Compte de `maj-preuves` .* donné pour information/m);
   assert.deepEqual(jsonDesPreuves(avecIndex.stdout).comparaison.map((e) => [e.cas, e.script, e.index]), [["RULE_ALL_LIC-3#seconde", "level-too-low (P0)", "prouvé"]]);
+  assert.equal("illisibles" in json, false);
+  // Une règle hors du ticket, illisible : les cas du ticket sont comptés, et elle est nommée.
+  const voisine = "docs/metier/regles/all/RULE_ALL_LIC-8.md";
+  const avecIllisible = jouerPreuves({ ...AU_3, [voisine]: "---\nid: x\n  mal: aligné\n---\n" }).r;
+  assert.equal(avecIllisible.status, 0, avecIllisible.stderr);
+  const lu = jsonDesPreuves(avecIllisible.stdout);
+  assert.deepEqual(lu.regles, json.regles);
+  assert.deepEqual(lu.illisibles.map((i) => [i.regle, i.fichier]), [["RULE_ALL_LIC-8", voisine]]);
   const hors = jouerPreuves({}).r;
   assert.equal(hors.status, 0, hors.stderr);
   assert.doesNotMatch(hors.stdout, /## Preuves des cas/);
