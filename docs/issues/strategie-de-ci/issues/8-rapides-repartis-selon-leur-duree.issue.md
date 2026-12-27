@@ -58,3 +58,5 @@ En service : la CI complète suivante donne la durée des deux tranches, à comp
 - **Banc du vrai dépôt.** Il passe sans `scripts/bancs-durees.json` : sinon `mesurer`, qui le joue, ne pourrait pas créer le fichier.
 
 2026-12-26 — Première mesure, sur une session cloud à quatre cœurs : 134 bancs, joués en 861 s. La tranche 1 compte 66 bancs pour 1 292 s de durées cumulées, la tranche 2 compte 68 bancs pour 1 292 s. Le banc le plus long, `une-sous-pr-a-la-fois.test.mjs`, dure 425 s.
+
+2026-12-26 — Durée réelle des deux tranches, sur les deux CI complètes de MAJ-agency/skills#385 : 442 s et 412 s, puis 520 s et 503 s. Avant le ticket, sur trois CI : 595 à 617 s pour la tranche 1, 424 à 460 s pour la tranche 2. Dans la première CI, `poses (2)` est le job le plus long (452 s) ; dans la seconde, c'est `rapides (1)`.

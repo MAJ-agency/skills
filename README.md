@@ -165,8 +165,8 @@ skills/
   chaine/
     socle-chaine-de-production/
       SKILL.md         le processus, en quatre étapes, et l'entrée changer-de-ci
-      scripts/         changer-de-ci.mjs (changer la CI d'un projet posé) et son banc d'aller-retour, banc de develop.sh
-      references/      contrat, index générés, hooks d'agent, labels, CI, méthode, cinq ADR, fragments, liste admin
+      scripts/         changer-de-ci.mjs (changer la CI d'un projet posé) et son banc d'aller-retour, banc de develop.sh, banc du formulaire des réglages de CI
+      references/      contrat, index générés, hooks d'agent, labels, CI, méthode, cinq ADR, fragments, liste admin, formulaire des réglages de CI et gabarit d'ADR d'écart
     tickets/
       SKILL.md         la convention, poser, au quotidien, migrer
       references/      scripts (docs/, verify/) et leurs tests, tracker, labels de triage, gabarits

@@ -2,12 +2,12 @@
 
 - Statut : **acceptée**
 - Date : {{DATE}}
-- Décideurs : le produit (la CI des projets passe sur CircleCI ; le 2026-12-02, les deux CI restent posées pour pouvoir revenir sur GitHub Actions sans changer le dépôt ; le 2026-12-04, la pose demande la CI et ne pose qu'elle, les deux variantes tenant les mêmes règles de qualité ; le 2026-12-26, les contrôles suivent le diff, rien ne rejoue après une fusion dans `develop`, et les réglages ont un seul endroit), le socle de la chaîne de production pour la transposition
+- Décideurs : le produit (le 2026-11-26, la CI des projets passe sur CircleCI ; le 2026-12-02, les deux CI restent posées pour pouvoir revenir sur GitHub Actions sans changer le dépôt ; le 2026-12-04, la pose demande la CI et ne pose qu'elle, les deux variantes tenant les mêmes règles de qualité ; le 2026-12-26, les contrôles suivent le diff, rien ne rejoue après une fusion dans `develop`, et les réglages ont un seul endroit ; le 2026-12-27, GitHub Actions est la CI recommandée à la pose, CircleCI reste proposé), le socle de la chaîne de production pour la transposition
 - Portée : `.circleci/config.yml`, `.github/workflows/ci.yml`, `.github/workflows/pr-titre.yml`, `scripts/ci/`, `scripts/verify/circleci-*.mjs`, `scripts/verify/actions-durcie.mjs`, `scripts/chemins-documentation.json`, `scripts/check.mjs` (`check:circleci`, `check:actions`, `check:ci`, `CHECK_DOC_SEULE`), `.husky/pre-push`, la clé `ci` de `.claude/chaine.json`, la protection de `develop` et de `main`, la méthode ({{ADR_CHAINE}})
 
 ## Contexte
 
-Depuis le 2026-11-26, GitHub Actions ne démarre plus aucun job dans les projets de l'organisation : une PR ne peut plus satisfaire ses checks exigés. CircleCI est branché sur GitHub par une organisation de type OAuth. Trois faits de CircleCI changent la CI :
+Les deux CI tiennent les mêmes règles de qualité ; elles diffèrent par la facturation et les réglages de l'administrateur. Un projet choisit CircleCI, par exemple, quand il n'a pas de minutes GitHub Actions disponibles. CircleCI est branché sur GitHub par une organisation de type OAuth. Trois faits de CircleCI changent la CI :
 
 - **un push crée un pipeline, rien d'autre.** Ouvrir une PR, la sortir du brouillon ou retoucher sa description n'en crée aucun ; le pipeline ne sait rien de la PR ;
 - **un job absent du pipeline ne publie aucun statut** : un check exigé resterait en attente pour toujours (sur Actions, un job sauté par son `if:` comptait comme réussi) ;
