@@ -83,5 +83,6 @@ Rien ne mesure la CI d'un dépôt. Les mesures des faits 1 à 3 ont été faites
 - **Jobs refusés sans démarrer.** Sans crédits, CircleCI publie un `failure` sans aucun `pending`. Le script y voyait une CI complète en échec, d'une durée nulle, et les trois indicateurs étaient faux.
 - **Un job refusé après d'autres jobs joués** : le run n'est pas complet, car la PR n'a pas passé tous ses contrôles. La sortie le compte « en partie ». Le temps de ses jobs joués reste dans la part du temps machine.
 - **Un run refusé, puis relancé avec succès** est complet. Sous CircleCI, son attente part du premier workflow qui a démarré.
-- **GitHub Actions** : `startup_failure`, et un job en échec sans aucune étape, sont traités de même. Ce cas n'a pas été vérifié sur un vrai run : les 31 jobs en échec lus dans `skills` ont tous des étapes.
+- **GitHub Actions** : `startup_failure`, et un job en échec sans aucune étape, sont traités de même. Quand la facturation bloque, GitHub met chaque job en `failure`, avec une liste `steps` vide.
 - **Jobs illisibles d'un run en échec** : le nombre de CI complètes devient « inconnu », car un refus ne s'y distingue pas d'un échec.
+- **Vérifié sur de vrais dépôts** par l'architecte, le 2026-12-27, sous CircleCI et sous GitHub Actions pour les jobs refusés. `startup_failure` n'a été vu sur aucun vrai run.
