@@ -262,6 +262,8 @@ function arbreDeLEnTete(lignes) {
     const lu = valeurDeLigne(s, u.n);
     if (!estScalaire(lu) || !lu.nu || !(utiles[i]?.retrait > R)) return lu;
     if (lu.texte.length !== s.length) refuser(utiles[i], 'un texte ne continue pas après un commentaire');
+    // Sous un élément de liste, un tiret collé est plutôt un élément mal écrit que la suite du texte : refusé.
+    if (u.texte[0] === '-' && utiles[i].texte[0] === '-') refuser(utiles[i], 'un tiret sous un élément de liste : mettre le texte entre guillemets, ou une espace après le tiret');
     return textePlie(utiles[i].retrait, u.n, lu.texte);
   };
 

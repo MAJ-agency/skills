@@ -74,7 +74,7 @@ Vérifier : `pnpm check:tickets` vert (le gate dit `tickets : OK — 0 tickets` 
 Un projet posé avant la 10.0.0 garde sa copie du calcul des preuves. Il passe au paquet dans cet ordre :
 
 1. **L'accès**, par une personne : la case « Lire les paquets privés de l'organisation » de `docs/agents/chaine-admin.md`, reprise du gabarit `admin.md` de `socle-chaine-de-production` si le projet ne l'a pas.
-2. **PR A, le registre** : la ligne du scope dans `.npmrc`, la CI reposée, et `pnpm update -r @maj-agency/anchorpost` (chaque `package.json` qui la déclare) si la CLI Anchorpost vient de npmjs.com. Elle est fusionnée dans `develop` avant la suite.
+2. **PR A, le registre** : la ligne du scope dans `.npmrc`, la CI reposée, et `pnpm update -w @maj-agency/anchorpost` si la CLI Anchorpost vient de npmjs.com. Elle est fusionnée dans `develop` avant la suite.
 3. **PR B, le calcul, une seule**, sur un sujet, sa branche à jour de `develop` :
    - `pnpm add -D -w @maj-agency/skills@^0.1.0`, prévu par la ligne `Dépendances:` du ticket ;
    - la copie de `references/scripts/` (table ci-dessus), puis `contexte-ticket.mjs` reposé par `revue-de-ticket` et `sujet.sh` par `sujet` ;
