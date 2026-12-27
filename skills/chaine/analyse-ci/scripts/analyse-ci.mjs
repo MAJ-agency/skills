@@ -15,7 +15,7 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { classer, FICHIER, valider } from "../../../monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs";
 
-/** Les seuils communs (spec strategie-de-ci, Q-1) : au-delà, strictement, `lecture` demande une analyse complète. */
+/** Les seuils communs (spec strategie-de-ci, A-27) : au-delà, strictement, `lecture` demande une analyse complète. */
 export const SEUILS = Object.freeze({ attenteMinutes: 15, ciParPr: 2, tauxEchecPourcent: 10 });
 /** En dessous de ce nombre d'exécutions, le taux d'échec d'un contrôle ne se compare pas au seuil. */
 export const EXECUTIONS_MIN = 10;
