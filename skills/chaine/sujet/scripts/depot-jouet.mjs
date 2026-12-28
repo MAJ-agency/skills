@@ -242,3 +242,14 @@ export function depotJouet() {
     poserGateTickets,
   };
 }
+
+/**
+ * Donne au jouet les refus de deux outils de macOS, quel que soit le poste : un `awk` qui refuse une variable `-v` de
+ * plusieurs lignes (« newline in string »), un `tar` qui sort en 0 sur une archive vide. Le reste va aux vrais outils.
+ */
+export function outilsDeMacos(d) {
+  const vrai = (nom) => execFileSync('which', [nom], { encoding: 'utf8' }).trim();
+  const poser = (nom, corps) => writeFileSync(join(d.racine, 'bin', nom), `#!/usr/bin/env bash\n${corps}\n`, { mode: 0o755 });
+  poser('awk', `v=0\nfor a in "$@"; do\n  if [ "$v" = 1 ] && [[ "$a" == *$'\\n'* ]]; then echo "awk: newline in string" >&2; exit 2; fi\n  [ "$a" = -v ] && v=1 || v=0\ndone\nexec ${JSON.stringify(vrai('awk'))} "$@"`);
+  poser('tar', `t=$(mktemp) && cat >"$t"\nif [ -s "$t" ]; then ${JSON.stringify(vrai('tar'))} "$@" <"$t"; rc=$?; else rc=0; fi\nrm -f "$t"\nexit "$rc"`);
+}

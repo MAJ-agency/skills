@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSyn
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
-const { depotJouet, script: scriptDe, GRAMMAIRE } = await import(
+const { depotJouet, outilsDeMacos, script: scriptDe, GRAMMAIRE } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url))
     ? "./depot-jouet.mjs"
     : "../../sujet/scripts/depot-jouet.mjs"
@@ -445,6 +445,14 @@ test("passer.sh : les checks exigés se lisent aussi dans l'ancienne protection 
   const r = d.lancer(script("passer.sh"), "32");
   assert.equal(r.status, 3, r.stdout + r.stderr);
   assert.match(r.stdout, /E2E Web : FAILURE/);
+});
+
+test("passer.sh avec l'awk de macOS : plusieurs checks exigés se lisent, un rouge donne la sortie 3, jamais « CI non déclenchée »", () => {
+  const d = checksRouges(["qualite", "E2E Web"]);
+  outilsDeMacos(d);
+  const r = d.lancer(script("passer.sh"), "32");
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /checks exigés rouges :\n {2}E2E Web : FAILURE/);
 });
 
 test("passer.sh : un check rouge non exigé ne retient pas la fusion", () => {

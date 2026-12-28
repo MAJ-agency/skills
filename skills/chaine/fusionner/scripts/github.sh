@@ -1099,8 +1099,9 @@ attendre_ci() {
   vu=0
   for _ in $(seq 1 30); do
     etats=$(checks_commit "$sommet" "$depuis") || return 5
-    # Pas de `grep -q` : sous pipefail, `gh` tué par SIGPIPE ferait échouer le test.
-    [ "$(printf '%s\n' "$etats" | awk -F '\t' -v r="$requis" 'BEGIN { n = split(r, t, "\n"); for (i = 1; i <= n; i++) if (t[i] != "") e[t[i]] = 1 } ($1 in e) { v = 1 } END { print v + 0 }')" = 1 ] && { vu=1; break; }
+    # Pas de `grep -q` : sous pipefail, `gh` tué par SIGPIPE ferait échouer le test. La liste passe par l'environnement :
+    # l'awk de macOS refuse une variable `-v` de plusieurs lignes.
+    [ "$(printf '%s\n' "$etats" | REQUIS="$requis" awk -F '\t' 'BEGIN { n = split(ENVIRON["REQUIS"], t, "\n"); for (i = 1; i <= n; i++) if (t[i] != "") e[t[i]] = 1 } ($1 in e) { v = 1 } END { print v + 0 }')" = 1 ] && { vu=1; break; }
     sleep 10
   done
   [ "$vu" = 1 ] || return 2
