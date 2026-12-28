@@ -2,6 +2,25 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.8.0 — 2026-12-28
+
+Spec `docs/issues/strategie-de-ci/`, ticket 10 (`A-28`) : après une fusion, la CI d'un projet ne rejoue tout que si c'est utile.
+
+### Ce qui change
+
+- **Un push sur `develop`, `main` ou `staging` lance toujours la CI**, sous GitHub Actions comme sous CircleCI. Un script neuf, `scripts/ci/comparer-fusion.mjs`, compare le commit poussé à la PR fusionnée. Si le code est identique et que les contrôles de la PR sont verts, chaque job s'arrête vert. Sinon, ou dans le doute, tout joue. Un push direct, sans PR, est donc vérifié.
+- **Le journal du périmètre dit pourquoi**, par exemple « Contrôle complet : le contrôle « test-db » est rouge sur la PR #12 ».
+- **`ci.apresFusionDevelop` vaut `comparer`, par défaut, ou `tout`.** La valeur `rien` disparaît, et `check:ci` la refuse. `check:ci` refuse aussi une CI qu'un push sur l'une des trois branches ne lance pas.
+- **Le formulaire de la CI** propose ces deux valeurs. La session ne lit plus la protection de `develop` avant de le poser.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer dans la même PR le fichier de CI (`.github/workflows/ci.yml` ou `.circleci/config.yml`, en reportant ce qui est propre au projet), `scripts/ci/perimetre.mjs`, `scripts/ci/comparer-fusion.mjs`, `scripts/verify/ci.mjs`, leurs bancs, et `.claude/rules/perimetre-ci.md`.
+- Dans `.claude/chaine.json`, remplacer `"apresFusionDevelop": "rien"` par `"comparer"`. Un projet à `tout` garde sa valeur et son ADR.
+- Reporter les points 4, 7 et 11 et la table dans son ADR « CI sur CircleCI ou GitHub Actions ».
+- **Sous CircleCI**, avant de reposer la config : ajouter le droit _Commit statuses: read_ au jeton du contexte `<dépôt>-github-lecture`, qui a déjà _Pull requests: read_ et _Contents: read_. Sans lui, tout rejoue après chaque fusion. `docs/agents/chaine-admin.md` dit la limite de ce jeton quand CodeQL ou Aikido est exigé.
+- **Sous GitHub Actions**, aucun jeton à créer.
+
 ## 10.7.0 — 2026-12-28
 
 Spec `docs/issues/paquet-des-skills/`, ticket 5 (`A-29`).

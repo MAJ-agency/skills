@@ -73,3 +73,20 @@ Sur un dépôt d'essai privé sous GitHub Actions, avec les gabarits du ticket :
 2026-12-28 — Relu seul avant le code, deux passages par deux agents neufs : huit bloquants et un doute, chacun corrigé dans le ticket. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
 
 2026-12-28 — Essai des appels de l'API sur une fusion réelle, MAJ-agency/skills#391 : `commits/<sha>/pulls` rend la PR et son `merge_commit_sha`, le squash et la tête de la PR ont la même empreinte de code, et le passage de CodeQL y précède la sortie du brouillon. — architecte
+
+2026-12-28 — Choix faits en codant, là où le ticket ne tranchait pas ; chacun fait jouer plus, jamais moins :
+
+- **Un changement de base de la PR** compte comme une sortie du brouillon : les passages antérieurs des jobs du projet sont écartés. Ils ont jugé la PR contre une autre base, où `test-db` a pu s'arrêter.
+- **Deux PR qui ont le même commit de tête** mêlent leurs contrôles. Si l'autre PR vise une autre branche que `main` ou `staging`, tout joue. Exemple : un correctif urgent proposé à la fois à `main` et à `develop`.
+- **Le run de `ci.yml` doit être terminé en succès**, en plus de ses jobs : un job qui en attend un autre n'a pas encore de contrôle sur GitHub.
+- **Un run de brouillon relancé** après la sortie du brouillon garde son événement de brouillon : la date de création du run est comparée aussi.
+- **L'application que la règle impose** à un contrôle exigé est respectée. Un même nom publié par deux applications doit être vert pour les deux.
+- **CircleCI, le départ d'un job** est son statut `pending`, à la même adresse que son résultat. Un succès sans `pending` ne prouve rien.
+- **CircleCI, la PR ouverte** qui fait tout jouer part de la branche poussée, quelle qu'elle soit, vers `develop`, `main` ou `staging`.
+- **CircleCI, un job du workflow `push` avec une matrice** fait tout jouer : ses statuts ont des noms calculés.
+- **CircleCI, le jeton de lecture** ne peut pas lire les check-runs : GitHub n'ouvre cet appel ni aux jetons « fine-grained » d'un compte, ni à aucun de leurs droits (`docs.github.com/en/rest/checks/runs`, lu le 2026-12-28). Le script ne les lit que si un contrôle hors de CircleCI est exigé ; dans ce cas, avec ce jeton, tout joue. Écrit dans `admin.md`.
+- **Un fichier `comparer-fusion.mjs` absent** ou une réponse sans fin de l'API (30 secondes par appel) fait jouer tout, sans arrêter la CI.
+
+2026-12-28 — Le script, joué sur quatre fusions réelles de `MAJ-agency/skills` : « rien à rejouer » pour #390 et #391 ; « contrôle complet » pour #389 et #392, des PR de documentation seule dont la CI de ce dépôt saute des jobs par un `if:`, ce que les gabarits des projets ne font pas.
+
+2026-12-28 — La section « Mesure » n'est pas jouée par la session, qui n'a accès qu'à ce dépôt : l'architecte la joue sur le dépôt d'essai après la fusion.

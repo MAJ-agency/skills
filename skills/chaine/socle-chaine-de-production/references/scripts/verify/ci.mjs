@@ -7,7 +7,8 @@
 //   2. un réglage différent de son défaut sans ADR dans `ecarts`, et un écart qui cite une ADR absente de docs/adr/ ;
 //   3. un hook .husky/pre-push qui ne lit pas `prePush` ;
 //   4. un job de `brouillon` qui ne passe pas par scripts/ci/perimetre.mjs ;
-//   5. un push sur develop qui lance la CI avec `apresFusionDevelop` à `rien`, ou ne la lance pas avec `tout` ;
+//   5. une CI qu'un push sur develop, main ou staging ne lance pas (sous CircleCI, son workflow `push`) : ce push est
+//      comparé à la PR, ou rejoué, à chaque fusion (scripts/ci/comparer-fusion.mjs) ;
 //   6. un job qui n'a pas le nombre de machines de `machines` (1 pour un job que la clé ne nomme pas) : `parallelism:` ou
 //      `matrix:` sous CircleCI, `strategy.matrix` sous Actions. Un job de la clé absent de la CI n'est pas comparé ;
 //   7. si `socle-tests` est posé (scripts/verify/coverage-diff.mjs), une CI qui ne joue la couverture du diff que sous le
@@ -274,6 +275,21 @@ export function lancesCircleci(texte, contexte) {
     .map((w) => w.nom);
 }
 
+/**
+ * Les jobs du workflow CircleCI `nom`, sous le nom de leur statut (`name:` s'il est donné). Lève si le workflow est
+ * absent, ou sur une matrice : ses statuts ont des noms calculés. Lu par scripts/ci/comparer-fusion.mjs.
+ */
+export function jobsDuWorkflow(texte, nom) {
+  const workflow = workflowsCircleci(texte).find((w) => w.nom === nom);
+  if (!workflow) throw new Error(`workflow ${nom} absent de ${CIRCLECI}`);
+  return workflow.jobs.map((e) => {
+    const c = cles(e.lignes);
+    const job = e.texte.replace(/:$/, '');
+    if (c.has('matrix')) throw new Error(`le job ${job} du workflow ${nom} a une matrice, ses statuts ne se lisent pas`);
+    return c.has('name') ? sansGuillemets(c.get('name').valeur) : job;
+  });
+}
+
 function jobsCircleci(texte, surPr) {
   const haut = cles(lignesDe(texte));
   const commande = cles(haut.get('commands')?.lignes ?? []).get('sauter-si');
@@ -307,25 +323,28 @@ const lire = (racine, f) => (existsSync(join(racine, f)) ? readFileSync(join(rac
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const dit = (v) => JSON.stringify(v);
 
-/** Les CI posées dans le projet : `[{ fichier, jobs, lanceDevelop }]` ; une forme qui ne se lit pas va dans `fautes`. */
+/** Les branches dont un push lance la CI. */
+const POUSSEES = ['develop', 'main', 'staging'];
+
+/** Les CI posées dans le projet : `[{ fichier, jobs, sansPush }]`, `sansPush` les branches dont un push ne la lance pas ; une forme qui ne se lit pas va dans `fautes`. */
 function lesCi(racine, fautes) {
   const out = [];
   const circleci = lire(racine, CIRCLECI);
   if (circleci !== null)
     try {
       const surPr = lancesCircleci(circleci, contexteCircleci({ evenement: 'push', branche: 'claude/travail' }));
-      const lances = lancesCircleci(circleci, contexteCircleci({ evenement: 'push', branche: 'develop' }));
-      out.push({ fichier: CIRCLECI, jobs: jobsCircleci(circleci, surPr), lanceDevelop: lances.length > 0 });
+      const sansPush = POUSSEES.filter((branche) => !lancesCircleci(circleci, contexteCircleci({ evenement: 'push', branche })).includes('push'));
+      out.push({ fichier: CIRCLECI, jobs: jobsCircleci(circleci, surPr), sansPush });
     } catch (e) {
-      fautes.push(`ci.apresFusionDevelop : ${CIRCLECI}, ${e.message}.`);
+      fautes.push(`ci : ${CIRCLECI}, ${e.message}.`);
     }
   const actions = lire(racine, ACTIONS);
   if (actions !== null)
     try {
       const titre = lire(racine, ACTIONS_TITRE);
-      out.push({ fichier: ACTIONS, jobs: new Map([...jobsActions(actions), ...(titre === null ? [] : jobsActions(titre))]), lanceDevelop: lanceActions(actions, 'push', 'develop') });
+      out.push({ fichier: ACTIONS, jobs: new Map([...jobsActions(actions), ...(titre === null ? [] : jobsActions(titre))]), sansPush: POUSSEES.filter((b) => !lanceActions(actions, 'push', b)) });
     } catch (e) {
-      fautes.push(`ci.apresFusionDevelop : ${ACTIONS}, ${e.message}.`);
+      fautes.push(`ci : ${ACTIONS}, ${e.message}.`);
     }
   if (circleci === null && actions === null) fautes.push(`ci : aucune CI posée (ni ${CIRCLECI}, ni ${ACTIONS}), la clé ne se compare à rien.`);
   for (const { fichier, jobs } of out) if (jobs.size === 0) fautes.push(`ci : aucun job lu dans ${fichier}.`);
@@ -389,7 +408,7 @@ export function verifier(racine) {
 
   // 4 à 7. La CI.
   const socleTests = existsSync(join(racine, COUVERTURE));
-  for (const { fichier, jobs, lanceDevelop } of lesFichiers) {
+  for (const { fichier, jobs, sansPush } of lesFichiers) {
     for (const j of listeLue ? brouillon : []) {
       if (j === 'perimetre') fautes.push('ci.brouillon : "perimetre" refusé, il joue déjà sur un brouillon.');
       else if (!jobs.get(j)?.surPr) fautes.push(`ci.brouillon : ${dit(j)} n'est pas un job que ${fichier} joue sur une PR ; jobs : ${[...jobs].filter(([n, v]) => v.surPr && n !== 'perimetre').map(([n]) => n).join(', ')}.`);
@@ -398,9 +417,7 @@ export function verifier(racine) {
     }
     if (socleTests && ![...jobs.values()].some((j) => j.surPr && j.couverture))
       fautes.push(`couverture du diff : ${fichier} ne la joue pas quand \`test-db\` est sauté (PR vers develop sans API) ; reposer le fragment \`qualite-apres.yml\` de \`socle-tests\`.`);
-    const apres = ci.apresFusionDevelop ?? REGLAGES_CI.apresFusionDevelop;
-    if (apres === 'rien' && lanceDevelop) fautes.push(`ci.apresFusionDevelop : "rien", mais un push sur develop lance ${fichier}.`);
-    if (apres === 'tout' && !lanceDevelop) fautes.push(`ci.apresFusionDevelop : "tout", mais un push sur develop ne lance pas ${fichier}.`);
+    for (const b of sansPush) fautes.push(`ci : un push sur ${b} ne lance pas ${fichier}${fichier === CIRCLECI ? ' (workflow `push`)' : ''} ; reprendre les déclencheurs du gabarit.`);
     for (const [job, { machines: lues }] of jobs) {
       if (!entier(nombre(job))) continue;
       const autre = lues.find((n) => n !== nombre(job));

@@ -4,7 +4,13 @@
 // s'arrête vert sans vérification, au lieu du rouge d'avant ; ce vert ne prouve rien, le capitaine refuse un brouillon.
 // L'attente est injectée.
 import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   ATTENTE_MS,
   NOTE_SANS_PR,
@@ -311,49 +317,49 @@ function fauxGitActions(fichiers = ['apps/api/src/a.ts'], { tete = TETE } = {}) 
 const evenementPr = (draft, base = 'develop', sha = TETE) => () => ({ pull_request: { number: 9, draft, base: { ref: base, sha: 'b'.repeat(40) }, head: { ref: 'feat/x', sha } } });
 const actions = (e) => ({ GITHUB_ACTIONS: 'true', ...e });
 
-test('Actions : PR prête vers develop : vérifiée contre sa base lue dans les branches de origin, sans fetch ni API', () => {
+test('Actions : PR prête vers develop : vérifiée contre sa base lue dans les branches de origin, sans fetch ni API', async () => {
   const g = fauxGitActions(['docs/adr/x.md']);
-  const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g.git, evenement: evenementPr(false), chemins });
+  const r = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g.git, evenement: evenementPr(false), chemins });
   assert.equal(r.code, 0);
   assert.deepEqual([r.resultat.pret, r.resultat.code, r.resultat.doc, r.resultat.titre, r.resultat.pr, r.resultat.base], [true, false, true, true, 9, 'develop']);
   assert.deepEqual([r.resultat.de, r.resultat.a, r.resultat.hors], ['m'.repeat(40), TETE, 'origin/develop']);
   assert.ok(g.appels.includes(`merge-base origin/develop ${TETE}`), g.appels.join(' ; '));
   assert.ok(!g.appels.some((a) => a.startsWith('fetch') || a.startsWith('ls-remote')), g.appels.join(' ; '));
-  const main = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(false, 'main'), chemins });
+  const main = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(false, 'main'), chemins });
   assert.deepEqual([main.code, main.resultat.pret, main.resultat.code, main.resultat.titre], [0, true, true, false]);
 });
 
 // P-79 : l'ancienne attente (brouillon vérifié comme une PR prête, A-41) change avec la décision du produit.
-test('Actions : PR en brouillon : arrêt vert immédiat, rien n’est vérifié (P-79) ; la sortie du brouillon relance un run qui la vérifie', () => {
+test('Actions : PR en brouillon : arrêt vert immédiat, rien n’est vérifié (P-79) ; la sortie du brouillon relance un run qui la vérifie', async () => {
   const g = fauxGitActions();
-  const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g.git, evenement: evenementPr(true, 'sujet/a'), chemins });
+  const r = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g.git, evenement: evenementPr(true, 'sujet/a'), chemins });
   assert.equal(r.code, 0);
   assert.deepEqual([r.resultat.pret, r.resultat.code, r.resultat.titre], [false, false, false]);
   assert.match(r.resultat.notes[0], /PR #9 en brouillon : arrêt immédiat, rien n'est vérifié/);
-  const prete = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(false, 'sujet/a'), chemins });
+  const prete = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(false, 'sujet/a'), chemins });
   assert.deepEqual([prete.resultat.pret, prete.resultat.base], [true, 'sujet/a']);
 });
 
-test('Actions : push sur develop ou main : tout, sans lire d’événement ; push ailleurs ou autre événement : rouge', () => {
+test('Actions : push sur develop ou main : tout, sans lire d’événement ; push ailleurs ou autre événement : rouge', async () => {
   let lu = false;
   const evenement = () => ((lu = true), {});
   for (const branche of ['develop', 'main']) {
-    const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: branche, GITHUB_SHA: TETE }), git: fauxGitActions().git, evenement, chemins });
+    const r = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: branche, GITHUB_SHA: TETE }), git: fauxGitActions().git, evenement, chemins });
     assert.deepEqual([r.code, r.resultat.evenement, r.resultat.pret, r.resultat.code, r.resultat.de, r.resultat.base], [0, 'push', true, true, 'p'.repeat(40), branche]);
   }
   assert.equal(lu, false);
-  const ailleurs = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'feat/x', GITHUB_SHA: TETE }), git: fauxGitActions().git, evenement, chemins });
+  const ailleurs = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'feat/x', GITHUB_SHA: TETE }), git: fauxGitActions().git, evenement, chemins });
   assert.deepEqual([ailleurs.code, ailleurs.resultat.pret], [1, false]);
-  const decale = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'c'.repeat(40) }), git: fauxGitActions().git, evenement, chemins });
+  const decale = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'c'.repeat(40) }), git: fauxGitActions().git, evenement, chemins });
   assert.deepEqual([decale.code, decale.resultat.pret], [1, false]);
   for (const nom of ['workflow_dispatch', 'pull_request_target', '', undefined]) {
-    const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: nom }), git: fauxGitActions().git, evenement, chemins });
+    const r = await executerActions({ env: actions({ GITHUB_EVENT_NAME: nom }), git: fauxGitActions().git, evenement, chemins });
     assert.deepEqual([r.code, r.resultat.pret], [1, false], `GITHUB_EVENT_NAME=${nom}`);
   }
 });
 
-test('Actions : PR vers une autre base : arrêt vert ; base inconnue du clone, sommet différent ou événement illisible : rouge, aucun diff', () => {
-  const autre = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(false, 'feat/y'), chemins });
+test('Actions : PR vers une autre base : arrêt vert ; base inconnue du clone, sommet différent ou événement illisible : rouge, aucun diff', async () => {
+  const autre = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: fauxGitActions().git, evenement: evenementPr(false, 'feat/y'), chemins });
   assert.deepEqual([autre.code, autre.resultat.pret], [0, false]);
   const cas = [
     [evenementPr(false, 'sujet/x; rm -rf /'), /absente des branches de origin/],
@@ -364,7 +370,7 @@ test('Actions : PR vers une autre base : arrêt vert ; base inconnue du clone, s
   ];
   for (const [evenement, note] of cas) {
     const g = fauxGitActions();
-    const r = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g.git, evenement, chemins });
+    const r = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g.git, evenement, chemins });
     assert.deepEqual([r.code, r.resultat.pret], [1, false]);
     assert.match(r.resultat.notes[0], note);
     assert.ok(!g.appels.some((a) => a.startsWith('merge-base') || a.startsWith('diff') || a.startsWith('fetch')), g.appels.join(' ; '));
@@ -420,23 +426,23 @@ test('executer : hors API, vers un sujet comme vers develop : test-db arrêté ;
   assert.equal(brouillon.resultat.api, false);
 });
 
-test('Actions : hors API, vers un sujet comme vers develop : api faux', () => {
+test('Actions : hors API, vers un sujet comme vers develop : api faux', async () => {
   const g = () => fauxGitActions(['apps/web/p.tsx']).git;
-  const sujet = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false, 'sujet/a'), chemins, jobs });
+  const sujet = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false, 'sujet/a'), chemins, jobs });
   assert.equal(sujet.resultat.api, false);
-  const develop = executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false), chemins, jobs });
+  const develop = await executerActions({ env: actions({ GITHUB_EVENT_NAME: 'pull_request' }), git: g(), evenement: evenementPr(false), chemins, jobs });
   assert.equal(develop.resultat.api, false);
 });
 
 // Ticket 4 de strategie-de-ci : la clé `ci` du contrat (`testDb`, `brouillon`), la branche staging, le pre-push.
 /** Le même cas sous les deux CI : `{ code, resultat }`. `job` : le job qui joue le périmètre sous Actions. */
 const CI_JOUEES = {
-  CircleCI: ({ base = 'develop', draft = false, fichiers, ci, push }) =>
-    executer({ env: env({ CIRCLE_BRANCH: push ?? 'feat/x', EVENEMENT: 'push' }), git: fauxGit(fichiers).git, chercher: async () => pr(draft, base), attendre: immediat, chemins, jobs, ci }),
-  'GitHub Actions': async ({ base = 'develop', draft = false, fichiers, ci, push, job = 'test-db' }) =>
+  CircleCI: ({ base = 'develop', draft = false, fichiers, ci, push, comparer }) =>
+    executer({ env: env({ CIRCLE_BRANCH: push ?? 'feat/x', EVENEMENT: 'push' }), git: fauxGit(fichiers).git, chercher: async () => pr(draft, base), attendre: immediat, chemins, jobs, ci, comparer }),
+  'GitHub Actions': async ({ base = 'develop', draft = false, fichiers, ci, push, job = 'test-db', comparer }) =>
     executerActions({
       env: actions(push ? { GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: push, GITHUB_SHA: TETE } : { GITHUB_EVENT_NAME: 'pull_request', GITHUB_JOB: job }),
-      git: fauxGitActions(fichiers).git, evenement: evenementPr(draft, base), chemins, jobs, ci,
+      git: fauxGitActions(fichiers).git, evenement: evenementPr(draft, base), chemins, jobs, ci, comparer,
     }),
 };
 const WEB = ['apps/web/p.tsx'];
@@ -476,7 +482,147 @@ for (const [nom, jouer] of Object.entries(CI_JOUEES)) {
       assert.deepEqual([push.code, push.resultat.evenement, push.resultat.pret, push.resultat.api, push.resultat.base], [0, 'push', true, true, branche]);
     }
   });
+
+  // Ticket 10 de strategie-de-ci : un push se compare à sa PR (scripts/ci/comparer-fusion.mjs, qui a son banc).
+  const VERIFIE = { verifie: true, note: 'Code identique' };
+  test(`${nom}, après une fusion : déjà vérifié, chaque job s'arrête vert ; sinon, ou sur une erreur, tout joue`, async () => {
+    for (const branche of ['develop', 'main', 'staging']) {
+      const recus = [];
+      const vert = await jouer({ push: branche, comparer: async (cas) => (recus.push(cas), VERIFIE) });
+      assert.deepEqual([vert.code, vert.resultat.evenement, vert.resultat.pret, vert.resultat.code, vert.resultat.api], [0, 'push', false, false, false], branche);
+      assert.deepEqual(vert.resultat.notes, [`Push sur ${branche}.`, 'Code identique']);
+      assert.deepEqual(recus, [{ sha: vert.resultat.tete_sha, branche }]);
+      const leve = async () => {
+        throw new Error('module absent');
+      };
+      for (const [comparer, note] of [[async () => ({ verifie: false, note: 'Contrôle complet : x.' }), /x/], [leve, /^Contrôle complet : module absent\.$/], [async () => undefined, /^Contrôle complet/], [async () => ({ verifie: 'oui', note: 'x' }), /x/]]) {
+        const { code: sortie, resultat } = await jouer({ push: branche, comparer });
+        assert.deepEqual([sortie, resultat.pret, resultat.code, resultat.api], [0, true, true, true], branche);
+        assert.match(resultat.notes[1], note);
+      }
+    }
+  });
+
+  test(`${nom}, apresFusionDevelop : absent ou comparer, develop compare ; tout ou une valeur inconnue, develop joue tout ; main et staging comparent toujours`, async () => {
+    const compare = async (push, ci) => {
+      let appels = 0;
+      const { resultat } = await jouer({ push, ci, comparer: async () => (appels++, VERIFIE) });
+      assert.equal(resultat.pret, appels === 0);
+      return appels === 1;
+    };
+    for (const ci of [...DEFAUTS, { apresFusionDevelop: 'comparer' }]) assert.equal(await compare('develop', ci), true, JSON.stringify(ci));
+    for (const apresFusionDevelop of ['tout', 'rien', 'autre', null, false]) {
+      assert.equal(await compare('develop', { apresFusionDevelop }), false, String(apresFusionDevelop));
+      for (const branche of ['main', 'staging']) assert.equal(await compare(branche, { apresFusionDevelop }), true, `${branche}, ${apresFusionDevelop}`);
+    }
+  });
+
+  test(`${nom}, une PR n'appelle pas la comparaison`, async () => {
+    const comparer = async () => assert.fail('comparaison appelée sur une PR');
+    for (const base of ['develop', 'main', 'sujet/a']) for (const draft of [false, true]) assert.equal((await jouer({ base, draft, fichiers: API, comparer })).code, 0);
+  });
 }
+
+test('CircleCI : un pipeline lancé à la main, ou par un autre événement qu’un push, joue tout sans comparer', async () => {
+  for (const evenement of ['api', 'schedule', '', undefined])
+    for (const branche of ['develop', 'main', 'staging']) {
+      const comparer = async () => assert.fail('comparaison appelée');
+      const { resultat } = await executer({ env: env({ CIRCLE_BRANCH: branche, EVENEMENT: evenement }), git: fauxGit().git, chercher: sansPr, attendre: immediat, chemins, jobs, comparer });
+      assert.deepEqual([resultat.pret, resultat.api], [true, true], `${evenement} sur ${branche}`);
+      assert.match(resultat.notes[1], /^Contrôle complet : ce pipeline n'est pas lancé par un push/);
+    }
+});
+
+// Le script joué en entier, l'API GitHub remplacée par un serveur local : le jeton, les pages, la sortie, sous les deux CI.
+test('en ligne de commande, à un push : arrêt vert, puis contrôle complet sans jeton ou sur une erreur de l’API ; sous CircleCI, une PR ouverte de develop vers main ou staging fait tout jouer, un brouillon non', async () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'perimetre-'));
+  const g = (...args) => execFileSync('git', ['-C', dossier, '-c', 'user.name=a', '-c', 'user.email=a@exemple.test', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' }).trim();
+  const tete = 'b'.repeat(40);
+  const h = (heure) => `2026-01-05T${heure}:00Z`;
+  let ouvertes = [];
+  let panne = false;
+  const recus = [];
+  let sha;
+  const serveur = createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://x');
+    recus.push(req.headers.authorization);
+    const chemin = pathname.replace('/repos/o/d/', '');
+    const laPr = { number: 12, merged_at: h('12:00'), merge_commit_sha: sha, created_at: h('08:00'), base: { ref: 'develop' }, head: { sha: tete } };
+    const app = { id: 1, slug: 'github-actions' };
+    const statut = (id, context, state, heure) => ({ id, context, state, created_at: h(heure), target_url: `https://x.test/${context}` });
+    const reponses = {
+      pulls: ouvertes,
+      [`commits/${sha}/pulls`]: [laPr],
+      [`commits/${tete}/pulls`]: [laPr],
+      [`git/commits/${sha}`]: { tree: { sha: 'c'.repeat(40) } },
+      [`git/commits/${tete}`]: { tree: { sha: 'c'.repeat(40) } },
+      'rules/branches/develop': [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: exige }] } }],
+      'branches/develop': { protection: { enabled: false } },
+      'issues/12/events': [],
+      'actions/runs': { total_count: 1, workflow_runs: [{ id: 1, check_suite_id: 1, event: 'pull_request', path: '.github/workflows/ci.yml', created_at: h('09:00'), status: 'completed', conclusion: 'success' }] },
+      [`commits/${tete}/check-runs`]: { total_count: 1, check_runs: [{ id: 1, name: 'qualite', app, check_suite: { id: 1 }, status: 'completed', conclusion: 'success', started_at: h('09:01') }] },
+      [`commits/${tete}/statuses`]: ['qualite', 'test-db'].flatMap((j, i) => [statut(2 * i + 1, `ci/circleci: ${j}`, 'pending', '09:01'), statut(2 * i + 2, `ci/circleci: ${j}`, 'success', '09:20')]),
+    };
+    res.writeHead(panne || !(chemin in reponses) ? 500 : 200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(reponses[chemin] ?? {}));
+  });
+  let exige = 'qualite';
+  await new Promise((r) => serveur.listen(0, '127.0.0.1', r));
+  try {
+    for (const f of ['ci/perimetre.mjs', 'ci/comparer-fusion.mjs', 'verify/ci.mjs']) {
+      mkdirSync(dirname(join(dossier, 'scripts', f)), { recursive: true });
+      copyFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', f), join(dossier, 'scripts', f));
+    }
+    mkdirSync(join(dossier, '.circleci'));
+    writeFileSync(join(dossier, '.circleci/config.yml'), 'workflows:\n  push:\n    jobs:\n      - perimetre\n      - qualite\n      - test-db\n');
+    g('init', '--quiet');
+    g('add', '.');
+    g('commit', '--quiet', '--no-gpg-sign', '-m', 'a');
+    sha = g('rev-parse', 'HEAD');
+    const jouer = (plus) =>
+      new Promise((fini) => {
+        const enfant = spawn(process.execPath, ['scripts/ci/perimetre.mjs'], {
+          cwd: dossier,
+          env: { PATH: process.env.PATH, GITHUB_API_URL: `http://127.0.0.1:${serveur.address().port}`, GITHUB_TOKEN_LECTURE: 'jeton', ...plus },
+        });
+        let sortie = '';
+        for (const flux of [enfant.stdout, enfant.stderr]) flux.on('data', (d) => (sortie += d));
+        enfant.on('close', (code) => fini({ code, sortie }));
+      });
+    const enActions = { GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: 'develop', GITHUB_SHA: sha, GITHUB_REPOSITORY: 'o/d', GITHUB_OUTPUT: join(dossier, 'sorties') };
+    const enCircleci = { CIRCLE_BRANCH: 'develop', CIRCLE_SHA1: sha, EVENEMENT: 'push', CIRCLE_PROJECT_USERNAME: 'o', CIRCLE_PROJECT_REPONAME: 'd' };
+    const arret = async (plus) => {
+      const { code: lu, sortie } = await jouer(plus);
+      assert.equal(lu, 0, sortie);
+      assert.match(sortie, /Code identique à celui de la PR #12, contrôles verts : rien à rejouer\./);
+      assert.match(sortie, /"pret":false/);
+    };
+    const complet = async (plus, motif) => {
+      const { code: lu, sortie } = await jouer(plus);
+      assert.equal(lu, 0, sortie);
+      assert.match(sortie, motif);
+      assert.match(sortie, /"pret":true/);
+    };
+    await arret(enActions);
+    assert.match(readFileSync(enActions.GITHUB_OUTPUT, 'utf8'), /^pret=false$/m);
+    assert.deepEqual([...new Set(recus)], ['Bearer jeton']);
+    await complet({ ...enActions, GITHUB_TOKEN_LECTURE: '' }, /Contrôle complet : GITHUB_TOKEN_LECTURE absent/);
+    exige = 'ci/circleci: qualite';
+    await arret(enCircleci);
+    for (const ref of ['main', 'staging']) {
+      ouvertes = [{ number: 20, draft: false, base: { ref }, head: { sha } }];
+      await complet(enCircleci, new RegExp(`Contrôle complet : la PR #20, de develop vers ${ref}`));
+      ouvertes[0].draft = true;
+      await arret(enCircleci);
+    }
+    panne = true;
+    await complet(enCircleci, /Contrôle complet : API GitHub .* : 500/);
+    await complet(enActions, /Contrôle complet : API GitHub .* : 500/);
+  } finally {
+    serveur.close();
+    rmSync(dossier, { recursive: true, force: true });
+  }
+});
 
 test('brouillon, CircleCI : `ci.brouillon` nomme les jobs qui jouent ; `pret` reste faux, et le diff est lu comme sur la PR prête', async () => {
   const jouer = (cas) => CI_JOUEES.CircleCI({ draft: true, ci: { brouillon: ['test-db'] }, ...cas });
@@ -508,8 +654,8 @@ test('brouillon, GitHub Actions : le job que nomme `ci.brouillon` joue, les autr
 });
 
 test('reglagesCi : les défauts du gabarit ; testDbAuPrePush : les cas d’une PR vers develop', () => {
-  assert.deepEqual(REGLAGES_CI, { prePush: 'qualite', brouillon: [], testDb: 'si-concerne', apresFusionDevelop: 'rien' });
-  for (const ci of [...DEFAUTS, 'x', []]) assert.deepEqual(reglagesCi(ci), { testDb: 'si-concerne', brouillon: [] }, JSON.stringify(ci));
+  assert.deepEqual(REGLAGES_CI, { prePush: 'qualite', brouillon: [], testDb: 'si-concerne', apresFusionDevelop: 'comparer' });
+  for (const ci of [...DEFAUTS, 'x', []]) assert.deepEqual(reglagesCi(ci), { testDb: 'si-concerne', brouillon: [], apresFusionDevelop: 'comparer' }, JSON.stringify(ci));
   const joue = (fichiers, ci) => testDbAuPrePush({ fichiers, chemins, jobs, ci });
   assert.deepEqual([joue(API), joue(WEB), joue(DOC), joue([])], [true, false, false, true]);
   assert.deepEqual([joue(WEB, { testDb: 'toujours' }), joue(DOC, { testDb: 'toujours' })], [true, false]);

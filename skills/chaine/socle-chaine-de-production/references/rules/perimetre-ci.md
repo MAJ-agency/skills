@@ -17,13 +17,13 @@ paths:
 
 Ce qui reste vrai, quel que soit le fichier :
 
-1. Une PR vers `main` ou `staging`, et un push qui lance la CI, lancent **tous** les jobs lourds. Une PR de documentation seule n'en lance aucun, quelle que soit sa base.
+1. Une PR vers `main` ou `staging`, et un push que la CI doit vérifier (« Après une fusion », plus bas), lancent **tous** les jobs lourds. Une PR de documentation seule n'en lance aucun, quelle que soit sa base.
 2. Un fichier qui n'est ni de la documentation (le classement de `scripts/chemins-documentation.json`, lu par `scripts/verify/documentation-seule.mjs`, le même que pour le pre-push et `pnpm check` ; un `.md` sous `apps/` ou `packages/` n'en est pas), ni sous un drapeau, ni sous `sansJobLourd` lance tous les jobs lourds. Un dossier nouveau ne fait donc jamais sauter un test : au pire, il les fait tous tourner.
 3. `pnpm check:perimetre` refuse un dossier de `apps/` ou de `packages/` qu'aucun chemin ne classe : à la création d'une app ou d'un paquet, l'ajouter dans la même PR.
 
 Comment classer :
 
-- Un dossier dont le code atteint la base, ou qu'importe l'API (contrats, utilitaires partagés), va sous `api`. **Dans le doute, sous `api`.** Le classer à tort sous `sansJobLourd` fait sauter `test-db` sur une PR qui en a besoin, et rien ne le rejoue après la fusion dans `develop`. Le classer à tort sous `api` ne coûte qu'un job de trop.
+- Un dossier dont le code atteint la base, ou qu'importe l'API (contrats, utilitaires partagés), va sous `api`. **Dans le doute, sous `api`.** Le classer à tort sous `sansJobLourd` fait sauter `test-db` sur une PR qui en a besoin, et la comparaison d'après fusion ne le voit pas : le job, arrêté vert, y compte comme un succès. Le classer à tort sous `api` ne coûte qu'un job de trop.
 - Un chemin plus fin qu'un dossier est permis (`packages/ui/` sous `sansJobLourd`, `packages/` sous `api`) : le préfixe le plus long ne gagne pas ; un fichier sous un chemin d'un drapeau le rend vrai.
 - Un nouveau job lourd prend un nouveau drapeau ici, et la même condition dans les deux CI.
 - La couverture du diff (socle-tests) joue dans `test-db`. Une PR vers `develop` qui saute `test-db` la joue dans `qualite`, sans base. Une sous-PR de sujet qui saute `test-db` ne la joue qu'au pre-push, et la PR de livraison la rejoue sur tout le sujet. `pnpm check:ci` refuse une CI où cette étape manque.
@@ -33,11 +33,16 @@ Comment classer :
 
 Le `$comment` de `.claude/chaine.json` décrit chaque réglage et ses valeurs. Qui l'applique :
 
-- **`testDb`** et **`brouillon`** : `scripts/ci/perimetre.mjs` les lit à chaque run. Rien d'autre à changer.
+- **`testDb`**, **`brouillon`** et **`apresFusionDevelop`** : `scripts/ci/perimetre.mjs` les lit à chaque run. Rien d'autre à changer.
 - **`prePush`** : le hook `.husky/pre-push` le lit à chaque push. Avec `qualite+test-db`, les suites Postgres demandent une base locale allumée.
 - **`machines`** : le découpage du job s'écrit à la main dans le fichier de CI (`parallelism:` sous CircleCI, `strategy.matrix` sous Actions).
-- **`apresFusionDevelop`** : il s'écrit aussi dans les déclencheurs du fichier de CI. `tout` ajoute `develop` aux branches de `push:` sous Actions ; sous CircleCI, la condition de `develop` du workflow `push` devient `pipeline.git.branch == "develop"`.
 
 Un réglage différent du gabarit demande une ADR, citée dans `ci.ecarts`. `pnpm check:ci` refuse un écart sans ADR, et une CI ou un hook qui ne font pas ce que dit la clé.
+
+## Après une fusion
+
+Un push sur `develop`, `main` ou `staging` lance toujours la CI. `scripts/ci/comparer-fusion.mjs` compare alors le commit poussé à la PR fusionnée. Son en-tête donne les conditions. Si elles sont toutes remplies, chaque job s'arrête vert. Sinon, ou dans le doute, tout joue. Un pipeline CircleCI lancé à la main joue tout.
+
+Le journal de l'étape « Périmètre des changements » dit le résultat et sa raison, par exemple « Contrôle complet : aucune PR associée à ce commit ». Les autres workflows (mutation, déploiement, workflow du projet) ne sont pas concernés : ils tournent comme avant.
 
 `scripts/ci/jobs.json` est sous `scripts/ci/**`, un chemin sensible de `.claude/chaine.json` : le modifier demande la relecture sensible.

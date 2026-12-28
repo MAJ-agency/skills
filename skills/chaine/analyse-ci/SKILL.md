@@ -54,7 +54,7 @@ Six étapes, dans cet ordre. Chacune s'appuie sur la précédente.
 2. **Mesures.** Jouer `complete` sur la période. Noter le job qui finit le dernier : c'est lui qui fixe l'attente.
 3. **Nature des échecs.** Lire le journal de chaque exécution en échec, ou d'un échantillon dont la taille est dite. Classer chaque échec : défaut du code, test instable, panne d'un service, réglage de la CI. Une cause qui n'est pas trouvée se dit « inconnue ».
 4. **Doublons entre le pre-push et la CI.** Relever chaque contrôle joué aux deux endroits, avec sa durée de chaque côté.
-5. **Règles de protection des branches, comparées à la clé `ci`.** Lire les règles de chaque branche qui reçoit des PR (`gh api repos/{owner}/{repo}/rules/branches/<branche>`) : les contrôles exigés, et si la branche doit être à jour. Relever chaque écart avec la clé `ci`, par exemple `apresFusionDevelop` à `rien` alors que `develop` n'exige pas une branche à jour. Un dépôt sans la clé `ci` : le dire, et comparer au fichier de la CI.
+5. **Règles de protection des branches, comparées à la clé `ci`.** Lire les règles de chaque branche qui reçoit des PR (`gh api repos/{owner}/{repo}/rules/branches/<branche>`) : les contrôles exigés, et si la branche doit être à jour. Relever chaque écart avec la clé `ci`, par exemple `apresFusionDevelop` à `comparer` alors que `develop` n'exige aucun contrôle : la CI rejoue alors tout après chaque fusion. Un dépôt sans la clé `ci` : le dire, et comparer au fichier de la CI.
 6. **Proposition.** Écrire les propositions, dans la forme ci-dessous.
 
 ## La proposition

@@ -5,8 +5,8 @@
 // `socle-tests` posent pour une CI et pas pour l'autre : les fichiers de la CI, ses gates et leurs bancs
 // (`scripts/verify/`), son script de `package.json`, son étape de `scripts/check.mjs` et sa déclaration dans
 // `scripts/chemins-documentation.json`, les fragments de `socle-tests`
-// et le workflow de mutation sous GitHub Actions. La clé `ci` de `.claude/chaine.json` et ses écarts ne changent pas : la
-// nouvelle CI reçoit les déclencheurs que demande `apresFusionDevelop`, et un job que `machines` met sur plusieurs machines
+// et le workflow de mutation sous GitHub Actions. La clé `ci` de `.claude/chaine.json` et ses écarts ne changent pas ;
+// un job que `machines` met sur plusieurs machines
 // se signale (`découpage …`), son découpage se reportant à la main (`check:ci` refuse tant qu'il manque). Il réutilise les fonctions de pose du plugin (`scripts/pose-du-socle.mjs`).
 // Les placeholders `{{PROJET}}`, `{{SCOPE}}` et `{{PROJET_SNAKE}}` se lisent dans la CI retirée (la commande
 // `pnpm --filter @<scope>/<projet>-api test:db` et la ligne `POSTGRES_DB: <projet_snake>_test`), ou se donnent par `--valeur`.
@@ -15,7 +15,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CI, CONFIG_ACTIONS, CONFIG_CIRCLECI, declarerDans, ecrireApresFusion, etapeDeCheck, horsDeLaCi, insererSocleTests, insererSocleTestsActions, RACINE } from '../../../../scripts/pose-du-socle.mjs';
+import { CI, CONFIG_ACTIONS, CONFIG_CIRCLECI, declarerDans, etapeDeCheck, horsDeLaCi, insererSocleTests, insererSocleTestsActions, RACINE } from '../../../../scripts/pose-du-socle.mjs';
 
 const GATES = 'skills/chaine/socle-chaine-de-production/references/scripts/verify';
 const MUTATION_ACTIONS = ['skills/monorepo/socle-tests/references/actions/mutation.yml', '.github/workflows/mutation.yml'];
@@ -66,7 +66,7 @@ function lireReglages(projet) {
   try {
     return JSON.parse(readFileSync(f, 'utf8'))?.ci ?? {};
   } catch {
-    throw new Refus('.claude/chaine.json : illisible, les déclencheurs de la nouvelle CI (`ci.apresFusionDevelop`) ne se lisent pas : le corriger, puis rejouer');
+    throw new Refus('.claude/chaine.json : illisible, les machines de la nouvelle CI (`ci.machines`) ne se lisent pas : le corriger, puis rejouer');
   }
 }
 
@@ -99,7 +99,7 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
   const signales = [];
   const configDuPlugin = (ci) => {
     const [source] = CI[ci].fichiers.find(([, d]) => d === CONFIG[ci]);
-    let texte = ecrireApresFusion(readFileSync(join(RACINE, source), 'utf8'), ci, reglages.apresFusionDevelop);
+    let texte = readFileSync(join(RACINE, source), 'utf8');
     if (socleTests) texte = ci === 'circleci' ? insererSocleTests(texte, { api }) : insererSocleTestsActions(texte);
     return substituer(texte, valeurs);
   };
@@ -117,7 +117,7 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
     if (Number.isInteger(n) && n > 1)
       signales.push(`découpage ${job} : ${n} machines dans \`ci.machines\` ; reporter à la main son découpage de ${CONFIG[depuis]} dans ${CONFIG[vers]}, \`check:ci\` refuse tant qu'il manque`);
 
-  // Les fichiers de la nouvelle CI, déclencheurs du contrat, placeholders substitués ; `socle-tests` insère ses fragments dans sa config.
+  // Les fichiers de la nouvelle CI, placeholders substitués ; `socle-tests` insère ses fragments dans sa config.
   for (const [source, destination] of CI[vers].fichiers) {
     ecrire.set(destination, destination === CONFIG[vers] ? configDuPlugin(vers) : substituer(readFileSync(join(RACINE, source), 'utf8'), valeurs));
   }
