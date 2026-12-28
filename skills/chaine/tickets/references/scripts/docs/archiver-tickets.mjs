@@ -46,7 +46,7 @@ for (const f of mds) {
   if (!identifiantDuTicket(basename(f)) || estArchive(f) || basename(dirname(f)) !== 'issues') continue;
   const m = LIGNE_FAIT.exec(readFileSync(f, 'utf8'));
   if (!m) continue;
-  const date = git('log', '-1', '--format=%cs', '-G', '^(- )?\\**Status\\**\\s*:\\**\\s*Fait — PR', '--', f).trim();
+  const date = git('log', '-1', '--format=%cs', '-G', '^(- )?\\**Status\\**[[:space:]]*:\\**[[:space:]]*Fait — PR', '--', f).trim();
   if (!date) {
     sansDate.push(f);
     continue;
