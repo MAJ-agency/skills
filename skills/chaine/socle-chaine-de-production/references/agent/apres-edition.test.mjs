@@ -69,3 +69,20 @@ test('un fichier non lintable (README.md) ou hors du dépôt ne lance rien ; san
   assert.equal(lancer(r, 'apps/api/src/a.ts').status, 0);
   assert.match(appels(r), /^eslint /);
 });
+
+test('un script du projet dans un dossier posé passe par Prettier et ESLint, un fichier du bloc jamais ; sans bloc, aucun fichier de ces dossiers', () => {
+  const r = jouet();
+  mkdirSync(join(r, 'scripts/docs'), { recursive: true });
+  for (const f of ['a-moi.mjs', 'vagues.mjs']) writeFileSync(join(r, 'scripts/docs', f), '\n');
+  lancer(r, 'scripts/docs/a-moi.mjs');
+  assert.equal(appels(r), '', 'sans .prettierignore');
+  writeFileSync(join(r, '.prettierignore'), 'dist\r\n# socle:poses-du-plugin\r\nscripts/docs/vagues.mjs\r\n# /socle:poses-du-plugin\r\n');
+  lancer(r, 'scripts/docs/vagues.mjs');
+  assert.equal(appels(r), '');
+  lancer(r, 'scripts/docs/a-moi.mjs');
+  assert.match(appels(r), /^prettier .* scripts\/docs\/a-moi\.mjs\neslint .* scripts\/docs\/a-moi\.mjs$/m);
+  writeFileSync(join(r, '.prettierignore'), '# socle:poses-du-plugin\nscripts/docs/\n# /socle:poses-du-plugin\n');
+  const avant = appels(r);
+  lancer(r, 'scripts/docs/a-moi.mjs');
+  assert.equal(appels(r), avant, 'un bloc d’avant, aux dossiers entiers');
+});

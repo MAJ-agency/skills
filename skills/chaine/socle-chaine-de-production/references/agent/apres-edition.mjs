@@ -5,7 +5,7 @@
  * au lieu d'attendre le pre-push : l'agent corrige pendant qu'il a encore le fichier en tête.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Ticket 18 : les modules du hook se chargent en dynamique protégé, avant toute autre chose, et chaque nom lu est
@@ -32,10 +32,17 @@ const charger = async (fichier, attendus) => {
   return m;
 };
 const { lireEntree, relatif, RACINE } = await charger('entree.mjs', { lireEntree: 'function', relatif: 'function', RACINE: 'string' });
-const { lintable } = await charger('regles.mjs', { lintable: 'function' });
+const { lignesDesPoses, lintable } = await charger('regles.mjs', { lignesDesPoses: 'function', lintable: 'function' });
 
 const chemin = relatif(lireEntree().tool_input?.file_path);
-if (!chemin || !lintable(chemin) || !existsSync(join(RACINE, chemin))) process.exit(0);
+const lirePrettierignore = () => {
+  try {
+    return readFileSync(join(RACINE, '.prettierignore'), 'utf8');
+  } catch {
+    return null;
+  }
+};
+if (!chemin || !lintable(chemin, lignesDesPoses(lirePrettierignore())) || !existsSync(join(RACINE, chemin))) process.exit(0);
 
 const bin = (nom) => join(RACINE, 'node_modules/.bin', nom);
 if (existsSync(bin('prettier'))) {

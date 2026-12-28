@@ -19,7 +19,7 @@ import globals from "globals";
 // options — le dernier écrase le premier. Tout ce qui concerne un groupe de
 // fichiers vit donc dans un seul bloc, dans le fichier du service concerné.
 const root = dirname(fileURLToPath(import.meta.url));
-// Les scripts posés par le plugin maj-skills (`scripts/agent/`, `scripts/chaine/`…) : du code vendu, tenu par la CI
+// Les fichiers posés par le plugin maj-skills (`scripts/agent/regles.mjs`…) : du code vendu, tenu par la CI
 // du plugin, que le projet ne modifie jamais. Leur liste vit dans `.prettierignore`, entre `# socle:poses-du-plugin`
 // et `# /socle:poses-du-plugin`, seule : ESLint la lit là, Prettier et lint-staged la suivent d'eux-mêmes. Sans le
 // bloc, ESLint lirait ces scripts : la configuration le refuse, plutôt que de lire une liste vide.
@@ -35,7 +35,7 @@ if (debutPoses < 0 || finPoses < debutPoses)
 const posesDuPlugin = prettierignore
   .slice(debutPoses + 1, finPoses)
   .filter((ligne) => ligne && !ligne.startsWith("#"))
-  .map((dossier) => `${dossier.replace(/\/$/, "")}/**`);
+  .map((ligne) => (ligne.endsWith("/") ? `${ligne}**` : ligne));
 const bricks = ["packages", "apps"].flatMap((dir) => {
   const path = join(root, dir);
   if (!existsSync(path)) return [];

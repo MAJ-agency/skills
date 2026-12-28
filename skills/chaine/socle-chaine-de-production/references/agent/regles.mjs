@@ -3098,20 +3098,29 @@ function decisionDuLecteur(
 }
 
 /**
- * Les dossiers de `scripts/` que le plugin pose : du code vendu, que le projet ne reformate jamais. La liste est celle du
- * bloc `socle:poses-du-plugin` de `.prettierignore` (`scripts/docs/poses-du-plugin.mjs`, skill `tickets`) ; un banc du
- * plugin la tient égale. Elle est recopiée ici, et pas importée : un import manquant ferait tomber toutes les gardes.
+ * Les dossiers de `scripts/` où le plugin pose ses fichiers : du code vendu, que le projet ne reformate jamais. Ce sont
+ * ceux de `scripts/docs/poses-du-plugin.mjs` (skill `tickets`) ; un banc du plugin les tient égaux. Ils sont recopiés
+ * ici, et pas importés : un import manquant ferait tomber toutes les gardes.
  */
 export const DOSSIERS_POSES = ['scripts/agent/', 'scripts/chaine/', 'scripts/ci/', 'scripts/docs/', 'scripts/github/', 'scripts/verify/'];
 
+/** Les lignes du bloc `socle:poses-du-plugin` d'un `.prettierignore` ; `null` sans fichier, sans bloc ou sans ligne. */
+export function lignesDesPoses(prettierignore) {
+  const lignes = (prettierignore ?? '').split(/\r?\n/).map((l) => l.trim());
+  const [debut, fin] = [lignes.indexOf('# socle:poses-du-plugin'), lignes.indexOf('# /socle:poses-du-plugin')];
+  const bloc = debut >= 0 && fin > debut ? lignes.slice(debut + 1, fin).filter((l) => l && !l.startsWith('#')) : [];
+  return bloc.length > 0 ? bloc : null;
+}
+
 /**
- * Un fichier que le hook d'après-édition passe à Prettier puis ESLint. Jamais une copie d'un script du plugin, même
- * quand le bloc manque à `.prettierignore` : reformatée, elle ne serait plus conforme, et la relecture la relirait.
+ * Un fichier que le hook d'après-édition passe à Prettier puis ESLint. Jamais une copie d'un script du plugin :
+ * reformatée, elle ne serait plus conforme, et la relecture la relirait. `poses` sont les lignes du bloc du projet
+ * (`lignesDesPoses`), un fichier ou un dossier chacune ; sans bloc, aucun fichier des dossiers posés ne passe.
  */
-export const lintable = (chemin) =>
+export const lintable = (chemin, poses = null) =>
   /\.(ts|tsx|mjs|js)$/.test(chemin) &&
   !/(^|\/)(node_modules|dist|\.next|\.expo|coverage|\.turbo)\//.test(chemin) &&
-  !DOSSIERS_POSES.some((d) => chemin.startsWith(d));
+  !(poses ?? DOSSIERS_POSES).some((l) => (l.endsWith('/') ? chemin.startsWith(l) : chemin === l));
 
 /**
  * Nom d'une branche tel que GitHub le lira, ou `null` s'il porte des blancs autour (`" develop"`) :

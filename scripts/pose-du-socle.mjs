@@ -560,7 +560,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     // Les déclarations des étapes de la chaîne (skill `documentation-seule`) : les chemins que leurs scripts ouvrent.
     // `check:tickets` : `docs/` (tickets.mjs, coherence-doc.mjs et maj-preuves lisent les tickets, specs, cartes,
     // règles et fiches sous docs/ ; maj-preuves, tout ticket changé, où qu'il soit), le glossaire (coherence-doc.mjs : GLOSSARY.md, sinon CONTEXT.md) ;
-    // poses-du-plugin.mjs ne lit que .prettierignore. `check:ci` cherche dans `docs/adr/`
+    // poses-du-plugin.mjs ne lit que .prettierignore et eslint.config.mjs. `check:ci` cherche dans `docs/adr/`
     // les ADR des écarts. Les autres ne lisent que des scripts ou de la configuration.
     declarer(
       ['check:tickets', ['docs/', '**/*.issue.md', 'GLOSSARY.md', 'CONTEXT.md']],
