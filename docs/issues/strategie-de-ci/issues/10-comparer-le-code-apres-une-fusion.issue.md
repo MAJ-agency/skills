@@ -105,3 +105,5 @@ Sur un dépôt d'essai privé sous GitHub Actions, avec les gabarits du ticket :
 Sous CircleCI, le workflow `pr` d'une PR qui part de la branche publie les mêmes noms que celui du push du parent. Il est écarté, reconnu à son statut `pr-titre`.
 
 2026-12-28 — `commits/<sha>/pulls` rend aussi la PR d'une fusion dans une branche qui n'est pas celle par défaut : essayé sur deux fusions de `MAJ-agency/skills` dans un `sujet/…`. Une livraison dans `main`, quand `develop` est la branche par défaut, est donc comparée.
+
+2026-12-28 — Revue de ticket, deux tours de trois agents neufs : huit bloquants et un défaut de code corrigés. Les corrections du second tour n'ont pas été relues. Le détail est dans la PR — maj-skills:axe-de-relecture
