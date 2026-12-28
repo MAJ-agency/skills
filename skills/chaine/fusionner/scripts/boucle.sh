@@ -962,7 +962,7 @@ while :; do
       elif [[ "$derniere" == *"CI non déclenchée"* ]]; then
         echo "[#$n] sans CI : de côté jusqu'à la prochaine fusion"
         attente_fusion="$attente_fusion$n "
-      elif [[ "$derniere" == "[#$n] checks exigés toujours en attente après 60 min"* ]]; then
+      elif [[ "$derniere" == "[#$n] checks exigés toujours en attente après "* ]]; then
         # Un contrôle exigé encore en attente au bout de l'attente du passage (A-2) : la PR est mise de côté, jamais un
         # ARRÊT de toute la boucle ; la file la dira « CI figée » si rien ne le met à jour.
         echo "[#$n] CI toujours en attente : de côté jusqu'à la prochaine fusion"

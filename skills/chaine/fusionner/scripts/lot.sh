@@ -38,7 +38,7 @@
 #   7  aucun lot (désactivé, première candidate non groupable, moins de deux PR) : la dernière ligne `classique #<n>`
 #      nomme la PR à passer seule
 #   8  LOT ROUGE : checks exigés rouges sur le sommet du lot ; PR du lot fermée, suspectes notées, aucune PR renvoyée
-#   3  lot impossible à juger (push refusé, PR du lot refusée, CI non déclenchée, CI qui ne finit pas en 60 min, fusion
+#   3  lot impossible à juger (push refusé, PR du lot refusée, CI non déclenchée, CI qui ne finit pas dans `attenteCi`, fusion
 #      refusée durablement) : PR du lot fermée ; la boucle suspend les lots jusqu'à sa fin et passe les PR seules
 #   5  reprise : GitHub illisible, develop bougé trois fois, une PR prise changée (sommet, étiquette, verdict) ou en
 #      conflit avec develop : PR du lot fermée, lot reformé au tour suivant
@@ -294,15 +294,19 @@ noter_suspectes() { # <taille> <numéros>…
 }
 
 # ── 5. CI, second contrôle, ascendance ──────────────────────────────────────────────────────────────────────────
-tour=0
-while :; do
-  tour=$((tour + 1))
+rafraichir_verrous() { # le verrou de chaque PR prise
+  local i
   for i in "${!VERROUS_PR[@]}"; do
     [ -n "${VERROUS_PR[$i]}" ] || continue
     PASSAGE_PR=${VERROUS_PR[$i]} PASSAGE_COMMENTAIRE=${VERROUS_ID[$i]}; rafraichir_passage
   done
   PASSAGE_PR='' PASSAGE_COMMENTAIRE=''
-  rouges=$(attendre_ci "$LOT_PR" "$sommet") && rc=0 || rc=$?
+}
+tour=0
+while :; do
+  tour=$((tour + 1))
+  rafraichir_verrous
+  rouges=$(ATTENDRE_CI_RAFRAICHIR=rafraichir_verrous attendre_ci "$LOT_PR" "$sommet") && rc=0 || rc=$?
   case $rc in
     0) ;;
     1)
@@ -311,7 +315,7 @@ while :; do
     2) sortir_ferme 3 "aucun check sur le sommet du lot #$LOT_PR après 5 min : CI non déclenchée sur lot/ (réglage de la CI à vérifier) ; lots suspendus" ;;
     5) sortir_ferme 5 "GitHub illisible pendant l'attente de la CI du lot : reprise" ;;
     6) sortir_ferme 3 "réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop" ;;
-    *) sortir_ferme 3 "CI du lot #$LOT_PR toujours en attente après 60 min : lots suspendus" ;;
+    *) sortir_ferme 3 "CI du lot #$LOT_PR toujours en attente après $(attente_ci_reglee 2>/dev/null) min : lots suspendus" ;;
   esac
   sommet_lu=$(pr_sommet "$LOT_PR") || sortir_ferme 5 "GitHub illisible à la relecture du sommet du lot : reprise"
   [ "$sommet_lu" = "$sommet" ] || sortir_ferme 5 "la branche du lot a bougé pendant la CI : reprise"

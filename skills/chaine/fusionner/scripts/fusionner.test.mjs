@@ -185,6 +185,27 @@ test("passer.sh : un contrôle exigé toujours en attente est nommé, et la bouc
   assert.equal(b8.etat().pulls[0].merged_at ?? null, null);
 });
 
+test("passer.sh sous `attenteCi` : la durée réglée est dite, et la boucle met encore la PR de côté", () => {
+  const d = depotJouet();
+  d.publierChaine();
+  d.ecrire(".claude/chaine.json", JSON.stringify({ attenteCi: 61 }));
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  const sommet = d.branche("feat/figee", "origin/develop", { "docs/f.md": "f\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({
+    exiges: ["qualite"],
+    checks: { [sommet]: { qualite: ["SUCCESS", "SUCCESS", "SUCCESS", "IN_PROGRESS"] } },
+    pulls: [pr(30, "feat/figee", { title: "docs(demo): figee" })],
+  });
+  const b = d.lancer(script("boucle.sh"));
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  assert.match(b.stdout, /^\[#30\] checks exigés toujours en attente après 61 min : qualite ; de côté/m);
+  assert.match(b.stdout, /^\[#30\] CI toujours en attente : de côté jusqu'à la prochaine fusion$/m);
+  assert.doesNotMatch(b.stdout, /ARRÊT/);
+});
+
 const ADR = "docs/adr";
 const index = (...adr) => adr.map((f) => `- ${f}\n`).join("");
 

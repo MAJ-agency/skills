@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
 const { environnementDeBanc } = await import(existsSync(new URL("./depot-jouet.mjs", import.meta.url)) ? "./depot-jouet.mjs" : "../../sujet/scripts/depot-jouet.mjs");
@@ -50,6 +50,7 @@ function creerJouet(etats, { rcBoucle = 0, sorties = [], contrat, apresLancement
   const fichierBoot = join(dir, "boot_id");
   if (boot !== null) writeFileSync(fichierBoot, `${boot}\n`);
   copyFileSync(VEILLE, join(dir, "veille.sh"));
+  copyFileSync(join(dirname(VEILLE), "github.sh"), join(dir, "github.sh"));
   writeFileSync(
     join(dir, "boucle.sh"),
     `#!/usr/bin/env bash
@@ -471,6 +472,14 @@ test("défauts : durée 75 min, marge 40 min, et BOUCLE_ECHEANCE transmise à la
   const echeance = Number(r.echeance);
   assert.ok(Number.isInteger(echeance), `échéance notée : ${r.echeance}`);
   assert.ok(Math.abs(echeance - (avant + 80 * 60)) <= 5, `échéance ${echeance}, attendue ${avant + 80 * 60}`);
+});
+
+test("marge par défaut : `attenteCi` au-delà de 60 min l'allonge d'autant, pour qu'un passage finisse avant la limite ; --marge donnée l'emporte", () => {
+  const contrat = { attenteCi: 90 };
+  const allongee = veilleJouet([""], { args: ["--pause", "0.2", "--sondes", "0"], contrat });
+  assert.match(allongee.stdout, /\(marge 70 min\)$/m, allongee.stdout + allongee.stderr);
+  const donnee = veilleJouet([""], { args: ["--pause", "0.2", "--sondes", "0", "--marge", "45"], contrat });
+  assert.match(donnee.stdout, /\(marge 45 min\)$/m);
 });
 
 test("--marge invalide (non entière, 120 ou plus) : sortie 64, un message qui nomme --marge ; --duree décimale acceptée", () => {
