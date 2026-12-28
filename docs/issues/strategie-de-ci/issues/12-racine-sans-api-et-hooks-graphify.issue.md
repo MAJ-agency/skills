@@ -1,6 +1,6 @@
 # La racine d'un dépôt sans API, et tous les hooks de graphify
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#398
 Type: bug
 Modèle: sonnet — des gabarits à corriger et deux relais de hook, avec leurs bancs.
 Blocked by: 11
