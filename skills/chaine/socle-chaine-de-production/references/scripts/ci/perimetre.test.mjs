@@ -491,7 +491,7 @@ for (const [nom, jouer] of Object.entries(CI_JOUEES)) {
       const vert = await jouer({ push: branche, comparer: async (cas) => (recus.push(cas), VERIFIE) });
       assert.deepEqual([vert.code, vert.resultat.evenement, vert.resultat.pret, vert.resultat.code, vert.resultat.api], [0, 'push', false, false, false], branche);
       assert.deepEqual(vert.resultat.notes, [`Push sur ${branche}.`, 'Code identique']);
-      assert.deepEqual(recus, [{ sha: vert.resultat.tete_sha, branche }]);
+      assert.deepEqual(recus.map(({ arrete, ...cas }) => cas), [{ sha: vert.resultat.tete_sha, branche, parent: 'p'.repeat(40) }]);
       const leve = async () => {
         throw new Error('module absent');
       };
@@ -515,6 +515,21 @@ for (const [nom, jouer] of Object.entries(CI_JOUEES)) {
       assert.equal(await compare('develop', { apresFusionDevelop }), false, String(apresFusionDevelop));
       for (const branche of ['main', 'staging']) assert.equal(await compare(branche, { apresFusionDevelop }), true, `${branche}, ${apresFusionDevelop}`);
     }
+  });
+
+  // A-29 : le périmètre a-t-il pu arrêter un job sur la PR ? Recalculé sur le diff du premier parent au commit poussé.
+  test(`${nom}, après une fusion : un job arrêté par le diff se recalcule comme sur la PR ; un diff vide ou illisible lève`, async () => {
+    const arrete = async (push, fichiers, ci) => {
+      let cas;
+      await jouer({ push, fichiers, ci, comparer: async (c) => ((cas = c), VERIFIE) });
+      return cas.arrete();
+    };
+    for (const [fichiers, surDevelop, surMain] of [[WEB, true, false], [API, false, false], [[...WEB, ...API], false, false], [DOC, true, true], [['pnpm-lock.yaml'], false, false]]) {
+      assert.equal(await arrete('develop', fichiers), surDevelop, `develop, ${fichiers}`);
+      for (const branche of ['main', 'staging']) assert.equal(await arrete(branche, fichiers), surMain, `${branche}, ${fichiers}`);
+    }
+    assert.equal(await arrete('develop', WEB, { testDb: 'toujours' }), false, 'testDb à toujours : test-db a joué');
+    await assert.rejects(arrete('develop', []), /ne change rien/);
   });
 
   test(`${nom}, une PR n'appelle pas la comparaison`, async () => {
@@ -543,6 +558,7 @@ test('en ligne de commande, à un push : arrêt vert, puis contrôle complet san
   let panne = false;
   const recus = [];
   let sha;
+  let parent;
   const serveur = createServer((req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://x');
     recus.push(req.headers.authorization);
@@ -554,12 +570,14 @@ test('en ligne de commande, à un push : arrêt vert, puis contrôle complet san
       pulls: searchParams.get('state') === 'open' ? ouvertes : [],
       [`commits/${sha}/pulls`]: [laPr],
       [`commits/${tete}/pulls`]: [laPr],
+      // Le parent, un push direct dont la CI est rouge.
+      [`commits/${parent}/statuses`]: ['perimetre', 'qualite', 'test-db'].map((j, i) => statut(i + 90, `ci/circleci: ${j}`, 'failure', '07:00')),
       [`git/commits/${sha}`]: { tree: { sha: 'c'.repeat(40) } },
       [`git/commits/${tete}`]: { tree: { sha: 'c'.repeat(40) } },
       'rules/branches/develop': [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: exige }] } }],
       'branches/develop': { protection: { enabled: false } },
       'issues/12/events': [],
-      'actions/runs': { total_count: 1, workflow_runs: [{ id: 1, check_suite_id: 1, event: 'pull_request', path: '.github/workflows/ci.yml', created_at: h('09:00'), status: 'completed', conclusion: 'success' }] },
+      'actions/runs': searchParams.get('head_sha') === parent ? { total_count: 0, workflow_runs: [] } : { total_count: 1, workflow_runs: [{ id: 1, check_suite_id: 1, event: 'pull_request', path: '.github/workflows/ci.yml', created_at: h('09:00'), status: 'completed', conclusion: 'success' }] },
       [`commits/${tete}/check-runs`]: { total_count: 1, check_runs: [{ id: 1, name: 'qualite', app, check_suite: { id: 1 }, status: 'completed', conclusion: 'success', started_at: h('09:01') }] },
       [`commits/${tete}/statuses`]: ['perimetre', 'qualite', 'test-db'].flatMap((j, i) => [statut(2 * i + 1, `ci/circleci: ${j}`, 'pending', '09:01'), statut(2 * i + 2, `ci/circleci: ${j}`, 'success', '09:20')]),
     };
@@ -578,6 +596,12 @@ test('en ligne de commande, à un push : arrêt vert, puis contrôle complet san
     g('init', '--quiet');
     g('add', '.');
     g('commit', '--quiet', '--no-gpg-sign', '-m', 'a');
+    parent = g('rev-parse', 'HEAD');
+    // Une PR de code, qui n'a arrêté aucun job.
+    mkdirSync(join(dossier, 'packages'));
+    writeFileSync(join(dossier, 'packages/a.ts'), 'a');
+    g('add', '.');
+    g('commit', '--quiet', '-m', 'b');
     sha = g('rev-parse', 'HEAD');
     const jouer = (plus) =>
       new Promise((fini) => {
@@ -615,6 +639,11 @@ test('en ligne de commande, à un push : arrêt vert, puis contrôle complet san
       ouvertes[0].draft = true;
       await arret(enCircleci);
     }
+    // Une PR qui a pu arrêter test-db : la CI du parent compte.
+    mkdirSync(join(dossier, 'scripts/ci'), { recursive: true });
+    writeFileSync(join(dossier, 'scripts/ci/jobs.json'), JSON.stringify({ drapeaux: { api: ['apps/api/'] }, sansJobLourd: ['packages/'] }));
+    await complet(enActions, /Contrôle complet : aucun run de \.github\/workflows\/ci\.yml n'a vérifié le commit précédent de develop/);
+    await complet(enCircleci, /Contrôle complet : le contrôle « ci\/circleci: qualite » est rouge sur le commit précédent de develop/);
     panne = true;
     await complet(enCircleci, /Contrôle complet : API GitHub .* : 500/);
     await complet(enActions, /Contrôle complet : API GitHub .* : 500/);

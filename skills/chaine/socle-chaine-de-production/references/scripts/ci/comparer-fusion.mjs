@@ -3,14 +3,17 @@
 // scripts/ci/perimetre.mjs à un push (skill socle-chaine-de-production, ADR « CI sur CircleCI ou GitHub Actions »,
 // point 11). Déjà vérifié : la CI s'arrête verte. Sinon, ou dans le doute, elle joue tout.
 //
-// Quatre conditions, toutes exigées :
+// Cinq conditions, toutes exigées :
 //   1. une PR fusionnée, que GitHub associe au commit, a pour base la branche poussée et pour `merge_commit_sha` ce
 //      commit. GitHub peut l'associer avec retard : elle est relue pendant une minute au plus ;
 //   2. le commit de tête de la PR et le commit poussé ont la même empreinte de code (`tree.sha`) ;
 //   3. la branche exige au moins un contrôle (rulesets et ancienne protection réunis) ;
 //   4. sur le commit de tête, chaque contrôle exigé et chaque job que ce push jouerait est en succès : sous GitHub
 //      Actions, les jobs des runs de ci.yml sur la PR, et ces runs ; sous CircleCI, les jobs du workflow `push`, sans
-//      `perimetre`.
+//      `perimetre` ;
+//   5. si le périmètre a pu arrêter un job sur la PR (documentation seule, job lourd que le diff ne concerne pas), le
+//      premier parent du commit porte en succès les jobs de la CI de son propre push. Sinon, un code que rien n'a vérifié
+//      dans la branche passerait sous la PR suivante. Une PR qui a tout joué n'en dépend pas.
 //
 // Quel passage compte. Seul `success` est vert. Le passage le plus récent de chaque contrôle est jugé. Pour les jobs de
 // la CI du projet, et eux seuls, un passage est d'abord écarté, quel que soit son résultat, s'il a commencé avant
@@ -177,7 +180,7 @@ async function runsActions(lire, tete, depart) {
     runs.map((r) => {
       exiger(Number.isInteger(r.check_suite_id) && Number.isInteger(r.id) && typeof r.event === 'string' && typeof r.path === 'string', illisible('actions/runs'));
       const debut = instant(r.created_at, `run ${r.id}`);
-      return [r.check_suite_id, { fichier: r.path.split('@')[0], debut, ordre: r.id, etat: etatDuCheck(r), ecarte: r.event === 'push' || debut < depart }];
+      return [r.check_suite_id, { fichier: r.path.split('@')[0], evenement: r.event, branche: r.head_branch, debut, ordre: r.id, etat: etatDuCheck(r), ecarte: r.event === 'push' || debut < depart }];
     }),
   );
 }
@@ -207,19 +210,48 @@ async function passagesDesStatuts(lire, tete, depart) {
     const premier = (duProjet && departs.get(workflow)) || statuts[0];
     let etat = dernier.etat === 'success' ? null : (ETATS[dernier.etat] ?? `« ${dernier.etat} »`);
     if (duProjet && !departs.has(workflow)) etat ??= 'sans départ connu';
-    return { nom, source: 'statut', app: null, debut: premier.debut, ordre: premier.ordre, etat, ecarte: duProjet && premier.debut <= depart };
+    return { nom, source: 'statut', app: null, workflow, debut: premier.debut, ordre: premier.ordre, etat, ecarte: duProjet && premier.debut <= depart };
   });
 }
 
-/** Le contrôle `nom` est en succès : le dernier passage de chacune de ses sources ; lève la raison sinon. */
-function juger(passages, { nom, app = null }, pr) {
+/** Le contrôle `nom` est en succès sur `ou` : le dernier passage de chacune de ses sources ; lève la raison sinon. */
+function juger(passages, { nom, app = null }, ou) {
   const gardes = passages.filter((p) => p.nom === nom && !p.ecarte);
   const autreApplication = app !== null && gardes.length > 0 && !gardes.some((p) => p.app === app || p.app === null);
-  exiger(gardes.length > 0 && !autreApplication, `le contrôle « ${nom} » est absent sur la PR #${pr.number}`);
+  exiger(gardes.length > 0 && !autreApplication, `le contrôle « ${nom} » est absent sur ${ou}`);
   for (const source of new Set(gardes.map((p) => p.source))) {
     const dernier = gardes.filter((p) => p.source === source).sort(parDebut).at(-1);
-    exiger(dernier.etat === null, `le contrôle « ${nom} » est ${dernier.etat} sur la PR #${pr.number}`);
+    exiger(dernier.etat === null, `le contrôle « ${nom} » est ${dernier.etat} sur ${ou}`);
   }
+}
+
+/** Les jobs du workflow `push` de CircleCI, sous le nom de leur contrôle, sans `perimetre`. */
+async function jobsDuPush(config) {
+  const { jobsDuWorkflow } = await import('../verify/ci.mjs');
+  const jobs = jobsDuWorkflow(config(), 'push').filter((j) => j !== 'perimetre');
+  exiger(jobs.length > 0, 'aucun job lu dans le workflow `push`');
+  return jobs.map((j) => ({ nom: `${PREFIXE_CIRCLECI}${j}` }));
+}
+
+/** Condition 5 : la CI du push du premier parent, comparaison ou CI complète, est en succès. */
+async function parentVerifie({ lire, parent, branche, ci, config }) {
+  exiger(SHA.test(parent ?? ''), 'premier parent du commit illisible');
+  const ou = `le commit précédent de ${branche} (${parent.slice(0, 7)})`;
+  if (ci === 'circleci') {
+    const statuts = (await passagesDesStatuts(lire, parent, 0)).map((p) => ({ ...p, etat: p.etat === 'sans départ connu' ? null : p.etat }));
+    // Le workflow `pr` d'une PR qui part de cette branche publie les mêmes noms : `pr-titre` n'est que chez lui.
+    const autres = new Set(statuts.filter((p) => p.nom === `${PREFIXE_CIRCLECI}pr-titre`).map((p) => p.workflow));
+    const duPush = statuts.filter((p) => !autres.has(p.workflow));
+    for (const c of await jobsDuPush(config)) juger(duPush, c, ou);
+    return;
+  }
+  const runs = await runsActions(lire, parent, 0);
+  const run = [...runs.values()].filter((r) => r.fichier === WORKFLOW_CI && r.evenement === 'push' && r.branche === branche).sort(parDebut).at(-1);
+  exiger(run, `aucun run de ${WORKFLOW_CI} n'a vérifié ${ou}`);
+  const passages = (await passagesDesChecks(lire, parent, runs, 0)).filter((p) => p.run === run).map((p) => ({ ...p, ecarte: false }));
+  exiger(passages.length > 0, `aucun contrôle sur ${ou}`);
+  for (const nom of new Set(passages.map((p) => p.nom))) juger(passages, { nom }, ou);
+  exiger(run.etat === null, `le dernier run de ${WORKFLOW_CI} est ${run.etat} sur ${ou}`);
 }
 
 /** Sous CircleCI, une PR prête part de la branche poussée : ses contrôles seront ceux de ce push. */
@@ -229,34 +261,34 @@ async function aucunePrDeLaBranche(lire, branche, proprietaire) {
   exiger(!pr, `la PR #${pr?.number}, de ${branche} vers ${pr?.base?.ref}, attend les contrôles de ce commit`);
 }
 
-async function verifier({ sha, branche, ci, lire, attendre, proprietaire, config, delai, pas }) {
+/** Conditions 1 à 4 ; rend la PR. */
+async function prVerifiee({ sha, branche, ci, lire, attendre, proprietaire, config, delai, pas }) {
   exiger(SHA.test(sha ?? ''), 'commit poussé illisible');
   if (ci === 'circleci') await aucunePrDeLaBranche(lire, branche, proprietaire);
   const pr = await prDuCommit({ lire, attendre, sha, branche, delai, pas });
   const tete = pr.head.sha;
+  const laPr = `la PR #${pr.number}`;
   exiger((await empreinte(lire, tete)) === (await empreinte(lire, sha)), `le code diffère de celui de la PR #${pr.number}`);
   const exiges = await controlesExiges(lire, branche);
   let depart = 0;
   for (const p of [pr, ...(await autresPr(lire, pr, branche))]) depart = Math.max(depart, await departDesPassages(lire, p));
 
   if (ci === 'circleci') {
-    const { jobsDuWorkflow } = await import('../verify/ci.mjs');
-    const jobs = jobsDuWorkflow(config(), 'push').filter((j) => j !== 'perimetre');
-    exiger(jobs.length > 0, 'aucun job lu dans le workflow `push`');
+    const jobs = await jobsDuPush(config);
     const passages = await passagesDesStatuts(lire, tete, depart);
     // Le jeton de lecture de CircleCI ne lit pas toujours les check-runs : ils ne se lisent que si l'un d'eux est exigé.
     if (exiges.some(({ nom }) => !nom.startsWith(PREFIXE_CIRCLECI))) passages.push(...(await passagesDesChecks(lire, tete, null, depart)));
-    for (const c of [...exiges, ...jobs.map((j) => ({ nom: `${PREFIXE_CIRCLECI}${j}` }))]) juger(passages, c, pr);
+    for (const c of [...exiges, ...jobs]) juger(passages, c, laPr);
     return pr;
   }
 
   const runs = await runsActions(lire, tete, depart);
   const passages = [...(await passagesDesChecks(lire, tete, runs, depart)), ...(await passagesDesStatuts(lire, tete, null))];
-  for (const c of exiges) juger(passages, c, pr);
+  for (const c of exiges) juger(passages, c, laPr);
   const runsDeLaCi = [...runs.values()].filter((r) => r.fichier === WORKFLOW_CI && !r.ecarte);
   const jobs = new Set(passages.filter((p) => runsDeLaCi.includes(p.run)).map((p) => p.nom));
   exiger(jobs.size > 0, `aucun run de ${WORKFLOW_CI} n'a vérifié la PR #${pr.number}`);
-  for (const nom of jobs) juger(passages, { nom }, pr);
+  for (const nom of jobs) juger(passages, { nom }, laPr);
   // Un job qui attend un autre job n'a pas encore de contrôle : seul le run terminé les a tous. Tous les runs gardés sont
   // jugés : GitHub peut créer celui d'un brouillon après celui de la sortie du brouillon, qu'il annule alors.
   for (const run of runsDeLaCi) exiger(run.etat === null, `un run de ${WORKFLOW_CI} est ${run.etat} sur la PR #${pr.number}`);
@@ -265,12 +297,14 @@ async function verifier({ sha, branche, ci, lire, attendre, proprietaire, config
 
 /**
  * Le commit `sha`, poussé sur `branche`, est-il déjà vérifié ? Rend `{ verifie, note }`, sans jamais lever.
+ * `parent` : son premier parent ; `arrete()` : le périmètre a-t-il pu arrêter un job sur la PR ? Lève si le diff ne se lit pas.
  * `ci` : `actions` ou `circleci`. `lire(chemin)` rend `{ corps, suite }`, une page de l'API GitHub, `suite` vrai s'il en
  * reste une ; `attendre(ms)` rend une promesse ; `config()` rend le texte de .circleci/config.yml.
  */
 export async function comparerFusion({ delai = ATTENTE_PR_MS, pas = PAS_PR_MS, ...entree }) {
   try {
-    const pr = await verifier({ delai, pas, ...entree });
+    const pr = await prVerifiee({ delai, pas, ...entree });
+    if (entree.arrete() !== false) await parentVerifie(entree);
     return { verifie: true, note: `Code identique à celui de la PR #${pr.number}, contrôles verts : rien à rejouer.` };
   } catch (e) {
     return { verifie: false, note: `Contrôle complet : ${e?.message ?? e}.` };

@@ -7,7 +7,7 @@ Blocked by: —
 Dépendances: aucune nouvelle
 Fichiers chauds: sous `skills/chaine/socle-chaine-de-production/` : `references/scripts/ci/comparer-fusion.mjs` (nouveau) et son test, `references/scripts/ci/perimetre.mjs` et son test, `references/ci/ci.yml`, `references/circleci/config.yml`, `references/scripts/verify/ci.mjs` et son test, `references/chaine.json`, `references/formulaire-ci.json`, `references/admin.md`, `references/rules/perimetre-ci.md`, les ADR gabarits `ci-sur-circleci` et `ecart-de-ci`, `SKILL.md`, `scripts/changer-de-ci.mjs` et son test, `scripts/formulaire-ci.test.mjs` ; et `scripts/pose-du-socle.mjs`, `scripts/depot.test.mjs`, `scripts/bancs-lisent.json`, `skills/chaine/architecte/SKILL.md`, `skills/chaine/analyse-ci/SKILL.md`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`, `graphify-out/`
 
-Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (règles 5 à 7 ; A-28).
+Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (règles 5 à 7 ; A-28, A-29).
 
 ## Le besoin
 
@@ -17,11 +17,12 @@ Les gabarits actuels ne lancent rien après une fusion dans `develop`, et rejoue
 
 ## Ce qui est à faire
 
-1. **La comparaison**, dans un script neuf, `scripts/ci/comparer-fusion.mjs`, appelé par `perimetre.mjs` pour un push sur `develop`, `main` ou `staging`. Le commit poussé est « déjà vérifié » si une PR remplit les quatre conditions :
+1. **La comparaison**, dans un script neuf, `scripts/ci/comparer-fusion.mjs`, appelé par `perimetre.mjs` pour un push sur `develop`, `main` ou `staging`. Le commit poussé est « déjà vérifié » si une PR remplit les quatre premières conditions, et, quand elle s'applique, la cinquième :
    - GitHub l'associe au commit (`GET commits/<sha>/pulls`), elle est fusionnée, sa base est la branche poussée, et son `merge_commit_sha` est le commit ;
    - le commit de tête de la PR et le commit poussé ont la même empreinte de code (`tree.sha` de `GET git/commits/<sha>`), que la fusion soit un squash ou un commit de merge ;
    - la règle de protection de la branche exige au moins un contrôle. Les contrôles exigés sont l'union des rulesets (`GET rules/branches/<branche>`) et de l'ancienne protection (champ `protection` de `GET branches/<branche>`) ;
-   - sur le commit de tête, chaque contrôle exigé et chaque job que ce push jouerait est en succès (point 2). Ces jobs sont, sous GitHub Actions, tous ceux du run de `ci.yml` sur la PR ; sous CircleCI, ceux du workflow `push` de `.circleci/config.yml`, sans `perimetre`, lus comme le fait `scripts/verify/ci.mjs`. `pr-titre` n'en fait pas partie.
+   - sur le commit de tête, chaque contrôle exigé et chaque job que ce push jouerait est en succès (point 2). Ces jobs sont, sous GitHub Actions, tous ceux du run de `ci.yml` sur la PR ; sous CircleCI, ceux du workflow `push` de `.circleci/config.yml`, sans `perimetre`, lus comme le fait `scripts/verify/ci.mjs`. `pr-titre` n'en fait pas partie ;
+   - (A-29) si le périmètre a pu arrêter un job sur la PR (documentation seule, ou job lourd que le diff ne concerne pas), le premier parent du commit poussé porte, en succès, chaque job de la CI de son propre push, comparaison ou CI complète. Le passage le plus récent compte ; sous GitHub Actions, seul un run lancé par `push` compte. Les jobs arrêtés se recalculent sans API, avec `decider` et `jobsLourds`, sur le diff du premier parent au commit poussé. Un diff vide ou illisible, ou un parent illisible : contrôle complet.
 
    Déjà vérifié : `pret` est faux, chaque job s'arrête vert. Sinon, la CI joue tout, comme aujourd'hui sur `main`.
 2. **Quel passage compte.** Seul `success` est vert : sauté, neutre, annulé, en cours ou absent ne le sont pas. Un job que le périmètre a arrêté parce que le diff ne le concerne pas (règle 7) est en succès, et compte. Le passage le plus récent de chaque contrôle est jugé. Pour les jobs de la CI du projet, et eux seuls, trois sortes de passages sont d'abord écartées, quel que soit leur résultat ; un job auquel il n'en reste aucun est absent. Un contrôle exigé venu d'ailleurs, comme CodeQL ou Aikido, n'en perd aucun : il vérifie aussi un brouillon (A-19). Les passages écartés :
@@ -50,7 +51,9 @@ Les gabarits actuels ne lancent rien après une fusion dans `develop`, et rejoue
   - sous CircleCI, jobs lus dans `config.yml` : un job du workflow `push` rouge et non exigé, contrôle complet ; `perimetre` rouge et non exigé, arrêt ;
   - API en erreur à chacun des appels, réponse mal formée, jeton absent : contrôle complet, sortie 0 ;
   - PR associée au deuxième essai : arrêt ; jamais associée après une minute : contrôle complet ;
-  - contrôle rouge sur la seconde page : contrôle complet.
+  - contrôle rouge sur la seconde page : contrôle complet ;
+  - (A-29) sous les deux CI, PR qui a pu arrêter un job : parent rouge, annulé, en cours ou sans contrôle, contrôle complet ; parent vert par une comparaison ou par une CI complète, arrêt ;
+  - (A-29) sous les deux CI, parent rouge et PR qui a tout joué : arrêt ; vers `main`, parent rouge : arrêt pour une PR de code, contrôle complet pour une PR de documentation seule.
 - `perimetre.test.mjs`, sous les deux CI : `comparer` et `tout` sur `develop` ; `main` et `staging` comparent avec `tout` ; clé absente ; valeur inconnue. Sous CircleCI, une PR ouverte de `develop` vers `main` fait tout jouer, une vers `staging` aussi, un brouillon non ; un pipeline lancé à la main joue tout. Une PR n'appelle pas la comparaison.
 - `ci.test.mjs` : `rien` refusé, avec `comparer` dans le message ; une CI qu'un push sur `develop`, `main` ou `staging` ne lance pas est refusée.
 - `depot.test.mjs` : les déclencheurs des deux gabarits ; le jeton, donné à la seule étape du périmètre, et vide sur une PR ; les quatre permissions en lecture ; le contexte du job `perimetre` du workflow `push`.
@@ -92,3 +95,10 @@ Sur un dépôt d'essai privé sous GitHub Actions, avec les gabarits du ticket :
 2026-12-28 — La section « Mesure » n'est pas jouée par la session, qui n'a accès qu'à ce dépôt : l'architecte la joue sur le dépôt d'essai après la fusion.
 
 2026-12-28 — Fichiers touchés hors de la liste, parce que leur texte disait l'ancien comportement ou nommait les scripts à poser : `CONTEXT.md`, `CONTENU.md` du socle de la chaîne, `scripts/ci/jobs.json` du gabarit (son commentaire), `skills/monorepo/documentation-seule/SKILL.md`.
+
+2026-12-28 — Cinquième condition, ajoutée après la revue de la PR (A-29). L'architecte a demandé de vérifier son raisonnement : à empreinte identique, le diff du premier parent au commit poussé est contenu dans celui de la PR, donc le recalcul ne se trompe que vers plus de contrôles. Il tient, sauf dans deux cas :
+
+- **Un diff vide** : le contenu de la PR était déjà dans la branche. Le recalcul rendrait « tout a joué ». Il fait donc tout jouer.
+- **Le début de la branche de la PR poussé directement dans la base après ses contrôles**, quand la suite de la PR annule une partie de ce début. Ce cas n'est pas traité : il demande un push direct de commits déjà dans la PR.
+
+Sous CircleCI, le workflow `pr` d'une PR qui part de la branche publie les mêmes noms que celui du push du parent. Il est écarté, reconnu à son statut `pr-titre`.

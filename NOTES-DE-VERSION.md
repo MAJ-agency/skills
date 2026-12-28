@@ -4,11 +4,12 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 ## 10.8.0 — 2026-12-28
 
-Spec `docs/issues/strategie-de-ci/`, ticket 10 (`A-28`) : après une fusion, la CI d'un projet ne rejoue tout que si c'est utile.
+Spec `docs/issues/strategie-de-ci/`, ticket 10 (`A-28`, `A-29`) : après une fusion, la CI d'un projet ne rejoue tout que si c'est utile.
 
 ### Ce qui change
 
 - **Un push sur `develop`, `main` ou `staging` lance toujours la CI**, sous GitHub Actions comme sous CircleCI. Un script neuf, `scripts/ci/comparer-fusion.mjs`, compare le commit poussé à la PR fusionnée. Si le code est identique et que les contrôles de la PR sont verts, chaque job s'arrête vert. Sinon, ou dans le doute, tout joue. Un push direct, sans PR, est donc vérifié.
+- **Quand la PR a pu sauter un job**, par exemple `test-db` sur une PR qui ne touche que le web, la CI du commit précédent doit aussi être verte. Après une CI rouge ou annulée, tout rejoue jusqu'au premier vert.
 - **Le journal du périmètre dit pourquoi**, par exemple « Contrôle complet : le contrôle « test-db » est rouge sur la PR #12 ».
 - **`ci.apresFusionDevelop` vaut `comparer`, par défaut, ou `tout`.** La valeur `rien` disparaît, et `check:ci` la refuse. `check:ci` refuse aussi une CI qu'un push sur l'une des trois branches ne lance pas.
 - **Le formulaire de la CI** propose ces deux valeurs. La session ne lit plus la protection de `develop` avant de le poser.
@@ -20,6 +21,7 @@ Spec `docs/issues/strategie-de-ci/`, ticket 10 (`A-28`) : après une fusion, la 
 - Reporter les points 2, 4, 7 et 11, la table et les conséquences dans son ADR « CI sur CircleCI ou GitHub Actions ».
 - **Sous CircleCI**, avant de reposer la config : ajouter le droit _Commit statuses: read_ au jeton du contexte `<dépôt>-github-lecture`, qui a déjà _Pull requests: read_ et _Contents: read_. Sans lui, tout rejoue après chaque fusion. `docs/agents/chaine-admin.md` dit la limite de ce jeton quand CodeQL ou Aikido est exigé.
 - **Sous GitHub Actions**, aucun jeton à créer.
+- La première fusion après la repose peut tout rejouer : le commit précédent n'a pas encore de contrôle de push.
 
 ## 10.7.0 — 2026-12-28
 

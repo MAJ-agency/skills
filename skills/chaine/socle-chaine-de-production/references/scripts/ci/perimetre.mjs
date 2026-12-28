@@ -340,11 +340,23 @@ function lireChemins() {
 }
 
 /**
- * Le périmètre d'un push sur develop, main ou staging, sous les deux CI. `comparer({ sha, branche })` rend
+ * Le périmètre a-t-il pu arrêter un job sur la PR fusionnée dans `branche` ? Recalculé sur `fichiers`, le diff du premier
+ * parent au commit poussé. À code identique, ce diff est contenu dans celui de la PR : l'erreur ne va que vers « oui ».
+ * Un diff vide lève : le contenu de la PR était déjà dans la branche, et ce diff ne dit plus rien de celui de la PR.
+ */
+export function jobArrete(fichiers, { branche, chemins, jobs, ci }) {
+  if (fichiers.length === 0) throw new Error('le commit ne change rien au code de son premier parent');
+  const d = decider(fichiers, chemins);
+  const { drapeaux } = jobsLourds(fichiers, d, { jobs, chemins, tout: PROMOTION.includes(branche), testDb: reglagesCi(ci).testDb });
+  return Object.values(drapeaux).some((v) => !v);
+}
+
+/**
+ * Le périmètre d'un push sur develop, main ou staging, sous les deux CI. `comparer({ sha, branche, parent, arrete })` rend
  * `{ verifie, note }` (scripts/ci/comparer-fusion.mjs) ; null quand ce push ne se compare pas. Déjà vérifié : `pret`
  * faux, chaque job s'arrête vert. Dans tout autre cas, erreur comprise, tout est vérifié.
  */
-async function apresPush({ branche, tete, git, jobs, reglages, comparer }) {
+async function apresPush({ branche, tete, git, chemins, jobs, ci, comparer }) {
   // La plage poussée, approchée par le premier parent (squash : le commit ; merge d'un sujet : ses commits).
   let de = '';
   try {
@@ -353,11 +365,12 @@ async function apresPush({ branche, tete, git, jobs, reglages, comparer }) {
     /* premier commit : rien à relire */
   }
   let lu;
-  if (branche === 'develop' && reglages.apresFusionDevelop === 'tout') lu = { note: 'Contrôle complet : `ci.apresFusionDevelop` demande de tout rejouer.' };
+  const arrete = () => jobArrete(git('diff', '--name-only', '--no-renames', de, tete).split('\n').filter(Boolean), { branche, chemins, jobs, ci });
+  if (branche === 'develop' && reglagesCi(ci).apresFusionDevelop === 'tout') lu = { note: 'Contrôle complet : `ci.apresFusionDevelop` demande de tout rejouer.' };
   else if (!comparer) lu = { note: "Contrôle complet : ce pipeline n'est pas lancé par un push." };
   else
     try {
-      lu = await comparer({ sha: tete, branche });
+      lu = await comparer({ sha: tete, branche, parent: de, arrete });
     } catch (e) {
       lu = { note: `Contrôle complet : ${e?.message ?? e}.` };
     }
@@ -402,7 +415,7 @@ export async function executer({ env, git, chercher, attendre, chemins, jobs, ci
 
   if (mode(evenement, branche) === 'push') {
     // Un pipeline lancé à la main, ou d'un autre événement qu'un push, joue tout.
-    return apresPush({ branche, tete, git, jobs, reglages, comparer: evenement === 'push' ? comparer : null });
+    return apresPush({ branche, tete, git, chemins, jobs, ci, comparer: evenement === 'push' ? comparer : null });
   }
 
   const pr = await lirePr({ branche, chercher, attendre, delai, pas });
@@ -498,7 +511,7 @@ export async function executerActions({ env, git, evenement, chemins, jobs, ci, 
       return nonVerifie(1, 'push', tete, `Push sur ${JSON.stringify(branche)} : hors develop, main et staging, rien n'est vérifié.`);
     if (env.GITHUB_SHA && env.GITHUB_SHA !== tete)
       return nonVerifie(1, 'push', tete, `Le clone n'est pas au sommet poussé (${env.GITHUB_SHA}) : rien n'est vérifié.`);
-    return apresPush({ branche, tete, git, jobs, reglages, comparer });
+    return apresPush({ branche, tete, git, chemins, jobs, ci, comparer });
   }
 
   if (nom !== 'pull_request') return nonVerifie(1, nom, tete, `Événement ${JSON.stringify(nom)} : hors pull_request et push, rien n'est vérifié.`);

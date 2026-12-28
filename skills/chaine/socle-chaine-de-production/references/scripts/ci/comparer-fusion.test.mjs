@@ -4,10 +4,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ATTENTE_PR_MS, comparerFusion } from './comparer-fusion.mjs';
+import { jobArrete } from './perimetre.mjs';
 
 const POUSSE = 'a'.repeat(40);
 const TETE = 'b'.repeat(40);
 const CODE = 'c'.repeat(40);
+const PARENT = 'e'.repeat(40);
 const h = (heure) => `2026-01-05T${heure}Z`;
 const OUVERTE = h('08:00:00');
 const PRETE = h('10:00:00');
@@ -17,7 +19,7 @@ const CI = '.github/workflows/ci.yml';
 
 const laPr = (plus = {}) => ({ number: 12, merged_at: h('12:00:00'), merge_commit_sha: POUSSE, created_at: OUVERTE, draft: false, base: { ref: 'develop' }, head: { sha: TETE, label: 'o:feat/x' }, ...plus });
 let suivant = 1;
-const run = (suite, plus = {}) => ({ id: suivant++, check_suite_id: suite, event: 'pull_request', path: CI, created_at: h('10:00:03'), status: 'completed', conclusion: 'success', ...plus });
+const run = (suite, plus = {}) => ({ id: suivant++, check_suite_id: suite, event: 'pull_request', head_branch: 'feat/x', path: CI, created_at: h('10:00:03'), status: 'completed', conclusion: 'success', ...plus });
 const check = (name, suite, plus = {}) => ({ id: suivant++, name, app: { id: APP_ACTIONS, slug: 'github-actions' }, check_suite: { id: suite }, status: 'completed', conclusion: 'success', started_at: h('10:00:10'), ...plus });
 const codeql = (plus = {}) => check('CodeQL', 900, { app: { id: APP_CODEQL, slug: 'github-advanced-security' }, ...plus });
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -63,6 +65,7 @@ const vert = () => ({
   checks: [check('qualite', 1, { started_at: h('08:00:10') }), check('test-db', 1, { started_at: h('08:00:10') }), check('qualite', 2), check('test-db', 2)],
   statuts: [],
   ouvertes: [],
+  fichiers: ['apps/api/a.ts'],
 });
 /** Le même sous CircleCI, vers develop, qui exige `perimetre` en plus. */
 const vertCircleci = () => ({
@@ -73,6 +76,10 @@ const vertCircleci = () => ({
   statuts: ['perimetre', 'qualite', 'test-db', 'pr-titre'].flatMap((j) => jobCircleci(j)),
   config: CONFIG,
 });
+
+const requeteDuParent = (ressource, requete) => ressource.startsWith(`commits/${PARENT}/`) || requete.includes(`head_sha=${PARENT}`);
+// Le classement d'un projet : `test-db`, sous le drapeau `api`, ne joue que si le diff touche apps/api/ ou packages/.
+const CLASSEMENT = { jobs: { drapeaux: { api: ['apps/api/', 'packages/'] }, sansJobLourd: ['apps/web/'] }, chemins: { prefixes: ['docs/'], extensions: ['.md'], exclus: ['apps/', 'packages/'] } };
 
 /** Joue la comparaison sur un monde ; `panne(chemin)` rend une réponse imposée, ou lève. */
 async function jouer(monde, { ci = 'actions', panne = () => undefined, parPage = 100 } = {}) {
@@ -95,14 +102,19 @@ async function jouer(monde, { ci = 'actions', panne = () => undefined, parPage =
     if (ressource === `branches/${monde.branche}`) return { corps: monde.protection, suite: false };
     if (ressource === 'issues/12/events') return liste(monde.evenements);
     if (/^issues\/\d+\/events$/.test(ressource)) return liste(monde.evenementsAutres ?? []);
-    if (ressource === 'actions/runs') return liste(monde.runs, 'workflow_runs');
+    if (ressource === 'actions/runs' && !requeteDuParent(ressource, requete)) return liste(monde.runs, 'workflow_runs');
     if (ressource === `commits/${TETE}/check-runs`) return liste(monde.checks, 'check_runs');
     if (ressource === `commits/${TETE}/statuses`) return liste(monde.statuts);
     if (ressource === 'pulls') return liste(requete.includes('state=open') ? monde.ouvertes : (monde.prsDeLaBranche ?? []));
+    if (requeteDuParent(ressource, requete)) {
+      const { runs = [], checks = [], statuts = [] } = monde.parent ?? {};
+      if (ressource === 'actions/runs') return liste(runs, 'workflow_runs');
+      return ressource.endsWith('/check-runs') ? liste(checks, 'check_runs') : liste(statuts);
+    }
     throw new Error(`appel inattendu : ${chemin}`);
   };
   const attendre = async (ms) => void (attendu += ms);
-  const r = await comparerFusion({ sha: POUSSE, branche: monde.branche, ci, lire, attendre, proprietaire: 'o', config: () => monde.config });
+  const r = await comparerFusion({ sha: POUSSE, branche: monde.branche, ci, lire, attendre, proprietaire: 'o', config: () => monde.config, parent: monde.premierParent ?? PARENT, arrete: () => jobArrete(monde.fichiers, { branche: monde.branche, ...CLASSEMENT }) });
   return { ...r, appels, attendu };
 }
 const arret = async (monde, options) => {
@@ -331,6 +343,84 @@ for (const [nom, monde, ci] of [['GitHub Actions', vert, 'actions'], ['CircleCI'
       }
     }
   });
+
+// Condition 5 (A-29) : un push direct casse l'API (le parent) ; la PR suivante, à jour, arrête `test-db`, vert.
+const WEB = ['apps/web/p.tsx'];
+const DOC = ['docs/adr/x.md'];
+/** La CI du push du parent, sous chaque CI ; `etat` : celui de `test-db`. */
+const PARENTS = {
+  actions: (etat, branche = 'develop') => {
+    const [status, conclusion] = etat === 'pending' ? ['in_progress', null] : ['completed', etat];
+    return { runs: [run(50, { event: 'push', head_branch: branche, status, conclusion })], checks: [check('qualite', 50), check('test-db', 50, { status, conclusion })] };
+  },
+  circleci: (etat) => ({ statuts: [...jobCircleci('perimetre'), ...jobCircleci('qualite'), ...jobCircleci('test-db', etat === 'cancelled' ? 'error' : etat)] }),
+};
+for (const [ci, monde] of [['actions', vert], ['circleci', vertCircleci]]) {
+  const vers = (branche, plus) => {
+    const pr = laPr({ base: { ref: branche } });
+    return { ...monde(), branche, prs: [pr], prsDeLaTete: [pr], ...plus };
+  };
+  const parent = PARENTS[ci];
+
+  test(`${ci}, la PR a pu arrêter un job : le parent rouge, annulé, en cours ou sans contrôle, contrôle complet ; vert, arrêt`, async () => {
+    for (const [etat, dit] of [['failure', 'rouge'], ['cancelled', ci === 'actions' ? 'annulé' : 'rouge'], ['pending', 'en cours']])
+      await complet(vers('develop', { fichiers: WEB, parent: parent(etat) }), new RegExp(`test-db » est ${dit} sur le commit précédent de develop \\(eeeeeee\\)`), { ci });
+    await complet(vers('develop', { fichiers: WEB }), /(aucun run|absent).*le commit précédent de develop/, { ci });
+    await arret(vers('develop', { fichiers: WEB, parent: parent('success') }), { ci });
+    await complet(vers('develop', { fichiers: DOC, parent: parent('failure') }), /le commit précédent/, { ci });
+    // Un diff vide ne dit rien de celui de la PR.
+    await complet(vers('develop', { fichiers: [], parent: parent('success') }), /ne change rien au code de son premier parent/, { ci });
+  });
+
+  test(`${ci}, la PR a tout joué : l'état du parent ne compte pas, il n'est pas lu ; vers main, une PR de documentation seule en dépend`, async () => {
+    for (const etat of ['failure', 'pending']) {
+      const r = await arret(vers('develop', { fichiers: ['apps/api/a.ts', ...WEB], parent: parent(etat) }), { ci });
+      assert.ok(!r.appels.some((a) => a.includes(PARENT)), r.appels.join(' ; '));
+      await arret(vers('main', { fichiers: WEB, parent: parent(etat, 'main') }), { ci });
+      await complet(vers('main', { fichiers: DOC, parent: parent(etat, 'main') }), /le commit précédent de main/, { ci });
+    }
+    await arret(vers('main', { fichiers: DOC, parent: parent('success', 'main') }), { ci });
+  });
+
+  test(`${ci}, une erreur ou une réponse mal formée à chacun des appels sur le parent : contrôle complet`, async () => {
+    const m = () => vers('develop', { fichiers: WEB, parent: parent('success') });
+    const { appels } = await arret(m(), { ci });
+    const duParent = appels.filter((a) => a.includes(PARENT));
+    assert.ok(duParent.length >= 1);
+    for (const cible of duParent)
+      for (const corps of [undefined, null, {}, [{}], { total_count: 0, check_runs: [], workflow_runs: [] }]) {
+        const panne = (chemin) => {
+          if (chemin !== cible) return undefined;
+          if (corps === undefined) throw new Error('API GitHub : 500');
+          return { corps, suite: false };
+        };
+        assert.equal((await jouer(m(), { ci, panne })).verifie, false, `${cible} : ${JSON.stringify(corps)}`);
+      }
+  });
+}
+
+test('le parent, GitHub Actions : le dernier run de push de cette branche seul ; un run de PR ou d’une autre branche ne compte pas', async () => {
+  const m = (runs, checks) => avec({ fichiers: WEB, parent: { runs, checks } });
+  const [rouge, bon] = [PARENTS.actions('failure'), run(51, { event: 'push', head_branch: 'develop', created_at: h('11:00:00') })];
+  const verts = [check('qualite', 51), check('test-db', 51)];
+  await arret(m([...rouge.runs, bon], [...rouge.checks, ...verts]));
+  await complet(m([{ ...bon, event: 'pull_request' }], verts), /aucun run de .* n'a vérifié le commit précédent/);
+  await complet(m([{ ...bon, head_branch: 'main' }], verts), /aucun run de .* n'a vérifié le commit précédent/);
+  await complet(m([{ ...bon, status: 'in_progress', conclusion: null }], verts), /le dernier run de .* est en cours sur le commit précédent/);
+  await complet(m([bon], []), /aucun contrôle sur le commit précédent/);
+});
+
+test('le parent, CircleCI : le dernier passage ; le workflow `pr` d’une PR qui part de la branche ne compte pas', async () => {
+  const tard = { debut: h('11:00:00'), fin: h('11:20:00'), workflow: 2 };
+  const m = (...statuts) => avecCircleci({ fichiers: WEB, parent: { statuts: [...PARENTS.circleci('failure').statuts, ...statuts.flat()] } });
+  const relance = ['perimetre', 'qualite', 'test-db'].flatMap((j) => jobCircleci(j, 'success', tard));
+  await arret(m(relance), { ci: 'circleci' });
+  await complet(m(relance, jobCircleci('pr-titre', 'success', tard)), /test-db » est rouge sur le commit précédent/, { ci: 'circleci' });
+});
+
+test('le premier parent illisible : contrôle complet quand la PR a pu arrêter un job', async () => {
+  await complet(avec({ fichiers: WEB, premierParent: '' }), /premier parent du commit illisible/);
+});
 
 test('jeton absent, commit illisible : contrôle complet', async () => {
   await complet(vert(), /GITHUB_TOKEN_LECTURE absent/, {

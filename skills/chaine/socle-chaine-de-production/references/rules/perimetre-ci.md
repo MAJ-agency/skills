@@ -23,7 +23,7 @@ Ce qui reste vrai, quel que soit le fichier :
 
 Comment classer :
 
-- Un dossier dont le code atteint la base, ou qu'importe l'API (contrats, utilitaires partagés), va sous `api`. **Dans le doute, sous `api`.** Le classer à tort sous `sansJobLourd` fait sauter `test-db` sur une PR qui en a besoin, et la comparaison d'après fusion ne le voit pas : le job, arrêté vert, y compte comme un succès. Le classer à tort sous `api` ne coûte qu'un job de trop.
+- Un dossier dont le code atteint la base, ou qu'importe l'API (contrats, utilitaires partagés), va sous `api`. **Dans le doute, sous `api`.** Le classer à tort sous `sansJobLourd` fait sauter `test-db` sur une PR qui en a besoin, et la comparaison d'après fusion ne le voit pas : elle se fie au même classement. Le classer à tort sous `api` ne coûte qu'un job de trop.
 - Un chemin plus fin qu'un dossier est permis (`packages/ui/` sous `sansJobLourd`, `packages/` sous `api`) : le préfixe le plus long ne gagne pas ; un fichier sous un chemin d'un drapeau le rend vrai.
 - Un nouveau job lourd prend un nouveau drapeau ici, et la même condition dans les deux CI.
 - La couverture du diff (socle-tests) joue dans `test-db`. Une PR vers `develop` qui saute `test-db` la joue dans `qualite`, sans base. Une sous-PR de sujet qui saute `test-db` ne la joue qu'au pre-push, et la PR de livraison la rejoue sur tout le sujet. `pnpm check:ci` refuse une CI où cette étape manque.
