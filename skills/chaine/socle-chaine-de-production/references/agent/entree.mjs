@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { relative, isAbsolute } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { relative, isAbsolute, resolve } from 'node:path';
 
 /** Entrée JSON d'un hook Claude Code (stdin). */
 export function lireEntree() {
@@ -48,5 +48,27 @@ export function brancheParDefaut() {
     } catch {
       return null;
     }
+  }
+}
+
+/**
+ * L'état des hooks git du dépôt du projet (`RACINE`), pour `dossierDeHooksAbsent` (regles.mjs) : `huskyVersionne`
+ * (`git ls-files -- .husky` rend un fichier), `hooksPath` (`git config --get core.hooksPath`, `null` s'il n'est pas
+ * posé : git sort alors en 1), `dossierPresent` (le dossier du `hooksPath` posé, relatif à la racine, existe ; sans `hooksPath`, celui de `.husky/_`).
+ * `null` si une lecture échoue : git absent, sortie autre que 0 ou 1, délai de 10 s dépassé.
+ */
+export function lireEtatHooksGit() {
+  const git = (...args) => execFileSync('git', args, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 }).trim();
+  try {
+    const huskyVersionne = git('ls-files', '--', '.husky') !== '';
+    let hooksPath = null;
+    try {
+      hooksPath = git('config', '--get', 'core.hooksPath') || null;
+    } catch (e) {
+      if (e?.status !== 1) return null;
+    }
+    return { huskyVersionne, hooksPath, dossierPresent: existsSync(resolve(RACINE, hooksPath ?? '.husky/_')) };
+  } catch {
+    return null;
   }
 }

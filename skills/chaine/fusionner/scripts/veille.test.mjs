@@ -143,6 +143,17 @@ test("PR seulement « CI en cours » : pas de relance", () => {
   assert.equal(r.lancements, 1);
 });
 
+// Ticket 2 de defauts-capitaine-precontrole (décision A-2) : une PR « CI figée » attend qu'on relance sa CI ; la boucle
+// l'a dite une fois, la veille ne la relance pas, en régime 7 comme en régime 8.
+test("veille.sh : CI figée ne relance rien", () => {
+  const figee = "31\tCI figée : ci/circleci: couverture\t\n32\tsujet/lot : CI figée : qualite\t\n";
+  for (const contrat of [undefined, { relecture: { depuis: "2026-11-17T09:00:00Z" } }]) {
+    const r = veilleJouet([`31\tCI en cours\t\n`, figee, figee], { sondes: 2, ...(contrat ? { contrat } : {}) });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.lancements, 1, `${contrat ? "régime 8" : "régime 7"} : ${r.stdout}`);
+  }
+});
+
 test("même PR sautée deux sondes de suite : une seule relance ; rouge puis prête : nouvelle relance", () => {
   const r = veilleJouet(["", prete(31), prete(31), prete(31)]);
   assert.equal(r.status, 0, r.stderr);
@@ -264,6 +275,93 @@ test("sujet tenu par le verrou d'un autre capitaine : la boucle est relancée un
   assert.equal(lancements(tenu(80, "fusionner", ilYA(97)), tenu(80, "fusionner", expire), tenu(80, "fusionner", expire)).lancements, 3);
 });
 
+// Ticket 7 de strategie-de-ci (A-22) : toute PR arrive dans la file en brouillon ; la veille la voit, sans tourner en rond.
+const valide = (n) => `${n}\tbrouillon validé\t\n`;
+const valideSujet = (n) => `${n}\tsujet/lot : brouillon validé\t\n`;
+const nonMisAJour = (n, motif = "hook pre-push rouge") =>
+  `[#${n}] BROUILLON NON MIS À JOUR (sortie 3) : ${motif} ; laissée en brouillon et dans la file, reprise au tour suivant (aucun renvoi)\n`;
+
+test("brouillon validé, vers develop ou vers un sujet : une relance à son arrivée, aucune à la sonde suivante", () => {
+  for (const brouillon of [valide(31), valideSujet(31)]) {
+    const r = veilleJouet(["", brouillon, brouillon, brouillon]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.lancements, 2, r.stdout);
+    assert.match(r.stdout, /file à traiter \(31 brouillon-validé\), boucle relancée/);
+  }
+});
+
+test("PR à regrouper dans le sujet de son ticket (« vers sujet/<nom> », brouillon compris) ou à recibler sur lui : une relance à son arrivée, puis aucune ; déjà là au premier lancement, aucune", () => {
+  // `file.sh` écrit « vers sujet/<nom> » pour une PR vers develop dont le ticket déclare un sujet, en brouillon ou non.
+  assert.ok(readFileSync(new URL("./file.sh", import.meta.url), "utf8").includes('etat="vers sujet/$sujet_ticket"'));
+  for (const [etat, mot] of [["vers sujet/lot", "vers-sujet"], ["prête (à recibler sur sujet/lot)", "prête"]]) {
+    const pr = `31\t${etat}\t\n`;
+    const r = veilleJouet(["", pr, pr, pr]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.lancements, 2, `${etat} : ${r.stdout}`);
+    assert.match(r.stdout, new RegExp(`file à traiter \\(31 ${mot}\\), boucle relancée`));
+    assert.equal(veilleJouet([pr], { sondes: 3 }).lancements, 1, `${etat}, déjà là`);
+  }
+});
+
+test("brouillon de fourche ou empilé, ou brouillon validé déjà là au premier lancement et que la boucle n'a pas sorti : aucune relance", () => {
+  assert.equal(veilleJouet(["", "31\tbrouillon\t\n"], { sondes: 2 }).lancements, 1);
+  for (const brouillon of [valide(31), valideSujet(31)]) assert.equal(veilleJouet([brouillon], { sondes: 3 }).lancements, 1);
+});
+
+test("BROUILLON NON MIS À JOUR : un second essai à la sonde suivante, et un seul, quel que soit le motif", () => {
+  const essais = (sorties) => veilleJouet([valide(31)], { sorties, sondes: 4 });
+  const r = essais([nonMisAJour(31)]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.lancements, 2, r.stdout);
+  assert.equal(essais([nonMisAJour(31), nonMisAJour(31), nonMisAJour(31)]).lancements, 2, "même motif");
+  assert.equal(essais([nonMisAJour(31), nonMisAJour(31, "GitHub illisible"), nonMisAJour(31)]).lancements, 2, "autre motif");
+  // Un essai par PR : celle qui échoue la première fois au second lancement a le sien.
+  const deux = veilleJouet([valide(31) + valide(32)], { sorties: [nonMisAJour(31), nonMisAJour(31) + nonMisAJour(32), nonMisAJour(31) + nonMisAJour(32)], sondes: 4 });
+  assert.equal(deux.lancements, 3, deux.stdout);
+});
+
+test("les lignes d'un brouillon validé se lisent en CRLF et sans fin de ligne finale", () => {
+  const attend = "[#81] brouillon validé, attend son tour : #80 passe d'abord dans sujet/lot\n";
+  for (const [cas, forme] of [["CRLF", (l) => l.replace(/\n/g, "\r\n")], ["sans fin de ligne", (l) => l.trimEnd()]]) {
+    assert.equal(veilleJouet([valide(31)], { sorties: Array(3).fill(forme(nonMisAJour(31))), sondes: 3 }).lancements, 2, cas);
+    assert.equal(veilleJouet([valideSujet(81)], { sorties: Array(3).fill(forme(attend)), sondes: 3 }).lancements, 2, cas);
+  }
+});
+
+test("BROUILLON NON MIS À JOUR, son essai donné : la PR quitte l'état ou la file, la retenue tombe sans relance ; revenue à « brouillon validé », une relance et un nouvel essai", () => {
+  const echecs = Array(6).fill(nonMisAJour(31));
+  const lancements = (suite) => {
+    const r = veilleJouet([valide(31), valide(31), valide(31), ...suite], { sorties: echecs });
+    assert.equal(r.status, 0, r.stderr);
+    return r.lancements;
+  };
+  assert.equal(lancements([]), 2);
+  assert.equal(lancements([prete(31), prete(31)]), 3, "« prête » relance, comme pour toute PR");
+  for (const [cas, partie] of [["bloquée", "31\tbloquée\t\n"], ["bloquée, une autre PR dans la file", "31\tbloquée\t\n40\tCI en cours\t\n"], ["hors de la file", ""]]) {
+    assert.equal(lancements([partie, partie]), 2, `${cas} : aucune relance`);
+    // Le retour (3), le nouvel essai (4), puis plus rien.
+    assert.equal(lancements([partie, valide(31), valide(31), valide(31), valide(31)]), 4, `${cas}, puis revenue`);
+  }
+  // Renvoyée par la boucle, puis étiquetée de nouveau avant la sonde : elle a quitté la file, la veille ne l'a pas vu.
+  const renvoyee = [nonMisAJour(31), "[#31] RENVOI : conflit avec develop\n", nonMisAJour(31), nonMisAJour(31)];
+  assert.equal(veilleJouet([valide(31)], { sorties: renvoyee, sondes: 6 }).lancements, 4, "renvoyée, puis revenue");
+});
+
+test("brouillon validé qui attend son tour : un second regard à la première sonde, puis une relance quand celle qu'il attend change d'état ou quitte la file ; « #? » ne donne aucune attente", () => {
+  const file = (etat80) => `${etat80 === null ? "" : `80\t${etat80}\t\n`}${valideSujet(81)}`;
+  const enCours = file("sujet/lot : CI en cours");
+  const etats = [enCours, enCours, enCours, file("bloquée"), file("bloquée"), file(null), file(null)];
+  for (const suite of ["#80 passe d'abord dans sujet/lot", "#80 sort d'abord du brouillon dans sujet/lot"]) {
+    const r = veilleJouet(etats, { sorties: Array(5).fill(`[#81] brouillon validé, attend son tour : ${suite}\n`) });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.lancements, 4, r.stdout);
+    for (const etat of ["sujet\\/lot : CI en cours", "bloquée", "hors de la file"])
+      assert.match(r.stdout, new RegExp(`file à traiter \\(81 attend #80 \\(${etat}\\)\\), boucle relancée`));
+  }
+  const inconnue = Array(5).fill("[#81] brouillon validé, attend son tour : #? passe d'abord dans sujet/lot\n");
+  assert.equal(veilleJouet(etats, { sorties: inconnue }).lancements, 1);
+});
+
 test("PR sautée par la boucle, renvoi d'une autre : pas de relance en rond", () => {
   const r = veilleJouet([prete(32), prete(32), prete(32)], {
     sorties: ["[#32] DÉBUT 11:53\n[#32] sortie=7 11:53\n[#40] RENVOI : conflit\n"],
@@ -279,6 +377,10 @@ test("les lignes que la veille lit sont celles qu'écrivent renvoyer.sh et boucl
   assert.ok(lire("boucle.sh").includes('echo "[#$n] RELANCE des jobs rouges'));
   // Ticket 57 : la sous-PR qui attend son tour, et le sujet tenu avec la date du verrou d'un autre capitaine.
   assert.ok(lire("boucle.sh").includes(`echo "[#$n] attend son tour : #\${par%% *} passe d'abord dans $tient"`));
+  // Ticket 7 de strategie-de-ci : le brouillon non mis à jour, et celui qui attend son tour (les deux formes).
+  assert.ok(lire("boucle.sh").includes('echo "[#$n] BROUILLON NON MIS À JOUR (sortie $rc) : '));
+  assert.ok(lire("boucle.sh").includes(`echo "[#$n] brouillon validé, attend son tour : #\${par%% *} sort d'abord du brouillon dans $sujet"`));
+  assert.ok(lire("boucle.sh").includes(`echo "[#$n] brouillon validé, attend son tour : #\${par:-?} passe d'abord dans $sujet"`));
   assert.ok(lire("boucle.sh").includes('echo "[$tient] tenu par #$n (${geste:-CI en cours})"'));
   assert.ok(lire("boucle.sh").includes('geste="sortie $rc de fusionner"') && lire("boucle.sh").includes('geste="sortie $rc de relancer"'));
   assert.ok(lire("boucle.sh").includes(`printf ', verrou du %s' "\${BASH_REMATCH[1]}"`));

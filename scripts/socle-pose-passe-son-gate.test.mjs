@@ -1,6 +1,6 @@
 // Ticket 114 (A-261) : le socle posé en « chaîne seule » passe son propre gate. Le garde pose un dépôt comme les skills le
 // disent (`poserLaChaineSeule`, `pose-du-socle.mjs`), puis y joue `lint`, `format:check` (ticket 126) et `check:contexte`,
-// lus dans son `package.json`, après les deux gestes que les skills écrivent pour le premier `pnpm check` : le registre des
+// lus dans son `package.json`, après les deux gestes que les skills écrivent pour le premier `pnpm check` : l'index des
 // coûts et le gel des références nommées. Le prochain gabarit qui rougit le lint, le format ou `references-agent` d'un
 // projet neuf rougit ici.
 // `pnpm` n'est pas joué : il basculerait vers le `packageManager` du gabarit. Deux tests de plus (ticket 126) : les lignes
@@ -90,9 +90,9 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
     const format = await jouer('format:check', scripts['format:check']);
     assert.equal(format.status, 0, `format:check : ${dire(format)}`);
 
-    // Socle de la chaîne, étape 3 : le registre des coûts, puis le gel (étape 7 de `socle-monorepo`).
+    // Socle de la chaîne, étape 3 : l'index des coûts, puis le gel (étape 7 de `socle-monorepo`).
     const couts = await jouer('couts', 'node scripts/docs/couts.mjs');
-    assert.equal(couts.status, 0, `registre des coûts : ${dire(couts)}`);
+    assert.equal(couts.status, 0, `index des coûts : ${dire(couts)}`);
     git('add', '-A');
     const nommees = await jouer('references-agent', 'node scripts/verify/references-agent.mjs');
     const gelees = [...`${nommees.stdout}\n${nommees.stderr}`.matchAll(/^ {2}(.+):(\d+) — [^«\n]+« (.+) » introuvable$/gm)].map((m) => ({

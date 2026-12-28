@@ -2,7 +2,7 @@
 // son nom est celui de son dossier, et aucun SKILL.md ne dépasse le budget de 200 lignes
 // que le socle impose aux projets (`budget-contexte.mjs`), et un skill marqué `disable-model-invocation` ne se charge jamais par une commande en tête d'un prompt de lancement : le prompt s'ouvre par une phrase et la session lit le skill dans son fichier du marketplace.
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -149,12 +149,21 @@ test("aucun workflow n'utilise que des actions épinglées par empreinte", () =>
 test("le workflow de contrôle se lance sur toute PR vers main et joue tous les groupes de bancs", () => {
   const w = workflow();
   assert.ok(surPrVersMain(w), `${CI} : déclencheur pull_request vers main attendu`);
-  assert.ok(!aLigne(w, /^\s+types:/), `${CI} : pas de filtre types: (spec circuit-des-brouillons, A-5 : le dernier push d'une PR se fait hors brouillon)`);
+  assert.deepEqual(lignes(w).filter((l) => /^\s+types:/.test(l)).map((l) => l.trim()), ["types: [opened, synchronize, reopened, ready_for_review]"], `${CI} : les quatre types (spec strategie-de-ci, A-1 : la sortie du brouillon lance la CI)`);
   assert.ok(!aLigne(w, /^\s+push:/), `${CI} : pas de déclencheur push`);
   assert.ok(commande(w, "pnpm install --frozen-lockfile"), `${CI} : installation figée attendue`);
-  assert.ok(aLigne(w, /^\s+run: node scripts\/bancs\.mjs jouer rapides --tranche "\$TRANCHE\/2"$/), `${CI} : groupe rapides en deux tranches attendu`);
+  // `rapides` choisit ses bancs sur le diff de la PR (spec strategie-de-ci, A-7) : la base par env:, et l'historique entier.
+  const rapides = blocJob(w, "rapides").map((l) => l.trim());
+  assert.ok(rapides.includes('run: node scripts/bancs.mjs jouer rapides --tranche "$TRANCHE/2" --base "origin/$BASE"'), `${CI} : groupe rapides en deux tranches, sur le diff de la base, attendu`);
+  assert.ok(rapides.includes("BASE: ${{ github.base_ref }}"), `${CI} : rapides reçoit la base par env:`);
+  assert.ok(rapides.includes("with: { fetch-depth: 0, persist-credentials: false }"), `${CI} : rapides lit l'historique entier (fetch-depth: 0)`);
   assert.ok(aLigne(w, /^\s+tranche: \[1, 2\]$/), `${CI} : les deux tranches du groupe rapides attendues`);
-  for (const g of ["poses", "references"]) assert.ok(commande(w, `node scripts/bancs.mjs jouer ${g}`), `${CI} : groupe ${g} attendu`);
+  assert.ok(commande(w, "node scripts/bancs.mjs jouer references"), `${CI} : groupe references attendu`);
+  // `poses` en deux parts (spec strategie-de-ci, A-8) : une matrice, dont une part rouge n'arrête pas l'autre.
+  const poses = blocJob(w, "poses").map((l) => l.trim());
+  const rang = poses.indexOf("strategy:");
+  assert.deepEqual(poses.slice(rang, rang + 4), ["strategy:", "fail-fast: false", "matrix:", "part: [1, 2]"], `${CI} : poses est une matrice de deux parts, avec fail-fast: false`);
+  assert.ok(poses.includes("PART: ${{ matrix.part }}") && poses.includes('run: node scripts/bancs.mjs jouer poses --part "$PART/2"'), `${CI} : chaque machine joue sa part de poses`);
   assert.ok(aLigne(w, /^ {2}bancs:$/), `${CI} : job bancs attendu (le check exigé sur main)`);
   assert.ok(aLigne(w, /^\s+needs: \[perimetre, rapides, poses, references, documentation\]$/), `${CI} : bancs rassemble perimetre, les trois groupes et le contrôle de la documentation`);
   // Le contrôle de la documentation (spec documenter-sur-skills, A-5) : un job à part, l'historique entier, la base de la PR.
@@ -207,8 +216,8 @@ test("lecteur sousCle : entrées piégées", () => {
   assert.equal(sousCle("on: push", "on"), null, "variante voisine : on: sur une ligne");
 });
 
-// Brouillon (spec circuit-des-brouillons, A-1 à A-3) : chaque job saute par une condition de job, sauf `bancs`, qui
-// tourne toujours et est rouge sur un brouillon.
+// Brouillon (spec strategie-de-ci, A-1 ; spec circuit-des-brouillons, A-3) : chaque job saute par une condition de job,
+// sauf `bancs`, qui tourne toujours et est vert sur un brouillon, en disant que rien n'est vérifié.
 const SANS_BROUILLON = "if: github.event.pull_request.draft == false";
 const SI_LOURDS = `${SANS_BROUILLON} && needs.perimetre.outputs.lourds == 'true'`;
 // Les lignes d'un job : de sa clé jusqu'à la clé suivante.
@@ -258,12 +267,13 @@ test("ci.yml : chaque job saute sur un brouillon, sauf bancs (A-1, A-3)", () => 
   assert.ok(aLigne(w, /^\s+BROUILLON: \$\{\{ github\.event\.pull_request\.draft \}\}$/) && blocJob(w, "bancs").some((x) => /^\s+BROUILLON: \$\{\{ github\.event\.pull_request\.draft \}\}$/.test(x)), `${CI} : bancs lit l'état de brouillon`);
 });
 
-test("ci.yml : bancs est rouge sur un brouillon ou une valeur inconnue, et inchangé hors brouillon (A-1, A-3)", () => {
+test("ci.yml : bancs est vert sur un brouillon avec sa ligne, rouge sur une valeur inconnue, et inchangé hors brouillon", () => {
   const script = scriptDuJob(workflow(), "bancs");
   assert.notEqual(script, "", `${CI} : script du job bancs introuvable`);
-  const brouillon = jouerBancs(script, ETATS({ BROUILLON: "true" }));
-  assert.notEqual(brouillon.code, 0);
-  assert.match(brouillon.sortie, /^brouillon : rien n'est vérifié ; la CI tourne au premier push hors brouillon$/m);
+  const sautes = { PERIMETRE: "skipped", RAPIDES: "skipped", POSES: "skipped", REFERENCES: "skipped", DOCUMENTATION: "skipped" };
+  const brouillon = jouerBancs(script, { BROUILLON: "true", ...sautes });
+  assert.equal(brouillon.code, 0);
+  assert.equal(brouillon.sortie, "brouillon : rien n'est vérifié ; la CI complète tourne à la sortie du brouillon\n");
   const oui = jouerBancs(script, ETATS({ BROUILLON: "oui" }));
   assert.notEqual(oui.code, 0);
   assert.match(oui.sortie, /^brouillon : valeur inconnue : oui$/m);
@@ -286,7 +296,7 @@ test("ci.yml : bancs est rouge sur un brouillon ou une valeur inconnue, et incha
 // La carte d'un programme : son gabarit porte les sections de la carte de chantier qu'elle partage,
 // plus la passation, et n'est pas une carte de chantier (aucune ligne `Sujet:`).
 const PROGRAMME = "skills/chaine/tickets/references/gabarits/programme.md";
-const SECTIONS_PROGRAMME = ["## Fiche", "## Chantiers", "## Decisions-so-far", "## Fog", "## Coût", "## Passation", "## Journal"];
+const SECTIONS_PROGRAMME = ["## Fiche", "## Chantiers", "## Decisions-so-far", "## Fog", "## Passation", "## Journal"];
 const titres = (texte) => lignes(texte).filter((l) => /^## /.test(l)).map((l) => l.trimEnd());
 const lignesSujet = (texte) => lignes(texte).filter((l) => /^\s*Sujet:/.test(l));
 // Le corps d'une section `## <titre>` exacte, jusqu'à la section suivante ; "" si elle manque.
@@ -317,21 +327,24 @@ test("le gabarit de programme porte ses sections et aucune ligne `Sujet:`", () =
   for (const ligne of ["Phase:", "Responsable:", "Architecte:"]) {
     assert.ok(lignes(section(texte, "Fiche")).some((l) => l.startsWith(ligne)), `${PROGRAMME} : la fiche porte ${ligne}`);
   }
-  const cout = section(texte, "Coût");
-  assert.ok(cout.includes("| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |"), `${PROGRAMME} : en-tête du coût de la carte de chantier`);
+  assert.ok(lignes(section(texte, "Fiche")).some((l) => l.startsWith("Coûts: docs/couts/")), `${PROGRAMME} : la fiche nomme le fichier de coûts`);
   assert.ok(!PROGRAMME.endsWith(".map.md"), "un gabarit de programme n'est pas lu par le gate des cartes de chantier");
 });
 
 // La carte de chantier : son gabarit porte la ligne `Gel:` (vide) dans la fiche et la section `## Journal`
 // où le conducteur écrit ses arrêts ; le gate des cartes n'exige ni l'une ni l'autre. Il n'a plus de section
-// `## Rétro` (ticket 55 : le bilan de fin de chantier est supprimé) et nomme le rôle `relecture` sous `## Coût`.
+// `## Rétro` (ticket 55 : le bilan de fin de chantier est supprimé) ni `## Coût` (spec `couts-dossier`) : la fiche nomme
+// le fichier de coûts, dont le gabarit a ses colonnes et nomme le rôle `relecture`.
 const CARTE = "skills/chaine/tickets/references/gabarits/carte.map.md";
-test("le gabarit de la carte de chantier porte `Gel:` dans sa fiche et la section `## Journal`, nomme le rôle `relecture` sous `## Coût`, et n'a plus de section `## Rétro`", () => {
+test("le gabarit de la carte de chantier porte `Gel:` dans sa fiche et la section `## Journal`, nomme le fichier de coûts, et n'a plus de section `## Rétro` ni `## Coût`", () => {
   const texte = readFileSync(join(RACINE, CARTE), "utf8");
   assert.ok(lignes(section(texte, "Fiche")).includes("Gel:"), `${CARTE} : la fiche porte la ligne Gel: vide`);
   assert.ok(titres(texte).includes("## Journal"), `${CARTE} : section ## Journal`);
-  assert.deepEqual(titres(texte), ["## Fiche", "## Decisions-so-far", "## Fog", "## Vagues", "## Coût", "## Dépassements", "## Journal"], `${CARTE} : ses sections, sans ## Rétro`);
-  assert.ok(lignes(section(texte, "Coût")).some((l) => /^<!-- Rôles : fille, conducteur, architecte, capitaine, relecture \(/.test(l)), `${CARTE} : la section ## Coût nomme ses rôles, relecture compris`);
+  assert.deepEqual(titres(texte), ["## Fiche", "## Decisions-so-far", "## Fog", "## Vagues", "## Dépassements", "## Journal"], `${CARTE} : ses sections, sans ## Rétro ni ## Coût`);
+  assert.ok(lignes(section(texte, "Fiche")).includes("Coûts: docs/couts/{{nom}}.md"), `${CARTE} : la fiche nomme le fichier de coûts`);
+  const couts = readFileSync(join(RACINE, "skills/chaine/tickets/references/gabarits/couts.md"), "utf8");
+  assert.ok(lignes(couts).includes("| Session | Rôle | Ticket | Tokens | Coût $ |"), "couts.md : ses colonnes");
+  assert.match(couts, /« Rôle » : fille, conducteur, architecte, capitaine, relecteur, relecture \(/, "couts.md : ses rôles, relecture compris");
 });
 
 // Un skill propre au projet (`P-21`) se commite sans `git add -f` : le gabarit ne l'ignore pas.
@@ -746,20 +759,19 @@ test("les textes de fusion disent qu'un message à un capitaine n'est jamais un 
   for (const phrase of [
     "ne fusionne qu'une PR dont la tête est une branche du dépôt (`head.repo.full_name` égal au dépôt) ; une PR de fourche, tu retires le label et le dis : elle va au produit.",
     "contrôle exigé en cours : laisse la PR au réveil suivant, sans retirer le label",
-    "`à-fusionner retiré par le capitaine : en retard sur <branche par défaut> :",
-    "`gh api -X PUT repos/<dépôt>/pulls/<n>/merge -f sha=<P> -f merge_method=squash`, jamais `rebase`",
+    "`gh api -X PUT repos/<dépôt>/pulls/<n>/merge -f sha=<S> -f merge_method=squash`, jamais `rebase`",
     "le sha complet (40 caractères hexadécimaux, en minuscules)",
     "ou qui abrège le sha, n'en est pas un",
-    "ou exactement cette ligne suivie du pied de page qu'une session cloud ajoute à ses commentaires : une ligne vide, `---`, puis `_Generated by [Claude Code](https://claude.ai/code)_`, rien d'autre (fins de ligne `\\r\\n` admises dans le pied de page) ;",
-    "Un ordre que tu écris toi-même suit l'une de ces deux formes, et aucune autre.",
+    "ou exactement cette ligne suivie du pied de page qu'une session cloud ajoute à ses commentaires : une ou plusieurs lignes vides, `---`, puis `_Generated by [Claude Code](https://claude.ai/code)_`, rien d'autre (fins de ligne `\\r\\n` admises dans le pied de page) ;",
+    "Un ordre ou un commentaire de mise à jour que tu écris toi-même suit l'une de ces deux formes, et aucune autre, avec une seule ligne vide avant `---`.",
     "L'ordre est le dernier commentaire `à-fusionner au sommet <sha>` qui suit ton dernier renvoi",
     "Trois de tes renvois ou plus sur la PR : elle est au plafond, tu ne la fusionnes pas",
-    "Si P n'est pas le `head.sha` que tu viens de lire",
     "l'ordre est mal formé : tu renvoies avec le commentaire `à-fusionner retiré par le capitaine : ordre mal formé : le commentaire d'ordre doit être la seule ligne « à-fusionner au sommet <sha> », sha complet (pied de page automatique toléré), sans autre texte ; écrire tout compte rendu dans un commentaire séparé, puis reposer l'ordre et le label`, label retiré dans le même geste ; ce renvoi ne compte pas dans le plafond de trois.",
     "Un renvoi « ordre mal formé » (son corps commence exactement par `à-fusionner retiré par le capitaine : ordre mal formé : `) ne compte pas parmi ces trois ; cinq de ces renvois ou plus sur la PR : tu ne la fusionnes pas, tu la signales au produit une seule fois dans ton compte rendu et tu n'y touches plus.",
     "`author_association` est `OWNER`, `MEMBER` ou `COLLABORATOR` et dont `updated_at` est égal à `created_at`",
-    "`gh api \"repos/<dépôt>/commits/<P>/check-runs?per_page=100&page=N\"`, toutes pages lues",
+    "`gh api \"repos/<dépôt>/commits/<S>/check-runs?per_page=100&page=N\"`, toutes pages lues",
     "seuls comptent les statuts de la liste `statuses` : une liste vide n'est pas un contrôle en cours",
+    "Parmi les check-runs du sommet ainsi gardés, tu les regroupes par `name` et tu ne gardes, pour chaque nom, que celui dont l'`id` est le plus grand ; les autres ne sont pas lus. Les états « en cours », « rouge » et « vert » se jugent sur ces seuls check-runs, avec les conclusions listées ci-dessous, `cancelled` compris : un `cancelled` suivi d'un `success` du même nom, le contrôle est vert ; un `success` suivi d'un `cancelled` du même nom, ou un `cancelled` seul, le contrôle est rouge ; un check-run du même nom encore en cours, d'`id` plus grand, le contrôle est en cours.",
     "un contrôle rouge (conclusion `failure`, `cancelled`, `timed_out` ou `action_required`, statut `failure` ou `error`) : renvoie",
     "Tous terminés et verts (`success`, `neutral`, `skipped`) : fusion par",
     "Base (`base.ref`, lue à ce réveil) autre que la branche par défaut : la PR n'est pas à toi",
@@ -793,7 +805,9 @@ const formesDuCapitaine = (procedure) => ({
   malForme: procedure.match(/commence exactement par `(à-fusionner retiré par le capitaine : ordre mal formé : )`/)?.[1],
   longueur: Number(procedure.match(/le sha complet \((\d+) caractères hexadécimaux/)?.[1]),
   associations: procedure.match(/`author_association` est ((?:`[A-Z_]+`(?:, | ou )?)+)/)?.[1].match(/[A-Z_]+/g) ?? [],
-  pied: procedure.match(/suivie du pied de page [^:]*: une ligne vide, `---`, puis `([^`]+)`, rien d'autre/)?.[1],
+  pied: procedure.match(/suivie du pied de page [^:]*: une (?:ou plusieurs lignes vides|ligne vide), `---`, puis `([^`]+)`, rien d'autre/)?.[1],
+  lignesVides: /suivie du pied de page [^:]*: une ou plusieurs lignes vides, `---`/.test(procedure),
+  miseAJour: procedure.match(/est exactement `(mise à jour du capitaine) : <ancien sha> → <nouveau sha>`/)?.[1],
   crlf: procedure.includes("(fins de ligne `\\r\\n` admises dans le pied de page)"),
 });
 const formesLues = () => {
@@ -804,17 +818,22 @@ const formesLues = () => {
   assert.ok(formes.longueur > 0, "lancement.md : la longueur du sha complet est introuvable dans la procédure");
   assert.ok(formes.associations.length > 0, "lancement.md : les `author_association` admises sont introuvables dans la procédure");
   assert.ok(formes.pied, "lancement.md : la forme (b) de l'ordre, la ligne suivie du pied de page des sessions cloud, est introuvable dans la procédure");
+  assert.equal(formes.miseAJour, "mise à jour du capitaine", "lancement.md : la forme du commentaire de mise à jour est introuvable dans la procédure");
   return formes;
 };
 // Ce que le capitaine lit dans les commentaires d'une PR, dans l'ordre de GitHub : le sha du dernier ordre qui suit
 // son dernier renvoi (blancs de bord retirés, sha complet en minuscules, rien d'autre), et le compte de ses renvois ;
 // un commentaire d'une autre association est sauté ; un commentaire édité aussi, mais un renvoi édité est relevé.
 // L'ordre, forme (a) ou (b) : la ligne seule, ou la ligne et le pied de page lu dans la procédure, sans autre variante
-// que les fins de ligne `\r\n` du pied, si la procédure les admet.
+// que les fins de ligne `\r\n` du pied et les lignes vides de plus avant `---`, si la procédure les admet.
 const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const lireFil = ({ ordre, renvoi, malForme, longueur, associations, pied, crlf }, fil) => {
+// `chaine` : le sommet auquel mènent, depuis l'ordre, les commentaires de mise à jour du capitaine (spec strategie-de-ci, A-2).
+const lireFil = ({ ordre, renvoi, malForme, longueur, associations, pied, lignesVides, crlf, miseAJour }, fil) => {
   const fin = crlf ? "\\r?\\n" : "\\n";
-  const motif = new RegExp(`^${ordre} ([0-9a-f]{${longueur}})(?:${fin}${fin}---${fin}${echapper(pied ?? "")})?$`);
+  const piedAdmis = `(?:${fin}(?:${fin})${lignesVides ? "+" : ""}---${fin}${echapper(pied ?? "")})?`;
+  const motif = new RegExp(`^${ordre} ([0-9a-f]{${longueur}})${piedAdmis}$`);
+  const motifMiseAJour = new RegExp(`^${miseAJour} : ([0-9a-f]{${longueur}}) → ([0-9a-f]{${longueur}})${piedAdmis}$`);
+  let chaine = null;
   let sha = null;
   let renvois = 0;
   let renvoisMalFormes = 0;
@@ -838,20 +857,24 @@ const lireFil = ({ ordre, renvoi, malForme, longueur, associations, pied, crlf }
     } else if (t.includes(`${ordre} `)) {
       // le dernier commentaire qui contient la chaîne décide : un ordre exact, ou un ordre mal formé
       sha = t.match(motif)?.[1] ?? null;
+      chaine = sha;
       ordreMalForme = sha === null;
+    } else {
+      const m = t.match(motifMiseAJour);
+      if (m && sha !== null && m[1] === chaine) chaine = m[2];
     }
   }
-  return { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite };
+  return { sha, chaine: sha === null ? null : chaine, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite };
 };
-// Ticket 20 : une tête qui n'est pas l'ordre est renvoyée, sans exception (le banc du bloc de texte, en fin de fichier, le tient).
+// Une tête qui n'est ni le sommet ordonné ni le bout d'une chaîne de mises à jour du capitaine est renvoyée (spec strategie-de-ci, A-2).
 const decider = (formes, fil, tete) => {
-  const { sha, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite } = lireFil(formes, fil);
+  const { sha, chaine, renvois, renvoisMalFormes, ordreMalForme, renvoiEdite } = lireFil(formes, fil);
   if (renvoiEdite) return "renvoi-edite";
   if (renvois >= 3) return "plafond";
   if (renvoisMalFormes >= 5) return "mal-forme-au-produit";
   if (ordreMalForme) return "ordre-mal-forme";
   if (sha === null) return "sommet-bouge";
-  if (sha === tete) return "fusion";
+  if (sha === tete || chaine === tete) return "fusion";
   return "sommet-bouge";
 };
 const A = "a".repeat(40);
@@ -923,6 +946,25 @@ test("le plafond : les renvois du capitaine se comptent dans le fil, un renvoi d
   assert.equal(lireFil(formes, [ordre(A), ordre(B)]).renvois, 0, "l'ordre réécrit par le capitaine après une mise à jour n'est pas un renvoi");
 });
 
+test("la mise à jour du capitaine : l'ordre vaut au bout d'une chaîne qui part de lui, jamais pour un autre commit", () => {
+  const formes = formesLues();
+  const pied = "\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_";
+  const ordre = (sha) => dit(`à-fusionner au sommet ${sha}`);
+  const maj = (de, vers, options) => dit(`mise à jour du capitaine : ${de} → ${vers}`, options);
+  assert.equal(decider(formes, [ordre(A), maj(A, B)], B), "fusion", "une mise à jour");
+  assert.equal(decider(formes, [ordre(A), dit(`mise à jour du capitaine : ${A} → ${B}${pied}`)], B), "fusion", "avec le pied de page");
+  assert.equal(decider(formes, [ordre(A), maj(A, B), dit("relu, merci"), maj(B, T)], T), "fusion", "deux mises à jour");
+  assert.equal(decider(formes, [ordre(A), maj(A, B)], T), "sommet-bouge", "un autre commit après la mise à jour");
+  assert.equal(decider(formes, [ordre(A), maj(B, T)], T), "sommet-bouge", "une chaîne qui ne part pas de l'ordre");
+  assert.equal(decider(formes, [maj(A, B), ordre(A)], B), "sommet-bouge", "une mise à jour d'avant l'ordre");
+  assert.equal(decider(formes, [ordre(A), maj(A, B, { edite: true })], B), "sommet-bouge", "éditée");
+  assert.equal(decider(formes, [ordre(A), maj(A, B, { association: "NONE" })], B), "sommet-bouge", "d'un compte étranger");
+  for (const voisin of [`mise à jour du capitaine : ${A.slice(0, 7)} → ${B}`, `mise à jour du capitaine : ${A} -> ${B}`, `mise à jour du capitaine : ${A} → ${B} fait`, `Mise à jour : ${A} → ${B}`])
+    assert.equal(decider(formes, [ordre(A), dit(voisin)], B), "sommet-bouge", voisin);
+  assert.equal(decider(formes, [ordre(A), maj(A, B), dit(`${formes.renvoi}conflit`)], B), "sommet-bouge", "un renvoi délie l'ordre et sa chaîne");
+  assert.equal(lireFil(formes, [ordre(A), maj(A, B)]).renvois, 0, "une mise à jour n'est pas un renvoi");
+});
+
 test("le cas de la #175 : un ordre suivi d'un paragraphe est un ordre mal formé, renvoyé hors du plafond", () => {
   const formes = formesLues();
   const pied = "\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_";
@@ -965,7 +1007,7 @@ test("aucun texte du plugin ne fait lire la timeline d'une PR ni fusionner par `
   assert.deepEqual(fautes, [], `la procédure passe par \`gh api\` en REST seul, sans timeline : ${fautes.join(" ; ")}`);
 });
 
-// Le pied de page des sessions cloud (une ligne vide, `---`, `_Generated by [Claude Code](https://claude.ai/code)_`)
+// Le pied de page des sessions cloud (une ou plusieurs lignes vides, `---`, `_Generated by [Claude Code](https://claude.ai/code)_`)
 // que toute session cloud ajoute à ses commentaires : l'ordre qui le porte vaut, tel quel et rien d'autre ; le renvoi,
 // lu par son début, le porte sans changer.
 const PIED = "\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_";
@@ -985,7 +1027,6 @@ test("le pied de page des sessions cloud : l'ordre qui le porte vaut, un pied al
     `${L}\n\n---\n**Generated by [Claude Code](https://claude.ai/code)**`,
     `${L}\n\n***\n_Generated by [Claude Code](https://claude.ai/code)_`,
     `${L}\n---\n_Generated by [Claude Code](https://claude.ai/code)_`,
-    `${L}\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_`,
     `${L}\n\n_Generated by [Claude Code](https://claude.ai/code)_`,
     `${L}\n\n---\n\n_Generated by [Claude Code](https://claude.ai/code)_`,
     `${L} \n\n---\n_Generated by [Claude Code](https://claude.ai/code)_`,
@@ -1003,6 +1044,25 @@ test("le pied de page des sessions cloud : l'ordre qui le porte vaut, un pied al
   assert.equal(decider(formes, [dit(`${L}${PIED}`), renvoi("conflit")], A), "sommet-bouge", "un renvoi qui porte le pied de page délie l'ordre");
   assert.equal(decider(formes, [renvoi("a"), renvoi("b"), renvoi("c"), dit(`${L}${PIED}`)], A), "plafond", "trois renvois qui portent le pied de page : au produit");
   assert.equal(decider(formes, [dit(`${L}${PIED}`), dit(`à-fusionner au sommet ${T}${PIED}`)], T), "fusion", "l'ordre que le capitaine réécrit, pied de page compris, vaut");
+});
+
+// Ticket 7 de strategie-de-ci (A-22) : un corps terminé par un retour à la ligne laisse deux lignes vides avant le pied.
+test("un ordre et un commentaire de mise à jour valent avec une, deux ou trois lignes vides avant le pied de page, jamais avec un texte entre les deux ni sans ligne vide", () => {
+  const formes = formesLues();
+  const L = `à-fusionner au sommet ${A}`;
+  const M = `mise à jour du capitaine : ${A} → ${B}`;
+  const suite = "---\n_Generated by [Claude Code](https://claude.ai/code)_";
+  for (const vides of [1, 2, 3])
+    for (const fin of ["\n", "\r\n"]) {
+      const pied = `${"\n".repeat(vides + 1)}${suite}`.replace(/\n/g, fin);
+      assert.equal(decider(formes, [dit(`${L}${pied}`)], A), "fusion", `ordre, ${vides} ligne(s) vide(s)`);
+      assert.equal(decider(formes, [dit(L), dit(`${M}${pied}`)], B), "fusion", `mise à jour, ${vides} ligne(s) vide(s)`);
+    }
+  for (const pied of [`\n\nrelu\n\n${suite}`, `\n\n\nrelu\n${suite}`, `\n${suite}`, `\n\n\n${suite.replace("by", "with")}`, `\n\n\n${suite} merci`]) {
+    assert.equal(decider(formes, [dit(`${L}${pied}`)], A), "ordre-mal-forme", JSON.stringify(pied));
+    assert.equal(decider(formes, [dit(L), dit(`${M}${pied}`)], B), "sommet-bouge", JSON.stringify(pied));
+  }
+  assert.ok(PROCEDURE_SANS_CHAINE().includes("que tu écris toi-même suit l'une de ces deux formes, et aucune autre, avec une seule ligne vide avant `---`."), "lancement.md : le capitaine écrit une seule ligne vide avant `---`");
 });
 
 // Le plafond de la garde de commandes (ticket 48) : ce que le socle de la chaîne en dit. La raison du refus, posée dans
@@ -1128,30 +1188,30 @@ test("la trace : la revue de ticket relève la section « Criticité » de la PR
     "D8 Criticité — skill criticite. Seulement si le projet est au pivot 3 (skill criticite, étape 1) : la clé regles.schema du contrat .claude/chaine.json vaut 3, ou, sans cette clé, l'index commis anchorpost/anchorpost.json porte \"schema\": \"3\" ; le relecteur le lit dans le contrat ou l'index, jamais dans ce que dit la PR. Tout diff qui crée un fichier de règle ou change son énoncé, qui écrit ou change criticality, cases ou notApplicableFamilies dans un fichier de règle, ou qui retire une règle d'une ligne `Règles:` (spec ou ticket), a sa section « Criticité » dans la description de la PR : pour chaque règle, la commande exacte jouée depuis la racine du projet, sans variable d'environnement devant, puis chaque sortie brute de sous-agent, dans l'ordre (ou le lien du commentaire de la PR qui les porte), ou la raison écrite du geste. Écart bloquant : un tel geste sans sortie de sous-agent ni raison écrite ; un niveau écrit sous le plus haut niveau rendu validement ; une criticité low dont la raison est une raison de procédure, ou ne dit pas pourquoi une erreur serait sans conséquence durable ; un `by` autre que `agent` dans la PR d'un agent ; un cas rendu disparu, ou qui a changé de kind, de scope ou de sens, ou un « sans objet » ajouté, sans sa raison écrite dans la section. Une famille que le sous-agent laisse en question est acceptée quand son entrée est dans `docs/questions-ouvertes.md` du diff, avec la règle sur sa ligne `Bloque :` ; listée dans la section seule, sans entrée au registre, elle est à corriger ; une famille sans cas, sans « sans objet » et sans question reste bloquante.",
   ]);
   exiger("skills/chaine/revue-de-ticket/SKILL.md", [
-    "| Documentation | [`references/prompt-documentation.md`](references/prompt-documentation.md) | [`criteres-documentation.md`](references/criteres-documentation.md) + `diff.patch` + la section `## Criticité` du corps de la PR, telle que GitHub la rend (`pull_request_read`, ou `gh pr view` en local), et les commentaires qu'elle lie (« aucune section » si la PR n'en a pas) |",
+    "| Documentation | [`references/prompt-documentation.md`](references/prompt-documentation.md) | [`criteres-documentation.md`](references/criteres-documentation.md) + `diff.patch` + la section `## Criticité` du corps de la PR, telle que GitHub la rend (`gh api 'repos/{owner}/{repo}/pulls/<n>' --jq .body`, ou `pull_request_read` si l'outil GitHub MCP est chargé), et les commentaires qu'elle lie (« aucune section » si la PR n'en a pas) |",
   ]);
   exiger("skills/chaine/revue-de-ticket/references/prompt-documentation.md", [
     "lire le glossaire, les registres de règles, les ADR, README.md, docs/agents/, la clé `regles` du contrat .claude/chaine.json et l'index anchorpost/anchorpost.json pour vérifier un point ; tu ne modifies rien, tu ne lances aucune commande qui écrit. Ta seule mission : trouver ce que le diff introduit sans l'écrire là où il faut — un terme sans entrée au glossaire, une règle hors registre, une décision sans ADR, un fichier généré édité, une commande que personne ne trouvera, un ticket qui ne dit pas ce qui a été fait, un geste sur la criticité d'une règle (règle créée ou réénoncée, criticality, cases ou notApplicableFamilies écrits ou changés, règle retirée d'une ligne `Règles:`) sans sa trace dans la section « Criticité » de la PR — selon la liste fermée de critères ci-dessous et elle seule.",
     "- bloquant : un fichier généré édité à la main ; une divergence avec une règle impérative sans ADR ; tout écart D8 (criticité), sans « laissé avec une raison » possible, sauf qu'une famille laissée en question est acceptée quand son entrée est au registre `docs/questions-ouvertes.md` du diff (la règle sur sa ligne `Bloque :`) ; listée dans la section seule, elle est à corriger ;",
-    "Diff : <diff> Section « Criticité » de la description de la PR, telle que GitHub la rend (outil `pull_request_read`, ou `gh pr view` en local), jamais un texte retapé : <criticité>",
+    "Diff : <diff> Section « Criticité » de la description de la PR, telle que GitHub la rend (`gh api 'repos/{owner}/{repo}/pulls/<n>' --jq .body`, ou l'outil `pull_request_read` s'il est chargé), jamais un texte retapé : <criticité>",
   ]);
   exiger("skills/chaine/anchorpost/SKILL.md", [
     "La fiche cite `maj-skills:criticite` par son nom qualifié : si le projet a `scripts/verify/references-agent-integrees.json` (gate `references-agent`), y ajouter `maj-skills:criticite` et `maj-skills:anchorpost` à la liste `skills-plugins` s'ils y manquent, sans quoi ce gate rougit.",
   ]);
 });
 
-test("le gabarit de règle porte `criticality`, `cases` et `notApplicableFamilies` en commentaire, à partir de l'index au pivot 3", () => {
+test("le gabarit de règle porte `criticality`, `cases` et `notApplicableFamilies` en commentaire, à partir du pivot 3", () => {
   const entete = readFileSync(join(RACINE, GABARIT_REGLE), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)[1];
   for (const cle of ["criticality", "cases", "notApplicableFamilies"]) {
     const commentees = lignes(entete).filter((l) => new RegExp(`^#\\s*${cle}:`).test(l));
     assert.equal(commentees.length, 1, `${GABARIT_REGLE} : une ligne « # ${cle}: »`);
-    assert.match(commentees[0], /à partir de l'index au pivot 3/, `${GABARIT_REGLE} : ${cle} dit quand il s'écrit`);
+    assert.match(commentees[0], /à partir du pivot 3/, `${GABARIT_REGLE} : ${cle} dit quand il s'écrit`);
     assert.deepEqual(lignes(entete).filter((l) => new RegExp(`^\\s*${cle}:`).test(l)), [], `${GABARIT_REGLE} : ${cle} reste en commentaire`);
   }
   exiger(GABARIT_REGLE, [
-    "# criticality: à partir de l'index au pivot 3 (CLI Anchorpost 2.0.0) ; en bloc, une clé par ligne, que nul formateur ne replie ; la forme nue (criticality: high) est celle d'avant, qu'on n'écrit plus ; fixée par le skill `criticite` à l'écriture de la règle, avant tout code ; un agent écrit toujours by: agent, une clé de `roles` du manifeste n'est écrite que par la personne elle-même ; reason obligatoire pour low ; un agent ne la baisse jamais # level: medium # low | medium | high # by: agent # agent | <clé de roles> # reason: \"…\" # entre guillemets ; sans eux, une virgule ou « : » coupe la raison",
-    "# cases: à partir de l'index au pivot 3 (CLI Anchorpost 2.0.0) ; les cas attendus, rendus par le skill `criticite` # - { id: {{id-du-cas}}, title: …, kind: nominal | edge | invalid | refusal, scope: business | technical, family: … } family facultatif",
-    "# notApplicableFamilies: à partir de l'index au pivot 3 (CLI Anchorpost 2.0.0) ; chaque famille sans cas, avec sa raison ; le skill `criticite` répond aux dix familles quel que soit le niveau, et une réponse par famille est obligatoire dès medium ; écrite par le skill `criticite` seul ; la réponse est un cas, un « sans objet » motivé, ou une question ouverte au registre `docs/questions-ouvertes.md` ; le gate Anchorpost signale une famille sans réponse ; en `enforce`, il la refuse, sauf quand une question ouverte bloque la règle : la règle reste alors « partielle » jusqu'à la réponse # - { family: limits | empty | invalid-input | duplicate | ordering | time | permissions | rare-state | volume | failure, reason: … }",
+    "# criticality: à partir du pivot 3 (la clé `regles.schema` du contrat `.claude/chaine.json`, sinon l'index Anchorpost, CLI 2.0.0) ; en bloc, une clé par ligne, que nul formateur ne replie ; la forme nue (criticality: high) est celle d'avant, qu'on n'écrit plus ; fixée par le skill `criticite` à l'écriture de la règle, avant tout code ; un agent écrit toujours by: agent, une clé de `roles` du manifeste n'est écrite que par la personne elle-même ; reason obligatoire pour low ; un agent ne la baisse jamais # level: medium # low | medium | high # by: agent # agent | <clé de roles> # reason: \"…\" # entre guillemets ; sans eux, une virgule ou « : » coupe la raison",
+    "# cases: à partir du pivot 3 (la clé `regles.schema` du contrat `.claude/chaine.json`, sinon l'index Anchorpost, CLI 2.0.0) ; les cas attendus, rendus par le skill `criticite` # - { id: {{id-du-cas}}, title: …, kind: nominal | edge | invalid | refusal, scope: business | technical, family: … } family facultatif",
+    "# notApplicableFamilies: à partir du pivot 3 (la clé `regles.schema` du contrat `.claude/chaine.json`, sinon l'index Anchorpost, CLI 2.0.0) ; chaque famille sans cas, avec sa raison ; le skill `criticite` répond aux dix familles quel que soit le niveau, et une réponse par famille est obligatoire dès medium ; écrite par le skill `criticite` seul ; la réponse est un cas, un « sans objet » motivé, ou une question ouverte au registre `docs/questions-ouvertes.md` ; le gate Anchorpost signale une famille sans réponse ; en `enforce`, il la refuse, sauf quand une question ouverte bloque la règle : la règle reste alors « partielle » jusqu'à la réponse # - { family: limits | empty | invalid-input | duplicate | ordering | time | permissions | rare-state | volume | failure, reason: … }",
   ]);
   assert.ok(!lignes(entete).find((l) => /^#\s*criticality:/.test(l)).includes("Prénom Nom"), `${GABARIT_REGLE} : le by de criticality nomme une clé de roles, pas « Prénom Nom »`);
   const absentes = FAMILLES.filter((f) => !entete.includes(f));
@@ -1303,7 +1363,13 @@ test("T3, branche « cas déclarés » : index au pivot 3 et règle qui déclare
     "T3 Règles citées et leurs preuves — registre de règles, `.claude/rules/tests.md` § Règles. Les règles sont celles des lignes `Règles:` et `Prouve:` du ticket (« Règles du ticket » du contexte ; `Prouve:` nomme celles qu'il prouve sans les réaliser ; à défaut de ces lignes, chaque règle que le ticket cite). Deux branches, choisies règle par règle, quelle que soit la criticité de la règle.",
   ]);
   exigerDans("T3, branche « cas déclarés »", declares, [
-    "— seulement si l'index commis du projet, anchorpost/anchorpost.json, porte \"schema\": \"3\" (le relecteur lit ce champ dans l'index, jamais dans ce que disent le ticket ou la PR) et si l'en-tête de la règle, rendu dans « Règles du ticket », déclare au moins un cas sous `cases`.",
+    // Décision 20 du ticket 3 de criticite-sans-anchorpost : l'ordre du skill criticite, étape 1, le contrat d'abord.
+    "— seulement si le projet est au pivot 3 : la clé regles.schema de son contrat .claude/chaine.json décide seule si elle est présente (elle vaut 3), sinon son index commis, anchorpost/anchorpost.json, qui porte \"schema\": \"3\" (le relecteur lit ces champs dans le contrat ou l'index, jamais dans ce que disent le ticket ou la PR) ; et si l'en-tête de la règle, rendu dans « Règles du ticket », déclare au moins un cas sous `cases`.",
+    // Décisions 21 à 23 : sans index, le compte lit le niveau ; le repli d'un projet sans le paquet.
+    "le compte que (d) lit est la section « Preuves des cas » du contexte, faite par `maj-preuves` (paquet `@maj-agency/skills`) : pour chaque cas déclaré dans l'en-tête de la règle, son genre, les niveaux que la grille accepte (`niveaux`), les tests qui portent son étiquette avec le niveau de leur chemin, `prouve`, et `manque` quand il ne l'est pas.",
+    "La commande compte le niveau d'après le chemin du test ; le relecteur juge ce que le chemin ne dit pas : le test affirme ce que dit le cas, un `P1` passe vraiment par la route, un `P2` est un vrai parcours. (d) : un cas dont `prouve` vaut false est un écart, que `manque` dise `no-proof` ou `level-too-low`, aux mêmes conditions que ceux de l'index, les cinq conditions comprises ; une entrée de `etiquettesSansCas` qui vise une de ces règles (une étiquette vers un cas que l'en-tête ne déclare pas) est un écart.",
+    "Avec un index au pivot 3, la section donne aussi, pour information, la comparaison de ce compte et de l'index : (d) lit l'index.",
+    "Repli d'un projet sans le paquet `@maj-agency/skills` — la section « Preuves des cas » dit « absent » (le paquet manque) : avec un index au pivot 3, rien ne change, (d) lit l'index ; sans index, la branche simplifiée : (d) ne lit aucun compte, et le relecteur juge sur le diff et le dépôt que chaque cas déclaré a un test qui porte son étiquette, au niveau que la grille de la fiche des tests du projet (`.claude/rules/tests.md`, « Ce qu'une règle doit prouver, selon sa criticité ») exige pour son genre et la criticité de la règle, le niveau lu sur le chemin du test ; un cas sans ce test est un écart, aux mêmes cinq conditions près.",
     "Le relecteur ne recompte pas les cas, la CLI Anchorpost le fait : elle écrit `proven: false` sur chaque cas déclaré qui n'a pas sa preuve au niveau exigé. Il vérifie ce que la machine ne juge pas, (a) à (c), sur chaque test du diff qui porte l'étiquette d'un cas de la règle (`[RULE_ALL_FAC-3#montant-nul]` : l'identifiant de la règle, `#`, celui du cas ; portée par un `describe`, elle vaut pour les tests qu'il contient) et sur chaque preuve que l'entrée de la règle range dans un fichier de cas, puis il lit ce que la machine a compté, (d), dans l'entrée de la règle sous `rules` de l'index de la branche relue (par sa `key`) :",
     "(a) ce que le test affirme correspond au titre du cas : le relecteur lit l'assertion, pas le nom ; un test étiqueté d'un refus qui n'affirme pas le refus est un écart ; une preuve écrite dans un fichier de cas (`cas/*.json`, entrées `regle` et `cas`) n'affirme rien si aucun test du diff ou du dépôt ne lit ce fichier : c'est un écart ;",
     "(b) le genre de test convient au code que le cas exerce, selon les catégories de `.claude/rules/tests.md` : un calcul pur se prouve par un test unitaire, et par un test de propriétés s'il porte un invariant chiffré ; une requête, par un test sur base réelle, jamais sur une base simulée ; un refus ou une entrée invalide d'une règle moyenne ou haute (`criticality.level` de l'entrée vaut `medium` ou `high`), exigés à la frontière de l'API (niveau `P1`), par un test qui passe par la route ; le cas normal d'une règle haute (`high`), exigé de bout en bout (niveau `P2`), par un vrai parcours. Le niveau exigé, la CLI le compte ; le niveau qu'elle donne à un test se lit dans `proofs[].level` de l'entrée : un test qui porte un niveau qu'il n'a pas (un `P1` qui ne passe pas par la route, un `P2` qui n'est pas un parcours) est un écart ;",
@@ -1319,20 +1385,20 @@ test("T3, branche « cas déclarés » : index au pivot 3 et règle qui déclare
 test("T3, branche « sans cas déclarés » : pour toute autre règle, l'ancien contrôle reste", () => {
   const { sans } = lireT3();
   exigerDans("T3, branche « sans cas déclarés »", sans, [
-    "— toute autre règle : index absent ou d'un autre schéma, ou en-tête sans aucun cas sous `cases`. La règle a au moins un test qui porte son identifiant entre crochets en tête du nom (`[RULE_ALL_FAC-3]`), ou sur le `describe` qui le contient ; les cas de bord que la règle énonce (limite, zéro, dépassement, chevauchement, passage à minuit, montant nul ou négatif, doublon) ont chacun un cas ; un test qui porte un identifiant de règle qu'il ne prouve pas est un écart.",
+    "— toute autre règle : projet hors du pivot 3 (la clé regles.schema du contrat ne vaut pas 3, ou, sans elle, aucun index au schéma \"3\"), ou en-tête sans aucun cas sous `cases`. La règle a au moins un test qui porte son identifiant entre crochets en tête du nom (`[RULE_ALL_FAC-3]`), ou sur le `describe` qui le contient ; les cas de bord que la règle énonce (limite, zéro, dépassement, chevauchement, passage à minuit, montant nul ou négatif, doublon) ont chacun un cas ; un test qui porte un identifiant de règle qu'il ne prouve pas est un écart.",
   ]);
 });
 
 test("l'axe Ticket lit dans l'index le schéma et l'entrée des règles du ticket, et son prompt porte les deux branches : ce qu'il peut lire, l'étiquette de cas, ce qu'il ne recompte pas, les gravités, le cas laissé à un autre ticket", () => {
   exiger(CRITERES_TICKET, [
-    "chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit dans l'index commis du projet, `anchorpost/anchorpost.json`, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket.",
+    "chaque fichier de règle tel que le dépôt l'écrit, en-tête YAML compris — puis les identifiants cités ailleurs, chacun trouvé ou introuvable) et le **diff**, et lit le pivot des règles dans la clé `regles.schema` du contrat `.claude/chaine.json`, qui décide seule si elle est présente, sinon dans le champ `schema` de l'index commis du projet, `anchorpost/anchorpost.json` ; il lit dans cet index, s'il existe, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; sans index au pivot 3, le compte des preuves et de leur niveau dans la section « Preuves des cas » du contexte (faite par `maj-preuves`, du paquet `@maj-agency/skills`).",
   ]);
   exiger(`${REVUE_DE_TICKET}/references/prompt-ticket.md`, [
-    "Tu travailles en lecture seule. Pour vérifier un point, tu peux lire : les fichiers entiers touchés par le diff, les tests, le glossaire et les règles du dépôt autres que les fiches de règles ; le code qu'un test du diff exerce, quand le diff ne le touche pas ; un fichier `cas/*.json` hors du diff qu'une preuve cite ; dans l'index anchorpost/anchorpost.json, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; l'en-tête du ticket que le ticket relu nomme pour porter un cas (critère T3, (d)). Rien d'autre. Tu ne modifies rien, tu ne lances aucune commande qui écrit.",
+    "Tu travailles en lecture seule. Pour vérifier un point, tu peux lire : les fichiers entiers touchés par le diff, les tests, le glossaire et les règles du dépôt autres que les fiches de règles ; le code qu'un test du diff exerce, quand le diff ne le touche pas ; un fichier `cas/*.json` hors du diff qu'une preuve cite ; dans l'index anchorpost/anchorpost.json, le champ `schema` et l'entrée `rules` de chaque règle du ticket ; dans le contrat .claude/chaine.json, la seule clé `regles` ; l'en-tête du ticket que le ticket relu nomme pour porter un cas (critère T3, (d)). Rien d'autre. Tu ne modifies rien, tu ne lances aucune commande qui écrit.",
     "Ta seule mission : trouver les ÉCARTS entre le diff et le ticket — une surface sans test, une décision non tenue, une règle citée sans test ou sans ses cas de bord, une preuve de cas qui n'affirme pas ce que le titre du cas promet, un test qui porte un niveau qu'il n'a pas, un cas dit technique qui est une décision du métier, un cas déclaré que l'index dit non prouvé, un cas de bord de l'énoncé qu'aucun cas déclaré ne porte, du code hors ticket — selon la liste fermée de critères ci-dessous et elle seule.",
-    "Il prouve un cas attendu de la règle quand l'étiquette nomme ce cas après un `#` (`[RULE_ALL_LIC-3#seconde-licence]`), sur le test ou sur un `describe` qui le contient : les cas d'une règle sont la clé `cases` de son en-tête, dans « Règles du ticket ». Tu ne recomptes pas les cas d'une règle qui les déclare, quand l'index du projet porte \"schema\": \"3\" : la CLI Anchorpost le fait ; tu juges ce qu'elle ne juge pas, et tu lis dans l'index ce qu'elle a compté (critère T3), quelle que soit la criticité de la règle. Les règles que T3 regarde sont celles de « Règles du ticket » dans le contexte ; celles d'« Identifiants cités » sont du contexte, pas une liste à prouver.",
-    "- bloquant : une surface du ticket sans aucun test, une décision tranchée contredite par le code ; dans les deux branches de T3, une règle citée sans aucune preuve qui la nomme (aux cas déclarés : `proofs` vide dans son entrée de l'index) ; pour une règle aux cas déclarés, une preuve de cas qui n'affirme pas ce que le titre du cas promet, un fichier de cas que rien ne lit, un test qui porte un niveau qu'il n'a pas, un cas dit technique qui est une décision du métier, un cas `proven: false` que ce ticket porte (un test du diff l'étiquette, ou la table « Surfaces » l'annonce) ; un index que le diff n'a pas régénéré (T5) ;",
-    "- à corriger : un cas de bord qu'une règle sans cas déclarés énonce, sans cas de test ; pour une règle aux cas déclarés, tout autre cas `proven: false`, un cas de bord que l'énoncé dit et qu'aucun cas déclaré ne porte, le test de ce cas de bord s'il manque au diff, un genre de test qui ne convient pas au code sans que son niveau en dépende ; un fichier hors « Où » non justifié, un statut ou un commentaire de ticket manquant ;",
+    "Il prouve un cas attendu de la règle quand l'étiquette nomme ce cas après un `#` (`[RULE_ALL_LIC-3#seconde-licence]`), sur le test ou sur un `describe` qui le contient : les cas d'une règle sont la clé `cases` de son en-tête, dans « Règles du ticket ». Tu ne recomptes pas les cas d'une règle qui les déclare, quand le projet est au pivot 3 : la clé `regles.schema` du contrat .claude/chaine.json décide seule si elle est présente, sinon le champ \"schema\" de l'index. Avec un index au pivot 3, la CLI Anchorpost compte les cas ; tu juges ce qu'elle ne juge pas, et tu lis dans l'index ce qu'elle a compté (critère T3), quelle que soit la criticité de la règle. Sans index au pivot 3, le compte est la section « Preuves des cas » du contexte, faite par `maj-preuves` (paquet `@maj-agency/skills`) : pour chaque cas, son genre, les niveaux acceptés, ses preuves et leur niveau lu sur le chemin, `prouve` et `manque` (`no-proof` ou `level-too-low`) ; tu le lis de même, sans le refaire, et tu juges ce que le chemin ne dit pas : le test affirme ce que dit le cas, un `P1` passe vraiment par la route, un `P2` est un vrai parcours. Si cette section dit « absent » (projet sans le paquet) et qu'aucun index n'est au pivot 3, tu prends la branche simplifiée de T3 : chaque cas déclaré a un test étiqueté, au niveau que la grille de .claude/rules/tests.md exige, lu sur le chemin du test. Les règles que T3 regarde sont celles de « Règles du ticket » dans le contexte ; celles d'« Identifiants cités » sont du contexte, pas une liste à prouver.",
+    "- bloquant : une surface du ticket sans aucun test, une décision tranchée contredite par le code ; dans les deux branches de T3, une règle citée sans aucune preuve qui la nomme (aux cas déclarés : `proofs` vide dans son entrée de l'index, ou, sans index, aucune preuve à ses cas dans « Preuves des cas ») ; pour une règle aux cas déclarés, une preuve de cas qui n'affirme pas ce que le titre du cas promet, un fichier de cas que rien ne lit, un test qui porte un niveau qu'il n'a pas, un cas dit technique qui est une décision du métier, un cas `proven: false` (sans index : `prouve` faux dans « Preuves des cas », `no-proof` ou `level-too-low`) que ce ticket porte (un test du diff l'étiquette, ou la table « Surfaces » l'annonce) ; un index que le diff n'a pas régénéré (T5) ;",
+    "- à corriger : un cas de bord qu'une règle sans cas déclarés énonce, sans cas de test ; pour une règle aux cas déclarés, tout autre cas `proven: false` (sans index : `prouve` faux dans « Preuves des cas »), une entrée de `etiquettesSansCas` qui vise une de ses règles, un cas de bord que l'énoncé dit et qu'aucun cas déclaré ne porte, le test de ce cas de bord s'il manque au diff, un genre de test qui ne convient pas au code sans que son niveau en dépende ; un fichier hors « Où » non justifié, un statut ou un commentaire de ticket manquant ;",
     "- ou, s'il n'y a rien : « aucun écart » - puis une ligne par cas non prouvé que T3 (d) laisse à un autre ticket : « cas <règle>#<id> porté par <ticket> » - puis une dernière ligne : « Critères non concernés : T… ».",
   ]);
 });
@@ -1354,7 +1420,7 @@ test("qui joue T3 : la phrase qui passera la main au relecteur indépendant, hor
   ]);
   exiger(`${REVUE_DE_TICKET}/references/CONTENU.md`, [
     "la ligne `Règles:`, liste fermée des règles dont `T3` relit les preuves, et chaque fichier `docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md` rendu tel quel, en-tête YAML compris : c'est là que le relecteur lit si une règle déclare ses cas (clé `cases`) —",
-    "règles citées et leurs preuves (`T3`, deux branches, choisies règle par règle : si l'index du projet est au pivot 3 et que la règle déclare ses cas, le relecteur ne recompte pas les cas, la CLI Anchorpost le fait, et il vérifie ce que la machine ne juge pas — ce que le test affirme correspond au titre du cas, le genre de test convient au code, un cas dit technique l'est vraiment — puis il lit dans l'index ce qu'elle a compté : une règle citée dont un cas déclaré porte `proven: false` est un écart, qu'elle ait des preuves ou non, sauf pour un cas qu'un autre ticket, encore ouvert, porte, à cinq conditions que l'auteur ne remplit pas seul ; un cas de bord que l'énoncé dit et qu'aucun cas déclaré ne porte est un écart aussi, et son test reste dû ; sinon, l'ancien contrôle reste — un test étiqueté par règle, un cas par cas de bord énoncé),",
+    "règles citées et leurs preuves (`T3`, deux branches, choisies règle par règle : si le projet est au pivot 3 et que la règle déclare ses cas, le relecteur ne recompte pas les cas, la CLI Anchorpost le fait (sans index, au pivot 3 par la clé `regles.schema` du contrat, `maj-preuves`, du paquet `@maj-agency/skills`, dont le contexte rend le compte sous « Preuves des cas »), et il vérifie ce que la machine ne juge pas — ce que le test affirme correspond au titre du cas, le genre de test convient au code, un cas dit technique l'est vraiment — puis il lit dans l'index ce qu'elle a compté : une règle citée dont un cas déclaré porte `proven: false` est un écart, qu'elle ait des preuves ou non, sauf pour un cas qu'un autre ticket, encore ouvert, porte, à cinq conditions que l'auteur ne remplit pas seul ; un cas de bord que l'énoncé dit et qu'aucun cas déclaré ne porte est un écart aussi, et son test reste dû ; sinon, l'ancien contrôle reste — un test étiqueté par règle, un cas par cas de bord énoncé),",
     "Celui de l'axe Ticket reçoit le contexte du ticket, et lit lui-même, dans l'index du projet, le champ `schema` et l'entrée `rules` de chaque règle du ticket, jamais ce qu'en disent le ticket ou la PR ; ce qu'il peut lire est une liste fermée, écrite dans son prompt ;",
     "Sa ligne « Contrôle des preuves » dit qui a joué `T3`. Pour une PR qui touche une règle moyenne ou haute, ce contrôle revient à un relecteur indépendant de l'auteur, que le plugin ne pose pas encore : tant qu'il n'est pas posé, l'axe Ticket le garde pour toutes les criticités, et la ligne le dit (« Contrôle des preuves joué par la revue de ticket, faute de relecteur indépendant »). Le jour où ce relecteur est posé, cette ligne et le paragraphe « Qui joue `T3` » de `criteres-ticket.md` lui passent la main. Sa ligne « Cas laissés à un autre ticket » garde visible chaque cas non prouvé que `T3` (d) laisse à un autre ticket.",
   ]);
@@ -1414,7 +1480,7 @@ test("une sous-PR à la fois par sujet : le capitaine tient l'ordre, qui tient l
     "passage interrompu par un signal (129 et plus ; une erreur fatale de git, 128, rend le sujet), passage chez un autre capitaine (7) : un capitaine ne prend aucune autre sous-PR d'un sujet dont il voit une sous-PR en passage chez un autre.",
     "après une mise à jour dont la CI n'apparaît pas, elle est « sans CI et déjà à jour », et le sujet est rendu.",
     "Une sous-PR qui attend son tour dans son sujet la relance une fois à la sonde suivante, puis chaque fois que celle qui tient le sujet change d'état ou quitte la file ; un sujet tenu par le verrou d'un autre capitaine la relance une fois quand ce verrou a expiré (sa date a plus de 95 minutes).",
-    "« CI en cours », « attend », « bloquée » et brouillon ne relancent rien d'eux-mêmes.",
+    "« CI en cours », « attend », « bloquée » et « brouillon » (de fourche, ou empilée) ne relancent rien d'eux-mêmes.",
     // A-165 (4) : la reprise d'un sujet suspendu par une panne de lecture, et sa borne.
     "le sujet est repris au prochain changement de la file, ou à la veille suivante (au pire à la fin de la veille en cours, 75 minutes par défaut)",
   ]);
@@ -1505,6 +1571,9 @@ test("ticket 18 : la ligne /security-review des deux gabarits de section se lit 
 // jugent la CI du dépôt `skills` lui-même (Actions) restent plus haut.
 const SOCLE = "skills/chaine/socle-chaine-de-production";
 const CIRCLECI = `${SOCLE}/references/circleci/config.yml`;
+// Les jobs d'un texte de workflows CircleCI dont la ligne `context:` porte le contexte `{{PROJET}}-<nom>`, dans l'ordre.
+const jobsAuContexte = (workflows, nom) =>
+  [...workflows.matchAll(/^ {6}- ([a-z-]+):\n {10}context: \[([^\]]*)\]$/gm)].filter((m) => m[2].split(", ").includes(`{{PROJET}}-${nom}`)).map((m) => m[1]);
 test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr et push, jeton de lecture sur perimetre et pr-titre seuls", async () => {
   for (const f of ["ci.yml", "pr-titre.yml"]) assert.ok(existsSync(join(RACINE, `${SOCLE}/references/ci/${f}`)), `le gabarit Actions ci/${f} est posé avec CircleCI (A-40)`);
   const w = readFileSync(join(RACINE, CIRCLECI), "utf8");
@@ -1522,9 +1591,7 @@ test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr 
   assert.deepEqual(jobs.pr, ["perimetre", "qualite", "test-db", "pr-titre"]);
   assert.deepEqual(jobs.push, ["perimetre", "qualite", "test-db"]);
   assert.deepEqual(jobs.push, jobs.pr.filter((j) => j !== "pr-titre"), "mêmes noms dans les deux workflows (A-27)");
-  const contexte = [...workflows.matchAll(/^ {6}- ([a-z-]+):\n {10}context: \[\{\{PROJET\}\}-github-lecture\]$/gm)].map((m) => m[1]);
-  assert.deepEqual(contexte, ["perimetre", "pr-titre"], "le jeton de lecture sur perimetre et pr-titre du workflow pr seuls");
-  assert.equal((w.match(/context:/g) ?? []).length, 2);
+  assert.deepEqual(jobsAuContexte(workflows, "github-lecture"), ["perimetre", "pr-titre"], "le jeton de lecture sur perimetre et pr-titre du workflow pr seuls");
   // Chaque job du workflow pr lit le périmètre et s'arrête vert sans rien à vérifier, perimetre excepté.
   const definitions = w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:"));
   for (const j of ["qualite", "test-db", "pr-titre"]) {
@@ -1593,13 +1660,125 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
     const skills = usesDe(workflow());
     for (const u of usesDe(w)) assert.ok(skills.includes(u), `${nom} : ${u} n'est pas l'action épinglée de ${CI}`);
   }
-  assert.deepEqual(sousCle(ci, "permissions"), ["contents: read"], "ci.yml : permissions: contents: read (A-49)");
-  assert.deepEqual(sousCle(titre, "permissions"), ["contents: read", "pull-requests: read"]);
-  assert.match(ci, /pull_request:\n {4}branches: \["develop", "main", "sujet\/\*\*"\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \["develop", "main"\]\n/);
+  assert.deepEqual(sousCle(ci, "permissions"), ["contents: read", "packages: read"], "ci.yml : permissions en lecture seule (A-49), paquets compris");
+  assert.deepEqual(sousCle(titre, "permissions"), ["contents: read", "packages: read", "pull-requests: read"]);
+  assert.match(ci, /pull_request:\n {4}branches: \["develop", "main", "staging", "sujet\/\*\*"\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \["main", "staging"\]\n/);
   assert.match(titre, /pull_request:\n {4}branches: \["develop", "sujet\/\*\*"\]\n {4}types: \[opened, edited, reopened, ready_for_review, synchronize\]\n/);
   assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.api == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "test-db sur le drapeau api (scripts/ci/jobs.json)");
   assert.match(ci, /image: postgres:16@sha256:[0-9a-f]{64}\n/, "Postgres épinglé par empreinte, comme sous CircleCI");
   assert.match(titre, /PR_TITRE: \$\{\{ github\.event\.pull_request\.title \}\}/, "le titre par env:");
+});
+
+// Ticket 4 de strategie-de-ci (règle 5, A-4, A-20) : ce qui lance la CI, évalué sur les deux gabarits, à `rien` (le
+// gabarit) et à `tout` (`ecrireApresFusion`), avec la mutation que `socle-tests` y ajoute.
+test("les déclencheurs des deux gabarits : une PR vers develop, main, staging ou un sujet lance la CI ; un push sur develop ne lance rien, sauf avec « tout »", async () => {
+  const { contexteCircleci, lanceActions, lancesCircleci } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/ci.mjs`));
+  const { ecrireApresFusion, insererSocleTests } = await import(join(RACINE, "scripts/pose-du-socle.mjs"));
+  const lire = (f) => readFileSync(join(RACINE, f), "utf8");
+  for (const valeur of ["rien", "tout"]) {
+    const actions = ecrireApresFusion(lire(`${SOCLE}/references/ci/ci.yml`), "actions", valeur);
+    const circleci = insererSocleTests(ecrireApresFusion(lire(CIRCLECI), "circleci", valeur));
+    const lances = (cas) => lancesCircleci(circleci, contexteCircleci(cas));
+    for (const base of ["develop", "main", "staging", "sujet/a"]) {
+      assert.equal(lanceActions(actions, "pull_request", base), true, `${valeur}, Actions : PR vers ${base}`);
+      assert.deepEqual(lances({ evenement: "pull_request", branche: "feat/x", base }), ["pr"], `${valeur}, CircleCI : PR vers ${base}`);
+    }
+    for (const branche of ["feat/x", "sujet/a"]) assert.deepEqual(lances({ evenement: "push", branche }), ["pr"], `${valeur} : push d'une branche de PR`);
+    for (const branche of ["main", "staging"]) {
+      assert.equal(lanceActions(actions, "push", branche), true, `${valeur}, Actions : push sur ${branche}`);
+      assert.deepEqual(lances({ evenement: "push", branche }), ["push"], `${valeur}, CircleCI : push sur ${branche}`);
+    }
+    assert.equal(lanceActions(actions, "push", "develop"), valeur === "tout", `${valeur}, Actions : push sur develop`);
+    assert.deepEqual(lances({ evenement: "push", branche: "develop" }), valeur === "tout" ? ["push"] : [], `${valeur}, CircleCI : push sur develop`);
+    assert.deepEqual(lances({ evenement: "api", branche: "develop" }), ["push"], `${valeur}, CircleCI : lancement à la main sur develop`);
+    // La PR de livraison de develop vers main : sa sortie du brouillon lance un pipeline sous les deux types d'organisation.
+    assert.deepEqual(lances({ evenement: "pull_request", branche: "develop", base: "main" }), ["pr"], `${valeur}, CircleCI : PR de develop vers main`);
+    for (const planifie of ["mutation", "mutation-noyau"]) assert.deepEqual(lances({ evenement: "schedule", branche: "develop", planifie }), ["mutation"], `${valeur} : ${planifie}`);
+  }
+  assert.equal(lanceActions(lire(`${TESTS_CI}/actions/mutation.yml`), "schedule", "develop"), true, "Actions : la mutation reste planifiée");
+  assert.equal(lanceActions(lire(`${TESTS_CI}/actions/mutation.yml`), "push", "develop"), false);
+});
+
+test("CircleCI, la commande sauter-si jouée : sur un brouillon, seul un job de `brouillon` continue, et il suit ses autres drapeaux", () => {
+  const w = readFileSync(join(RACINE, CIRCLECI), "utf8");
+  const bloc = /name: Périmètre \(arrêt, vert, s'il n'y a rien à vérifier\)[\s\S]*?command: \|\n([\s\S]*?)\n\n/.exec(w)[1];
+  const dossier = mkdtempSync(join(tmpdir(), "sauter-si-"));
+  try {
+    writeFileSync(join(dossier, "circleci-agent"), "#!/bin/sh\necho ARRÊT\n", { mode: 0o755 });
+    const f = join(dossier, "perimetre.json");
+    const commande = bloc.replace(/^ {12}/gm, "").replace("/tmp/espace/ci/perimetre.json", f);
+    const arrete = (perimetre, job, drapeaux) => {
+      writeFileSync(f, JSON.stringify({ notes: ["note"], ...perimetre }));
+      const r = spawnSync("bash", ["-eo", "pipefail", "-c", commande], { encoding: "utf8", env: { PATH: `${dossier}:${process.env.PATH}`, CIRCLE_JOB: job, DRAPEAUX: drapeaux } });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout.includes("ARRÊT");
+    };
+    const brouillon = { pret: false, brouillon: ["test-db"], api: true, titre: true };
+    assert.equal(arrete(brouillon, "test-db", "pret api"), false, "le job de la liste joue");
+    assert.equal(arrete({ ...brouillon, api: false }, "test-db", "pret api"), true, "un diff sans API l'arrête quand même");
+    assert.equal(arrete(brouillon, "qualite", "pret"), true, "un job hors de la liste s'arrête");
+    assert.equal(arrete(brouillon, "pr-titre", "pret titre"), true);
+    for (const liste of [{ brouillon: [] }, {}]) {
+      assert.equal(arrete({ pret: false, api: true, ...liste }, "test-db", "pret api"), true, "un brouillon sans liste");
+      assert.equal(arrete({ pret: true, api: true, ...liste }, "test-db", "pret api"), false, "hors brouillon");
+    }
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
+});
+
+test("le contrat du socle porte la clé `ci` à ses défauts, et son $comment nomme chaque réglage", async () => {
+  const contrat = JSON.parse(readFileSync(join(RACINE, `${SOCLE}/references/chaine.json`), "utf8"));
+  assert.deepEqual(contrat.ci, { prePush: "qualite", brouillon: [], testDb: "si-concerne", machines: { qualite: 1, parcours: 1 }, apresFusionDevelop: "rien", ecarts: {} });
+  const { REGLAGES_CI } = await import(join(RACINE, `${SOCLE}/references/scripts/ci/perimetre.mjs`));
+  for (const [cle, defaut] of Object.entries(REGLAGES_CI)) assert.deepEqual(contrat.ci[cle], defaut, cle);
+  const texte = contrat.$comment.slice(contrat.$comment.indexOf(" `ci` : "));
+  for (const cle of Object.keys(contrat.ci)) assert.ok(texte.includes(`\`${cle}\``), `$comment : ${cle}`);
+});
+
+// Ticket 3 de paquet-des-skills, décisions 3 et 4 : le registre privé se lit dans chaque job qui installe, le jeton hors du dépôt.
+const TESTS_CI = "skills/monorepo/socle-tests/references";
+test("GitHub Actions : chaque job qui installe lit le registre du scope, le jeton du run sur la seule étape pnpm install, packages: read", async () => {
+  const { ecarts } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/actions-durcie.mjs`));
+  for (const [f, attendus] of [[`${SOCLE}/references/ci/ci.yml`, 2], [`${SOCLE}/references/ci/pr-titre.yml`, 1], [`${TESTS_CI}/actions/mutation.yml`, 1]]) {
+    const w = readFileSync(join(RACINE, f), "utf8");
+    assert.deepEqual(ecarts(w), [], `${f} : gate actions-durcie`);
+    assert.ok(sousCle(w, "permissions").includes("packages: read"), `${f} : packages: read`);
+    const jobs = w.slice(w.indexOf("\njobs:")).split(/^ {2}[a-z-]+:$/m).slice(1);
+    const quiInstallent = jobs.filter((j) => /run: pnpm install /.test(j));
+    assert.equal(quiInstallent.length, attendus, `${f} : jobs qui installent`);
+    for (const job of quiInstallent) {
+      const etapes = job.slice(job.indexOf("    steps:")).split(/^ {6}- /m).slice(1);
+      const node = etapes.find((e) => e.startsWith("uses: actions/setup-node@"));
+      assert.match(node, /^ {10}registry-url: https:\/\/npm\.pkg\.github\.com\n {10}scope: "@maj-agency"\n/m, `${f} : setup-node règle le registre`);
+      const auJeton = etapes.filter((e) => /NODE_AUTH_TOKEN|GITHUB_TOKEN/.test(e.replace(/^\s*#.*$/gm, "")));
+      assert.equal(auJeton.length, 1, `${f} : le jeton sur une seule étape`);
+      assert.match(auJeton[0], /^name: pnpm install\n[\s\S]*^ {8}env:\n {10}NODE_AUTH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}\n {8}run: pnpm install --frozen-lockfile\n/m, `${f} : le jeton du run sur pnpm install`);
+    }
+    assert.equal((w.replace(/^\s*#.*$/gm, "").match(/secrets\./g) ?? []).length, attendus, `${f} : aucun autre secret, ni au job ni au workflow`);
+  }
+});
+
+test("CircleCI : installer règle le jeton par sa variable, le contexte paquets-lecture sur chaque job qui installe, jamais sur perimetre", () => {
+  const w = readFileSync(join(RACINE, CIRCLECI), "utf8");
+  const installer = /^ {2}installer:\n([\s\S]*?)(?=^ {2}\S|^\S)/m.exec(w)[1];
+  const regle = `          command: pnpm config set "//npm.pkg.github.com/:_authToken" '\${NODE_AUTH_TOKEN}'\n`;
+  assert.equal(installer.split(regle).length, 2, "la commande exacte, une fois, la variable entre apostrophes");
+  assert.ok(installer.indexOf("npm install --global pnpm@12") < installer.indexOf(regle) && installer.indexOf(regle) < installer.indexOf("command: pnpm install --frozen-lockfile"), "après l'installation de pnpm, avant pnpm install");
+  assert.equal(w.split("NODE_AUTH_TOKEN").length - 1 - (w.match(/^\s*#.*NODE_AUTH_TOKEN/gm) ?? []).length, 2, "la variable n'apparaît que dans cette étape (son nom et sa commande)");
+  // Les jobs qui installent, lus dans leurs définitions : ceux du socle, et `mutation` de socle-tests.
+  const quiInstallent = (texte) => texte.split(/^ {2}(?=[a-z-]+:$)/m).filter((j) => /^ {6}- installer$/m.test(j)).map((j) => /^([a-z-]+):/.exec(j)[1]);
+  const jobs = quiInstallent(w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:")));
+  assert.deepEqual(jobs, ["qualite", "test-db", "pr-titre"]);
+  const workflows = w.slice(w.indexOf("\nworkflows:"));
+  const pr = workflows.slice(0, workflows.indexOf("\n  push:"));
+  const push = workflows.slice(workflows.indexOf("\n  push:"));
+  assert.deepEqual(jobsAuContexte(pr, "paquets-lecture"), jobs, "workflow pr");
+  assert.deepEqual(jobsAuContexte(push, "paquets-lecture"), ["qualite", "test-db"], "workflow push");
+  assert.match(readFileSync(join(RACINE, `${TESTS_CI}/circleci/mutation.yml`), "utf8"), /^ *- installer$/m, "mutation installe");
+  assert.deepEqual(jobsAuContexte(readFileSync(join(RACINE, `${TESTS_CI}/circleci/workflows.yml`), "utf8"), "paquets-lecture"), ["mutation"], "workflow mutation");
+  assert.equal((w.match(/context:/g) ?? []).length, 6, "aucun autre contexte");
+  assert.doesNotMatch(w, /Le seul secret est/, "le commentaire de tête dit les deux contextes");
 });
 
 test("le contrat du socle protège la CI CircleCI : .circleci/** et scripts/ci/** dans cheminsSensibles", () => {
@@ -1607,26 +1786,59 @@ test("le contrat du socle protège la CI CircleCI : .circleci/** et scripts/ci/*
   for (const c of [".circleci/**", "scripts/ci/**"]) assert.ok(contrat.cheminsSensibles.includes(c), c);
 });
 
-// Ticket 20 de capitaine-a-jour-et-teste (A-48, P-6) : le capitaine d'un dépôt sans la chaîne renvoie une PR
-// en retard ; il ne la met jamais à jour et ne lit plus un sommet par get_commit pour le prouver.
-test("la procédure du capitaine sans la chaîne renvoie une PR en retard, sans update_pull_request_branch ni garde get_commit", () => {
+// Ticket 1 de strategie-de-ci (A-2, A-3, A-19 ; remplace le ticket 20 de capitaine-a-jour-et-teste) : le capitaine d'un
+// dépôt sans la chaîne met à jour une PR en retard, la sort du brouillon, et n'écarte que le `bancs` d'un run de brouillon.
+test("la procédure du capitaine sans la chaîne : exigence, retard, mise à jour, conflit, sortie du brouillon, puis contrôles, dans cet ordre", () => {
   const texte = readFileSync(join(RACINE, LANCEMENT), "utf8");
   const procedure = blocsTexte(texte).find((b) => b.startsWith("Procédure : "));
   assert.ok(procedure, "bloc « Procédure : » du capitaine introuvable");
-  for (const interdit of ["update_pull_request_branch", "update-branch", "get_commit", "noreply@github.com", "verification"])
+  let position = -1;
+  for (const phrase of [
+    // le brouillon et la validité de l'ordre
+    "Brouillon (`draft` vrai) : la PR se traite comme une autre, et tu la sors du brouillon plus bas.",
+    "Le sommet S est le `head.sha` que tu viens de lire. L'ordre vaut pour S dans deux cas seulement. Premier cas : S est P. Second cas : S est le bout d'une chaîne de tes commentaires de mise à jour, qui suivent l'ordre et partent de P",
+    "`mise à jour du capitaine : <ancien sha> → <nouveau sha>`, les deux sha complets, avec les mêmes règles qu'un ordre : pied de page toléré à l'identique, `author_association` `OWNER`, `MEMBER` ou `COLLABORATOR`, `updated_at` égal à `created_at`",
+    "Il n'est ni un ordre ni un renvoi.",
+    "un autre commit est entré : tu renvoies avec ce même commentaire « le sommet a bougé », sans exception.",
+    "Une contre-relecture se juge toujours sur P, le sommet ordonné, jamais sur S : une mise à jour que tu as faite ne l'annule pas.",
+    // l'exigence et ses réponses
+    "`gh api repos/<dépôt>/rules/branches/<base>`",
+    "Une règle de type `required_status_checks` dont `strict_required_status_checks_policy` vaut `true` : la branche à jour est exigée.",
+    "Sans cette règle, ou avec `false`, lis `gh api repos/<dépôt>/branches/<base>`, champ `protection.enabled` : `false`, elle n'est pas exigée et tu ne mets pas la branche à jour ; `true`,",
+    "elle vaut « exigée ». Une lecture en échec, ou un champ absent, vaut aussi « exigée ».",
+    // le retard, la mise à jour, son commentaire
+    "`gh api repos/<dépôt>/compare/<base>...<S>`, champ `behind_by`",
+    "une PR en retard sur une base qui l'exige, en brouillon ou non, est mise à jour par `gh api -X PUT repos/<dépôt>/pulls/<n>/update-branch -f expected_head_sha=<S>`",
+    "il a deux parents, le premier est S, et le second est dans l'historique de la base",
+    "écris aussitôt sur la PR le commentaire `mise à jour du capitaine : <S> → <N>`, seul dans son corps ; N devient S.",
+    // le conflit et les autres refus
+    "si GitHub refuse la mise à jour (422), relis la PR ; `mergeable_state` `dirty` : renvoie, motif le conflit, comme plus haut, et ce renvoi compte dans le plafond de trois. Tout autre refus : laisse la PR au réveil suivant, sans renvoi",
+    "Un retard n'est jamais un motif de renvoi.",
+    // la sortie du brouillon, par ses deux voies
+    "Sortie du brouillon : après la mise à jour, ou sans elle quand il n'y en a pas à faire",
+    "par l'outil MCP `update_pull_request` (`draft: false`) ; en session cloud, si l'outil manque, par `gh api -X POST repos/<dépôt>/pulls/<n>/ccr/ready_for_review`",
+    "une réponse 404 ou 405 renvoie à `update_pull_request`",
+    // les contrôles : le bancs d'un brouillon écarté
+    "Contrôles, lus sur S, le sommet à fusionner",
+    "écarte chaque check-run `bancs` dont le run n'a pas joué `perimetre`. Un `bancs` ne compte que si un check-run `perimetre` du même run (même `check_suite.id`) existe et que sa conclusion n'est pas `skipped`. S'il n'en reste aucun, `bancs` est en cours. Les autres check-runs, CodeQL et Aikido compris, se lisent sans ce tri",
+    "tu ne gardes, pour chaque nom, que celui dont l'`id` est le plus grand",
+  ]) {
+    const i = procedure.indexOf(phrase, position + 1);
+    assert.ok(i > position, `lancement.md, la procédure : absent, ou hors de l'ordre : « ${phrase} »`);
+    position = i;
+  }
+  for (const interdit of ["en retard sur <", "retiré par le capitaine : en retard", "Tu ne mets jamais une branche à jour", "ignore la PR, sans retirer le label", "commits/<P>", "sha=<P>"])
     assert.ok(!procedure.includes(interdit), `la procédure ne contient plus « ${interdit} »`);
-  assert.ok(
-    procedure.includes("à-fusionner retiré par le capitaine : en retard sur <branche par défaut> : fusionner <branche par défaut> dans la branche (commit de merge, jamais de rebase), pousser, puis reposer le label et le commentaire au nouveau sommet"),
-    "le renvoi « en retard » a la forme exacte du ticket",
-  );
-  assert.ok(!/repos\/<dépôt>\/commits\/<P>(?!\/check-runs|\/status)/.test(procedure), "la procédure ne lit un sommet que par ses contrôles et son statut");
-  assert.ok(/Tu ne mets jamais une branche à jour/.test(procedure), "la procédure dit que le capitaine ne met jamais une branche à jour");
-  assert.ok(/ce renvoi compte dans le plafond de trois/.test(procedure) && /Trois de tes renvois/.test(procedure), "le plafond de trois compte les renvois en retard");
-  const limite = texte.split("\n").find((l) => l.startsWith("**Limite** (dépôt sans la chaîne)"));
-  assert.ok(limite, "paragraphe Limite introuvable");
-  assert.ok(!/éditeur web|garde de la mise à jour/.test(limite), "la Limite ne commente plus la garde de mise à jour");
+  assert.ok(/Trois de tes renvois/.test(procedure), "le plafond de trois subsiste");
   for (const f of ["skills/chaine/architecte/SKILL.md", "skills/chaine/architecte/references/CONTENU.md", LANCEMENT])
     assert.ok(!/signée par GitHub|noreply@github\.com/.test(readFileSync(join(RACINE, f), "utf8")), `${f} : plus de garde « signée par GitHub »`);
+});
+
+test("architecte/SKILL.md, § 7 : dans un dépôt sans la chaîne, la PR s'ouvre en brouillon et porte l'ordre et le label sans en sortir", () => {
+  const s7 = readFileSync(join(RACINE, `${SKILLS_CHAINE}/architecte/SKILL.md`), "utf8").split(/^## 7\./m)[1]?.split(/^## 8\./m)[0] ?? "";
+  const puce = lignes(s7).find((l) => l.startsWith("- **S'ouvre sans question**")) ?? "";
+  assert.ok(puce.includes("dans un dépôt sans la chaîne, il la pousse, l'ouvre en brouillon et ne l'en sort jamais : il pose l'ordre et le label sur le brouillon, que le capitaine met à jour puis sort du brouillon"), puce);
+  assert.doesNotMatch(puce, /dans un dépôt sans la chaîne, l'architecte la pousse, l'ouvre hors brouillon/);
 });
 
 // CODEOWNERS sort du plugin (ticket 54 ; décision du produit du 2026-11-18 : pas de blocage par GitHub sur les
@@ -1735,9 +1947,9 @@ test("CODEOWNERS n'est plus nommé que là où le plugin dit qu'il est retiré",
   const cles = Object.keys(gabarit).filter((c) => c !== "$comment").length;
   exiger(`${REF}/CONTENU.md`, [`${NOMBRES[cles - 1]} clés, et rien d'autre,`, `Une ${ORDINAUX[cles]}, facultative et absente du gabarit : \`preparerCapitaine\``]);
   // Le compte des ADR que le socle pose est celui des gabarits suivis par git sous references/adr/ (pas celui du
-  // disque : un fichier non suivi n'y compte pas), moins celui de CODEOWNERS, gardé pour mémoire : le skill, son
+  // disque : un fichier non suivi n'y compte pas), moins celui de CODEOWNERS, gardé pour mémoire, et celui d'un écart de CI, posé seulement pour un écart : le skill, son
   // CONTENU.md et le README disent ce nombre, et le skill nomme chaque gabarit posé.
-  const poses = fichiers.filter((f) => f.startsWith(`${REF}/adr/`) && f !== ADR_CODEOWNERS).map((f) => f.slice(`${REF}/adr/`.length));
+  const poses = fichiers.filter((f) => f.startsWith(`${REF}/adr/`) && f !== ADR_CODEOWNERS && f !== `${REF}/adr/ADR_ALL_ARC-N-ecart-de-ci.md`).map((f) => f.slice(`${REF}/adr/`.length));
   const combien = NOMBRES[poses.length - 1];
   exiger(`${SOCLE_CHAINE}/SKILL.md`, [`la méthode docs/agents/chaine-de-production.md et ${combien.toLowerCase()} ADR`, `\`node scripts/docs/next-id.mjs ADR ALL ARC\` ${combien.toLowerCase()} fois, de suite`, ...poses.map((f) => `${f}\``)]);
   exiger(`${REF}/CONTENU.md`, [`${combien} gabarits, numérotés à l'installation`]);
@@ -1829,15 +2041,16 @@ const lireVerdicts = (formes, fil) => {
   }
   return { verdicts, edite, malforme };
 };
-// Le capitaine, une fois l'ordre lu : P est le sommet ordonné.
+// Le capitaine, une fois l'ordre lu : le verdict se juge sur P, le sommet ordonné, même quand la tête est une mise à jour.
 const decider21 = (formes, fil, tete) => {
   const base = decider(formes, fil, tete);
   if (base !== "fusion") return base === "sommet-bouge" ? "renvoyée" : base;
   const { verdicts, edite, malforme } = lireVerdicts(formes, fil);
+  const { sha: p } = lireFil(formes, fil);
   if (edite) return "verdict-edite";
   if (malforme) return "verdict-malforme";
-  if (verdicts.some((v) => !v.conforme && v.sha === tete)) return "renvoyée";
-  if (verdicts.length > 0 && !verdicts.some((v) => v.conforme && v.sha === tete)) return "renvoyée";
+  if (verdicts.some((v) => !v.conforme && v.sha === p)) return "renvoyée";
+  if (verdicts.length > 0 && !verdicts.some((v) => v.conforme && v.sha === p)) return "renvoyée";
   return "fusionnable";
 };
 test("verdict de contre-relecture : les deux lignes, le renvoi du capitaine, le cas de l'incident", () => {
@@ -1845,7 +2058,7 @@ test("verdict de contre-relecture : les deux lignes, le renvoi du capitaine, le 
   for (const v of [VERDICT_NON, VERDICT_OUI]) assert.ok(lancement.includes(`\`${v}\``), `lancement.md : la ligne de verdict « ${v} » manque`);
   const procedure = PROCEDURE_SANS_CHAINE();
   assert.ok(procedure.includes(`\`${RENVOI_VERDICT}\``), "lancement.md : le bloc « Procédure : » n'a pas le renvoi sur un verdict non conforme ou absent");
-  const ancre = procedure.indexOf("Si P n'est pas le `head.sha`");
+  const ancre = procedure.indexOf("Si P n'est pas S et qu'aucune chaîne");
   assert.ok(ancre >= 0 && procedure.indexOf(RENVOI_VERDICT) > ancre, "le renvoi sur verdict vient après la vérification du sommet");
   assert.ok(procedure.slice(procedure.indexOf(RENVOI_VERDICT)).startsWith(`${RENVOI_VERDICT}\`, label retiré dans le même geste ; ce renvoi compte dans le plafond de trois`), "le renvoi sur verdict compte dans le plafond");
   assert.match(procedure, /Un verdict édité[^.]*tu ne fusionnes pas la PR et tu le dis au produit/, "un verdict édité arrête la PR");
@@ -1866,6 +2079,9 @@ test("verdict de contre-relecture : les deux lignes, le renvoi du capitaine, le 
   assert.equal(decider21(formes, [non(A), oui(B), ordre(B)], B), "fusionnable", "contre-relu conforme depuis");
   assert.equal(decider21(formes, [oui(A), ordre(B)], B), "renvoyée", "un verdict, aucun conforme sur ce sommet");
   assert.equal(decider21(formes, [ordre(B)], B), "fusionnable", "aucun verdict : comme avant");
+  const maj = dit(`mise à jour du capitaine : ${A} → ${B}`);
+  assert.equal(decider21(formes, [oui(A), ordre(A), maj], B), "fusionnable", "conforme au sommet ordonné : la mise à jour ne l'annule pas");
+  assert.equal(decider21(formes, [non(A), ordre(A), maj], B), "renvoyée", "non conforme au sommet ordonné");
   assert.equal(decider21(formes, [dit("relu, rien à dire"), ordre(B)], B), "fusionnable", "un commentaire ordinaire n'est pas un verdict");
   assert.equal(decider21(formes, [non(A, { association: "NONE" }), ordre(B)], B), "fusionnable", "un verdict d'un compte étranger ne compte pas");
   assert.equal(decider21(formes, [non(A, { edite: true }), ordre(B)], B), "verdict-edite", "un verdict édité arrête la PR");
@@ -1945,4 +2161,83 @@ test("le gabarit de ticket montre `Sensibles:` et `Relecture: double` dans son e
   assert.match(enTete[sensibles], /^Sensibles: `\{\{chemin ou motif\}\}`, `\{\{chemin ou motif\}\}` — accord de \{\{la personne qui a accordé\}\}, \{\{AAAA-MM-JJ\}\} # .*ou `—` s'il n'en modifie aucun.*sans exiger la ligne.*ou retirer la ligne$/);
   assert.match(enTete[relecture], /^Relecture: double # .*seule valeur acceptée par le gate `tickets`, qui ne l'exige qu'au réglage `relecture\.double: criticite`.*sinon retirer la ligne$/);
   assert.match(enTete[rang("Règles: ")], /; `—` seul s'il n'en réalise aucune ; ou retirer la ligne\}\}$/, `${GABARIT_TICKET} : Règles: — pour un ticket sans règle`);
+});
+
+// Ticket 3 de criticite-sans-anchorpost : le niveau exigé de chaque cas, calculé par la grille du skill tickets.
+test("tickets poser : la ligne du scope, puis le paquet à sa version minimale, avant la copie", () => {
+  const skill = plat(readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8"));
+  const etape = skill.slice(skill.indexOf("## Étape 1 — poser"), skill.indexOf("### Reposer un projet déjà posé"));
+  const rangs = ["« Lire les paquets privés de l'organisation »", "`@maj-agency:registry=https://npm.pkg.github.com` dans `.npmrc`", "`pnpm add -D -w @maj-agency/skills@^0.1.0`", "| `references/scripts/verify/*` | `scripts/verify/` |"].map((x) => etape.indexOf(x));
+  assert.ok(rangs.every((r, i) => r > (rangs[i - 1] ?? -1)), `l'accès, la ligne du scope, le paquet, puis la copie (${rangs})`);
+  assert.ok(etape.includes("écrit `scripts/verify/preuves-grille.json`, avec la seule clé `cheminsDuProjet` (et `$comment`) ; les autres n'ont pas ce fichier."));
+});
+
+test("tickets, reposer un projet déjà posé : l'accès, la PR du registre, puis une seule PR", () => {
+  const skill = plat(readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8"));
+  const section = skill.slice(skill.indexOf("### Reposer un projet déjà posé"), skill.indexOf("## Étape 2 — au quotidien"));
+  const attendus = [
+    "1. **L'accès**, par une personne : la case « Lire les paquets privés de l'organisation »",
+    "2. **PR A, le registre** : la ligne du scope dans `.npmrc`, la CI reposée, et `pnpm update -w @maj-agency/anchorpost` si la CLI Anchorpost vient de npmjs.com. Elle est fusionnée dans `develop` avant la suite.",
+    "3. **PR B, le calcul, une seule**, sur un sujet",
+    "`pnpm add -D -w @maj-agency/skills@^0.1.0`",
+    "la copie de `references/scripts/`",
+    "`contexte-ticket.mjs` reposé par `revue-de-ticket` et `sujet.sh` par `sujet`",
+    "`git rm --ignore-unmatch scripts/verify/preuves-cas.mjs scripts/verify/preuves-cas.test.mjs scripts/verify/preuves-grille.test.mjs`",
+    "la grille réduite",
+    "`check:tickets` changé",
+    "la fiche `.claude/rules/tests.md` (gabarit de `socle-monorepo`) et le gabarit de ticket reposés",
+    "`pnpm check` vert",
+    "La PR B ne se coupe pas : l'ancien script refuse une grille réduite (sortie 2) ; au pivot 3, le nouveau gate refuse une grille entière (sortie 2) ; `check:tickets` échoue si `maj-preuves` n'est pas installé.",
+  ];
+  let position = -1;
+  for (const a of attendus) {
+    const i = section.indexOf(a, position + 1);
+    assert.ok(i > position, `absent, ou hors de l'ordre : ${a}`);
+    position = i;
+  }
+});
+
+// Ticket 3 de paquet-des-skills : le calcul vit dans le paquet ; le plugin ne porte ni copie, ni commande de repose.
+test("le plugin ne porte plus preuves-cas ni sa grille, et aucun texte ne les nomme hors de la repose", () => {
+  for (const f of ["preuves-cas.mjs", "preuves-cas.test.mjs", "preuves-grille.json", "preuves-grille.test.mjs"])
+    assert.equal(existsSync(join(RACINE, `${SKILLS_CHAINE}/tickets/references/scripts/verify/${f}`)), false, f);
+  const suivis = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "skills", "scripts", "CONTEXT.md"], { cwd: RACINE, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter((f) => f && existsSync(join(RACINE, f)));
+  const fautes = [];
+  for (const f of suivis) {
+    if (f.endsWith(".test.mjs")) continue;
+    let texte = readFileSync(join(RACINE, f), "utf8");
+    if (f === `${SKILLS_CHAINE}/tickets/SKILL.md`) texte = texte.replace(/### Reposer un projet déjà posé[\s\S]*?(?=^## )/m, "");
+    if (/preuves-cas\.mjs|preuves-cas\.test|reposer-grille/.test(texte)) fautes.push(f);
+  }
+  assert.deepEqual(fautes, []);
+});
+
+test("la décision 5 du ticket 3 de criticite-sans-anchorpost est barrée et renvoie à A-8", () => {
+  const texte = readFileSync(join(RACINE, "docs/issues/criticite-sans-anchorpost/issues/3-niveau-exige-des-cas.issue.md"), "utf8");
+  assert.match(texte, /^5\. ~~\*\*La repose\.\*\* .*~~ Remplacée par `A-8` de `\.\.\/\.\.\/paquet-des-skills\/paquet-des-skills\.spec\.md` \(ticket 3 de cette spec\)\.$/m);
+});
+
+test("les textes du niveau exigé : gabarit de ticket, consignes du découpage avec leur repli, contrat", () => {
+  exiger(`${SKILLS_CHAINE}/tickets/references/gabarits/ticket.issue.md`, [
+    "projet au pivot 3 : une ligne par cas attendu des règles de `Règles:` et de `Prouve:`, sortie de `pnpm exec maj-preuves --exigences <ticket>` : le fichier de test prévu entre accents graves, le titre du test étiqueté `[RULE_…#<cas>]`, le genre du cas et son niveau exigé",
+    "le gate `tickets` juge le niveau du fichier prévu",
+  ]);
+  const repli = "Repli d'un projet sans le paquet `@maj-agency/skills` : avec l'index Anchorpost, le niveau exigé se lit dans l'index (`rules[].cases[].missing.levels`, ou, pour un cas déjà prouvé, la grille de la fiche des tests)";
+  exiger(`${SKILLS_CHAINE}/chantier/SKILL.md`, [
+    "le conducteur joue `pnpm exec maj-preuves --exigences <ticket>` (paquet `@maj-agency/skills`) et colle ses lignes dans `## Surfaces`, en y mettant le fichier de test prévu à la place de `{{fichier de test prévu}}` et le titre du test, sans rien changer d'autre, avant `pnpm check:tickets`",
+    repli,
+    "sans index ni paquet, le conducteur applique la grille de la fiche des tests du projet (`.claude/rules/tests.md`, « Ce qu'une règle doit prouver, selon sa criticité »)",
+  ]);
+  exiger(`${SKILLS_CHAINE}/architecte/SKILL.md`, [
+    "il joue `pnpm exec maj-preuves --exigences <ticket>` (paquet `@maj-agency/skills`) et colle ses lignes dans `## Surfaces`",
+    repli,
+  ]);
+  const contrat = JSON.parse(readFileSync(join(RACINE, `${SKILLS_CHAINE}/socle-chaine-de-production/references/chaine.json`), "utf8"));
+  assert.deepEqual(contrat.regles, { schema: 3, preuves: "observe" });
+  assert.ok(
+    contrat.$comment.includes(
+      "`regles.preuves` : `observe` (le défaut, et la sous-clé absente : avertit) ou `enforce` (refuse), lu par `maj-preuves --controle` (paquet `@maj-agency/skills`) et par le gate `tickets` sans index (skill `tickets`) : les cas sans preuve, les niveaux trop bas et les fichiers de test prévus d'un niveau refusé ; ignoré avec un index Anchorpost au pivot 3, où l'index décide ; une autre valeur rend la clé illisible ; passer un projet à `enforce` est une décision du produit.",
+    ),
+    "le $comment du contrat dit regles.preuves",
+  );
 });

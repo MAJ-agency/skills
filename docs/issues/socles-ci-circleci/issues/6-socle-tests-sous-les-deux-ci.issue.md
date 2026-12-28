@@ -1,6 +1,6 @@
 # `socle-tests` insère couverture, preuves et mutation dans les deux CI
 
-Status: ready-for-agent
+Status: wontfix — P-4 (socles-a-jour) ; une CI posée au choix, livrée par MAJ-agency/skills#230
 Type: task
 Modèle: opus — des marqueurs et une insertion à dupliquer pour un second gabarit, un workflow de mutation à rétablir, deux ADR gabarits, les bancs d'insertion.
 Blocked by: 5

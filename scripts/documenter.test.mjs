@@ -105,7 +105,7 @@ test("la fiche du socle : chargée par chemin, ses sections, remplie pour l'arbo
   const fiche = lire(FICHE);
   const entete = fiche.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
   const chemins = [...entete.matchAll(/^ {2}- "([^"]+)"$/gm)].map((m) => m[1]);
-  assert.deepEqual(chemins, ["docs/**", "GLOSSARY.md", "**/CLAUDE.md", "**/README.md", ".claude/rules/**", ".claude/skills/**"]);
+  assert.deepEqual(chemins, ["docs/**", "GLOSSARY.md", "**/CLAUDE.md", "**/README.md", ".claude/rules/**", ".claude/skills/**", "apps/*/docs/**"]);
   assert.ok(lignes(fiche) <= 200, "la fiche tient dans le budget de 200 lignes du socle");
   assert.doesNotMatch(fiche, /\{\{/, "aucune marque {{…}} restante dans la fiche posée");
   exiger(FICHE, [
@@ -119,6 +119,7 @@ test("la fiche du socle : chargée par chemin, ses sections, remplie pour l'arbo
     "Glossaire : `GLOSSARY.md`.",
     "Fichiers de règle : `docs/metier/regles/**/RULE_*.md`.",
     "Hors du contrôle des redites : `docs/sources/**`, `docs/agents/gabarits/**`.",
+    "Hors de la fiche : aucun.",
     "- `pnpm check:contexte` : le contrôle `scripts/verify/documentation.mjs`",
   ]);
   // Générique : ni projet, ni personne, ni décision d'un projet client.

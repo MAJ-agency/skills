@@ -9,11 +9,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { sautesAttendus } from "./sautes-admis.mjs";
-import { CONFIG_CIRCLECI, insererSocleTests } from "./pose-du-socle.mjs";
+import { CONFIG_CIRCLECI, insererSocleTests, poserLaChaineSeule } from "./pose-du-socle.mjs";
+import { lierLePaquet } from "../skills/chaine/tickets/references/scripts/docs/depot-jouet.mjs";
 import { environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
 import { availableParallelism } from "node:os";
 import { readFileSync } from "node:fs";
-import { aDesSousTests, conclure, lancer, nomsDesTests, ordre, PLAFOND, RAPPORTEUR, travaux } from "./tranches.mjs";
+import { lirePart, VARIABLE_PART } from "./bancs.mjs";
+import { aDesSousTests, choisir, conclure, lancer, nomsDesTests, PLAFOND, RAPPORTEUR, travaux } from "./tranches.mjs";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 // [dossier source dans le plugin, dossier de destination dans le projet]
@@ -37,6 +39,8 @@ const FICHIERS_POSES = [
   [`${SOCLE_GITHUB}/pr-titre.mjs`, "scripts/github/pr-titre.mjs"],
   [`${SOCLE_GITHUB}/pr-titre.test.mjs`, "scripts/github/pr-titre.test.mjs"],
   [`${SOCLE_CI}/perimetre.mjs`, "scripts/ci/perimetre.mjs"],
+  // Le classement que `perimetre.mjs` prend dans le module du skill `documentation-seule` (posé par `socle-monorepo`).
+  ["skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs", "scripts/verify/documentation-seule.mjs"],
   ["skills/chaine/socle-chaine-de-production/references/circleci/config.yml", ".circleci/config.yml"],
 ];
 // Fichiers de la racine du projet que les bancs posés lisent (socle-monorepo, TABLE-RACINE.md).
@@ -60,6 +64,8 @@ const PLANCHER = 150;
 const TAILLE = 10;
 const PARALLELE = Math.max(2, availableParallelism() - 1);
 const env = () => environnementDeBanc();
+// La part à jouer (`node scripts/bancs.mjs jouer poses --part <i>/2`), ou `null` : tout joue. Mal écrite, le banc est rouge.
+const PART = lirePart(process.env[VARIABLE_PART]);
 
 // Ticket 64 : le délai du test est le plafond de `tranches.mjs` (garde contre un blocage, pas une assertion). Chaque
 // travail a sa borne, qui suit son poids, et est tué par son groupe de processus. Le bilan (part du plafond, pire cas, trois
@@ -82,6 +88,8 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     writeFileSync(join(projet, CONFIG_CIRCLECI), insererSocleTests(readFileSync(join(projet, CONFIG_CIRCLECI), "utf8"), { api: false }));
     mkdirSync(join(projet, ".husky"), { recursive: true });
     writeFileSync(join(projet, ".husky/pre-commit"), PRE_COMMIT_PROJET, { mode: 0o755 });
+    // Le paquet que le projet installe (skill `tickets`, étape 1) : `contexte-ticket.test.mjs` le lit.
+    lierLePaquet(projet);
     // Les bancs posés à plat dans scripts/chaine/ et scripts/github/ (socle de la chaîne : PR titre).
     const bancs = ["scripts/chaine", "scripts/github"].flatMap((dossier) =>
       readdirSync(join(projet, dossier))
@@ -98,7 +106,8 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
       const source = readFileSync(join(projet, banc), "utf8");
       return travaux(banc, nomsDesTests(source), TAILLE, { entier: aDesSousTests(source), source });
     });
-    const liste = ordre(parBanc);
+    // En CI, chaque part joue ses travaux sur sa machine (`choisir`) ; elle prouve ceux-là, et eux seuls.
+    const { liste, plancher, admis } = choisir(parBanc, PART, { plancher: PLANCHER, admis: sautesAttendus(bancs) });
     const jouer = async (travail, i) => {
       const rapport = join(projet, `rapport-${i}.jsonl`);
       const args = ["--test", "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=./rapporteur-tranches.mjs", `--test-reporter-destination=${rapport}`, ...travail.args];
@@ -139,10 +148,31 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     }
     // Un travail arrêté par la garde est un travail non joué : il compte parmi les non joués, pas parmi les résultats.
     const rendus = resultats.map((r) => (depasse && r?.arrete ? undefined : r));
-    const { diagnostics, fautes } = conclure(liste, rendus, { parallele: PARALLELE, duree: Date.now() - debut, depasse, plancher: PLANCHER, admis: sautesAttendus(bancs) });
+    const { diagnostics, fautes } = conclure(liste, rendus, { parallele: PARALLELE, duree: Date.now() - debut, depasse, plancher, admis });
+    if (PART) t.diagnostic(`part ${PART.i}/${PART.n} : ${liste.length} travaux sur ${parBanc.length}`);
     for (const ligne of diagnostics) t.diagnostic(ligne);
     assert.deepEqual(fautes, [], "les bancs posés tournent hors du plugin, chaque test exactement une fois");
   } finally {
     rmSync(projet, { recursive: true, force: true });
   }
 });
+
+// Spec `documentation-seule`, règle 7 et A-15 : chaque étape qu'une pose insère dans `scripts/check.mjs` et chaque contrôle
+// qu'elle ajoute au pre-push a sa déclaration dans `scripts/chemins-documentation.json` ; `check:documentation-seule`
+// passe sur le dépôt posé, sous chaque CI, avec la chaîne seule puis avec `socle-tests` et Anchorpost. En parts, la part 1 les joue.
+const HORS_DE_LA_PART = PART && PART.i !== 1 ? "joué par la part 1" : false;
+for (const ci of ["circleci", "actions"])
+  for (const options of [{}, { tests: true, anchorpost: true }])
+    test(`les étapes insérées par la pose ont leur déclaration (${ci}${options.tests ? ", socle-tests, Anchorpost" : ", chaîne seule"})`, { skip: HORS_DE_LA_PART }, () => {
+      const projet = join(mkdtempSync(join(tmpdir(), "poses-declarees-")), "projet");
+      try {
+        poserLaChaineSeule(projet, { ci, ...options });
+        const r = spawnSync(process.execPath, ["scripts/verify/documentation-seule.mjs", "--verifier"], { cwd: projet, env: env(), encoding: "utf8" });
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        const declares = JSON.parse(readFileSync(join(projet, "scripts/chemins-documentation.json"), "utf8")).controles.map((c) => c.nom);
+        const attendus = ["check:tickets", "check:bancs", "check:settings", "check:index-fusion", "check:actions", "check:perimetre", ...(ci === "circleci" ? ["check:circleci"] : []), ...(options.tests ? ["check:tests-creux", "check:coverage", "check:preuves", "check:anchorpost"] : [])];
+        for (const nom of attendus) assert.ok(declares.includes(nom), nom);
+      } finally {
+        rmSync(join(projet, ".."), { recursive: true, force: true });
+      }
+    });

@@ -4,11 +4,14 @@
   "description": "Bancs d'essai des scripts que les skills posent dans un projet. Les skills eux-mêmes n'ont aucune dépendance : ce fichier ne sert qu'à jouer leurs tests ici.",
   "type": "module",
   "scripts": {
-    "test": "node --test 'scripts/*.test.mjs' 'skills/*/*/scripts/*.test.mjs' 'skills/*/*/references/scripts/*/*.test.mjs' 'skills/*/*/references/agent/*.test.mjs' 'scripts/agent/*.test.mjs' 'scripts/verify/*.test.mjs'"
+    "test": "node --test 'scripts/*.test.mjs' 'skills/*/*/scripts/*.test.mjs' 'skills/*/*/references/scripts/*/*.test.mjs' 'skills/*/*/references/agent/*.test.mjs' 'scripts/agent/*.test.mjs' 'scripts/verify/*.test.mjs' 'paquet/*.test.mjs'"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@maj-agency/skills": "workspace:*",
     "eslint": "^9.39.5",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-boundaries": "^7.4.5",
     "globals": "^17.14.0",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",

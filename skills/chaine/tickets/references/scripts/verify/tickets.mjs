@@ -14,10 +14,14 @@
  *      (sections « Réserver un ticket », « Un ticket prêt pour agent », « Archivage » ; valeurs
  *      `en cours — <branche>` et `Fait — PR #<n>`) : rejouer setup-matt-pocock-skills les écrase,
  *   4. la fiche d'une carte de chantier (`docs/**\/*.map.md` à ligne `Sujet:`) : `Phase:`, `Responsable:`
- *      (une personne, pas un identifiant `session_…`), `Conducteur:`, `## Coût` dès `4-vague-1` (aucune section
- *      `## Rétro` n'est exigée, pas même à `fini`) ; une ligne de `## Coût` au-delà du plafond de son rôle (`plafonds` de `.claude/chaine.json`,
- *      l'égalité compte : `fille` 400 k tokens, `conducteur` 400 k tokens, le coût ne se juge pas ; l'`architecte` n'a pas de plafond, tout autre rôle, `relecture` compris, n'est pas jugé) exige une
- *      ligne de `## Dépassements` sous le même libellé de session (sans contrat, aucun plafond ; une carte gelée n'est pas
+ *      (une personne, pas un identifiant `session_…`), `Conducteur:`, et dès `4-vague-1` la ligne `Coûts:`, qui nomme
+ *      le fichier de coûts du chantier, `docs/couts/<nom>.md` (aucune section `## Rétro` n'est exigée, pas même à `fini`) ;
+ *      chaque fichier de `docs/couts/` est bien formé (`scripts/docs/couts-regles.mjs`), et une session au-delà du plafond
+ *      de son rôle (`plafonds` de `.claude/chaine.json`, l'égalité compte : `fille` 400 k tokens, `conducteur` 400 k tokens,
+ *      le coût ne se juge pas ; l'`architecte` n'a pas de plafond, tout autre rôle, `relecture` compris, n'est pas jugé) y
+ *      exige une ligne de `## Dépassements` de la carte sous le même libellé de session ; une carte qui porte encore des
+ *      lignes dans une section `## Coût` est refusée, sauf en transition (`"couts": { "transition": true }` du contrat), où
+ *      cette section vaut la ligne `Coûts:` (sans contrat, aucun plafond ; une carte gelée n'est pas
  *      jugée sur ses dépassements) ; `Architecte:` est facultative. Une carte d'avant ces deux lignes, gelée
  *      dans la clé `fiches` de la dette, écrite une seule fois (`--geler-fiches`), garde l'ancienne règle :
  *      `Architecte:` non vide ;
@@ -54,6 +58,18 @@
  *      règles (`RULE_…#<cas>`), est refusé si l'index dit `project.sufficiency: enforce`, signalé sinon (`observe`, le
  *      défaut), sans changer la sortie ; sans index au pivot 3 (absent, ou d'un autre schéma) : rien. Un index présent qui
  *      n'est pas du JSON : sortie 1, la cause dite, quel que soit le pivot ou le régime, `--elaguer` et `--geler-*` compris ;
+ *      sans index au pivot 3 mais au pivot 3 par la clé `regles.schema` de `.claude/chaine.json` (un projet qui a retiré
+ *      l'outil Anchorpost) : la même règle, la criticité, les cas et leurs genres lus dans l'en-tête de chaque règle par
+ *      le calcul du paquet `@maj-agency/skills`, au mode `regles.preuves` du contrat (`observe` par défaut, `enforce`
+ *      refuse ; une autre valeur : sortie 2), et chaque étiquette de test `[RULE_…#cas]` qui vise un cas non déclaré
+ *      signalée ; un contrat ou un en-tête de règle illisibles : sortie 2. Au pivot 3, avec ou sans index, le niveau du
+ *      fichier prévu de chaque cas se juge aussi, par la grille commune du paquet et les `cheminsDuProjet` de
+ *      `scripts/verify/preuves-grille.json` : le premier chemin entre accents graves de la colonne « Preuve » de
+ *      sa ligne ; un niveau que la grille refuse pour le genre du cas et la criticité de la règle, un fichier qu'aucun
+ *      motif ne range, une ligne sans fichier prévu ni `sans test : prouvé par <ticket>` sont des écarts (une autre raison
+ *      après `sans test :` ne dispense pas du fichier prévu). Une grille mal formée au pivot 3 : sortie 2 ; hors du
+ *      pivot 3, elle n'est pas lue. Sans le paquet (absent, ou antérieur à 0.1.0) : la part qu'il porte n'est pas jugée,
+ *      une ligne d'avertissement le dit avec la commande d'installation, la sortie ne change pas ;
  *  17. un ticket `ready-for-agent` (hors dette) dit le test qui prouve chaque comportement attendu : chaque ligne du tableau
  *      de `## Surfaces` nomme dans sa colonne « Preuve » un fichier de test entre accents graves ou le titre exact d'un test
  *      entre « » ou "", ou porte `sans test : <raison>`, l'exception écrite (vérifié à la main, ou prouvé par un autre
@@ -68,18 +84,21 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 // La grammaire est posée par socle-monorepo, pas par ce skill : sans elle, un refus qui la nomme
 // plutôt qu'un module introuvable.
 if (!existsSync(new URL('../docs/identifiants.mjs', import.meta.url))) {
   console.error('tickets : scripts/docs/identifiants.mjs introuvable (grammaire des identifiants, posée par /maj-skills:socle-monorepo)');
   process.exit(2);
 }
+const { FICHIERS_DE_COUTS } = await import('../docs/couts.mjs');
+const { lireFichierDeCouts, lireTransition } = await import('../docs/couts-regles.mjs');
 const { dossierDuContexte, identifiantDeLaRegle, lireIdentifiant } = await import('../docs/identifiants.mjs');
 const {
   FICHIER_DE_TEST,
   controlerCarte,
   controlerTicket,
+  ecartsCouts,
   ecartsFiches,
   ficheNommeResponsableEtConducteur,
   ecartsFormatPret,
@@ -94,8 +113,9 @@ const {
 
 const ROOT = process.env.PROJET_RACINE ?? new URL('../..', import.meta.url).pathname;
 const DETTE = join(ROOT, 'scripts/verify/tickets-dette.json');
-const ls = (motif) =>
-  execFileSync('git', ['ls-files', '-z', motif], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+// La liste de `docs/` dépasse 1 Mio, le tampon par défaut, dans un dépôt réel.
+const ls = (...motifs) =>
+  execFileSync('git', ['ls-files', '-z', '--', ...motifs], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean);
 
 const tous = ls('docs/**/issues/*.issue.md');
 const chemins = tous.filter((c) => !estArchive(c));
@@ -142,10 +162,12 @@ const testExiste = (fichier, titre) => {
 const CHAINE = join(ROOT, '.claude/chaine.json');
 let cheminsSensibles;
 let plafonds;
+let transition;
 try {
   const contrat = existsSync(CHAINE) ? readFileSync(CHAINE, 'utf8') : null;
   cheminsSensibles = lireCheminsSensibles(contrat);
   plafonds = lirePlafonds(contrat);
+  transition = lireTransition(contrat);
 } catch (e) {
   console.error(`tickets : ${e.message}`);
   process.exit(1);
@@ -271,8 +293,105 @@ if (existsSync(INDEX_ANCHORPOST)) {
   }
 }
 
+// Sans index au pivot 3, la clé `regles.schema` du contrat peut mettre le projet au pivot 3 (un projet qui a retiré
+// l'outil Anchorpost) : la criticité, les cas et leurs genres se lisent alors dans l'en-tête de chaque règle, au mode
+// `regles.preuves` du contrat (`observe` par défaut) ; les étiquettes de test qui visent un cas non déclaré sont
+// signalées. Au pivot 3, avec ou sans index, le niveau du fichier prévu de chaque cas se juge aussi. Ce calcul vient du
+// paquet `@maj-agency/skills`, résolu depuis le dossier de ce script. Sans lui, rien ne s'arrête : une ligne le dit, avec
+// la commande d'installation. Une pièce mal formée (grille, contrat, en-tête de règle) : sortie 2.
+const etiquettesSansCas = [];
+const piecesManquantes = [];
+/** Le calcul des preuves du paquet ; `null` s'il n'est pas installé, ou d'avant `./preuves`. Toute autre erreur remonte. */
+async function calculDesPreuves() {
+  try {
+    return await import('@maj-agency/skills/preuves');
+  } catch (e) {
+    if (e.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') return null;
+    if (e.code === 'ERR_MODULE_NOT_FOUND' && e.message.includes("Cannot find package '@maj-agency/skills'")) return null;
+    throw e;
+  }
+}
+const sansLePaquet = (nonJuge) =>
+  `@maj-agency/skills absent ou antérieur à 0.1.0 : ${nonJuge} ; installer : pnpm add -D -w @maj-agency/skills@^0.1.0 (accès au registre : docs/agents/chaine-admin.md)`;
+const preuves = await calculDesPreuves();
+/** Joue une lecture du paquet : une pièce mal formée (`Illisible`) arrête le gate en 2, `suite` après la cause. */
+const lireOuSortir = (lecture, suite = '') => {
+  try {
+    return lecture();
+  } catch (e) {
+    if (!(e instanceof preuves.Illisible)) throw e;
+    console.error(`tickets : ${e.message}${suite}`);
+    process.exit(2);
+  }
+};
+// La grille du projet qui porte ce script, jamais celle de l'arbre que `PROJET_RACINE` désigne ; lue au pivot 3 seulement.
+const lireLaGrille = () => lireOuSortir(() => preuves.lireGrille(fileURLToPath(new URL('../..', import.meta.url))));
+const niveauxDe = (grille) => ({
+  duChemin: (chemin) => preuves.niveauDuChemin(chemin, grille),
+  acceptes: (criticite, genre) => (preuves.GENRES.includes(genre) ? preuves.niveauxAcceptes(grille, criticite, genre) : preuves.NIVEAUX),
+  enMots: preuves.niveauxEnMots,
+});
+if (suffisance) {
+  // Avec un index au pivot 3 : le K3 de l'index, et le niveau prévu, les genres lus dans l'index.
+  if (!preuves) piecesManquantes.push(sansLePaquet("le niveau des fichiers prévus n'est pas jugé"));
+  else {
+    const lue = suffisance.regle;
+    const parCle = new Map((JSON.parse(readFileSync(INDEX_ANCHORPOST, 'utf8')).rules ?? []).filter((r) => typeof r?.key === 'string').map((r) => [r.key, r]));
+    suffisance = {
+      ...suffisance,
+      niveaux: niveauxDe(lireLaGrille()),
+      regle: (id) => {
+        const r = lue(id);
+        if (!r) return r;
+        const kinds = new Map((Array.isArray(parCle.get(id)?.cases) ? parCle.get(id).cases : []).map((c) => [c?.id, c?.kind]));
+        return { ...r, genres: r.cas.map((c) => kinds.get(c) ?? null) };
+      },
+    };
+  }
+} else if (!preuves) {
+  let auContrat = false;
+  try {
+    const schema = JSON.parse(readFileSync(join(ROOT, '.claude/chaine.json'), 'utf8'))?.regles?.schema;
+    auContrat = String(schema) === '3';
+  } catch {
+    // Sans contrat lisible, rien à dire ici : la règle 14 et les autres gates le jugent.
+  }
+  if (auContrat) piecesManquantes.push(sansLePaquet("la preuve suffisante n'est pas jugée sans index"));
+} else if (lireOuSortir(() => preuves.sourceDesCas(ROOT), ' : le pivot des règles ne se lit pas (skill criticite, étape 1)') === 'en-têtes') {
+  const mode = lireOuSortir(() => preuves.modeDesPreuves(ROOT));
+  const grille = lireLaGrille();
+  const lues = new Map();
+  let malFormees = 0;
+  for (const [id, f] of fichiersDesRegles)
+    try {
+      const r = preuves.regleSelonLEnTete(preuves.lireSur(ROOT, f));
+      // Un cas sans genre, ou d'un genre hors des quatre : un en-tête mal formé ; le schéma de
+      // la CLI refuse aussi ces en-têtes.
+      r.cas.forEach((c, i) => {
+        if (!preuves.GENRES.includes(r.genres[i])) throw new Error(`le cas ${c} ${r.genres[i] == null ? "n'a pas de genre (`kind`)" : `a un genre illisible (${JSON.stringify(r.genres[i])})`} : attendu nominal, edge, invalid ou refusal`);
+      });
+      lues.set(id, { fichier: f, ...r });
+    } catch (e) {
+      // Un en-tête mal formé est une pièce mal formée : sortie 2, chaque fichier et sa cause nommés.
+      console.error(`tickets : ${f} : en-tête illisible (${e.message}) : la criticité et les cas de la règle ne se lisent pas`);
+      malFormees++;
+    }
+  if (malFormees > 0) process.exit(2);
+  suffisance = { mode, lieu: "l'en-tête de la règle", regle: (id) => lues.get(id) ?? null, niveaux: niveauxDe(grille) };
+  for (const chemin of preuves.fichiersDeTest(ROOT, grille, ls('*')))
+    for (const { titre, etiquettes, mort } of preuves.titresEtiquetes(preuves.lireSur(ROOT, chemin))) {
+      if (mort) continue;
+      for (const { regle, cas } of etiquettes) {
+        if (cas === null) continue;
+        const r = lues.get(regle);
+        if (r && r.cas.includes(cas)) continue;
+        etiquettesSansCas.push(`${chemin} : preuve suffisante (${mode}) : l'étiquette [${regle}#${cas}] de « ${titre} » vise un ${r ? "cas que l'en-tête de la règle ne déclare pas" : "cas d'une règle absente du registre"}`);
+      }
+    }
+}
+
 const erreurs = [...entetesIllisibles];
-const avertissements = [];
+const avertissements = [...piecesManquantes, ...etiquettesSansCas];
 // Les fiches que les skills lisent : celles du skill `tickets`, pas celles d'origine de Matt Pocock.
 const fiche = (nom) => (existsSync(join(ROOT, 'docs/agents', nom)) ? readFileSync(join(ROOT, 'docs/agents', nom), 'utf8') : null);
 erreurs.push(...ecartsFiches({ issueTracker: fiche('issue-tracker.md'), triageLabels: fiche('triage-labels.md') }));
@@ -342,15 +461,24 @@ if (process.argv.includes('--geler-fiches')) {
   process.exit(0);
 }
 const fichesEnDette = new Set(sansFicheNouvelle.filter((c) => fichesGelees.has(c)));
+const fichiersDeCouts = ls(...FICHIERS_DE_COUTS).map((c) => lireFichierDeCouts(c, readFileSync(join(ROOT, c), 'utf8')));
 const cartesEnDette = new Set();
 for (const chemin of cartes) {
-  const r = controlerCarte({ nom: basename(chemin), texte: textesDesCartes.get(chemin), ficheGelee: fichesEnDette.has(chemin), plafonds });
+  const r = controlerCarte({ nom: basename(chemin), texte: textesDesCartes.get(chemin), ficheGelee: fichesEnDette.has(chemin), plafonds, transition, fichiersDeCouts });
   if (cartesGelees.has(chemin)) {
     if (r.erreurs.length > 0) cartesEnDette.add(chemin);
     continue;
   }
   for (const e of r.erreurs) erreurs.push(`${chemin}:${e.ligne} : ${e.message}`);
 }
+for (const e of ecartsCouts({
+  fichiers: fichiersDeCouts,
+  cartes: cartes.map((c) => ({ chemin: c, texte: textesDesCartes.get(c), gelee: fichesEnDette.has(c) })),
+  programmes: ls('docs/**/*.programme.md').map((c) => ({ chemin: c, texte: readFileSync(join(ROOT, c), 'utf8') })),
+  transition,
+  plafonds,
+}))
+  erreurs.push(`${e.chemin}:${e.ligne} : ${e.message}`);
 erreurs.push(
   ...reservationsEnDouble(
     cartes.filter((c) => !cartesGelees.has(c)).map((chemin) => ({ chemin, texte: textesDesCartes.get(chemin) })),

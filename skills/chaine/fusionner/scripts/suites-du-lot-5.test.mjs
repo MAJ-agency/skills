@@ -376,7 +376,7 @@ const SPEC_DEM = "docs/features/demo/all/SPEC_ALL_DEM-1-demo.spec.md";
 const CARTE_DEM = "docs/features/demo/all/SPEC_ALL_DEM-1-demo.map.md";
 // Sujet `lot` (carte à la phase et au gel donnés) ; PR 92 hors fourche, 93 de fourche, 94 de fourche supprimée, toutes
 // vers develop et citant le ticket SPEC_ALL_DEM-1.02.
-function depotVersSujet({ contrat = REGIME7, phase = "4-vague-1", gel = "", supprimee = true } = {}) {
+function depotVersSujet({ contrat = REGIME7, phase = "4-vague-1", gel = "", supprimee = true, brouillon = false } = {}) {
   const d = monter(contrat);
   d.ecrire(SPEC_DEM, "# SPEC_ALL_DEM-1\n\n- **Sujet :** sujet/lot\n");
   d.ecrire(CARTE_DEM, `# SPEC_ALL_DEM-1 — carte\n\nSujet: sujet/lot\n\n## Fiche\n\nPhase: ${phase}\n${gel}\n## Fog\n\n- x\n`);
@@ -389,7 +389,7 @@ function depotVersSujet({ contrat = REGIME7, phase = "4-vague-1", gel = "", supp
   for (const [n, fourche] of [[92, null], [93, "autre/jouet"], [94, "autre/jouet"]]) {
     const sha = d.branche(`fix/spec-all-dem-1-02-pr-${n}`, "origin/develop", { [`docs/pr-${n}.md`]: `${n}\n` });
     checks[sha] = { qualite: "SUCCESS" };
-    pulls.push({ number: n, title: `fix(demo): SPEC_ALL_DEM-1.02 pr ${n}`, head: `fix/spec-all-dem-1-02-pr-${n}`, sha, base: "develop", labels: ["à-fusionner"], body: "## Revue de ticket\n\nRien de bloquant.\n", ...(fourche ? { fourche } : {}), commentaires: [] });
+    pulls.push({ number: n, title: `fix(demo): SPEC_ALL_DEM-1.02 pr ${n}`, head: `fix/spec-all-dem-1-02-pr-${n}`, sha, base: "develop", labels: ["à-fusionner"], body: "## Revue de ticket\n\nRien de bloquant.\n", ...(fourche ? { fourche } : {}), ...(brouillon ? { draft: true } : {}), commentaires: [] });
   }
   d.git("switch", "-q", "--detach", "origin/develop");
   d.github({ exiges: ["qualite"], checks, pulls });
@@ -413,6 +413,13 @@ test("file.sh : une PR de fourche vers develop dont le ticket déclare un sujet 
   assert.equal(livre[92][3], "sujet livré : lot");
   for (const n of [93, 94]) assert.equal(livre[n][3] ?? "", "", `#${n} livré : ${livre[n]}`);
   assert.deepEqual(d.journal(), [], "file.sh ne fait que lire");
+});
+
+// Ticket 7 de strategie-de-ci (A-22) : l'état que la veille lit pour une PR validée en brouillon, à regrouper dans son sujet.
+test("file.sh : un brouillon vers develop dont le ticket déclare un sujet se lit « vers sujet/<nom> », comme la même PR hors brouillon ; un brouillon de fourche reste « brouillon »", () => {
+  const lignes = lignesDeFile(depotVersSujet({ brouillon: true }));
+  assert.equal(lignes[92][1], "vers sujet/lot");
+  assert.equal(lignes[93][1], "brouillon");
 });
 
 test("boucle.sh, dans les deux régimes : une PR de fourche vers develop qui cite le ticket d'un sujet n'est pas reciblée : sa base reste develop, ni étiquette, ni commentaire, ni PATCH ; la même PR hors fourche l'est (ticket 121)", () => {

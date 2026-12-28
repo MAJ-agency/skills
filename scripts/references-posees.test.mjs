@@ -1,4 +1,4 @@
-// Ticket 90 : tout banc rangé sous `references/` d'un skill est posé dans les projets, et un projet le joue (`check:tickets`
+// Ticket 90 : tout banc rangé sous `references/` d'un skill est posé dans les projets, et un projet le joue (`check:bancs`
 // au pre-push et en CI, l'étape 3 du socle de la chaîne). Le garde le pose comme un projet le pose (`pose-du-socle.mjs`),
 // avec le contrat du gabarit, au régime 8 puis au régime 7, et le joue : un banc qui lit, par un défaut, le contrat ou
 // l'arbre du dépôt où il tourne, ou qui importe un chemin du plugin, y tombe. Dans le plugin, aucun contrat n'est à côté
@@ -39,6 +39,9 @@ for (const [regime, ci] of [[8, 'circleci'], [7, 'actions']]) {
       assert.equal(Object.hasOwn(contrat, 'relecture'), regime === 8, 'le régime du contrat posé');
       assert.ok(contrat.cheminsSensibles.includes('.claude/**'), 'les chemins sensibles du gabarit');
       for (const b of bancs) assert.ok(existsSync(join(projet, b)), b);
+      // Un projet posé tel quel passe `check:ci` : la clé `ci` du gabarit, sa CI et son hook disent la même chose.
+      const controle = await jouerEnGroupe(['scripts/verify/ci.mjs'], { cwd: projet, env: environnementDeBanc(), borne: 60_000 });
+      assert.equal(controle.status, 0, `check:ci sous ${ci} : ${controle.stderr}`);
       // Sans `NODE_PATH` : un module installé hors du dépôt (un `typescript` global du poste) ne fait jamais passer un banc
       // posé que la CI du plugin, qui n'en a pas, rougirait ; le jouet résout ses dépendances par son `node_modules`.
       const env = { ...environnementDeBanc(), TMPDIR: temporaire };

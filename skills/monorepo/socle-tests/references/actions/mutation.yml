@@ -5,6 +5,7 @@
 # Jamais sur une PR, jamais un check exigé. Sans index Anchorpost, `regles` reste vert, ne mute rien et le dit. La synthèse
 # par règle va dans le journal et le résumé du job ; la mesure datée et les rapports en artefacts. La mesure précédente
 # n'est pas relue, comme sous CircleCI : la synthèse dit « Pas de mesure précédente lisible : aucune baisse ne se juge. »
+# Paquets privés du scope `@maj-agency` : même réglage que ci.yml (setup-node, puis le jeton du run sur `pnpm install` seul).
 name: Mutation
 on:
   schedule:
@@ -18,6 +19,7 @@ on:
         default: regles
 permissions:
   contents: read
+  packages: read
 concurrency:
   group: mutation
   cancel-in-progress: false
@@ -35,11 +37,15 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: "@maj-agency"
       - name: pnpm 12 (npm global, puis le packageManager)
         run: |
           npm install --global pnpm@12
           pnpm --version
       - name: pnpm install
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
       - name: Mutation du noyau
         if: env.CIBLE == 'noyau'

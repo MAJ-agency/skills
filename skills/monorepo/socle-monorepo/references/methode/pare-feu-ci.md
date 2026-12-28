@@ -63,7 +63,7 @@ Les sources de vérité sont étanches et régénérables ; la CI échoue si l'u
 
 - **Types data** (`kysely-codegen`) régénérés depuis une base jetable migrée depuis zéro, jamais la base locale : `git diff` non vide → échec (schéma et types désynchronisés, ou édition manuelle de `types.ts`).
 - **OpenAPI interne** généré depuis les schémas Zod : diff non vide → échec.
-- **Frontières verrouillées** : `no-restricted-imports` / `eslint-plugin-boundaries` interdisent l'import de DTO externes hors des adapters et le mélange des univers de types.
+- **Frontières entre couches** : `no-restricted-imports` (`apps/api/eslint.rules.mjs`) interdit au domaine et à l'application les imports de framework, de Kysely et d'infrastructure, et à un adaptateur d'entrée Kysely, `src/db/` et les ports de repository ; `eslint-plugin-boundaries`, dans le même fichier, refuse les imports interdits entre modules et celui d'un adaptateur concret hors d'un `*.module.ts`. Les autres frontières (DTO externes hors des adapters, univers de types, provider déclaré pour un autre module) sont jugées à la revue (critères S1 et S2).
 
 ### Gate — concurrence sur une ressource limitée
 
@@ -126,7 +126,7 @@ En complément des gates CI, un hook Git `pre-push` (Husky, installé au `pnpm i
 build + lint + typecheck + check:cycles
 ```
 
-Les tests en sont exclus parce qu'ils exigent Postgres ; ils restent à la CI. Le but est d'attraper à la seconde ce qui coûterait un aller-retour CI.
+Les tests en sont exclus parce qu'ils exigent Postgres ; ils restent à la CI, sauf réglage `ci.prePush` de `.claude/chaine.json`, qui les ajoute au hook. Le but est d'attraper à la seconde ce qui coûterait un aller-retour CI.
 
 ---
 

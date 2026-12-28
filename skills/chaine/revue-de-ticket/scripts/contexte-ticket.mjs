@@ -13,7 +13,11 @@
  *      compris (c'est là que se lit si une règle déclare ses cas, clé `cases`) ; puis la ligne
  *      `Prouve:`, les règles que le ticket prouve sans les réaliser, rendues de même : `T3` relit
  *      leurs preuves aussi ;
- *   4. « Identifiants cités » : le reste du corps et la ligne de spec (règles, ADR, specs, tickets,
+ *   4. « Preuves des cas », seulement quand le projet est au pivot 3 : le compte du paquet
+ *      `@maj-agency/skills` (la commande `maj-preuves`) pour les règles du ticket, en JSON (genre, niveaux
+ *      acceptés, preuves et leur niveau, `prouve`, `manque`) ; avec un index au pivot 3, les écarts de la
+ *      comparaison, pour information ; sans le paquet, une ligne « absent » ;
+ *   5. « Identifiants cités » : le reste du corps et la ligne de spec (règles, ADR, specs, tickets,
  *      design, guides, demandes).
  * Chaque identifiant est marqué trouvé ou introuvable, avec le chemin cherché.
  *
@@ -33,10 +37,11 @@
  *
  * Usage : node scripts/chaine/contexte-ticket.mjs <SPEC_ALL_SOC-1.03> [> <scratchpad>/revue/contexte.md]
  * Racine : le dépôt qui contient scripts/ ; `PROJET_RACINE` la remplace (tests).
- * Sorties : 0 · 2 usage ou ticket introuvable.
+ * Sorties : 0 · 2 usage, ticket introuvable, ou pièce des preuves mal formée (grille, contrat, en-tête de règle).
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   dossierDuContexte,
   estArchive,
@@ -294,6 +299,81 @@ if (ligneProuve) {
       "",
     );
   rendreLigne(reglesProuvees, "Prouve", "règle prouvée par le ticket, sans la réaliser");
+}
+// « Preuves des cas » (T3, branche « cas déclarés », (d)) : au pivot 3, le compte du paquet `@maj-agency/skills` pour les
+// règles du ticket : genre, niveaux acceptés, preuves et leur niveau, `prouve` et `manque` de chaque cas. Avec un index au
+// pivot 3, les écarts de la comparaison sont donnés pour information : c'est l'index que (d) lit. Le paquet se résout
+// depuis le dossier de ce script, et `cheminsDuProjet` se lit dans le projet qui le porte : en relecture, ceux de la base,
+// jamais ceux de l'arbre relu. Sans le paquet (absent, ou antérieur à 0.1.0) : une ligne, sortie 0. Une pièce mal formée
+// (grille, contrat, index, en-tête ou genre d'un cas d'une règle du ticket) : sortie 2, le fichier et la cause nommés.
+/** Le calcul des preuves du paquet ; `null` s'il n'est pas installé, ou d'avant `./preuves`. Toute autre erreur remonte. */
+async function calculDesPreuves() {
+  try {
+    return await import("@maj-agency/skills/preuves");
+  } catch (e) {
+    if (e.code === "ERR_PACKAGE_PATH_NOT_EXPORTED") return null;
+    if (e.code === "ERR_MODULE_NOT_FOUND" && e.message.includes("Cannot find package '@maj-agency/skills'")) return null;
+    throw e;
+  }
+}
+const reglesARendre = reglesDuTicket.filter((code) => lireIdentifiant(code).type === "RULE" && !lireTicket(code));
+if (reglesARendre.length > 0) {
+  let section = null;
+  const auPivot3 = () => {
+    const contrat = join(ROOT, ".claude/chaine.json");
+    const index = join(ROOT, "anchorpost/anchorpost.json");
+    // Un contrat ou un index mal formés sont des pièces mal formées : sortie 2, même sans le paquet.
+    const lireJson = (chemin, nom) => {
+      try {
+        return JSON.parse(lire(chemin));
+      } catch (e) {
+        console.error(`contexte-ticket : ${nom} illisible : ${e.message.split("\n")[0]}`);
+        process.exit(2);
+      }
+    };
+    const cle = existsSync(contrat) ? lireJson(contrat, ".claude/chaine.json")?.regles?.schema : undefined;
+    if (cle !== undefined) return String(cle) === "3";
+    return existsSync(index) && String(lireJson(index, "anchorpost/anchorpost.json")?.schema) === "3";
+  };
+  const preuves = await calculDesPreuves();
+  if (!preuves) {
+    if (auPivot3())
+      section = [
+        "- absent : `@maj-agency/skills` n'est pas installé, ou est antérieur à 0.1.0 (projet sans le paquet) ; l'axe prend la branche simplifiée de `T3`. Installer : pnpm add -D -w @maj-agency/skills@^0.1.0",
+      ];
+  } else {
+    try {
+      if (preuves.sourceDesCas(ROOT) !== "hors-pivot") {
+        const grille = preuves.lireGrille(fileURLToPath(new URL("../..", import.meta.url)));
+        const compte = await preuves.rapport(ROOT, null, { seules: new Set(reglesARendre), grille });
+        const rendu = {
+          source: compte.source,
+          regles: compte.regles,
+          etiquettesSansCas: compte.etiquettesSansCas,
+          horsTable: compte.horsTable,
+          // Des règles hors du ticket : une règle du ticket illisible sort en 2.
+          ...(compte.illisibles ? { illisibles: compte.illisibles } : {}),
+          ...(compte.comparaison ? { comparaison: compte.comparaison } : {}),
+        };
+        section = [
+          compte.source === "index"
+            ? "Compte de `maj-preuves` (paquet `@maj-agency/skills`) pour les règles du ticket, donné pour information : un index Anchorpost au pivot 3 existe, c'est lui que `T3` (d) lit ; `comparaison` liste les cas où le compte et l'index diffèrent, avec la cause probable."
+            : "Compte de `maj-preuves` (paquet `@maj-agency/skills`) pour les règles du ticket (pivot 3, aucun index Anchorpost) : pour chaque cas déclaré, son genre, les niveaux acceptés (`niveaux`), les tests qui portent son étiquette `[RULE_…#<cas>]` avec le niveau de leur chemin, `prouve`, et `manque` (`no-proof` ou `level-too-low`) quand il ne l'est pas ; `etiquettesSansCas`, les étiquettes qui visent un cas non déclaré ; `horsTable`, les tests étiquetés qu'aucun motif de la grille ne range.",
+          "",
+          "```json",
+          JSON.stringify(rendu, null, 2),
+          "```",
+        ];
+      }
+    } catch (e) {
+      if (e instanceof preuves.Illisible) {
+        console.error(`contexte-ticket : ${e.message}`);
+        process.exit(2);
+      }
+      section = [`- illisible : ${e.message}`];
+    }
+  }
+  if (section) out.push("## Preuves des cas", "", ...section, "");
 }
 out.push("## Identifiants cités", "");
 if (cites.length === 0) out.push("(aucun)", "");

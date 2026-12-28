@@ -11,6 +11,10 @@
 #     Le périmètre est rouge quand rien ne serait vérifié (événement illisible, base inconnue du clone).
 #   - Un brouillon n'est pas vérifié (P-79) : chaque job s'arrête vert tout de suite (`pret` faux) ; ce vert ne prouve
 #     rien et n'est jamais lu comme une preuve. La sortie du brouillon (`ready_for_review`) relance un run qui vérifie.
+#   - Les réglages de la clé `ci` de .claude/chaine.json : le périmètre lit `testDb` et `brouillon` (un job de cette liste
+#     joue aussi sur un brouillon) ; `machines` (la matrice d'un job) et `apresFusionDevelop` (les branches de `push:`)
+#     s'écrivent ici. À `rien`, un push sur develop ne lance rien : la PR a vérifié ce code, car develop exige une
+#     branche à jour ; à `tout`, `develop` s'ajoute à `push:`. `pnpm check:ci` refuse un écart entre la clé et ce fichier.
 #   - Le clone est la tête de la PR, jamais la fusion d'essai (`ref: head.sha`), avec tout l'historique
 #     (`fetch-depth: 0`) : les branches de base sont sous refs/remotes/origin/. Aucun job ne fait de `git fetch` :
 #     les identifiants ne sont pas gardés dans le clone (`persist-credentials: false`).
@@ -19,23 +23,27 @@
 #   - Aucune expression `${{ … }}` dans un `run:` : une valeur de l'événement passe par `env:`.
 #   - Permissions déclarées, en lecture seule ; actions épinglées par empreinte de 40 caractères, version en clair après.
 #   - Ni cache, ni action tierce pour pnpm : pnpm s'installe par npm, comme sous CircleCI.
+#   - Paquets privés du scope `@maj-agency` (GitHub Packages) : setup-node pose la ligne du registre dans un fichier
+#     hors du dépôt, et le jeton du run (`packages: read`) n'est donné qu'à l'étape `pnpm install`.
 #
 # MARQUEURS `# socle-tests:<lieu>` : le skill socle-tests insère ses morceaux juste avant chacun. Ne pas les retirer.
 name: CI
 on:
   pull_request:
-    branches: ["develop", "main", "sujet/**"]
+    branches: ["develop", "main", "staging", "sujet/**"]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: ["develop", "main"]
+    branches: ["main", "staging"]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
+  packages: read
 jobs:
   # Les messages de commit (jumeau du hook commit-msg), puis le miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes qui lisent la
-  # documentation (CHECK_DOC_SEULE=1). Puis, sur une PR, les critères vérifiés par la machine ; vers develop, l'ordre des migrations.
+  # documentation que le diff touche, d'après leurs déclarations (CHECK_DOC_SEULE=1, CHECK_BASE=origin/<base de la PR>, la base lue dans
+  # le périmètre, jamais interpolée ; .claude/rules/documentation-seule.md). Puis, sur une PR, les critères vérifiés par la machine ; vers develop, l'ordre des migrations.
   qualite:
     runs-on: ubuntu-24.04
     steps:
@@ -47,6 +55,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: "@maj-agency"
       - name: Périmètre des changements
         id: perimetre
         run: node scripts/ci/perimetre.mjs
@@ -57,6 +67,8 @@ jobs:
           pnpm --version
       - name: pnpm install
         if: steps.perimetre.outputs.pret == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
       # Jumeau CI du hook commit-msg, en tête : PR → les commits hors develop ; push → ceux du premier parent. `pnpm exec` :
       # commitlint cherche `@commitlint/config-conventional` dans le node_modules du dépôt.
@@ -70,8 +82,13 @@ jobs:
       - name: pnpm check
         if: steps.perimetre.outputs.pret == 'true'
         run: |
-          CHECK_DOC_SEULE=$([ "$(jq -r .doc /tmp/espace/ci/perimetre.json)" = true ] && echo 1 || echo 0)
+          f=/tmp/espace/ci/perimetre.json
+          CHECK_DOC_SEULE=$([ "$(jq -r .doc "$f")" = true ] && echo 1 || echo 0)
           export CHECK_DOC_SEULE
+          if [ "$CHECK_DOC_SEULE" = 1 ]; then
+            BASE=$(jq -r .base "$f")
+            export CHECK_BASE="origin/$BASE"
+          fi
           pnpm check
       # Ce qu'une machine vérifie des critères S19 et du glossaire (scripts/verify/criteres-diff.mjs), sur une PR seule,
       # contre sa base lue dans le périmètre. Même règle que CircleCI.
@@ -126,6 +143,7 @@ jobs:
           pnpm check:migrations-ordre
 
   # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
+  # Joué si la PR touche l'API ou un paquet (drapeau `api`, scripts/ci/jobs.json), et toujours vers main ou staging.
   test-db:
     runs-on: ubuntu-24.04
     services:
@@ -150,6 +168,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: "@maj-agency"
       - name: Périmètre des changements
         id: perimetre
         run: node scripts/ci/perimetre.mjs
@@ -160,6 +180,8 @@ jobs:
           pnpm --version
       - name: pnpm install
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
       - name: Suites Postgres de l'API (test:db)
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'

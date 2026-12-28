@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { depotJouet, script } from "./depot-jouet.mjs";
 
@@ -286,4 +286,75 @@ test("gate tickets : un worktree du sommet impossible refuse (9), rien de pouss�
   assert.match(r.stdout, /^REFUS : worktree du sommet impossible \(fatal: disque plein\)/m);
   assert.equal(d.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], avant);
   assert.deepEqual(temporaires(), []);
+});
+
+test("gate tickets : le worktree du sommet lit le node_modules du dépôt, et ne le laisse pas derrière lui", () => {
+  const d = depotJouet();
+  formateur(d);
+  // Un gate qui importe un paquet, comme `tickets.mjs` importe `@maj-agency/skills`, et dit d'où il tourne.
+  d.ecrire("scripts/verify/tickets.mjs", 'import { DIT } from "paquet-jouet";\nconsole.log(`gate : ${DIT}, dans ${process.cwd()}`);\n');
+  d.ecrire(CARTE, carte("demo"));
+  d.commit("docs: carte");
+  d.git("push", "-q", "origin", "HEAD:develop", "HEAD:refs/heads/sujet/demo");
+  d.git("fetch", "-q", "origin");
+  d.git("switch", "-q", "-c", "docs/demo-carte", "origin/sujet/demo");
+  writeFileSync(join(d.travail, ".git/info/exclude"), "/node_modules\n");
+  d.ecrire(CARTE, carte("demo", "\nSessions: s1"));
+  d.commit("docs(demo): sessions");
+  // Sans `node_modules` dans le dépôt, il n'y a rien à lier : le paquet manque au gate.
+  const sans = lancer(d, "demo");
+  assert.equal(sans.status, 9, sans.stdout + sans.stderr);
+  assert.match(sans.stderr, /Cannot find package 'paquet-jouet'/);
+  const paquet = join(d.travail, "node_modules/paquet-jouet");
+  mkdirSync(paquet, { recursive: true });
+  writeFileSync(join(paquet, "package.json"), '{"name":"paquet-jouet","type":"module","exports":"./index.mjs"}\n');
+  writeFileSync(join(paquet, "index.mjs"), 'export const DIT = "paquet lu";\n');
+  const r = lancer(d, "demo");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const dossier = /^gate : paquet lu, dans (.+)$/m.exec(r.stderr)?.[1];
+  assert.ok(dossier, r.stderr);
+  assert.notEqual(dossier, d.travail, "joué dans le worktree du sommet");
+  assert.equal(existsSync(dossier), false, "le worktree et son lien sont retirés");
+  assert.equal(worktrees(d), 1);
+  assert.match(readFileSync(join(paquet, "index.mjs"), "utf8"), /paquet lu/, "le node_modules du dépôt reste entier");
+});
+
+// Spec `couts-dossier`, A-4 : le conducteur écrit le fichier de coûts de son chantier par le même geste que sa carte.
+const COUTS = "docs/couts/demo.md";
+const couts = (sujet, suite = "") => `# Coûts : ${sujet}\n\nSujet: sujet/${sujet}\n\n| Session |${suite}\n`;
+function depotAvecCouts() {
+  const d = depot();
+  d.ecrire(COUTS, couts("demo"));
+  d.ecrire("docs/couts/autre.md", couts("autre"));
+  d.ecrire("docs/couts/index.md", "# Index\n");
+  d.commit("docs: coûts");
+  d.git("push", "-q", "origin", "HEAD:refs/heads/sujet/demo");
+  d.git("fetch", "-q", "origin");
+  return d;
+}
+
+test("pousse le fichier de coûts du sujet, seul ou avant un commit de carte", () => {
+  const d = depotAvecCouts();
+  d.ecrire(COUTS, couts("demo", "\n| s1 |"));
+  d.commit("docs(demo): coût");
+  d.ecrire(CARTE, carte("demo", "\nSessions: s1"));
+  d.commit("docs(demo): sessions");
+  const r = lancer(d, "demo");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(d.git("ls-remote", "origin", "refs/heads/sujet/demo").split(/\s/)[0], d.git("rev-parse", "HEAD"));
+});
+
+test("refuse les coûts d'un autre sujet, l'index généré, un fichier de coûts créé, et la carte et les coûts dans un même commit", () => {
+  const cas = [
+    [{ "docs/couts/autre.md": couts("autre", "\n| s1 |") }, /ne déclarait pas/],
+    [{ "docs/couts/index.md": "# Index\n\nSujet: sujet/demo\n" }, /index généré/],
+    [{ "docs/couts/neuf.md": couts("demo") }, /en place/],
+    [{ [COUTS]: couts("demo", "\n| s1 |"), [CARTE]: carte("demo", "\nSessions: s1") }, /autre chose/],
+  ];
+  for (const [fichiers, motif] of cas) {
+    const d = depotAvecCouts();
+    for (const [f, texte] of Object.entries(fichiers)) d.ecrire(f, texte);
+    d.commit("docs: essai");
+    refusSansRienPousser(d, Object.keys(fichiers).join(", "), motif);
+  }
 });

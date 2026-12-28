@@ -14,6 +14,7 @@ Dépôts: {{les dépôts du programme, et ce que chacun reçoit}}
 Source: {{chemin de l'entrée brute (passation, notes, artefact) — ni spec ni décision}}
 Capitaines: {{par dépôt : « capitaine <dépôt> du <date> », ou « absent »}}
 Relecteurs: {{par dépôt : « Relecteur <dépôt> du <date> » (régime 8), ou « absent »}}
+Coûts: docs/couts/{{nom-en-kebab}}.md
 
 ## Chantiers
 
@@ -35,13 +36,6 @@ Décisions de l'architecte (choix techniques, sans effet sur ce que voit un util
 ## Fog
 
 - {{ce qui reste flou ; une ligne tranchée devient « _(tranché, P-n)_ » et reste}}
-
-## Coût
-
-<!-- La colonne « Session » porte le libellé de la session, unique dans le dépôt : « <rôle> <ticket, chantier ou programme> du <date> », jamais son identifiant ; on la retrouve par `list_sessions` et ses étiquettes. Une session qui en suit une autre du même libellé le même jour ajoute un rang, « architecte <programme> du <date> (2) ». -->
-
-| Rôle | Ticket | Session | Modèle | Contexte max | Coût $ |
-| ---- | ------ | ------- | ------ | ------------ | ------ |
 
 ## Passation
 

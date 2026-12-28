@@ -34,7 +34,7 @@ Le critère de séparation est **le besoin d'infrastructure**, pas la couche : u
 
 ## Ce qu'une règle doit prouver, selon sa criticité
 
-Projet suivi par Anchorpost, index au pivot 3 (la règle des déclarations par niveau du standard d'Anchorpost) : jamais un nombre de tests ; un cas attendu est prouvé quand une preuve au moins porte son étiquette **au niveau qu'exige la criticité de la règle**.
+Projet au pivot 3 (la clé `regles.schema` du contrat `.claude/chaine.json`, sinon l'index Anchorpost ; la règle des déclarations par niveau du standard d'Anchorpost) : jamais un nombre de tests ; un cas attendu est prouvé quand une preuve au moins porte son étiquette **au niveau qu'exige la criticité de la règle**.
 
 | Criticité de la règle | Cas normal (`nominal`) | Cas limite (`edge`) | Entrée invalide ou refus (`invalid`, `refusal`) |
 | --------------------- | ---------------------- | ------------------- | ----------------------------------------------- |
@@ -42,7 +42,9 @@ Projet suivi par Anchorpost, index au pivot 3 (la règle des déclarations par n
 | moyenne               | une preuve             | une preuve          | une preuve P1 ou P2                             |
 | haute                 | une preuve P2          | une preuve          | une preuve P1 ou P2                             |
 
-P1 est la frontière de l'API (`apps/api/test/**`), P2 le bout en bout (`tests/**`, `e2e/**`, `*.e2e-cli.spec.ts`). Une règle est « prouvée » quand elle déclare un cas normal, que chacun de ses cas est prouvé et, moyenne ou haute, que chacune des dix familles de cas limites a sa réponse ; « partielle » quand elle a une preuve sans l'être (un cas sans preuve, aucun cas déclaré, pas de cas normal, une famille sans réponse). Une règle moyenne ou haute répond aux dix familles (un cas, un « sans objet » motivé, ou une question ouverte, qui la laisse partielle) : c'est le skill `criticite` qui les écrit, avant le code. Le gate `preuves` (`scripts/verify/preuves.mjs`, pre-push et fin de tour, posé par le skill `socle-tests`) joue `anchorpost compare` contre ce sur quoi le travail sera fusionné : il dit les cas sans preuve et les niveaux qui manquent sur les règles que le diff touche, en avertissement tant que le projet est en `observe`, en refus en `enforce`.
+Les valeurs font foi dans la grille commune du paquet `@maj-agency/skills` ; cette table les redit.
+
+P1 est la frontière de l'API (`apps/api/test/**`), P2 le bout en bout (`tests/**`, `e2e/**`, `*.e2e-cli.spec.ts`). Une règle est « prouvée » quand elle déclare un cas normal, que chacun de ses cas est prouvé et, moyenne ou haute, que chacune des dix familles de cas limites a sa réponse ; « partielle » quand elle a une preuve sans l'être (un cas sans preuve, aucun cas déclaré, pas de cas normal, une famille sans réponse). Une règle moyenne ou haute répond aux dix familles (un cas, un « sans objet » motivé, ou une question ouverte, qui la laisse partielle) : c'est le skill `criticite` qui les écrit, avant le code. Le gate `preuves` (`scripts/verify/preuves.mjs`, pre-push et fin de tour, posé par le skill `socle-tests`) joue `anchorpost compare` contre ce sur quoi le travail sera fusionné : il dit les cas sans preuve et les niveaux qui manquent sur les règles que le diff touche, en avertissement tant que le projet est en `observe`, en refus en `enforce`. Sans index, `pnpm exec maj-preuves --controle` (paquet `@maj-agency/skills`) dit les cas sans preuve et les niveaux trop bas, en `observe` ou en `enforce` selon `regles.preuves` du contrat.
 
 ## Le jour et l'heure
 
@@ -62,8 +64,8 @@ Un test désactivé porte son ticket sur la ligne au-dessus, dans la directive q
 
 ## Couverture
 
-- Tout fichier de code touché par un diff a au moins un test qui l'exécute. Le périmètre est le code des apps et des paquets (hors specs, routes, migrations, types générés, ui vendored) ; les scripts de `scripts/` sont tenus par leurs bancs `*.test.mjs`, joués par `check:tickets`. Une exemption se nomme dans les dix premières lignes du fichier : `// coverage-diff: ignore — <raison>`.
-- Le gate `coverage-diff` (`pnpm check:coverage`, pre-push et job CI `test-db`) refuse tout fichier de code du diff qu'aucun test n'exécute, ou sous 80 % de lignes / 70 % de branches (90 % de lignes pour un fichier nouveau) ; les suites sur base comptent quand `DATABASE_URL` est définie. Posé par le skill `socle-tests`. Un plancher daté se relève quand la mesure progresse, jamais ne baisse.
+- Tout fichier de code touché par un diff a au moins un test qui l'exécute. Le périmètre est le code des apps et des paquets (hors specs, routes, migrations, types générés, ui vendored) ; les scripts de `scripts/` sont tenus par leurs bancs `*.test.mjs`, joués par `check:bancs`. Une exemption se nomme dans les dix premières lignes du fichier : `// coverage-diff: ignore — <raison>`.
+- Le gate `coverage-diff` (`pnpm check:coverage`, pre-push et CI : job `test-db`, ou `qualite` pour une PR vers `develop` qui saute `test-db`) refuse tout fichier de code du diff qu'aucun test n'exécute, ou sous 80 % de lignes / 70 % de branches (90 % de lignes pour un fichier nouveau) ; les suites sur base comptent quand `DATABASE_URL` est définie. Posé par le skill `socle-tests`. Un plancher daté se relève quand la mesure progresse, jamais ne baisse.
 
 <!-- ══ TENANT-B ══ -->
 

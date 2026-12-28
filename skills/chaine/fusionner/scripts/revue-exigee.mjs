@@ -72,10 +72,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 //   - un `package.json`, `package.json5`, `package.yaml` ou `package.yml` à toute profondeur : ses scripts tournent au `pnpm install` dès que l'espace de travail
 //     l'inclut.
 //   - ce que l'agent lit pour travailler et pour relire : un `CLAUDE.md` ou `CLAUDE.local.md` à toute profondeur,
-//     `docs/agents/` (sauf un index généré de la base déclaré en littéral avec une `commande`, que le capitaine
-//     régénère), le fichier des critères de la revue (`criteresRevue` du contrat de la base,
+//     `docs/agents/`, le fichier des critères de la revue (`criteresRevue` du contrat de la base,
 //     `docs/agents/criteres-revue.md` sans lui) ;
 //   - un chemin sensible du projet (`cheminsSensibles` du contrat de la base).
+// Un index généré en Markdown n'exige pas la revue, où qu'il vive (`scripts/`, `apps/`, `docs/agents/`) : le chemin
+// exact (non cité par git, NFC, sans repli de casse) d'une entrée littérale à `commande` de la liste des index de la
+// base, qui finit par `.md` ; le capitaine le régénère en mettant la PR à jour. Un index qui n'est pas du Markdown
+// l'exige (du code peut le lire). La dispense ne passe jamais avant un contrat illisible, une citation mal formée, un
+// segment à point, un `CLAUDE.md`, le fichier des critères ni un chemin sensible.
 // Le contrat se lit dans la base, jamais dans l'arbre de la PR : sinon une PR retirerait elle-même son chemin. Une
 // base de sujet ajoute le contrat d'origin/develop : un sujet en retard ne perd pas un chemin déclaré depuis.
 // Les chemins sensibles gardent leur rôle : contre-revue et `/security-review` en plus. Ceux du gabarit sont
@@ -146,7 +150,7 @@ function regexDuMotif(motif) {
  * chemin)` rend le contenu, `null` pour un fichier absent, lève si la base ne se lit pas). Sans contrat : le
  * plancher et le fichier des critères par défaut. Base introuvable, contrat illisible ou mal formé :
  * `illisible` (tout chemin exige alors la revue, jamais une garde ouverte). Liste des index illisible : aucun
- * index n'est retiré de `docs/agents/` (plus strict). Une base de sujet (`origin/sujet/<nom>`) ajoute le
+ * index Markdown n'est dispensé (plus strict). Une base de sujet (`origin/sujet/<nom>`) ajoute le
  * contrat d'`origin/develop` : union des chemins sensibles et des fichiers des critères, et seuls les index des
  * deux listes restent retirés.
  */
@@ -211,27 +215,24 @@ function lireGit(ref, chemin) {
 /** Premier chemin du diff qui exige la revue, tel que git l'écrit, ou `null`. `base` : `lireBase`, ou `SANS_BASE`. */
 export function cheminExige(fichiers, base = SANS_BASE) {
   const sensibles = base.sensibles.map((m) => regexDuMotif(comparable(m)));
-  // Exception de `docs/agents/` : le chemin exact de l'index (NFC, sans repli de casse), jamais un autre fichier qui se replie dessus.
-  const generes = new Set(base.generes.map((g) => g.replace(/^\.\//, '').normalize('NFC')));
+  // Index généré en Markdown : le chemin exact de l'index (NFC, sans repli de casse), jamais un autre fichier qui se replie dessus.
+  const generes = new Set(base.generes.map((g) => g.replace(/^\.\//, '').normalize('NFC')).filter((g) => g.endsWith('.md')));
   const criteres = new Set(base.criteres.map((c) => comparable(c.replace(/^\.\//, ''))));
   return (
     fichiers.find((f) => {
       if (f.trim() === '') return false;
       const c = cheminLu(f);
+      if (base.illisible !== null || c === null || SEGMENT_A_POINT.test(c) || CLAUDE_MD.test(c) || criteres.has(c) || sensibles.some((re) => re.test(c)))
+        return true;
+      if (!f.trim().startsWith('"') && generes.has(f.trim().normalize('NFC'))) return false;
       return (
-        base.illisible !== null ||
-        c === null ||
         CODE.test(c) ||
-        SEGMENT_A_POINT.test(c) ||
         (RACINE_HORS_MARKDOWN.test(c) && !c.endsWith('.md')) ||
         PACKAGE_JSON.test(c) ||
         EXECUTABLE.test(c) ||
         CONFIGURATION.test(c) ||
         RC.test(c) ||
-        CLAUDE_MD.test(c) ||
-        criteres.has(c) ||
-        (DOCS_AGENTS.test(c) && !(!f.trim().startsWith('"') && generes.has(f.trim().normalize('NFC')))) ||
-        sensibles.some((re) => re.test(c))
+        DOCS_AGENTS.test(c)
       );
     }) ?? null
   );

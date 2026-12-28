@@ -18,8 +18,14 @@
 #      fichiers écrits = fichiers en conflit ; revue selon le régime, retouches comprises ; gardes ; liens).
 #      En régime 8, le verdict n'est pas lu : la relecture le rendra.
 #
-# Rien n'est écrit sur GitHub (que des GET) ; en local, seules les refs `origin/*` sont rapatriées (`git fetch`). Le
-# sommet jugé est celui de la PR sur GitHub : un commit non poussé n'est pas vu.
+# Les scripts qui jugent sont ceux que le capitaine joue (A-3 de defauts-capitaine-precontrole) : une fois la base du
+# régime connue, `github.sh`, `passer.sh` et `sujet.sh` se lisent dans `scripts/chaine/` d'`origin/<base du régime>`
+# (`outils_de_la_base`), jamais dans la copie de la branche, qui peut dater d'avant une mise à niveau de la chaîne, ni dans
+# celle du plugin installé. Une base sans `scripts/chaine/revue-exigee.mjs` (un banc du plugin) : les scripts d'à côté.
+#
+# Rien n'est écrit sur GitHub (que des GET) ; en local, seules les refs `origin/*` sont rapatriées (`git fetch`), et le
+# dossier temporaire des scripts de la base est retiré à chaque sortie. Le sommet jugé est celui de la PR sur GitHub :
+# un commit non poussé n'est pas vu.
 #
 # Sorties (la dernière ligne, `pré-contrôle #<n> : …`, dit la suite) :
 #   0  éligible : poser `à-fusionner` (régime 7, ou régime 8 à relecture suspendue : `relecture.mode`) ou demander la
@@ -28,12 +34,17 @@
 #   7  le capitaine la sauterait sans renvoi (PR fermée, empilée sur une parente ouverte, sujet gelé, lecture
 #      illisible) : rien à corriger côté PR, le label attendrait ; la dernière ligne dit quoi attendre
 #   5  GitHub ou origin illisible : rejouer
-#   3  outil en panne (sortie inattendue d'un script de la chaîne) : la cause, ne pas poser le label à l'aveugle
+#   3  outil en panne (sortie inattendue d'un script de la chaîne, dont une copie de la base qui ne connaît pas
+#      `--pre-controle`), ou scripts de la chaîne illisibles sur origin/<base> : la cause et `git fetch origin <base>`,
+#      ne pas poser le label à l'aveugle
 #   69 jq absent du poste
 # Usage : bash scripts/chaine/pre-controle.sh <numéro de PR>
 # =============================================================================
 set -euo pipefail
 N=${1:?usage : pre-controle.sh <numéro de PR>}
+# Rien n'est lu sur l'entrée standard : dans une session cloud, elle est ouverte et n'envoie rien. Remplacée avant de
+# charger `github.sh`, pour finir aussi avec l'ancien `github.sh` d'une base qui n'a pas été reposée.
+exec </dev/null
 outils=$(cd "$(dirname "$0")" && pwd)
 . "$outils/github.sh"
 # sujet.sh : à côté (scripts/chaine/), sinon dans le skill sujet du plugin.
@@ -66,6 +77,21 @@ git_masque fetch -q --prune origin '+refs/heads/develop:refs/remotes/origin/deve
   finir 5 "origin illisible au rapatriement de develop et des sujets : rejouer"
 base_du_regime=develop
 [[ "$base" != sujet/* ]] || base_du_regime=$base
+
+# Les scripts de la base du régime, comme le capitaine les lit (A-3) : tout ce qui juge, à partir d'ici, vient d'eux.
+base_outils=$(outils_de_la_base "$base_du_regime") && statut=0 || statut=$?
+case $statut in
+  0)
+    trap 'rm -rf "$base_outils"' EXIT
+    outils=$base_outils/scripts/chaine
+    [ -f "$outils/github.sh" ] ||
+      finir 3 "scripts de la chaîne illisibles sur origin/$base_du_regime : rejouer après \`git fetch origin $base_du_regime\` ; ne pas poser le label à l'aveugle"
+    . "$outils/github.sh"
+    SUJET=$outils/sujet.sh
+    ;;
+  1) ;;
+  *) finir 3 "scripts de la chaîne illisibles sur origin/$base_du_regime : rejouer après \`git fetch origin $base_du_regime\` ; ne pas poser le label à l'aveugle" ;;
+esac
 regime=$(regime_de_la_pr "$base_du_regime" "$(champ '.created_at // ""')" 2>/dev/null) || regime=illisible
 case "$regime" in
   7 | 8) ;;
@@ -104,7 +130,8 @@ if [ "$base" = develop ] && [[ "$tete" != sujet/* ]] && ! [[ "$tete" =~ ^livrais
   esac
 fi
 
-# Les contrôles du passage, avant le verrou, par le script du capitaine qui jugera la PR.
+# Les contrôles du passage, avant le verrou, par le script du capitaine qui jugera la PR (celui de la base, sauf sortie 1
+# d'`outils_de_la_base`).
 if [[ "$base" == sujet/* ]]; then
   sortie=$(bash "$SUJET" fusionner --pre-controle "$N" 2>&1) && statut=0 || statut=$?
 else
@@ -128,5 +155,5 @@ case $statut in
     ;;
   5) finir 5 "lecture illisible : $motif ; rejouer" ;;
   69) finir 69 "$motif" ;;
-  *) finir 3 "outil en panne (sortie $statut) : $motif ; ne pas poser le label à l'aveugle" ;;
+  *) finir 3 "outil en panne (sortie $statut) : $motif ; rejouer après \`git fetch origin $base_du_regime\` ; ne pas poser le label à l'aveugle" ;;
 esac

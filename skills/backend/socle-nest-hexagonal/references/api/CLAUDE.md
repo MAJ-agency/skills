@@ -20,7 +20,8 @@ Dependencies point **inward only**: `infrastructure → application → domain`.
 
 - **MUST**: `domain/` imports nothing from `application/` or `infrastructure/`.
 - **MUST**: `application/` imports only from `domain/` (and its own layer). Never from `infrastructure/`.
-- **MUST**: concrete adapter classes are referenced **only** inside a module (the composition root). No other file imports a concrete adapter — only its port interface.
+- **MUST**: concrete adapter classes are referenced **only** inside a module (the composition root). No other file imports a concrete adapter — only its port interface. `eslint-plugin-boundaries` enforces it inside `infrastructure/`: an adapter is a file of the folders listed in `ADAPTATEURS_CONCRETS`, at the top of `eslint.rules.mjs` (`infrastructure/providers/` by default). A project that keeps its repositories in their module's folder adds their pattern there; that list describes the tree and needs no ADR.
+- **MUST — between modules**: a module is a top-level folder of a layer (`domain/users`, `application/users` and `infrastructure/users` are the module `users`); `domain/shared/`, `infrastructure/app/`, `infrastructure/providers/` and `infrastructure/shared/` are not modules (the adapters under `providers/` are referenced only by `*.module.ts` files, rule above). **Each module provides the interfaces the other modules need**: a port declared in its domain (`api/<feature>/`, or `spi/` for a port written for the other modules) or in `application/<module>/ports/`, and exported by token from its Nest module. From another module, a file imports **only** those exported ports, the domain types they carry (`models/`: models, value objects, shared pure functions; `errors/`), its domain events (`events/`) and its Nest module file (`infrastructure/<module>/*.module.ts`). It never imports a concrete class (domain or application service, use case, mapper, repository, adapter, controller, SQL fragment) nor the other module's repository ports (`I{Entity}Repository`, in `spi/<entity>.repository.ts`): a module that needs another module's data uses a port that module exports for it. A module never declares another module's provider (`{ provide: X, useClass: OtherModuleAdapter }`): it imports the module that provides it. A relative path (`../other/…`) crosses a module just like an alias does. A project that allows more between its modules (another module's repository port, for example) records it in an ADR and writes the list here **and** at the top of `eslint.rules.mjs`, in the same commit. `eslint-plugin-boundaries` enforces the imports (`eslint.rules.mjs`, no module is ever listed there: a new module is covered from its first file); the review judges what lint cannot see, a provider declared for another module.
 - **VERIFY**: `domain/` + `application/` must compile with `infrastructure/` deleted. Run `pnpm --filter @{{SCOPE}}/{{PROJET}}-api check:arch` (see [Verification](#verification)).
 
 ---
@@ -70,7 +71,7 @@ These are **project decisions**, not open questions. Do not deviate.
 - **DECISION — Kysely, never an ORM.** No TypeORM, no Prisma, no `@Entity` decorators, no `@InjectRepository`. Data-row types are generated from the live schema by `kysely-codegen` into `src/db/types.ts` and are **never written by hand** — not even one field. Workflow: write the migration → `migrate` → `db:types`. CI regenerates and diffs (`db:types:check`): any drift or manual edit fails the build. When a generated row type collides with a domain model name, alias it at the import site (`import type { Account as AccountRow } from ".../db/types"`).
 - **DECISION — Zod is the only validation grammar.** Input DTOs derive from the contracts schemas via `createZodDto` (`nestjs-zod`) and are validated by the global `ZodValidationPipe`. **NEVER** introduce `class-validator` or `@ApiProperty` — it would be a second grammar and reopen the decision.
 - **DECISION — no use-case-to-use-case calls.** A use case **NEVER** calls another use case. Shared logic spanning entities goes into a **domain service** (`@domain/<domain>/services/`), injected by token into both use cases.
-- **DECISION — inter-module communication via exposed port only.** When module A needs domain B, A depends on a **port B exposes** (an API use-case port or a dedicated SPI), wired by token in A's module. **NEVER** import B's repository, row type, or internal model directly across modules. For async decoupling, publish/subscribe **domain events** instead.
+- **DECISION — inter-module communication via exposed port only.** When module A needs B, A depends on what B exposes, wired by token in A's module: the imports allowed between modules are listed under « Golden rule — dependency direction ». For async decoupling, publish/subscribe **domain events** instead.
 - **DECISION — UUID v7, generated in the application.** Identifiers are minted app-side, not by the database.
 <!-- ══ TENANT-A ══ -->
 - **DECISION — single-tenant (`ADR_ALL_ARC-2`).** There is no `tenant_id`, no Row-Level Security, no `runInTenant`. **NEVER** introduce a tenant column or an RLS policy — that would reopen `ADR_ALL_ARC-2`, which was decided on purpose.
@@ -117,7 +118,7 @@ Every access to tenant data goes through the `IUnitOfWork` port: **`runInTenant(
 - **Value objects**: immutable, equality-by-value, self-validating (`Amount` in cents, `Email`, …). Prefer them over primitives for domain concepts.
 - **Domain services**: stateless, for multi-entity logic that belongs to no single entity.
 - **Domain errors**: extend `DomainError` (abstract, carries a `code`). **NEVER** reference HTTP status codes in the domain — mapping happens in an exception filter.
-- **Ports live here.** API ports in `api/<feature>/`, SPI ports in `spi/`.
+- **Ports live here.** API ports in `api/<feature>/`, SPI ports in `spi/`; a repository port is **always** named `<entity>.repository.ts` there: lint recognises it by that name and refuses it from another module.
 
 ### Application (`src/application/`)
 
@@ -153,6 +154,7 @@ Every access to tenant data goes through the `IUnitOfWork` port: **`runInTenant(
 ### Infrastructure (`src/infrastructure/`)
 
 - **Inbound adapters** (controller / consumer / scheduler / CLI command) contain **NO business logic**. They (1) translate transport input into a port param object, (2) call `execute()`, (3) translate result/error back to transport.
+- **NEVER** import Kysely, `src/db/` or a repository port (`spi/<entity>.repository.ts`) in an inbound adapter, not even its own module's: it calls a use case through its API port. An SPI port that is not a repository stays allowed for a pure infra/security tool (e.g. CSRF token issuance). Lint enforces it (`no-restricted-imports`) for every file of `infrastructure/<module>/` that is neither a `*.module.ts` nor a concrete adapter, tests included.
 - **Outbound adapters** implement an SPI port, map to/from **domain models** (never leak row types / external DTOs outward), log and rethrow on error.
 - **Repositories (Kysely)**: read the ambient `Transaction<DB>` (via the unit-of-work adapter), keep row↔model mapping **private** to the repository. `Selectable<…>`/`Insertable<…>`/`Updateable<…>` types **never** cross the repository boundary. Atomic writes use `sql` tagged templates inside the repository.
 - **External HTTP adapters** implement a port declared in the domain. External DTO shapes stay confined to the adapter and are mapped to domain types at its edge. Mock ↔ real is a one-line swap by token.
@@ -176,7 +178,7 @@ Every access to tenant data goes through the `IUnitOfWork` port: **`runInTenant(
 - **Data** = `kysely-codegen` types in `src/db/types.ts`. They **never leave the repository layer**.
 - **External APIs** = OpenAPI DTOs **confined to adapters**; mapped to internal types at the adapter edge. An external DTO never reaches the domain.
 
-Enforce by lint (`no-restricted-imports` / `eslint-plugin-boundaries`) and replay in CI. Do not cross them.
+Lint (`eslint.rules.mjs`) enforces the domain layer, the application layer and the inbound adapters (`no-restricted-imports`), the imports between modules and those of a concrete adapter (`eslint-plugin-boundaries`); the other boundaries are checked at review (criteria S1 and S2 of the review). Do not cross them.
 
 ---
 

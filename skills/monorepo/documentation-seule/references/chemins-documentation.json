@@ -1,0 +1,16 @@
+{
+  "_": "Diff de documentation seule, lu par scripts/verify/documentation-seule.mjs pour scripts/check.mjs (CHECK_DOC_SEULE=1), le hook .husky/pre-push et la CI. Un fichier est de la documentation s'il est sous un préfixe de `prefixes` ou finit par une extension de `extensions`, sans être sous un préfixe de `exclus` ; un diff dont un fichier n'en est pas vérifie tout. `controles` déclare, pour chaque étape de scripts/check.mjs et chaque contrôle du pre-push hors check.mjs, les chemins qu'il lit : `[]` s'il ne lit aucune documentation (il ne joue pas sur un diff de documentation seule), sinon il joue si le diff touche l'un d'eux. Une étape non déclarée joue toujours, et `pnpm check:documentation-seule` la refuse. Comment déclarer : .claude/rules/documentation-seule.md.",
+  "prefixes": ["docs/"],
+  "extensions": [".md"],
+  "exclus": ["scripts/", ".claude/", ".github/", ".husky/", ".circleci/", "apps/", "packages/"],
+  "controles": [
+    { "nom": "build", "lit": [] },
+    { "nom": "lint", "lit": [] },
+    { "nom": "check:contexte", "lit": ["docs/", "**/*.md"] },
+    { "nom": "check:documentation-seule", "lit": [] },
+    { "nom": "typecheck", "lit": [] },
+    { "nom": "test", "lit": [] },
+    { "nom": "check:cycles", "lit": [] },
+    { "nom": "check:gates", "lit": [] }
+  ]
+}

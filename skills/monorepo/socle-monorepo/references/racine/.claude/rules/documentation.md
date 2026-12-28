@@ -6,6 +6,7 @@ paths:
   - "**/README.md"
   - ".claude/rules/**"
   - ".claude/skills/**"
+  - "apps/*/docs/**"
 ---
 
 # Documenter : une information, un seul endroit
@@ -30,7 +31,8 @@ Cette fiche s'applique à toute écriture de documentation, avant le premier mot
 | Pourquoi un choix technique difficile à défaire, et les alternatives écartées                                                  | une ADR, `docs/adr/ADR_<CTX>_<TRI>-<n>-<titre>.md`                                                                                                   | règle métier                                                                                           |
 | Le périmètre d'une fonctionnalité : parcours, écrans, ce qui est dedans et dehors, la liste des règles qu'elle porte           | la spec, `docs/features/<feature>/<ctx>/SPEC_<CTX>_<TRI>-<n>-<slug>.spec.md`                                                                         | énoncé d'une règle (seulement son identifiant), tâche de code, état d'avancement                       |
 | Ce qu'une session code : surfaces, fichiers, tests attendus, dépendances, `Blocked by:`                                        | le ticket, `docs/features/<feature>/<ctx>/issues/<spec>-<slug>.<NN>.issue.md`                                                                        | énoncé d'une règle (seulement `RULE_…#cas`), justification d'une décision                              |
-| L'état d'un chantier : vagues, tickets, PR, coûts, journal, et les décisions prises dans le chantier                           | la carte du chantier, `<spec>-<slug>.map.md`, à côté de sa spec                                                                                      | règle, définition, contenu d'une décision                                                              |
+| L'état d'un chantier : vagues, tickets, PR, journal, et les décisions prises dans le chantier                                  | la carte du chantier, `<spec>-<slug>.map.md`, à côté de sa spec                                                                                      | règle, définition, contenu d'une décision, coût d'une session                                          |
+| Le coût de chaque session d'un chantier ou d'un programme                                                                      | `docs/couts/<nom>.md`, au nom du sujet ou du programme (l'index `docs/couts/index.md` en est généré)                                                 | estimation, identifiant de session                                                                     |
 | Une décision du produit (`P-n`) ou de l'architecte (`A-n`) : qui, quand, pourquoi, et **quels fichiers elle a changés**        | une ligne de `## Decisions-so-far` de la carte du programme, `docs/programmes/<nom>.programme.md` ; sans carte, la section `## Décisions` de la spec | le contenu qu'elle a mis dans les fichiers (il vit dans ces fichiers)                                  |
 | Une question qui attend une réponse                                                                                            | `docs/questions-ouvertes.md`, ou `## Fog` de la carte pour l'architecture                                                                            | la réponse : tranchée, l'entrée porte sa date et le lien vers l'endroit où la réponse est écrite       |
 | La façon de travailler, l'architecture d'ensemble                                                                              | `docs/methode/`, `docs/architecture/<ctx>/`                                                                                                          | règle métier, décision non tranchée                                                                    |
@@ -40,6 +42,8 @@ Cette fiche s'applique à toute écriture de documentation, avant le premier mot
 Fichiers de règle : `docs/metier/regles/**/RULE_*.md`.
 
 Hors du contrôle des redites : `docs/sources/**`, `docs/agents/gabarits/**`.
+
+Hors de la fiche : aucun.
 
 Une décision écrite dans une carte dit **ce qu'elle tranche en une phrase et où c'est écrit** : « P-12 — 2026-01-15. Une licence expirée se renouvelle sans nouvelle pièce. Écrit dans `RULE_NORD_LIC-4`, `SPEC_ALL_SOC-1`. » Le détail ne s'y recopie pas. Une décision vit dans une seule carte ; l'autre la cite.
 
@@ -107,5 +111,5 @@ Ni un nombre de seuil, ni un renvoi : un identifiant `RULE_`, `ADR_`, `SPEC_` (o
 
 - Le skill `maj-skills:documenter`, chargé avant toute écriture de documentation, par toute session et par tout sous-agent qui rédige : il applique cette fiche dans l'ordre et fait écrire les recherches jouées dans le commit.
 - Le hook `scripts/agent/garde-documentation.mjs` : il refuse d'écrire un fichier des `paths:` de cette fiche, qu'il lit dans son en-tête, tant que la session n'a pas chargé le skill.
-- Le contrôle `scripts/verify/documentation.mjs` : il lit ici la ligne « Interdit dans une entrée », les `paths:`, la ligne « Fichiers de règle » et la ligne « Hors du contrôle des redites » ; changer l'une d'elles change ce qu'il refuse. Il refuse une entrée du glossaire qui porte un mot interdit ou un renvoi, et toute suite d'au moins 12 mots du corps d'une règle recopiée dans un autre document.
+- Le contrôle `scripts/verify/documentation.mjs` : il lit ici la ligne « Interdit dans une entrée », les `paths:`, la ligne « Fichiers de règle », la ligne « Hors du contrôle des redites » et la ligne « Hors de la fiche » ; changer l'une d'elles change ce qu'il refuse. Il refuse une entrée du glossaire qui porte un mot interdit ou un renvoi, et toute suite d'au moins 12 mots du corps d'une règle recopiée dans un autre document, sauf une suite faite uniquement d'identifiants entiers. Il tient aussi cette fiche à la structure du dépôt : il refuse un endroit de la colonne « Son seul endroit » ou de la ligne « Fichiers de règle » que l'historique git montre déplacé, et tout document `.md` suivi que les `paths:` ne couvrent pas, hors de ce que la ligne « Hors de la fiche » écarte. Une règle au statut `obsolete` ou `rejected` n'est pas lue : son texte n'est plus une règle.
 - La relecture d'une PR : son critère « Redite » juge chaque information écrite à deux endroits et chaque citation qui ne dit plus vrai, contre cette fiche.

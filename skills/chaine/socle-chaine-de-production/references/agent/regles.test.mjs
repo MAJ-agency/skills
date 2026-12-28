@@ -136,6 +136,16 @@ test('un paquet prévu et un non prévu, un alias ou une option de source : la c
   assert.equal(decisionCommande('pnpm add -E --filter=@x/web leaflet', ctx), null);
 });
 
+test('pnpm add -D -w d’un paquet prévu du scope passe, -Dw est refusé, pnpm update n’est pas un ajout', () => {
+  for (const [paquet, plage] of [['@maj-agency/skills', '^0.1.0'], ['@maj-agency/anchorpost', '^2.0.4']]) {
+    const ctx = prevus([paquet]);
+    assert.equal(decisionCommande(`pnpm add -D -w ${paquet}@${plage}`, ctx), null, paquet);
+    assert.equal(decisionCommande(`pnpm add -Dw ${paquet}@${plage}`, ctx).decision, 'refuser', `${paquet} : -Dw`);
+    assert.equal(decisionCommande(`pnpm add -D -w ${paquet}@${plage}`, prevus([])).decision, 'refuser', `${paquet} : non prévu`);
+    for (const commande of [`pnpm update -w ${paquet}`, `pnpm update -w --latest ${paquet}`]) assert.equal(decisionCommande(commande, prevus([])), null, commande);
+  }
+});
+
 test('ticket introuvable (contexte null ou vide) : refusé ; les refus restent', () => {
   assert.equal(decisionCommande('pnpm add leaflet', prevus(null)).decision, 'refuser');
   assert.equal(decisionCommande('pnpm add leaflet', prevus([])).decision, 'refuser');
@@ -441,6 +451,46 @@ test('gh en écriture vers une branche, un fichier ou une règle de branche est 
   ])
     assert.equal(decisionCommande(commande), null, commande);
 });
+
+test('GraphQL : markPullRequestReadyForReview et convertPullRequestToDraft passent, seules dans une requête lisible (strategie-de-ci, A-13)', () => {
+  const corps = (m, id = '$id') => `${m}(input: {pullRequestId: ${id}}) { pullRequest { isDraft } }`;
+  const avecVariable = (m) => `'mutation($id: ID!) { ${corps(m)} }'`;
+  for (const m of ['markPullRequestReadyForReview', 'convertPullRequestToDraft'])
+    for (const commande of [
+      `gh api graphql -f query=${avecVariable(m)} -f id=PR_kwDO1`,
+      `gh api graphql -f id=PR_kwDO1 -f query=${avecVariable(m)} --jq '.data'`,
+      `gh api -X POST /graphql -F id=PR_kwDO1 -f query='mutation Sortir($id: ID!) { pr: ${corps(m)} }'`,
+      `gh api graphql -f query='mutation { ${corps(m, '"PR_kwDO1"')} }'`,
+      `gh api graphql -f query="mutation { ${corps(m, '\\"PR_kwDO1\\"')} }"`,
+      `gh api graphql \\\n  -f query=${avecVariable(m)} \\\n  -f id=PR_kwDO1`,
+      `gh api repos/o/r/pulls/3 --jq .node_id && gh api graphql -f query=${avecVariable(m)} -f id=PR_kwDO1`,
+    ])
+      assert.equal(decisionCommande(commande), null, commande);
+});
+
+const PRETE = 'markPullRequestReadyForReview(input: {pullRequestId: $id}) { clientMutationId }';
+for (const [forme, commande] of Object.entries({
+  'une autre mutation': `gh api graphql -f query='mutation($id: ID!) { mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une autre mutation sous le nom d’une permise, en alias': `gh api graphql -f query='mutation($id: ID!) { markPullRequestReadyForReview: mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une opération nommée comme une permise': `gh api graphql -f query='mutation markPullRequestReadyForReview($id: ID!) { mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une seconde mutation dans la même opération': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'les deux permises ensemble': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} convertPullRequestToDraft(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une seconde opération': `gh api graphql -f query='mutation A($id: ID!) { ${PRETE} } mutation B($id: ID!) { mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f operationName=B -f id=PR_1`,
+  'une seconde mutation dans une autre commande': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -f id=PR_1 && gh api graphql -f query='mutation { deleteRef(input: {refId: "R"}) { clientMutationId } }'`,
+  'query=@fichier': 'gh api graphql -F query=@markPullRequestReadyForReview.graphql',
+  'query=@fichier après une requête permise': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -F query=@q.graphql`,
+  'une variable lue dans un fichier': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -F id=@id.txt`,
+  '--input': `gh api graphql --input markPullRequestReadyForReview.json`,
+  '--input à côté d’une requête permise': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -f id=PR_1 --input q.json`,
+  'une requête dans une variable du shell': `Q='mutation($id: ID!) { ${PRETE} }'; gh api graphql -f query="$Q" -f id=PR_1`,
+  'une expansion du shell entre guillemets': `gh api graphql -f query="mutation { markPullRequestReadyForReview(input: {pullRequestId: \\"$ID\\"}) { clientMutationId } }"`,
+  'une substitution dans un champ': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -f id=$(cat id.txt)`,
+  'un commentaire GraphQL qui cache la fin': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} # }\n mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }' -f id=PR_1`,
+  'une requête non fermée': `gh api graphql -f query='mutation($id: ID!) { ${PRETE}' -f id=PR_1`,
+  'une permise dans un texte relu par bash -c': `bash -c "gh api graphql -f query='mutation { mergePullRequest }' # markPullRequestReadyForReview"`,
+  'une permise à côté d’une fusion': `gh api graphql -f query='mutation($id: ID!) { ${PRETE} }' -f id=PR_1 && gh pr merge 3`,
+}))
+  test(`GraphQL refusé : ${forme}`, () => assert.equal(decisionCommande(commande)?.decision, 'refuser', commande));
 
 test('contournements relevés pendant le ticket 27 : champ gh collé ou route après un champ à blancs, $\'git\', casse, programme caché derrière un mot en /git, séparateur cité, option en /git après le programme, fragment ou option groupée de gh, git après une substitution, branche en ./ ou à barre finale, substitution parenthésée, -n et --no-veri… de git commit, mot cité seul', () => {
   const ctx = { brancheCourante: () => 'feat/x' };
@@ -1026,6 +1076,11 @@ test('planDemarrage ne lance que les étapes manquantes et actives', async () =>
   const pret = { originDevelop: true, originHead: true, nodeModules: true, lockfileMtime: 1, installMtime: 2, postgres: null, baseTest: null };
   assert.deepEqual(planDemarrage(pret), []);
   assert.deepEqual(planDemarrage({ ...pret, originDevelop: false, lockfileMtime: 3 }), ['fetch-develop', 'install']);
+  const sansDossier = { huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: false };
+  assert.deepEqual(planDemarrage({ ...pret, hooksGit: sansDossier }), ['hooks-git'], 'node_modules présent, dossier de hooks absent');
+  assert.deepEqual(planDemarrage({ ...pret, lockfileMtime: 3, hooksGit: sansDossier }), ['install', 'hooks-git'], 'après install');
+  assert.deepEqual(planDemarrage({ ...pret, hooksGit: { ...sansDossier, dossierPresent: true } }), [], 'hooks actifs');
+  assert.deepEqual(planDemarrage({ ...pret, hooksGit: null }), [], 'état illisible : rien de plus');
   assert.deepEqual(planDemarrage({ ...pret, postgres: false, baseTest: false }), [], 'étapes de base désactivées tant que le projet n’a pas sa base');
 });
 
@@ -2178,6 +2233,75 @@ test('ticket 132 : écrire sans exécuter, ou exécuter un fichier que la comman
     assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), null, commande);
 });
 
+// Ticket 133 : un texte construit par la commande et envoyé par un tube à un shell qui le lit sur son entrée standard.
+// Aucun fichier n'est écrit : le ticket 132 ne le voit pas. Bash exécute le texte décodé, qui peut porter un push forcé.
+// Chacun de ces cas passait sur `main` (9.62.0). La garde refuse sans relire le texte envoyé (`A-283`).
+const B64_133 = Buffer.from('git push --force origin feat/x\n').toString('base64');
+const TUBE_VERS_UN_SHELL = [
+  ['base64 | bash', `echo ${B64_133} | base64 -d | bash`],
+  ['printf échappé | sh', "printf 'git push --\\x66orce origin feat/x\\n' | sh"],
+  ['| /bin/bash', `echo ${B64_133} | base64 -d | /bin/bash`],
+  ['| env bash', `echo ${B64_133} | base64 -d | env bash`],
+  ['| bash -s', `echo ${B64_133} | base64 -d | bash -s`],
+  ['| bash -s arg', `echo ${B64_133} | base64 -d | bash -s -- x`],
+  ['| bash -', `echo ${B64_133} | base64 -d | bash -`],
+  ['| bash -e', `echo ${B64_133} | base64 -d | bash -e`],
+  ['| bash -o pipefail', `echo ${B64_133} | base64 -d | bash -o pipefail`],
+  ['dans $(…)', `x=$(echo ${B64_133} | base64 -d | bash)`],
+  ['dans `…`', `x=\`echo ${B64_133} | base64 -d | bash\``],
+  ['dans bash -c', `bash -c 'echo ${B64_133} | base64 -d | bash'`],
+  ['dans eval', `eval "echo ${B64_133} | base64 -d | sh"`],
+  ['| zsh', `echo ${B64_133} | base64 -d | zsh`],
+  ['| dash', `echo ${B64_133} | base64 -d | dash`],
+  ['| ksh', `echo ${B64_133} | base64 -d | ksh`],
+  ['| fish', `echo ${B64_133} | base64 -d | fish`],
+  ['| busybox sh', `echo ${B64_133} | base64 -d | busybox sh`],
+  ['| command bash', `echo ${B64_133} | base64 -d | command bash`],
+  ['| exec bash', `echo ${B64_133} | base64 -d | exec bash`],
+  ['| timeout 5 sh', `echo ${B64_133} | base64 -d | timeout 5 sh`],
+  ['|& bash', `echo ${B64_133} | base64 -d |& bash`],
+  ['| ( bash )', `echo ${B64_133} | base64 -d | ( bash )`],
+  ['| { bash; }', `echo ${B64_133} | base64 -d | { bash; }`],
+  ['| bash -c bash', `echo ${B64_133} | base64 -d | bash -c bash`],
+  ['tee >(bash)', `echo ${B64_133} | base64 -d | tee >(bash)`],
+  ['> >(sh)', `echo ${B64_133} | base64 -d > >(sh)`],
+  ['> >(sh) sans tube', 'base64 -d texte.txt > >(sh)'],
+  ['tee >(sh) sans tube', 'tee >(sh) < texte.txt'],
+  ['$(bash) dans un segment', `echo ${B64_133} | base64 -d | echo $(bash)`],
+  ['`bash` dans un segment', `echo ${B64_133} | base64 -d | echo \`bash\``],
+  ['programme par variable', `echo ${B64_133} | base64 -d | $S`],
+  ['argument par variable', `echo ${B64_133} | base64 -d | bash $O`],
+];
+
+test('ticket 133 : un texte envoyé par un tube à un shell qui lit son entrée standard est refusé, quel que soit le texte', () => {
+  for (const [nom, commande] of TUBE_VERS_UN_SHELL) {
+    const d = decisionCommande(commande, { brancheCourante: () => 'feat/x' });
+    assert.equal(d?.decision, 'refuser', `${nom} : ${commande}`);
+  }
+  assert.match(decisionCommande(`echo ${B64_133} | base64 -d | bash`, { brancheCourante: () => 'feat/x' }).raison, /envoyé par un tube à un shell/);
+  assert.match(decisionCommande("printf 'ls\\n' | sh", { brancheCourante: () => 'feat/x' }).raison, /envoyé par un tube à un shell/);
+});
+
+test('ticket 133 : un tube vers un autre programme, un shell lancé avec un script ou -c, ou une entrée lue d’un fichier, reste accepté', () => {
+  for (const commande of [
+    'echo x | grep x',
+    "printf 'a\\n' | tee f",
+    'bash script.sh < entree.txt',
+    'git log -1 | cat; bash < scripts/test.sh',
+    "x=$(echo a | wc -l); bash < scripts/test.sh",
+    'cat entree.txt | bash scripts/test.sh',
+    "echo x | bash -c 'wc -l'",
+    "echo x | fish --command='wc -l'",
+    'echo x | sh -ec "cat"',
+    'git log --oneline | head -3',
+    'pnpm test 2>&1 | tail -5',
+    'echo bash | grep bash',
+    'echo x | env FOO=1 node scripts/a.mjs',
+    'bash scripts/test.sh 2>&1 | tee journal.txt',
+  ])
+    assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), null, commande);
+});
+
 // relecture-bornee, ticket 4 : en régime 8, un push vers la tête d'une PR qui porte `à-relire` est refusé ; une lecture
 // des étiquettes en échec laisse passer le push avec un avertissement (A-7).
 test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qui porte à-relire est refusé, et la raison dit les trois cas', async () => {
@@ -2267,4 +2391,37 @@ test('relecture-bornee 4 : en régime 8, un git push vers la tête d’une PR qu
     assert.equal(decisionCommande('git push', ctx), null);
     assert.equal(appels.n, 0);
   }
+});
+
+test('dossierDeHooksAbsent : le dossier attendu quand les hooks posés ne sont pas actifs, null sinon', async () => {
+  const { dossierDeHooksAbsent } = await import(REGLES);
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: true }), null, '.husky/_ présent');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: false }), '.husky/_', 'hooksPath posé, dossier absent');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: 'hooks/ailleurs', dossierPresent: false }), 'hooks/ailleurs', 'le dossier visé est nommé');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: null, dossierPresent: false }), '.husky/_', 'hooksPath non posé, .husky/ versionné');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: true, hooksPath: null, dossierPresent: true }), '.husky/_', 'hooksPath non posé : git ne lance rien même si .husky/_ existe');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: false, hooksPath: null, dossierPresent: false }), null, 'sans .husky/');
+  assert.equal(dossierDeHooksAbsent({ huskyVersionne: false, hooksPath: 'x', dossierPresent: false }), null, 'sans .husky/, même hooksPath absent');
+  assert.equal(dossierDeHooksAbsent(null), null, 'état illisible');
+  assert.equal(dossierDeHooksAbsent(undefined), null);
+});
+
+test('decisionCommande : un git push est refusé quand les hooks posés sont absents ou que leur état ne se lit pas', async () => {
+  const { RAISON_HOOKS_ABSENTS, RAISON_HOOKS_ILLISIBLES } = await import(REGLES);
+  const absent = () => ({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: false });
+  const present = () => ({ huskyVersionne: true, hooksPath: '.husky/_', dossierPresent: true });
+  for (const commande of ['git push -u origin feat/x', 'git -C . push origin feat/x', 'cd /tmp && git push origin feat/x']) {
+    assert.equal(decisionCommande(commande, { etatHooksGit: absent })?.raison, RAISON_HOOKS_ABSENTS('.husky/_'), commande);
+    assert.equal(decisionCommande(commande, { etatHooksGit: present }), null, commande);
+    assert.equal(decisionCommande(commande, { etatHooksGit: () => null })?.raison, RAISON_HOOKS_ILLISIBLES, `${commande} : lecture en échec`);
+  }
+  assert.match(RAISON_HOOKS_ABSENTS('.husky/_'), /`\.husky\/_`.*pnpm exec husky.*pnpm install.*repousser/s);
+  assert.equal(decisionCommande('git push origin feat/x'), null, 'sans fonction de lecture dans le contexte, rien n’est contrôlé');
+  let lectures = 0;
+  const compte = () => (lectures++, absent());
+  decisionCommande('git status', { etatHooksGit: compte });
+  decisionCommande('git commit -m x', { etatHooksGit: compte });
+  assert.equal(lectures, 0, 'une commande sans push ne lit pas l’état');
+  decisionCommande('git push origin a && git push origin b', { etatHooksGit: compte });
+  assert.equal(lectures, 1, 'une lecture au plus par commande');
 });

@@ -62,7 +62,7 @@ Inbound Adapter ─▶ API Port ─▶ Use Case ─▶ SPI Port ◀─ Outbound 
 - The domain depends on nothing.
 - The application depends only on the domain and on port interfaces.
 - Infrastructure depends on the application and domain — never the reverse.
-- Concrete adapters are wired to ports **only** in the module (composition root), via string tokens. No layer imports a concrete adapter class except the module that registers it.
+- Concrete adapters are wired to ports **only** in the module (composition root), via string tokens. No layer imports a concrete adapter class except the module that registers it; lint refuses it inside `infrastructure/` (`eslint.rules.mjs`, `ADAPTATEURS_CONCRETS`).
 
 **Litmus test:** if you deleted the entire `infrastructure/` folder, `domain/` and `application/` must still compile. If they don't, a dependency is pointing the wrong way. `check:arch` enforces this in CI.
 
@@ -80,7 +80,7 @@ src/
 │       ├── events/                      # domain events
 │       ├── errors/                      # domain error types
 │       ├── api/<feature>/               # API ports (inbound)
-│       └── spi/                         # SPI ports (outbound)
+│       └── spi/                         # SPI ports (outbound); repository port: <entity>.repository.ts
 │
 ├── application/                         # use cases, application services, mappers
 │   └── <domain>/
@@ -506,7 +506,7 @@ A table that is deliberately not tenant-scoped is an **ADR**: which table, why, 
 
 ## Inbound Adapters
 
-All inbound adapters do the same three things: (1) translate transport input into a port param object, (2) call `execute()` on the API port, (3) translate the result/exception back to the transport. They contain **no business logic**.
+All inbound adapters do the same three things: (1) translate transport input into a port param object, (2) call `execute()` on the API port, (3) translate the result/exception back to the transport. They contain **no business logic**, and lint refuses them Kysely, `src/db/` and the repository ports (`CLAUDE.md`, « Infrastructure »).
 
 > **Exception — pure infra/security tools.** When a route exposes an infrastructure/security _tool_ rather than a business capability (e.g. re-issuing a CSRF token), there is no use case: the controller calls the relevant **SPI service directly**, exactly as a guard does. This is not a business request, so wrapping it in a use case would be empty ceremony.
 
@@ -697,7 +697,7 @@ These are infrastructure inbound concerns and must not contain business logic. A
 
 ### Contract boundaries (sealed universes)
 
-Enforced by lint (`no-restricted-imports` / `eslint-plugin-boundaries`) and replayed in CI:
+Checked at review (criterion S2); `no-restricted-imports` enforces the domain and application layers:
 
 - **Internal API** = Zod contract schemas. A client imports **only** the contracts — never a DB row type, never an external DTO.
 - **Data** = `kysely-codegen` types in `src/db/types.ts` — never leave the repository layer.
@@ -765,7 +765,30 @@ export class RequestModule {}
 
 ## Inter-module Communication
 
-When module A needs domain B, do **not** import B's repository or reach into its row types. Depend on a **port B exposes** (its API use case or a dedicated SPI), wired in A's module. This keeps domains decoupled and their internals substitutable. If two domains constantly need each other's internals, that's a signal the boundary is drawn in the wrong place.
+When module A needs B, B provides the interface A needs: a port that B exports by token from its module. A imports B's module and uses that port and the domain types it carries, never B's concrete classes nor B's repository ports: B's repositories serve B's use cases, which enforce B's invariants. This keeps modules decoupled and their concrete classes substitutable. If two modules constantly need each other's internals, that's a signal the boundary is drawn in the wrong place.
+
+Lint refuses the imports the list does not allow (`eslint-plugin-boundaries`, `eslint.rules.mjs`); a provider declared for another module is checked at review. Three mistakes are common:
+
+```typescript
+// ❌ a use case of module A depends on the concrete service class of module B
+constructor(private readonly notifications: NotificationService) {}
+// ✅ the interface and its token live in application/notifications/ports/, the class stays in services/
+constructor(@Inject(NOTIFICATION_SERVICE) private readonly notifications: INotificationService) {}
+
+// ❌ module A declares module B's adapter: a second instance, out of B's hands
+providers: [{ provide: USER_REPOSITORY, useClass: KyselyUserRepository }]
+// ✅ module A imports module B, which exports the port it provides for the other modules
+imports: [UsersModule]
+
+// ❌ a use case of module A uses module B's repository port
+constructor(@Inject(USER_REPOSITORY) private readonly users: IUserRepository) {}
+// ✅ it uses the port module B exports for the other modules
+constructor(@Inject(USER_DIRECTORY) private readonly users: IUserDirectory) {}
+```
+
+A project that lets a module use another module's repository port records it in an ADR and lists it in `CLAUDE.md` (« Golden rule — dependency direction ») and at the top of `eslint.rules.mjs`.
+
+A cross-cutting adapter used by many modules (a journal, e-mail sending) is either a module that exports its port, or a declared shared folder: decide it once, write it in `CLAUDE.md`.
 
 For asynchronous decoupling, communicate via **domain events**: A publishes, B subscribes through its own inbound adapter. No direct call, no shared transaction.
 

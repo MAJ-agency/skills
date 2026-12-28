@@ -12,12 +12,20 @@ import {
   ecartsDuGlossaire,
   entreesTouchees,
   fichiersGlossaire,
+  regleRetiree,
   indexRegles,
   lireSousRacine,
   lignesJugees,
   lignesTouchees,
   marqueurs,
   message,
+  mots,
+  documentsHorsFiche,
+  endroitDe,
+  endroitsDisparus,
+  destination,
+  endroitsNommes,
+  motifsHorsFiche,
   motifsHorsRedites,
   motifsRegles,
   motsInterdits,
@@ -27,6 +35,7 @@ import {
   reditesRefusees,
   renvois,
   SEUIL,
+  statutRegle,
 } from './documentation-regles.mjs';
 
 // La liste fermée du gate `glossaire` qu'il remplace : elle passe dans la fiche, ligne « Interdit dans une entrée ».
@@ -45,6 +54,7 @@ const fiche = ({ interdits = ANCIENS, regles = 'docs/metier/regles/**/RULE_*.md'
 paths:
   - "docs/**"
   - "GLOSSARY.md"
+  - "CONTEXT.md"
   - "**/README.md"
 ---
 
@@ -55,6 +65,8 @@ paths:
 Fichiers de règle : \`${regles}\`.
 
 Hors du contrôle des redites : \`docs/sources/**\`.
+
+Hors de la fiche : \`apps/**/notes.md\`, \`.claude/rules/**\`.
 ${glossaire ? `\n## Le glossaire\n\n${nomme === null ? '' : `Glossaire : ${nomme}\n\n`}Interdit dans une entrée : ${interdits.map((m) => `« ${m} »`).join(', ')}.\n\nNi un renvoi : un identifiant \`RULE_\`, une décision \`A-n\`.\n` : ''}
 ## Ce qu'on ne fait jamais
 
@@ -232,6 +244,96 @@ test('redite : un passage entre « » ou en commentaire HTML dans la règle n’
   assert.deepEqual(redites('a.md', "Une note de rédaction qui ne fait pas partie de l'énoncé et que personne ne cite.", INDEX), []);
 });
 
+// ── Une suite d'identifiants entiers est une citation, pas un énoncé ──
+const indexDuCorps = (corps) => indexRegles([{ chemin: 'docs/metier/regles/nord/RULE_NORD_FIN-9.md', texte: `---\nid: RULE_NORD_FIN-9\n---\n\n${corps}\n` }]);
+const TROIS = 'RULE_NORD_LIC-1, RULE_NORD_LIC-2, RULE_NORD_LIC-3';
+
+test('redite : une suite de trois identifiants entiers passe, séparés par des virgules, entre accents graves ou en cellules de tableau', () => {
+  const index = indexDuCorps(TROIS);
+  for (const texte of [TROIS, '`RULE_NORD_LIC-1`, `RULE_NORD_LIC-2`, `RULE_NORD_LIC-3`', '| RULE_NORD_LIC-1 | RULE_NORD_LIC-2 | RULE_NORD_LIC-3 |', 'RULE_NORD_LIC-1\nRULE_NORD_LIC-2\nRULE_NORD_LIC-3'])
+    assert.deepEqual(redites('a.md', texte, index), [], texte);
+});
+
+test('redite : une suite d’identifiants passe avec un ticket et un cas, et coupée au milieu d’un identifiant', () => {
+  const suite = 'SPEC_ALL_SOC-1.02, RULE_NORD_LIC-4#licence-expiree, ADR_ALL_ARC-11';
+  assert.deepEqual(redites('a.md', suite, indexDuCorps(suite)), []);
+  // La suite commune commence et finit au milieu d'un identifiant : « nord lic 1 rule … rule », douze mots.
+  const index = indexDuCorps('RULE_NORD_LIC-1, RULE_NORD_LIC-2, RULE_NORD_LIC-3, RULE_NORD_LIC-4');
+  assert.deepEqual(redites('a.md', 'SPEC_NORD_LIC-1, RULE_NORD_LIC-2, RULE_NORD_LIC-3, RULE_SUD_LIC-4', index), []);
+});
+
+test('redite : des identifiants et un seul mot d’énoncé recopiés sont refusés, le mot après ou avant', () => {
+  for (const suite of [`${TROIS} bloquent`, `selon ${TROIS}`]) assert.equal(redites('a.md', suite, indexDuCorps(suite)).length, 1, suite);
+});
+
+test('redite : un énoncé recopié qui contient des identifiants est refusé, et compté une fois', () => {
+  const autour = `une licence expirée selon ${TROIS} bloque l’inscription à la compétition`;
+  assert.equal(redites('a.md', autour, indexDuCorps(autour)).length, 1);
+  // Assez d'identifiants pour que des fenêtres entières n'aient aucun mot d'énoncé : elles prolongent le passage ouvert.
+  const long = `selon ${TROIS}, RULE_NORD_LIC-4, RULE_NORD_LIC-5, RULE_NORD_LIC-6, RULE_NORD_LIC-7 la licence est refusée`;
+  assert.equal(redites('a.md', long, indexDuCorps(long)).length, 1);
+});
+
+test('redite : fin de ligne CRLF, dernière ligne sans fin de ligne, même jugement d’une suite d’identifiants', () => {
+  const lignes = TROIS.split(', ').join('\r\n');
+  for (const texte of [lignes, `${lignes}\r\n`]) assert.deepEqual(redites('a.md', texte, indexDuCorps(texte)), [], JSON.stringify(texte));
+  const avecMot = `${lignes}\r\nbloquent`;
+  assert.equal(redites('a.md', avecMot, indexDuCorps(avecMot)).length, 1);
+});
+
+test('redite : un identifiant abrégé, sans type, ou collé à une lettre n’est pas un identifiant entier : la suite reste jugée', () => {
+  for (const suite of [
+    'FIN-01, FIN-02, FIN-03, FIN-04, FIN-05, FIN-06',
+    'NORD_LIC-1, NORD_LIC-2, NORD_LIC-3, NORD_LIC-4',
+    'RULE_NORD_LIC-1a, RULE_NORD_LIC-2a, RULE_NORD_LIC-3a',
+    'éRULE_NORD_LIC-1, éRULE_NORD_LIC-2, éRULE_NORD_LIC-3',
+    'RULE_NORD_LIC-1.02, RULE_NORD_LIC-2.02, RULE_NORD_LIC-3.02',
+  ])
+    assert.equal(redites('a.md', suite, indexDuCorps(suite)).length, 1, suite);
+});
+
+test('mots : chaque mot dit s’il vient d’un identifiant entier ; les mots eux-mêmes ne changent pas', () => {
+  assert.deepEqual(mots('Voir `RULE_NORD_LIC-4#licence-expiree`,\nl’ADR LIC-3.'), [
+    { mot: 'voir', ligne: 1, identifiant: false },
+    ...['rule', 'nord', 'lic', '4', 'licence', 'expiree'].map((mot) => ({ mot, ligne: 1, identifiant: true })),
+    ...['l', 'adr', 'lic', '3'].map((mot) => ({ mot, ligne: 2, identifiant: false })),
+  ]);
+});
+
+// ── Une règle obsolète ou rejetée : son texte n'est plus une règle ──
+const avecStatut = (statut, enTete = 'validation') =>
+  enTete === 'validation'
+    ? REGLE.replace('title: Licence expirée\n', `title: Licence expirée\nvalidation:\n  status: ${statut}\n  date: 2026-01-15\n`)
+    : REGLE.replace('title: Licence expirée\n', `title: Licence expirée\nstatus: ${statut}\n`);
+const indexDe = (texte) => indexRegles([{ chemin: 'docs/metier/regles/nord/RULE_NORD_LIC-4.md', texte }]);
+
+test('statut : lu sous validation:, sinon au premier niveau ; null sans en-tête ni statut', () => {
+  assert.equal(statutRegle(avecStatut('obsolete')), 'obsolete');
+  assert.equal(statutRegle(avecStatut('"rejected"')), 'rejected');
+  assert.equal(statutRegle(avecStatut('obsolete', 'haut')), 'obsolete');
+  assert.equal(statutRegle(REGLE), null);
+  assert.equal(statutRegle(ENONCE), null);
+  const deux = REGLE.replace('title: Licence expirée\n', 'title: Licence expirée\nstatus: validated\nvalidation:\n  status: obsolete\n');
+  assert.equal(statutRegle(deux), 'obsolete', 'le statut de validation: l’emporte');
+  const autreBloc = REGLE.replace('title: Licence expirée\n', 'title: Licence expirée\nsources:\n  status: obsolete\n');
+  assert.equal(statutRegle(autreBloc), null, 'un status: sous un autre bloc ne compte pas');
+});
+
+test('redite : une règle obsolète ou rejetée recopiée passe', () => {
+  for (const statut of ['obsolete', 'rejected']) {
+    assert.ok(regleRetiree(avecStatut(statut)), statut);
+    assert.equal(indexDe(avecStatut(statut)).size, 0, statut);
+    assert.deepEqual(redites('a.md', ENONCE, indexDe(avecStatut(statut))), [], statut);
+  }
+});
+
+test('redite : une règle validée, candidate ou sans statut lisible recopiée reste refusée', () => {
+  for (const texte of [avecStatut('validated'), avecStatut('candidate'), REGLE, `---\nid: RULE_NORD_LIC-4\nvalidation: [obsolete\n---\n\n${ENONCE}\n`]) {
+    assert.equal(regleRetiree(texte), false);
+    assert.equal(redites('a.md', ENONCE, indexDe(texte)).length, 1);
+  }
+});
+
 // ── Le contrôle, sur un dépôt jouet : la fiche lue, la dette gelée une fois, élaguée, et `--base` ──
 const DOSSIERS = [];
 after(() => {
@@ -348,6 +450,22 @@ test('contrôle : une redite dans un document des paths: est refusée ; une règ
   assert.match(r.stderr, /README\.md:3 : recopie l'énoncé de docs\/metier\/regles\/nord\/RULE_NORD_LIC-4\.md:6 \(12 mots ou plus\)/);
 });
 
+test('contrôle : une règle obsolète ou rejetée recopiée passe, et la ligne OK les compte', () => {
+  const obsolete = `---\nid: RULE_NORD_LIC-6\nvalidation:\n  status: obsolete\n---\n\n${ENONCE}\n`;
+  const rejetee = obsolete.replace('LIC-6', 'LIC-7').replace('obsolete', 'rejected');
+  const fichiers = {
+    'docs/metier/regles/nord/RULE_NORD_LIC-6.md': obsolete,
+    'docs/metier/regles/nord/RULE_NORD_LIC-7.md': rejetee,
+    'README.md': `# Projet\n\n${ENONCE}\n`,
+  };
+  const r = controle(jouet({ fichiers }).racine);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /2 règle\(s\), dont 2 obsolète\(s\) ou rejetée\(s\) non lue\(s\), 2 document\(s\) sans redite/);
+  const v = controle(jouet({ fichiers: { ...fichiers, 'docs/metier/regles/nord/RULE_NORD_LIC-4.md': REGLE } }).racine);
+  assert.equal(v.status, 1, 'la règle en vigueur reste protégée');
+  assert.match(v.stderr, /README\.md:3 : recopie l'énoncé de docs\/metier\/regles\/nord\/RULE_NORD_LIC-4\.md:6/);
+});
+
 test('contrôle : dette reprise — écart nommé ; gelé une seule fois ; une entrée gelée touchée par la PR est refusée sous --base ; élaguée une fois corrigée', () => {
   const { racine, git } = jouet({ glossaire: GLOSSAIRE });
   const r1 = controle(racine);
@@ -451,4 +569,75 @@ test('contrôle : une dette du glossaire déjà gelée sans redites gèle les re
   assert.doesNotMatch(g.stdout, /entrée\(s\) du glossaire/);
   assert.deepEqual(lireDette(racine).entrees, ['GLOSSARY.md#club'], 'la dette du glossaire ne grandit pas');
   assert.equal(Object.keys(lireDette(racine).redites).length, 1);
+});
+
+// ── La fiche suit la structure du dépôt ──
+
+const TABLE = `## Quelle information va où
+
+| Information | Son seul endroit | Ne contient jamais |
+| --- | --- | --- |
+| Une spec | \`docs/features/<feature>/<ctx>/<ID>.spec.md\` | une tâche |
+| Une ADR | \`docs/adr/\` | une règle |
+| Démarrer | \`README.md\` (pour un humain), \`CLAUDE.md\` | un renvoi |
+| Une décision | \`P-n\` dans \`## Decisions-so-far\` de la carte | le contenu |
+`;
+
+test('fiche : les endroits nommés se lisent dans la colonne « Son seul endroit » et la ligne « Fichiers de règle »', () => {
+  const laFiche = fiche().replace('## Quelle information va où\n', TABLE);
+  assert.deepEqual(endroitsNommes(laFiche), ['docs/features/', 'docs/adr/', 'README.md', 'CLAUDE.md', 'docs/metier/regles/']);
+  assert.equal(endroitDe('docs/issues/*/sources/'), 'docs/issues/');
+  assert.equal(endroitDe('…/issues/x.md'), null, 'rien de littéral avant la partie variable');
+  assert.equal(endroitDe('./docs/adr/'), 'docs/adr/', 'le ./ de tête retiré');
+  const sansBarreDeTete = fiche().replace('## Quelle information va où\n', `## Quelle information va où\n\nInformation | Son seul endroit\n--- | ---\nUne ADR | \`docs/adr/\`\nUn choix \\| une option | \`docs/choix/\`\n`);
+  assert.deepEqual(endroitsNommes(sansBarreDeTete).slice(0, 2), ['docs/adr/', 'docs/choix/'], 'table sans | de tête, | échappé dans une cellule');
+  for (const pasUnChemin of ['P-n', '## Decisions-so-far', 'MAJ-agency/skills#<n>', 'sans objet', '/etc/x', '../x']) assert.equal(endroitDe(pasUnChemin), null, pasUnChemin);
+});
+
+test('fiche : la ligne « Hors de la fiche : » donne des motifs ; absente : aucun', () => {
+  assert.deepEqual(motifsHorsFiche(fiche()), ['apps/**/notes.md', '.claude/rules/**']);
+  assert.deepEqual(motifsHorsFiche('# Fiche\n'), []);
+  assert.deepEqual(documentsHorsFiche(['docs/a.md', 'apps/api/notes.md', 'AGENTS.md', 'src/a.ts'], ['docs/**'], ['apps/**/notes.md']), ['AGENTS.md']);
+});
+
+test('endroits disparus : absent et déplacé dans l’historique, refusé ; absent sans déplacement, ou présent, passe', () => {
+  const suivis = ['docs/fonctionnalites/a.md', 'README.md'];
+  const deplacement = (e) => (e === 'docs/features/' ? { commit: 'a1b2c3d', vers: 'docs/fonctionnalites/' } : null);
+  assert.deepEqual(endroitsDisparus(['docs/features/', 'docs/adr/', 'README.md'], suivis, deplacement), [{ endroit: 'docs/features/', commit: 'a1b2c3d', vers: 'docs/fonctionnalites/' }]);
+  assert.equal(destination('docs/features/', [['src/a.ts', 'src/b.ts'], ['docs/features/x/a.md', 'docs/fonctionnalites/x/a.md']]), 'docs/fonctionnalites/');
+  assert.equal(destination('docs/questions.md', [['docs/questions.md', 'docs/archives/questions.md']]), 'docs/archives/questions.md');
+  assert.equal(destination('docs/programmes/', [['docs/adr/a.md', 'docs/adr/b.md']]), null, 'vidé, pas déplacé');
+});
+
+test('contrôle : un dossier nommé par la fiche puis déplacé est refusé, avec le commit ; un dossier jamais créé passe', () => {
+  const laFiche = fiche().replace('## Quelle information va où\n', TABLE);
+  const { racine, git } = jouet({ laFiche, fichiers: { 'docs/features/x/all/SPEC_ALL_SOC-1-x.spec.md': '# Spec\n', 'README.md': '# Projet\n' } });
+  const avant = controle(racine);
+  assert.equal(avant.status, 0, avant.stderr);
+  git('mv', 'docs/features', 'docs/fonctionnalites');
+  git('commit', '-q', '-m', 'renomme le dossier des specs');
+  const commit = git('rev-parse', '--short', 'HEAD').trim();
+  const r = controle(racine);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, new RegExp(`nomme \`docs/features/\` comme endroit de la documentation, déplacé vers \`docs/fonctionnalites/\` au commit ${commit}`));
+  assert.doesNotMatch(r.stderr, /docs\/adr\//, 'docs/adr/ n’a jamais existé : il naîtra avec la première ADR');
+});
+
+test('contrôle : un dossier nommé par la fiche et vidé sans être déplacé passe', () => {
+  const laFiche = fiche().replace('## Quelle information va où\n', TABLE);
+  const { racine, git } = jouet({ laFiche, fichiers: { 'docs/features/x/all/SPEC_ALL_SOC-1-x.spec.md': '# Spec\n', 'README.md': '# Projet\n' } });
+  git('rm', '-q', '-r', 'docs/features');
+  git('commit', '-q', '-m', 'archive les specs');
+  const r = controle(racine);
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('contrôle : un document .md hors des paths: est refusé ; couvert par « Hors de la fiche : », il passe', () => {
+  const r = controle(jouet({ fichiers: { 'docs/guides/demarrer.md': '# Démarrer\n', 'AGENTS.md': '# Agents\n', 'apps/api/notes.md': '# Notes\n' } }).racine);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /AGENTS\.md : document hors de la fiche, aucun motif des paths: de \.claude\/rules\/documentation\.md ne le couvre/);
+  assert.doesNotMatch(r.stderr, /docs\/guides|apps\/api\/notes/);
+  const marque = controle(jouet({ laFiche: fiche().replace('`apps/**/notes.md`, `.claude/rules/**`', '{{les motifs, entre accents graves, des fichiers `.md` suivis qui ne sont pas de la documentation, ou « aucun »}}') }).racine);
+  assert.equal(marque.status, 1, 'la marque du gabarit, accents graves dedans');
+  assert.match(marque.stderr, /une marque \{\{…\}\} n'est pas remplie \(paths:, « Fichiers de règle : », « Hors du contrôle des redites : », « Hors de la fiche : »/);
 });

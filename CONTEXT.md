@@ -109,8 +109,12 @@ Le commentaire qui ferme le compte des corrections de forme d'une PR source : sa
 _Avoid_: étiquette de passe
 
 **Étiquette**:
-Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, `fusion-bloquée`.
+Un label GitHub posé sur une PR : `à-relire`, `à-reprendre`, `à-fusionner`, `fusion-bloquée`. Ne pas confondre avec l'étiquette de cas.
 _Avoid_: label, dans la prose du régime 8
+
+**Étiquette de cas**:
+La marque `[RULE_…#<cas>]` dans le titre d'un test, qui dit le cas attendu d'une règle que ce test prouve ; sans `#<cas>`, elle nomme la règle seule. En code : `ETIQUETTE` et `etiquettesSansCas` (`@maj-agency/skills/preuves`), les étiquettes qui visent un cas que l'en-tête de la règle ne déclare pas.
+_Avoid_: tag, label
 
 **Auteur**:
 La session qui a écrit la PR.
@@ -129,7 +133,7 @@ Ce que la CI d'un projet vérifie, calculé par `scripts/ci/perimetre.mjs` : sou
 _Avoid_: périmètre (seul, pour la CI)
 
 **Documentation seule**:
-Un diff dont chaque fichier est sous un préfixe de la liste blanche `scripts/chemins-documentation.json` ; la CI y joue les étapes de `pnpm check` qui lisent la documentation. Plus étroite que la **PR de documentation** : une règle, une spec ou un gabarit n'en font pas partie.
+Un diff dont chaque fichier est de la documentation selon le classement de `scripts/chemins-documentation.json` : tout `docs/` et tout `.md`, hors des dossiers de code et de configuration. Une règle, une spec ou un ticket en font partie ; un `.md` sous `apps/` ou `packages/` non.
 _Avoid_: doc seule, diff de doc
 
 **Suite**:
@@ -153,7 +157,7 @@ _Avoid_: projet, épopée
 Un lot de tickets issu d'une spec, mené par un conducteur de chantier et livré en une fois.
 
 **Libellé de session**:
-Le nom d'une session dans une carte, une passation ou un journal : `<rôle> <ticket, chantier ou programme> du <date>` (« fille 3 du 2026-11-29 »), unique dans le dépôt (une session qui en suit une autre du même libellé, le même jour, ajoute un rang : « … (2) ») ; c'est la clé de `## Coût` et de `## Dépassements`.
+Le nom d'une session dans une carte, une passation ou un journal : `<rôle> <ticket, chantier ou programme> du <date>` (« fille 3 du 2026-11-29 »), unique dans le dépôt (une session qui en suit une autre du même libellé, le même jour, ajoute un rang : « … (2) ») ; c'est la clé du fichier de coûts et de `## Dépassements`.
 _Avoid_: identifiant de session, `session_id` (dans une carte)
 
 **Responsable**:
@@ -183,6 +187,26 @@ _Avoid_: dispense de CI, exception documentaire
 **Lot**:
 Le réglage d'un projet (`lots` du contrat, lu sur develop) sous lequel le capitaine fusionne plusieurs PR prêtes vers develop dans une branche `lot/…`, attend une seule CI sur son sommet et le fait entrer par un commit de merge dont l'arbre est l'arbre testé.
 _Avoid_: train, merge queue, batch
+
+**Réglages de la CI**:
+Les choix d'un projet sur ce que vérifient sa CI et son hook pre-push, et à quel moment. En code : la clé `ci` du contrat, `REGLAGES_CI` dans `perimetre.mjs`.
+_Avoid_: configuration de la CI (le fichier de CI lui-même)
+
+**Seuils de l'analyse de la CI**:
+Les valeurs au-delà desquelles la lecture des indicateurs de la CI appelle une analyse complète, communes ou propres à un projet. En code : `SEUILS` dans `analyse-ci.mjs`, et la clé `analyseCi.seuils` du contrat.
+_Avoid_: seuil d'alerte, réglage de la CI (la clé `ci`)
+
+**Branche de promotion**:
+La branche où entre le code déjà intégré dans develop, avant ou pour sa livraison : `main`, et `staging` dans un projet qui en a une. En code : `PROMOTION` dans `perimetre.mjs`.
+_Avoid_: branche de livraison (`livraison/…`, celle du capitaine), environnement
+
+**Niveau exigé**:
+Les niveaux de preuve (`P0`, `P1`, `P2`) qui suffisent à prouver un cas attendu d'une règle. En code : `maj-preuves --exigences`, et la grille commune de `@maj-agency/skills/preuves`.
+_Avoid_: niveau requis écrit dans la règle, nombre de tests
+
+**Mode des preuves**:
+Le réglage d'un projet qui dit la suite donnée à un écart dans les preuves des cas, sans index Anchorpost : un avertissement ou un arrêt. En code : `regles.preuves` du contrat (`observe`, `enforce`), lu par `modeDesPreuves` (`@maj-agency/skills/preuves`).
+_Avoid_: mode strict, sufficiency (le réglage de l'index)
 
 **Verrou du passage**:
 Le commentaire marqué `<!-- capitaine:passage <id> <epoch> -->` qu'un capitaine pose sur une PR au début de son passage et termine à sa sortie ; tant qu'il vit, un autre capitaine saute la PR. Il évite le travail en double ; la sûreté est celle de la règle d'ascendance. En code : `prendre_passage`, `rafraichir_passage`, `finir_passage` (`github.sh`), signés par `CAPITAINE_ID`.

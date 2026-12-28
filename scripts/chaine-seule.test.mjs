@@ -57,13 +57,13 @@ test('les liens de la méthode posée par socle-monorepo résolvent dans un dép
   assert.ok(poses.size > 20 && statSync(join(RACINE, MONOREPO, 'references/methode')).isDirectory());
 });
 
-test('au premier pnpm check, les skills disent ce qui se gèle (et seulement cela) et le registre des coûts qui se génère', () => {
+test("au premier pnpm check, les skills disent ce qui se gèle (et seulement cela) et l'index des coûts qui se génère", () => {
   const monorepo = lire(`${MONOREPO}/SKILL.md`);
   for (const ref of ['scripts/verify/preuves.mjs', 'scripts/verify/tests-creux.mjs', 'docs/agents/gabarits/exemple.jour-metier.spec.ts', 'docs/agents/gabarits/exemple.property.spec.ts'])
     assert.ok(monorepo.includes(`\`${ref}\``), `socle-monorepo, étape 7 : ${ref}`);
   assert.match(monorepo, /Celles-là, et elles seules, se gèlent à cet allumage : chaque ligne `<fichier>:<ligne> — <nature> « <référence> » introuvable` du gate devient l'entrée `"<fichier>:<ligne>:<référence>"` du tableau `references` de `scripts\/verify\/references-agent-dette\.json`/);
   const chaine = lire(`${CHAINE}/SKILL.md`);
-  assert.match(chaine, /Puis générer chaque index de la liste par sa `commande` : `node scripts\/docs\/couts\.mjs` écrit le registre des coûts, `docs\/agents\/couts\.md`/);
+  assert.match(chaine, /Puis générer chaque index de la liste par sa `commande` : `node scripts\/docs\/couts\.mjs` écrit l'index des coûts, `docs\/couts\/index\.md`/);
   assert.match(chaine, /les sept sections de `apps\/api\/CLAUDE\.md` que citent les critères S1, S2, S4, S8, S9 et S10 de `docs\/agents\/criteres-revue\.md`, et `scripts\/db\/demarrer-local\.sh` dans `docs\/agents\/pieges\.md`\. Celles-là, et elles seules, se gèlent/);
   // Les sept sections citées sont bien celles des critères S1, S2, S4, S8, S9 et S10 du gabarit, et elles seules.
   const criteres = lire('skills/chaine/revue-adversariale/references/criteres-socle.md');

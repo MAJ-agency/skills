@@ -1,7 +1,7 @@
 /**
  * Règles des hooks Claude Code du projet (ADR « chaîne de production »), en fonctions pures : les
  * scripts de hook (garde-fichiers, garde-commandes, garde-github) les appliquent, et `regles.test.mjs` les éprouve
- * (`node --test scripts/agent/`, dans `pnpm check:tickets`).
+ * (`node --test scripts/agent/`, dans `pnpm check:bancs`).
  *
  * Ce que les règles disent « jamais » et qu'une consigne ne garantit pas : le hook le refuse avant
  * que l'agent ne construise dessus, au lieu d'attendre le pre-push ou la CI.
@@ -280,6 +280,8 @@ const RAISON_PUSH_FORCE =
   "push forcé (--force, --force-with-lease, --force-if-includes, -f, refspec +…) : jamais, sur aucune branche, la sienne comprise (il réécrit un historique publié). Une branche à reprendre se refait : branche neuve, `git cherry-pick`, nouvelle PR.";
 const RAISON_ECRIT_PUIS_EXECUTE =
   "fichier écrit puis exécuté par la même commande (redirection, tee, dd of=, cp, mv, install ou ln, puis bash, sh, ., source, un interpréteur ou son chemin) : la garde ne relit pas avec certitude ce qui est écrit (variable, échappement, décodage), elle refuse. Lance les commandes elles-mêmes, sans passer par un script écrit pour l'occasion.";
+const RAISON_TUBE_VERS_UN_SHELL =
+  "texte envoyé par un tube à un shell qui le lit sur son entrée standard (`… | bash`, `| sh`, `| /bin/bash`, `| env bash`, `| bash -s`, `>(bash)`) : la garde ne relit pas avec certitude un texte construit par la commande (variable, échappement, décodage), elle refuse. Lance les commandes elles-mêmes ; un script se lance par son nom (`bash scripts/x.sh`).";
 const RAISON_PUSH_ILLISIBLE =
   "git push dont la destination ne se lit pas (variable, substitution, motif, --all, --mirror) : elle pourrait viser un sujet. Écris le refspec en clair ; pour la carte : `bash scripts/chaine/sujet.sh carte <nom>`.";
 
@@ -292,7 +294,7 @@ const RAISON_PUSH_ILLISIBLE =
 export const ETIQUETTE_A_RELIRE = 'à-relire';
 /** La raison du refus d'un push vers `branche`, la tête de la PR `numero`, qui porte `à-relire`. */
 export const RAISON_PUSH_A_RELIRE = (branche, numero) =>
-  `git push vers \`${branche}\`, la tête de la PR #${numero}, qui porte \`à-relire\` : un tour de relecture est demandé ou en cours sur son sommet, et un push le rend caduc (le verdict porterait sur l'ancien sommet, le tour serait perdu). (1) Attendre le verdict en gardant ses commits en local ; refusé (\`à-reprendre\`), corriger, pousser le tout en une fois, puis redemander la relecture (\`chaine-de-production.md\` § 5, étape 6). (2) Validé (\`à-fusionner\`), ne pas pousser : un push fait tomber la validation et demande un tour de plus. (3) Un push qui ne peut pas attendre : retirer d'abord \`à-relire\` (\`issue_write\`, la liste entière des étiquettes), pousser, puis redemander la relecture au nouveau sommet (étape 5).`;
+  `git push vers \`${branche}\`, la tête de la PR #${numero}, qui porte \`à-relire\` : un tour de relecture est demandé ou en cours sur son sommet, et un push le rend caduc (le verdict porterait sur l'ancien sommet, le tour serait perdu). (1) Attendre le verdict en gardant ses commits en local ; refusé (\`à-reprendre\`), corriger, pousser le tout en une fois, puis redemander la relecture (\`chaine-de-production.md\` § 5, étape 6). (2) Validé (\`à-fusionner\`), ne pas pousser : un push fait tomber la validation et demande un tour de plus. (3) Un push qui ne peut pas attendre : retirer d'abord \`à-relire\` (\`gh api -X DELETE 'repos/<dépôt>/issues/<n>/labels/à-relire'\`, la route en clair ; l'outil GitHub MCP, s'il est chargé : \`issue_write\`, la liste entière des étiquettes), pousser, puis redemander la relecture au nouveau sommet (étape 5).`;
 /** L'avertissement d'un push laissé passer sans que les étiquettes des PR se lisent. */
 export const AVERTISSEMENT_A_RELIRE_ILLISIBLE =
   "avertissement : git push en régime 8 laissé passer sans que la garde lise les étiquettes des PR de `origin` (`gh` absent ou refusé, délai de 10 s, réponse illisible, URL de `origin` sans `<owner>/<repo>`, branche courante illisible). Si la PR porte `à-relire`, ce push rend le tour en cours caduc : il faudra redemander la relecture au nouveau sommet (`chaine-de-production.md` § 5, étape 5).";
@@ -602,8 +604,10 @@ function donneAUnShell(commande, mot) {
  * par un lecteur à part, qui partage le recueil `lu`.
  */
 class Lecteur {
-  constructor(src, lu, { profondeur = 0, origine = 'tete', base = 0, exact = true, racine = false, pileSubst = [], dehors = false } = {}) {
+  constructor(src, lu, { profondeur = 0, origine = 'tete', base = 0, exact = true, racine = false, pileSubst = [], dehors = false, tube = false } = {}) {
     this.src = src;
+    // Ticket 133 : vrai quand l'entrée standard des commandes lues ici vient d'un tube (`… | bash`, `>(bash)`).
+    this.tube = tube;
     this.lu = lu;
     this.profondeur = profondeur;
     this.origine = origine;
@@ -807,14 +811,21 @@ class Lecteur {
       } else break;
     }
     const segments = [];
-    for (;;) {
-      segments.push(this.lireCommandeUne());
-      this.blancs();
-      const o = this.operateur();
-      if (o !== '|' && o !== '|&') break;
-      this.i += o.length;
-      this.sauterLignes();
-      if (this.i >= s.length || s[this.i] === ')') this.echec('commande attendue après |');
+    const tubeAvant = this.tube;
+    try {
+      for (;;) {
+        segments.push(this.lireCommandeUne());
+        this.blancs();
+        const o = this.operateur();
+        if (o !== '|' && o !== '|&') break;
+        this.i += o.length;
+        this.sauterLignes();
+        if (this.i >= s.length || s[this.i] === ')') this.echec('commande attendue après |');
+        // Ticket 133 : les commandes qui suivent un `|` lisent le tube sur leur entrée standard, composées comprises.
+        this.tube = true;
+      }
+    } finally {
+      this.tube = tubeAvant;
     }
     for (let index = 0; index < segments.length; index++)
       for (const h of segments[index].heredocs) {
@@ -1053,7 +1064,7 @@ class Lecteur {
 
   commandeSimple() {
     const s = this.src;
-    const cmd = { affectations: [], mots: [], redirections: [], heredocs: [], tableaux: [], origine: this.origine, debut: this.pos(), profondeur: this.profondeur };
+    const cmd = { affectations: [], mots: [], redirections: [], heredocs: [], tableaux: [], origine: this.origine, debut: this.pos(), profondeur: this.profondeur, tube: this.tube };
     const elements = [];
     const cmdAvant = this.cmd;
     const motAvant = this.mot;
@@ -1168,7 +1179,7 @@ class Lecteur {
   }
 
   sousSource(texte, origine, mot, exact = false) {
-    this.plonger(() => new Lecteur(texte, this.lu, { profondeur: this.profondeur, origine, base: this.pos(mot.debut), exact }).lireSource());
+    this.plonger(() => new Lecteur(texte, this.lu, { profondeur: this.profondeur, origine, base: this.pos(mot.debut), exact, tube: this.tube }).lireSource());
   }
 
   /** Une redirection en `i` (descripteur, opérateur, cible), ou `null` sans rien consommer. */
@@ -1470,7 +1481,7 @@ class Lecteur {
     }
     if ((this.dehors || this.attente.length) && contenu.includes('\n')) this.echec('saut de ligne dans une substitution alors qu’un here-doc attend son corps');
     const pileSubst = [...this.pileSubst, { mot: this.mot, commande: this.cmd }];
-    this.plonger(() => new Lecteur(contenu, this.lu, { profondeur: this.profondeur, origine: 'substitution', base: this.pos(debut), exact: false, pileSubst }).lireSource());
+    this.plonger(() => new Lecteur(contenu, this.lu, { profondeur: this.profondeur, origine: 'substitution', base: this.pos(debut), exact: false, pileSubst, tube: this.tube }).lireSource());
   }
 
   /**
@@ -1493,7 +1504,14 @@ class Lecteur {
         if (c === '<' || c === '>') {
           if (n !== '(') break;
           this.i += 2;
-          this.substitution();
+          // Ticket 133 : `>(…)` lit sur son entrée standard ce que la commande y écrit, comme un tube.
+          const tubeAvant = this.tube;
+          if (c === '>') this.tube = true;
+          try {
+            this.substitution();
+          } finally {
+            this.tube = tubeAvant;
+          }
           // Une substitution de processus rend un seul chemin (`/dev/fd/63`) : bash ne la découpe pas.
           b.exp(undefined, true);
         } else if (metacaractere(c)) break;
@@ -1716,7 +1734,7 @@ function lire(commande, avecRemplacements = false) {
       if (h.lecture === 'commandes') {
         const texte = h.operateur === '<<<' ? h.contenu.texte : h.corps;
         if (h.profondeur + 1 > PROFONDEUR_MAX) throw new Illisible('imbrication trop profonde');
-        new Lecteur(texte, lu, { profondeur: h.profondeur + 1, origine: 'corps', base: h.debutCorps ?? h.debut, exact: false }).lireSource();
+        new Lecteur(texte, lu, { profondeur: h.profondeur + 1, origine: 'corps', base: h.debutCorps ?? h.debut, exact: false, tube: Boolean(h.commande?.tube) }).lireSource();
       } else if (h.lecture === 'prudence') {
         const texte = denuder(h.corps);
         prudences.push({ texte, segments: eclater(texte) });
@@ -2168,6 +2186,27 @@ export function branchesPoussees(commande, brancheCourante = () => null) {
 
 export const RAISON_HOOKS_GIT =
   "hooks git sautés (--no-verify, -n, HUSKY=0, core.hooksPath, include.path, alias.*, GIT_CONFIG_*) : ils sont le pare-feu local, corriger ce qu'ils signalent. Un banc installe ses hooks dans son dépôt jouet par son script, jamais par une commande de session.";
+/** Le dossier de hooks que pose Husky 9 (`prepare: husky`) : `core.hooksPath` y vise, et `.husky/_` n'est jamais versionné. */
+export const DOSSIER_HOOKS_HUSKY = '.husky/_';
+/**
+ * Le dossier de hooks absent d'un dépôt, ou `null`. `etat` : `{ huskyVersionne, hooksPath, dossierPresent }`, lu par
+ * `lireEtatHooksGit` (`entree.mjs`) ; `hooksPath` est `null` quand `core.hooksPath` n'est pas posé (hooks inactifs, `.husky/_` attendu),
+ * `dossierPresent` dit si le dossier du `hooksPath` posé, lu depuis la racine du dépôt, existe.
+ * Un dépôt qui ne versionne pas `.husky/` n'est jamais concerné. Un état illisible (`null`, `undefined`) rend `null` :
+ * c'est la garde de commandes qui le refuse (spec hooks-git-absents, décision 3), le démarrage ne fait rien.
+ */
+export function dossierDeHooksAbsent(etat) {
+  if (typeof etat !== 'object' || etat === null || etat.huskyVersionne !== true) return null;
+  // `core.hooksPath` non posé : git ne lance aucun hook du dépôt, que `.husky/_` existe ou non.
+  if (typeof etat.hooksPath !== 'string' || etat.hooksPath === '') return DOSSIER_HOOKS_HUSKY;
+  return etat.dossierPresent === false ? etat.hooksPath : null;
+}
+/** La raison du refus d'un `git push` quand le dossier de hooks posé par le projet est absent : git n'en lancerait aucun. */
+export const RAISON_HOOKS_ABSENTS = (dossier) =>
+  `git push alors que les hooks git du projet ne sont pas actifs : le dossier \`${dossier}\` n'existe pas, donc git ne lance aucun hook et le pre-push ne contrôle rien. Lancer \`pnpm exec husky\` (ou \`pnpm install\`), vérifier que le dossier \`${dossier}\` existe, puis repousser.`;
+/** La raison du refus d'un `git push` quand l'état des hooks du dépôt ne se lit pas : un push dont git ne sait pas lire les hooks n'est pas contrôlé. */
+export const RAISON_HOOKS_ILLISIBLES =
+  "git push refusé : l'état des hooks git du dépôt ne se lit pas (`git config core.hooksPath` ou `git ls-files -- .husky` échoue ou dépasse le délai), donc rien ne dit que le pre-push tournera. Vérifier que git répond dans le dépôt (`git config --get core.hooksPath`, `git ls-files -- .husky`), lancer `pnpm exec husky`, puis repousser.";
 export const RAISON_ARGUMENT_ILLISIBLE =
   'argument de git illisible (variable, substitution ou motif non cité là où git peut lire une option) : écris-le en clair. Une expansion n\'est admise que dans une valeur : `-m "$msg"`, `--author="$a"` ; des chemins à motif vont après `--` : `git commit -m x -- src/*.ts`.';
 /** Le refus de `COMMANDES_INTERDITES` pour un rebase ou un `reset --hard` d'une branche partagée, repris derrière les options globales. */
@@ -2788,7 +2827,7 @@ export const amendeUnCommit = (commande) => lireGit(lireCommande(commande), comm
  * Décision sur une commande shell : `{ decision: 'refuser', raison }`, `{ decision: 'avertir', raison }` (la
  * commande passe, la raison est un avertissement), ou `null`. Le hook ne demande jamais rien à un humain : ce
  * qu'il ne laisse pas passer, il le refuse et dit quoi faire.
- * @param {{ dependancesPrevues?: () => string[] | null, brancheCourante?: () => string | null, brancheParDefaut?: () => string | null, branchesARelire?: () => { numero: number, tete: string }[] | null, regime8?: boolean }} [contexte]
+ * @param {{ dependancesPrevues?: () => string[] | null, brancheCourante?: () => string | null, brancheParDefaut?: () => string | null, branchesARelire?: () => { numero: number, tete: string }[] | null, etatHooksGit?: () => { huskyVersionne: boolean, hooksPath: string | null, dossierPresent: boolean } | null, regime8?: boolean }} [contexte]
  *   En régime 8 (`regime8`, par défaut la clé `relecture` de `.claude/chaine.json`), un `git push` vers la tête
  *   d'une PR que rend `branchesARelire` (les PR ouvertes de `origin` qui portent `à-relire`, appelée une fois au
  *   plus, et seulement pour un push que les autres refus laissent passer) est refusé ; `null` (lecture en échec),
@@ -2803,13 +2842,15 @@ export const amendeUnCommit = (commande) => lireGit(lireCommande(commande), comm
  *   passe sans question quand chacun de ses paquets y figure et qu'aucune option ne change la source
  *   (`--registry`, `--config.*`) ; un seul paquet absent ou une telle option, et elle est refusée.
  */
-export function decisionCommande(commande, contexte = {}) {
+export function decisionCommande(brute, contexte = {}) {
   // Le plafond avant toute lecture : la lecture par jetons, comme celle de 7.9.x, coûte au carré sur certaines formes
   // (`git commit -m x ` répété) ; au-delà, la commande est refusée sans être lue, bien avant le délai du hook.
-  if (commande.length > TAILLE_MAX_LECTURE_7_9) return { decision: 'refuser', raison: RAISON_TROP_LONGUE };
+  if (brute.length > TAILLE_MAX_LECTURE_7_9) return { decision: 'refuser', raison: RAISON_TROP_LONGUE };
+  // Sortir une PR du brouillon, ou l'y remettre, par GraphQL (A-13) : retiré avant les deux lectures.
+  const commande = sansMutationsPermises(brute);
   // Le contexte (lectures du dépôt : `git ls-remote`, ticket) est lu une fois au plus, pour les deux lectures.
   const memoire = {};
-  for (const cle of ['dependancesPrevues', 'brancheCourante', 'brancheParDefaut', 'branchesARelire'])
+  for (const cle of ['dependancesPrevues', 'brancheCourante', 'brancheParDefaut', 'branchesARelire', 'etatHooksGit'])
     if (typeof contexte[cle] === 'function') memoire[cle] = uneFois(contexte[cle]);
   memoire.regime8 = contexte.regime8 ?? Object.hasOwn(CHAINE, 'relecture');
   const lu = lireCommande(commande);
@@ -2924,11 +2965,66 @@ export function ecritPuisExecute(lu) {
   return false;
 }
 
+/** Les shells qui lisent leur programme sur l'entrée standard quand ils n'ont ni script ni `-c` (ticket 133). */
+const SHELLS_DU_TUBE = new Set([...SHELLS, 'fish', 'ash', 'tcsh', 'csh']);
+
+/**
+ * Vrai si la commande simple lance un shell (`SHELLS_DU_TUBE`, par son nom, son chemin, `env`, `command`, `exec`,
+ * `busybox sh`…) qui lit son programme sur l'entrée standard : `-s`, ou ni chaîne `-c` ni script en argument. Un
+ * programme ou un argument qui ne se lit pas (expansion) vaut un shell qui lit l'entrée standard. Le premier argument qui
+ * n'est pas une option est le script, ou la chaîne de `-c` : le shell ne lit plus son programme sur l'entrée standard.
+ */
+function shellSurEntree(cmd) {
+  const { mots } = cmd;
+  let k = programme(mots).k;
+  if (valeurLisible(mots, k) === 'exec') k = optionsDuPrefixe(mots, k + 1, ['-a']);
+  let w = mots[k];
+  if (!w) return false;
+  if (w.expansion) return true;
+  let nom = nomDeBase(w.valeur);
+  if (nom === 'busybox') {
+    w = mots[++k];
+    if (!w) return false;
+    if (w.expansion) return true;
+    nom = nomDeBase(w.valeur);
+  }
+  if (!SHELLS_DU_TUBE.has(nom)) return false;
+  let c = false;
+  let s = false;
+  for (let j = k + 1; j < mots.length; j++) {
+    const m = mots[j];
+    if (m.expansion) return true;
+    const v = m.valeur;
+    if (v === '--' || v === '-') return s || (!c && j + 1 >= mots.length);
+    if (v.length > 1 && (v[0] === '-' || v[0] === '+')) {
+      if (v.startsWith('--')) {
+        if (v === '--command' || v.startsWith('--command=')) c = true;
+        if (v === '--rcfile' || v === '--init-file' || v === '--init-command') j++;
+        continue;
+      }
+      if (v[0] === '-' && v.includes('s')) s = true;
+      if (v.includes('o') || v.includes('O') || (nom === 'fish' && v.includes('C'))) j++;
+      continue;
+    }
+    return s;
+  }
+  return s || !c;
+}
+
+/**
+ * Ticket 133 : vrai si un tube alimente un shell qui lit son programme sur l'entrée standard (`echo … | base64 -d |
+ * bash`, `printf '\x..' | sh`), où que soit le tube (substitution, `bash -c`, corps relu, `>(…)`). Le texte envoyé
+ * n'est pas relu : la commande le construit, il ne se lit pas avec certitude (`A-283`).
+ */
+export function tubeVersUnShell(lu) {
+  return (lu.commandes ?? VIDE).some((cmd) => cmd.tube && shellSurEntree(cmd));
+}
+
 /** La décision du lecteur par jetons seul (ticket 33), sur une lecture de `lireCommande`. */
 function decisionDuLecteur(
   lu,
   commande,
-  { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null, branchesARelire = () => null, regime8 = false } = {},
+  { dependancesPrevues = () => null, brancheCourante = () => null, brancheParDefaut = () => null, branchesARelire = () => null, etatHooksGit = null, regime8 = false } = {},
 ) {
   // Ce que le lecteur ne sait pas lire est refusé avant tout autre refus : il ne devine pas.
   if (lu.illisible) return { decision: 'refuser', raison: RAISON_ILLISIBLE };
@@ -2956,7 +3052,7 @@ function decisionDuLecteur(
   let avertissement = null;
   for (const texte of git.relectures) {
     const relue = lire(texte);
-    const decision = decisionDuLecteur(relue, texte, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire, regime8 });
+    const decision = decisionDuLecteur(relue, texte, { dependancesPrevues, brancheCourante, brancheParDefaut, branchesARelire, etatHooksGit, regime8 });
     if (decision?.decision === 'refuser') return decision;
     if (decision) avertissement = decision;
   }
@@ -2969,6 +3065,17 @@ function decisionDuLecteur(
   if (pousseEnForce(commande)) return { decision: 'refuser', raison: RAISON_PUSH_FORCE };
   if (ecritParGh(commande)) return { decision: 'refuser', raison: RAISON_GH_ECRIT };
   if (pushIllisible(commande)) return { decision: 'refuser', raison: RAISON_PUSH_ILLISIBLE };
+  // Ticket 133 : un texte qu'un tube envoie à un shell qui le lit comme son programme. Après les refus qui nomment ce que
+  // le texte lisible porte (hooks sautés, push forcé…) : leur raison dit mieux quoi faire.
+  if (tubeVersUnShell(lu)) return { decision: 'refuser', raison: RAISON_TUBE_VERS_UN_SHELL };
+  // Décision 3 de la spec hooks-git-absents : l'état des hooks se lit une fois au plus, et seulement pour un push ; un
+  // état qui ne se lit pas refuse (échec fermé). Sans fonction de lecture dans le contexte, rien n'est contrôlé.
+  if (typeof etatHooksGit === 'function' && pushs(commande).length > 0) {
+    const etat = etatHooksGit();
+    if (typeof etat !== 'object' || etat === null) return { decision: 'refuser', raison: RAISON_HOOKS_ILLISIBLES };
+    const dossier = dossierDeHooksAbsent(etat);
+    if (dossier) return { decision: 'refuser', raison: RAISON_HOOKS_ABSENTS(dossier) };
+  }
   // En régime 8 seulement, et pour un push que tout ce qui précède laisse passer : GitHub n'est lu qu'ici.
   const poussees = regime8 ? branchesPoussees(commande, courante) : [];
   if (poussees.length > 0) {
@@ -3043,7 +3150,7 @@ const RAISON_OUTIL_FUSION =
 const RAISON_OUTIL_MISE_A_JOUR =
   "mettre à jour par un outil GitHub une PR dont la tête est un sujet, develop, main ou la branche par défaut, ou dont la tête ne se lit pas : jamais, l'outil écrirait sur cette branche. Un sujet se rafraîchit par sujet.sh rafraichir (le capitaine) ; une branche de travail se met à jour par l'outil, ou par git merge puis un push ordinaire.";
 const RAISON_GH_ECRIT =
-  "écrire par `gh` une branche, un fichier ou une règle de branche (gh api en écriture vers git/refs, contents, merges, merge-upstream, pulls/<n>/merge ou update-branch, branches/<b>/protection ou rename, rulesets, une mutation GraphQL ou une requête illisible, gh pr merge, gh pr update-branch, gh pr close --delete-branch, gh repo sync, gh alias set ou import) : jamais à la main. On pousse sa branche par git push, une PR se fusionne par le capitaine (passer.sh, sujet.sh fusionner), un sujet ne s'écrit que par sujet.sh ; une PR se met à jour par l'outil update_pull_request_branch, ou par git merge puis un push ordinaire.";
+  "écrire par `gh` une branche, un fichier ou une règle de branche (gh api en écriture vers git/refs, contents, merges, merge-upstream, pulls/<n>/merge ou update-branch, branches/<b>/protection ou rename, rulesets, une requête GraphQL illisible ou une mutation autre que markPullRequestReadyForReview et convertPullRequestToDraft, permises seules, gh pr merge, gh pr update-branch, gh pr close --delete-branch, gh repo sync, gh alias set ou import) : jamais à la main. On pousse sa branche par git push, une PR se fusionne par le capitaine (passer.sh, sujet.sh fusionner), un sujet ne s'écrit que par sujet.sh ; une PR se met à jour par git merge puis un push ordinaire, ou, si l'outil GitHub MCP est chargé, par l'outil update_pull_request_branch.";
 
 /** Outils GitHub d'écriture, par nom court (après le dernier `__`) : leur paramètre `branch` porte la branche visée. */
 export const OUTILS_GITHUB_ECRITURE = ['push_files', 'create_or_update_file', 'delete_file', 'create_branch'];
@@ -3149,6 +3256,106 @@ export function ecritParGh(commande) {
       return ecrit && chemin !== null && (/[$%]/.test(chemin) || /(^|\/)\.\.(\/|$|[?#])/.test(chemin) || routes.some((r) => CHEMIN_GH_ECRIT.test(r)));
     });
   });
+}
+
+// ——— Les deux mutations GraphQL permises (strategie-de-ci, A-13) ————————————————————————————————————————
+// GitHub ne sort une PR du brouillon, et ne l'y remet, que par GraphQL : un capitaine hors session cloud n'a pas d'autre
+// voie. La permission se lit par une petite grammaire, exacte sur ce qu'elle accepte, sur la commande entière : des
+// commandes simples séparées par `&&`, `||`, `;`, `|` ou un saut de ligne, aux mots nus, entre apostrophes, ou entre
+// guillemets sans expansion. Tout le reste (variable, substitution, redirection, here-doc, commentaire, motif) la rend
+// muette, et les lectures ordinaires refusent la mutation comme avant.
+const MUTATIONS_PERMISES = new Set(['markPullRequestReadyForReview', 'convertPullRequestToDraft']);
+const MOT_LISIBLE = /(?:[A-Za-z0-9_@%+=:,./-]+|'[^']*'|"(?:[^"\\$`]|\\["\\$])*")+/y;
+const BLANC_LISIBLE = /(?:[ \t]|\\\n)+/y;
+const SEPARATEUR_LISIBLE = /&&|\|\||;|\||\n/y;
+/** Les commandes simples d'une commande : `[{ debut, fin, mots }]`, ou `null` hors de la grammaire ci-dessus. */
+function commandesLisibles(commande) {
+  const commandes = [];
+  let courante = null;
+  for (let i = 0; i < commande.length; ) {
+    const lu = (motif) => ((motif.lastIndex = i), motif.exec(commande)?.[0]);
+    const blanc = lu(BLANC_LISIBLE);
+    if (blanc) {
+      i += blanc.length;
+      continue;
+    }
+    const separateur = lu(SEPARATEUR_LISIBLE);
+    if (separateur) {
+      courante = null;
+      i += separateur.length;
+      continue;
+    }
+    const mot = lu(MOT_LISIBLE);
+    // Deux mots sans blanc entre eux n'existent pas : MOT_LISIBLE est glouton, ce qui le suit est un blanc, un
+    // séparateur, ou un caractère hors de la grammaire.
+    if (!mot) return null;
+    if (!courante) commandes.push((courante = { debut: i, fin: i, mots: [] }));
+    courante.mots.push(mot.replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/gs, (_, brut, cite) => brut ?? cite.replace(/\\(["\\$])/g, '$1')));
+    i += mot.length;
+    courante.fin = i;
+  }
+  return commandes;
+}
+/** Vrai si la requête GraphQL n'est qu'une opération `mutation`, d'un seul champ, l'une de `MUTATIONS_PERMISES`. */
+function requetePermise(requete) {
+  const jetons = [];
+  // Ni commentaire, ni directive, ni fragment, ni chaîne en bloc : hors de ces jetons, la requête ne se lit pas.
+  const motif = /[\s,]+|("(?:[^"\\\n]|\\.)*"(?!")|[A-Za-z_]\w*|-?\d+|[{}()[\]:!=$])/y;
+  while (motif.lastIndex < requete.length) {
+    const lu = motif.exec(requete);
+    if (!lu) return false;
+    if (lu[1]) jetons.push(lu[1]);
+  }
+  let k = 0;
+  const nom = () => (/^[A-Za-z_]/.test(jetons[k] ?? '') ? jetons[k++] : null);
+  /** Passe un bloc `ouvrant … fermant` s'il commence ici ; faux s'il ne se ferme pas. */
+  const bloc = (ouvrant, fermant) => {
+    if (jetons[k] !== ouvrant) return true;
+    for (let profondeur = 0; k < jetons.length; k++) {
+      if (jetons[k] === ouvrant) profondeur++;
+      else if (jetons[k] === fermant && --profondeur === 0) return k++ >= 0;
+    }
+    return false;
+  };
+  if (nom() !== 'mutation') return false;
+  nom();
+  if (!bloc('(', ')') || jetons[k++] !== '{') return false;
+  let champ = nom();
+  if (jetons[k] === ':') {
+    k++;
+    champ = nom();
+  }
+  return MUTATIONS_PERMISES.has(champ) && bloc('(', ')') && bloc('{', '}') && jetons[k] === '}' && k === jetons.length - 1;
+}
+/** Vrai si les mots sont ceux d'un `gh api graphql` qui ne fait qu'une mutation permise. */
+function mutationPermise(mots) {
+  if (mots[0] !== 'gh' || mots[1] !== 'api') return false;
+  const routes = [];
+  const champs = new Map();
+  for (let k = 2; k < mots.length; k++) {
+    if (['-f', '-F', '--raw-field', '--field'].includes(mots[k])) {
+      const [, cle, valeur] = /^([A-Za-z_]\w*)=(.*)$/s.exec(mots[++k] ?? '') ?? [];
+      // `@fichier` : une valeur lue ailleurs que dans la commande ; une clé donnée deux fois : laquelle part ?
+      if (cle === undefined || valeur.startsWith('@') || champs.has(cle)) return false;
+      champs.set(cle, valeur);
+    } else if (mots[k] === '--jq' || mots[k] === '-q') k++;
+    else if (mots[k] === '-X' || mots[k] === '--method') {
+      if (mots[++k] !== 'POST') return false;
+    } else if (mots[k].startsWith('-')) return false;
+    else routes.push(mots[k]);
+  }
+  return routes.length === 1 && /^\/?graphql$/.test(routes[0]) && champs.has('query') && requetePermise(champs.get('query'));
+}
+/**
+ * La commande où chaque `gh api graphql` d'une mutation permise est réduit à `gh api graphql`, que les deux lectures
+ * laissent passer ; le reste de la commande est jugé tel quel. Rien à permettre : la commande, inchangée.
+ */
+function sansMutationsPermises(commande) {
+  if (![...MUTATIONS_PERMISES].some((m) => commande.includes(m))) return commande;
+  let reste = commande;
+  for (const { debut, fin, mots } of (commandesLisibles(commande) ?? []).reverse())
+    if (mutationPermise(mots)) reste = `${reste.slice(0, debut)}gh api graphql${reste.slice(fin)}`;
+  return reste;
 }
 
 /**

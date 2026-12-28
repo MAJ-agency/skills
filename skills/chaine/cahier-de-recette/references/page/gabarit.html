@@ -107,6 +107,9 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
 .recherche { flex: 1 1 200px; min-width: 0; border: 1px solid var(--trait); border-radius: 8px; padding: 6px 10px; background: var(--surface); min-height: 36px; }
 .saut { display: flex; flex-wrap: wrap; gap: 6px; }
 .saut a { text-decoration: none; font-family: var(--f-code); font-size: .82rem; border: 1px solid var(--trait); border-radius: 6px; padding: 3px 8px; background: var(--surface); color: var(--texte); display: inline-flex; gap: 6px; align-items: center; }
+.saut a b { font-weight: 500; }
+.saut a .t { font-family: var(--f-texte); font-size: .88rem; max-width: 44ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) { .saut a .t { display: none; } }
 .saut a .mini { width: 28px; height: 6px; border-radius: 99px; background: var(--na-pale); overflow: hidden; display: inline-flex; }
 .saut a .mini i { height: 100%; }
 
@@ -406,7 +409,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
     const conteneur = $("#parcours");
     const saut = $("#saut");
     for (const p of PARCOURS) {
-      ajouter(saut, el("a", { href: `#${p.code.toLowerCase()}`, "data-p": p.code }, document.createTextNode(p.code), el("span", { class: "mini", "aria-hidden": "true" })));
+      ajouter(saut, el("a", { href: `#${p.code.toLowerCase()}`, "data-p": p.code, title: `${p.code} — ${p.titre}` }, el("b", { text: p.code }), el("span", { class: "t", text: p.titre }), el("span", { class: "mini", "aria-hidden": "true" })));
       const section = el("section", { class: "parcours", id: p.code.toLowerCase(), "aria-labelledby": `t-${p.code}` });
       const entete = el("header");
       const meta = el("div", { class: "meta-parcours" });

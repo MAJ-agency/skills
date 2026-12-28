@@ -3,7 +3,7 @@
 // Dépôt jouet partagé (depot-jouet.mjs) ; commandes et contrôles sont des `sh -c` triviaux.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
@@ -361,7 +361,7 @@ test("checks_commit : un corps vide ou une erreur sort en 5, jamais une liste vi
   const sha = d.git("rev-parse", "HEAD");
   d.github({ checks: { "*": { qualite: "SUCCESS" } } });
   const lire = () => fonction(d, 'checks_commit "$1"', sha);
-  assert.equal(lire().stdout, "qualite\tSUCCESS\n");
+  assert.equal(lire().stdout, "qualite\tSUCCESS\t\n");
   for (const panne of [
     { route: "/check-runs", sortie: "", code: 0, erreur: "" },
     { route: "/check-runs" },
@@ -373,6 +373,25 @@ test("checks_commit : un corps vide ou une erreur sort en 5, jamais une liste vi
     assert.equal(r.status, 5, `${JSON.stringify(panne)} : ${r.stdout}${r.stderr}`);
     assert.equal(r.stdout, "", JSON.stringify(panne));
   }
+});
+
+// Ticket 2 de defauts-capitaine-precontrole : la date de la dernière mise à jour de chaque contrôle, en troisième
+// colonne : `updated_at` d'un statut de commit, `started_at` d'un check-run en cours.
+test("checks_commit : un statut de commit et un check-run portent leur date de mise à jour", () => {
+  const d = depotJouet();
+  const sha = d.git("rev-parse", "HEAD");
+  d.github({
+    checks: { "*": { qualite: "IN_PROGRESS", lint: "SUCCESS" } },
+    debutsChecks: { [sha]: { qualite: "2026-12-19T08:00:00Z" } },
+    statuts: { "*": [{ context: "ci/circleci: couverture", state: "pending", updated_at: "2026-12-19T07:30:00Z" }] },
+  });
+  const r = fonction(d, 'checks_commit "$1"', sha);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.trim().split("\n").sort(), [
+    "ci/circleci: couverture\tPENDING\t2026-12-19T07:30:00Z",
+    "lint\tSUCCESS\t",
+    "qualite\tIN_PROGRESS\t2026-12-19T08:00:00Z",
+  ]);
 });
 
 // Verrou du passage (ticket 4 de capitaine-a-jour-et-teste) : `prendre_passage` pose son commentaire, relit, et ne
@@ -874,4 +893,54 @@ test("lire_github --paginate lit page par page jusqu'à une page plus courte, ch
   const cinquante = spawnSync("bash", ["-c", `source ${GITHUB}; gh() { case "$2" in *page=50) echo '[]' ;; *) echo '[1]' ;; esac; }; lire_github "$1" --paginate`, "_", "repos/{owner}/{repo}/pulls?per_page=1"], { cwd: d.travail, env: d.env, encoding: "utf8" });
   assert.equal(cinquante.status, 0, cinquante.stderr);
   assert.equal(cinquante.stdout.trim().split("\n").length, 49, "49 pages pleines, la 50e vide : lue, non écrite");
+});
+
+// `regime_de_la_pr` importe `revue-exigee.mjs` sans le lancer en commande : il ne lit pas l'entrée standard.
+const contratDeRegime = (relecture) => {
+  const d = depotJouet();
+  d.ecrire(".claude/chaine.json", JSON.stringify({ relecture }));
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  return d;
+};
+const DELAI_MS = 30_000;
+// L'entrée standard est un tube ouvert que le test n'écrit ni ne ferme : un lecteur y attend jusqu'au délai.
+const entreeMuette = (d, commande) =>
+  new Promise((resoudre) => {
+    const enfant = spawn("bash", ["-c", commande], { cwd: d.travail, env: d.env, detached: true });
+    let stdout = "";
+    let stderr = "";
+    enfant.stdout.on("data", (x) => (stdout += x));
+    enfant.stderr.on("data", (x) => (stderr += x));
+    const minuterie = setTimeout(() => process.kill(-enfant.pid, "SIGKILL"), DELAI_MS);
+    enfant.on("close", (status, signal) => {
+      clearTimeout(minuterie);
+      resoudre({ status, signal, stdout, stderr });
+    });
+  });
+const DEPUIS = { depuis: "2026-11-17T09:00:00Z" };
+
+test("regime_de_la_pr finit avec une entrée standard ouverte et muette, en régime 7 puis en régime 8", async () => {
+  const d = contratDeRegime(DEPUIS);
+  for (const [ouverte, regime] of [["2026-11-16T09:00:00Z", "7"], ["2026-11-18T09:00:00Z", "8"]]) {
+    const r = await entreeMuette(d, `source ${GITHUB}; regime_de_la_pr develop ${ouverte}`);
+    assert.equal(r.signal, null, `attente sans fin sur l'entrée standard (régime ${regime})`);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, `${regime}\n`);
+  }
+});
+
+test("regime_de_la_pr ne consomme aucune ligne de la boucle `while read` qui l'appelle", () => {
+  const d = contratDeRegime(DEPUIS);
+  const boucle = `source ${GITHUB}; printf 'a\\nb\\nc\\n' | while read -r l; do regime_de_la_pr develop 2026-11-18T09:00:00Z >/dev/null; echo "$l"; done`;
+  const r = spawnSync("bash", ["-c", boucle], { cwd: d.travail, env: d.env, encoding: "utf8" });
+  assert.equal(r.stdout, "a\nb\nc\n", r.stderr);
+});
+
+test("regime_de_la_pr rend `illisible` sur une clé `relecture` mal formée", () => {
+  const d = contratDeRegime("oui");
+  const r = spawnSync("bash", ["-c", `source ${GITHUB}; regime_de_la_pr develop 2026-11-18T09:00:00Z`], { cwd: d.travail, env: d.env, encoding: "utf8", input: "" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, "illisible\n");
 });

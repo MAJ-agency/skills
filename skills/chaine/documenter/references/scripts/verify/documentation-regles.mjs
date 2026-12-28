@@ -16,7 +16,9 @@
  *    ligne de tableau ; une ligne hors entrée a pour clé `§ <titre de sa section>`.
  * 2. Redite. Aucune suite d'au moins `SEUIL` mots consécutifs du corps d'un fichier de règle n'apparaît dans un autre
  *    document des `paths:` de la fiche. Les mots se comparent normalisés (casse, ponctuation, espaces) ; un passage
- *    entre « » d'une règle, ou en commentaire HTML, n'en fait pas partie.
+ *    entre « » d'une règle, ou en commentaire HTML, n'en fait pas partie. Une suite faite uniquement d'identifiants
+ *    entiers (`IDENTIFIANT_ENTIER`) est une citation, pas une redite ; un seul mot d'énoncé dans la suite, et elle est
+ *    jugée.
  */
 
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
@@ -128,6 +130,86 @@ export function globEnRegex(motif) {
 export const correspond = (chemin, motifs) => motifs.some((m) => globEnRegex(m).test(chemin));
 /** Une marque `{{…}}` restée dans un motif : la fiche n'a pas été remplie pour le dépôt. */
 export const marqueNonRemplie = (motifs) => motifs.some((m) => m.includes('{{'));
+/** Les lignes de la fiche qu'on remplit pour le dépôt : une marque `{{…}}` y reste, accents graves dedans ou non. */
+const LIGNES_A_REMPLIR = ['Fichiers de règle :', 'Hors du contrôle des redites :', 'Hors de la fiche :', 'Glossaire :'];
+export const ligneNonRemplie = (fiche) =>
+  String(fiche)
+    .split(/\r?\n/)
+    .some((l) => LIGNES_A_REMPLIR.some((d) => l.startsWith(d)) && l.includes('{{'));
+
+// ── La fiche et la structure du dépôt ──
+
+/**
+ * Les documents `.md` suivis qui ne relèvent pas de la documentation : la ligne « Hors de la fiche : `<motif>`, … ».
+ * Ligne absente ou sans motif : aucun (chaque document `.md` suivi relève alors des `paths:`).
+ */
+export const motifsHorsFiche = (fiche) => motifsDeLigne(fiche, 'Hors de la fiche :') ?? [];
+
+/**
+ * L'endroit qu'un chemin de la fiche désigne dans le dépôt : le chemin lui-même s'il est littéral ; sinon le dossier qui
+ * précède sa première partie variable (`*`, `?`, `<…>`, `{…}`, `…`). `null` pour ce qui n'est pas un chemin du dépôt
+ * (espace, `#`, `@`, `:`, absolu, ou rien de littéral avant la partie variable).
+ */
+export function endroitDe(chemin) {
+  const c = String(chemin).trim().replace(/^(?:\.\/)+/, '');
+  if (!c || /[\s#@:]/.test(c) || c.startsWith('/') || c.startsWith('..')) return null;
+  if (!c.includes('/') && !c.endsWith('.md')) return null;
+  const i = c.search(/[*?<{…]/);
+  if (i === -1) return c;
+  const dossier = c.slice(0, c.lastIndexOf('/', i) + 1);
+  return dossier || null;
+}
+
+/**
+ * Les endroits où la fiche range la documentation : les chemins entre accents graves de la colonne « Son seul endroit »
+ * de la table de `## Quelle information va où`, et ceux de la ligne « Fichiers de règle : ». Uniques, dans l'ordre.
+ */
+export function endroitsNommes(fiche) {
+  const chemins = [];
+  for (const l of (section(fiche, 'Quelle information va où') ?? '').split('\n')) {
+    if (SEPARATEUR.test(l)) continue;
+    const cellules = l.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/);
+    if (cellules.length < 2) continue;
+    const cellule = cellules[1];
+    chemins.push(...[...cellule.matchAll(/`([^`]+)`/g)].map((m) => m[1]));
+  }
+  chemins.push(...(motifsRegles(fiche) ?? []));
+  return [...new Set(chemins.map(endroitDe).filter(Boolean))];
+}
+
+/** Un endroit existe quand un fichier suivi est ce chemin, ou vit sous ce dossier. */
+export const endroitPresent = (endroit, suivis) => suivis.some((f) => f === endroit || f.startsWith(endroit.endsWith('/') ? endroit : `${endroit}/`));
+
+/**
+ * Où un déplacement a mené un endroit : `renommages` sont les paires `[source, destination]` du commit qui en a retiré
+ * le dernier fichier ; rend la destination du premier fichier de l'endroit qui a été déplacé, ramenée à l'endroit
+ * (`docs/features/` et `docs/features/a/x.md` → `docs/fonctionnalites/a/x.md` donnent `docs/fonctionnalites/`), ou `null`
+ * si aucun fichier de l'endroit n'a été déplacé (l'endroit a été vidé, pas déplacé).
+ */
+export function destination(endroit, renommages) {
+  for (const [source, cible] of renommages) {
+    if (source === endroit) return cible;
+    if (!endroit.endsWith('/') || !source.startsWith(endroit)) continue;
+    const reste = source.slice(endroit.length);
+    return cible.endsWith(`/${reste}`) ? cible.slice(0, -reste.length) : cible;
+  }
+  return null;
+}
+
+/**
+ * Les endroits nommés par la fiche qui ont été déplacés : absents de l'arbre, et dont l'historique montre que le commit
+ * qui en a retiré le dernier fichier l'a déplacé (`deplacement(endroit)` rend `{ commit, vers }`, ou `null`). Un endroit
+ * qui n'a jamais existé, ou qui a été vidé sans être déplacé, n'est pas rendu : un dossier naît avec son premier fichier.
+ */
+export function endroitsDisparus(endroits, suivis, deplacement) {
+  return endroits.filter((e) => !endroitPresent(e, suivis)).flatMap((e) => {
+    const d = deplacement(e);
+    return d ? [{ endroit: e, ...d }] : [];
+  });
+}
+
+/** Les documents `.md` suivis que ni les `paths:` de la fiche ni sa ligne « Hors de la fiche : » ne couvrent. */
+export const documentsHorsFiche = (suivis, chemins, horsFiche) => suivis.filter((f) => f.endsWith('.md') && !correspond(f, chemins) && !correspond(f, horsFiche));
 
 // ── Le glossaire ──
 
@@ -264,6 +346,18 @@ export function entreesTouchees(texte, lignes) {
 
 // ── Les redites ──
 
+/**
+ * Un identifiant entier : `RULE_NORD_LIC-4`, le cas d'une règle `RULE_NORD_LIC-4#licence-expiree`, le ticket d'une spec
+ * `SPEC_ALL_SOC-1.02`. La grammaire est celle de `scripts/docs/identifiants.mjs` (posé par `socle-monorepo`), réécrite
+ * ici parce que ce contrôle se pose aussi dans un dépôt qui ne l'a pas. Ni lettre, ni chiffre, ni `_` ne le touche ; une
+ * forme abrégée (`FIN-03`) n'en est pas un. Un seul groupe capturant : `split` rend les identifiants aux rangs impairs.
+ */
+const SUITE = '[A-Z][A-Z0-9]*_[A-Z]{2,4}-\\d+';
+const IDENTIFIANT_ENTIER = new RegExp(
+  `(?<!${LETTRE})(RULE_${SUITE}#[a-z0-9]+(?:-[a-z0-9]+)*|SPEC_${SUITE}\\.\\d{2}|(?:${TYPES.join('|')})_${SUITE})(?!${LETTRE})`,
+  'u',
+);
+
 /** Corps d'un fichier de règle : le texte après l'en-tête YAML, avec le numéro de sa première ligne. */
 export function corpsRegle(texte) {
   const m = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(texte);
@@ -271,17 +365,52 @@ export function corpsRegle(texte) {
   return { texte: texte.slice(m[0].length), debut: m[0].split('\n').length };
 }
 
-/** Mots normalisés d'un texte, chacun avec sa ligne (depuis `debut`) : minuscules, toute ponctuation réduite à un blanc. */
+/** Statuts d'une règle dont le texte n'est plus une règle : son énoncé ne se protège plus contre la copie. */
+export const STATUTS_RETIRES = ['obsolete', 'rejected'];
+
+/**
+ * Statut d'une règle, lu dans son en-tête YAML : la ligne `status:` sous `validation:`, sinon une ligne `status:` au
+ * premier niveau. `null` quand l'en-tête manque ou ne porte pas de statut lisible.
+ */
+export function statutRegle(texte) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(texte);
+  if (!m) return null;
+  let dansValidation = false;
+  let statutHaut = null;
+  for (const ligne of m[1].split(/\r?\n/)) {
+    if (/^\S/.test(ligne)) {
+      dansValidation = /^validation\s*:\s*$/.test(ligne);
+      const haut = /^status\s*:\s*["']?([\w-]+)["']?\s*(#.*)?$/.exec(ligne);
+      if (haut) statutHaut = haut[1];
+      continue;
+    }
+    const sous = /^\s+status\s*:\s*["']?([\w-]+)["']?\s*(#.*)?$/.exec(ligne);
+    if (dansValidation && sous) return sous[1];
+  }
+  return statutHaut;
+}
+
+/** Vrai quand le texte de la règle n'est plus une règle (statut `obsolete` ou `rejected`). */
+export const regleRetiree = (texte) => STATUTS_RETIRES.includes(statutRegle(texte));
+
+/**
+ * Mots normalisés d'un texte, chacun avec sa ligne (depuis `debut`) : minuscules, toute ponctuation réduite à un blanc.
+ * `identifiant` dit si le mot vient d'un identifiant entier (`IDENTIFIANT_ENTIER`), cherché avant de retirer la
+ * ponctuation.
+ */
 export function mots(texte, debut = 1) {
   const sortie = [];
   texte.split(/\r?\n/).forEach((l, i) => {
-    const propre = l
-      .normalize('NFC')
-      .toLowerCase()
-      .replace(/[’‘ʼ`]/g, "'")
-      .replace(/[^\p{L}\p{N}']+/gu, ' ')
-      .replace(/'+/g, ' ');
-    for (const mot of propre.split(/\s+/)) if (mot) sortie.push({ mot, ligne: debut + i });
+    l.normalize('NFC')
+      .split(IDENTIFIANT_ENTIER)
+      .forEach((morceau, rang) => {
+        const propre = morceau
+          .toLowerCase()
+          .replace(/[’‘ʼ`]/g, "'")
+          .replace(/[^\p{L}\p{N}']+/gu, ' ')
+          .replace(/'+/g, ' ');
+        for (const mot of propre.split(/\s+/)) if (mot) sortie.push({ mot, ligne: debut + i, identifiant: rang % 2 === 1 });
+      });
   });
   return sortie;
 }
@@ -292,10 +421,12 @@ const blanchir = (passage) => passage.replace(/[^\n]/g, ' ');
 /**
  * Index des suites de `seuil` mots des corps de règles : clé = la suite, valeur = le fichier de règle et la ligne où
  * elle commence. Un passage entre « » (un libellé, une autre source citée) ou en commentaire HTML coupe la suite.
+ * Une règle obsolète ou rejetée (`regleRetiree`) n'entre pas dans l'index : son texte n'est plus une règle.
  */
 export function indexRegles(regles, seuil = SEUIL) {
   const index = new Map();
   for (const { chemin, texte } of regles) {
+    if (regleRetiree(texte)) continue;
     const { texte: corps, debut } = corpsRegle(texte);
     const morceaux = corps.replace(/<!--[\s\S]*?-->/g, blanchir).split(/(«[^»]*»)/);
     let ligne = debut;
@@ -316,15 +447,18 @@ export function indexRegles(regles, seuil = SEUIL) {
 /** Redites d'un document : une erreur par passage recopié (suite maximale de fenêtres trouvées dans l'index). */
 /**
  * Les redites d'un document : un écart par passage recopié, avec sa ligne, la règle d'où il vient et sa clé de dette
- * (`<document>#<fichier de la règle>`, stable quand les lignes bougent).
+ * (`<document>#<fichier de la règle>`, stable quand les lignes bougent). Une fenêtre dont tous les mots viennent
+ * d'identifiants entiers n'ouvre pas de passage ; dans un passage déjà ouvert, elle le prolonge.
  */
 export function ecartsDeRedites(chemin, texte, index, seuil = SEUIL) {
   const m = mots(texte);
   const ecarts = [];
   let finPassage = -1;
   for (let i = 0; i + seuil <= m.length; i++) {
-    const source = index.get(m.slice(i, i + seuil).map((x) => x.mot).join(' '));
+    const fenetre = m.slice(i, i + seuil);
+    const source = index.get(fenetre.map((x) => x.mot).join(' '));
     if (!source) continue;
+    if (i > finPassage && fenetre.every((x) => x.identifiant)) continue;
     if (i > finPassage)
       ecarts.push({
         ligne: m[i].ligne,

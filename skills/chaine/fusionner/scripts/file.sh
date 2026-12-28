@@ -12,6 +12,9 @@
 #                       Présentée à `passer.sh` (vers develop) ou à `sujet.sh relancer` (vers un sujet), qui résolvent
 #                       un conflit d'index et renvoient tout autre conflit avec ses fichiers
 #   CI en cours         base = develop, un check exigé n'a pas encore conclu : attendue
+#   CI figée : <checks> base = develop, aucun check exigé rouge, et un check exigé non conclu que rien n'a mis à jour
+#                       depuis 60 minutes ou plus (`etat_ci` de github.sh ; un check sans date n'est jamais figé) :
+#                       boucle.sh le dit une fois par sommet, sans fusion ni renvoi (A-2 de defauts-capitaine-precontrole)
 #   CI rouge : <checks> base = develop, un check exigé a échoué : boucle.sh relance les jobs
 #                       rouges une fois, puis renvoie la PR s'ils retombent
 #   prête (à recibler)  empilée sur une PR déjà fusionnée : passer.sh la recible (sa CI
@@ -89,17 +92,8 @@ requis=$(checks_exiges) || exit $? # 5 illisible, 6 réglage du dépôt
 # est reciblée sur le sujet.
 carte=$(bash "$SUJET" carte 2>/dev/null || true)
 
-# CI d'une PR sur son sommet : « vert », « en cours », « rouge : <checks> » ou « sans CI ».
-# « Sans CI » = aucun check EXIGÉ posé : un check d'une appli tierce (Aikido) ne prouve pas que
-# la CI a démarré (#832, #834, #836 : push perdu, lues « en cours » pendant 2 h).
-ci_jq='
-  [inputs | split("\t") | {key: .[0], value: .[1]}]
-  | from_entries as $c
-  | ($requis | map(select(($c[.] // "") | test("^(FAILURE|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE|ERROR)$")))) as $rouges
-  | if ([$requis[] | select($c[.] != null)] | length) == 0 then "sans CI"
-    elif ($rouges | length) > 0 then "rouge : " + ($rouges | join(", "))
-    elif all($requis[]; ($c[.] // "") | test("^(SUCCESS|SKIPPED|NEUTRAL)$")) then "vert"
-    else "en cours" end'
+# CI d'une PR sur son sommet : `etat_ci` de github.sh. « Sans CI » = aucun check EXIGÉ posé : un check d'une appli
+# tierce (Aikido) ne prouve pas que la CI a démarré (#832, #834, #836 : push perdu, lues « en cours » pendant 2 h).
 
 # Ordre : sous-PR de sujet d'abord (squash en quelques secondes), puis livraisons de sujet (une
 # PR qui en vaut N : tête `sujet/<nom>`, ou livraison intermédiaire `livraison/<nom>-<AAAAMMJJ-HHMM>`
@@ -126,8 +120,7 @@ while IFS="$(printf '\t')" read -r prio n sommet base brouillon bloquee hors_suj
     local ci etats depuis
     # Les verts d'avant la dernière sortie du brouillon ne comptent pas (P-79, `checks_commit` de github.sh).
     depuis=$(sortie_du_brouillon "$n") || return 5
-    etats=$(checks_commit "$sommet" "$depuis") || return 5
-    ci=$(printf '%s' "$etats" | jq -Rnr --argjson requis "$requis" "$ci_jq")
+    ci=$(etat_ci "$sommet" "$depuis" "$requis") || return 5
     case "$ci" in
       vert) echo 'prête' ;;
       # GitHub ne lance pas la CI d'une PR qu'il ne sait pas fusionner : `mergeable_state` (lecture de la PR, seule
@@ -136,6 +129,8 @@ while IFS="$(printf '\t')" read -r prio n sommet base brouillon bloquee hors_suj
         etats=$(pr_json "$n") || return 5
         if [ "$(jq -r '.mergeable_state // ""' <<<"$etats")" = dirty ]; then echo 'prête (en conflit)'; else echo 'prête (sans CI)'; fi ;;
       rouge*) echo "CI $ci" ;;
+      # Les minutes (après la tabulation) ne sont pas dans l'état : boucle.sh les relit (`ci_figee_de`).
+      figée*) echo "CI ${ci%%$'\t'*}" ;;
       *) echo 'CI en cours' ;;
     esac
   }

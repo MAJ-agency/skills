@@ -23,8 +23,8 @@ test("le skill est un rôle marqué, ses gardes sont écrites, aucun --force ni 
     "Ne jamais éditer un fichier à la main ; ne jamais écrire le corps dans le dépôt ; ne jamais ajouter, reformuler ou « améliorer » un texte.",
     "Un `etat` autre qu'`applicable` ne s'applique pas ; dans le doute sur le sens, ne pas appliquer.",
     "`mktemp -d`",
-    "la PR **hors brouillon** vers la base",
-    "Aucun brouillon, donc aucune sortie de brouillon ni second push",
+    "la PR **en brouillon** vers la base",
+    "le capitaine la sort du brouillon à sa validation",
     "juste après l'ouverture : la déclaration `Périmètre — passe de forme`",
     "`Forme — passe #<p>`",
     "`Forme — passe sans PR`",
@@ -83,10 +83,11 @@ test("le conducteur : compter, seuil, sonnet et low, role:forme, attente de la f
   assert.ok(chantier.indexOf("\n6 bis. ") > chantier.indexOf("\n6. Vague entièrement") && chantier.indexOf("\n6 bis. ") < chantier.indexOf("\n7. Le produit"));
 });
 
-test("le rôle forme : gabarit de carte, tableau des rôles, plugin, README, liste des références, version", () => {
-  const carte = lire("skills/chaine/tickets/references/gabarits/carte.map.md");
-  assert.ok(carte.includes("<!-- Rôles : fille, conducteur, architecte, capitaine, relecture (une session de relecture d'une PR), forme (une session de passe de forme). Le gate"));
-  assert.ok(carte.includes("« forme demo du 2026-11-29 »"));
+test("le rôle forme : gabarit de coûts, tableau des rôles, plugin, README, liste des références, version", () => {
+  const couts = lire("skills/chaine/tickets/references/gabarits/couts.md");
+  assert.ok(couts.includes("« Rôle » : fille, conducteur, architecte, capitaine, relecteur, relecture (une session de relecture d'une PR), forme (une session de passe de forme), "));
+  assert.ok(couts.includes("Le gate `tickets` ne juge au plafond que fille et conducteur."));
+  assert.ok(couts.includes("« forme demo du 2026-11-29 »"));
   exiger("skills/chaine/socle-chaine-de-production/references/docs-agents/chaine-de-production.md", ["| Passe de forme", "skill `passe-de-forme`"]);
   const plugin = JSON.parse(lire(".claude-plugin/plugin.json"));
   const skills = plugin.skills;

@@ -1,0 +1,262 @@
+# Publication de `@maj-agency/skills` sur GitHub Packages, paquet privé de l'organisation (spec paquet-des-skills, A-5
+# et A-11 ; ticket 1). Repris du workflow de publication de la CLI Anchorpost, avec les écarts du ticket.
+# Lancé à la main seulement : onglet Actions → « Publier le paquet des skills » → Run workflow. Sans rien cocher :
+# essai à blanc ; la case `publier` publie.
+# Un seul jeton lit et publie : `GITHUB_TOKEN`, que GitHub Actions donne au run. Aucun secret du dépôt n'est lu. Le
+# paquet publié par ce jeton est lié à ce dépôt ; sa visibilité se règle sur GitHub, dans les réglages du paquet.
+# Le job `installer` installe chaque version publiée avec les deux lignes de `.npmrc` qu'un projet portera.
+# Aucune clé n'est écrite dans un fichier, une sortie ou un journal : la seule ligne qui la nomme est celle du
+# `.npmrc` du job `installer`, `${NODE_AUTH_TOKEN}` écrit tel quel, que npm et pnpm développent à la lecture.
+# Banc : scripts/publier-paquet.test.mjs.
+name: Publier le paquet des skills
+
+run-name: Publier le paquet des skills — ${{ inputs.version }} — ${{ inputs.publier && 'PUBLICATION' || 'ESSAI À BLANC' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version à publier, au format X.Y.Z (par exemple 0.1.0), égale à celle de paquet/package.json
+        required: true
+        type: string
+      # Décochée par défaut : un lancement sans rien toucher ne publie rien (essai à blanc).
+      publier:
+        description: "Publier pour de vrai (sinon : essai à blanc, rien n'est publié)"
+        type: boolean
+        default: false
+
+# Rien au niveau du workflow : les droits sont ceux du job, et seulement ceux-là.
+permissions: {}
+
+# Deux lancements ne publient pas en même temps, et aucun n'annule l'autre.
+concurrency:
+  group: publier-paquet
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PACKAGE: "@maj-agency/skills"
+      VERSION: ${{ inputs.version }}
+      # Dérivée de la case `publier` : « true » (essai à blanc) quand elle est décochée, « false » quand elle est cochée.
+      DRY_RUN: ${{ !inputs.publier }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+
+      # Le premier contrôle qui échoue écrit seul son message et arrête l'étape. Les versions 0.0.x sont celles de la
+      # sonde : elles partent de toute branche ; les autres, de main seulement.
+      - name: Contrôler la version et la branche
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          BRANCH: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::La version « $VERSION » n'est pas au format X.Y.Z (par exemple 0.1.0)."
+            exit 1
+          fi
+          if [[ "$REF_TYPE" != "branch" ]]; then
+            echo "::error::Lancer ce workflow depuis une branche, pas depuis une étiquette ($REF_TYPE)."
+            exit 1
+          fi
+          declaree="$(node -p 'require("./paquet/package.json").version')"
+          if [[ "$VERSION" != "$declaree" ]]; then
+            echo "::error::La version $VERSION diffère de celle de paquet/package.json sur la branche $BRANCH : $declaree."
+            exit 1
+          fi
+          if [[ "$BRANCH" != "main" && ! "$VERSION" =~ ^0\.0\. ]]; then
+            echo "::error::La version $VERSION ne se publie que depuis main (seules les versions 0.0.x partent d'une autre branche). Branche choisie : $BRANCH."
+            exit 1
+          fi
+
+      # setup-node pose le `.npmrc` du run : le scope @maj-agency vers GitHub Packages, et la ligne du jeton qui lit
+      # NODE_AUTH_TOKEN. Le npm du runner suffit.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: "@maj-agency"
+
+      # La sortie standard de `npm view --json` est lue en JSON, sans tenir compte du code de retour : un tableau de
+      # versions (une chaîne pour une seule version, selon la version d'npm), ou un objet `error` dont le code `E404`
+      # dit que le paquet n'a jamais été publié. Un E404 n'est accepté que pour la première version : un jeton qui ne
+      # voit pas le paquet reçoit aussi un E404.
+      - name: Refuser une version déjà publiée
+        id: registre
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          err="$(mktemp "$RUNNER_TEMP/npm-view.XXXXXX")"
+          # Le code de retour ne compte pas : un paquet absent rend 1, et seule la sortie standard décide.
+          sortie="$(npm view "$PACKAGE" versions --json 2>"$err")" || true
+          verdict="$(SORTIE="$sortie" node -e '
+            let r;
+            try { r = JSON.parse(process.env.SORTIE); } catch { r = undefined; }
+            if (typeof r === "string") r = [r];
+            if (Array.isArray(r)) console.log(r.includes(process.env.VERSION) ? "publiee" : "existe");
+            else if (r && typeof r === "object" && r.error && r.error.code === "E404") console.log("absent");
+            else console.log("illisible");
+          ')"
+          case "$verdict" in
+            publiee)
+              echo "::error::la version $VERSION de $PACKAGE est déjà publiée"
+              exit 1
+              ;;
+            existe)
+              echo "le paquet existe ; la version $VERSION n'est pas publiée"
+              ;;
+            absent)
+              if [[ "$VERSION" != "0.0.1" ]]; then
+                echo "::error::$PACKAGE est introuvable (E404) pour la version $VERSION, qui n'est pas la première : le jeton GITHUB_TOKEN ne voit peut-être pas le paquet"
+                exit 1
+              fi
+              echo "le paquet n'a jamais été publié (E404) : première version"
+              ;;
+            *)
+              printf '%s\n' "$sortie"
+              cat "$err"
+              echo "::error::registre illisible : npm view n'a rendu ni une liste de versions ni un E404"
+              exit 1
+              ;;
+          esac
+
+      - name: Préparer l'archive
+        id: archive
+        shell: bash
+        working-directory: paquet
+        run: |
+          set -euo pipefail
+          nom="$(npm pack --pack-destination "$RUNNER_TEMP" | tail -n 1)"
+          echo "archive=$RUNNER_TEMP/$nom" >> "$GITHUB_OUTPUT"
+
+      # L'archive ne contient que package/package.json et les chemins de `files` de paquet/package.json (un dossier
+      # couvre ce qui est dessous), et son package.json porte le nom et la version attendus.
+      - name: Vérifier l'archive
+        shell: bash
+        env:
+          ARCHIVE: ${{ steps.archive.outputs.archive }}
+        run: |
+          set -euo pipefail
+          liste="$(tar -tzf "$ARCHIVE")"
+          manifeste="$(tar -xzOf "$ARCHIVE" package/package.json)"
+          LISTE="$liste" MANIFESTE="$manifeste" node -e '
+            const { readFileSync } = require("node:fs");
+            const m = JSON.parse(process.env.MANIFESTE);
+            const fautes = [];
+            if (m.name !== process.env.PACKAGE) fautes.push(`nom ${m.name}, attendu ${process.env.PACKAGE}`);
+            if (m.version !== process.env.VERSION) fautes.push(`version ${m.version}, attendue ${process.env.VERSION}`);
+            const files = JSON.parse(readFileSync("paquet/package.json", "utf8")).files.map((f) => f.replace(/\/+$/, ""));
+            const permis = (p) => p === "package.json" || files.some((f) => p === f || p.startsWith(`${f}/`));
+            for (const entree of process.env.LISTE.split("\n").filter((x) => x && !x.endsWith("/"))) {
+              const p = entree.replace(/^package\//, "");
+              if (!entree.startsWith("package/") || !permis(p)) fautes.push(`fichier hors de files : ${entree}`);
+            }
+            for (const f of fautes) console.log(`::error::archive refusée : ${f}`);
+            process.exit(fautes.length ? 1 : 0);
+          '
+          echo "archive vérifiée : $ARCHIVE"
+
+      # npm publie vers le registre de publishConfig, celui du scope : GitHub Packages.
+      - name: Publier
+        shell: bash
+        env:
+          ARCHIVE: ${{ steps.archive.outputs.archive }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN" == "true" ]]; then
+            npm publish "$ARCHIVE" --dry-run
+          else
+            npm publish "$ARCHIVE"
+          fi
+
+      - name: Résumé
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN" == "true" ]]; then
+            titre="Essai à blanc réussi"
+          else
+            titre="Version publiée"
+          fi
+          {
+            echo "## $titre"
+            echo
+            echo "\`$PACKAGE@$VERSION\`, branche \`$BRANCH\`"
+            echo
+            echo "registre : https://npm.pkg.github.com"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Après chaque vraie publication : un dossier jetable, les deux lignes de `.npmrc` d'un projet, puis l'installation
+  # et l'import de la version publiée. Le GITHUB_TOKEN de ce dépôt lit le paquet que ce dépôt a publié : la lecture
+  # depuis un autre dépôt se prouve à part (décision 19 du ticket). La boucle d'attente n'a pas de compte : le
+  # `timeout-minutes` du job l'arrête, et le job est alors rouge.
+  installer:
+    needs: publier
+    if: inputs.publier
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: read
+    env:
+      PACKAGE: "@maj-agency/skills"
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with: { version: 10.28.0 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - name: Installer la version publiée
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          dossier="$(mktemp -d "$RUNNER_TEMP/installer.XXXXXX")"
+          printf '%s\n' '{ "name": "sonde-installer", "private": true }' > "$dossier/package.json"
+          cat > "$dossier/.npmrc" <<'NPMRC'
+          @maj-agency:registry=https://npm.pkg.github.com
+          //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+          NPMRC
+          cd "$dossier"
+          # Un E404 tant que la version n'est pas visible, ou toute autre erreur, compte comme un essai sans la version.
+          until [[ "$(npm view "$PACKAGE@$VERSION" version || true)" == "$VERSION" ]]; do
+            sleep 10
+          done
+          pnpm add "$PACKAGE@$VERSION"
+          installee="$(node --input-type=module -e 'const { version } = await import(process.env.PACKAGE); process.stdout.write(version);')"
+          if [[ "$installee" != "$VERSION" ]]; then
+            echo "::error::version installée $installee, attendue $VERSION"
+            exit 1
+          fi
+          echo "installé : $PACKAGE@$VERSION"
+          # La commande installée, dans ce dossier sans contrat ni index : elle se lance, et rend « hors-pivot ».
+          preuves="$RUNNER_TEMP/preuves.json"
+          code=0
+          ./node_modules/.bin/maj-preuves > "$preuves" || code=$?
+          if [[ "$code" != "0" ]]; then
+            echo "::error::maj-preuves sort en $code"
+            exit 1
+          fi
+          source="$(PREUVES="$preuves" node -e '
+            let r;
+            try { r = JSON.parse(require("node:fs").readFileSync(process.env.PREUVES, "utf8")); } catch { r = null; }
+            process.stdout.write(r && typeof r.source === "string" ? r.source : "illisible");
+          ')"
+          if [[ "$source" != "hors-pivot" ]]; then
+            echo "::error::maj-preuves rend la source $source, attendue hors-pivot"
+            if [[ "$source" == "illisible" ]]; then cat "$preuves"; fi
+            exit 1
+          fi
+          echo "maj-preuves : hors-pivot, sortie 0"

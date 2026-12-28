@@ -3,8 +3,11 @@
 # Veille du capitaine : la file de fusion reprend d'elle-même (skill /fusionner).
 # `boucle.sh` s'arrête sur FILE VIDE ; une PR étiquetée `à-fusionner` ensuite n'est vue par
 # personne. La veille lance la boucle, puis sonde la file (une lecture GitHub, pas de CI) toutes
-# les `pause` secondes et relance la boucle dès qu'une PR est « prête » ou « CI rouge ». Une PR
-# « CI en cours », « attend », « bloquée » ou en brouillon ne relance rien d'elle-même ; sauf, en régime 8 (A-243, A-256),
+# les `pause` secondes et relance la boucle dès qu'une PR est « prête », « CI rouge » ou « brouillon
+# validé » (vers develop ou vers un sujet ; A-22 de strategie-de-ci), ou « vers sujet/<nom> » (en brouillon ou non, à
+# regrouper dans le sujet de son ticket). Une PR
+# « CI en cours », « CI figée » (la boucle l'a dite, A-2 de defauts-capitaine-precontrole), « attend », « bloquée » ou
+# « brouillon » (de fourche, ou empilée) ne relance rien d'elle-même ; sauf, en régime 8 (A-243, A-256),
 # « CI en cours » : si la clé `relecture` est sur `origin/develop` ou sur un `origin/sujet/*` (lue par `git show`, sans
 # github.sh), la sonde écrit « n en-cours » et une PR qui entre en « CI en cours » relance la boucle une fois, qui
 # contrôle son verdict avant sa CI. Un second push pendant la CI laisse la ligne inchangée : ce sommet se juge au
@@ -20,6 +23,13 @@
 # n'apparaisse (étiquette retirée, `fusion-bloquée`, fermée, brouillon). La sonde ajoute donc, pour chaque sous-PR
 # qui attend, la ligne « n attend #m (<état de #m dans la file>) » : nouvelle à la première sonde qui suit la boucle
 # (un second regard), puis chaque fois que l'état de #m change ou que #m quitte la file, elle relance la boucle.
+# Un brouillon validé qui attend son tour (`[#n] brouillon validé, attend son tour : #m …`, boucle.sh) est suivi de
+# même ; `#?` (celle qu'il attend n'est pas connue) ne donne aucune attente.
+# Un brouillon validé que la boucle n'a pas pu mettre à jour (`[#n] BROUILLON NON MIS À JOUR`, boucle.sh) a un second
+# essai, et un seul, quel que soit le motif : il sort de l'ensemble vu, donc la sonde suivante relance la boucle, et la
+# veille le retient. La retenue tombe, sans relancer la boucle, quand une sonde ne le voit plus « brouillon validé », ou
+# quand la boucle l'a renvoyé ; elle vit en mémoire, le temps d'une veille. Un hook toujours rouge ne fait donc pas
+# tourner la boucle en rond.
 # Un sujet tenu par une sous-PR en passage chez un autre capitaine (`[sujet/<nom>] tenu par #n (sortie 7 de …, verrou
 # du <date>)`, boucle.sh) : si ce capitaine est mort, son verrou expire 90 minutes après cette date sans que rien ne
 # change dans la file. La veille relance donc la boucle une fois, à la première sonde qui suit cette date de plus de
@@ -271,18 +281,32 @@ lancer() {
   [ "$rc" = 0 ] || finir "$rc" "VEILLE ARRÊTÉE $(heure) : la boucle est sortie en $rc"
   agies=$(sed -nE 's/^\[#([0-9]+)\] (RENVOI|RELANCE).*/\1/p' "$journal_boucle" | sort -u)
   [ -z "$agies" ] || vu=$(printf '%s\n' "$vu" | awk 'NR == FNR { a[$1]; next } !($1 in a)' <(printf '%s\n' "$agies") -)
-  # Sous-PR qui attendent leur tour, « n:m » (n attend que #m, qui tient son sujet, soit passée) : etat_file les suit.
-  attentes=$(sed -nE 's/^\[#([0-9]+)\] attend son tour : #([0-9]+) .*/\1:\2/p' "$journal_boucle" | tr '\n' ' ')
+  # Brouillons non mis à jour (en-tête) : la dernière ligne de chaque PR compte. Renvoyée : sa retenue tombe. Non mise à
+  # jour et pas encore retenue : retenue, et retirée de l'ensemble vu, ce qui donne son second essai.
+  local ligne n
+  while IFS= read -r ligne || [ -n "$ligne" ]; do
+    n=${ligne%% *}
+    case "$ligne" in
+      *' RENVOI') retenus=${retenus/" $n "/ } ;;
+      *) [[ "$retenus" != *" $n "* ]] || continue
+        retenus="$retenus$n "
+        vu=$(printf '%s\n' "$vu" | awk -v l="$n brouillon-validé" '$0 != l') ;;
+    esac
+  done < <(sed -nE 's/^\[#([0-9]+)\] (RENVOI|BROUILLON NON MIS À JOUR).*/\1 \2/p' "$journal_boucle")
+  # Sous-PR qui attendent leur tour, brouillons validés compris, « n:m » (n attend que #m, qui tient son sujet, soit passée) : etat_file les suit.
+  attentes=$(sed -nE 's/^\[#([0-9]+)\] (brouillon validé, )?attend son tour : #([0-9]+) .*/\1:\3/p' "$journal_boucle" | tr '\n' ' ')
   # Verrous d'un autre capitaine qui tiennent un sujet : la plus proche de leurs expirations (date + 90 min), en
   # secondes depuis l'époque Unix ; vide : aucun, ou une date illisible.
   expire=$(sed -nE 's/^\[sujet\/[^]]+\] tenu par #[0-9]+ \(sortie 7 de (fusionner|relancer), verrou du ([0-9TZ:-]+)\)$/\2/p' "$journal_boucle" |
     jq -Rrs '[split("\n")[] | select(. != "") | fromdateiso8601] | min // empty | . + 5400' 2>/dev/null)
 }
 
-# Lignes « numéro état » des PR à traiter (prêtes ou rouges), triées ; puis, pour chaque sous-PR qui attend son tour
+# Lignes « numéro état » des PR à traiter (prêtes, rouges, brouillons validés ou à regrouper), triées ; puis, pour chaque sous-PR qui attend son tour
 # et qui est encore dans la file, « n attend #m (<état de #m>) », l'état de celle qui tient son sujet.
 # `expire` : l'expiration lue au dernier lancement (lancer) ; `tire` : celle pour laquelle la boucle a déjà été relancée.
+# `retenus` : les brouillons validés dont le second essai est donné (en-tête), entre espaces.
 attentes=""
+retenus=" "
 expire=""
 tire=""
 # La clé `relecture` dans le contrat d'origin/develop ou d'un origin/sujet/* (lecture locale) : « CI en cours » se sonde.
@@ -302,6 +326,8 @@ etat_file() {
     $2 ~ /CI rouge/ { print $1 " rouge"; next }
     $2 ~ /sans CI/  { print $1 " sans-ci"; next }
     $2 ~ /prête/    { print $1 " prête"; next }
+    $2 ~ /^(sujet\/[^ ]+ : )?brouillon validé$/ { print $1 " brouillon-validé"; next }
+    $2 ~ /^vers sujet\// { print $1 " vers-sujet"; next }
     en_cours == 1 && $2 ~ /CI en cours$/ { print $1 " en-cours" }
     END {
       k = split(attentes, a, " ")
@@ -328,6 +354,12 @@ while [ "$SECONDS" -lt "$fin" ] && { [ -z "$sondes" ] || [ "$faites" -lt "$sonde
     echo "VEILLE $(heure) : lecture de la file impossible, sonde sautée"
     continue
   fi
+  # La retenue d'un brouillon tombe dès qu'il n'est plus « brouillon validé » dans la file (en-tête).
+  gardes=" "
+  for n in $retenus; do
+    ! grep -qx "$n brouillon-validé" <<<"$actuel" || gardes="$gardes$n "
+  done
+  retenus=$gardes
   if [ -z "$actuel" ]; then
     vu=""
     if [ $((SECONDS - dernier_journal)) -ge 600 ]; then

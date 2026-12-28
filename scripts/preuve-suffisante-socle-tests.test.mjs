@@ -2,7 +2,9 @@
 // les textes que les skills posent, lus à plat comme dans `depot.test.mjs` (blancs et sauts de ligne réduits à une
 // espace : une phrase exigée peut changer de ligne, une phrase glissée au milieu d'un passage le rompt).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -24,10 +26,14 @@ test("la fiche des tests porte la grille par criticité, l'étiquette de cas et 
     "`*.e2e-cli.spec.ts` qui lance la CLI construite en sous-processus, bout en bout d'une CLI, P2)",
     "- **Un test qui prouve un cas attendu de la règle le nomme après un `#`** : `it('[RULE_ALL_LIC-2#seconde-licence] refuse une seconde licence quand la saison en a déjà une')`.",
     "## Ce qu'une règle doit prouver, selon sa criticité",
-    // Décision 8 du ticket 86 : la grille sous la seule condition du pivot 3 ; un projet sans index au pivot 3 n'y est pas tenu.
+    // Décision 8 du ticket 86 : la grille sous la seule condition du pivot 3. Décision 6 du ticket 3 de
+    // criticite-sans-anchorpost : le pivot se lit dans le contrat d'abord, puis dans l'index ; les valeurs font foi dans
+    // la grille commune du paquet @maj-agency/skills, et, sans index, maj-preuves --controle dit les cas et les niveaux.
     // La fiche du skill dit RULE_ALL_ANC-28 en mots, sans son numéro (`skills/` ne porte pas les numéros du produit de
     // lecture, A-272 (2)) ; ce banc, sous `scripts/`, garde le numéro dans ses commentaires.
-    "Projet suivi par Anchorpost, index au pivot 3 (la règle des déclarations par niveau du standard d'Anchorpost) : jamais un nombre de tests",
+    "Projet au pivot 3 (la clé `regles.schema` du contrat `.claude/chaine.json`, sinon l'index Anchorpost ; la règle des déclarations par niveau du standard d'Anchorpost) : jamais un nombre de tests",
+    "Les valeurs font foi dans la grille commune du paquet `@maj-agency/skills` ; cette table les redit.",
+    "Sans index, `pnpm exec maj-preuves --controle` (paquet `@maj-agency/skills`) dit les cas sans preuve et les niveaux trop bas, en `observe` ou en `enforce` selon `regles.preuves` du contrat.",
     "| basse, ou à classer | une preuve | une preuve | une preuve |",
     "| moyenne | une preuve | une preuve | une preuve P1 ou P2 |",
     "| haute | une preuve P2 | une preuve | une preuve P1 ou P2 |",
@@ -43,7 +49,9 @@ test("la fiche des tests porte la grille par criticité, l'étiquette de cas et 
 test("le relais preuves dit qu'il sort en 2 quand la CLI est un paquet de l'espace de travail, et que ce dépôt l'adapte", () => {
   exiger("skills/monorepo/socle-tests/SKILL.md", [
     // Décision 6 du ticket 86 : où le gate se pose (le pre-push, la fin de tour, la CI).
-    "seulement `pnpm run check:coverage --base-auto` après `pnpm run check`, puis `pnpm run check:preuves --base-auto`",
+    "seulement `pnpm run check:coverage --base-auto` après le bloc qui lance `pnpm run check`, puis `pnpm run check:preuves --base-auto`",
+    // Spec `documentation-seule`, ticket 2 : chacun selon sa déclaration ; la couverture du diff ne lit aucune documentation.
+    "Sur un diff de documentation seule, le pre-push ne lance donc jamais la couverture du diff.",
     "Si la chaîne est posée, `scripts/verify/preuves.mjs` entre dans `gatesRapides` de `.claude/chaine.json` : la fin de tour le joue sans option",
     // A-205 : le coût mesuré, l'arbre de travail jugé (pas le commit poussé), les deux bases d'une PR de mise à jour.
     "(13 à 17 s par passage, mesurés sur Anchorpost à une charge de 14 à 18 : la CLI construit l'index de la base et celui de l'arbre)",
@@ -112,7 +120,7 @@ test("le job mutation (CircleCI) : les règles chaque dimanche, le noyau à la d
   assert.ok(texte.indexOf("name: Synthèse par règle") < texte.indexOf("- store_artifacts:"), "la mesure se publie après que la synthèse l'a écrite");
   // La mutation a son workflow, sur `planifie` seul (planification du dimanche ou pipeline à la main) : jamais à un push.
   exiger(`${CIRCLECI_TESTS}/workflows.yml`, [
-    "mutation: when: or: - equal: [mutation, << pipeline.parameters.planifie >>] - equal: [mutation-noyau, << pipeline.parameters.planifie >>] jobs: - perimetre - mutation: requires: [perimetre]",
+    "mutation: when: or: - equal: [mutation, << pipeline.parameters.planifie >>] - equal: [mutation-noyau, << pipeline.parameters.planifie >>] jobs: - perimetre - mutation: context: [{{PROJET}}-paquets-lecture] requires: [perimetre]",
   ]);
   for (const f of ["parametres.yml", "workflow-push.yml"]) assert.ok(!existsSync(join(RACINE, CIRCLECI_TESTS, f)), `${f} : plus de paramètre cible ni de mutation à chaque push`);
   // La couverture et les preuves : sur une PR seule, la base lue dans le périmètre, jamais interpolée.
@@ -129,18 +137,75 @@ test("le job mutation (CircleCI) : les règles chaque dimanche, le noyau à la d
 // diff dans test-db et le rapport de preuves dans qualite, sur une PR seule, la base lue dans le périmètre ; la mutation
 // chaque dimanche sur develop (les règles) et à la main (le noyau ou les règles), jamais sur une PR.
 const ACTIONS_TESTS = "skills/monorepo/socle-tests/references/actions";
+/** Les étapes nommées d'un fragment ou d'une config, sous l'une ou l'autre CI : `[{ nom, commande, si }]`. */
+const blocs = (texte) =>
+  texte.split(/^ {6}- /m).slice(1).map((e) => e.replace(/^\s*#.*\n/gm, "")).filter((e) => /name: /.test(e) && /(?:run|command): \|\n/.test(e)).map((e) => ({
+    nom: /name: (.*)/.exec(e)[1],
+    commande: /(?:run|command): \|\n((?: {10,}.*\n|\n)*)/.exec(e)[1].replace(/^\s+/gm, ""),
+    si: /^\s*if: (.*)$/m.exec(e)?.[1] ?? "",
+  }));
+
+// Ticket 4 de strategie-de-ci, décision A-24 : `test-db` suit le diff vers develop ; la couverture du diff, qui y joue, ne se
+// perd pas pour autant. Le périmètre est calculé par `perimetre.mjs`, puis les étapes des deux jobs sont jouées telles quelles.
+for (const ci of ["circleci", "actions"])
+  test(`${ci}, la couverture du diff : une PR vers develop avec du code la joue une fois, dans test-db avec de l'API, dans qualite sinon ; ni documentation seule, ni sous-PR sans API`, async () => {
+    const { insererSocleTests, insererSocleTestsActions } = await import("./pose-du-socle.mjs");
+    const S = "skills/chaine/socle-chaine-de-production/references";
+    const { decider, jobsLourds } = await import(join(RACINE, `${S}/scripts/ci/perimetre.mjs`));
+    const jobs = JSON.parse(readFileSync(join(RACINE, `${S}/scripts/ci/jobs.json`), "utf8"));
+    const chemins = JSON.parse(readFileSync(join(RACINE, "skills/monorepo/documentation-seule/references/chemins-documentation.json"), "utf8"));
+    const lire = (f) => readFileSync(join(RACINE, S, f), "utf8");
+    const config = ci === "circleci" ? insererSocleTests(lire("circleci/config.yml")) : insererSocleTestsActions(lire("ci/ci.yml"));
+    const corps = (job) => config.slice(config.indexOf("\njobs:")).split(`\n  ${job}:\n`)[1].split(/\n {2}[a-z-]+:\n/)[0];
+    const dossier = mkdtempSync(join(tmpdir(), "couverture-"));
+    try {
+      writeFileSync(join(dossier, "pnpm"), "#!/bin/sh\necho \"PNPM $*\"\n", { mode: 0o755 });
+      const f = join(dossier, "perimetre.json");
+      /** Où joue la couverture du diff d'une PR vers `base` : les jobs, avec la base mesurée. */
+      const ou = (fichiers, base, { ci: reglages = {}, evenement = "pr" } = {}) => {
+        const d = decider(fichiers, chemins);
+        const { drapeaux } = jobsLourds(fichiers, d, { jobs, chemins, tout: ["main", "staging"].includes(base) || evenement === "push", ...reglages });
+        writeFileSync(f, JSON.stringify({ evenement, base, pret: true, code: d.code, doc: d.doc, ...drapeaux }));
+        const joues = [];
+        for (const job of ["qualite", "test-db"]) {
+          if (ci === "circleci" && job === "test-db" && !drapeaux.api) continue; // sauter-si : pret api
+          const etapes = blocs(corps(job)).filter((e) => e.commande.includes("check:coverage"));
+          assert.equal(etapes.length, 1, `${job} : une étape de couverture`);
+          for (const e of etapes) {
+            if (e.si.includes("outputs.api == 'true'") && !drapeaux.api) continue;
+            const r = spawnSync("bash", ["-eo", "pipefail", "-c", e.commande.replace("/tmp/espace/ci/perimetre.json", f)], { encoding: "utf8", env: { PATH: `${dossier}:${process.env.PATH}` } });
+            assert.equal(r.status, 0, r.stderr);
+            for (const m of r.stdout.matchAll(/^PNPM check:coverage --base (.*)$/gm)) joues.push(`${job} ${m[1]}`);
+          }
+        }
+        return joues;
+      };
+      const WEB = ["apps/web/src/a.ts"];
+      const API = ["apps/api/src/a.ts", "apps/web/src/a.ts"];
+      const DOC = ["docs/adr/a.md"];
+      assert.deepEqual(ou(WEB, "develop"), ["qualite origin/develop"]);
+      assert.deepEqual(ou(["apps/mobile/src/a.ts", "docs/adr/a.md"], "develop"), ["qualite origin/develop"]);
+      assert.deepEqual(ou(API, "develop"), ["test-db origin/develop"]);
+      assert.deepEqual(ou(WEB, "develop", { ci: { testDb: "toujours" } }), ["test-db origin/develop"], "testDb à toujours");
+      assert.deepEqual(ou(DOC, "develop"), []);
+      assert.deepEqual(ou(WEB, "sujet/a"), [], "sous-PR sans API : la livraison du sujet la joue");
+      assert.deepEqual(ou(API, "sujet/a"), ["test-db origin/sujet/a"]);
+      for (const base of ["main", "staging"]) assert.deepEqual(ou(WEB, base), [`test-db origin/${base}`]);
+      assert.deepEqual(ou(WEB, "develop", { evenement: "push" }), [], "à un push, aucune");
+    } finally {
+      rmSync(dossier, { recursive: true, force: true });
+    }
+  });
 test("les morceaux GitHub Actions de socle-tests : mêmes règles que sous CircleCI, workflow de mutation durci", async () => {
   const { ecarts } = await import(join(RACINE, "skills/chaine/socle-chaine-de-production/references/scripts/verify/actions-durcie.mjs"));
   const lire = (f) => readFileSync(join(RACINE, ACTIONS_TESTS, f), "utf8");
-  const corps = (t) => t.replace(/^\s*#.*\n/gm, "");
-  const cc = (f) => corps(readFileSync(join(RACINE, CIRCLECI_TESTS, f), "utf8"));
   // La commande de chaque règle, mot pour mot sous les deux CI.
   for (const f of ["test-db-apres.yml", "qualite-apres.yml"]) {
-    const run = (t) => /\|\n([\s\S]*)$/.exec(corps(t))[1].replace(/^\s+/gm, "");
-    assert.equal(run(lire(f)), run(cc(f).replace(/^\s*- branches-de-base\n/m, "")), `${f} : la même commande que sous CircleCI`);
+    const runs = (t) => blocs(t).map(({ nom, commande }) => ({ nom, commande }));
+    assert.deepEqual(runs(lire(f)), runs(readFileSync(join(RACINE, CIRCLECI_TESTS, f), "utf8")), `${f} : les mêmes commandes que sous CircleCI`);
   }
   assert.match(lire("test-db-apres.yml"), /if: steps\.perimetre\.outputs\.pret == 'true' && steps\.perimetre\.outputs\.api == 'true'\n/, "couverture : les conditions de test-db");
-  assert.match(lire("qualite-apres.yml"), /if: steps\.perimetre\.outputs\.pret == 'true'\n/);
+  assert.deepEqual(blocs(lire("qualite-apres.yml")).map((e) => e.si), ["steps.perimetre.outputs.pret == 'true'", "steps.perimetre.outputs.pret == 'true'"]);
   const m = lire("mutation.yml");
   assert.deepEqual(ecarts(m), [], "mutation.yml : actions-durcie");
   assert.match(m, /on:\n {2}schedule:\n {4}- cron: "43 3 \* \* 0"\n {2}workflow_dispatch:\n/, "chaque dimanche, et à la main");

@@ -199,7 +199,7 @@ test('exigeRevue : rien de ce que la règle d’avant exigeait n’en est dispen
 
 // Ce que l’agent lit pour travailler et pour relire : une PR de documentation ne doit pas affaiblir la revue suivante
 // sans être revue.
-test('exigeRevue : CLAUDE.md à toute profondeur, docs/agents/ et le fichier des critères l’exigent ; un index généré de docs/agents/ non', () => {
+test('exigeRevue : CLAUDE.md à toute profondeur, docs/agents/ et le fichier des critères l’exigent ; un index généré en Markdown de docs/agents/ non', () => {
   for (const f of ['CLAUDE.md', 'docs/CLAUDE.md', 'Docs/Claude.MD', 'docs/agents/chaine-de-production.md', 'docs/agents/gabarits/ticket.issue.md', 'docs/agents/criteres-revue.md'])
     assert.equal(exigeRevue([f]), true, f);
   const base = { ...revueExigee.SANS_BASE, criteres: ['./docs/revue/criteres.md'], generes: ['docs/agents/couts.md'] };
@@ -305,8 +305,8 @@ test('exigeRevue : un chemin sensible en NFD touche son motif en NFC, et l’inv
   assert.equal(exigeRevue([nfc], { ...revueExigee.SANS_BASE, sensibles: [nfd] }), true, 'chemin NFC, motif NFD');
 });
 
-// L’exception d’index de docs/agents/ ne vaut que pour une entrée littérale qui a une `commande`.
-test('lireBase : seul un index littéral à commande sort de docs/agents/ ; chaîne nue et motif l’exigent', () => {
+// La dispense d’un index ne vaut que pour une entrée littérale en Markdown qui a une `commande`.
+test('lireBase : sous docs/agents/, seul un index Markdown littéral à commande est dispensé ; chaîne nue et motif l’exigent', () => {
   const lire = (ref, chemin) =>
     chemin === 'scripts/docs/index-generes.json'
       ? JSON.stringify({ index: [{ chemin: 'docs/agents/couts.md', commande: 'node x.mjs' }, 'docs/agents/nu.md', { chemin: 'docs/agents/*.json', commande: 'node y.mjs' }, { chemin: 'docs/agents/sans.md' }] })
@@ -318,6 +318,92 @@ test('lireBase : seul un index littéral à commande sort de docs/agents/ ; cha�
   // L'exception est le chemin exact (NFC), sans repli de casse : un autre fichier qui se replie dessus l'exige.
   for (const f of ['docs/agents/COUTS.md', 'docs/agents/Couts.md', 'docs/agents/coutſ.md']) assert.equal(exigeRevue([f], base), true, f);
   assert.equal(exigeRevue(['docs/agents/COUTS.md', 'docs/agents/couts.md'], base), true);
+});
+
+// Décision A-1 de defauts-capitaine-precontrole : un index généré en Markdown, déclaré en littéral avec sa `commande`
+// dans la base, n'exige pas de revue, où qu'il vive ; un index qui n'est pas du Markdown l'exige partout.
+const INDEX_MD = ['scripts/verify/README.md', 'apps/web/docs/index.md', 'docs/agents/couts.md'];
+test("exigeRevue : un index généré en Markdown déclaré en littéral avec une commande n'exige la revue nulle part", () => {
+  const base = { ...revueExigee.SANS_BASE, generes: INDEX_MD };
+  for (const f of INDEX_MD) {
+    assert.equal(exigeRevue([f], base), false, f);
+    assert.equal(exigeRevue([f]), true, `sans base : ${f}`);
+  }
+  assert.equal(exigeRevue(INDEX_MD, base), false, 'les trois ensemble');
+  assert.equal(revueExigee.cheminExige([...INDEX_MD, 'scripts/outil.mjs'], base), 'scripts/outil.mjs', 'le script, jamais un index');
+});
+
+test("exigeRevue : un index généré qui n'est pas du Markdown exige la revue où qu'il vive", () => {
+  const json = ['apps/web/src/gen/index.json', 'scripts/docs/index.json', 'docs/agents/couts.json'];
+  const base = { ...revueExigee.SANS_BASE, generes: json };
+  for (const f of json) assert.equal(exigeRevue([f], base), true, f);
+});
+
+test("lireBase : seul un index Markdown littéral à commande est dispensé ; chaîne nue, motif, autre casse et citation l'exigent", () => {
+  const lire = (ref, chemin) =>
+    chemin === 'scripts/docs/index-generes.json'
+      ? JSON.stringify({
+          index: [
+            { chemin: 'scripts/verify/README.md', commande: 'node x.mjs' },
+            { chemin: 'scripts/sans.md' },
+            { chemin: 'scripts/vide.md', commande: ' ' },
+            'scripts/nu.md',
+            { chemin: 'scripts/motif/*.md', commande: 'node y.mjs' },
+            { chemin: 'scripts/majuscules/README.MD', commande: 'node z.mjs' },
+          ],
+        })
+      : null;
+  const base = revueExigee.lireBase('origin/develop', lire);
+  assert.equal(base.illisible, null);
+  assert.equal(exigeRevue(['scripts/verify/README.md'], base), false, 'littéral à commande');
+  for (const f of [
+    'scripts/sans.md',
+    'scripts/vide.md',
+    'scripts/nu.md',
+    'scripts/motif/a.md',
+    'scripts/majuscules/README.MD',
+    'scripts/verify/README.MD',
+    'Scripts/verify/README.md',
+    '"scripts/verify/README.md"',
+  ])
+    assert.equal(exigeRevue([f], base), true, f);
+});
+
+test("exigeRevue : seule l'extension .md exacte d'un index déclaré est dispensée ; .Md, .MD, .markdown l'exigent", () => {
+  const declares = ['scripts/a.md', 'scripts/a.Md', 'scripts/a.MD', 'scripts/a.markdown', 'scripts/a.md.txt'];
+  const base = { ...revueExigee.SANS_BASE, generes: declares };
+  assert.equal(exigeRevue(['scripts/a.md'], base), false, 'scripts/a.md');
+  for (const f of declares.slice(1)) assert.equal(exigeRevue([f], base), true, f);
+});
+
+test('exigeRevue : un index Markdown déclaré dont la citation git est mal formée exige la revue', () => {
+  const malForme = '"scripts/verify/README.md';
+  const base = { ...revueExigee.SANS_BASE, generes: ['scripts/verify/README.md', malForme, 'docs/a.md'] };
+  assert.equal(revueExigee.cheminLu(malForme), null);
+  assert.equal(exigeRevue([malForme], base), true);
+  assert.equal(exigeRevue(['"docs/a.md'], { ...base, generes: ['"docs/a.md'] }), true, 'hors de scripts/ aussi');
+});
+
+test("exigeRevue : un index Markdown déclaré reste exigé s'il est sensible, fichier des critères, CLAUDE.md ou sous un segment à point", () => {
+  const generes = ['scripts/verify/README.md', 'docs/revue/criteres.md', 'docs/CLAUDE.md', 'CLAUDE.md', '.claude/index.md', '.github/a.md', 'docs/.husky/a.md', 'docs/index.md'];
+  const base = { ...revueExigee.SANS_BASE, generes };
+  assert.equal(exigeRevue(['scripts/verify/README.md'], { ...base, sensibles: ['scripts/verify/**'] }), true, 'sensible');
+  assert.equal(exigeRevue(['docs/revue/criteres.md'], { ...base, criteres: ['docs/revue/criteres.md'] }), true, 'fichier des critères');
+  for (const f of ['docs/CLAUDE.md', 'CLAUDE.md', '.claude/index.md', '.github/a.md', 'docs/.husky/a.md']) assert.equal(exigeRevue([f], base), true, f);
+  assert.equal(exigeRevue(['docs/index.md'], base), false, 'témoin : index Markdown ordinaire');
+  const illisible = { ...base, illisible: 'contrat de origin/develop illisible (x)' };
+  for (const f of generes) assert.equal(exigeRevue([f], illisible), true, `base illisible : ${f}`);
+});
+
+test('lireBase : base de sujet, un index Markdown déclaré par le sujet seul reste exigé', () => {
+  const index = {
+    'origin/sujet/lot': [{ chemin: 'scripts/sujet.md', commande: 'node a.mjs' }, { chemin: 'scripts/commun.md', commande: 'node b.mjs' }],
+    'origin/develop': [{ chemin: 'scripts/commun.md', commande: 'node b.mjs' }],
+  };
+  const lire = (ref, chemin) => (chemin === 'scripts/docs/index-generes.json' ? JSON.stringify({ index: index[ref] ?? [] }) : null);
+  const base = revueExigee.lireBase('origin/sujet/lot', lire);
+  assert.equal(exigeRevue(['scripts/sujet.md'], base), true, 'déclaré par le sujet seul');
+  assert.equal(exigeRevue(['scripts/commun.md'], base), false, 'déclaré par les deux');
 });
 
 // Un sujet en retard sur develop : le contrat de develop s’ajoute au sien.

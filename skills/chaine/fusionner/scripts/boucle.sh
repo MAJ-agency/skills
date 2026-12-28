@@ -332,6 +332,35 @@ eligibilite() {
   return 0
 }
 
+# CI figée (ticket 2 de defauts-capitaine-precontrole, décision A-2) : file.sh lit « CI figée : <contrôles> » (vers
+# develop) ou « sujet/<nom> : CI figée : <contrôles> » (sous-PR) quand un contrôle exigé non conclu n'a pas été mis à
+# jour depuis 60 minutes ou plus (`etat_ci` de github.sh). Cas vécu : un statut CircleCI resté « en attente » sur un
+# workflow fini et vert ; la PR attendait sans fin, et rien ne le disait. `ci_figee <n>` le dit, une fois par sommet
+# (`FIGEES`, une ligne « numéro sommet », comme `ELIGIBLES`) : une ligne `[#n] CI FIGÉE : …` et un commentaire marqué
+# sur la PR, marqué `<!-- ci-figee-capitaine <sommet> -->`. La marque déjà sur la PR vaut la mémoire : une machine
+# recyclée (mémoire perdue) ou un second capitaine ne reposent pas le commentaire. Ni passage, ni renvoi (aucun compte
+# au plafond), ni relance de jobs : GitHub refuse la fusion tant qu'un statut exigé est en attente, et la relance se fait
+# par la CI ou par un push de la session. Une sous-PR figée ne tient pas son sujet. Lecture illisible : rien de dit, rien
+# de noté, au tour suivant.
+FIGEES="$COMMUN/boucle-figees"
+ci_figee() { # <n>
+  local lu sommet noms minutes ligne marque commentaires
+  lu=$(ci_figee_de "$1" 2>/dev/null) || return 0
+  [ -n "$lu" ] || return 0
+  IFS=$'\t' read -r sommet noms minutes <<<"$lu"
+  ! grep -qxF "$1 $sommet" "$FIGEES" 2>/dev/null || return 0
+  marque="<!-- ci-figee-capitaine $sommet -->"
+  commentaires=$(lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate 2>/dev/null) || return 0
+  if jq -es --arg m "$marque" 'any(.[][]; (.body // "") | contains($m))' <<<"$commentaires" >/dev/null 2>&1; then
+    echo "$1 $sommet" >>"$FIGEES"
+    return 0
+  fi
+  ligne="CI FIGÉE : $noms en attente depuis $minutes min sur le sommet ${sommet:0:7} : ni fusion ni renvoi ; relance : « Rerun workflow » dans la CI, ou un push de la session"
+  echo "[#$1] $ligne"
+  commenter "$1" "$marque"$'\n'"$ligne."$'\n\n'"Un contrôle exigé non conclu que rien n'a mis à jour depuis 60 minutes ou plus : le capitaine ne fusionne pas la PR tant qu'il n'est pas vert, et GitHub la refuse aussi. Ce commentaire n'est pas un renvoi : la PR reste dans la file.$PIED_DE_PAGE" &&
+    echo "$1 $sommet" >>"$FIGEES"
+}
+
 # CI rouge sur le sommet d'une PR de la file : une relance des jobs rouges, puis renvoi.
 # Tous les workflows du sommet comptent : « Secret Detection » vit dans « Security Scan », pas
 # dans « CI » (cas vécu : quatre PR restées rouges, jamais relancées ni renvoyées).
@@ -498,6 +527,44 @@ fourche_sautee() { # <n> <fichier de la sortie>
 # dernière pose de `à-fusionner`, puis le plus petit numéro), et les autres attendent leur tour
 # (`[#n] brouillon validé, attend son tour : …`). Dates illisibles (GitHub en panne) : aucun brouillon du sujet à ce
 # tour. `brouillons` : « sujet/<nom>:<numéro> », entre espaces, comme `tenus` ; « panne » à la place du numéro.
+# La mise à jour d'abord (spec strategie-de-ci, règles 2 et 3) : la sortie du brouillon lance la CI complète, qui doit
+# vérifier le code qui sera fusionné. `brouillon_a_jour` précède donc la ligne À SORTIR DU BROUILLON.
+# `brouillon_a_jour <n> <base>` : sortie 0, le brouillon peut sortir (à jour, mis à jour à l'instant, ou base qui n'exige
+# pas une branche à jour) ; 1, il ne sort pas à ce tour. La base décide par `exige_branche_a_jour` (github.sh) ; règle
+# illisible : mise à jour. Le geste est `sujet.sh relancer --brouillon` : index régénérés, push en avance rapide. Un
+# conflit hors index (2) renvoie la PR, qui reste en brouillon ; tout autre échec la laisse en brouillon et dans la file,
+# dit sur une ligne BROUILLON NON MIS À JOUR, repris au tour suivant, sans renvoi. L'échéance se relit avant la mise à
+# jour, qui rejoue le pre-push. `exige_lue` (traiter_sujets) garde la réponse pour develop, lue une fois par tour.
+brouillon_a_jour() {
+  local n=$1 base=$2 exige rc fin fichiers
+  if [[ "$base" == sujet/* ]]; then exige=$(exige_branche_a_jour "$base")
+  else
+    if [ -z "$exige_lue" ]; then
+      exige_lue=$(exige_branche_a_jour "$base")
+      [ "$exige_lue" != illisible ] || echo "[$base] règle de protection illisible (cause ci-dessus) : les brouillons validés sont mis à jour avant leur sortie"
+    fi
+    exige=$exige_lue
+  fi
+  [ "$exige" != non ] || return 0
+  ! echeance_passee || exit "$ECHEANCE_TUBE"
+  bash "$SUJET" relancer --brouillon "$n" 2>&1 | tee "$sortie" | sed "s#^#[\#$n] #"
+  rc=${PIPESTATUS[0]}
+  case "$rc" in
+    0) return 0 ;;
+    2)
+      fichiers=$(fichiers_en_conflit "$base" "$sortie")
+      bash "$outils/renvoyer.sh" "$n" "conflit avec $base hors index générés : ${fichiers:-voir la sortie de sujet.sh relancer}. Fusionner $base dans la branche et le résoudre ; la PR reste en brouillon" ;;
+    *)
+      fin=$({ grep . "$sortie" || true; } | tail -n 1 | tr -d '\r')
+      echo "[#$n] BROUILLON NON MIS À JOUR (sortie $rc) : ${fin:-aucun motif écrit} ; laissée en brouillon et dans la file, reprise au tour suivant (aucun renvoi)" ;;
+  esac
+  return 1
+}
+# Les fichiers d'une sortie 2 de `sujet.sh relancer` : la ligne `conflit avec <base> hors index générés :`, puis les
+# fichiers indentés de deux espaces ; la liste s'arrête à la première autre ligne (fin de ligne CRLF tolérée).
+fichiers_en_conflit() { # <base> <fichier de la sortie>
+  awk -v d="conflit avec $1 hors index générés :" '{ sub(/\r$/, "") } index($0, d) == 1 { f = 1; next } f && /^  [^ ]/ { sub(/^  /, ""); printf "%s`%s`", (k++ ? ", " : ""), $0; next } { f = 0 }' "$2"
+}
 choisir_brouillons() { # <file lue> <sous-PR en route>
   local sujet n d choix lignes
   while IFS= read -r sujet; do
@@ -514,7 +581,7 @@ choisir_brouillons() { # <file lue> <sous-PR en route>
   printf ' '
 }
 traiter_sujets() {
-  local n etat sujet rc tient par liste lue enroute verrou geste tenus=' ' suspendus=' ' brouillons
+  local n etat sujet rc tient par liste lue enroute verrou geste tenus=' ' suspendus=' ' brouillons exige_lue=''
   verifier_arret
   # Séries par spec et piles : regroupées d'office (hors prio:haute et hors-sujet).
   bash "$SUJET" regrouper-series 2>&1 | sed 's#^série #[sujets] REGROUPÉE série #; s#^#  #'
@@ -524,6 +591,11 @@ traiter_sujets() {
   if [ -n "$lue" ] && [ -f "$ELIGIBLES" ]; then
     awk -F '\t' 'NR == FNR { if ($2 == "CI en cours" || $2 ~ /^sujet\/[^ ]+ : CI en cours$/) k[$1]; next } { split($0, c, " ") } c[1] in k' \
       <(printf '%s\n' "$liste") "$ELIGIBLES" >"$ELIGIBLES.nouveau" && mv "$ELIGIBLES.nouveau" "$ELIGIBLES"
+  fi
+  # La mémoire de la CI figée ne garde que les PR encore dans la file.
+  if [ -n "$lue" ] && [ -f "$FIGEES" ]; then
+    awk -F '\t' 'NR == FNR { k[$1]; next } { split($0, c, " ") } c[1] in k' \
+      <(printf '%s\n' "$liste") "$FIGEES" >"$FIGEES.nouveau" && mv "$FIGEES.nouveau" "$FIGEES"
   fi
   # Sous-PR en route, « sujet<TAB>numéro<TAB>état », dans l'ordre de file.sh (numéro croissant).
   enroute=$(awk -F '\t' -v s="$sautees" 'index(s, " " $1 " ") == 0 && match($2, /^sujet\/[^ ]+ : /) {
@@ -589,15 +661,17 @@ traiter_sujets() {
         esac ;;
     esac
     case "$etat" in
-      # P-79 : l'agent capitaine sort du brouillon la PR validée, et la sortie du brouillon lance sa CI ; la boucle la
-      # reprend au tour suivant.
+      # P-79 : la PR validée est mise à jour avec sa base (`brouillon_a_jour`), puis l'agent capitaine la sort du
+      # brouillon, ce qui lance sa CI ; la boucle la reprend au tour suivant.
       'brouillon validé')
-        echo "[#$n] À SORTIR DU BROUILLON (develop, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
+        ! brouillon_a_jour "$n" develop ||
+          echo "[#$n] À SORTIR DU BROUILLON (develop, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
       sujet/*' : brouillon validé')
         sujet=${etat%% : *}
         case "$brouillons" in
           *" $sujet:$n "*)
-            echo "[#$n] À SORTIR DU BROUILLON ($sujet, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
+            ! brouillon_a_jour "$n" "$sujet" ||
+              echo "[#$n] À SORTIR DU BROUILLON ($sujet, validée le $(date_de_validation "$n" || echo '?')) : l'agent capitaine la sort du brouillon (update_pull_request, draft: false)" ;;
           *" $sujet:panne "*) echo "[#$n] REPRISE à la veille suivante : événements illisibles (GitHub), aucun brouillon de $sujet n'est sorti à ce tour" ;;
           *" $sujet:"*)
             par=${brouillons#*" $sujet:"}
@@ -610,6 +684,7 @@ traiter_sujets() {
       # (les autres attendent leur tour, plus haut, sans lecture), voit son verdict contrôlé avant sa CI, une fois par
       # sommet ; renvoyée (sortie 4), elle rend son sujet.
       'CI en cours') eligibilite "$n" develop ;;
+      'CI figée : '* | sujet/*' : CI figée : '*) ci_figee "$n" ;;
       sujet/*' : CI en cours')
         if ! eligibilite "$n" "$tient"; then
           geste='renvoyée'
@@ -640,10 +715,8 @@ traiter_sujets() {
         geste="sortie $rc de relancer"
         [ "$rc" != 7 ] || geste="$geste$(date_du_verrou "$n" "$sortie")"
         case "$rc" in
-          # Conflit hors index : `relancer` écrit `conflit avec <sujet> hors index générés :`, puis les fichiers indentés de
-          # deux espaces ; la liste s'arrête à la première autre ligne (fin de ligne CRLF tolérée).
           2)
-            fichiers=$(awk -v d="conflit avec ${etat%% :*} hors index générés :" '{ sub(/\r$/, "") } index($0, d) == 1 { f = 1; next } f && /^  [^ ]/ { sub(/^  /, ""); printf "%s`%s`", (k++ ? ", " : ""), $0; next } { f = 0 }' "$sortie")
+            fichiers=$(fichiers_en_conflit "${etat%% :*}" "$sortie")
             bash "$outils/renvoyer.sh" "$n" "conflit avec ${etat%% :*} hors index générés : ${fichiers:-voir la sortie de sujet.sh relancer}. Fusionner ${etat%% :*} dans la branche et le résoudre" ;;
           # Classée sur la DERNIÈRE ligne de relancer (son `sortir`), jamais sur un motif cherché dans toute la sortie :
           # celle d'un hook relayée peut porter ces mots. Trace de husky (A-22) : le pre-push refuse la mise à jour,
@@ -889,6 +962,11 @@ while :; do
       elif [[ "$derniere" == *"CI non déclenchée"* ]]; then
         echo "[#$n] sans CI : de côté jusqu'à la prochaine fusion"
         attente_fusion="$attente_fusion$n "
+      elif [[ "$derniere" == "[#$n] checks exigés toujours en attente après 60 min"* ]]; then
+        # Un contrôle exigé encore en attente au bout de l'attente du passage (A-2) : la PR est mise de côté, jamais un
+        # ARRÊT de toute la boucle ; la file la dira « CI figée » si rien ne le met à jour.
+        echo "[#$n] CI toujours en attente : de côté jusqu'à la prochaine fusion"
+        attente_fusion="$attente_fusion$n "
       elif [[ "$derniere" == "[#$n] push refusé par le hook pre-push"* ]]; then
         # Trace de husky : le hook refuse la mise à jour, la PR est à corriger. Renvoyée avec la sortie du hook ;
         # sautée si le renvoi échoue. Un refus du distant (sans trace) tombe dans l'ARRÊT ci-dessous.
@@ -907,8 +985,10 @@ while :; do
     *) echo "ARRÊT sur #$n (sortie $rc)"; exit "$rc" ;;
   esac
 done
-attente=$(bash "$outils/file.sh" | awk -F '\t' '$2 ~ /CI en cours$/ { printf " #%s", $1 }')
-echo "FILE VIDE $(date +%H:%M)${attente:+ (CI en cours :$attente)}"
+fin_file=$(bash "$outils/file.sh") || fin_file=''
+attente=$(awk -F '\t' '$2 ~ /CI en cours$/ { printf " #%s", $1 }' <<<"$fin_file")
+figees=$(awk -F '\t' '$2 ~ /CI figée : / { printf " #%s", $1 }' <<<"$fin_file")
+echo "FILE VIDE $(date +%H:%M)${attente:+ (CI en cours :$attente)}${figees:+ (CI figée :$figees)}"
 # Pour le compte rendu : sujets prêts à livrer, et séries de la file à proposer au regroupement.
 echo "SUJETS"; bash "$SUJET" etat 2>/dev/null || true
 echo "SÉRIES restantes (préfixe de branche ou prio:haute : à proposer, sujet.sh regrouper <nom> <pr>…)"; bash "$SUJET" series 2>/dev/null || true

@@ -27,6 +27,7 @@ import {
   NON_EXIGEE,
   SORTIES,
   TICKET_INTROUVABLE,
+  casDeRegle,
   cheminDuDiff,
   doubleRelecture,
   enTeteDeRegle,
@@ -774,7 +775,8 @@ test("l'en-tête d'une règle : les formes lues, et ce qui est refusé plutôt q
     ['clé en double dans un mappage plié', regle('R', { criticite: 'criticality:\n  {\n    level: high,\n    level: low,\n  }\n' })],
     ['clé vide dans un mappage', regle('R', { criticite: 'criticality: { : high }\n' })],
     ['texte puis mappage', regle('R', { criticite: 'criticality: haute { level: high }\n' })],
-    ['clé entre guillemets', regle('R', { criticite: '"criticality": high\n' })],
+    ['clé entre guillemets dans un mappage en ligne', regle('R', { criticite: 'criticality: { "level": high }\n' })],
+    ['clé en double, nue puis entre guillemets', regle('R', { criticite: 'criticality: low\n"criticality": high\n' })],
     ['code en texte', regle('R', { code: 'code: apps/a.ts\n' })],
     ['code en mappage', regle('R', { code: 'code:\n  fichier: apps/a.ts\n' })],
     ['liste non refermée', regle('R', { code: 'code: [ apps/a.ts\n' })],
@@ -807,8 +809,6 @@ test("l'en-tête d'une règle : une clé entre guillemets, une étiquette, une a
   assert.deepEqual(causes(juge(g5)), [`RULE_ALL_FAC-16 · ${EN_TETE_ILLISIBLE} · ${R16} · origin/develop`], 'g5, le statut derrière une clé entre guillemets');
   // Les quatre traits, hors des trois clés lues aussi : premier niveau, mappage ou liste en ligne, entrée de liste.
   for (const [nom, lignes] of [
-    ['clé entre guillemets au premier niveau', '"note": x\n'],
-    ['clé entre apostrophes dans un mappage en bloc', "criticality:\n  'level': high\n"],
     ['clé entre guillemets dans un mappage en ligne', 'sources2: { "ref": a }\n'],
     ['étiquette au premier niveau', 'criticality: !!str high\n'],
     ['étiquette dans une liste en ligne', 'epics: [ !!str facture ]\n'],
@@ -824,7 +824,7 @@ test("l'en-tête d'une règle : une clé entre guillemets, une étiquette, une a
     assert.throws(() => enTeteDeRegle(regle('RULE_ALL_FAC-16', { criticite: lignes })), Illisible, nom);
   // Ce qui n'est pas un de ces traits reste lu : le texte d'un scalaire en bloc, un guillemet ou une étoile dans un texte.
   // Un scalaire en bloc ou plié n'est pas dans la liste fermée (A-143) : il était lu, il est refusé.
-  assert.throws(() => enTeteDeRegle(regle('RULE_ALL_FAC-16', { criticite: `${HAUTE_BLOC}note: |\n  "une ligne de texte\n  * une puce, !important, &co\n`, code: CODE_BLOC })), { message: /^ligne 11 : une valeur nue commence par/ }, 'A-143, un scalaire en bloc');
+  assert.throws(() => enTeteDeRegle(regle('RULE_ALL_FAC-16', { criticite: `${HAUTE_BLOC}note: |\n  "une ligne de texte\n  * une puce, !important, &co\n`, code: CODE_BLOC })), { message: /^ligne 11 : une valeur nue ne commence pas par ce signe/ }, 'A-143, un scalaire en bloc');
   assert.throws(() => enTeteDeRegle(regle('RULE_ALL_FAC-16', { criticite: `${HAUTE_BLOC}autre: >-\n  'encore\n`, code: CODE_BLOC })), Illisible, 'A-143, un scalaire plié');
   const lu = enTeteDeRegle(regle('RULE_ALL_FAC-16', { criticite: `${HAUTE_BLOC}titre2: le "total" d'une facture, *à peu près*, c'est 100 % !\nautre2: x # un commentaire : "pas une chaîne, !important, &co\n`, code: CODE_BLOC }));
   assert.deepEqual(lu, { niveau: 'high', code: [CODE], enVigueur: true });
@@ -870,19 +870,19 @@ assert.deepEqual([EN_TETE_ILLISIBLE, TICKET_INTROUVABLE], ['en-tête illisible',
 test("la liste fermée : chaque forme de ligne admise est lue, et la même, abîmée d'un caractère, rend l'en-tête « illisible » avec le numéro de sa ligne (A-143)", () => {
   // [la forme, les lignes lues, ce qui en est lu, les mêmes lignes abîmées d'un caractère → la ligne refusée]
   const FORMES = [
-    ['`clé: nu`', 'criticality: high\n', HAUTE, { 'criticality:high\n': 2, '1a: x\ncriticality: high\n': 2, 'criticality: haute\nextensions:\n  criticality: low\n': 2, 'criticality : high\n': 2, 'criticality: -high\n': 2, 'criticality: high:\n': 2, 'criticality: hi: gh\n': 2, 'criticality: high\n  x\n': 3, ' criticality: high\n': 2, 'criticality: @high\n': 2, 'criticality: |\n': 2, 'criticality: >\n': 2, 'criticality: !high\n': 2, 'criticality: &a high\n': 2, 'criticality: *a\n': 2, '? criticality: high\n': 2, 'criticality: high\n: x\n': 3 }],
+    ['`clé: nu`', 'criticality: high\n', HAUTE, { 'criticality:high\n': 2, '1a: x\ncriticality: high\n': 2, 'criticality: haute\nextensions:\n  criticality: low\n': 2, 'criticality : high\n': 2, 'criticality: -high\n': 2, 'criticality: high:\n': 2, 'criticality: hi: gh\n': 2, 'criticality: high\n  x\n': 2, ' criticality: high\n': 2, 'criticality: @high\n': 2, 'criticality: |\n': 2, 'criticality: >\n': 2, 'criticality: !high\n': 2, 'criticality: &a high\n': 2, 'criticality: *a\n': 2, '? criticality: high\n': 2, 'criticality: high\n: x\n': 3 }],
     ['`clé: nu`, un `#` collé est du texte', 'note: a#b\ncriticality: high\n', HAUTE, { 'note: a#b: c\ncriticality: high\n': 2 }],
-    ['`clé: "…"`', 'criticality: "high"\n', HAUTE, { 'criticality: "high\n': 2, 'criticality: "high"x\n': 2, 'criticality: "high"#c\n': 2, 'criticality: "hi\\gh"\n': 2, 'criticality: "hi\\x67h"\n': 2, '"criticality": high\n': 2, 'criticality: "high" "low"\n': 2 }],
+    ['`clé: "…"`', 'criticality: "high"\n', HAUTE, { 'criticality: "high\n': 2, 'criticality: "high"x\n': 2, 'criticality: "high"#c\n': 2, 'criticality: "hi\\gh"\n': 2, 'criticality: "hi\\x67h"\n': 2, '"criticality":high\n': 2, '"criti\\"cality": high\n': 2, 'criticality: "high" "low"\n': 2 }],
     ['`clé: "…"`, `\\"` et `\\\\` sont les seuls échappements', 'note: "a \\" b \\\\ c"\ncriticality: high\n', HAUTE, { 'note: "a \\n b"\ncriticality: high\n': 2 }],
-    ["`clé: '…'`", "criticality: 'high'\n", HAUTE, { "criticality: 'high\n": 2, "criticality: 'high''\n": 2, "criticality: 'high'x\n": 2, "'criticality': high\n": 2 }],
-    ['`clé:` puis un mappage plus profond', 'criticality:\n  level: high\n  by: agent\n', HAUTE, { 'criticality:\n  level:high\n  by: agent\n': 3, 'criticality:\n  level : high\n  by: agent\n': 3, 'criticality:\n  level: high\n   by: agent\n': 4, 'criticality:\n  level: high\n by: agent\n': 4, 'criticality:\n  level: high\n  level: low\n': 4, 'criticality:\n\tlevel: high\n': 3, [`criticality:\n${String.fromCharCode(0xa0)}level: high\n`]: 3, 'criticality:\n  ? level: high\n': 3, 'criticality:\n  "level": high\n': 3, 'criticality:\n  level: high\n    x\n': 4, 'criticality:\n  |\n  level: high\n': 3, 'criticality:\n  level: high\n  by:agent\n': 4 }],
+    ["`clé: '…'`", "criticality: 'high'\n", HAUTE, { "criticality: 'high\n": 2, "criticality: 'high''\n": 2, "criticality: 'high'x\n": 2, "'criticality':high\n": 2, "'criti''cality': high\n": 2 }],
+    ['`clé:` puis un mappage plus profond', 'criticality:\n  level: high\n  by: agent\n', HAUTE, { 'criticality:\n  level:high\n  by: agent\n': 3, 'criticality:\n  level : high\n  by: agent\n': 3, 'criticality:\n  level: high\n   by: agent\n': 4, 'criticality:\n  level: high\n by: agent\n': 4, 'criticality:\n  level: high\n  level: low\n': 4, 'criticality:\n\tlevel: high\n': 3, [`criticality:\n${String.fromCharCode(0xa0)}level: high\n`]: 3, 'criticality:\n  ? level: high\n': 3, 'criticality:\n  "level":high\n': 3, 'criticality:\n  level: high\n    x\n': 2, 'criticality:\n  |\n  level: high\n': 3, 'criticality:\n  level: high\n  by:agent\n': 4 }],
     ['`clé: { … }`', 'criticality: { level: high, by: agent, reason: "a, level: low" }\n', HAUTE, { 'criticality: { level:high }\n': 2, 'criticality: { level: high, }\n': 2, 'criticality: { level: high\n': 2, 'criticality: { level: high } x\n': 2, 'criticality: { level: high }#c\n': 2, 'criticality: { level: high, level: low }\n': 2, 'criticality: { level: { a: high } }\n': 2, 'criticality: { level: high, by }\n': 2, 'criticality: { level: hi[gh }\n': 2, 'criticality: { level: high, "by": agent }\n': 2, 'criticality: { ? level : high }\n': 2, 'criticality: { level: !!str high }\n': 2, 'criticality: { level: high,\n  by: agent }\n': 2, 'criticality: { true: a, level: high }\n': 2, 'criticality: { level: low, reason: voir: ici }\n': 2, 'criticality: { level: high, by: &a agent }\n': 2, 'criticality: { level: high, by: *a }\n': 2 }],
     ['`clé: {}` et `clé: []`', 'extensions: {}\nepics: []\ncriticality: high\n', HAUTE, { 'extensions: {}}\ncriticality: high\n': 2, 'epics: []]\ncriticality: high\n': 2 }],
-    ['`clé:` puis `- nu`, `- "…"`, `- \'…\'`', 'criticality: high\ncode:\n  - apps/a.ts\n  - "apps/b, c.ts"\n  - \'apps/l\'\'un.ts\'\n  - apps/api/total#1.ts # le total\n', { ...HAUTE, code: ['apps/a.ts', 'apps/b, c.ts', "apps/l'un.ts", 'apps/api/total#1.ts'] }, { 'code:\n  -apps/a.ts\n': 3, 'code:\n  - apps/a.ts\n  -bapps/b.ts\n': 4, 'code:\n  -  apps/a.ts\n': 3, 'code:\n  - - apps/a.ts\n': 3, 'code:\n  -\n': 3, 'code:\n  - apps/a.ts\n    b.ts\n': 4, 'code:\n  - apps/a.ts\n   - b.ts\n': 4, 'code:\n  - |\n    apps/a.ts\n': 3, 'code:\n  - >-\n    apps/a.ts\n': 3, 'code:\n  - 12\n': 2, 'code:\n  - true\n': 2, 'code:\n  - False\n': 2, 'code:\n  - null\n': 2, 'code:\n  - .inf\n': 2, 'code:\n  - .NaN\n': 2, 'code:\n  - 1e3\n': 2, 'code:\n  - 0x1f\n': 2, 'code:\n  - 0o17\n': 2, 'code:\n  - ""\n': 2, 'code:\n  - a: b\n': 2, 'code:\n  - *c\n': 3, 'code:\n  - !!str a.ts\n': 3, 'code:\n  - "apps\\/a.ts"\n': 3, 'code:\n  - apps/a.ts\n  b: c\n': 4, 'code: apps/a.ts\n': 2 }],
+    ['`clé:` puis `- nu`, `- "…"`, `- \'…\'`', 'criticality: high\ncode:\n  - apps/a.ts\n  - "apps/b, c.ts"\n  - \'apps/l\'\'un.ts\'\n  - apps/api/total#1.ts # le total\n', { ...HAUTE, code: ['apps/a.ts', 'apps/b, c.ts', "apps/l'un.ts", 'apps/api/total#1.ts'] }, { 'code:\n  -apps/a.ts\n': 3, 'code:\n  - apps/a.ts\n  -bapps/b.ts\n': 4, 'code:\n  -  apps/a.ts\n': 3, 'code:\n  - - apps/a.ts\n': 3, 'code:\n  -\n': 3, 'code:\n  - apps/a.ts\n    b: c\n': 4, 'code:\n  - apps/a.ts\n   - b.ts\n': 4, 'code:\n  - |\n    apps/a.ts\n': 3, 'code:\n  - >-\n    apps/a.ts\n': 3, 'code:\n  - 12\n': 2, 'code:\n  - true\n': 2, 'code:\n  - False\n': 2, 'code:\n  - null\n': 2, 'code:\n  - .inf\n': 2, 'code:\n  - .NaN\n': 2, 'code:\n  - 1e3\n': 2, 'code:\n  - 0x1f\n': 2, 'code:\n  - 0o17\n': 2, 'code:\n  - ""\n': 2, 'code:\n  - a: b\n': 2, 'code:\n  - *c\n': 3, 'code:\n  - !!str a.ts\n': 3, 'code:\n  - "apps\\/a.ts"\n': 3, 'code:\n  - apps/a.ts\n  b: c\n': 4, 'code: apps/a.ts\n': 2 }],
     ['un chemin que les guillemets rendent texte, un guillemet échappé, des deux-points collés', 'criticality: high\ncode:\n  - "12"\n  - \'true\'\n  - "apps/q\\"r\\\\s.ts"\n  - a:b.ts\n', { ...HAUTE, code: ['12', 'true', 'apps/q"r\\s.ts', 'a:b.ts'] }, {}],
     ['des espaces en fin de ligne', 'criticality:  \n  {  \n    level: high,  \n  }  \nnote: "x"  \nautre: y  \n', HAUTE, {}],
     ['plusieurs espaces avant un commentaire', 'criticality: high   # trois espaces\ncode:\n  - apps/a.ts    # quatre\n', { ...HAUTE, code: ['apps/a.ts'] }, {}],
-    ['`clé: nu`, ce qui ne commence pas un texte nu', 'note: x\ncriticality: high\n', HAUTE, Object.fromEntries(['!x', '&a x', '*a', '@x', '%x', '`x`', '|', '>', '- x', '? x', ', x', ']x', '}x', 'a:', '-x', '~'].map((v) => [`note: ${v}\ncriticality: high\n`, 2]))],
+    ['`clé: nu`, ce qui ne commence pas un texte nu', 'note: x\ncriticality: high\n', HAUTE, Object.fromEntries(['!x', '&a x', '*a', '@x', '%x', '`x`', '|', '>', '- x', '? x', ', x', ']x', '}x', 'a:', '- ', '~', '~ # rien', '='].map((v) => [`note: ${v}\ncriticality: high\n`, 2]))],
     ['`clé:` puis une liste au retrait de sa clé', 'code:\n- apps/a.ts\n- apps/b.ts\ncriticality: high\n', { ...HAUTE, code: ['apps/a.ts', 'apps/b.ts'] }, { 'code:\n- apps/a.ts\n -apps/b.ts\ncriticality: high\n': 4 }],
     ['`clé: [ … ]`', 'criticality: high\ncode: [ "apps/b, c.ts", apps/a.ts, \'apps/d.ts\' ] # trois\n', { ...HAUTE, code: ['apps/b, c.ts', 'apps/a.ts', 'apps/d.ts'] }, { 'code: [ apps/a.ts, ]\n': 2, 'code: [ apps/a.ts\n': 2, 'code: [ apps/a.ts ] x\n': 2, 'code: [ [ apps/a.ts ] ]\n': 2, 'code: [ apps/a.ts, b{.ts ]\n': 2, 'code: [ 12 ]\n': 2, 'code: [ apps/a.ts,\n  apps/b.ts ]\n': 2, 'code: [ >-\n      apps/a.ts ]\n': 2, 'code: [ apps/a.ts,, b.ts ]\n': 2, 'code: [ a: b ]\n': 2, 'code: [ &a apps/a.ts ]\n': 2, 'code: [ *a ]\n': 2, 'code: [ apps/a.ts # c ]\n': 2 }],
     ['`- clé: valeur` puis ses clés au retrait de la première', 'sources:\n  - ref: réunion du 2026-11-10\n    path: docs/r.md\n  - ref: autre\ncriticality: high\n', HAUTE, { 'sources:\n  - ref: a\n    path:docs/r.md\ncriticality: high\n': 4, 'sources:\n  - ref: a\n   path: docs/r.md\ncriticality: high\n': 4, 'sources:\n  - ref: a\n    ref: b\ncriticality: high\n': 4 }],
@@ -890,7 +890,7 @@ test("la liste fermée : chaque forme de ligne admise est lue, et la même, abî
     ['`- { … }` et `- [ … ]`', 'sources:\n  - { ref: "réunion, point 3", path: docs/r.md }\n  - [ a, b ]\ncriticality: high\n', HAUTE, { 'sources:\n  - { ref: a, path: b\ncriticality: high\n': 3 }],
     ['`clé:` sans rien', 'extensions:\ncriticality: high\n', HAUTE, { 'criticality:\n': 2 }],
     ['ligne vide, ligne d\'espaces, commentaire à tout retrait, commentaire de fin de ligne', '# en tête\n\n   \ncriticality: # à la ligne\n      # plus profond\n  level: high # ici\n # entre deux\n  by: agent\n', HAUTE, { 'criticality:\n  level: high# ici\n': 2 }],
-    ['`validation.status` hors vigueur', 'criticality: high\nvalidation:\n  status: rejected\n', { ...HAUTE, enVigueur: false }, { 'criticality: high\nvalidation:\n  status:rejected\n': 4, 'criticality: high\nvalidation: { status:rejected }\n': 3, [`criticality: high\nvalidation:\n${String.fromCharCode(0xa0)}status: rejected\n`]: 4, 'criticality: high\nvalidation:\n  status: rejected\n    x\n': 5, 'criticality: high\nvalidation:\n |\n status: rejected\n': 4, [`criticality: high\nvalidation: { status: rejected${String.fromCharCode(0xa0)}}\n`]: 3 }],
+    ['`validation.status` hors vigueur', 'criticality: high\nvalidation:\n  status: rejected\n', { ...HAUTE, enVigueur: false }, { 'criticality: high\nvalidation:\n  status:rejected\n': 4, 'criticality: high\nvalidation: { status:rejected }\n': 3, [`criticality: high\nvalidation:\n${String.fromCharCode(0xa0)}status: rejected\n`]: 4, 'criticality: high\nvalidation:\n |\n status: rejected\n': 4, [`criticality: high\nvalidation: { status: rejected${String.fromCharCode(0xa0)}}\n`]: 3 }],
     ['clé de 100 caractères', `${'k'.repeat(100)}: x\ncriticality: high\n`, HAUTE, { [`${'k'.repeat(101)}: x\ncriticality: high\n`]: 2 }],
     ['un en-tête vide', '\n', { niveau: null, code: [], enVigueur: true }, {}],
   ];
@@ -922,6 +922,73 @@ test("la liste fermée : chaque forme de ligne admise est lue, et la même, abî
   assert.throws(() => lit('? criticality\n: high\n'), { message: /^ligne 2 : / }, 'C20 : une clé explicite');
   assert.throws(() => lit('  criticality: high\n'), { message: /^ligne 2 : l'en-tête ne commence pas en première colonne/ });
   assert.throws(() => lit('- a\n'), { message: /^ligne 2 : / }, 'une liste au premier niveau');
+});
+
+test("quatre écritures valides en YAML que le lecteur refusait sont lues ; tout ce qui s'en approche sans en être une seule lecture reste « illisible » (A-28 de la spec paquet-des-skills)", () => {
+  // Un texte nu qui commence par un signe que YAML ne réserve pas, ou par `-`, `~` ou `=` suivis d'un texte.
+  for (const debut of ['« Année neuve » sur demande', '— sans objet', '§ 4, point 2', '(à revoir) le total', '/api/total', '…', '≥ 18 ans', '-1', '~20 % du total', '~ vingt', '= la somme'])
+    assert.deepEqual(lit(`note: ${debut}\ncas:\n  - ${debut}\ncriticality: high\n`), HAUTE, debut);
+  // Une clé entre guillemets ou entre apostrophes est la même clé que nue, et un texte même quand elle s'écrit comme un nombre.
+  assert.deepEqual(lit("valeurs:\n  - cle: niveaux\n    noms:\n      '0': Siège\n      \"1\": Agence\n      'true': Oui\n  - '0': a\n    b: c\ncriticality: high\n"), HAUTE);
+  assert.deepEqual(lit("'criticality':\n  \"level\": low\n'validation':\n  'status': rejected\n\"code\":\n  - a.ts\n"), { niveau: 'low', code: ['a.ts'], enVigueur: false });
+  // Un mappage ou une liste en ligne, dans un autre.
+  assert.deepEqual(lit('config:\n  - { key: circuit, value: [siege, agence], detail: { a: [b, { c: d }], e: {} } }\ncriticality: { level: high, by: [a, b] }\n'), HAUTE);
+  assert.deepEqual(lit('criticality:\n  {\n    level: high,\n    by: { a: b },\n  }\n'), HAUTE);
+  assert.deepEqual(lit(`note: ${'['.repeat(8)}${']'.repeat(8)}\ncriticality: high\n`), HAUTE);
+  // Un texte nu sous sa clé, sur une ligne ou plié sur plusieurs, comme un formateur l'écrit : ses lignes se joignent par une espace.
+  const plie = 'criticality:\n  level: high\n  reason:\n    Une erreur ferait partir une facture fausse,\n    « deux fois » au même client.\n  by: agent\n';
+  assert.deepEqual(lit(plie), HAUTE);
+  assert.deepEqual(lit('validation:\n  status:\n    rejected\ncriticality:\n  high\n'), { ...HAUTE, enVigueur: false });
+  assert.deepEqual(casDeRegle(enTete("extensions:\n  casNonRetenus:\n    - id: x\n      reason:\n        Le cas n'arrive\n        jamais.\n")).casNonRetenus, [{ id: 'x', reason: "Le cas n'arrive jamais." }]);
+  // Le même texte, commencé sur la ligne de sa clé ou du tiret : ce que Prettier écrit quand la première ligne y tient.
+  assert.deepEqual(lit("criticality:\n  level: high\n  reason: Une facture fausse\n    part deux fois,\n    - 5 % compris.\n  by: agent\nnotes:\n  - un texte\n    « suivi »\n  - http://a.test\n    http://b.test\n".replace('- 5', '-5')), HAUTE);
+  assert.deepEqual(lit('criticality: high\nvalidation:\n  status: rejected\n    à tort\n'), HAUTE, 'un autre statut que `rejected`, comme le lit YAML');
+  // Une chaîne entre guillemets, seule sous sa clé : ce que Prettier écrit quand elle est trop longue pour la ligne de la clé.
+  assert.deepEqual(lit("criticality:\n  level: high\n  reason:\n    \"Une facture : fausse\" # oui\ncode:\n  - a.ts\nvalidation:\n  status:\n    'rejected'\n"), { ...HAUTE, code: ['a.ts'], enVigueur: false });
+  const ABIMEES = {
+    "criticality: low\n'criticality': high\n": 3, // la même clé, écrite des deux façons
+    "criticality:\n  level: low\n  'level': high\n": 4,
+    "n:\n  '0': a\n  \"0\": b\n": 4,
+    "'': a\n": 2,
+    [`'${'k'.repeat(101)}': a\n`]: 2,
+    "'a' : b\n": 2,
+    "'a':b\n": 2,
+    'criticality: { level: low, "level": high }\n': 2,
+    'a: { b: [c, d }\n': 2,
+    'a: { b: [c, ] }\n': 2,
+    'a: { b: { c: d, c: e } }\n': 2,
+    'a: [b: { c: d }]\n': 2,
+    [`a: ${'['.repeat(9)}${']'.repeat(9)}\n`]: 2,
+    'criticality:\n  level: low\n  reason:\n    un texte\n    level: high\n': 6, // une paire dans le texte
+    'validation:\n  status:rejected\n': 3, // l'espace oubliée
+    'validation:\n  un texte\n  status:rejected\n': 4,
+    'a:\n  un texte :\n  suite\n': 3,
+    'a:\n  un texte # et un commentaire\n': 3,
+    'a:\n  un texte\n  # un commentaire\n  suite\n': 5,
+    'a:\n  un texte\n\n  suite\n': 5,
+    'a:\n\n  un texte\n': 4,
+    'a:\n  un texte\n    suite\n': 4,
+    'a:\n    un texte\n  suite\n': 4,
+    'a:\n  un texte\n  - suite\n': 4,
+    'a: # un commentaire\n  un texte\n': 3,
+    'a: un texte\n  suite : fin\n': 3,
+    'a: un texte\n  level: high\n': 3,
+    'a: un texte\n  suite\n    suite\n': 4,
+    'a: un texte # un commentaire\n  suite\n': 3,
+    'a: un texte\n\n  suite\n': 4,
+    'a: "un texte"\n  suite\n': 3,
+    'a: [b]\n  suite\n': 3,
+    'a:\n  - un texte\n   level: high\n': 4,
+    'a:\n  "un texte\n  suite"\n': 3,
+    'a:\n  "un texte" suite\n': 3,
+    'a:\n  "un texte"\n  suite\n': 4,
+    'a:\n\n  "un texte"\n': 4,
+    'a: # un commentaire\n  "un texte"\n': 3,
+    'a: <<\n': 2,
+    'criticality:\n  0: x\n  level: low\n': 3,
+    'code:\n  -a.ts\n': 3,
+  };
+  for (const [abimee, n] of Object.entries(ABIMEES)) assert.throws(() => lit(abimee), (e) => e instanceof Illisible && e.message.startsWith(`ligne ${n} : `), `${JSON.stringify(abimee)} → ligne ${n}`);
 });
 
 test("les deux formes qu'un formateur donne à un mappage ou à une liste en ligne trop longs sont lues à leurs retraits exacts ; toute autre écriture sur plusieurs lignes est « illisible » (A-143)", () => {
@@ -1009,7 +1076,7 @@ test("les deux formes qu'un formateur donne à un mappage ou à une liste en lig
   assert.deepEqual(lit(imbrique), { niveau: 'high', code: ['apps/web/src/app/(compte)/[id]/page.tsx', 'apps/api/src/facture/total.ts'], enVigueur: false }, 'à tous les retraits : sous une clé, dans un élément de liste, en élément de liste');
   // Ce que le même formateur écrit et qui reste hors liste : un texte nu à virgule, coupé en deux entrées dont la
   // seconde n'a pas de valeur ; une chaîne pliée sur deux lignes (`--prose-wrap always`).
-  assert.throws(() => lit('criticality:\n  {\n    level: high,\n    by: agent,\n    reason: Une erreur coûte de l argent au client et au cabinet,\n    et personne ne la voit avant la clôture du mois,\n  }\n'), { message: /^ligne 7 : dans un mappage en ligne, attendu `clé: scalaire`/ });
+  assert.throws(() => lit('criticality:\n  {\n    level: high,\n    by: agent,\n    reason: Une erreur coûte de l argent au client et au cabinet,\n    et personne ne la voit avant la clôture du mois,\n  }\n'), { message: /^ligne 7 : dans un mappage en ligne, attendu `clé: valeur`/ });
   assert.throws(() => lit('criticality:\n  level: high\n  by: agent\n  reason:\n    "Une erreur sur le total coûte de l argent au client et au cabinet, et\n    personne ne la voit avant la clôture du mois"\n'), { message: /^ligne 6 : / });
   // La forme, abîmée d'un caractère ou d'une ligne → la ligne refusée.
   const plie = 'criticality:\n  {\n    level: high,\n    by: agent,\n  }\n';
@@ -1040,7 +1107,7 @@ test("les deux formes qu'un formateur donne à un mappage ou à une liste en lig
     'criticality:\n  {\n    level: high,\n    by: agent,\n  ]\n': 6,
     'criticality:\n  {\n    level: high,\n    level: low,\n  }\n': 5,
     'criticality:\n  {\n    level:high,\n  }\n': 4,
-    'criticality:\n  {\n    level: high,\n    by: { a: b },\n  }\n': 5,
+    'criticality:\n  {\n    level: high,\n    by: { a: b,\n  }\n': 5,
     'criticality:\n  {\n    level: high,\n    reason: voir\n      la suite,\n  }\n': 5,
     'criticality:\n  {\n    level: high,\n    reason: "voir\n      la suite",\n  }\n': 5,
     'criticality:\n  {\n    ? level : high,\n  }\n': 4,
@@ -1119,13 +1186,13 @@ test("la troisième forme du formateur : `clé:` puis, à la ligne suivante exac
     'criticality:\n  { level:high }\n': 3,
     'criticality:\n  { level: high, level: low }\n': 3,
     'criticality:\n  { level: low, "level": high }\n': 3,
-    'criticality:\n  { level: { a: high } }\n': 3,
+    'criticality:\n  { level: { a: high }\n': 3,
     'criticality:\n  { ? level : high }\n': 3,
     'criticality:\n  { level: &a high }\n': 3,
     'criticality:\n  { level: hi[gh }\n': 3,
     [`criticality:\n  { level: high${String.fromCharCode(0xa0)}}\n`]: 3,
     'criticality:\n  { level: high,\n    by: agent }\n': 3, // l'entrée sur deux lignes
-    'criticality: high\ncode:\n  [ apps/a.ts, [ apps/b.ts ] ]\n': 4,
+    'criticality: high\ncode:\n  [ apps/a.ts, [ apps/b.ts ] ]\n': 3,
     'criticality: high\ncode:\n  [ 12 ]\n': 3,
     'criticality: high\ncode:\n  [ apps/a.ts,, apps/b.ts ]\n': 4,
     'criticality: high\ncode:\n  [ apps/a.ts # c ]\n': 4,
@@ -1217,7 +1284,7 @@ test("réglage `criticite` : les sept histoires de la contre-relecture, de bout 
   g(depot, 'checkout', '-q', '-b', BRANCHE);
   const tete = commit(depot, { [PLAFOND]: 'b\n' }, 'feat(api): plafond');
   const voisine = lancer(script, ['--base', 'develop', '--tete', tete], { cwd: depot, entree: `${PLAFOND}\n` });
-  assert.deepEqual([voisine.code, voisine.sortie], [20, `RULE_ALL_FAC-16\t${EN_TETE_ILLISIBLE}\t${R16}\torigin/develop\nRULE_ALL_FAC-17\tcode\t${PLAFOND}\torigin/develop\n# illisible : origin/develop:${R16} : ligne 5 : dans un mappage en ligne, attendu \`clé: scalaire\` : status:rejected }\n# illisible : ${tete}:${R16} : ligne 5 : dans un mappage en ligne, attendu \`clé: scalaire\` : status:rejected }\nexigée\n`], 'une cause par règle ; le message est dit pour chaque réf qui porte le fichier');
+  assert.deepEqual([voisine.code, voisine.sortie], [20, `RULE_ALL_FAC-16\t${EN_TETE_ILLISIBLE}\t${R16}\torigin/develop\nRULE_ALL_FAC-17\tcode\t${PLAFOND}\torigin/develop\n# illisible : origin/develop:${R16} : ligne 5 : dans un mappage en ligne, attendu \`clé: valeur\` : status:rejected }\n# illisible : ${tete}:${R16} : ligne 5 : dans un mappage en ligne, attendu \`clé: valeur\` : status:rejected }\nexigée\n`], 'une cause par règle ; le message est dit pour chaque réf qui porte le fichier');
   const sansCible = lancer(script, ['--base', 'absente', '--tete', tete], { cwd: depot, entree: `${PLAFOND}\n` });
   // Une cause établie suffit, même à côté d'une autre lecture en échec, qui reste dite ; sans cause, cette lecture
   // en échec garde « illisible », sortie 21 (le test de la ligne de commande, plus bas).
@@ -1919,4 +1986,30 @@ test("un dépôt nu trouvé sans --git-dir : le lecteur lit si, et seulement si,
   // raison dit.
   limite('m8 b21 : explicit, GIT_DIR donné', { globale: SB('explicit'), env: { GIT_DIR: '.' } }, [/^# illisible : pas dans un dépôt git que git admet : fatal: cannot use bare repository/, /sans GIT_DIR, que ce calcul écarte/, /git admet avec GIT_DIR, ce refus est plus strict que git/]);
   assert.deepEqual(fautes, []);
+});
+
+test('casDeRegle rend `genres`, le `kind` de chaque cas dans l\'ordre de `cas` ; sans `kind`, `null` ; `cas` et `casNonRetenus` inchangés', () => {
+  const texte = [
+    '---',
+    'id: RULE_ALL_FAC-16',
+    'criticality: high',
+    'cases:',
+    '  - id: nominal',
+    '    title: Une facture est émise',
+    '    kind: nominal',
+    '    scope: business',
+    '  - { id: montant-nul, title: Un montant nul est refusé, kind: refusal, scope: business }',
+    '  - { id: sans-genre, title: Un cas sans genre, scope: business }',
+    'extensions:',
+    '  casNonRetenus:',
+    '    - { id: arrondi, reason: hors du métier }',
+    '---',
+    '',
+  ].join('\n');
+  assert.deepEqual(casDeRegle(texte), {
+    cas: ['nominal', 'montant-nul', 'sans-genre'],
+    genres: ['nominal', 'refusal', null],
+    casNonRetenus: [{ id: 'arrondi', reason: 'hors du métier' }],
+  });
+  assert.deepEqual(casDeRegle('---\nid: RULE_ALL_FAC-16\n---\n').genres, []);
 });

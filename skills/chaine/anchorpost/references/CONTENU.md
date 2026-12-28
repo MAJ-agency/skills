@@ -14,10 +14,10 @@ Un relais d'une ligne vers `pnpm anchorpost:check`, pour que `.claude/chaine.jso
 
 ## `adr/ADR_ALL_ARC-N-index-anchorpost.md`
 
-La décision pour le projet : son index est commis dans son dépôt, généré et vérifié par un paquet public, lu par Anchorpost sans calcul ; la CLI reste hors ligne. Les alternatives écartées (calcul côté serveur, scripts copiés, paquet privé) sont celles du grilling d'Anchorpost (`ARC-11`, `ARC-13` de ce dépôt-là, sous sa forme d'avant le standard tant qu'il n'a pas migré), reprises ici pour que le projet n'ait pas à les rejouer.
+La décision pour le projet : son index est commis dans son dépôt, généré et vérifié par un paquet privé de l'organisation, lu par Anchorpost sans calcul ; la CLI reste hors ligne. Les alternatives écartées (calcul côté serveur, scripts copiés) sont celles du grilling d'Anchorpost (`ARC-11`, `ARC-13` de ce dépôt-là, sous sa forme d'avant le standard tant qu'il n'a pas migré), reprises ici pour que le projet n'ait pas à les rejouer ; le paquet public est écarté par `ADR_ALL_ARC-24` d'Anchorpost.
 
 ## `fragments/`
 
-- `admin.md` — ce qu'un administrateur fait à la main : la création de l'espace, le retrait des jetons d'avant, le passage à `enforce` décidé par le produit. Jamais une valeur.
+- `admin.md` — ce qu'un administrateur fait à la main : le renvoi à la case de l'accès au paquet, la création de l'espace, le passage à `enforce` décidé par le produit. Jamais une valeur.
 - `claude-md-routing.md` — la ligne de la carte d'orientation de `CLAUDE.md` qui renvoie à la fiche et au manifeste.
 - `readme-ou-vit-quoi.md` — les deux lignes de l'arbre du `README.md` pour `anchorpost/`.
