@@ -1,6 +1,6 @@
 # Une liste de `docs/` de plus de 1 Mio n'arrête aucun script
 
-Status: ready-for-agent
+Status: Fait — PR #397
 Type: bug
 Blocked by: —
 Dépendances: aucune nouvelle

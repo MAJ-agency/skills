@@ -1,6 +1,6 @@
 # `archiver-tickets.mjs` cherche avec une classe POSIX
 
-Status: ready-for-agent
+Status: Fait — PR #397
 Type: bug
 Blocked by: 2
 Dépendances: aucune nouvelle

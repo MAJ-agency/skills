@@ -1,6 +1,6 @@
 # La repose de `tickets` nomme `pr-ouvertes.mjs`
 
-Status: ready-for-agent
+Status: Fait — PR #397
 Type: bug
 Blocked by: —
 Dépendances: aucune nouvelle

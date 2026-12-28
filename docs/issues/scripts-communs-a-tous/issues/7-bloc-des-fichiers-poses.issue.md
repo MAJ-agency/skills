@@ -1,6 +1,6 @@
 # Le bloc `socle:poses-du-plugin` liste les fichiers posés
 
-Status: ready-for-agent
+Status: Fait — PR #397
 Type: bug
 Blocked by: 2
 Dépendances: aucune nouvelle

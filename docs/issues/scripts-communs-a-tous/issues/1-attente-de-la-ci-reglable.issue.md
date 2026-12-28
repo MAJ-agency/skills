@@ -1,6 +1,6 @@
 # L'attente de la CI d'un lot ou d'une PR se règle
 
-Status: ready-for-agent
+Status: Fait — PR #397
 Type: feature
 Blocked by: —
 Dépendances: aucune nouvelle

@@ -1,6 +1,6 @@
 # La boucle et les sujets avec les outils de macOS
 
-Status: ready-for-agent
+Status: Fait — PR #397
 Type: bug
 Blocked by: 1
 Dépendances: aucune nouvelle

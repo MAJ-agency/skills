@@ -1,6 +1,6 @@
 # Le paquet dans un dossier à part : l'ordre des gestes et le message
 
-Status: ready-for-agent
+Status: Fait — PR #397
 Type: bug
 Blocked by: —
 Dépendances: aucune nouvelle
