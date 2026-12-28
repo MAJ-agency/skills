@@ -38,6 +38,7 @@ export function dossierTemporaire(prefixe) {
 }
 
 const ICI = dirname(fileURLToPath(import.meta.url));
+const { commandeDInstallation, dossierDuReglage } = await import('./paquet-des-skills.mjs');
 /** La grammaire et la numérotation, posées par `socle-monorepo` à `scripts/docs/`, pas par ce skill. */
 const DU_SOCLE = ['identifiants.mjs', 'next-id.mjs', 'next-id-branches.mjs', 'pr-ouvertes.mjs', 'environnement-de-banc.mjs'];
 // Dans le plugin, elles vivent dans le skill `socle-monorepo` : skills/monorepo/socle-monorepo/.
@@ -52,7 +53,10 @@ export function dossierDuPaquet() {
     return dirname(fileURLToPath(import.meta.resolve('@maj-agency/skills')));
   } catch (e) {
     if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e;
-    throw new Error('@maj-agency/skills introuvable : les bancs en ont besoin ; installer : pnpm add -D -w @maj-agency/skills@^0.1.0 (accès au registre : docs/agents/chaine-admin.md)');
+    // Dans un projet qui l'installe dans un dossier à part (`paquet.dossier` du contrat) : là.
+    const aPart = join(ICI, '../..', dossierDuReglage() ?? '', 'node_modules/@maj-agency/skills');
+    if (dossierDuReglage() !== null && existsSync(aPart)) return aPart;
+    throw new Error(`@maj-agency/skills introuvable : les bancs en ont besoin ; installer : ${commandeDInstallation()} (accès au registre : docs/agents/chaine-admin.md)`);
   }
 }
 /** Pose dans `dossier` un lien `node_modules/@maj-agency/skills` vers le paquet installé : ses scripts l'importent alors. */

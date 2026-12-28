@@ -79,7 +79,7 @@
  *      cause de double relecture). Sans `scripts/chaine/double-relecture.mjs`, le gate le dit et ne juge pas les en-têtes.
  *
  * Usage : node scripts/verify/tickets.mjs [--elaguer | --geler-types | --geler-fiches]   (pnpm check:tickets — CI)
- * Sortie 2 : `scripts/docs/identifiants.mjs` absent (posé par `socle-monorepo`).
+ * Sortie 2 : `scripts/docs/identifiants.mjs` (posé par `socle-monorepo`) ou `paquet-des-skills.mjs` absent.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -91,7 +91,12 @@ if (!existsSync(new URL('../docs/identifiants.mjs', import.meta.url))) {
   console.error('tickets : scripts/docs/identifiants.mjs introuvable (grammaire des identifiants, posée par /maj-skills:socle-monorepo)');
   process.exit(2);
 }
+if (!existsSync(new URL('../docs/paquet-des-skills.mjs', import.meta.url))) {
+  console.error('tickets : scripts/docs/paquet-des-skills.mjs introuvable : reposer les scripts du skill (/maj-skills:tickets poser)');
+  process.exit(2);
+}
 const { FICHIERS_DE_COUTS } = await import('../docs/couts.mjs');
+const { ReglageMalForme, commandeDInstallation, importerLePaquet } = await import('../docs/paquet-des-skills.mjs');
 const { lireFichierDeCouts, lireTransition } = await import('../docs/couts-regles.mjs');
 const { dossierDuContexte, identifiantDeLaRegle, lireIdentifiant } = await import('../docs/identifiants.mjs');
 const {
@@ -297,23 +302,23 @@ if (existsSync(INDEX_ANCHORPOST)) {
 // l'outil Anchorpost) : la criticité, les cas et leurs genres se lisent alors dans l'en-tête de chaque règle, au mode
 // `regles.preuves` du contrat (`observe` par défaut) ; les étiquettes de test qui visent un cas non déclaré sont
 // signalées. Au pivot 3, avec ou sans index, le niveau du fichier prévu de chaque cas se juge aussi. Ce calcul vient du
-// paquet `@maj-agency/skills`, résolu depuis le dossier de ce script. Sans lui, rien ne s'arrête : une ligne le dit, avec
+// paquet `@maj-agency/skills`, là où le projet qui porte ce script l'installe (`paquet-des-skills.mjs`). Sans lui, rien ne s'arrête : une ligne le dit, avec
 // la commande d'installation. Une pièce mal formée (grille, contrat, en-tête de règle) : sortie 2.
 const etiquettesSansCas = [];
 const piecesManquantes = [];
-/** Le calcul des preuves du paquet ; `null` s'il n'est pas installé, ou d'avant `./preuves`. Toute autre erreur remonte. */
-async function calculDesPreuves() {
+const reglageOuSortir = async (lecture) => {
   try {
-    return await import('@maj-agency/skills/preuves');
+    return await lecture();
   } catch (e) {
-    if (e.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') return null;
-    if (e.code === 'ERR_MODULE_NOT_FOUND' && e.message.includes("Cannot find package '@maj-agency/skills'")) return null;
-    throw e;
+    if (!(e instanceof ReglageMalForme)) throw e;
+    console.error(`tickets : ${e.message}`);
+    process.exit(2);
   }
-}
+};
+const installation = await reglageOuSortir(() => commandeDInstallation());
 const sansLePaquet = (nonJuge) =>
-  `@maj-agency/skills absent ou antérieur à 0.1.0 : ${nonJuge} ; installer : pnpm add -D -w @maj-agency/skills@^0.1.0 (accès au registre : docs/agents/chaine-admin.md)`;
-const preuves = await calculDesPreuves();
+  `@maj-agency/skills absent ou antérieur à 0.1.0 : ${nonJuge} ; installer : ${installation} (accès au registre : docs/agents/chaine-admin.md)`;
+const preuves = await reglageOuSortir(() => importerLePaquet());
 /** Joue une lecture du paquet : une pièce mal formée (`Illisible`) arrête le gate en 2, `suite` après la cause. */
 const lireOuSortir = (lecture, suite = '') => {
   try {

@@ -28,6 +28,10 @@ Le coût de chaque session, dans un fichier par chantier et par programme sous `
 
 Les tickets faits depuis 180 jours sortent du chemin des gates et de la réservation, sans quitter git ; les liens sont réécrits.
 
+## `scripts/docs/paquet-des-skills.mjs`
+
+L'emplacement du paquet `@maj-agency/skills` : la racine, ou le dossier que nomme `paquet.dossier` du contrat. Né d'un projet dont l'hébergement installe les dépendances sans jeton de lecture. Le gate et le contexte de la revue de ticket importent le paquet par ce module ; `installer` tient le dossier à jour de son lockfile. Le réglage lu est celui du projet qui porte les scripts, jamais celui de l'arbre relu.
+
 ## `migrer-tickets.mjs`
 
 Le passage d'une feature vers cette convention (`migrer <feature> <CTX> <TRI>`), depuis le format du socle d'avant le standard ou depuis `<TRI>-<n>` sans type ni contexte : fichiers rangés sous `<feature>/<ctx>/`, liens et mentions réécrits, `Type: task` posé sur un ticket qui n'en a pas. C'est le seul script qui lit une ancienne forme, pour la convertir. Dry-run par défaut.

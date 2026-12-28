@@ -29,4 +29,4 @@ Spec : [`../paquet-des-skills.spec.md`](../paquet-des-skills.spec.md), `A-28`. S
 
 ## Hors périmètre
 
-- L'emplacement du paquet quand un projet l'installe hors de sa racine : à trancher avec le chantier 5 (spec [`tickets-et-documentation-dans-le-paquet`](../../tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md)).
+- L'emplacement du paquet quand un projet l'installe hors de sa racine : ticket 5.

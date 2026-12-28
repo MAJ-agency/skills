@@ -1990,7 +1990,7 @@ retirer_gate_tickets() {
   GATE_DOSSIER='' GATE_ERREUR=''
 }
 gate_tickets_du_sommet() {
-  local sommet=$1 dossier erreur statut=0 derniere racine
+  local sommet=$1 dossier erreur statut=0 derniere racine outils
   if ! git cat-file -e "$sommet:scripts/verify/tickets.mjs" 2>/dev/null; then
     echo "gate tickets absent du sommet : non joué"
     return 0
@@ -2009,6 +2009,10 @@ gate_tickets_du_sommet() {
   fi
   racine=$(git rev-parse --show-toplevel)
   [ ! -d "$racine/node_modules" ] || [ -e "$dossier/sommet/node_modules" ] || ln -s "$racine/node_modules" "$dossier/sommet/node_modules"
+  # Le dossier du paquet installé à part (`paquet.dossier` du contrat du sommet), lié de même.
+  outils=$(jq -r '.paquet.dossier? // "" | strings | select(test("^[A-Za-z0-9_][A-Za-z0-9._-]*$"))' "$dossier/sommet/.claude/chaine.json" 2>/dev/null) || outils=''
+  [ -z "$outils" ] || [ ! -d "$racine/$outils/node_modules" ] || [ ! -d "$dossier/sommet/$outils" ] || [ -L "$dossier/sommet/$outils" ] || [ -e "$dossier/sommet/$outils/node_modules" ] ||
+    ln -s "$racine/$outils/node_modules" "$dossier/sommet/$outils/node_modules"
   (cd "$dossier/sommet" && env -u PROJET_RACINE node scripts/verify/tickets.mjs) >&2 2>"$erreur" || statut=$?
   git worktree remove --force "$dossier/sommet" >/dev/null 2>&1 || true
   rm -rf "$dossier"

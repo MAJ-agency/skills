@@ -319,6 +319,31 @@ test("gate tickets : le worktree du sommet lit le node_modules du dépôt, et ne
   assert.match(readFileSync(join(paquet, "index.mjs"), "utf8"), /paquet lu/, "le node_modules du dépôt reste entier");
 });
 
+test("gate tickets : le node_modules du dossier que nomme `paquet.dossier` est lié dans le worktree du sommet ; un nom refusé ne lie rien", () => {
+  for (const [contrat, lie] of [['{"paquet":{"dossier":"outils"}}', true], ['{"paquet":{"dossier":"./outils"}}', false], ['{"paquet":"outils"}', false]]) {
+    const d = depotJouet();
+    formateur(d);
+    d.ecrire("scripts/verify/tickets.mjs", 'import { existsSync } from "node:fs";\nconsole.log(`gate : outils ${existsSync("outils/node_modules/temoin")}`);\n');
+    d.ecrire("outils/package.json", "{}\n");
+    d.ecrire(".claude/chaine.json", `${contrat}\n`);
+    d.ecrire(CARTE, carte("demo"));
+    d.commit("docs: carte");
+    d.git("push", "-q", "origin", "HEAD:develop", "HEAD:refs/heads/sujet/demo");
+    d.git("fetch", "-q", "origin");
+    d.git("switch", "-q", "-c", "docs/demo-carte", "origin/sujet/demo");
+    writeFileSync(join(d.travail, ".git/info/exclude"), "node_modules\n");
+    mkdirSync(join(d.travail, "outils/node_modules"), { recursive: true });
+    writeFileSync(join(d.travail, "outils/node_modules/temoin"), "");
+    d.ecrire(CARTE, carte("demo", "\nSessions: s1"));
+    d.commit("docs(demo): sessions");
+    const r = lancer(d, "demo");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stderr, new RegExp(`gate : outils ${lie}`), contrat);
+    assert.ok(existsSync(join(d.travail, "outils/node_modules/temoin")), "le dossier du dépôt reste entier");
+    assert.equal(worktrees(d), 1);
+  }
+});
+
 // Spec `couts-dossier`, A-4 : le conducteur écrit le fichier de coûts de son chantier par le même geste que sa carte.
 const COUTS = "docs/couts/demo.md";
 const couts = (sujet, suite = "") => `# Coûts : ${sujet}\n\nSujet: sujet/${sujet}\n\n| Session |${suite}\n`;

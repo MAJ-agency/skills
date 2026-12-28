@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir as tmpdirDuBanc } from 'node:os';
 import { after, test } from 'node:test';
@@ -426,8 +426,35 @@ const nPose = (grille) => {
   if (grille !== null) writeFileSync(cible, JSON.stringify(grille));
   return join(d, 'scripts/verify/tickets.mjs');
 };
+/** Ce gate, avec la clé `paquet` dans le contrat du projet qui le porte ; `dans` : où le paquet est installé. */
+const nAPart = (paquet, dans) => {
+  const gate = nPose(null);
+  const d = join(gate, '../../..');
+  rmSync(join(d, 'node_modules'), { recursive: true });
+  if (dans) lierLePaquet(join(d, dans));
+  mkdirSync(join(d, '.claude'), { recursive: true });
+  writeFileSync(join(d, '.claude/chaine.json'), JSON.stringify({ paquet }));
+  return gate;
+};
 /** Une grille entière, comme celle qu'un projet non réduit porte encore : la grille commune et `cheminsDuProjet`. */
 const grilleEntiere = () => ({ ...JSON.parse(readFileSync(join(dossierDuPaquet(), 'preuves-grille.json'), 'utf8')), cheminsDuProjet: [] });
+
+test('K3 sans index : le paquet est lu dans le dossier que nomme `paquet.dossier` du projet qui porte le gate ; ailleurs, absent et dit avec sa commande ; un réglage mal formé, ou le module absent, sort en 2', () => {
+  const lu = nJouer(N_BIEN, { gate: nAPart({ dossier: 'outils' }, 'outils') });
+  assert.equal(lu.status, 0, lu.stderr);
+  assert.doesNotMatch(lu.stdout, /avertissement/);
+  const ailleurs = nJouer(N_BIEN, { gate: nAPart({ dossier: 'outils' }, '.') });
+  assert.equal(ailleurs.status, 0, ailleurs.stderr);
+  assert.match(ailleurs.stdout, /@maj-agency\/skills absent .* installer : pnpm --dir outils add -D @maj-agency\/skills@\^0\.1\.0 \(par une personne\)/);
+  const mal = nJouer(N_BIEN, { gate: nAPart({ dossier: '../outils' }, 'outils') });
+  assert.equal(mal.status, 2, mal.stdout);
+  assert.match(mal.stderr, /^tickets : \.claude\/chaine\.json : `paquet` illisible/m);
+  const partielle = nPose(null);
+  rmSync(join(partielle, '../../docs/paquet-des-skills.mjs'));
+  const sans = nJouer(N_BIEN, { gate: partielle });
+  assert.equal(sans.status, 2, sans.stdout);
+  assert.match(sans.stderr, /^tickets : scripts\/docs\/paquet-des-skills\.mjs introuvable/m);
+});
 
 test('K3 sans index, niveau prévu : les lignes rendues par --exigences, chemin et titre remplis, passent ; {{fichier de test prévu}} laissé, un fichier P0 pour un refus moyen, un fichier hors table, une ligne sans fichier sont des écarts', () => {
   const ok = nJouer(N_BIEN);

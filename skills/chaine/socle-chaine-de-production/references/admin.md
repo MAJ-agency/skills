@@ -47,6 +47,7 @@ Le skill ne peut pas le faire : l'API GitHub refuse ces réglages depuis une ses
   3. **La session cloud**, celle du capitaine comprise : un jeton GitHub classique au seul droit `read:packages`, enregistré dans l'environnement pour l'hôte `npm.pkg.github.com`. Le proxy de l'environnement l'ajoute aux requêtes ; il n'y a rien d'autre à régler.
   4. **Le poste** : un jeton du même genre, dans le `~/.npmrc` de la personne, ligne `//npm.pkg.github.com/:_authToken=<jeton>`. Jamais dans le dépôt.
   5. **Une plateforme de déploiement** qui joue `pnpm install` : le même genre de jeton, dans sa configuration d'utilisateur. Jamais vérifié.
+     - Si le projet n'a besoin d'aucun de ces paquets pour tourner, `@maj-agency/skills` peut s'installer à part, et la plateforme se passe du jeton : skill `tickets`, « Le paquet dans un dossier à part ».
 
   Sans jeton, `pnpm install` échoue partout, dans le hook de démarrage et chez le capitaine compris (`passer.sh` sort en 3). Un jeton classique expire à la date choisie à sa création : la noter dans l'agenda.
 
