@@ -1,0 +1,75 @@
+# Après une fusion, la CI compare le code à celui de la PR, et ne rejoue tout que s'il diffère
+
+Status: ready-for-agent
+Type: task
+Modèle: opus — un script de CI sensible qui décide de ne pas vérifier, sous deux CI.
+Blocked by: —
+Dépendances: aucune nouvelle
+Fichiers chauds: sous `skills/chaine/socle-chaine-de-production/` : `references/scripts/ci/comparer-fusion.mjs` (nouveau) et son test, `references/scripts/ci/perimetre.mjs` et son test, `references/ci/ci.yml`, `references/circleci/config.yml`, `references/scripts/verify/ci.mjs` et son test, `references/chaine.json`, `references/formulaire-ci.json`, `references/admin.md`, `references/rules/perimetre-ci.md`, les ADR gabarits `ci-sur-circleci` et `ecart-de-ci`, `SKILL.md`, `scripts/changer-de-ci.mjs` et son test, `scripts/formulaire-ci.test.mjs` ; et `scripts/pose-du-socle.mjs`, `scripts/depot.test.mjs`, `scripts/bancs-lisent.json`, `skills/chaine/architecte/SKILL.md`, `skills/chaine/analyse-ci/SKILL.md`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`, `graphify-out/`
+
+Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (règles 5 à 7 ; A-28).
+
+## Le besoin
+
+Dans trois projets de l'organisation, qui n'ont pas encore reçu les gabarits de ce programme, la CI complète rejoue après chaque fusion dans `develop`. La durée médiane de ces runs va de 32 à 39 minutes (mesures du 2026-12-28). Le code est presque toujours celui que la PR vient de vérifier.
+
+Les gabarits actuels ne lancent rien après une fusion dans `develop`, et rejouent tout après une fusion dans `main` ou `staging`. « Rien » suppose que GitHub a refusé toute branche en retard. Un compte qui contourne la règle de protection, ou un push direct, entre alors sans vérification.
+
+## Ce qui est à faire
+
+1. **La comparaison**, dans un script neuf, `scripts/ci/comparer-fusion.mjs`, appelé par `perimetre.mjs` pour un push sur `develop`, `main` ou `staging`. Le commit poussé est « déjà vérifié » si une PR remplit les quatre conditions :
+   - GitHub l'associe au commit (`GET commits/<sha>/pulls`), elle est fusionnée, sa base est la branche poussée, et son `merge_commit_sha` est le commit ;
+   - le commit de tête de la PR et le commit poussé ont la même empreinte de code (`tree.sha` de `GET git/commits/<sha>`), que la fusion soit un squash ou un commit de merge ;
+   - la règle de protection de la branche exige au moins un contrôle. Les contrôles exigés sont l'union des rulesets (`GET rules/branches/<branche>`) et de l'ancienne protection (champ `protection` de `GET branches/<branche>`) ;
+   - sur le commit de tête, chaque contrôle exigé et chaque job que ce push jouerait est en succès (point 2). Ces jobs sont, sous GitHub Actions, tous ceux du run de `ci.yml` sur la PR ; sous CircleCI, ceux du workflow `push` de `.circleci/config.yml`, sans `perimetre`, lus comme le fait `scripts/verify/ci.mjs`. `pr-titre` n'en fait pas partie.
+
+   Déjà vérifié : `pret` est faux, chaque job s'arrête vert. Sinon, la CI joue tout, comme aujourd'hui sur `main`.
+2. **Quel passage compte.** Seul `success` est vert : sauté, neutre, annulé, en cours ou absent ne le sont pas. Un job que le périmètre a arrêté parce que le diff ne le concerne pas (règle 7) est en succès, et compte. Le passage le plus récent de chaque contrôle est jugé. Pour les jobs de la CI du projet, et eux seuls, trois sortes de passages sont d'abord écartées, quel que soit leur résultat ; un job auquel il n'en reste aucun est absent. Un contrôle exigé venu d'ailleurs, comme CodeQL ou Aikido, n'en perd aucun : il vérifie aussi un brouillon (A-19). Les passages écartés :
+   - un passage de brouillon : commencé avant la dernière sortie du brouillon (`GET issues/<n>/events`, `ready_for_review`) ;
+   - sans sortie du brouillon, un passage commencé avant l'ouverture de la PR ;
+   - un passage de comparaison. Le commit de tête d'une PR de `develop` vers `main` porte aussi les contrôles du push sur `develop`. Sous GitHub Actions, un passage lancé par `push` est écarté, d'après l'événement de son run. Sous CircleCI, un statut ne dit pas son événement : un push sur `develop` joue donc tout, sans comparer, quand une PR ouverte et hors brouillon va de `develop` vers `main` ou `staging`.
+3. **Dans le doute, tout joue.** Une erreur ou une réponse illisible de l'API, un jeton absent, une liste incomplète, aucune PR associée : contrôle complet, jamais un arrêt ni un rouge. GitHub peut associer la PR au commit avec retard : le script relit pendant une minute au plus. Toutes les pages d'une liste sont lues. Un pipeline CircleCI lancé à la main joue tout.
+4. **Le journal.** La note du périmètre dit le résultat et sa raison : « Code identique à celui de la PR #12, contrôles verts : rien à rejouer », ou « Contrôle complet : » suivi de la condition qui manque. Elle nomme le contrôle qui n'est pas vert.
+5. **Le réglage `apresFusionDevelop`** vaut `comparer` (défaut) ou `tout`. `perimetre.mjs` le lit à l'exécution ; `tout` ne concerne que `develop`. `main` et `staging` comparent toujours. La valeur `rien` disparaît. `check:ci` la refuse et nomme `comparer`. Une valeur inconnue vaut `tout` à l'exécution.
+6. **Les deux CI.** Un push sur `develop`, `main` ou `staging` lance le workflow, quel que soit le réglage : les déclencheurs ne dépendent plus de la clé, et `check:ci` vérifie les trois.
+   - GitHub Actions : le jeton du run ne va qu'à l'étape du périmètre, et sur un push seulement. Les permissions `actions`, `checks`, `pull-requests` et `statuses` s'ajoutent, en lecture. Une PR se lit toujours dans l'événement, sans API.
+   - CircleCI : le job `perimetre` du workflow `push` reçoit le contexte `<dépôt>-github-lecture`. `admin.md` dit quels droits de lecture son jeton doit avoir.
+7. **Ce qui tourne toujours** : les workflows à part (audit des workflows, `mutation`, tout workflow du projet) et le déploiement. Le commit fusionné porte ses contrôles verts, que l'hébergeur attend (règle 6).
+8. **Le formulaire.** La question « Que rejoue la CI après une fusion dans `develop` ? » propose « Rien si le code est identique (Recommandé) » et « Toute la CI ». La variante `developSansExigence` disparaît, avec la lecture de la protection avant le premier appel : une branche fusionnée en retard donne un code différent, donc un contrôle complet. `admin.md` demande toujours une branche à jour sur `develop` (règle 4), mais ne dit plus que ce réglage en dépend.
+9. **Les textes et les outils** des fichiers chauds qui disent l'ancien comportement, ou qui écrivent un déclencheur selon la clé : `SKILL.md` (étapes 1 et 2), l'ADR gabarit `ci-sur-circleci` (point 11 et table d'équivalence, avec la raison), `ecart-de-ci`, `perimetre-ci.md`, `architecte/SKILL.md` (« La repose des réglages de CI »), `analyse-ci/SKILL.md` (étape 5), `changer-de-ci.mjs`, `pose-du-socle.mjs`.
+10. **La version** : la mineure suivante de `main`, avec sa note. La note dit comment un projet repose la CI, et les droits à ajouter au jeton de CircleCI.
+
+## Tests attendus
+
+- `comparer-fusion.test.mjs`, API injectée, chaque cas avec sa note :
+  - arrêt : code identique et verts, pour un squash, pour un commit de merge de `develop` dans `main`, et pour une PR de documentation seule ;
+  - contrôle complet : code différent ; push direct ; PR d'une autre base ; PR dont `merge_commit_sha` est un autre commit ; PR associée mais non fusionnée ; contrôle rouge, sauté, neutre, annulé, en cours, absent ; rouge puis vert, qui s'arrête, et vert puis rouge, qui joue tout ; aucun contrôle exigé ; job du projet rouge mais non exigé ;
+  - contrôle exigé par un ruleset seul, puis par l'ancienne protection seule, rouge à chaque fois : contrôle complet ; `pr-titre` rouge et non exigé : arrêt ;
+  - vert d'un brouillon, vert d'avant l'ouverture de la PR, vert d'un run `push`, chacun seul : contrôle complet ; vert de la PR suivi d'un passage `push`, vert ou rouge : arrêt ; rouge de la PR suivi d'un vert de `push` : contrôle complet ;
+  - CodeQL exigé, vert, passé pendant le brouillon seulement : arrêt ; rouge pendant le brouillon seulement : contrôle complet ;
+  - sous CircleCI, jobs lus dans `config.yml` : un job du workflow `push` rouge et non exigé, contrôle complet ; `perimetre` rouge et non exigé, arrêt ;
+  - API en erreur à chacun des appels, réponse mal formée, jeton absent : contrôle complet, sortie 0 ;
+  - PR associée au deuxième essai : arrêt ; jamais associée après une minute : contrôle complet ;
+  - contrôle rouge sur la seconde page : contrôle complet.
+- `perimetre.test.mjs`, sous les deux CI : `comparer` et `tout` sur `develop` ; `main` et `staging` comparent avec `tout` ; clé absente ; valeur inconnue. Sous CircleCI, une PR ouverte de `develop` vers `main` fait tout jouer, une vers `staging` aussi, un brouillon non ; un pipeline lancé à la main joue tout. Une PR n'appelle pas la comparaison.
+- `ci.test.mjs` : `rien` refusé, avec `comparer` dans le message ; une CI qu'un push sur `develop`, `main` ou `staging` ne lance pas est refusée.
+- `depot.test.mjs` : les déclencheurs des deux gabarits ; le jeton, donné à la seule étape du périmètre, et vide sur une PR ; les quatre permissions en lecture ; le contexte du job `perimetre` du workflow `push`.
+- `changer-de-ci.test.mjs` : avec `comparer` et avec `tout`, la nouvelle CI passe `check:ci`, dans les deux sens.
+- `formulaire-ci.test.mjs` : les deux valeurs, le défaut, la variante retirée.
+- `check:actions` et `check:circleci` acceptent les deux gabarits.
+
+## Mesure
+
+Sur un dépôt d'essai privé sous GitHub Actions, avec les gabarits du ticket : une fusion ordinaire, puis un push direct. Relever pour chacun la durée du run et la note du journal, et l'écrire sous `## Comments`. Le gain dans un projet se mesure à sa repose, par `analyse-ci`.
+
+## Hors périmètre
+
+- La repose dans les projets existants.
+- La CI du dépôt `skills` (A-28).
+- Les contrôles d'une PR : aucun ne change.
+
+## Comments
+
+2026-12-28 — Relu seul avant le code, deux passages par deux agents neufs : huit bloquants et un doute, chacun corrigé dans le ticket. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-28 — Essai des appels de l'API sur une fusion réelle, MAJ-agency/skills#391 : `commits/<sha>/pulls` rend la PR et son `merge_commit_sha`, le squash et la tête de la PR ont la même empreinte de code, et le passage de CodeQL y précède la sortie du brouillon. — architecte
