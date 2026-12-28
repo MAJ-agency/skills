@@ -40,7 +40,7 @@ Livré **vide, avec son format d'entrée** (date, source, ce que ça bloque) et 
 
 ## Skills Matt Pocock — `agents/`
 
-Les trois fichiers de configuration (`issue-tracker.md`, `triage-labels.md`, `domain.md`) tels que `setup-matt-pocock-skills` les produirait, **déjà corrigés** : tracker sous `docs/features/`, ADR citées `ADR_ALL_ARC-1`, règles d'écriture déléguées à `methode/`. À copier seulement si la skill amont ne peut pas tourner.
+Les trois fichiers de configuration (`issue-tracker.md`, `triage-labels.md`, `domain.md`) tels que `setup-matt-pocock-skills` les produirait, **déjà corrigés** : tracker sous `docs/features/`, ADR citées `ADR_ALL_ARC-1`, règles d'écriture déléguées à `methode/`. L'étape 4 les copie vers `docs/agents/`.
 
 ## Sources — `sources/README.md`
 

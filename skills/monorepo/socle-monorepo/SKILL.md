@@ -43,7 +43,7 @@ Poser **la frontière en un seul tour**, chacune avec une recommandation, puis a
 
 **Les fichiers à branches.** Plusieurs gabarits portent **deux branches entre marqueurs** `<!-- ══ TENANT-A ══ -->` / `<!-- ══ TENANT-B ══ -->` (mono / multi-tenant) et `<!-- ══ ROLES-A ══ -->` / `<!-- ══ ROLES-B ══ -->` (sans / avec rôles), fermées par `<!-- ══ /… ══ -->`. Après la copie, **garder la branche choisie, supprimer l'autre et les quatre marqueurs**. Un marqueur retiré, ou une branche retirée avec ses marqueurs, emporte la ligne vide qui le suit seulement si une ligne vide le précède ; sinon, seule la ligne du marqueur part. Un fichier livré avec ses deux branches est un fichier **non tranché** : la vérification finale le refuse.
 
-Les placeholders des gabarits, **communs à tous les skills de service** : `{{PROJET}}` (kebab), `{{PROJET_SNAKE}}` (snake, pour les identifiants SQL), `{{SCOPE}}`, `{{TITRE}}`, `{{DESCRIPTION}}`, `{{LANGUE}}`, `{{DATE}}` (AAAA-MM-JJ).
+Les placeholders des gabarits, **communs à tous les skills de service** : `{{PROJET}}` (kebab), `{{PROJET_SNAKE}}` (snake, pour les identifiants SQL), `{{SCOPE}}`, `{{TITRE}}`, `{{DESCRIPTION}}`, `{{LANGUE}}`, `{{DATE}}` (AAAA-MM-JJ). La racine a aussi `{{ADR_REGISTRE}}` : l'identifiant complet que `next-id.mjs` a donné à l'ADR du registre (étape 2).
 
 ## Étape 2 — poser la racine
 
@@ -97,26 +97,11 @@ Si une commande échoue (permissions, réseau, session non interactive), **le di
 
 ## Étape 4 — configurer les skills Matt Pocock
 
-**Invoquer `/mattpocock-skills:setup-matt-pocock-skills`** — ne pas écrire `docs/agents/` à la main.
-
-Répondre avec les valeurs du socle :
-
-- **Tracker** : markdown local, mais **corriger le chemin** — le gabarit amont propose `.scratch/`, or **toute la documentation vit sous `docs/`**, selon l'arbre de `docs/methode/nomenclature.md` § _Tout vit sous `docs/`_. Le tracker est `docs/features/<feature>/` ; les règles métier qu'une spec découvre vont dans `docs/metier/regles/`, jamais dans la spec. Si le dépôt a déjà un remote GitHub, choisir GitHub à la place.
-- **Labels de triage** : les cinq rôles par défaut.
-- **Contexte** : unique. `pnpm-workspace.yaml` signale des paquets, pas des contextes métier — ne pas se laisser piéger par ce faux positif.
-- **Fichier** : `CLAUDE.md`, qui existe déjà — le bloc `## Agent skills` y est, la skill amont le met à jour en place.
-
-Puis vérifier trois points que la skill amont ne connaît pas :
-
-1. `docs/agents/issue-tracker.md` décrit des specs `SPEC_<CTX>_<TRI>-<n>-<slug>.spec.md` sous `docs/features/<feature>/<ctx>/` et des tickets `.<NN>.issue.md`, pas le `<slug>.spec.md` et les `<N>-<titre>.issue.md` du gabarit amont (`docs/methode/nomenclature.md`).
-2. `docs/agents/domain.md` **renvoie** vers `docs/methode/decisions.md` et `nomenclature.md` pour les règles d'écriture au lieu de les répéter.
-3. Les ADR se citent `ADR_ALL_ARC-1`, pas `ADR-0001` : le gabarit amont suppose la numérotation plate à zéros. Ici, le type, le contexte, le trigramme, et ni zéros de tête ni index.
-
-> **Si la skill amont ne peut pas tourner** (plugin absent, session non interactive), copier `references/agents/*` vers `docs/agents/` : ce sont les mêmes réponses, déjà corrigées sur ces trois points. Le dire explicitement plutôt que de laisser `CLAUDE.md` pointer vers des fichiers absents.
+Copier [`references/agents/*`](references/agents/) vers `docs/agents/` : le tracker (markdown local sous `docs/`, avec ou sans remote GitHub), les labels de triage et le contexte unique y sont déjà réglés pour le socle. Le bloc `## Agent skills` du `CLAUDE.md` du gabarit y renvoie.
 
 ## Étape 5 — installer les contrats, puis les services
 
-**D'abord les contrats**, dès qu'au moins un service est choisi : invoquer `/maj-skills:socle-contrats`. Il pose `packages/contracts` et `packages/CLAUDE.md`, sans question — c'est ce que l'API et ses clients partagent, il précède tout service.
+**D'abord les contrats**, dès que `api`, `web` ou `mobile` est choisi (les services **tests** et **chaîne**, seuls, ne les posent pas) : invoquer `/maj-skills:socle-contrats`. Il pose `packages/contracts` et `packages/CLAUDE.md`, sans question — c'est ce que l'API et ses clients partagent, il précède tout service.
 
 Puis, pour chaque service choisi à l'étape 1, **invoquer son skill**, dans l'ordre api → web → mobile. Le skill trouve la racine et les contrats posés et n'a plus qu'à poser le service ; les placeholders sont ceux de l'étape 1, déjà dans la conversation.
 
@@ -151,6 +136,7 @@ Ne pas annoncer que ça marche sans l'avoir constaté :
 
 ```bash
 pnpm install
+git add -A          # references-agent et documentation ne lisent que les fichiers suivis
 pnpm check          # build · lint · typecheck · cycles, toutes briques
 sh .husky/post-commit   # le relais graphify répond (silencieux = OK)
 ```
@@ -159,7 +145,7 @@ Chaque skill de service a ses propres vérifications (un service qui démarre, d
 
 Contrôler enfin qu'aucun lien markdown n'est cassé, qu'il ne reste **aucun placeholder `{{…}}`** (chercher `{{[A-Z_]+}}` — les doubles accolades JSX ne comptent pas) dans le dépôt généré, que les marqueurs `<!-- socle:… -->` sont toujours là, et qu'**aucun marqueur de branche ne subsiste** : `grep -rn '══' --include='*.md' .` doit ne rien renvoyer. Un marqueur restant est une décision non prise.
 
-**Les références d'une brique non posée.** Au premier `pnpm check`, `check:contexte` (`references-agent`) nomme les références des gabarits vers une brique que le projet n'a pas : sans **tests**, les quatre de `.claude/rules/tests.md` vers ce que pose `socle-tests` (`scripts/verify/preuves.mjs`, `scripts/verify/tests-creux.mjs`, `docs/agents/gabarits/exemple.jour-metier.spec.ts`, `docs/agents/gabarits/exemple.property.spec.ts`). Celles-là, et elles seules, se gèlent à cet allumage : chaque ligne `<fichier>:<ligne> — <nature> « <référence> » introuvable` du gate devient l'entrée `"<fichier>:<ligne>:<référence>"` du tableau `references` de `scripts/verify/references-agent-dette.json`, et `node scripts/verify/references-agent.mjs --elaguer` les retire quand la brique arrive. Toute autre référence nommée se corrige ; la chaîne gèle les siennes de même (son étape 3). **Le glossaire d'un projet existant.** Un projet neuf a un glossaire vide : le contrôle `documentation` (dans `check:contexte`) passe. Un projet existant dont `GLOSSARY.md` porte déjà des énoncés de règle ou des renvois les gèle une fois, à la pose : `node scripts/verify/documentation.mjs --geler` écrit la clé `entrees` de `scripts/verify/glossaire-dette.json`, qui ne grandit plus ; chaque PR qui touche une entrée gelée la corrige (la CI de la chaîne la refuse sous `--base`), et `--elaguer` retire les entrées corrigées. Ses redites, elles, ne se gèlent pas : elles se nettoient par la consolidation du skill `documenter` (`references/consolidation.md`).
+**Les références d'une brique non posée.** Au premier `pnpm check`, `check:contexte` (`references-agent`) nomme les références des gabarits vers une brique que le projet n'a pas : sans **tests**, les quatre de `.claude/rules/tests.md` vers ce que pose `socle-tests` (`scripts/verify/preuves.mjs`, `scripts/verify/tests-creux.mjs`, `docs/agents/gabarits/exemple.jour-metier.spec.ts`, `docs/agents/gabarits/exemple.property.spec.ts`). Il nomme aussi, la chaîne n'étant pas encore posée, deux références vers ce qu'elle seule pose : `docs/couts/index.md` dans `.claude/rules/documentation.md`, et `.claude/chaine.json` dans `.claude/rules/tests.md`. Ces deux-là se gèlent même quand **chaîne** est cochée, puisque `main` se pousse avant elle (étape 8). Celles-là, et elles seules, se gèlent à cet allumage : chaque ligne `<fichier>:<ligne> — <nature> « <référence> » introuvable` du gate devient l'entrée `"<fichier>:<ligne>:<référence>"` du tableau `references` de `scripts/verify/references-agent-dette.json`, et `node scripts/verify/references-agent.mjs --elaguer` les retire quand la brique arrive. Toute autre référence nommée se corrige ; la chaîne gèle les siennes de même (son étape 3). **Le glossaire d'un projet existant.** Un projet neuf a un glossaire vide : le contrôle `documentation` (dans `check:contexte`) passe. Un projet existant dont `GLOSSARY.md` porte déjà des énoncés de règle ou des renvois les gèle une fois, à la pose : `node scripts/verify/documentation.mjs --geler` écrit la clé `entrees` de `scripts/verify/glossaire-dette.json`, qui ne grandit plus ; chaque PR qui touche une entrée gelée la corrige (la CI de la chaîne la refuse sous `--base`), et `--elaguer` retire les entrées corrigées. Ses redites, elles, ne se gèlent pas : elles se nettoient par la consolidation du skill `documenter` (`references/consolidation.md`).
 
 ## Étape 8 — l'historique
 
@@ -175,6 +161,8 @@ Des commits qui racontent le projet, pas la séance. Conventional commits, dans 
 8. **tests** coché : `chore(tests): pose les gates de qualité des tests` + `docs(adr): consigne les tests sans infrastructure, les propriétés et le score de mutation`
 
 Chaque commit doit laisser le dépôt **constructible**. Ne pas découper un service en morceaux qui ne compilent pas.
+
+L'index porte tout depuis le `git add -A` de l'étape 7 : `git reset` avant le premier commit, puis ajouter les fichiers de chacun.
 
 **Chaîne** cochée : pousser `main` (ce socle exige un remote GitHub), puis invoquer `/maj-skills:socle-chaine-de-production`. Il pose `tickets`, écrit ses propres commits et `docs/agents/chaine-admin.md` (develop, rulesets, labels : ce que l'admin fait à la main). Sans remote encore : le dire, et le lancer plus tard — `chantier` le réclame avant toute fille (son § 0).
 

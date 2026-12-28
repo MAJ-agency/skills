@@ -119,7 +119,7 @@ _Éviter_ : utilisateur, compte, licencié
 
 Distinct des ADR : une ADR dit **pourquoi une décision technique**, une règle dit **ce que le métier exige**. Une règle survit à un changement de stack ; une ADR non.
 
-Décision et alternatives écartées : `ADR_ALL_ARC-<N>` (le registre, un fichier par règle). Le gabarit : `docs/agents/gabarits/regle.md`.
+Décision et alternatives écartées : `{{ADR_REGISTRE}}` (le registre, un fichier par règle). Le gabarit : `docs/agents/gabarits/regle.md`.
 
 - **Une règle est un fichier** : `docs/metier/regles/<ctx>/RULE_<CTX>_<TRI>-<n>.md`. Un en-tête YAML entre deux lignes `---`, validé par un schéma, puis l'énoncé en markdown libre : aussi long qu'il faut, avec ses précisions datées (`_(précisée le 24/09 : …)_`) et ses passages barrés. Le contexte `all/` existe toujours. Les champs de l'en-tête sont en anglais ; la prose est dans la langue du projet.
 - **L'identifiant est stable** : `RULE_<CTX>_<TRI>-<n>`, attribué dans l'ordre par `node scripts/docs/next-id.mjs RULE <CTX> <TRI>`, jamais réutilisé, jamais renommé ([`nomenclature.md`](nomenclature.md)). Le trigramme vient du registre des trigrammes.

@@ -8,7 +8,7 @@ Blocked by: 01
 
 ## Structure
 
-**Une règle est un fichier** : `docs/metier/regles/all/RULE_ALL_<TRI>-<n>.md`, d'après le gabarit `docs/agents/gabarits/regle.md`. En haut, un en-tête YAML validé (identifiant, titre, validation, sources, liens) ; en bas, l'énoncé en markdown libre. Le trigramme du sujet s'inscrit **au registre des trigrammes avant** la première règle (`docs/methode/nomenclature.md`) ; le numéro vient de `node scripts/docs/next-id.mjs RULE ALL <TRI>`. Décision et raisons : `ADR_ALL_ARC-<N>` (le registre, un fichier par règle).
+**Une règle est un fichier** : `docs/metier/regles/all/RULE_ALL_<TRI>-<n>.md`, d'après le gabarit `docs/agents/gabarits/regle.md`. En haut, un en-tête YAML validé (identifiant, titre, validation, sources, liens) ; en bas, l'énoncé en markdown libre. Le trigramme du sujet s'inscrit **au registre des trigrammes avant** la première règle (`docs/methode/nomenclature.md`) ; le numéro vient de `node scripts/docs/next-id.mjs RULE ALL <TRI>`. Décision et raisons : `{{ADR_REGISTRE}}` (le registre, un fichier par règle).
 
 ## Le cycle, et ce qui ne se négocie pas
 
