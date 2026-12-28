@@ -98,6 +98,16 @@ test("--check : une ligne par index à commande, ni manquante, ni en trop, ni en
   assert.match(r.stderr, /puis committer \.gitattributes dans la même PR : une PR qui ajoute, renomme ou retire un index à commande de scripts\/docs\/index-generes\.json change sa ligne `merge=index-genere` avec lui/);
 });
 
+test("la ligne que graphify écrit dans .gitattributes ne gêne pas --check, et `ecrire` la garde", () => {
+  const j = jouet();
+  const graphify = 'graphify-out/graph.json merge=graphify';
+  j.ecrire('.gitattributes', `${graphify}\n${j.lire('.gitattributes')}`);
+  const r = j.lancer('--check');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(j.lancer('ecrire').status, 0);
+  assert.match(j.lire('.gitattributes'), /^graphify-out\/graph\.json merge=graphify$/m);
+});
+
 test("installer déclare le pilote dans la configuration du dépôt ; hors d'un dépôt git, rien et sortie 0", () => {
   const j = jouet();
   assert.equal(j.git('config', 'merge.index-genere.driver'), `sh -c 'p=scripts/docs/index-fusion.mjs; if [ -f "$p" ]; then exec node "$p" pilote "$@"; fi; exec git merge-file -L ours -L base -L theirs "$2" "$1" "$3"' index-fusion %O %A %B %P`);

@@ -118,7 +118,7 @@ Invocation : `/maj-skills:socle-chaine-de-production` une fois par dépôt (depu
 
 **L'outillage agent installé** (par `socle-monorepo`). graphify avec ses hooks, les skills Matt Pocock et superpowers, et la configuration `docs/agents/` (`socle-monorepo`, étape 4).
 
-**Neuf tickets.** Ce que le socle a délibérément laissé ouvert : modéliser le domaine, choisir l'hébergement, décider s'il y a un client, monter la couche base de données, l'authentification, le journal d'audit, le pare-feu CI, l'observabilité, le registre des règles métier.
+**Neuf tickets.** Ce que le socle a délibérément laissé ouvert : modéliser le domaine, choisir l'hébergement, décider s'il y a un client, monter la couche base de données, l'authentification, le journal d'audit, le pare-feu CI, l'observabilité, le registre des règles métier. Sans API, tous ne sont pas posés (`socle-monorepo`, étape 6).
 
 ### Ce qu'il ne fait pas, volontairement
 
