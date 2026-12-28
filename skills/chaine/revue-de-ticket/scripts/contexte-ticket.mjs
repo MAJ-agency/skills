@@ -308,6 +308,8 @@ if (ligneProuve) {
 // (grille, contrat, index, en-tête ou genre d'un cas d'une règle du ticket) : sortie 2, le fichier et la cause nommés.
 /** Le calcul des preuves du paquet ; `null` s'il n'est pas installé, ou d'avant `./preuves`. Toute autre erreur remonte. */
 async function calculDesPreuves() {
+  // `scripts/docs/paquet-des-skills.mjs`, posé par `tickets` : l'emplacement du paquet (clé `paquet` du contrat).
+  if (paquetDesSkills) return await paquetDesSkills.importerLePaquet();
   try {
     return await import("@maj-agency/skills/preuves");
   } catch (e) {
@@ -316,6 +318,8 @@ async function calculDesPreuves() {
     throw e;
   }
 }
+const EMPLACEMENT = new URL("../docs/paquet-des-skills.mjs", import.meta.url);
+const paquetDesSkills = existsSync(EMPLACEMENT) ? await import(EMPLACEMENT.href) : null;
 const reglesARendre = reglesDuTicket.filter((code) => lireIdentifiant(code).type === "RULE" && !lireTicket(code));
 if (reglesARendre.length > 0) {
   let section = null;
@@ -335,11 +339,18 @@ if (reglesARendre.length > 0) {
     if (cle !== undefined) return String(cle) === "3";
     return existsSync(index) && String(lireJson(index, "anchorpost/anchorpost.json")?.schema) === "3";
   };
-  const preuves = await calculDesPreuves();
+  let preuves;
+  try {
+    preuves = await calculDesPreuves();
+  } catch (e) {
+    if (!(paquetDesSkills && e instanceof paquetDesSkills.ReglageMalForme)) throw e;
+    console.error(`contexte-ticket : ${e.message}`);
+    process.exit(2);
+  }
   if (!preuves) {
     if (auPivot3())
       section = [
-        "- absent : `@maj-agency/skills` n'est pas installé, ou est antérieur à 0.1.0 (projet sans le paquet) ; l'axe prend la branche simplifiée de `T3`. Installer : pnpm add -D -w @maj-agency/skills@^0.1.0",
+        `- absent : \`@maj-agency/skills\` n'est pas installé, ou est antérieur à 0.1.0 (projet sans le paquet) ; l'axe prend la branche simplifiée de \`T3\`. Installer : ${paquetDesSkills?.commandeDInstallation() ?? "pnpm add -D -w @maj-agency/skills@^0.1.0"}`,
       ];
   } else {
     try {

@@ -219,13 +219,17 @@ FICHIERS_JAMAIS_DOCUMENTAIRES='["**/package.json", "pnpm-lock.yaml", "pnpm-works
 # sortie. Rend le code de la commande, 125 si le worktree ne se crée pas. Aucune trappe : celle du verrou du passage
 # reste la seule, et `git worktree prune` rattrape un worktree laissé par un signal.
 jouer_dans_worktree() {
-  local commit=$1 commande=$2 dossier racine rc=0
+  local commit=$1 commande=$2 dossier racine outils rc=0
   racine=$(git rev-parse --show-toplevel) || return 125
   dossier=$(mktemp -d)
   # Sous les hooks du projet, comme le gate de `sujet.sh carte` : un post-checkout qui refuse fait 125, et l'appelant
   # retombe sur la règle d'ascendance.
   git worktree add -q --detach "$dossier/w" "$commit" >/dev/null 2>&1 || { rm -rf "$dossier"; return 125; }
   [ ! -d "$racine/node_modules" ] || [ -e "$dossier/w/node_modules" ] || ln -s "$racine/node_modules" "$dossier/w/node_modules"
+  # Le dossier du paquet installé à part (`paquet.dossier` du contrat de <commit>), lié de même.
+  outils=$(jq -r '.paquet.dossier? // "" | strings | select(test("^[A-Za-z0-9_][A-Za-z0-9._-]*$"))' "$dossier/w/.claude/chaine.json" 2>/dev/null) || outils=''
+  [ -z "$outils" ] || [ ! -d "$racine/$outils/node_modules" ] || [ ! -d "$dossier/w/$outils" ] || [ -L "$dossier/w/$outils" ] || [ -e "$dossier/w/$outils/node_modules" ] ||
+    ln -s "$racine/$outils/node_modules" "$dossier/w/$outils/node_modules"
   (cd "$dossier/w" && env -u PROJET_RACINE bash -c "$commande") || rc=$?
   git worktree remove --force "$dossier/w" >/dev/null 2>&1 || true
   rm -rf "$dossier"

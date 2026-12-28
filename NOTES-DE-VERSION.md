@@ -2,6 +2,20 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.7.0 — 2026-12-28
+
+Spec `docs/issues/paquet-des-skills/`, ticket 5 (`A-29`).
+
+### Ce qui change
+
+- **Le paquet `@maj-agency/skills` peut s'installer dans un dossier à part**, que nomme la clé facultative `paquet.dossier` de `.claude/chaine.json`. Un hébergement qui installe les dépendances du projet n'a alors pas besoin du jeton de lecture. Sans la clé, rien ne change.
+- **La repose du skill `tickets`** dit comment monter la CLI Anchorpost quand plusieurs `package.json` la déclarent, et quoi faire sans commande `check:tickets`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `tickets`, `revue-de-ticket`, `sujet` et `fusionner`. Les poser ensemble : `tickets.mjs` et `depot-jouet.mjs` importent le nouveau `scripts/docs/paquet-des-skills.mjs`.
+- Pour installer le paquet à part : skill `tickets`, « Le paquet dans un dossier à part ».
+
 ## 10.6.2 — 2026-12-27
 
 Spec `docs/issues/paquet-des-skills/`, ticket 4 (`A-28`) : des en-têtes de règle valides en YAML étaient refusés. Avec elle, la version 0.1.2 du paquet `@maj-agency/skills`.

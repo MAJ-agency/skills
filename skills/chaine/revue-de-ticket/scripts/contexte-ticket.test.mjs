@@ -407,6 +407,20 @@ test("« Preuves des cas » porte genres, niveaux, prouve et manque pour les seu
   assert.doesNotMatch(hors.stdout, /## Preuves des cas/);
 });
 
+test("« Preuves des cas » : le paquet est lu dans le dossier que nomme `paquet.dossier` du contrat ; absent, la commande d'installation le nomme ; un réglage mal formé sort en 2", () => {
+  const module = [join(ICI, "../docs/paquet-des-skills.mjs"), join(ICI, "../../tickets/references/scripts/docs/paquet-des-skills.mjs")].find(existsSync);
+  const jouer = (paquet, pose) => jouerPreuves({ "scripts/docs/paquet-des-skills.mjs": readFileSync(module, "utf8"), ".claude/chaine.json": JSON.stringify({ regles: { schema: 3 }, paquet }) }, { paquet: pose }).r;
+  const lu = jouer({ dossier: "outils" }, (racine) => lierLePaquet(join(racine, "outils")));
+  assert.equal(lu.status, 0, lu.stderr);
+  assert.deepEqual(jsonDesPreuves(lu.stdout).regles.map((x) => x.regle), ["RULE_ALL_LIC-3"]);
+  const absent = jouer({ dossier: "outils" }, lierLePaquet);
+  assert.equal(absent.status, 0, absent.stderr);
+  assert.match(absent.stdout, /Installer : pnpm --dir outils add -D @maj-agency\/skills@\^0\.1\.0$/m);
+  const mal = jouer({ dossier: "../outils" }, lierLePaquet);
+  assert.equal(mal.status, 2, mal.stdout);
+  assert.match(mal.stderr, /^contexte-ticket : \.claude\/chaine\.json : `paquet` illisible/);
+});
+
 test("« Preuves des cas » : sans le paquet, un contrat ou un index illisible reste une sortie 2", () => {
   for (const [f, attendu] of [
     [".claude/chaine.json", /contexte-ticket : \.claude\/chaine\.json illisible/],

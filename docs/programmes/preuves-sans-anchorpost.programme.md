@@ -147,3 +147,4 @@ Aucune.
 - 2026-12-27 — Spec du chantier 5 validée (P-18).
 - 2026-12-27 — Ticket 1 du chantier 5 écrit, deux passages de relecture seule (deux bloquants corrigés, puis aucun).
 - 2026-12-27 — Un premier projet signale un défaut du paquet 0.1.1 ; corrigé par le ticket 4 du chantier 4 (`A-28`).
+- 2026-12-28 — Version 0.1.2 du paquet publiée. Le produit accepte un réglage de l'emplacement du paquet (`A-29`, ticket 5 du chantier 4).

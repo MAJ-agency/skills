@@ -47,6 +47,8 @@ Dans un dépôt dont la racine est posée (`pnpm-workspace.yaml` présent) et qu
 2. La ligne `@maj-agency:registry=https://npm.pkg.github.com` dans `.npmrc`, ajoutée au fichier s'il existe, sans toucher au reste, et pas deux fois.
 3. `pnpm add -D -w @maj-agency/skills@^0.1.0`. Dans un dépôt où les hooks d'agent sont posés, `.npmrc` et la CI entrent d'abord dans `develop` par une première PR, et `pnpm add` se joue dans une seconde, comme pour la CLI Anchorpost (skill `anchorpost`, étape 1, point 2). Une pose neuve, d'avant les hooks, fait tout d'un coup.
 
+4. À la place des points 2 et 3, dans un projet dont une machine installe les dépendances sans jeton (un hébergement, par exemple) : « Le paquet dans un dossier à part », plus bas.
+
 | Source                                    | Destination                                   |
 | ----------------------------------------- | --------------------------------------------- |
 | `references/scripts/docs/*`               | `scripts/docs/` (tests `*.test.mjs` compris, dont `renvois.mjs` et `renvois.test.mjs`), à côté de la grammaire du socle |
@@ -69,6 +71,25 @@ Si le projet a déjà un `scripts/verify/tickets-dette.json`, le garder : la det
 
 Vérifier : `pnpm check:tickets` vert (le gate dit `tickets : OK — 0 tickets` sur un dépôt sans ticket). Ne pas commiter si un socle appelle ce skill : il écrit l'historique.
 
+### Le paquet dans un dossier à part
+
+Le paquet peut quitter les dépendances de la racine pour un dossier qui l'installe seul, hors de l'espace de travail pnpm. Une machine sans jeton installe alors le reste du projet. Ici le dossier s'appelle `outils` :
+
+1. **`outils/`**, commité : `package.json` (`{ "name": "outils", "private": true }`, et le même `packageManager` que la racine) ; `.npmrc`, avec la ligne du scope ; `pnpm-workspace.yaml`, sans lequel pnpm agirait sur l'espace de travail de la racine :
+
+   ```yaml
+   packages: ["."]
+   # pnpm 12 refuse un paquet publié depuis moins de 24 heures ; celui-ci vient de l'organisation.
+   minimumReleaseAgeExclude: ["@maj-agency/*"]
+   ```
+
+2. **Le réglage**, dans `.claude/chaine.json` : `"paquet": { "dossier": "outils" }`, un nom de dossier de la racine.
+3. **Le paquet** : `pnpm --dir outils add -D @maj-agency/skills@^0.1.0`, son lockfile commité. S'il était à la racine : `pnpm remove -w @maj-agency/skills`.
+4. **L'installation** : ajouter ` && node scripts/docs/paquet-des-skills.mjs installer` au script `prepare` de la racine. `pnpm install` installe alors aussi `outils/`, en CI, au démarrage d'une session et chez le capitaine. Sans jeton, elle le dit et n'échoue pas.
+5. **`check:tickets`** commence par `node scripts/docs/paquet-des-skills.mjs installer &&`, qui rattrape une mise à jour du seul lockfile d'`outils/`, et appelle `outils/node_modules/.bin/maj-preuves` au lieu de `maj-preuves`. De même, `pnpm exec maj-preuves` devient `outils/node_modules/.bin/maj-preuves`, lancé depuis la racine.
+
+`tickets.mjs` et `contexte-ticket.mjs` lisent alors le paquet dans ce dossier seulement. `sujet.sh carte` et le capitaine l'ajoutent aux dépendances des dossiers temporaires où ils jouent le contrôle. Un réglage mal formé sort en 2.
+
 ### Reposer un projet déjà posé
 
 Un projet posé avant la 10.0.0 garde sa copie du calcul des preuves. Il passe au paquet dans cet ordre :
@@ -83,6 +104,8 @@ Un projet posé avant la 10.0.0 garde sa copie du calcul des preuves. Il passe a
    - `check:tickets` changé dans `package.json` (ci-dessus) ;
    - la fiche `.claude/rules/tests.md` (gabarit de `socle-monorepo`) et le gabarit de ticket reposés ;
    - `pnpm check` vert.
+
+La CLI Anchorpost déclarée aussi dans un autre `package.json` : `pnpm update -r @maj-agency/anchorpost` à la place de `pnpm update -w`, qui ne traite que la racine ; GitHub Packages n'a pas les versions antérieures à la 2.0.4. Un projet qui n'a pas la commande `check:tickets` l'écrit dans la PR B, avec son étape dans `scripts/check.mjs`, comme à la pose.
 
 **Réduire la grille.** La commande conserve `cheminsDuProjet` tel quel et rien d'autre. Elle supprime le fichier si la liste est vide ou absente. Elle échoue sans rien écrire si le JSON est illisible ou si `cheminsDuProjet` n'est pas une liste. Sans fichier, elle ne fait rien ; un second passage ne change rien.
 

@@ -827,6 +827,19 @@ function deltaJouet(reglage, fichiers, avant) {
   return { d, jouer: () => fonction(d, 'delta_documentaire "$1" origin/sujet/lot', teste).stdout };
 }
 
+test("jouer_dans_worktree : le node_modules du dossier que nomme `paquet.dossier` est lié dans le worktree ; un nom refusé ne lie rien", () => {
+  for (const [contrat, lie] of [[{ paquet: { dossier: "outils" } }, "oui"], [{ paquet: { dossier: "../outils" } }, "non"], [{ paquet: "outils" }, "non"], [{}, "non"]]) {
+    const d = depotJouet();
+    d.ecrire(".claude/chaine.json", JSON.stringify(contrat));
+    d.ecrire("outils/package.json", "{}\n");
+    d.commit("chore: outils");
+    d.ecrire("outils/node_modules/temoin", "");
+    const r = fonction(d, 'jouer_dans_worktree "$1" "$2"', "HEAD", "[ -e outils/node_modules/temoin ] && echo oui || echo non");
+    assert.equal(r.stdout.trim(), lie, JSON.stringify(contrat) + r.stderr);
+    assert.ok(existsSync(join(d.travail, "outils/node_modules/temoin")), "le dossier du dépôt reste entier");
+  }
+});
+
 test("delta_documentaire : une suppression est documentaire ; un exécutable, un chemin à guillemet, un exclus (même sans chemins) ne le sont pas", () => {
   assert.equal(deltaJouet({ chemins: ["docs/"] }, { "docs/vieux.md": null }).jouer(), "documentaire\ndocs/vieux.md\n");
   assert.match(deltaJouet({ chemins: ["docs/"] }, { "docs/x.sh": { exec: "echo\n" } }).jouer(), /^non : docs\/x\.sh n'est pas un fichier ordinaire\n$/);
