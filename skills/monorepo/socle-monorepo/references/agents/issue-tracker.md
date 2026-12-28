@@ -4,8 +4,6 @@ Les issues et les specs de ce dépôt vivent en **fichiers markdown sous `docs/f
 
 > **Pas de `.scratch/`, ni aucun dossier de travail hors de l'arbre.** Toute la documentation du dépôt vit sous `docs/`, triée par thème — les tickets sont de la documentation de feature comme le reste. Voir le tableau des thèmes dans [`../methode/nomenclature.md`](../methode/nomenclature.md).
 
-Le jour où le dépôt aura un remote GitHub, rejouer `/mattpocock-skills:setup-matt-pocock-skills` pour basculer vers `gh`.
-
 ## Conventions
 
 - Un dossier par feature et par contexte : `docs/features/<feature>/<ctx>/` (`all/` pour ce qui vaut partout ; le dossier de contexte existe toujours).

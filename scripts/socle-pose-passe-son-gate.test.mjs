@@ -7,6 +7,8 @@
 // insérées aux cinq zones qui ferment une table restent dans leur table, hors de portée de Prettier ; `trancher` ; aucun
 // repère `{{…}}` éclaté par Prettier dans un fichier posé. Un de plus (ticket 132) : les fragments des services insérés
 // aux trois zones collées à une liste passent Prettier.
+// Ticket 11 (A-30) : la racine seule se pousse avant la chaîne, l'ADR du registre est citée par son numéro, et les textes
+// des skills disent ces gestes.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -14,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
-import { inserer, jouerEnGroupe, poserLaChaineSeule, RACINE, trancher } from './pose-du-socle.mjs';
+import { inserer, jouerEnGroupe, poserLaChaineSeule, poserLaRacineSeule, RACINE, trancher } from './pose-du-socle.mjs';
 
 // Les références que les gabarits posés en « chaîne seule » nomment vers une brique non posée, gelées à l'allumage. Par
 // fichier et par référence, sans numéro de ligne (il bouge à chaque retouche d'un gabarit). Une de plus, ou de moins,
@@ -34,6 +36,55 @@ const GELEES_ATTENDUES = [
 ];
 const BORNE = 120_000;
 const cle = ([fichier, reference]) => `${fichier} → ${reference}`;
+
+// Le jouet lit les dépendances du plugin par un lien, comme `poserLeSocle` : aucune installation, aucun réseau. Le
+// `.gitignore` du gabarit écrit `node_modules/`, qui ne couvre pas un lien : `/node_modules` va dans `.git/info/exclude`,
+// avant `git add -A`, sinon `references-agent` (qui lit les fichiers suivis) le compterait.
+function preparerLeJouet(projet, temporaire) {
+  const env = { ...environnementDeBanc(), TMPDIR: temporaire, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  delete env.NODE_PATH;
+  delete env.GARDER_JOUETS;
+  delete env.CIRCLECI;
+  // Le binaire d'ESLint allume le cache de compilation de Node, qui s'écrit sous TMPDIR (`node-compile-cache/`) : coupé,
+  // pour que TMPDIR ne garde que ce que les scripts du socle y laisseraient.
+  env.NODE_DISABLE_COMPILE_CACHE = '1';
+  env.PATH = [join(projet, 'node_modules/.bin'), env.PATH].join(delimiter);
+  const git = (...args) => execFileSync('git', args, { cwd: projet, env, encoding: 'utf8' });
+  git('init', '-q', '-b', 'main');
+  writeFileSync(join(projet, '.git/info/exclude'), '/node_modules\n');
+  symlinkSync(join(RACINE, 'node_modules'), join(projet, 'node_modules'), 'dir');
+  git('add', '-A');
+  assert.deepEqual(git('ls-files', 'node_modules').split('\n').filter(Boolean), [], 'le lien node_modules est suivi par git');
+
+  // Un script du `package.json` posé, par `sh -c`, dans son groupe de processus (A-259), borné.
+  const scripts = JSON.parse(readFileSync(join(projet, 'package.json'), 'utf8')).scripts;
+  const lancer = (commande) =>
+    jouerEnGroupe(['-e', "process.exit(require('node:child_process').spawnSync('sh', ['-c', process.argv[1]], { stdio: 'inherit' }).status ?? 1)", commande], { cwd: projet, env, borne: BORNE });
+  const jouer = async (nom, commande) => {
+    const r = await lancer(commande);
+    assert.equal(r.tue, false, `${nom} : borne de ${BORNE / 1000} s atteinte, groupe tué`);
+    return r;
+  };
+  const dire = (r) => `sortie ${r.status} ${r.signal ?? ''}\n${r.stdout.slice(-3000)}\n${r.stderr.slice(-3000)}`;
+  return { git, scripts, jouer, dire };
+}
+
+const DETTE = 'scripts/verify/references-agent-dette.json';
+const lireLaDette = (projet) => JSON.parse(readFileSync(join(projet, DETTE), 'utf8'));
+
+// Le gel de l'allumage : chaque référence que nomme `references-agent` devient une entrée de sa dette.
+async function geler(projet, jouer) {
+  const nommees = await jouer('references-agent', 'node scripts/verify/references-agent.mjs');
+  const gelees = [...`${nommees.stdout}\n${nommees.stderr}`.matchAll(/^ {2}(.+):(\d+) — [^«\n]+« (.+) » introuvable$/gm)].map((m) => ({
+    fichier: m[1],
+    ligne: m[2],
+    reference: m[3],
+  }));
+  const contenu = lireLaDette(projet);
+  contenu.references = gelees.map((g) => `${g.fichier}:${g.ligne}:${g.reference}`);
+  writeFileSync(join(projet, DETTE), `${JSON.stringify(contenu, null, 2)}\n`);
+  return { gelees, nommees };
+}
 
 // Une pose avec Anchorpost (ticket versions 2, A-30) : la fiche `.claude/rules/anchorpost.md` posée telle quelle ne
 // rougit pas le gate `references-agent`, et n'ajoute aucune entrée aux références gelées.
@@ -56,34 +107,7 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
     assert.match(spec, /^## Tickets$/m, 'la spec posée : « ## Tickets » en début de ligne');
     assert.ok(spec.endsWith('.\n') && !spec.endsWith('\n\n'), 'la spec posée finit par une seule fin de ligne');
 
-    // Le jouet lit les dépendances du plugin par un lien, comme `poserLeSocle` : aucune installation, aucun réseau. Le
-    // `.gitignore` du gabarit écrit `node_modules/`, qui ne couvre pas un lien : `/node_modules` va dans `.git/info/exclude`,
-    // avant `git add -A`, sinon `references-agent` (qui lit les fichiers suivis) le compterait.
-    const env = { ...environnementDeBanc(), TMPDIR: temporaire, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
-    delete env.NODE_PATH;
-    delete env.GARDER_JOUETS;
-    delete env.CIRCLECI;
-    // Le binaire d'ESLint allume le cache de compilation de Node, qui s'écrit sous TMPDIR (`node-compile-cache/`) : coupé,
-    // pour que TMPDIR ne garde que ce que les scripts du socle y laisseraient.
-    env.NODE_DISABLE_COMPILE_CACHE = '1';
-    env.PATH = [join(projet, 'node_modules/.bin'), env.PATH].join(delimiter);
-    const git = (...args) => execFileSync('git', args, { cwd: projet, env, encoding: 'utf8' });
-    git('init', '-q', '-b', 'main');
-    writeFileSync(join(projet, '.git/info/exclude'), '/node_modules\n');
-    symlinkSync(join(RACINE, 'node_modules'), join(projet, 'node_modules'), 'dir');
-    git('add', '-A');
-    assert.deepEqual(git('ls-files', 'node_modules').split('\n').filter(Boolean), [], 'le lien node_modules est suivi par git');
-
-    // Un script du `package.json` posé, par `sh -c`, dans son groupe de processus (A-259), borné.
-    const scripts = JSON.parse(readFileSync(join(projet, 'package.json'), 'utf8')).scripts;
-    const lancer = (commande) =>
-      jouerEnGroupe(['-e', "process.exit(require('node:child_process').spawnSync('sh', ['-c', process.argv[1]], { stdio: 'inherit' }).status ?? 1)", commande], { cwd: projet, env, borne: BORNE });
-    const jouer = async (nom, commande) => {
-      const r = await lancer(commande);
-      assert.equal(r.tue, false, `${nom} : borne de ${BORNE / 1000} s atteinte, groupe tué`);
-      return r;
-    };
-    const dire = (r) => `sortie ${r.status} ${r.signal ?? ''}\n${r.stdout.slice(-3000)}\n${r.stderr.slice(-3000)}`;
+    const { git, scripts, jouer, dire } = preparerLeJouet(projet, temporaire);
 
     const lint = await jouer('lint', scripts.lint);
     assert.equal(lint.status, 0, `lint : ${dire(lint)}`);
@@ -94,16 +118,7 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
     const couts = await jouer('couts', 'node scripts/docs/couts.mjs');
     assert.equal(couts.status, 0, `index des coûts : ${dire(couts)}`);
     git('add', '-A');
-    const nommees = await jouer('references-agent', 'node scripts/verify/references-agent.mjs');
-    const gelees = [...`${nommees.stdout}\n${nommees.stderr}`.matchAll(/^ {2}(.+):(\d+) — [^«\n]+« (.+) » introuvable$/gm)].map((m) => ({
-      fichier: m[1],
-      ligne: m[2],
-      reference: m[3],
-    }));
-    const dette = join(projet, 'scripts/verify/references-agent-dette.json');
-    const contenu = JSON.parse(readFileSync(dette, 'utf8'));
-    contenu.references = gelees.map((g) => `${g.fichier}:${g.ligne}:${g.reference}`);
-    writeFileSync(dette, `${JSON.stringify(contenu, null, 2)}\n`);
+    const { gelees, nommees } = await geler(projet, jouer);
     git('add', '-A');
     assert.deepEqual(
       gelees.map((g) => cle([g.fichier, g.reference])).sort(),
@@ -290,4 +305,116 @@ test('les fragments des services insérés aux trois zones collées à une liste
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
+});
+
+// Ticket 11 (A-30) : la racine seule, avant la chaîne, se pousse. `socle-monorepo` demande ce push de `main` avant la
+// chaîne (étape 8) : son hook pre-push refuserait une référence non gelée.
+const SANS_CHAINE = 'chaîne non posée';
+const DE_SOCLE_TESTS = GELEES_ATTENDUES.filter(([, , raison]) => raison === SANS_SOCLE_TESTS);
+const DE_LA_CHAINE = [
+  ['.claude/rules/documentation.md', 'docs/couts/index.md', SANS_CHAINE],
+  ['.claude/rules/tests.md', '.claude/chaine.json', SANS_CHAINE],
+];
+// Une entrée de la dette sans son numéro de ligne.
+const sansLigne = (entree) => entree.replace(/:\d+:/, ' → ');
+
+async function avecLaRacine(essai) {
+  const racine = mkdtempSync(join(tmpdir(), 'socle-pose-racine-'));
+  try {
+    const projet = join(racine, 'projet');
+    const temporaire = join(racine, 'tmp');
+    mkdirSync(projet);
+    mkdirSync(temporaire);
+    const { restes } = poserLaRacineSeule(projet);
+    assert.deepEqual(restes, [], 'placeholders restants dans les fichiers posés');
+    await essai(projet, preparerLeJouet(projet, temporaire));
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+}
+
+test('la racine posée seule : lint et format:check verts, six références nommées, check:contexte vert une fois gelées', { timeout: 600_000 }, () =>
+  avecLaRacine(async (projet, { git, scripts, jouer, dire }) => {
+    for (const nom of ['lint', 'format:check']) {
+      const r = await jouer(nom, scripts[nom]);
+      assert.equal(r.status, 0, `${nom} : ${dire(r)}`);
+    }
+    const sansGel = await jouer('check:contexte', scripts['check:contexte']);
+    assert.notEqual(sansGel.status, 0, `check:contexte est vert sans le gel : ${dire(sansGel)}`);
+
+    const { gelees } = await geler(projet, jouer);
+    assert.deepEqual(gelees.map((g) => cle([g.fichier, g.reference])).sort(), [...DE_SOCLE_TESTS, ...DE_LA_CHAINE].map(cle).sort());
+    git('add', '-A');
+    const contexte = await jouer('check:contexte', scripts['check:contexte']);
+    assert.equal(contexte.status, 0, `check:contexte : ${dire(contexte)}`);
+  }),
+);
+
+test('la chaîne posée sur la racine gelée, puis --elaguer : les deux références de la chaîne sortent de la dette', { timeout: 600_000 }, () =>
+  avecLaRacine(async (projet, { git, jouer, dire }) => {
+    await geler(projet, jouer);
+    const gelee = readFileSync(join(projet, DETTE), 'utf8');
+    assert.equal(lireLaDette(projet).references.length, 6);
+    // La pose de la chaîne repasse sur la racine, dette vide du gabarit comprise ; la chaîne, elle, ne touche pas la dette.
+    poserLaChaineSeule(projet);
+    writeFileSync(join(projet, DETTE), gelee);
+    const couts = await jouer('couts', 'node scripts/docs/couts.mjs');
+    assert.equal(couts.status, 0, `index des coûts : ${dire(couts)}`);
+    git('add', '-A');
+    const elaguer = await jouer('elaguer', 'node scripts/verify/references-agent.mjs --elaguer');
+    assert.match(elaguer.stdout, /dette élaguée — 4 référence/, dire(elaguer));
+    assert.deepEqual(lireLaDette(projet).references.map(sansLigne).sort(), DE_SOCLE_TESTS.map(cle).sort());
+  }),
+);
+
+// Le registre se cite par le numéro que sa pose a reçu : ni le repère, ni `<N>` ne restent dans un fichier posé.
+for (const anchorpost of [false, true])
+test(`les fichiers posés${anchorpost ? ' avec Anchorpost' : ''} citent l'ADR du registre par son numéro`, () => {
+  const racine = mkdtempSync(join(tmpdir(), 'socle-pose-adr-'));
+  try {
+    const { poses } = poserLaChaineSeule(racine, { anchorpost });
+    const fautifs = poses
+      .filter((f) => !/\.(png|jpg|woff2?)$/.test(f))
+      .filter((f) => /ADR_ALL_ARC-<N>|\{\{ADR_REGISTRE\}\}/.test(readFileSync(join(racine, f), 'utf8')));
+    assert.deepEqual(fautifs, [], 'fichiers posés sans numéro pour le registre');
+
+    const adr = readdirSync(join(racine, 'docs/adr'));
+    const registre = adr.map((f) => /^(ADR_ALL_ARC-\d+)-registre-un-fichier-par-regle\.md$/.exec(f)?.[1]).find(Boolean);
+    assert.ok(registre, 'l\'ADR du registre est posée');
+    const citations = [
+      ['docs/methode/decisions.md', `\`${registre}\` (le registre`],
+      ['docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.09.issue.md', `\`${registre}\` (le registre`],
+      ['docs/adr/ADR_ALL_ARC-1-identifiants-types-et-contextes.md', `\`${registre}-registre-un-fichier-par-regle.md\``],
+    ];
+    const index = adr.find((f) => f.endsWith('-index-anchorpost.md'));
+    assert.equal(Boolean(index), anchorpost, 'l\'ADR d\'Anchorpost est posée avec Anchorpost, et avec lui seul');
+    if (anchorpost) citations.push([`docs/adr/${index}`, `\`${registre}\` — le registre`]);
+    for (const [fichier, citation] of citations) assert.ok(readFileSync(join(racine, fichier), 'utf8').includes(citation), `${fichier} : ${citation} absent`);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+test('les textes des skills disent les gestes de la pose (ticket 11)', () => {
+  const lire = (chemin) => readFileSync(join(RACINE, chemin), 'utf8');
+  const etape = (texte, n) => texte.split(/^(?=## )/m).find((s) => s.startsWith(`## Étape ${n} `));
+  const monorepo = lire('skills/monorepo/socle-monorepo/SKILL.md');
+  const chaine = lire('skills/chaine/socle-chaine-de-production/SKILL.md');
+  const attendus = [
+    ['étape 7, les deux références', etape(monorepo, 7), /`docs\/couts\/index\.md` dans `\.claude\/rules\/documentation\.md`, et `\.claude\/chaine\.json` dans `\.claude\/rules\/tests\.md`/],
+    ['étape 7, leur raison et la chaîne cochée', etape(monorepo, 7), /la chaîne n'étant pas encore posée[\s\S]*même quand \*\*chaîne\*\* est cochée/],
+    ['étape 7, git add avant pnpm check', etape(monorepo, 7), /git add -A[^\n]*\npnpm check/],
+    ['étape 5, les contrats', etape(monorepo, 5), /dès que `api`, `web` ou `mobile` est choisi \(les services \*\*tests\*\* et \*\*chaîne\*\*, seuls, ne les posent pas\)/],
+    ['étape 4, la copie', etape(monorepo, 4), /\[`references\/agents\/\*`\][^\n]* vers `docs\/agents\/`/],
+    ['la liste des repères', etape(monorepo, 1), /`\{\{ADR_REGISTRE\}\}` : l'identifiant complet que `next-id\.mjs` a donné à l'ADR du registre/],
+    ['étape 3 de la chaîne', etape(chaine, 3), /git add -A[\s\S]*references-agent\.mjs --elaguer`, qui retire les deux entrées/],
+    ['anchorpost, la lecture du numéro', lire('skills/chaine/anchorpost/SKILL.md'), /`\{\{ADR_REGISTRE\}\}` vaut l'identifiant du registre, lu dans le nom du fichier `docs\/adr\/ADR_ALL_ARC-<n>-registre-un-fichier-par-regle\.md`/],
+    ['anchorpost, le fichier absent', lire('skills/chaine/anchorpost/SKILL.md'), /si le projet n'a pas ce fichier, retirer de l'ADR posée la citation du registre, du point-virgule à la fin de la ligne/],
+    ['question 1 sans apps/api/', etape(chaine, 1), /sans `apps\/api\/`, aucun de plus que les gardes de la chaîne/],
+    ['question 3 avec apps/api/', etape(chaine, 1), /Avec `apps\/api\/`, une seule valeur est recommandée : `apps\/api\/prisma\/migrations\/` si le projet a `apps\/api\/prisma\/`, sinon `apps\/api\/src\/db\/migrations\/`/],
+    ['question 3 sans apps/api/', etape(chaine, 1), /Sans `apps\/api\/` : garder la valeur du gabarit `chaine\.json`, sans effet tant que le dossier n'existe pas/],
+  ];
+  for (const [nom, texte, motif] of attendus) assert.match(texte, motif, nom);
+  assert.doesNotMatch(etape(monorepo, 4), /setup-matt-pocock-skills|GitHub à la place/, 'étape 4 : ni invocation, ni choix de GitHub');
+  assert.doesNotMatch(lire('skills/monorepo/socle-monorepo/references/agents/issue-tracker.md'), /setup-matt-pocock-skills|basculer vers `gh`/);
 });
