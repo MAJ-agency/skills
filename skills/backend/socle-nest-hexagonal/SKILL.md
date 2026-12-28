@@ -105,7 +105,7 @@ Contrôler enfin qu'il ne reste **aucun placeholder `{{…}}`** (chercher `{{[A-
 
 ## Étape 4 — déposer les tickets
 
-Les gabarits de `references/tickets/` deviennent `docs/features/socle/all/issues/`, dans la plage `4`–`6` réservée à l'API : couche base de données, authentification, journal d'audit. Les tickets transverses (`1` domaine, `2` hébergement, `3` client, `7` CI, `8` observabilité, `9` règles métier) sont déposés par `socle-monorepo`, qui ne copie pas `2`, `3` et `8` dans un projet sans `api`.
+Les gabarits de `references/tickets/` deviennent `docs/features/socle/all/issues/`, dans la plage `4`–`6` réservée à l'API : couche base de données, authentification, journal d'audit. Les tickets transverses (`1` domaine, `2` hébergement, `3` client, `7` CI, `8` observabilité, `9` règles métier) sont déposés par `socle-monorepo`, qui ne les pose pas tous dans un projet sans `api` (son étape 6).
 
 **L'API ajoutée plus tard.** Pendant la pose initiale, `socle-monorepo` seul les copie, à son étape 6. Quand `docs/features/socle/all/issues/` existe déjà, copier ici ceux des tickets `2`, `3` et `8` qui manquent (ni dans `issues/`, ni dans `issues/archive/`), depuis les gabarits `skills/monorepo/socle-monorepo/references/tickets/` du plugin, sous le nom et avec les substitutions de son étape 6, sauf si une ADR du projet a déjà tranché leur question (un ticket `3` converti en `ADR_ALL_ARC-3`, par exemple). Les ajouter à l'ordre des tickets de la spec du socle.
 

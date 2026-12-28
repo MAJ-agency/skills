@@ -54,6 +54,6 @@ Relevé le 2026-12-28, en posant la chaîne seule, sans api, web ni mobile :
 2026-12-28 — Choix pris en codant, hors de ce que le ticket écrit :
 
 - Le test de texte vit dans `scripts/pose-du-socle-textes.test.mjs`, et non dans le banc de pose : il lit des `SKILL.md` (`.claude/rules/documentation-seule.md`).
-- Les deux relais neufs sortent en 0 sous `sh -e`, le mode de Husky. `post-commit` et `post-checkout`, inchangés, rendent encore l'échec de leur hook graphify sous ce mode : laissé à un autre ticket.
-- L'encadré d'état du `README.md` posé dit toujours « Les services démarrent » : le point 3 ne vise que `CLAUDE.md`.
+- Les deux relais neufs sortent en 0 sous `sh -e`, le mode de Husky. `post-commit` et `post-checkout`, inchangés, rendent encore l'échec de leur hook graphify sous ce mode : non traité ici, signalé à l'architecte.
+- L'encadré d'état du `README.md` posé perd aussi « Les services démarrent », comme `CLAUDE.md` : la note de version le promet.
 - `README.md` et les `CONTENU.md` de `socle-monorepo` et de la chaîne décrivaient l'ancien jeu de tickets et de relais : complétés.

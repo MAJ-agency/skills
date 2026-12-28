@@ -408,6 +408,7 @@ test('CLAUDE.md, le ticket 1 et le README.md posés ne promettent ni service ni 
     const lire = (f) => readFileSync(join(racine, f), 'utf8');
     assert.match(lire('CLAUDE.md'), /\*\*État du dépôt — squelette technique, aucun métier\.\*\* Les gardes de qualité mordent, mais/);
     assert.doesNotMatch(lire('CLAUDE.md'), /Les services démarrent/);
+    assert.doesNotMatch(lire('README.md'), /Les services démarrent/);
     assert.doesNotMatch(lire(ticket('01')), /application\//);
     assert.match(lire('README.md'), /^### Comment une feature traverse le dépôt\n\nCette sous-section décrit le dépôt une fois ses services posés\. /m);
   }));

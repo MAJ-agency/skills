@@ -2,7 +2,7 @@
 
 {{DESCRIPTION}}
 
-> **⚠️ Squelette technique, aucun métier.** Les services démarrent, la configuration est en place et les gardes de qualité mordent — mais **aucun domaine n'est modélisé** : pas d'entité, pas de use case, pas de base. Le glossaire (`GLOSSARY.md`) se construit au grilling.
+> **⚠️ Squelette technique, aucun métier.** La configuration est en place et les gardes de qualité mordent — mais **aucun domaine n'est modélisé** : pas d'entité, pas de use case, pas de base. Le glossaire (`GLOSSARY.md`) se construit au grilling.
 >
 > **Ce qui reste à faire et ce qui reste à trancher est déposé en tickets** dans [`docs/features/socle/all/issues/`](docs/features/socle/all/issues/). Commencer par `SPEC_ALL_SOC-1.01` : presque tout en dépend.
 
