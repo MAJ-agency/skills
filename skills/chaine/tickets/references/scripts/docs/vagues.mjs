@@ -136,7 +136,7 @@ function principal() {
     console.error('Usage : node scripts/docs/vagues.mjs <SPEC|chemin de la spec> [--max N] [--json]   (ex. SPEC_ALL_SOC-1)');
     process.exit(2);
   }
-  const fichiers = execFileSync('git', ['ls-files', '--full-name', ':/docs'], { encoding: 'utf8' })
+  const fichiers = execFileSync('git', ['ls-files', '--full-name', ':/docs'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     .split('\n')
     .filter((f) => f.endsWith('.issue.md') && fichiersDeLaSpec(spec).test(f));
   if (!fichiers.length) {

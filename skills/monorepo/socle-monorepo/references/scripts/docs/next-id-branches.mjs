@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 
 const gitReel = (args) =>
-  execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
 
 export function plusGrandSurBranches(numeroDe, git = gitReel) {
   let refs = [];

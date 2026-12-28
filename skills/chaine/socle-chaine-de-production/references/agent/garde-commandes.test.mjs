@@ -13,7 +13,7 @@ import { test } from 'node:test';
 const PROJET = existsSync(new URL('../docs/identifiants.mjs', import.meta.url));
 const DOCS = PROJET ? new URL('../docs/', import.meta.url) : new URL('../../../tickets/references/scripts/docs/', import.meta.url);
 const GRAMMAIRE = PROJET ? new URL('../docs/identifiants.mjs', import.meta.url) : new URL('../../../../monorepo/socle-monorepo/references/scripts/docs/identifiants.mjs', import.meta.url);
-const { ENV, depotJouet } = await import(new URL('depot-jouet.mjs', DOCS).href);
+const { ENV, alourdirDocs, depotJouet } = await import(new URL('depot-jouet.mjs', DOCS).href);
 
 const TICKET = 'docs/features/demo/all/issues/SPEC_ALL_DEMO-1-demo.01.issue.md';
 const ticket = (dependances) => `# SPEC_ALL_DEMO-1.01 — x\n\nStatus: ready-for-agent\n${dependances}\n\n## Le besoin\n\nx\n`;
@@ -371,4 +371,13 @@ test('hooks git absents : un état des hooks illisible refuse le push (échec fe
   refuse(r);
   assert.equal(r.stderr, `${RAISON_HOOKS_ILLISIBLES}\n`);
   passe(lancer(d, 'git status'));
+});
+
+test('la ligne `Dépendances:` se lit sur un sujet dont la liste de docs/ dépasse 1 Mio', () => {
+  const d = depot('Dépendances: `leaflet`');
+  const branche = d.git('branch', '--show-current').trim();
+  d.git('checkout', '-q', 'origin/sujet/demo');
+  alourdirDocs(d, 'sujet/demo');
+  d.git('checkout', '-q', '-f', branche);
+  passe(lancer(d, 'pnpm add leaflet'));
 });

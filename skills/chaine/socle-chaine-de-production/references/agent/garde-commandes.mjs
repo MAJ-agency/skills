@@ -51,7 +51,7 @@ const { decisionCommande, dependancesDuTicket, ETIQUETTE_A_RELIRE } = await char
 // entier sur un module manquant.
 const identifiants = await import('../docs/identifiants.mjs').catch(() => null);
 
-const git = (...args) => execFileSync('git', args, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 }).trim();
+const git = (...args) => execFileSync('git', args, { cwd: RACINE, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 }).trim();
 
 /** Branche courante, `HEAD` si détachée, `null` si git échoue. */
 function brancheCourante() {
