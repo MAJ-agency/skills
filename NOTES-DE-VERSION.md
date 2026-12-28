@@ -2,6 +2,26 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.9.0 — 2026-12-28
+
+Spec `docs/issues/scripts-communs-a-tous/`, tickets 1 à 7 : ce qu'un projet avait dû adapter dans sa copie des scripts, et qui sert à tous.
+
+### Ce qui change
+
+- **L'attente de la CI se règle.** La clé facultative `attenteCi` de `.claude/chaine.json` allonge l'attente d'une PR ou d'un lot, de 60 à 100 minutes. Sans elle, rien ne change : 60 minutes.
+- **Une liste de `docs/` de plus de 1 Mio se lit partout.** `ticket-libre.mjs`, `vagues.mjs`, `archiver-tickets.mjs`, `avancement.mjs` et `migrer-tickets.mjs` ne s'arrêtent plus sur `ENOBUFS`. `next-id.mjs` ne saute plus une branche en silence, ce qui pouvait rendre un numéro déjà pris. Les hooks `garde-fichiers` et `garde-commandes` lisent à nouveau la ligne du ticket.
+- **Sous macOS**, le capitaine ne conclut plus « CI non déclenchée » quand develop exige plusieurs contrôles, `sujet.sh etat` ne s'arrête plus, `boucle.sh --arreter` trouve la boucle par `lsof`, la boucle voit l'absence de `identifiants.mjs`, et `archiver-tickets.mjs` cherche avec une classe POSIX.
+- **Le bloc `socle:poses-du-plugin` de `.prettierignore` liste les fichiers posés**, et plus des dossiers entiers. Prettier et ESLint lisent donc les scripts que le projet a écrits dans `scripts/docs/`, `scripts/verify/` et les autres dossiers posés.
+- **La repose du skill `tickets`** nomme les fichiers de `socle-monorepo` que ses scripts importent, dont `pr-ouvertes.mjs`, et dit comment en prendre un seul.
+- **Le paquet dans un dossier à part** : l'ordre des gestes est corrigé, et un dossier qui déclare le paquet sans le réglage est nommé avec le réglage à écrire.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer dans la même PR `tickets`, `fusionner`, `sujet` et les hooks d'agent (`socle-chaine-de-production`), puis `scripts/docs/next-id-branches.mjs` et `next-id.test.mjs` (`socle-monorepo`).
+- **Dans `eslint.config.mjs`**, remplacer la dernière ligne de la lecture du bloc par `.map((ligne) => (ligne.endsWith("/") ? `${ligne}**` : ligne))`. `node scripts/docs/poses-du-plugin.mjs --check` refuse l'ancienne lecture.
+- Jouer `node scripts/docs/poses-du-plugin.mjs`, puis `pnpm format` et `pnpm lint` : les scripts du projet dans ces dossiers sont lus pour la première fois, et peuvent porter des écarts. Supprimer un ancien script du plugin qui n'est plus posé.
+- Des serveurs de CI souvent occupés : ajouter `"attenteCi": 90` à `.claude/chaine.json`.
+
 ## 10.8.0 — 2026-12-28
 
 Spec `docs/issues/strategie-de-ci/`, ticket 10 (`A-28`, `A-29`) : après une fusion, la CI d'un projet ne rejoue tout que si c'est utile.
