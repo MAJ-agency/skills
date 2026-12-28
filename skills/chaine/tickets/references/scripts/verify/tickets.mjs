@@ -79,7 +79,7 @@
  *      cause de double relecture). Sans `scripts/chaine/double-relecture.mjs`, le gate le dit et ne juge pas les en-têtes.
  *
  * Usage : node scripts/verify/tickets.mjs [--elaguer | --geler-types | --geler-fiches]   (pnpm check:tickets — CI)
- * Sortie 2 : `scripts/docs/identifiants.mjs` absent (posé par `socle-monorepo`).
+ * Sortie 2 : `scripts/docs/identifiants.mjs` (posé par `socle-monorepo`) ou `paquet-des-skills.mjs` absent.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -89,6 +89,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // plutôt qu'un module introuvable.
 if (!existsSync(new URL('../docs/identifiants.mjs', import.meta.url))) {
   console.error('tickets : scripts/docs/identifiants.mjs introuvable (grammaire des identifiants, posée par /maj-skills:socle-monorepo)');
+  process.exit(2);
+}
+if (!existsSync(new URL('../docs/paquet-des-skills.mjs', import.meta.url))) {
+  console.error('tickets : scripts/docs/paquet-des-skills.mjs introuvable : reposer les scripts du skill (/maj-skills:tickets poser)');
   process.exit(2);
 }
 const { FICHIERS_DE_COUTS } = await import('../docs/couts.mjs');

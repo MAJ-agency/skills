@@ -25,7 +25,7 @@ function projet({ paquet, fichiers = {} } = {}) {
 function fauxPnpm(racine, { code = 0, dit = '' } = {}) {
   const bin = join(racine, 'bin');
   mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\necho "$PWD $*" >> "${racine}/appels"\n[ -z "${dit}" ] || echo "${dit}" >&2\n[ ${code} = 0 ] && mkdir -p outils/node_modules/.pnpm && cp outils/pnpm-lock.yaml outils/node_modules/.pnpm/lock.yaml\nexit ${code}\n`);
+  writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\necho "$PWD $*" >> "${racine}/appels"\n[ -z "${dit}" ] || echo "${dit}" >&2\n[ ${code} = 0 ] && mkdir -p outils/node_modules/.pnpm && echo autre > outils/node_modules/.pnpm/lock.yaml\nexit ${code}\n`);
   chmodSync(join(bin, 'pnpm'), 0o755);
   return `${bin}:${process.env.PATH}`;
 }
@@ -59,7 +59,10 @@ test('le paquet : lu à la racine sans réglage ; avec lui, dans son dossier seu
   lierLePaquet(aPart);
   const m = await charger(aPart);
   assert.equal(await m.importerLePaquet(), null, 'celui de la racine ne remplace pas celui du dossier');
-  assert.equal(m.commandeDInstallation(), 'pnpm --dir outils add -D @maj-agency/skills@^0.1.0');
+  assert.equal(m.commandeDInstallation(), 'pnpm --dir outils add -D @maj-agency/skills@^0.1.0 (par une personne)');
+  mkdirSync(join(aPart, 'outils'), { recursive: true });
+  writeFileSync(join(aPart, 'outils/pnpm-lock.yaml'), LOCK);
+  assert.equal(m.commandeDInstallation(), 'node scripts/docs/paquet-des-skills.mjs installer');
   lierLePaquet(join(aPart, 'outils'));
   assert.equal(typeof (await m.importerLePaquet()).rapport, 'function');
 
@@ -84,6 +87,10 @@ test('installer : sans réglage, à jour ou `node_modules` lié, rien ; lockfile
   writeFileSync(join(racine, 'outils/pnpm-lock.yaml'), `${LOCK}# 2\n`);
   lancer(racine, ['installer'], PATH);
   assert.equal(appels(racine).length, 2, 'le lockfile a changé');
+
+  rmSync(join(racine, 'outils/node_modules'), { recursive: true });
+  lancer(racine, ['installer'], PATH);
+  assert.equal(appels(racine).length, 3, 'le dossier installé a disparu');
 
   const lie = projet({ paquet: { dossier: 'outils' }, fichiers: { ...OUTILS, 'ailleurs/x': '' } });
   symlinkSync(join(lie, 'ailleurs'), join(lie, 'outils/node_modules'));

@@ -84,9 +84,9 @@ Le paquet peut quitter les dépendances de la racine pour un dossier qui l'insta
    ```
 
 2. **Le réglage**, dans `.claude/chaine.json` : `"paquet": { "dossier": "outils" }`, un nom de dossier de la racine.
-3. **Le paquet** : `pnpm --dir outils add -D @maj-agency/skills@^0.1.0`, son lockfile commité. S'il était à la racine : `pnpm remove -w @maj-agency/skills`.
-4. **L'installation** : ajouter ` && node scripts/docs/paquet-des-skills.mjs installer` au script `prepare` de la racine. `pnpm install` installe alors aussi `outils/`, en CI, au démarrage d'une session et chez le capitaine. Sans jeton, elle le dit et n'échoue pas.
-5. **`check:tickets`** commence par `node scripts/docs/paquet-des-skills.mjs installer &&`, qui rattrape une mise à jour du seul lockfile d'`outils/`, et appelle `outils/node_modules/.bin/maj-preuves` au lieu de `maj-preuves`. De même, `pnpm exec maj-preuves` devient `outils/node_modules/.bin/maj-preuves`, lancé depuis la racine.
+3. **Le paquet**, ajouté par une personne, sur son poste (les hooks d'agent refusent `--dir` sur un ajout) : `pnpm --dir outils add -D @maj-agency/skills@^0.1.0`, son lockfile commité. S'il était à la racine : `pnpm remove -w @maj-agency/skills`.
+4. **L'installation** : ajouter ` && node scripts/docs/paquet-des-skills.mjs installer` au script `prepare` de la racine. `pnpm install` installe alors aussi `outils/`. Sans jeton, elle le dit et n'échoue pas. Un hébergement qui installe avant d'avoir copié `scripts/` échoue sur ce script : copier `scripts/docs/` d'abord, ou installer avec `--prod`.
+5. **`check:tickets`** commence par `node scripts/docs/paquet-des-skills.mjs installer &&`, parce que pnpm 12 ne joue pas `prepare` quand la racine est déjà à jour, et appelle `outils/node_modules/.bin/maj-preuves` au lieu de `maj-preuves`. De même, `pnpm exec maj-preuves` devient `outils/node_modules/.bin/maj-preuves`, lancé depuis la racine.
 
 `tickets.mjs` et `contexte-ticket.mjs` lisent alors le paquet dans ce dossier seulement. `sujet.sh carte` et le capitaine l'ajoutent aux dépendances des dossiers temporaires où ils jouent le contrôle. Un réglage mal formé sort en 2.
 

@@ -15,7 +15,7 @@
 //   node scripts/docs/paquet-des-skills.mjs dossier     écrit le dossier du réglage, ou rien
 // Sorties : 0 ; 2 réglage mal formé, un fichier du dossier absent, ou argument inconnu.
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -41,10 +41,15 @@ export function dossierDuReglage(projet = PROJET) {
   return dossier;
 }
 
-/** La commande qui installe le paquet là où le projet le range. */
+/**
+ * La commande qui installe le paquet là où le projet le range. Dans un dossier à part déjà commité, son installation ;
+ * sinon l'ajout, qu'une personne joue : les hooks d'agent refusent `pnpm --dir … add`.
+ */
 export function commandeDInstallation(projet = PROJET) {
   const dossier = dossierDuReglage(projet);
-  return dossier === null ? `pnpm add -D -w ${NOM}@^0.1.0` : `pnpm --dir ${dossier} add -D ${NOM}@^0.1.0`;
+  if (dossier === null) return `pnpm add -D -w ${NOM}@^0.1.0`;
+  if (existsSync(join(projet, dossier, 'pnpm-lock.yaml'))) return 'node scripts/docs/paquet-des-skills.mjs installer';
+  return `pnpm --dir ${dossier} add -D ${NOM}@^0.1.0 (par une personne)`;
 }
 
 /** Le calcul des preuves du paquet ; `null` s'il n'est pas installé, ou d'avant `./preuves`. Toute autre erreur remonte. */
@@ -85,11 +90,17 @@ export function installer(projet = PROJET) {
   const modules = join(chemin, 'node_modules');
   // Un `node_modules` lié (le worktree d'un gate) appartient à un autre dossier : on n'y installe rien.
   if (lstatSync(modules, { throwIfNoEntry: false })?.isSymbolicLink()) return 0;
-  if (lireOuNull(join(modules, '.pnpm/lock.yaml')) === lockfile) return 0;
+  // Le lockfile de la dernière installation, à nous : celui que pnpm range sous `node_modules/.pnpm` n'a pas le
+  // document que `packageManager` ajoute en tête de `pnpm-lock.yaml`.
+  const temoin = join(modules, '.paquet-des-skills.lock');
+  if (lireOuNull(temoin) === lockfile) return 0;
   const args = ['--dir', dossier, 'install', '--frozen-lockfile', '--prefer-offline'];
   const r = spawnSync('pnpm', args, { cwd: projet, encoding: 'utf8' });
-  if (r.status === 0) console.log(`paquet-des-skills : ${dossier} installé`);
-  else {
+  if (r.status === 0) {
+    mkdirSync(modules, { recursive: true });
+    writeFileSync(temoin, lockfile);
+    console.log(`paquet-des-skills : ${dossier} installé`);
+  } else {
     const cause = `${r.stdout ?? ''}\n${r.stderr ?? ''}`.split('\n').find((l) => /ERR|error/i.test(l))?.trim() ?? r.error?.message ?? `sortie ${r.status}`;
     console.error(`paquet-des-skills : ${dossier} non installé (${cause}) ; le reste du projet n'en dépend pas ; à rejouer avec un jeton de lecture : pnpm ${args.join(' ')}`);
   }

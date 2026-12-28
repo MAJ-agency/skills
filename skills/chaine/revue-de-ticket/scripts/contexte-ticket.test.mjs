@@ -415,7 +415,7 @@ test("« Preuves des cas » : le paquet est lu dans le dossier que nomme `paquet
   assert.deepEqual(jsonDesPreuves(lu.stdout).regles.map((x) => x.regle), ["RULE_ALL_LIC-3"]);
   const absent = jouer({ dossier: "outils" }, lierLePaquet);
   assert.equal(absent.status, 0, absent.stderr);
-  assert.match(absent.stdout, /Installer : pnpm --dir outils add -D @maj-agency\/skills@\^0\.1\.0$/m);
+  assert.match(absent.stdout, /Installer : pnpm --dir outils add -D @maj-agency\/skills@\^0\.1\.0 \(par une personne\)$/m);
   const mal = jouer({ dossier: "../outils" }, lierLePaquet);
   assert.equal(mal.status, 2, mal.stdout);
   assert.match(mal.stderr, /^contexte-ticket : \.claude\/chaine\.json : `paquet` illisible/);
