@@ -443,10 +443,10 @@ export function poserLaRacineSeule(projet, outils = outilsDePose(projet)) {
   poser(join(M, 'sources/README.md'), 'docs/sources/README.md');
   // Étape 4, le repli : references/agents/* vers docs/agents/.
   poserDossier(join(M, 'agents'), 'docs/agents');
-  // Étape 6 : les tickets de la racine sans service (01, 03, 07, 09 ; 02 et 08 portent sur le code d'un service).
+  // Étape 6 : les tickets de la racine sans `api` (01, 07, 09 ; 02, 03 et 08 portent sur le code de l'API).
   for (const f of readdirSync(join(M, 'tickets'))) {
     const n = Number(f.split('-')[0]);
-    if (![1, 3, 7, 9].includes(n)) continue;
+    if (![1, 7, 9].includes(n)) continue;
     poser(join(M, 'tickets', f), `docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.${String(n).padStart(2, '0')}.issue.md`);
   }
   writeFileSync(
@@ -460,7 +460,7 @@ export function poserLaRacineSeule(projet, outils = outilsDePose(projet)) {
       '',
       '## Tickets',
       '',
-      'SPEC_ALL_SOC-1.01, SPEC_ALL_SOC-1.03, SPEC_ALL_SOC-1.07 et SPEC_ALL_SOC-1.09.',
+      'SPEC_ALL_SOC-1.01, SPEC_ALL_SOC-1.07 et SPEC_ALL_SOC-1.09.',
       '',
     ].join('\n'),
   );

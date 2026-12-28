@@ -65,11 +65,13 @@ Détail de ce que contient la racine et pourquoi : [`references/CONTENU.md`](ref
 uv tool install graphifyy && graphify install && graphify claude install && graphify hook install
 ```
 
-`graphify claude install` pose la section `## graphify` dans `CLAUDE.md` **et** les hooks `PreToolUse` dans `.claude/settings.json`. `graphify hook install` pose les hooks git — d'où les relais `post-commit` / `post-checkout` de `references/husky/` : Husky détourne `core.hooksPath`, donc sans relais git ignorerait les hooks de graphify. **Vérifier que le relais répond** après `pnpm install` : `sh .husky/post-commit`.
+`graphify claude install` pose la section `## graphify` dans `CLAUDE.md` **et** les hooks `PreToolUse` et `SessionStart` dans `.claude/settings.json`. `graphify hook install` pose quatre hooks git, `post-commit`, `post-checkout`, `post-merge` et `post-rewrite` — d'où les quatre relais de même nom de `references/husky/` : Husky détourne `core.hooksPath`, donc sans relais git ignorerait les hooks de graphify. **Vérifier que le relais répond** après `pnpm install` : `sh .husky/post-commit`.
+
+`graphify hook install` écrit aussi une ligne dans `.gitattributes` (la fusion de `graphify-out/graph.json`) : elle se commite telle quelle, et `check:index-fusion` de la chaîne, qui ne lit que les lignes de son pilote, l'accepte.
 
 Puis **deux corrections** que graphify ne fait pas :
 
-1. `.claude/settings.json` : graphify y écrit le **chemin absolu** de son binaire (`/home/<user>/.local/bin/graphify hook-guard …`). Le remplacer par `graphify hook-guard …` nu, sinon le fichier commité ne fonctionne que sur la machine qui l'a généré.
+1. `.claude/settings.json` : graphify y écrit le **chemin absolu** de son binaire (`/home/<user>/.local/bin/graphify …`), dans chaque hook de `.claude/settings.json` qui appelle graphify, `SessionStart` compris. Le remplacer partout par `graphify …` nu, sinon le fichier commité ne fonctionne que sur la machine qui l'a généré.
 2. Le hook `post-commit` ne réextrait que le code. La règle « `graphify update .` après toute modification de code ou de documentation » est déjà dans le `CLAUDE.md` du gabarit : vérifier qu'elle y est toujours après le passage de `graphify claude install`.
 
 `graphify-out/` est dans le `.gitignore` du gabarit : le graphe reste local.
@@ -125,6 +127,8 @@ Il ne commite pas : l'historique est écrit ici, à l'étape 8.
 Les gabarits de `references/tickets/` deviennent les tickets de la spec du socle : `references/tickets/<N>-<slug>.issue.md` → `docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.<NN>.issue.md`, `<NN>` étant `<N>` sur deux chiffres (`4-couche-base-de-donnees.issue.md` → `SPEC_ALL_SOC-1-socle.04.issue.md`) ; leur titre et leurs citations portent déjà `SPEC_ALL_SOC-1.<NN>`. Ils portent ce que la racine a **délibérément** laissé ouvert : modélisation du domaine, hébergement, nature du client et forme de l'authentification, pare-feu CI, observabilité, registre des règles métier.
 
 Les numéros sont **réservés par skill**, pour que deux skills n'écrivent jamais le même : `1`–`3` et `7`–`9` pour la racine, `4`–`6` pour l'API, `10`–`12` pour le web, `13`–`15` pour le mobile, `16` et suivants pour les services à venir. Un numéro absent (service non installé) est un trou, pas une erreur : les numéros ne se réutilisent jamais.
+
+**Sans `api`, ne pas copier les tickets `2`, `3` et `8`** : ils portent sur le code de l'API (son point d'entrée, sa fiche, son port de journalisation). Si l'API s'ajoute plus tard, `socle-nest-hexagonal` les copie (son étape 4). Avec un client web ou mobile, la règle du ticket `3` ci-dessous vaut, avec ou sans `api`.
 
 **Adapter chaque ticket à ce qui est déjà connu du projet.** Un ticket qui pose une question déjà tranchée est du bruit : le supprimer, ou le convertir en ADR. En particulier, **si un client web ou mobile a été coché à l'étape 1, le ticket `3` est tranché** : **ne pas le copier**, et poser à sa place [`references/adr/ADR_ALL_ARC-3-forme-de-l-authentification-par-client.md`](references/adr/ADR_ALL_ARC-3-forme-de-l-authentification-par-client.md) dans `docs/adr/` — un gabarit à sections par client (`<!-- ══ CLIENT-WEB ══ -->`, `<!-- ══ CLIENT-MOBILE ══ -->`) : garder celles des clients installés, supprimer les autres et leurs marqueurs. Le ticket `5` de l'API pointe déjà vers `ADR_ALL_ARC-3`. Le skill de chaque client a remplacé la décision « no client, for now » dans `apps/api/CLAUDE.md` ; vérifier que `ADR_ALL_ARC-3` et cette décision disent la même chose. Sans aucun client, le ticket `3` reste un ticket et `ADR_ALL_ARC-3` n'existe pas. Si le contexte appelle des tickets absents des gabarits — une intégration amont, une contrainte réglementaire — **en écrire**, dans le même format.
 

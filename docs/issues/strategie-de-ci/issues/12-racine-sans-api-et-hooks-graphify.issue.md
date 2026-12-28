@@ -50,3 +50,10 @@ Relevé le 2026-12-28, en posant la chaîne seule, sans api, web ni mobile :
 ## Comments
 
 2026-12-28 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-28 — Choix pris en codant, hors de ce que le ticket écrit :
+
+- Le test de texte vit dans `scripts/pose-du-socle-textes.test.mjs`, et non dans le banc de pose : il lit des `SKILL.md` (`.claude/rules/documentation-seule.md`).
+- Les deux relais neufs sortent en 0 sous `sh -e`, le mode de Husky. `post-commit` et `post-checkout`, inchangés, rendent encore l'échec de leur hook graphify sous ce mode : laissé à un autre ticket.
+- L'encadré d'état du `README.md` posé dit toujours « Les services démarrent » : le point 3 ne vise que `CLAUDE.md`.
+- `README.md` et les `CONTENU.md` de `socle-monorepo` et de la chaîne décrivaient l'ancien jeu de tickets et de relais : complétés.

@@ -1,4 +1,8 @@
 #!/usr/bin/env sh
+# Remplace le `post-merge` de la racine : il joue d'abord son relais vers le hook graphify local (.git/hooks/, sans effet
+# sans lui), puis le geste de la chaîne.
+g="$(git rev-parse --git-dir)/hooks/post-merge"
+[ ! -f "$g" ] || sh "$g" "$@" || true
 # Après une fusion (git merge, git pull) : les index générés que le pilote de fusion `index-genere` a pris de l'autre
 # côté sont régénérés, et le commit de fusion refait avec eux (scripts/docs/index-fusion.mjs, `apres-fusion`). `$1` vaut 1
 # pour un squash : rien à refaire, le commit qui suit porte l'index. Sans le script, rien. Ne fait jamais échouer la fusion.

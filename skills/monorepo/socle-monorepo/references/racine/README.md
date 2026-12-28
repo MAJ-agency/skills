@@ -31,7 +31,7 @@ Le projet se construit en trois temps, dans cet ordre. Chaque étape a ses règl
 
 ### Comment une feature traverse le dépôt
 
-Les briques ne se connaissent que dans un sens, et ce sens est vérifié par le lint :
+Cette sous-section décrit le dépôt une fois ses services posés. Les briques ne se connaissent que dans un sens, et ce sens est vérifié par le lint :
 
 ```
 packages/contracts      schémas Zod : corps, réponses, erreurs, enums    ← ne dépend de rien

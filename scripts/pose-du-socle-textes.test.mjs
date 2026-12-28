@@ -30,3 +30,21 @@ test('les textes des skills disent les gestes de la pose (ticket 11)', () => {
   assert.doesNotMatch(etape(monorepo, 4), /setup-matt-pocock-skills|GitHub à la place/, 'étape 4 : ni invocation, ni choix de GitHub');
   assert.doesNotMatch(lire('skills/monorepo/socle-monorepo/references/agents/issue-tracker.md'), /setup-matt-pocock-skills|basculer vers `gh`/);
 });
+
+test("les textes des skills disent les tickets sans api, les hooks de graphify et les relais (ticket 12)", () => {
+  const lire = (chemin) => readFileSync(join(RACINE, chemin), 'utf8');
+  const etape = (texte, n) => texte.split(/^(?=## )/m).find((s) => s.startsWith(`## Étape ${n} `));
+  const monorepo = lire('skills/monorepo/socle-monorepo/SKILL.md');
+  const nest = lire('skills/backend/socle-nest-hexagonal/SKILL.md');
+  const note = lire('NOTES-DE-VERSION.md').split(/^(?=## )/m).find((s) => s.startsWith('## 10.8.2 '));
+  const attendus = [
+    ['étape 6, sans api', etape(monorepo, 6), /\*\*Sans `api`, ne pas copier les tickets `2`, `3` et `8`\*\*/],
+    ['étape 4 de nest, l\'API ajoutée plus tard', etape(nest, 4), /`docs\/features\/socle\/all\/issues\/` existe déjà[\s\S]*ceux des tickets `2`, `3` et `8` qui manquent[\s\S]*`skills\/monorepo\/socle-monorepo\/references\/tickets\/`[\s\S]*sauf si une ADR du projet a déjà tranché/],
+    ['étape 4 de nest, la pose initiale', etape(nest, 4), /Pendant la pose initiale, `socle-monorepo` seul les copie, à son étape 6/],
+    ['étape 3, les quatre hooks', etape(monorepo, 3), /`post-commit`, `post-checkout`, `post-merge` et `post-rewrite`/],
+    ['étape 3, le chemin de chaque hook', etape(monorepo, 3), /chaque hook de `\.claude\/settings\.json` qui appelle graphify, `SessionStart` compris/],
+    ['étape 3, .gitattributes', etape(monorepo, 3), /`\.gitattributes`[^\n]*se commite telle quelle/],
+    ['la note, les deux relais', note ?? '', /déjà posé[^\n]* reprend les deux relais, `post-merge` et `post-rewrite`/],
+  ];
+  for (const [nom, texte, motif] of attendus) assert.match(texte, motif, nom);
+});

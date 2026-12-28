@@ -2,6 +2,21 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.8.2 — 2026-12-28
+
+Spec `docs/issues/strategie-de-ci/`, ticket 12 (`A-30`) : un projet sans API ne reçoit que des textes qui le concernent, et tous les hooks de graphify jouent.
+
+### Ce qui change
+
+- **Sans `api`, `socle-monorepo` ne copie pas les tickets `2`, `3` et `8`**, qui portent sur le code de l'API. `socle-nest-hexagonal` copie ceux qui manquent quand l'API s'ajoute plus tard.
+- **`CLAUDE.md`, le ticket `1` et le `README.md` posés** ne promettent plus de service ni de couche absents.
+- **Deux relais de plus, `post-merge` et `post-rewrite`** : `graphify hook install` pose quatre hooks, et deux seulement étaient relayés. Le `post-merge` de la chaîne joue ce relais avant de régénérer les index.
+- **L'étape 3 de `socle-monorepo`** fait retirer le chemin absolu de graphify de chaque hook, `SessionStart` compris, et dit que la ligne de `.gitattributes` se commite.
+
+### Ce qu'un projet fait pour en profiter
+
+Un projet déjà posé avec graphify reprend les deux relais, `post-merge` et `post-rewrite`, exécutables, dans `.husky/`. `post-rewrite` vient de `references/husky/` de `socle-monorepo` ; `post-merge`, de celui de `socle-chaine-de-production` si le projet a la chaîne, sinon de `socle-monorepo`.
+
 ## 10.8.1 — 2026-12-28
 
 Spec `docs/issues/strategie-de-ci/`, ticket 11 (`A-30`) : la pose d'un projet neuf va jusqu'au premier push sans blocage.

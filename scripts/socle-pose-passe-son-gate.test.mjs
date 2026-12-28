@@ -10,8 +10,8 @@
 // Ticket 11 (A-30) : la racine seule se pousse avant la chaîne, et l'ADR du registre est citée par son numéro. Les textes
 // des skills qui disent ces gestes sont jugés par `pose-du-socle-textes.test.mjs`.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
@@ -377,6 +377,98 @@ test('la chaîne posée sur la racine gelée, puis --elaguer : les deux référe
     assert.deepEqual(lireLaDette(projet).references.map(sansLigne).sort(), DE_SOCLE_TESTS.map(cle).sort());
   }),
 );
+
+// Ticket 12 (A-30) : la racine sans `api`. Ni les tickets qui portent sur le code de l'API, ni une citation de ses
+// fichiers dans ce que la racine pose ; les textes de `CLAUDE.md`, du ticket 1 et du `README.md`.
+const ISSUES = 'docs/features/socle/all/issues';
+const ticket = (n) => `${ISSUES}/SPEC_ALL_SOC-1-socle.${n}.issue.md`;
+const deLaRacine = (essai) => {
+  const racine = mkdtempSync(join(tmpdir(), 'socle-pose-sans-api-'));
+  try {
+    const { poses } = poserLaRacineSeule(racine);
+    essai(racine, poses.map((f) => f.replace(/^\.\//, '')));
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+};
+
+test("la racine posée sans api n'a ni ticket 02, 03 ou 08, ni citation d'un fichier de l'API", () =>
+  deLaRacine((racine) => {
+    assert.deepEqual(readdirSync(join(racine, ISSUES)).sort(), ['01', '07', '09'].map((n) => ticket(n).split('/').pop()));
+    const lus = ['README.md', 'CLAUDE.md', ...readdirSync(join(racine, 'docs/features'), { recursive: true }).filter((f) => f.endsWith('.md')).map((f) => `docs/features/${f}`)];
+    assert.ok(lus.length >= 6, lus.join(', '));
+    const fautifs = lus.flatMap((f) =>
+      [...readFileSync(join(racine, f), 'utf8').matchAll(/main\.ts|IAppLoggerService|apps\/api\/CLAUDE\.md/g)].map((m) => `${f} : ${m[0]}`),
+    );
+    assert.deepEqual(fautifs, []);
+  }));
+
+test('CLAUDE.md, le ticket 1 et le README.md posés ne promettent ni service ni couche absents', () =>
+  deLaRacine((racine) => {
+    const lire = (f) => readFileSync(join(racine, f), 'utf8');
+    assert.match(lire('CLAUDE.md'), /\*\*État du dépôt — squelette technique, aucun métier\.\*\* Les gardes de qualité mordent, mais/);
+    assert.doesNotMatch(lire('CLAUDE.md'), /Les services démarrent/);
+    assert.doesNotMatch(lire(ticket('01')), /application\//);
+    assert.match(lire('README.md'), /^### Comment une feature traverse le dépôt\n\nCette sous-section décrit le dépôt une fois ses services posés\. /m);
+  }));
+
+// Ticket 12, point 6 : les relais vers les hooks que `graphify hook install` pose dans `.git/hooks/`. Chaque relais est
+// joué comme Husky le joue (`sh -e`), avec un hook factice qui écrit dans un journal ses arguments et son entrée standard.
+function avecLeDepot(poser, essai) {
+  const racine = mkdtempSync(join(tmpdir(), 'socle-pose-relais-'));
+  try {
+    poser(racine);
+    const env = { ...environnementDeBanc(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    execFileSync('git', ['init', '-q'], { cwd: racine, env });
+    const journal = () => (existsSync(join(racine, 'journal')) ? readFileSync(join(racine, 'journal'), 'utf8') : '');
+    const hook = (nom, sortie = 0) =>
+      writeFileSync(join(racine, '.git/hooks', nom), `#!/bin/sh\necho "graphify ${nom} $*" >> journal\ncat >> journal\nexit ${sortie}\n`);
+    const jouer = (nom, args, input = '') => {
+      rmSync(join(racine, 'journal'), { force: true });
+      return spawnSync('sh', ['-e', `.husky/${nom}`, ...args], { cwd: racine, env, input, encoding: 'utf8' });
+    };
+    essai({ racine, hook, jouer, journal });
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+}
+
+const RELAIS = [
+  ['post-merge', ['0'], ''],
+  ['post-rewrite', ['rebase'], 'aaa bbb\nccc ddd\n'],
+];
+for (const [pose, poser] of [['la racine', poserLaRacineSeule], ['la chaîne', poserLaChaineSeule]])
+test(`${pose} : les relais post-merge et post-rewrite jouent le hook graphify, et sortent en 0 s'il échoue ou manque`, () =>
+  avecLeDepot(poser, ({ racine, hook, jouer, journal }) => {
+    // Sous la chaîne, `post-merge` joue aussi `index-fusion.mjs` : sans note à régénérer, il n'écrit rien au journal.
+    for (const [nom, args, input] of RELAIS) {
+      assert.ok(statSync(join(racine, '.husky', nom)).mode & 0o100, `.husky/${nom} non exécutable`);
+      for (const sortie of [0, 1]) {
+        hook(nom, sortie);
+        const r = jouer(nom, args, input);
+        assert.equal(r.status, 0, `${nom}, hook en ${sortie} : ${r.stderr}`);
+        assert.equal(journal(), `graphify ${nom} ${args.join(' ')}\n${input}`);
+      }
+      rmSync(join(racine, '.git/hooks', nom));
+      const sans = jouer(nom, args, input);
+      assert.equal(sans.status, 0, `${nom} sans hook : ${sans.stderr}`);
+      assert.equal(journal(), '');
+    }
+  }));
+
+test('le post-merge de la chaîne joue le hook graphify, puis index-fusion apres-fusion, même quand le premier échoue', () =>
+  avecLeDepot(poserLaChaineSeule, ({ racine, hook, jouer, journal }) => {
+    writeFileSync(
+      join(racine, 'scripts/docs/index-fusion.mjs'),
+      "import { appendFileSync } from 'node:fs';\nappendFileSync('journal', `index-fusion ${process.argv.slice(2).join(' ')}\\n`);\n",
+    );
+    for (const sortie of [0, 1]) {
+      hook('post-merge', sortie);
+      const r = jouer('post-merge', ['1']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(journal(), 'graphify post-merge 1\nindex-fusion apres-fusion 1\n');
+    }
+  }));
 
 // Le registre se cite par le numéro que sa pose a reçu : ni le repère, ni `<N>` ne restent dans un fichier posé.
 for (const anchorpost of [false, true])
