@@ -106,19 +106,6 @@ export const CI = Object.freeze({
   },
 });
 
-/** Ce qui lance la CI à un push sur develop, `[à rien, à tout]` (`ci.apresFusionDevelop` du contrat) ; le gabarit est à `rien`. */
-const APRES_FUSION = Object.freeze({
-  circleci: ['      (pipeline.git.branch == "develop" and pipeline.event.name == "api"))\n', '      pipeline.git.branch == "develop")\n'],
-  actions: ['  push:\n    branches: ["main", "staging"]\n', '  push:\n    branches: ["develop", "main", "staging"]\n'],
-});
-
-/** Le gabarit de la CI `ci` avec les déclencheurs que demande `ci.apresFusionDevelop` : `rien` (le gabarit) ou `tout`. */
-export function ecrireApresFusion(gabarit, ci, valeur = 'rien') {
-  const [rien, tout] = APRES_FUSION[ci];
-  if (gabarit.split(rien).length !== 2) throw new Error(`gabarit ${ci} : déclencheur du push sur develop introuvable`);
-  return valeur === 'tout' ? gabarit.replace(rien, () => tout) : gabarit;
-}
-
 /** Une étape de `scripts/check.mjs`, au format du gabarit de `socle-monorepo`. */
 export const etapeDeCheck = (nom, cmd, msg) => `  [\n    "${nom}",\n    "${cmd}",\n    "${msg}",\n  ],\n`;
 

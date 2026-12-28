@@ -96,6 +96,7 @@
     { "nom": "skills/chaine/socle-chaine-de-production/references/agent/garde-github.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/agent/garde-illisible.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs", "lit": [] },
+    { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/ci/comparer-fusion.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/ci/index-a-jour.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/ci/perimetre.test.mjs", "lit": [] },
     { "nom": "skills/chaine/socle-chaine-de-production/references/scripts/docs/index-fusion.test.mjs", "lit": [] },

@@ -12,7 +12,7 @@ Le socle de la chaîne de production donne à chaque réglage de CI une valeur p
 
 **`ci.<réglage>` vaut `<valeur>`.** <effet de l'option choisie, repris de `formulaire-ci.json`>
 
-Raison : <raison donnée par le responsable du produit ; pour `apresFusionDevelop` à `tout` imposé par `develop` : « `develop` n'exige pas une branche à jour ».>
+Raison : <raison donnée par le responsable du produit>
 
 ## Alternatives écartées
 

@@ -1574,7 +1574,7 @@ const CIRCLECI = `${SOCLE}/references/circleci/config.yml`;
 // Les jobs d'un texte de workflows CircleCI dont la ligne `context:` porte le contexte `{{PROJET}}-<nom>`, dans l'ordre.
 const jobsAuContexte = (workflows, nom) =>
   [...workflows.matchAll(/^ {6}- ([a-z-]+):\n {10}context: \[([^\]]*)\]$/gm)].filter((m) => m[2].split(", ").includes(`{{PROJET}}-${nom}`)).map((m) => m[1]);
-test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr et push, jeton de lecture sur perimetre et pr-titre seuls", async () => {
+test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr et push, jeton de lecture sur perimetre et pr-titre seuls, dans les deux workflows", async () => {
   for (const f of ["ci.yml", "pr-titre.yml"]) assert.ok(existsSync(join(RACINE, `${SOCLE}/references/ci/${f}`)), `le gabarit Actions ci/${f} est posé avec CircleCI (A-40)`);
   const w = readFileSync(join(RACINE, CIRCLECI), "utf8");
   const { ecarts } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/circleci-durcie.mjs`));
@@ -1591,7 +1591,7 @@ test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr 
   assert.deepEqual(jobs.pr, ["perimetre", "qualite", "test-db", "pr-titre"]);
   assert.deepEqual(jobs.push, ["perimetre", "qualite", "test-db"]);
   assert.deepEqual(jobs.push, jobs.pr.filter((j) => j !== "pr-titre"), "mêmes noms dans les deux workflows (A-27)");
-  assert.deepEqual(jobsAuContexte(workflows, "github-lecture"), ["perimetre", "pr-titre"], "le jeton de lecture sur perimetre et pr-titre du workflow pr seuls");
+  assert.deepEqual(jobsAuContexte(workflows, "github-lecture"), ["perimetre", "pr-titre", "perimetre"], "le jeton de lecture sur perimetre (workflows pr et push) et pr-titre seuls");
   // Chaque job du workflow pr lit le périmètre et s'arrête vert sans rien à vérifier, perimetre excepté.
   const definitions = w.slice(w.indexOf("\njobs:"), w.indexOf("\nworkflows:"));
   for (const j of ["qualite", "test-db", "pr-titre"]) {
@@ -1649,7 +1649,7 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
       assert.match(etapes[0], /fetch-depth: 0/);
       assert.match(etapes[0], /persist-credentials: false/);
       assert.match(etapes[1], /^uses: actions\/setup-node@[\s\S]*node-version-file: \.nvmrc/);
-      assert.match(etapes[2], /id: perimetre\n\s+run: node scripts\/ci\/perimetre\.mjs/, `${nom} : le périmètre en troisième étape (A-42)`);
+      assert.match(etapes[2], /id: perimetre\n(?: {8}env:\n {10}GITHUB_TOKEN_LECTURE: .*\n)?\s+run: node scripts\/ci\/perimetre\.mjs/, `${nom} : le périmètre en troisième étape (A-42)`);
       for (const e of etapes.slice(3)) assert.match(e, /if: steps\.perimetre\.outputs\.pret == 'true'/, `${nom} : étape arrêtée par le périmètre : ${e.split("\n")[0]}`);
     }
     // pnpm comme la commande `installer` de CircleCI, sans sudo (A-50).
@@ -1660,41 +1660,37 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
     const skills = usesDe(workflow());
     for (const u of usesDe(w)) assert.ok(skills.includes(u), `${nom} : ${u} n'est pas l'action épinglée de ${CI}`);
   }
-  assert.deepEqual(sousCle(ci, "permissions"), ["contents: read", "packages: read"], "ci.yml : permissions en lecture seule (A-49), paquets compris");
+  assert.deepEqual(sousCle(ci, "permissions"), ["actions: read", "checks: read", "contents: read", "packages: read", "pull-requests: read", "statuses: read"], "ci.yml : permissions en lecture seule (A-49), paquets et comparaison d'après fusion compris");
   assert.deepEqual(sousCle(titre, "permissions"), ["contents: read", "packages: read", "pull-requests: read"]);
-  assert.match(ci, /pull_request:\n {4}branches: \["develop", "main", "staging", "sujet\/\*\*"\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \["main", "staging"\]\n/);
+  assert.match(ci, /pull_request:\n {4}branches: \["develop", "main", "staging", "sujet\/\*\*"\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \["develop", "main", "staging"\]\n/);
   assert.match(titre, /pull_request:\n {4}branches: \["develop", "sujet\/\*\*"\]\n {4}types: \[opened, edited, reopened, ready_for_review, synchronize\]\n/);
   assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.api == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "test-db sur le drapeau api (scripts/ci/jobs.json)");
   assert.match(ci, /image: postgres:16@sha256:[0-9a-f]{64}\n/, "Postgres épinglé par empreinte, comme sous CircleCI");
   assert.match(titre, /PR_TITRE: \$\{\{ github\.event\.pull_request\.title \}\}/, "le titre par env:");
 });
 
-// Ticket 4 de strategie-de-ci (règle 5, A-4, A-20) : ce qui lance la CI, évalué sur les deux gabarits, à `rien` (le
-// gabarit) et à `tout` (`ecrireApresFusion`), avec la mutation que `socle-tests` y ajoute.
-test("les déclencheurs des deux gabarits : une PR vers develop, main, staging ou un sujet lance la CI ; un push sur develop ne lance rien, sauf avec « tout »", async () => {
+// Tickets 4 et 10 de strategie-de-ci (règle 5, A-28) : ce qui lance la CI, évalué sur les deux gabarits, avec la mutation
+// que `socle-tests` y ajoute.
+test("les déclencheurs des deux gabarits : une PR vers develop, main, staging ou un sujet lance la CI ; un push sur develop, main ou staging aussi", async () => {
   const { contexteCircleci, lanceActions, lancesCircleci } = await import(join(RACINE, `${SOCLE}/references/scripts/verify/ci.mjs`));
-  const { ecrireApresFusion, insererSocleTests } = await import(join(RACINE, "scripts/pose-du-socle.mjs"));
+  const { insererSocleTests } = await import(join(RACINE, "scripts/pose-du-socle.mjs"));
   const lire = (f) => readFileSync(join(RACINE, f), "utf8");
-  for (const valeur of ["rien", "tout"]) {
-    const actions = ecrireApresFusion(lire(`${SOCLE}/references/ci/ci.yml`), "actions", valeur);
-    const circleci = insererSocleTests(ecrireApresFusion(lire(CIRCLECI), "circleci", valeur));
-    const lances = (cas) => lancesCircleci(circleci, contexteCircleci(cas));
-    for (const base of ["develop", "main", "staging", "sujet/a"]) {
-      assert.equal(lanceActions(actions, "pull_request", base), true, `${valeur}, Actions : PR vers ${base}`);
-      assert.deepEqual(lances({ evenement: "pull_request", branche: "feat/x", base }), ["pr"], `${valeur}, CircleCI : PR vers ${base}`);
-    }
-    for (const branche of ["feat/x", "sujet/a"]) assert.deepEqual(lances({ evenement: "push", branche }), ["pr"], `${valeur} : push d'une branche de PR`);
-    for (const branche of ["main", "staging"]) {
-      assert.equal(lanceActions(actions, "push", branche), true, `${valeur}, Actions : push sur ${branche}`);
-      assert.deepEqual(lances({ evenement: "push", branche }), ["push"], `${valeur}, CircleCI : push sur ${branche}`);
-    }
-    assert.equal(lanceActions(actions, "push", "develop"), valeur === "tout", `${valeur}, Actions : push sur develop`);
-    assert.deepEqual(lances({ evenement: "push", branche: "develop" }), valeur === "tout" ? ["push"] : [], `${valeur}, CircleCI : push sur develop`);
-    assert.deepEqual(lances({ evenement: "api", branche: "develop" }), ["push"], `${valeur}, CircleCI : lancement à la main sur develop`);
-    // La PR de livraison de develop vers main : sa sortie du brouillon lance un pipeline sous les deux types d'organisation.
-    assert.deepEqual(lances({ evenement: "pull_request", branche: "develop", base: "main" }), ["pr"], `${valeur}, CircleCI : PR de develop vers main`);
-    for (const planifie of ["mutation", "mutation-noyau"]) assert.deepEqual(lances({ evenement: "schedule", branche: "develop", planifie }), ["mutation"], `${valeur} : ${planifie}`);
+  const actions = lire(`${SOCLE}/references/ci/ci.yml`);
+  const circleci = insererSocleTests(lire(CIRCLECI));
+  const lances = (cas) => lancesCircleci(circleci, contexteCircleci(cas));
+  for (const base of ["develop", "main", "staging", "sujet/a"]) {
+    assert.equal(lanceActions(actions, "pull_request", base), true, `Actions : PR vers ${base}`);
+    assert.deepEqual(lances({ evenement: "pull_request", branche: "feat/x", base }), ["pr"], `CircleCI : PR vers ${base}`);
   }
+  for (const branche of ["feat/x", "sujet/a"]) assert.deepEqual(lances({ evenement: "push", branche }), ["pr"], `push d'une branche de PR`);
+  for (const branche of ["develop", "main", "staging"]) {
+    assert.equal(lanceActions(actions, "push", branche), true, `Actions : push sur ${branche}`);
+    assert.deepEqual(lances({ evenement: "push", branche }), ["push"], `CircleCI : push sur ${branche}`);
+  }
+  assert.deepEqual(lances({ evenement: "api", branche: "develop" }), ["push"], `CircleCI : lancement à la main sur develop`);
+  // La PR de livraison de develop vers main : sa sortie du brouillon lance un pipeline sous les deux types d'organisation.
+  assert.deepEqual(lances({ evenement: "pull_request", branche: "develop", base: "main" }), ["pr"], `CircleCI : PR de develop vers main`);
+  for (const planifie of ["mutation", "mutation-noyau"]) assert.deepEqual(lances({ evenement: "schedule", branche: "develop", planifie }), ["mutation"], `${planifie}`);
   assert.equal(lanceActions(lire(`${TESTS_CI}/actions/mutation.yml`), "schedule", "develop"), true, "Actions : la mutation reste planifiée");
   assert.equal(lanceActions(lire(`${TESTS_CI}/actions/mutation.yml`), "push", "develop"), false);
 });
@@ -1729,7 +1725,7 @@ test("CircleCI, la commande sauter-si jouée : sur un brouillon, seul un job de 
 
 test("le contrat du socle porte la clé `ci` à ses défauts, et son $comment nomme chaque réglage", async () => {
   const contrat = JSON.parse(readFileSync(join(RACINE, `${SOCLE}/references/chaine.json`), "utf8"));
-  assert.deepEqual(contrat.ci, { prePush: "qualite", brouillon: [], testDb: "si-concerne", machines: { qualite: 1, parcours: 1 }, apresFusionDevelop: "rien", ecarts: {} });
+  assert.deepEqual(contrat.ci, { prePush: "qualite", brouillon: [], testDb: "si-concerne", machines: { qualite: 1, parcours: 1 }, apresFusionDevelop: "comparer", ecarts: {} });
   const { REGLAGES_CI } = await import(join(RACINE, `${SOCLE}/references/scripts/ci/perimetre.mjs`));
   for (const [cle, defaut] of Object.entries(REGLAGES_CI)) assert.deepEqual(contrat.ci[cle], defaut, cle);
   const texte = contrat.$comment.slice(contrat.$comment.indexOf(" `ci` : "));
@@ -1751,11 +1747,15 @@ test("GitHub Actions : chaque job qui installe lit le registre du scope, le jeto
       const etapes = job.slice(job.indexOf("    steps:")).split(/^ {6}- /m).slice(1);
       const node = etapes.find((e) => e.startsWith("uses: actions/setup-node@"));
       assert.match(node, /^ {10}registry-url: https:\/\/npm\.pkg\.github\.com\n {10}scope: "@maj-agency"\n/m, `${f} : setup-node règle le registre`);
-      const auJeton = etapes.filter((e) => /NODE_AUTH_TOKEN|GITHUB_TOKEN/.test(e.replace(/^\s*#.*$/gm, "")));
+      // Le périmètre de ci.yml reçoit aussi le jeton, sur un push seulement (ticket 10 de strategie-de-ci) : vide sur une PR.
+      const lecture = etapes.filter((e) => /GITHUB_TOKEN_LECTURE/.test(e.replace(/^\s*#.*$/gm, "")));
+      assert.equal(lecture.length, f.endsWith("/ci.yml") ? 1 : 0, `${f} : GITHUB_TOKEN_LECTURE au seul périmètre de ci.yml`);
+      for (const e of lecture) assert.match(e, /^name: Périmètre des changements\n {8}id: perimetre\n {8}env:\n {10}GITHUB_TOKEN_LECTURE: \$\{\{ github\.event_name == 'push' && secrets\.GITHUB_TOKEN \|\| '' \}\}\n {8}run: node scripts\/ci\/perimetre\.mjs\n/);
+      const auJeton = etapes.filter((e) => !lecture.includes(e) && /NODE_AUTH_TOKEN|GITHUB_TOKEN/.test(e.replace(/^\s*#.*$/gm, "")));
       assert.equal(auJeton.length, 1, `${f} : le jeton sur une seule étape`);
       assert.match(auJeton[0], /^name: pnpm install\n[\s\S]*^ {8}env:\n {10}NODE_AUTH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}\n {8}run: pnpm install --frozen-lockfile\n/m, `${f} : le jeton du run sur pnpm install`);
     }
-    assert.equal((w.replace(/^\s*#.*$/gm, "").match(/secrets\./g) ?? []).length, attendus, `${f} : aucun autre secret, ni au job ni au workflow`);
+    assert.equal((w.replace(/^\s*#.*$/gm, "").match(/secrets\./g) ?? []).length, f.endsWith("/ci.yml") ? 2 * attendus : attendus, `${f} : aucun autre secret, ni au job ni au workflow`);
   }
 });
 
@@ -1777,7 +1777,7 @@ test("CircleCI : installer règle le jeton par sa variable, le contexte paquets-
   assert.deepEqual(jobsAuContexte(push, "paquets-lecture"), ["qualite", "test-db"], "workflow push");
   assert.match(readFileSync(join(RACINE, `${TESTS_CI}/circleci/mutation.yml`), "utf8"), /^ *- installer$/m, "mutation installe");
   assert.deepEqual(jobsAuContexte(readFileSync(join(RACINE, `${TESTS_CI}/circleci/workflows.yml`), "utf8"), "paquets-lecture"), ["mutation"], "workflow mutation");
-  assert.equal((w.match(/context:/g) ?? []).length, 6, "aucun autre contexte");
+  assert.equal((w.match(/context:/g) ?? []).length, 7, "aucun autre contexte");
   assert.doesNotMatch(w, /Le seul secret est/, "le commentaire de tête dit les deux contextes");
 });
 

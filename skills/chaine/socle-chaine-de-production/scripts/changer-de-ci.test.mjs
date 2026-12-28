@@ -186,8 +186,8 @@ for (const [depuis, vers] of [
   ['circleci', 'actions'],
   ['actions', 'circleci'],
 ]) {
-  test(`${depuis} → ${vers} : la clé \`ci\` reste intacte, « tout » s'écrit dans la nouvelle CI, un découpage se signale et check:ci le refuse tant qu'il manque`, () => {
-    for (const poserProjet of [socle, chaineSeule]) {
+  test(`${depuis} → ${vers} : la clé \`ci\` reste intacte, la nouvelle CI la suit avec « comparer » et avec « tout », un découpage se signale et check:ci le refuse tant qu'il manque`, () => {
+    for (const [poserProjet, apresFusionDevelop] of [[socle, 'comparer'], [chaineSeule, 'comparer'], [chaineSeule, 'tout']]) {
       const projet = poserProjet(depuis);
       mkdirSync(join(projet, 'docs/adr'), { recursive: true });
       writeFileSync(join(projet, 'docs/adr/ADR_ALL_ARC-99-reglages.md'), '# ADR\n');
@@ -195,15 +195,15 @@ for (const [depuis, vers] of [
       const contrat = JSON.parse(readFileSync(f, 'utf8'));
       const ecrire = (ci) => writeFileSync(f, `${JSON.stringify({ ...contrat, ci }, null, 2)}\n`);
       const ADR = 'ADR_ALL_ARC-99';
-      ecrire({ testDb: 'toujours', apresFusionDevelop: 'tout', ecarts: { testDb: ADR, apresFusionDevelop: ADR } });
+      ecrire({ testDb: 'toujours', apresFusionDevelop, ecarts: { testDb: ADR, ...(apresFusionDevelop === 'tout' ? { apresFusionDevelop: ADR } : {}) } });
       const avant = readFileSync(f, 'utf8');
-      assert.match(verifier(projet).join('\n'), /^ci\.apresFusionDevelop : "tout", mais un push sur develop ne lance pas/, 'la CI du gabarit ne suit pas « tout »');
+      assert.deepEqual(verifier(projet), [], "l'ancienne CI suit la clé");
       const lignes = changerDeCi(projet, vers);
       assert.ok(!lignes.some((l) => l.startsWith('découpage')), lignes.join('\n'));
       assert.equal(readFileSync(f, 'utf8'), avant, 'le contrat, écarts compris');
       assert.deepEqual(verifier(projet), [], 'la nouvelle CI suit la clé');
-      // Le retour, avec un découpage : l'ancienne CI écrite pour « tout » n'est pas une retouche.
-      ecrire({ apresFusionDevelop: 'tout', machines: { qualite: 2, parcours: 3, 'test-db': 1 }, ecarts: { apresFusionDevelop: ADR, 'machines.qualite': ADR, 'machines.parcours': ADR } });
+      // Le retour, avec un découpage.
+      ecrire({ apresFusionDevelop, machines: { qualite: 2, parcours: 3, 'test-db': 1 }, ecarts: { ...(apresFusionDevelop === 'tout' ? { apresFusionDevelop: ADR } : {}), 'machines.qualite': ADR, 'machines.parcours': ADR } });
       const cle = readFileSync(f, 'utf8');
       const retour = changerDeCi(projet, depuis);
       assert.deepEqual(retour.filter((l) => /^(écart|resté) /.test(l)), []);

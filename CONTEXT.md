@@ -129,7 +129,7 @@ Ce qu'une PR de documentation déclare contenir avant sa première demande de re
 _Avoid_: scope, portée
 
 **Périmètre de CI**:
-Ce que la CI d'un projet vérifie, calculé par `scripts/ci/perimetre.mjs` : sous CircleCI, par le job `perimetre`, lu par les autres jobs ; sous GitHub Actions, en première étape de chaque job, sans job `perimetre` : PR prête ou non, code ou documentation seule ; rouge quand rien ne serait vérifié. Sans lien avec le **Périmètre** déclaré par une PR de documentation.
+Ce que la CI d'un projet vérifie, calculé par `scripts/ci/perimetre.mjs` : sous CircleCI, par le job `perimetre`, lu par les autres jobs ; sous GitHub Actions, en première étape de chaque job, sans job `perimetre` : PR prête ou non, code ou documentation seule, commit poussé déjà vérifié ou non. Sans lien avec le **Périmètre** déclaré par une PR de documentation.
 _Avoid_: périmètre (seul, pour la CI)
 
 **Documentation seule**:

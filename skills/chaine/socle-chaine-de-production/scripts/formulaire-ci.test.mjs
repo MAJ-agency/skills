@@ -1,12 +1,12 @@
 // Banc du formulaire des réglages de CI (`references/formulaire-ci.json`) et des textes qui le suivent. Banc du plugin,
-// jamais posé. La conduite de la session (ordre des appels, lecture de la protection, ADR) se prouve par un essai, pas ici.
+// jamais posé. La conduite de la session (ordre des appels, ADR) se prouve par un essai, pas ici.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { poserLaChaineSeule, RACINE } from '../../../../scripts/pose-du-socle.mjs';
-import { ACTIONS, CIRCLECI, verifier } from '../references/scripts/verify/ci.mjs';
+import { verifier } from '../references/scripts/verify/ci.mjs';
 
 const SOCLE = 'skills/chaine/socle-chaine-de-production';
 const lire = (f) => readFileSync(join(RACINE, f), 'utf8');
@@ -19,17 +19,16 @@ after(() => rmSync(TEMP, { recursive: true, force: true }));
 const questions = () => formulaire.appels.flatMap((a) => a.questions);
 const REGLAGES = questions().filter((q) => q.reglage);
 
-/** Les appels tels que la session les fait, avec les variantes `repose` et `developSansExigence`. */
-function appels({ repose = false, sansExigence = false } = {}) {
-  const sans = [...(repose ? formulaire.repose.sans : []), ...(sansExigence ? formulaire.developSansExigence.sans : [])];
+/** Les appels tels que la session les fait, avec la variante `repose`. */
+function appels({ repose = false } = {}) {
+  const sans = repose ? formulaire.repose.sans : [];
   return formulaire.appels.map((a) =>
     a.questions
       .filter((q) => !sans.includes(q.id))
       .map((q) => {
         if (q.id !== 'reglages') return q;
         const options = repose ? formulaire.repose.options.map((o) => (typeof o === 'string' ? q.options.find((x) => x.label === o) : o)) : q.options;
-        const annonces = [repose && formulaire.repose.annonce, sansExigence && formulaire.developSansExigence.annonce].filter(Boolean);
-        return { ...q, options, question: [...annonces, q.question].join(' ') };
+        return { ...q, options, question: repose ? `${formulaire.repose.annonce} ${q.question}` : q.question };
       }),
   );
 }
@@ -38,19 +37,18 @@ test("chaque appel respecte les bornes de l'outil AskUserQuestion, et chaque opt
   assert.equal(formulaire.appels.length, 2);
   assert.equal(formulaire.appels[1].apres, 'Choisir un par un');
   for (const repose of [false, true])
-    for (const sansExigence of [false, true])
-      for (const appel of appels({ repose, sansExigence })) {
-        assert.ok(appel.length >= 1 && appel.length <= 4, `${appel.length} questions`);
-        for (const q of appel) {
-          assert.ok(q.header.length <= 12, q.header);
-          assert.ok(q.question.endsWith('?'), q.question);
-          assert.ok(q.options.length >= 2 && q.options.length <= 4, q.id);
-          for (const o of q.options) {
-            assert.ok(o.label && o.effet?.endsWith('.'), `${q.id} : effet de ${o.label}`);
-            assert.match(o.exemple ?? '', /^Par exemple, .+\.$/, `${q.id} : exemple de ${o.label}`);
-          }
+    for (const appel of appels({ repose })) {
+      assert.ok(appel.length >= 1 && appel.length <= 4, `${appel.length} questions`);
+      for (const q of appel) {
+        assert.ok(q.header.length <= 12, q.header);
+        assert.ok(q.question.endsWith('?'), q.question);
+        assert.ok(q.options.length >= 2 && q.options.length <= 4, q.id);
+        for (const o of q.options) {
+          assert.ok(o.label && o.effet?.endsWith('.'), `${q.id} : effet de ${o.label}`);
+          assert.match(o.exemple ?? '', /^Par exemple, .+\.$/, `${q.id} : exemple de ${o.label}`);
         }
       }
+    }
 });
 
 test('GitHub Actions vient avant CircleCI et porte seule « (Recommandé) », avec une raison sans date', () => {
@@ -84,21 +82,15 @@ test('la variante de la repose a ses trois options, dans l’ordre, sans la ques
   assert.match(premier[0].question, /^La CI de ce projet est <ci>, et ces réglages ne la changent pas/);
 });
 
-test("la variante d'un develop sans exigence annonce « tout » et la case de chaine-admin.md, sans question sur apresFusionDevelop", () => {
-  const [premier, second] = appels({ sansExigence: true });
-  assert.ok(!second.some((q) => q.id === 'apresFusionDevelop'));
-  assert.match(premier[0].question, /« tout ».*chaine-admin\.md/);
-  assert.deepEqual(formulaire.developSansExigence.impose, { apresFusionDevelop: 'tout' });
+test('après une fusion dans develop : comparer, recommandé, ou tout ; aucune variante selon la protection de develop', () => {
+  const q = questions().find((x) => x.id === 'apresFusionDevelop');
+  assert.deepEqual(q.options.map((o) => [o.valeur, o.label]), [['comparer', 'Rien si le code est identique (Recommandé)'], ['tout', 'Toute la CI']]);
+  assert.equal(DEFAUT.apresFusionDevelop, 'comparer');
+  assert.deepEqual(Object.keys(formulaire), ['$comment', 'appels', 'repose']);
+  for (const texte of [JSON.stringify(formulaire), skill, lire('skills/chaine/architecte/SKILL.md')]) assert.doesNotMatch(texte, /developSansExigence|lecture de la protection/);
 });
 
-/** Les déclencheurs que donne l'étape 6 du skill, pour chaque CI : `[fichier, avant, après]`. */
-function declencheurs() {
-  const lus = [...skill.matchAll(/sous (CircleCI|GitHub Actions), dans `([^`]+)`,(?: sous `push:`,)? `([^`]+)` devient `([^`]+)`/g)];
-  assert.deepEqual(lus.map((m) => m[1]), ['CircleCI', 'GitHub Actions'], 'les deux CI ont leur déclencheur dans le skill');
-  return Object.fromEntries(lus.map(([, ci, fichier, avant, apres]) => [ci === 'CircleCI' ? 'circleci' : 'actions', [fichier, avant, apres]]));
-}
-
-/** Une chaîne posée sous `ci`, avec la clé `ci` voulue ; les déclencheurs de `tout` sont ceux du skill, l'ADR est posée ou non. */
+/** Une chaîne posée sous `ci`, avec la clé `ci` voulue ; l'ADR est posée ou non. */
 function pose(ci, reglages, { adr = true } = {}) {
   const d = mkdtempSync(join(TEMP, `${ci}-`));
   poserLaChaineSeule(d, { ci });
@@ -112,13 +104,6 @@ function pose(ci, reglages, { adr = true } = {}) {
   }
   const contrat = join(d, '.claude/chaine.json');
   writeFileSync(contrat, `${JSON.stringify({ ...JSON.parse(readFileSync(contrat, 'utf8')), ci: cle }, null, 2)}\n`);
-  if (cle.apresFusionDevelop === 'tout') {
-    const [fichier, avant, apres] = declencheurs()[ci];
-    assert.equal(fichier, ci === 'circleci' ? CIRCLECI : ACTIONS);
-    const texte = readFileSync(join(d, fichier), 'utf8');
-    assert.equal(texte.split(avant).length, 2, `${fichier} : « ${avant} » une seule fois`);
-    writeFileSync(join(d, fichier), texte.replace(avant, () => apres));
-  }
   return d;
 }
 

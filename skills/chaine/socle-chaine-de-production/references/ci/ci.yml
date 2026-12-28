@@ -11,10 +11,11 @@
 #     Le périmètre est rouge quand rien ne serait vérifié (événement illisible, base inconnue du clone).
 #   - Un brouillon n'est pas vérifié (P-79) : chaque job s'arrête vert tout de suite (`pret` faux) ; ce vert ne prouve
 #     rien et n'est jamais lu comme une preuve. La sortie du brouillon (`ready_for_review`) relance un run qui vérifie.
-#   - Les réglages de la clé `ci` de .claude/chaine.json : le périmètre lit `testDb` et `brouillon` (un job de cette liste
-#     joue aussi sur un brouillon) ; `machines` (la matrice d'un job) et `apresFusionDevelop` (les branches de `push:`)
-#     s'écrivent ici. À `rien`, un push sur develop ne lance rien : la PR a vérifié ce code, car develop exige une
-#     branche à jour ; à `tout`, `develop` s'ajoute à `push:`. `pnpm check:ci` refuse un écart entre la clé et ce fichier.
+#   - Un push sur develop, main ou staging lance toujours ce workflow. Si le commit est déjà vérifié (conditions en tête
+#     de scripts/ci/comparer-fusion.mjs), chaque job s'arrête vert (`pret` faux) ; sinon, tout joue.
+#   - Les réglages de la clé `ci` de .claude/chaine.json : le périmètre lit `testDb`, `brouillon` (un job de cette liste
+#     joue aussi sur un brouillon) et `apresFusionDevelop` ; `machines` (la matrice d'un job) s'écrit ici.
+#     `pnpm check:ci` refuse un écart entre la clé et ce fichier.
 #   - Le clone est la tête de la PR, jamais la fusion d'essai (`ref: head.sha`), avec tout l'historique
 #     (`fetch-depth: 0`) : les branches de base sont sous refs/remotes/origin/. Aucun job ne fait de `git fetch` :
 #     les identifiants ne sont pas gardés dans le clone (`persist-credentials: false`).
@@ -24,7 +25,9 @@
 #   - Permissions déclarées, en lecture seule ; actions épinglées par empreinte de 40 caractères, version en clair après.
 #   - Ni cache, ni action tierce pour pnpm : pnpm s'installe par npm, comme sous CircleCI.
 #   - Paquets privés du scope `@maj-agency` (GitHub Packages) : setup-node pose la ligne du registre dans un fichier
-#     hors du dépôt, et le jeton du run (`packages: read`) n'est donné qu'à l'étape `pnpm install`.
+#     hors du dépôt, et l'étape `pnpm install` reçoit le jeton du run (`packages: read`).
+#   - Une seule autre étape reçoit ce jeton, le périmètre, sur un push seulement : `actions`, `checks`, `pull-requests`
+#     et `statuses`, en lecture, servent à la comparaison après une fusion.
 #
 # MARQUEURS `# socle-tests:<lieu>` : le skill socle-tests insère ses morceaux juste avant chacun. Ne pas les retirer.
 name: CI
@@ -33,13 +36,17 @@ on:
     branches: ["develop", "main", "staging", "sujet/**"]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: ["main", "staging"]
+    branches: ["develop", "main", "staging"]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 permissions:
+  actions: read
+  checks: read
   contents: read
   packages: read
+  pull-requests: read
+  statuses: read
 jobs:
   # Les messages de commit (jumeau du hook commit-msg), puis le miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes qui lisent la
   # documentation que le diff touche, d'après leurs déclarations (CHECK_DOC_SEULE=1, CHECK_BASE=origin/<base de la PR>, la base lue dans
@@ -57,8 +64,11 @@ jobs:
           node-version-file: .nvmrc
           registry-url: https://npm.pkg.github.com
           scope: "@maj-agency"
+      # Le jeton du run, en lecture, sur un push seulement : la comparaison du commit poussé à sa PR. Vide sur une PR.
       - name: Périmètre des changements
         id: perimetre
+        env:
+          GITHUB_TOKEN_LECTURE: ${{ github.event_name == 'push' && secrets.GITHUB_TOKEN || '' }}
         run: node scripts/ci/perimetre.mjs
       - name: pnpm 12 (npm global, puis le packageManager)
         if: steps.perimetre.outputs.pret == 'true'
@@ -170,8 +180,11 @@ jobs:
           node-version-file: .nvmrc
           registry-url: https://npm.pkg.github.com
           scope: "@maj-agency"
+      # Le jeton du run, en lecture, sur un push seulement : la comparaison du commit poussé à sa PR. Vide sur une PR.
       - name: Périmètre des changements
         id: perimetre
+        env:
+          GITHUB_TOKEN_LECTURE: ${{ github.event_name == 'push' && secrets.GITHUB_TOKEN || '' }}
         run: node scripts/ci/perimetre.mjs
       - name: pnpm 12 (npm global, puis le packageManager)
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'

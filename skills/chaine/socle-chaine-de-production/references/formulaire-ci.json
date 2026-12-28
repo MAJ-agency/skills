@@ -1,5 +1,5 @@
 {
-  "$comment": "Formulaire des réglages de CI (skill socle-chaine-de-production, étape 1 ; skill architecte, « La repose des réglages de CI »). Chaque entrée de `appels` est un appel de l'outil AskUserQuestion, dans l'ordre ; le second se fait seulement après l'option que nomme son `apres`. La description d'une option est son `effet` suivi de son `exemple`. `valeur` est ce que la réponse écrit : le choix de la CI pour la question `ci`, la clé `ci.<reglage>` de .claude/chaine.json pour les autres. `repose` et `developSansExigence` changent ces questions ; ils se cumulent.",
+  "$comment": "Formulaire des réglages de CI (skill socle-chaine-de-production, étape 1 ; skill architecte, « La repose des réglages de CI »). Chaque entrée de `appels` est un appel de l'outil AskUserQuestion, dans l'ordre ; le second se fait seulement après l'option que nomme son `apres`. La description d'une option est son `effet` suivi de son `exemple`. `valeur` est ce que la réponse écrit : le choix de la CI pour la question `ci`, la clé `ci.<reglage>` de .claude/chaine.json pour les autres. `repose` change ces questions.",
   "appels": [
     {
       "questions": [
@@ -71,10 +71,10 @@
           "question": "Que rejoue la CI après une fusion dans develop ?",
           "options": [
             {
-              "label": "Rien (Recommandé)",
-              "valeur": "rien",
-              "effet": "La fusion dans develop ne lance aucun job : la PR a déjà vérifié ce code, car develop exige une branche à jour.",
-              "exemple": "Par exemple, le capitaine fusionne une PR et la CI ne tourne pas."
+              "label": "Rien si le code est identique (Recommandé)",
+              "valeur": "comparer",
+              "effet": "La CI compare le code fusionné à celui de la PR, et rejoue tous les jobs s'il diffère, si un contrôle de la PR n'est pas vert, ou si la PR a sauté un job alors que la CI du commit précédent n'est pas verte.",
+              "exemple": "Par exemple, un push direct dans develop, sans PR, lance une CI complète."
             },
             {
               "label": "Toute la CI",
@@ -147,10 +147,5 @@
     ],
     "valeurEnPlace": "Valeur en place : <valeur>.",
     "inconnue": "inconnue"
-  },
-  "developSansExigence": {
-    "sans": ["apresFusionDevelop"],
-    "impose": { "apresFusionDevelop": "tout" },
-    "annonce": "develop n'exige pas une branche à jour : la CI rejouera tous les jobs après chaque fusion dans develop (réglage « tout »). Avec la case « Require branches to be up to date before merging » de chaine-admin.md, le réglage « rien » devient possible."
   }
 }

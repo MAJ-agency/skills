@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ACTIONS, CIRCLECI, contexteCircleci, evaluer, lanceActions, lancesCircleci, verifier } from './ci.mjs';
+import { ACTIONS, CIRCLECI, contexteCircleci, evaluer, jobsDuWorkflow, lanceActions, lancesCircleci, verifier } from './ci.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const TEMP = mkdtempSync(join(tmpdir(), 'check-ci-'));
@@ -17,11 +17,11 @@ let n = 0;
 
 const HOOK = "PRE_PUSH=$(node -p \"require('./.claude/chaine.json').ci.prePush\")\nif [ \"$PRE_PUSH\" = 'qualite+test-db' ]; then pnpm run test:db; fi\n";
 const JOB_ACTIONS = (nom, plus = '') => `  ${nom}:\n    runs-on: ubuntu-24.04\n${plus}    steps:\n      - name: Périmètre\n        run: node scripts/ci/perimetre.mjs\n      - run: |\n          matrix: ce texte n'est pas une clé\n`;
-const actions = ({ push = '["main", "staging"]', qualite = '', testDb = '' } = {}) =>
+const actions = ({ push = '["develop", "main", "staging"]', qualite = '', testDb = '' } = {}) =>
   `name: CI\n"on":\n  pull_request:\n    branches: ["develop"]\n  push:\n    branches: ${push}\njobs:\n  # un commentaire\n${JOB_ACTIONS('qualite', qualite)}\n${JOB_ACTIONS('test-db', testDb)}`;
 const JOB_CIRCLECI = (nom, plus = '') => `  ${nom}:\n    executor: node\n${plus}    steps:\n      - sauter-si:\n          drapeaux: pret\n      - checkout\n`;
-const DEVELOP = '(pipeline.git.branch == "develop" and pipeline.event.name == "api")';
-const circleci = ({ develop = DEVELOP, qualite = '', matrice = '', saut = ".brouillon" } = {}) => `version: 2.1
+const POUSSEES = 'pipeline.git.branch == "develop" or pipeline.git.branch == "main" or pipeline.git.branch == "staging"';
+const circleci = ({ poussees = POUSSEES, qualite = '', matrice = '', saut = ".brouillon" } = {}) => `version: 2.1
 commands:
   sauter-si:
     steps:
@@ -38,7 +38,7 @@ ${JOB_CIRCLECI('mutation')}
 workflows:
   pr:
     when: >-
-      pipeline.parameters.planifie == "" and pipeline.git.branch != "develop" and pipeline.git.branch != "main"
+      pipeline.parameters.planifie == "" and pipeline.git.branch != "develop" and pipeline.git.branch != "main" and pipeline.git.branch != "staging"
     jobs:
       - perimetre
       - qualite:
@@ -47,8 +47,8 @@ ${matrice}      - test-db:
           requires: [perimetre]
   push:
     when: >-
-      pipeline.parameters.planifie == "" and (pipeline.git.branch == "main" or
-      ${develop})
+      pipeline.parameters.planifie == "" and
+      (${poussees})
     jobs:
       - perimetre
       - qualite:
@@ -78,7 +78,7 @@ function projet(ci, fichiers = {}) {
   }
   return racine;
 }
-const DEFAUT = { prePush: 'qualite', brouillon: [], testDb: 'si-concerne', machines: { qualite: 1, parcours: 1 }, apresFusionDevelop: 'rien', ecarts: {} };
+const DEFAUT = { prePush: 'qualite', brouillon: [], testDb: 'si-concerne', machines: { qualite: 1, parcours: 1 }, apresFusionDevelop: 'comparer', ecarts: {} };
 const ADR = 'ADR_ALL_ARC-12';
 const CIS = [
   ['CircleCI', CIRCLECI, circleci],
@@ -101,7 +101,7 @@ for (const [nom, fichier, texte] of CIS) {
     assert.deepEqual(verifier(projet(DEFAUT, { [fichier]: texte().replace(/\n/g, '\r\n'), '.husky/pre-push': HOOK.replace(/\n/g, '\r\n') })), [], 'CRLF');
     const sansFin = (t) => t.replace(/\n+$/, '');
     for (const forme of [sansFin, (t) => sansFin(t).replace(/\n/g, '\r\n')]) assert.deepEqual(verifier(projet(DEFAUT, { [fichier]: forme(texte()), '.husky/pre-push': forme(HOOK) })), [], 'dernière ligne sans fin de ligne');
-    refuse(projet(DEFAUT, { [fichier]: texte({ develop: 'pipeline.git.branch == "develop"', push: '["develop"]' }).replace(/\n/g, '\r\n') }), /^ci\.apresFusionDevelop : "rien"/);
+    refuse(projet(DEFAUT, { [fichier]: texte({ poussees: 'pipeline.git.branch == "develop" or pipeline.git.branch == "main"', push: '["develop", "main"]' }).replace(/\n/g, '\r\n') }), /^ci : un push sur staging ne lance pas/);
   });
 
   test(`${nom}, chaque réglage changé avec son ADR passe quand la CI le suit`, () => {
@@ -109,13 +109,14 @@ for (const [nom, fichier, texte] of CIS) {
     const matrice = { qualite: '    strategy:\n      matrix:\n        part: [1, 2]\n' };
     const ecarts = { prePush: ADR, testDb: ADR, brouillon: ADR, 'machines.qualite': ADR, apresFusionDevelop: ADR };
     const ci = { prePush: 'qualite+test-db', testDb: 'toujours', brouillon: ['test-db'], machines: { qualite: 2 }, apresFusionDevelop: 'tout', ecarts };
-    assert.deepEqual(verifier(avec(ci, { develop: 'pipeline.git.branch == "develop"', push: '["develop", "main"]', ...(nom === 'CircleCI' ? machines : matrice) })), []);
+    assert.deepEqual(verifier(avec(ci, nom === 'CircleCI' ? machines : matrice)), []);
   });
 
   test(`${nom}, refus des valeurs hors de leur liste, le réglage nommé`, () => {
     refuse(avec({ prePush: 'rien' }), /^ci\.prePush : "rien" refusé ; valeurs admises : "qualite", "qualite\+test-db"/);
     refuse(avec({ testDb: 'jamais' }), /^ci\.testDb : "jamais" refusé/);
     refuse(avec({ apresFusionDevelop: false }), /^ci\.apresFusionDevelop : false refusé/);
+    refuse(avec({ apresFusionDevelop: 'rien' }), /^ci\.apresFusionDevelop : "rien" refusé ; valeurs admises : "comparer", "tout"/);
     refuse(avec({ testDb: null }), /^ci\.testDb : null refusé/);
     for (const v of [0, -1, 1.5, '2', null]) refuse(avec({ machines: { qualite: v } }), /^ci\.machines\.qualite : .* refusé ; un entier à partir de 1/);
     refuse(avec({ machines: [1] }), /^ci\.machines : \[1\] refusé/);
@@ -147,11 +148,16 @@ for (const [nom, fichier, texte] of CIS) {
     for (const hook of [null, 'pnpm run check\n', '# prePush : test:db\npnpm run check\n', `# prePush\npnpm run test:db\n`]) refuse(avec(DEFAUT, {}, { '.husky/pre-push': hook }), /^ci\.prePush : \.husky\/pre-push ne lit pas ce réglage/);
   });
 
-  test(`${nom}, le push sur develop : lancé à « rien », ou pas lancé à « tout », est refusé`, () => {
-    const lance = { develop: 'pipeline.git.branch == "develop"', push: '["develop", "main"]' };
-    refuse(avec(DEFAUT, lance), /^ci\.apresFusionDevelop : "rien", mais un push sur develop lance/);
-    refuse(avec(undefined, lance), /^ci\.apresFusionDevelop : "rien"/);
-    refuse(avec({ apresFusionDevelop: 'tout', ecarts: { apresFusionDevelop: ADR } }), /^ci\.apresFusionDevelop : "tout", mais un push sur develop ne lance pas/);
+  test(`${nom}, un push sur develop, main ou staging lance la CI, quel que soit le réglage ; sinon, refusé`, () => {
+    const tout = { apresFusionDevelop: 'tout', ecarts: { apresFusionDevelop: ADR } };
+    for (const ci of [DEFAUT, undefined, tout]) {
+      assert.deepEqual(verifier(avec(ci)), []);
+      for (const absente of ['develop', 'main', 'staging']) {
+        const reste = ['develop', 'main', 'staging'].filter((b) => b !== absente);
+        const options = { poussees: reste.map((b) => `pipeline.git.branch == "${b}"`).join(' or '), push: JSON.stringify(reste) };
+        refuse(avec(ci, options), new RegExp(`^ci : un push sur ${absente} ne lance pas `));
+      }
+    }
   });
 }
 
@@ -209,9 +215,9 @@ test('le job du workflow pr-titre.yml est un job de la CI sous GitHub Actions', 
 
 test('sans CI, ou une CI dont le `when:` ne se lit pas : refusé, jamais supposé conforme', () => {
   refuse(projet(DEFAUT), /^ci : aucune CI posée/);
-  refuse(projet(DEFAUT, { [ACTIONS]: 'name: CI\non: pull_request\n' }), /^ci : aucun job lu dans/);
-  refuse(projet(DEFAUT, { [CIRCLECI]: circleci({ develop: 'pipeline.git.branch ~ "develop"' }) }), /^ci\.apresFusionDevelop : .*`when:` du workflow push ne se lit pas/);
-  refuse(projet(DEFAUT, { [ACTIONS]: actions({ push: '*branches' }) }), /^ci\.apresFusionDevelop : \.github\/workflows\/ci\.yml, la liste `branches` de `push` ne se lit pas/);
+  refuse(projet(DEFAUT, { [ACTIONS]: 'name: CI\non: [pull_request, push]\n' }), /^ci : aucun job lu dans/);
+  refuse(projet(DEFAUT, { [CIRCLECI]: circleci({ poussees: 'pipeline.git.branch ~ "develop"' }) }), /^ci : .*`when:` du workflow push ne se lit pas/);
+  refuse(projet(DEFAUT, { [ACTIONS]: actions({ push: '*branches' }) }), /^ci : \.github\/workflows\/ci\.yml, la liste `branches` de `push` ne se lit pas/);
   refuse(projet(DEFAUT, { [CIRCLECI]: circleci().replace('    jobs:\n      - mutation\n', '    jobs: *jobs\n') }), /la liste `jobs:` du workflow mutation ne se lit pas/);
   const enListe = circleci().replace(/ {2}push:\n {4}when: >-\n.*\n.*\n/, '  push:\n    when:\n      equal: [develop, << pipeline.git.branch >>]\n');
   refuse(projet(DEFAUT, { [CIRCLECI]: enListe }), /`when:` du workflow push ne se lit pas/);
@@ -228,6 +234,16 @@ test('lanceActions : les formes de `on:` et de ses filtres de branches', () => {
   assert.equal(sur('on:\n  pull_request:\n    branches: ["sujet/*"]', 'pull_request', 'sujet/a/b'), false);
 });
 
+test('jobsDuWorkflow : les jobs du workflow nommé, `name:` compris ; un workflow absent ou une matrice lève', () => {
+  assert.deepEqual(jobsDuWorkflow(circleci(), 'push'), ['perimetre', 'qualite']);
+  assert.deepEqual(jobsDuWorkflow(circleci({ matrice: '          name: "autre nom"\n' }), 'push'), ['perimetre', 'autre nom']);
+  // CRLF, et une dernière ligne sans fin de ligne.
+  const seul = circleci().replace(/ {2}mutation:\n {4}when:[\s\S]*$/, '').replace(/\n+$/, '');
+  for (const texte of [seul, circleci().replace(/\n/g, '\r\n'), seul.replace(/\n/g, '\r\n')]) assert.deepEqual(jobsDuWorkflow(texte, 'push'), ['perimetre', 'qualite']);
+  assert.throws(() => jobsDuWorkflow(circleci(), 'livraison'), /workflow livraison absent/);
+  assert.throws(() => jobsDuWorkflow(circleci({ matrice: '          matrix:\n            parameters:\n              part: [1, 2]\n' }), 'push'), /qualite du workflow push a une matrice/);
+});
+
 test('evaluer : priorité de `and` sur `or`, `not`, parenthèses, `starts-with` ; une expression mal formée lève', () => {
   const c = contexteCircleci({ evenement: 'push', branche: 'sujet/a' });
   const v = (e) => evaluer(e, c);
@@ -238,9 +254,9 @@ test('evaluer : priorité de `and` sur `or`, `not`, parenthèses, `starts-with` 
   for (const e of ['', 'pipeline.event.name ==', '(pipeline.event.name == "a"', 'pipeline.event.name == "a" "b"', 'branche == "a"', 'pipeline.git.branch matches "a"']) assert.throws(() => v(e), e);
 });
 
-test('lancesCircleci : un pipeline lancé à la main sur develop tourne à « rien », et la planification ne lance que mutation', () => {
+test('lancesCircleci : un pipeline lancé à la main sur develop joue le workflow push, et la planification ne lance que mutation', () => {
   const lances = (cas) => lancesCircleci(circleci(), contexteCircleci(cas));
-  assert.deepEqual(lances({ evenement: 'push', branche: 'develop' }), []);
+  assert.deepEqual(lances({ evenement: 'push', branche: 'develop' }), ['push']);
   assert.deepEqual(lances({ evenement: 'api', branche: 'develop' }), ['push']);
   assert.deepEqual(lances({ evenement: 'push', branche: 'feat/x' }), ['pr']);
   assert.deepEqual(lances({ evenement: 'schedule', branche: 'develop', planifie: 'mutation' }), ['mutation']);

@@ -23,15 +23,18 @@
 #   - Chaque job est un check `ci/circleci: <nom>`. Les workflows `pr` et `push` portent les mêmes
 #     noms : `develop` exige ceux de `pr` (sauf `pr-titre`, jamais exigé : le
 #     capitaine reste le juge), `main` ceux de `push`, sans `perimetre`.
-#   - Les réglages de la clé `ci` de .claude/chaine.json : `perimetre` lit `testDb` et `brouillon` (les jobs de cette liste
-#     jouent aussi sur un brouillon, par `sauter-si`) ; `machines` (`parallelism:` d'un job) et `apresFusionDevelop` (le
-#     `when:` du workflow `push`) s'écrivent ici. `pnpm check:ci` refuse un écart entre la clé et ce fichier.
+#   - Un push sur develop, main ou staging lance toujours le workflow `push`. Si le commit est déjà vérifié (conditions
+#     en tête de scripts/ci/comparer-fusion.mjs), chaque job s'arrête vert ; sinon, tout joue.
+#   - Les réglages de la clé `ci` de .claude/chaine.json : `perimetre` lit `testDb`, `brouillon` (les jobs de cette liste
+#     jouent aussi sur un brouillon, par `sauter-si`) et `apresFusionDevelop` ; `machines` (`parallelism:` d'un job)
+#     s'écrit ici. `pnpm check:ci` refuse un écart entre la clé et ce fichier.
 #   - Pas de relance de la CI par le capitaine : une PR rouge est renvoyée à sa session, qui corrige
 #     et pousse. Jamais de commit vide pour relancer la CI.
 #   - Le cache est commun à toutes les branches et immuable : une clé déjà prise n'est jamais réécrite.
 #   - Les conteneurs de service n'ont pas de contrôle de santé : on attend que le port réponde.
-#   - `checkout` fait un clone superficiel : `method: full` là où l'historique et la base de fusion
-#     servent (`qualite`, qui juge aussi les messages de commit).
+#   - `checkout` fait un clone sans les contenus de l'historique (`blobless`) : les commits et la liste des fichiers
+#     changés s'y lisent, ce qui suffit à `perimetre` ; `method: full` là où ces contenus servent
+#     (`qualite`, qui juge aussi les messages de commit).
 #
 # DURCISSEMENT (`pnpm check:circleci` : gate circleci-durcie, puis `circleci config validate`)
 #   - Toute image est épinglée par son empreinte (`@sha256:…`), version en clair avant.
@@ -40,7 +43,7 @@
 #     interpolée par `<< … >>` ; les scripts la lisent dans l'environnement ou dans l'API.
 #   - Fichiers téléchargés (CLI CircleCI) vérifiés par leur somme SHA-256.
 #   - Deux contextes, un jeton GitHub en lecture dans chacun, et aucun autre secret : `{{PROJET}}-github-lecture` (lire
-#     la PR), porté par les seuls jobs `perimetre` et `pr-titre` du workflow `pr` ; `{{PROJET}}-paquets-lecture`
+#     la PR, ou comparer un push à sa PR), porté par les seuls jobs `perimetre` et `pr-titre` ; `{{PROJET}}-paquets-lecture`
 #     (`NODE_AUTH_TOKEN`, lire les paquets privés du scope `@maj-agency`), porté par chaque job qui joue `pnpm install`,
 #     jamais par `perimetre`.
 #
@@ -335,16 +338,16 @@ workflows:
           context: [{{PROJET}}-paquets-lecture, {{PROJET}}-github-lecture]
           requires: [perimetre]
 
-  # Push sur main ou staging, ou pipeline déclenché à la main sur l'une d'elles ou sur develop : tout, le diff n'est
-  # pas lu. Un push sur develop ne lance rien (`apresFusionDevelop` à `rien`) : la PR a vérifié ce code, car develop exige
-  # une branche à jour. À `tout`, la condition de develop est `pipeline.git.branch == "develop"` seule. Mêmes noms de jobs que `pr` : `main` exige ceux-ci, sans `perimetre`.
+  # Push sur develop, main ou staging, ou pipeline déclenché à la main sur l'une d'elles. Un push est comparé à sa PR par
+  # `perimetre` : rien à rejouer, ou tout ; à la main, tout. Mêmes noms de jobs que `pr` : `main` exige ceux-ci, sans `perimetre`.
   push:
     when: >-
       pipeline.parameters.planifie == "" and
-      pipeline.event.name != "pull_request" and (pipeline.git.branch == "main" or pipeline.git.branch == "staging" or
-      (pipeline.git.branch == "develop" and pipeline.event.name == "api"))
+      pipeline.event.name != "pull_request" and (pipeline.git.branch == "develop" or pipeline.git.branch == "main" or
+      pipeline.git.branch == "staging")
     jobs:
-      - perimetre
+      - perimetre:
+          context: [{{PROJET}}-github-lecture]
       - qualite:
           context: [{{PROJET}}-paquets-lecture]
           requires: [perimetre]
