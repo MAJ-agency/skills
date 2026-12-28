@@ -544,14 +544,14 @@ test('en ligne de commande, à un push : arrêt vert, puis contrôle complet san
   const recus = [];
   let sha;
   const serveur = createServer((req, res) => {
-    const { pathname } = new URL(req.url, 'http://x');
+    const { pathname, searchParams } = new URL(req.url, 'http://x');
     recus.push(req.headers.authorization);
     const chemin = pathname.replace('/repos/o/d/', '');
-    const laPr = { number: 12, merged_at: h('12:00'), merge_commit_sha: sha, created_at: h('08:00'), base: { ref: 'develop' }, head: { sha: tete } };
+    const laPr = { number: 12, merged_at: h('12:00'), merge_commit_sha: sha, created_at: h('08:00'), draft: false, base: { ref: 'develop' }, head: { sha: tete, label: 'o:feat/x' } };
     const app = { id: 1, slug: 'github-actions' };
-    const statut = (id, context, state, heure) => ({ id, context, state, created_at: h(heure), target_url: `https://x.test/${context}` });
+    const statut = (id, context, state, heure) => ({ id, context, state, created_at: h(heure), target_url: `https://app.circleci.com/workflow/${'0'.repeat(36)}/job/${context.slice(13)}` });
     const reponses = {
-      pulls: ouvertes,
+      pulls: searchParams.get('state') === 'open' ? ouvertes : [],
       [`commits/${sha}/pulls`]: [laPr],
       [`commits/${tete}/pulls`]: [laPr],
       [`git/commits/${sha}`]: { tree: { sha: 'c'.repeat(40) } },
@@ -561,7 +561,7 @@ test('en ligne de commande, à un push : arrêt vert, puis contrôle complet san
       'issues/12/events': [],
       'actions/runs': { total_count: 1, workflow_runs: [{ id: 1, check_suite_id: 1, event: 'pull_request', path: '.github/workflows/ci.yml', created_at: h('09:00'), status: 'completed', conclusion: 'success' }] },
       [`commits/${tete}/check-runs`]: { total_count: 1, check_runs: [{ id: 1, name: 'qualite', app, check_suite: { id: 1 }, status: 'completed', conclusion: 'success', started_at: h('09:01') }] },
-      [`commits/${tete}/statuses`]: ['qualite', 'test-db'].flatMap((j, i) => [statut(2 * i + 1, `ci/circleci: ${j}`, 'pending', '09:01'), statut(2 * i + 2, `ci/circleci: ${j}`, 'success', '09:20')]),
+      [`commits/${tete}/statuses`]: ['perimetre', 'qualite', 'test-db'].flatMap((j, i) => [statut(2 * i + 1, `ci/circleci: ${j}`, 'pending', '09:01'), statut(2 * i + 2, `ci/circleci: ${j}`, 'success', '09:20')]),
     };
     res.writeHead(panne || !(chemin in reponses) ? 500 : 200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(reponses[chemin] ?? {}));

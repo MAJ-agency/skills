@@ -75,10 +75,10 @@ Des écarts de technique, sans effet sur les règles : sous CircleCI, la planifi
 
 ## Conséquences
 
-- Sous CircleCI, un jeton GitHub en lecture (dépôt seul, _Pull requests: read_, _Contents: read_) vit dans le contexte `{{PROJET}}-github-lecture` ; il expire au bout d'un an et se renouvelle à la main. Un second, qui lit les paquets privés de l'organisation, vit dans le contexte `{{PROJET}}-paquets-lecture`, porté par chaque job qui installe (case « Lire les paquets privés de l'organisation » de `chaine-admin.md`).
+- Sous CircleCI, un jeton GitHub en lecture (dépôt seul, droits de la case **CI** de `chaine-admin.md`) vit dans le contexte `{{PROJET}}-github-lecture` ; il expire au bout d'un an et se renouvelle à la main. Un second, qui lit les paquets privés de l'organisation, vit dans le contexte `{{PROJET}}-paquets-lecture`, porté par chaque job qui installe (case « Lire les paquets privés de l'organisation » de `chaine-admin.md`).
 - Une PR en brouillon s'arrête verte sans rien vérifier (P-79) : un vert qui ne prouve rien, jamais lu comme une preuve. Sous CircleCI, une session qui pousse avant d'ouvrir sa PR la voit rouge si la PR n'est pas ouverte dans les 3 minutes : elle pousse de nouveau après l'ouverture.
 - Sous CircleCI, le déclencheur d'un pipeline GitHub App suffit, sans jeton, et le workflow de relance est désactivé. Seul le repli demande au dépôt un secret Actions `CIRCLECI_TOKEN` (un jeton personnel CircleCI) ; sans lui, ce workflow est rouge et la PR sortie du brouillon reste sans CI.
-- Sous CircleCI, la PR de `develop` vers `main` s'ouvre en brouillon, puis se sort du brouillon : ce geste lance son pipeline, qu'un push sur `develop` ne lance plus.
+- Sous CircleCI, la PR de `develop` vers `main` s'ouvre en brouillon, puis se sort du brouillon : ce geste lance son pipeline. Ensuite, et jusqu'à sa fusion, un push sur `develop` joue tout, sans comparer (point 11) : ses contrôles sont ceux de cette PR.
 - `pnpm check` gagne le gate de la CI posée, `check:circleci` ou `check:actions`, `check:perimetre` et `check:ci` ; en local, sans la CLI CircleCI, la validation est sautée et le dit.
 - Les deux variantes se maintiennent ensemble dans le plugin : une règle ajoutée à l'une s'ajoute à l'autre, sous le même nom de job, et la table du point 10 suit.
 - Sous GitHub Actions, aucun jeton à créer ni à renouveler.

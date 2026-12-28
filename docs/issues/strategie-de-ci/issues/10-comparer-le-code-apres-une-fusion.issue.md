@@ -1,6 +1,6 @@
 # Après une fusion, la CI compare le code à celui de la PR, et ne rejoue tout que s'il diffère
 
-Status: ready-for-agent
+Status: Fait — PR #393
 Type: task
 Modèle: opus — un script de CI sensible qui décide de ne pas vérifier, sous deux CI.
 Blocked by: —
@@ -77,11 +77,11 @@ Sur un dépôt d'essai privé sous GitHub Actions, avec les gabarits du ticket :
 2026-12-28 — Choix faits en codant, là où le ticket ne tranchait pas ; chacun fait jouer plus, jamais moins :
 
 - **Un changement de base de la PR** compte comme une sortie du brouillon : les passages antérieurs des jobs du projet sont écartés. Ils ont jugé la PR contre une autre base, où `test-db` a pu s'arrêter.
-- **Deux PR qui ont le même commit de tête** mêlent leurs contrôles. Si l'autre PR vise une autre branche que `main` ou `staging`, tout joue. Exemple : un correctif urgent proposé à la fois à `main` et à `develop`.
-- **Le run de `ci.yml` doit être terminé en succès**, en plus de ses jobs : un job qui en attend un autre n'a pas encore de contrôle sur GitHub.
+- **Deux PR qui ont le même commit de tête** mêlent leurs contrôles. Tout joue si l'autre PR est en brouillon, ou si elle vise une autre branche que `main` ou `staging`. Exemple : un correctif urgent proposé à la fois à `main` et à `develop`. Sinon, la sortie du brouillon de l'autre PR compte comme celle de la PR fusionnée. Les PR fermées sans fusion se lisent par leur branche ; une telle PR ouverte depuis une branche d'un autre nom n'est pas vue.
+- **Chaque run gardé de `ci.yml` doit être terminé en succès**, en plus de ses jobs : un job qui en attend un autre n'a pas encore de contrôle sur GitHub, et GitHub peut créer le run d'un brouillon après celui de la sortie du brouillon, qu'il annule alors. Un run rouge relancé jusqu'au vert compte toujours.
 - **Un run de brouillon relancé** après la sortie du brouillon garde son événement de brouillon : la date de création du run est comparée aussi.
 - **L'application que la règle impose** à un contrôle exigé est respectée. Un même nom publié par deux applications doit être vert pour les deux.
-- **CircleCI, le départ d'un job** est son statut `pending`, à la même adresse que son résultat. Un succès sans `pending` ne prouve rien.
+- **CircleCI, le départ d'un job** est celui de `perimetre` dans le même workflow, lu dans l'adresse du statut : c'est `perimetre` qui a lu si la PR était en brouillon. Un succès sans ce départ ne prouve rien, par exemple dans un workflow relancé depuis ses échecs.
 - **CircleCI, la PR ouverte** qui fait tout jouer part de la branche poussée, quelle qu'elle soit, vers `develop`, `main` ou `staging`.
 - **CircleCI, un job du workflow `push` avec une matrice** fait tout jouer : ses statuts ont des noms calculés.
 - **CircleCI, le jeton de lecture** ne peut pas lire les check-runs : GitHub n'ouvre cet appel ni aux jetons « fine-grained » d'un compte, ni à aucun de leurs droits (`docs.github.com/en/rest/checks/runs`, lu le 2026-12-28). Le script ne les lit que si un contrôle hors de CircleCI est exigé ; dans ce cas, avec ce jeton, tout joue. Écrit dans `admin.md`.
@@ -90,3 +90,5 @@ Sur un dépôt d'essai privé sous GitHub Actions, avec les gabarits du ticket :
 2026-12-28 — Le script, joué sur quatre fusions réelles de `MAJ-agency/skills` : « rien à rejouer » pour #390 et #391 ; « contrôle complet » pour #389 et #392, des PR de documentation seule dont la CI de ce dépôt saute des jobs par un `if:`, ce que les gabarits des projets ne font pas.
 
 2026-12-28 — La section « Mesure » n'est pas jouée par la session, qui n'a accès qu'à ce dépôt : l'architecte la joue sur le dépôt d'essai après la fusion.
+
+2026-12-28 — Fichiers touchés hors de la liste, parce que leur texte disait l'ancien comportement ou nommait les scripts à poser : `CONTEXT.md`, `CONTENU.md` du socle de la chaîne, `scripts/ci/jobs.json` du gabarit (son commentaire), `skills/monorepo/documentation-seule/SKILL.md`.

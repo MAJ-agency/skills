@@ -16,8 +16,8 @@ Spec `docs/issues/strategie-de-ci/`, ticket 10 (`A-28`) : après une fusion, la 
 ### Ce qu'un projet fait pour en profiter
 
 - Reposer dans la même PR le fichier de CI (`.github/workflows/ci.yml` ou `.circleci/config.yml`, en reportant ce qui est propre au projet), `scripts/ci/perimetre.mjs`, `scripts/ci/comparer-fusion.mjs`, `scripts/verify/ci.mjs`, leurs bancs, et `.claude/rules/perimetre-ci.md`.
-- Dans `.claude/chaine.json`, remplacer `"apresFusionDevelop": "rien"` par `"comparer"`. Un projet à `tout` garde sa valeur et son ADR.
-- Reporter les points 4, 7 et 11 et la table dans son ADR « CI sur CircleCI ou GitHub Actions ».
+- Dans `.claude/chaine.json`, remplacer `"apresFusionDevelop": "rien"` par `"comparer"`, et reprendre la description de la clé `ci` du `$comment` du gabarit. Un projet à `tout` garde sa valeur et son ADR.
+- Reporter les points 2, 4, 7 et 11, la table et les conséquences dans son ADR « CI sur CircleCI ou GitHub Actions ».
 - **Sous CircleCI**, avant de reposer la config : ajouter le droit _Commit statuses: read_ au jeton du contexte `<dépôt>-github-lecture`, qui a déjà _Pull requests: read_ et _Contents: read_. Sans lui, tout rejoue après chaque fusion. `docs/agents/chaine-admin.md` dit la limite de ce jeton quand CodeQL ou Aikido est exigé.
 - **Sous GitHub Actions**, aucun jeton à créer.
 

@@ -15,14 +15,15 @@ const APP_ACTIONS = 15368;
 const APP_CODEQL = 57789;
 const CI = '.github/workflows/ci.yml';
 
-const laPr = (plus = {}) => ({ number: 12, merged_at: h('12:00:00'), merge_commit_sha: POUSSE, created_at: OUVERTE, draft: false, base: { ref: 'develop' }, head: { sha: TETE }, ...plus });
+const laPr = (plus = {}) => ({ number: 12, merged_at: h('12:00:00'), merge_commit_sha: POUSSE, created_at: OUVERTE, draft: false, base: { ref: 'develop' }, head: { sha: TETE, label: 'o:feat/x' }, ...plus });
 let suivant = 1;
 const run = (suite, plus = {}) => ({ id: suivant++, check_suite_id: suite, event: 'pull_request', path: CI, created_at: h('10:00:03'), status: 'completed', conclusion: 'success', ...plus });
 const check = (name, suite, plus = {}) => ({ id: suivant++, name, app: { id: APP_ACTIONS, slug: 'github-actions' }, check_suite: { id: suite }, status: 'completed', conclusion: 'success', started_at: h('10:00:10'), ...plus });
 const codeql = (plus = {}) => check('CodeQL', 900, { app: { id: APP_CODEQL, slug: 'github-advanced-security' }, ...plus });
-/** Un job de CircleCI : son `pending`, puis son résultat, à la même adresse. */
-const jobCircleci = (nom, etat = 'success', { debut = h('10:00:10'), fin = h('10:20:00') } = {}) => {
-  const target_url = `https://app.circleci.com/workflow/w/job/${suivant++}`;
+const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+/** Un job de CircleCI, dans son workflow : son `pending`, puis son résultat, à la même adresse. */
+const jobCircleci = (nom, etat = 'success', { debut = h('10:00:10'), fin = h('10:20:00'), workflow = 1 } = {}) => {
+  const target_url = `https://app.circleci.com/workflow/${uuid(workflow)}/job/${uuid(suivant++)}`;
   const statut = (state, created_at) => ({ id: suivant++, context: `ci/circleci: ${nom}`, state, created_at, target_url });
   return etat === 'pending' ? [statut('pending', debut)] : [statut('pending', debut), statut(etat, fin)];
 };
@@ -93,10 +94,11 @@ async function jouer(monde, { ci = 'actions', panne = () => undefined, parPage =
     if (ressource === `rules/branches/${monde.branche}`) return liste(monde.regles);
     if (ressource === `branches/${monde.branche}`) return { corps: monde.protection, suite: false };
     if (ressource === 'issues/12/events') return liste(monde.evenements);
+    if (/^issues\/\d+\/events$/.test(ressource)) return liste(monde.evenementsAutres ?? []);
     if (ressource === 'actions/runs') return liste(monde.runs, 'workflow_runs');
     if (ressource === `commits/${TETE}/check-runs`) return liste(monde.checks, 'check_runs');
     if (ressource === `commits/${TETE}/statuses`) return liste(monde.statuts);
-    if (ressource === 'pulls') return liste(monde.ouvertes);
+    if (ressource === 'pulls') return liste(requete.includes('state=open') ? monde.ouvertes : (monde.prsDeLaBranche ?? []));
     throw new Error(`appel inattendu : ${chemin}`);
   };
   const attendre = async (ms) => void (attendu += ms);
@@ -240,7 +242,7 @@ test('CodeQL exigé, passé pendant le brouillon seulement : vert, arrêt ; roug
 
 test('le run de ci.yml : en cours, tous ses jobs ne sont pas encore connus ; sans run, ou un check d’un run introuvable, contrôle complet', async () => {
   const m = vert();
-  await complet({ ...m, runs: [m.runs[0], { ...m.runs[1], status: 'in_progress', conclusion: null }] }, /le dernier run de \.github\/workflows\/ci\.yml est en cours/);
+  await complet({ ...m, runs: [m.runs[0], { ...m.runs[1], status: 'in_progress', conclusion: null }] }, /un run de \.github\/workflows\/ci\.yml est en cours/);
   await complet({ ...m, regles: exige('CodeQL'), runs: [], checks: [codeql()] }, /aucun run de \.github\/workflows\/ci\.yml n'a vérifié la PR #12/);
   await complet({ ...m, runs: [m.runs[0]] }, /« qualite » est d'un run introuvable/);
 });
@@ -249,7 +251,21 @@ test('une autre PR a le même commit de tête, vers une branche de travail : con
   await complet(avec({ prsDeLaTete: [laPr(), laPr({ number: 13, base: { ref: 'sujet/a' } })] }), /la PR #13, vers sujet\/a, a le même commit de tête/);
   const versMain = laPr({ base: { ref: 'main' } });
   await complet(avec({ branche: 'main', prs: [versMain], prsDeLaTete: [versMain, laPr({ number: 13 })] }), /la PR #13, vers develop/);
-  await arret(avec({ prsDeLaTete: [laPr(), laPr({ number: 13, base: { ref: 'main' } })] }));
+  const autre = (plus) => laPr({ number: 13, base: { ref: 'main' }, ...plus });
+  await arret(avec({ prsDeLaTete: [laPr(), autre()] }));
+  // Lue par la branche : une PR fermée sans fusion, que `commits/<sha>/pulls` ne rend pas.
+  await complet(avec({ prsDeLaBranche: [laPr(), autre({ merged_at: null, base: { ref: 'sujet/a' } })] }), /la PR #13, vers sujet\/a/);
+  await arret(avec({ prsDeLaBranche: [laPr(), laPr({ number: 11, base: { ref: 'sujet/a' }, head: { sha: 'd'.repeat(40) } })] }));
+  // En brouillon, ses verts vides se mêlent à ceux de la PR fusionnée ; sortie du brouillon après elle, de même.
+  await complet(avec({ prsDeLaTete: [laPr(), autre({ draft: true })] }), /la PR #13, en brouillon, a le même commit de tête/);
+  await complet(avec({ prsDeLaTete: [laPr(), autre()], evenementsAutres: [{ event: 'ready_for_review', created_at: h('11:00:00') }] }), /« qualite » est absent/);
+  await complet(avec({ prs: [laPr({ head: { sha: TETE } })] }), /réponse illisible/);
+});
+
+test('un run de brouillon créé après celui de la sortie du brouillon, qu’il annule : contrôle complet', async () => {
+  const m = vert();
+  const tard = [run(7, { created_at: h('10:00:05') })];
+  await complet({ ...m, runs: [m.runs[0], { ...m.runs[1], conclusion: 'cancelled' }, ...tard], checks: [...m.checks, check('qualite', 7, { started_at: h('10:01:00') }), check('test-db', 7, { started_at: h('10:01:00') })] }, /un run de \.github\/workflows\/ci\.yml est annulé/);
 });
 
 test('CircleCI : les jobs du workflow `push`, lus dans config.yml ; rouge et non exigé, contrôle complet ; `perimetre` rouge et non exigé, arrêt', async () => {
@@ -274,14 +290,18 @@ test('CircleCI : les jobs du workflow `push`, lus dans config.yml ; rouge et non
 test('CircleCI : un passage commencé pendant le brouillon ne compte pas, même fini après ; un succès sans départ connu non plus', async () => {
   const ci = { ci: 'circleci' };
   const statuts = (...qualites) => avecCircleci({ statuts: [...jobCircleci('perimetre'), ...jobCircleci('test-db'), ...qualites.flat()] });
-  const brouillon = (etat = 'success') => jobCircleci('qualite', etat, { debut: h('09:59:50'), fin: h('10:00:05') });
+  const deux = { workflow: 2 };
+  const brouillon = (etat = 'success', plus = {}) => [...jobCircleci('perimetre', 'success', { debut: h('09:59:40'), ...deux }), ...jobCircleci('qualite', etat, { debut: h('09:59:50'), fin: h('10:00:05'), ...deux, ...plus })];
+  // Le périmètre a lu le brouillon ; le job, lui, a démarré après la sortie du brouillon.
+  await complet(statuts(brouillon('success', { debut: h('10:00:20') })), /« ci\/circleci: qualite » est absent/, ci);
   await complet(statuts(brouillon()), /« ci\/circleci: qualite » est absent/, ci);
   await arret(statuts(brouillon('failure'), jobCircleci('qualite')), ci);
-  await complet(statuts([jobCircleci('qualite')[1]]), /« ci\/circleci: qualite » est sans départ connu/, ci);
+  await complet(statuts(jobCircleci('qualite', 'success', { workflow: 3 })), /« ci\/circleci: qualite » est sans départ connu/, ci);
   // Deux passages : le plus récent, d'après son départ.
-  const tard = { debut: h('10:30:00'), fin: h('10:40:00') };
-  await arret(statuts(jobCircleci('qualite', 'failure'), jobCircleci('qualite', 'success', tard)), ci);
-  await complet(statuts(jobCircleci('qualite', 'failure', tard), jobCircleci('qualite')), /« ci\/circleci: qualite » est rouge/, ci);
+  const tard = { debut: h('10:30:00'), fin: h('10:40:00'), ...deux };
+  const relance = jobCircleci('perimetre', 'success', tard);
+  await arret(statuts(jobCircleci('qualite', 'failure'), jobCircleci('qualite', 'success', tard), relance), ci);
+  await complet(statuts(jobCircleci('qualite', 'failure', tard), jobCircleci('qualite'), relance), /« ci\/circleci: qualite » est rouge/, ci);
 });
 
 test('CircleCI : une PR ouverte et hors brouillon de la branche poussée fait tout jouer ; un brouillon non ; Actions ne la cherche pas', async () => {
@@ -292,7 +312,7 @@ test('CircleCI : une PR ouverte et hors brouillon de la branche poussée fait to
     await arret(avecCircleci({ ouvertes: [laPr({ number: 20, base: { ref: base }, draft: true })] }), ci);
   }
   const r = await arret(avec({ ouvertes: [laPr({ number: 20, base: { ref: 'main' } })] }));
-  assert.ok(!r.appels.some((a) => a.startsWith('pulls')));
+  assert.ok(!r.appels.some((a) => a.includes('state=open')));
 });
 
 for (const [nom, monde, ci] of [['GitHub Actions', vert, 'actions'], ['CircleCI', () => avecCircleci({ regles: exige('ci/circleci: qualite', 'CodeQL'), checks: [codeql()] }), 'circleci']])

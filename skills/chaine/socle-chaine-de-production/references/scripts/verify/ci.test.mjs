@@ -237,6 +237,9 @@ test('lanceActions : les formes de `on:` et de ses filtres de branches', () => {
 test('jobsDuWorkflow : les jobs du workflow nommé, `name:` compris ; un workflow absent ou une matrice lève', () => {
   assert.deepEqual(jobsDuWorkflow(circleci(), 'push'), ['perimetre', 'qualite']);
   assert.deepEqual(jobsDuWorkflow(circleci({ matrice: '          name: "autre nom"\n' }), 'push'), ['perimetre', 'autre nom']);
+  // CRLF, et une dernière ligne sans fin de ligne.
+  const seul = circleci().replace(/ {2}mutation:\n {4}when:[\s\S]*$/, '').replace(/\n+$/, '');
+  for (const texte of [seul, circleci().replace(/\n/g, '\r\n'), seul.replace(/\n/g, '\r\n')]) assert.deepEqual(jobsDuWorkflow(texte, 'push'), ['perimetre', 'qualite']);
   assert.throws(() => jobsDuWorkflow(circleci(), 'livraison'), /workflow livraison absent/);
   assert.throws(() => jobsDuWorkflow(circleci({ matrice: '          matrix:\n            parameters:\n              part: [1, 2]\n' }), 'push'), /qualite du workflow push a une matrice/);
 });

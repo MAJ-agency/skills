@@ -25,9 +25,9 @@
 #   - Permissions déclarées, en lecture seule ; actions épinglées par empreinte de 40 caractères, version en clair après.
 #   - Ni cache, ni action tierce pour pnpm : pnpm s'installe par npm, comme sous CircleCI.
 #   - Paquets privés du scope `@maj-agency` (GitHub Packages) : setup-node pose la ligne du registre dans un fichier
-#     hors du dépôt, et le jeton du run (`packages: read`) n'est donné qu'à l'étape `pnpm install`.
-#   - Le jeton du run va aussi à l'étape du périmètre, sur un push seulement : `actions`, `checks`, `pull-requests` et
-#     `statuses`, en lecture, servent à la comparaison après une fusion.
+#     hors du dépôt, et l'étape `pnpm install` reçoit le jeton du run (`packages: read`).
+#   - Une seule autre étape reçoit ce jeton, le périmètre, sur un push seulement : `actions`, `checks`, `pull-requests`
+#     et `statuses`, en lecture, servent à la comparaison après une fusion.
 #
 # MARQUEURS `# socle-tests:<lieu>` : le skill socle-tests insère ses morceaux juste avant chacun. Ne pas les retirer.
 name: CI

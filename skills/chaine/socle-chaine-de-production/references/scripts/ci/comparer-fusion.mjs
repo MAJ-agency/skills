@@ -9,15 +9,18 @@
 //   2. le commit de tête de la PR et le commit poussé ont la même empreinte de code (`tree.sha`) ;
 //   3. la branche exige au moins un contrôle (rulesets et ancienne protection réunis) ;
 //   4. sur le commit de tête, chaque contrôle exigé et chaque job que ce push jouerait est en succès : sous GitHub
-//      Actions, les jobs du run de ci.yml sur la PR, et ce run ; sous CircleCI, les jobs du workflow `push`, sans
+//      Actions, les jobs des runs de ci.yml sur la PR, et ces runs ; sous CircleCI, les jobs du workflow `push`, sans
 //      `perimetre`.
 //
 // Quel passage compte. Seul `success` est vert. Le passage le plus récent de chaque contrôle est jugé. Pour les jobs de
 // la CI du projet, et eux seuls, un passage est d'abord écarté, quel que soit son résultat, s'il a commencé avant
 // l'ouverture de la PR, avant sa dernière sortie du brouillon ou avant son dernier changement de base (il a alors été
 // jugé contre une autre base), ou, sous Actions, s'il vient d'un push (une comparaison, pas une vérification). Sous
-// CircleCI, un statut ne dit pas son événement : tant qu'une PR ouverte et hors brouillon part de la branche poussée,
-// ce push joue tout.
+// CircleCI, un statut ne dit pas son événement : tant qu'une PR prête (ouverte, pas en brouillon) part de la branche poussée,
+// ce push joue tout. Un job y date de son workflow : c'est `perimetre`, en tête, qui a lu si la PR était en brouillon.
+//
+// Une autre PR au même commit de tête mêle ses contrôles à ceux de la PR fusionnée. En brouillon, ou vers une branche de
+// travail, elle fait tout jouer ; prête, vers main ou staging, sa sortie du brouillon compte comme celle de la PR.
 //
 // Dans le doute, tout joue : aucune erreur ne sort d'ici, elle devient la raison d'un contrôle complet.
 // =============================================================================
@@ -31,6 +34,7 @@ const WORKFLOW_CI = '.github/workflows/ci.yml';
 /** Les workflows de la CI du projet : leurs passages sur un brouillon s'arrêtent verts sans rien vérifier. */
 const WORKFLOWS_DU_PROJET = [WORKFLOW_CI, '.github/workflows/pr-titre.yml'];
 const PREFIXE_CIRCLECI = 'ci/circleci: ';
+const WORKFLOW_CIRCLECI = /\/workflow\/([0-9a-f-]{36})\/job\//;
 const PROMOTION = ['main', 'staging'];
 const SHA = /^[0-9a-f]{40}$/;
 /** Après l'un de ces événements, les passages antérieurs des jobs du projet ne prouvent plus rien. */
@@ -122,6 +126,20 @@ async function controlesExiges(lire, branche) {
   return [...exiges.values()];
 }
 
+/**
+ * Les autres PR au même commit de tête. `commits/<sha>/pulls` ne rend pas une PR fermée sans fusion : celles de la même
+ * branche se lisent aussi par leur branche.
+ */
+async function autresPr(lire, pr, branche) {
+  const tete = pr.head.sha;
+  exiger(typeof pr.head.label === 'string' && pr.head.label, illisible(`branche de la PR #${pr.number}`));
+  const lues = [...(await lesPr(lire, `commits/${tete}/pulls`)), ...(await lesPr(lire, `pulls?state=all&head=${encodeURIComponent(pr.head.label)}`))];
+  const autres = lues.filter((p) => p.number !== pr.number && p.head.sha === tete);
+  for (const p of autres)
+    exiger(p.draft === false && (p.base.ref === branche || PROMOTION.includes(p.base.ref)), `la PR #${p.number}, ${p.draft === false ? `vers ${p.base.ref}` : 'en brouillon'}, a le même commit de tête que la PR #${pr.number}`);
+  return [...new Map(autres.map((p) => [p.number, p])).values()];
+}
+
 /** L'instant à partir duquel un passage d'un job du projet a vérifié la PR telle qu'elle a été fusionnée. */
 async function departDesPassages(lire, pr) {
   const evenements = await toutLire(lire, `issues/${pr.number}/events`);
@@ -166,7 +184,9 @@ async function runsActions(lire, tete, depart) {
 
 /**
  * Les passages des statuts du commit. Un job de CircleCI publie `pending` à son départ, puis son résultat, à la même
- * adresse : son départ est le premier des deux. Un succès sans départ connu n'est pas une preuve.
+ * adresse, qui porte l'identifiant de son workflow. Le passage date du départ de `perimetre` dans ce workflow : un job
+ * arrêté parce que la PR était en brouillon peut démarrer après la sortie du brouillon. Un succès sans ce départ (un
+ * workflow relancé depuis ses échecs, par exemple) n'est pas une preuve.
  */
 async function passagesDesStatuts(lire, tete, depart) {
   const groupes = new Map();
@@ -174,14 +194,19 @@ async function passagesDesStatuts(lire, tete, depart) {
     exiger(typeof s.context === 'string' && typeof s.state === 'string' && Number.isInteger(s.id), illisible('statuts'));
     const duProjet = depart !== null && s.context.startsWith(PREFIXE_CIRCLECI);
     const cle = duProjet ? `${s.context}\n${s.target_url || s.id}` : s.id;
-    if (!groupes.has(cle)) groupes.set(cle, { nom: s.context, duProjet, statuts: [] });
+    if (!groupes.has(cle)) groupes.set(cle, { nom: s.context, duProjet, workflow: WORKFLOW_CIRCLECI.exec(s.target_url ?? '')?.[1], statuts: [] });
     groupes.get(cle).statuts.push({ debut: instant(s.created_at, s.context), ordre: s.id, etat: s.state });
   }
-  return [...groupes.values()].map(({ nom, duProjet, statuts }) => {
-    statuts.sort(parDebut);
-    const [premier, dernier] = [statuts[0], statuts.at(-1)];
+  const departs = new Map();
+  for (const g of groupes.values()) {
+    g.statuts.sort(parDebut);
+    if (g.nom === `${PREFIXE_CIRCLECI}perimetre` && g.workflow && g.statuts[0].etat === 'pending') departs.set(g.workflow, g.statuts[0]);
+  }
+  return [...groupes.values()].map(({ nom, duProjet, workflow, statuts }) => {
+    const dernier = statuts.at(-1);
+    const premier = (duProjet && departs.get(workflow)) || statuts[0];
     let etat = dernier.etat === 'success' ? null : (ETATS[dernier.etat] ?? `« ${dernier.etat} »`);
-    if (duProjet && premier.etat !== 'pending') etat ??= 'sans départ connu';
+    if (duProjet && !departs.has(workflow)) etat ??= 'sans départ connu';
     return { nom, source: 'statut', app: null, debut: premier.debut, ordre: premier.ordre, etat, ecarte: duProjet && premier.debut <= depart };
   });
 }
@@ -197,7 +222,7 @@ function juger(passages, { nom, app = null }, pr) {
   }
 }
 
-/** Sous CircleCI, une PR ouverte et hors brouillon part de la branche poussée : ses contrôles seront ceux de ce push. */
+/** Sous CircleCI, une PR prête part de la branche poussée : ses contrôles seront ceux de ce push. */
 async function aucunePrDeLaBranche(lire, branche, proprietaire) {
   const ouvertes = await lesPr(lire, `pulls?state=open&head=${encodeURIComponent(`${proprietaire}:${branche}`)}`);
   const pr = ouvertes.find((p) => p.draft !== true && ['develop', ...PROMOTION].includes(p.base.ref));
@@ -211,10 +236,8 @@ async function verifier({ sha, branche, ci, lire, attendre, proprietaire, config
   const tete = pr.head.sha;
   exiger((await empreinte(lire, tete)) === (await empreinte(lire, sha)), `le code diffère de celui de la PR #${pr.number}`);
   const exiges = await controlesExiges(lire, branche);
-  // Deux PR du même commit de tête mêlent leurs contrôles, et une PR vers une branche de travail en joue moins.
-  const autre = (await lesPr(lire, `commits/${tete}/pulls`)).find((p) => p.number !== pr.number && p.head.sha === tete && p.base.ref !== branche && !PROMOTION.includes(p.base.ref));
-  exiger(!autre, `la PR #${autre?.number}, vers ${autre?.base?.ref}, a le même commit de tête que la PR #${pr.number}`);
-  const depart = await departDesPassages(lire, pr);
+  let depart = 0;
+  for (const p of [pr, ...(await autresPr(lire, pr, branche))]) depart = Math.max(depart, await departDesPassages(lire, p));
 
   if (ci === 'circleci') {
     const { jobsDuWorkflow } = await import('../verify/ci.mjs');
@@ -230,13 +253,13 @@ async function verifier({ sha, branche, ci, lire, attendre, proprietaire, config
   const runs = await runsActions(lire, tete, depart);
   const passages = [...(await passagesDesChecks(lire, tete, runs, depart)), ...(await passagesDesStatuts(lire, tete, null))];
   for (const c of exiges) juger(passages, c, pr);
-  const runsDeLaCi = [...runs.values()].filter((r) => r.fichier === WORKFLOW_CI && !r.ecarte).sort(parDebut);
+  const runsDeLaCi = [...runs.values()].filter((r) => r.fichier === WORKFLOW_CI && !r.ecarte);
   const jobs = new Set(passages.filter((p) => runsDeLaCi.includes(p.run)).map((p) => p.nom));
   exiger(jobs.size > 0, `aucun run de ${WORKFLOW_CI} n'a vérifié la PR #${pr.number}`);
   for (const nom of jobs) juger(passages, { nom }, pr);
-  // Un job qui attend un autre job n'a pas encore de contrôle : seul le run terminé les a tous.
-  const run = runsDeLaCi.at(-1);
-  exiger(run.etat === null, `le dernier run de ${WORKFLOW_CI} est ${run.etat} sur la PR #${pr.number}`);
+  // Un job qui attend un autre job n'a pas encore de contrôle : seul le run terminé les a tous. Tous les runs gardés sont
+  // jugés : GitHub peut créer celui d'un brouillon après celui de la sortie du brouillon, qu'il annule alors.
+  for (const run of runsDeLaCi) exiger(run.etat === null, `un run de ${WORKFLOW_CI} est ${run.etat} sur la PR #${pr.number}`);
   return pr;
 }
 
