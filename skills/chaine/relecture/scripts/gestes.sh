@@ -1198,7 +1198,10 @@ c4_verifier() {
   [ "$(git rev-parse HEAD)" = "$sommet" ] || quitter 1 "HEAD n'est pas le sommet relu"
   [ "$(git rev-parse origin/HEAD 2> /dev/null)" = "$(git -C "$S" rev-parse "origin/$base")" ] || quitter 1 "origin/HEAD n'est pas la base de la PR"
   git -c core.quotePath=false diff --name-only --no-renames origin/HEAD... | sort -u > "$B/securite.txt" || quitter 1 "« git diff origin/HEAD... » ne se lit pas"
-  sort -u "$B/fichiers.txt" | comm -23 - "$B/securite.txt" > "$B/securite-manquants.txt"
+  # Un fichier que `diff` a classé sans écart contre la base n'est pas dans un diff à trois points : lui seul sort de la
+  # comparaison (aucun tant que `diff` ne s'est pas joué).
+  if [ -f "$B/sans-ecart.txt" ]; then cp "$B/sans-ecart.txt" "$B/securite-sans-ecart.txt"; else : > "$B/securite-sans-ecart.txt"; fi
+  sort -u "$B/fichiers.txt" | comm -23 - "$B/securite.txt" | comm -23 - "$B/securite-sans-ecart.txt" > "$B/securite-manquants.txt"
   [ ! -s "$B/securite-manquants.txt" ] || quitter 1 "fichiers du diff relu que la commande ne lirait pas :" "$(cat "$B/securite-manquants.txt")"
   # Un fichier que le diff relu montre en texte ne doit pas être, pour la commande, un binaire dont elle ne lit que le nom.
   git -c core.quotePath=false diff --numstat --no-renames origin/HEAD... > "$B/securite-numstat.txt" || quitter 1 "« git diff --numstat origin/HEAD... » ne se lit pas"

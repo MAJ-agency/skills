@@ -14,6 +14,7 @@ Spec `docs/issues/scripts-communs-a-tous/`, tickets 1 à 7 : ce qu'un projet ava
 - **Le bloc `socle:poses-du-plugin` de `.prettierignore` liste les fichiers posés**, et plus des dossiers entiers. Prettier et ESLint lisent donc les scripts que le projet a écrits dans `scripts/docs/`, `scripts/verify/` et les autres dossiers posés.
 - **La repose du skill `tickets`** nomme les fichiers de `socle-monorepo` que ses scripts importent, dont `pr-ouvertes.mjs`, et dit comment en prendre un seul.
 - **Le paquet dans un dossier à part** : l'ordre des gestes est corrigé, et un dossier qui déclare le paquet sans le réglage est nommé avec le réglage à écrire.
+- **La relecture d'une PR de mise à jour lance `/security-review`** quand un fichier de la liste est sans écart contre la base : `c4-verifier` ne le compte plus comme manquant.
 
 ### Ce qu'un projet fait pour en profiter
 
