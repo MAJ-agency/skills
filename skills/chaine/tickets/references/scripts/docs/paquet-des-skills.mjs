@@ -15,7 +15,7 @@
 //   node scripts/docs/paquet-des-skills.mjs dossier     écrit le dossier du réglage, ou rien
 // Sorties : 0 ; 2 réglage mal formé, un fichier du dossier absent, ou argument inconnu.
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -41,13 +41,31 @@ export function dossierDuReglage(projet = PROJET) {
   return dossier;
 }
 
+/** Le dossier de la racine dont le `package.json` déclare le paquet, `null` sinon : un dossier à part sans son réglage. */
+function dossierSansReglage(projet) {
+  for (const d of readdirSync(projet, { withFileTypes: true })) {
+    if (!d.isDirectory() || d.name === 'node_modules' || d.name.startsWith('.')) continue;
+    try {
+      const { dependencies, devDependencies } = JSON.parse(readFileSync(join(projet, d.name, 'package.json'), 'utf8'));
+      if (dependencies?.[NOM] ?? devDependencies?.[NOM]) return d.name;
+    } catch {
+      // pas de package.json, ou illisible : ce n'est pas ce dossier
+    }
+  }
+  return null;
+}
+
 /**
- * La commande qui installe le paquet là où le projet le range. Dans un dossier à part déjà commité, son installation ;
- * sinon l'ajout, qu'une personne joue : les hooks d'agent refusent `pnpm --dir … add`.
+ * La commande qui installe le paquet là où le projet le range. Dans un dossier à part déjà commité, son installation, ou
+ * le réglage qui manque ; sinon l'ajout, qu'une personne joue : les hooks d'agent refusent `pnpm --dir … add`.
  */
 export function commandeDInstallation(projet = PROJET) {
   const dossier = dossierDuReglage(projet);
-  if (dossier === null) return `pnpm add -D -w ${NOM}@^0.1.0`;
+  if (dossier === null) {
+    const trouve = dossierSansReglage(projet);
+    if (trouve !== null) return `écrire "paquet": { "dossier": "${trouve}" } dans .claude/chaine.json, puis node scripts/docs/paquet-des-skills.mjs installer`;
+    return `pnpm add -D -w ${NOM}@^0.1.0`;
+  }
   if (existsSync(join(projet, dossier, 'pnpm-lock.yaml'))) return 'node scripts/docs/paquet-des-skills.mjs installer';
   return `pnpm --dir ${dossier} add -D ${NOM}@^0.1.0 (par une personne)`;
 }

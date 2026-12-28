@@ -83,8 +83,8 @@ Le paquet peut quitter les dépendances de la racine pour un dossier qui l'insta
    minimumReleaseAgeExclude: ["@maj-agency/*"]
    ```
 
-2. **Le réglage**, dans `.claude/chaine.json` : `"paquet": { "dossier": "outils" }`, un nom de dossier de la racine.
-3. **Le paquet**, ajouté par une personne, sur son poste (les hooks d'agent refusent `--dir` sur un ajout) : `pnpm --dir outils add -D @maj-agency/skills@^0.1.0`, son lockfile commité. S'il était à la racine : `pnpm remove -w @maj-agency/skills`.
+2. **Le paquet**, ajouté par une personne, sur son poste (les hooks d'agent refusent `--dir` sur un ajout) : `pnpm --dir outils add -D @maj-agency/skills@^0.1.0`, son lockfile commité. S'il était à la racine : `pnpm remove -w @maj-agency/skills`.
+3. **Le réglage**, une fois le lockfile écrit, dans `.claude/chaine.json` : `"paquet": { "dossier": "outils" }`, un nom de dossier de la racine. Écrit avant le lockfile, il ferait sortir `paquet-des-skills.mjs installer` en 2.
 4. **L'installation** : ajouter ` && node scripts/docs/paquet-des-skills.mjs installer` au script `prepare` de la racine. `pnpm install` installe alors aussi `outils/`. Sans jeton, elle le dit et n'échoue pas. Un hébergement qui installe avant d'avoir copié `scripts/` échoue sur ce script : copier `scripts/docs/` d'abord, ou installer avec `--prod`.
 5. **`check:tickets`** commence par `node scripts/docs/paquet-des-skills.mjs installer &&`, parce que pnpm 12 ne joue pas `prepare` quand la racine est déjà à jour, et appelle `outils/node_modules/.bin/maj-preuves` au lieu de `maj-preuves`. De même, `pnpm exec maj-preuves` devient `outils/node_modules/.bin/maj-preuves`, lancé depuis la racine.
 

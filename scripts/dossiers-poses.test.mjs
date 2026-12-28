@@ -144,3 +144,12 @@ test('la repose du skill tickets nomme chaque fichier de socle-monorepo que ses 
   assert.ok(repose.includes(`${socle}/`), 'le dossier où prendre ce seul fichier');
   assert.match(repose, /ERR_MODULE_NOT_FOUND/);
 });
+
+// Ticket 6 de `scripts-communs-a-tous` : entre deux gestes, `paquet-des-skills.mjs installer` (`prepare`) ne refuse rien.
+test('le paquet dans un dossier à part : ses fichiers, son lockfile, puis le réglage et prepare', () => {
+  const skill = lire('skills/chaine/tickets/SKILL.md');
+  const section = skill.slice(skill.indexOf('### Le paquet dans un dossier à part'), skill.indexOf('### Reposer un projet déjà posé'));
+  const rangs = ['**`outils/`**, commité', 'pnpm --dir outils add -D', '"paquet": { "dossier": "outils" }', 'script `prepare` de la racine'].map((t) => section.indexOf(t));
+  assert.ok(rangs.every((r) => r >= 0), rangs.join(', '));
+  assert.deepEqual(rangs, [...rangs].sort((a, b) => a - b));
+});
