@@ -92,6 +92,8 @@ Le paquet peut quitter les dépendances de la racine pour un dossier qui l'insta
 
 ### Reposer un projet déjà posé
 
+**D'abord la grammaire du socle.** Les scripts de ce skill importent `identifiants.mjs`, `pr-ouvertes.mjs` et `environnement-de-banc.mjs`, que pose `socle-monorepo`. Un projet posé avant l'un d'eux ne l'a pas : `ticket-libre.mjs` s'arrête sur `ERR_MODULE_NOT_FOUND`. Copier le seul fichier qui manque, avec son `.test.mjs`, depuis `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-monorepo/references/scripts/docs/` vers `scripts/docs/`, dans la même PR. Une repose entière de `socle-monorepo` n'est pas nécessaire.
+
 Un projet posé avant la 10.0.0 garde sa copie du calcul des preuves. Il passe au paquet dans cet ordre :
 
 1. **L'accès**, par une personne : la case « Lire les paquets privés de l'organisation » de `docs/agents/chaine-admin.md`, reprise du gabarit `admin.md` de `socle-chaine-de-production` si le projet ne l'a pas.

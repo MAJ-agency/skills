@@ -127,3 +127,20 @@ test('chaque skill qui pose des scripts sous scripts/ joue poses-du-plugin.mjs �
   assert.match(lire('skills/chaine/tickets/SKILL.md'), /node scripts\/verify\/tickets\.mjs && node scripts\/verify\/coherence-doc\.mjs && maj-preuves --controle && node scripts\/docs\/poses-du-plugin\.mjs --check`/, 'check:tickets vérifie le bloc');
   assert.doesNotMatch(lire('skills/chaine/socle-chaine-de-production/SKILL.md'), /un projet posé sans ce bloc l'ajoute/);
 });
+
+// Ticket 5 de `scripts-communs-a-tous` : un projet posé avant un fichier de la grammaire le reçoit d'un seul geste.
+test('la repose du skill tickets nomme chaque fichier de socle-monorepo que ses scripts importent, et la façon d’en prendre un seul', () => {
+  const docs = 'skills/chaine/tickets/references/scripts/docs';
+  const socle = 'skills/monorepo/socle-monorepo/references/scripts/docs';
+  const importes = new Set();
+  for (const d of [docs, 'skills/chaine/tickets/references/scripts/verify'])
+    for (const f of readdirSync(join(RACINE, d)).filter((f) => f.endsWith('.mjs')))
+      for (const m of lire(`${d}/${f}`).matchAll(/(?:from|import\()\s*['"](?:\.\/|\.\.\/docs\/)([a-z-]+\.mjs)['"]/g))
+        if (!existsSync(join(RACINE, docs, m[1])) && existsSync(join(RACINE, socle, m[1]))) importes.add(m[1]);
+  assert.ok(importes.has('pr-ouvertes.mjs') && importes.has('identifiants.mjs'), [...importes].join(', '));
+  const skill = lire('skills/chaine/tickets/SKILL.md');
+  const repose = skill.slice(skill.indexOf('### Reposer un projet déjà posé'), skill.indexOf('## Étape 2'));
+  assert.deepEqual([...importes].filter((f) => !repose.includes(`\`${f}\``)), [], 'absents de « Reposer un projet déjà posé »');
+  assert.ok(repose.includes(`${socle}/`), 'le dossier où prendre ce seul fichier');
+  assert.match(repose, /ERR_MODULE_NOT_FOUND/);
+});
