@@ -17,8 +17,8 @@
 //
 // Quel passage compte. Seul `success` est vert. Le passage le plus récent de chaque contrôle est jugé. Pour les jobs de
 // la CI du projet, et eux seuls, un passage est d'abord écarté, quel que soit son résultat, s'il a commencé avant
-// l'ouverture de la PR, avant sa dernière sortie du brouillon ou avant son dernier changement de base (il a alors été
-// jugé contre une autre base), ou, sous Actions, s'il vient d'un push (une comparaison, pas une vérification). Sous
+// l'ouverture ou la réouverture de la PR, avant sa dernière sortie du brouillon ou avant son dernier changement de base
+// (il a alors été jugé contre une autre base), ou, sous Actions, s'il vient d'un push (une comparaison, pas une vérification). Sous
 // CircleCI, un statut ne dit pas son événement : tant qu'une PR prête (ouverte, pas en brouillon) part de la branche poussée,
 // ce push joue tout. Un job y date de son workflow : c'est `perimetre`, en tête, qui a lu si la PR était en brouillon.
 //
@@ -41,7 +41,7 @@ const WORKFLOW_CIRCLECI = /\/workflow\/([0-9a-f-]{36})\/job\//;
 const PROMOTION = ['main', 'staging'];
 const SHA = /^[0-9a-f]{40}$/;
 /** Après l'un de ces événements, les passages antérieurs des jobs du projet ne prouvent plus rien. */
-const NOUVEAU_DEPART = ['ready_for_review', 'base_ref_changed', 'automatic_base_change_succeeded'];
+const NOUVEAU_DEPART = ['ready_for_review', 'reopened', 'base_ref_changed', 'automatic_base_change_succeeded'];
 const ETATS = { skipped: 'sauté', neutral: 'neutre', cancelled: 'annulé', failure: 'rouge', error: 'rouge', pending: 'en cours' };
 
 /** Une condition qui manque, ou un doute : la raison du contrôle complet. */

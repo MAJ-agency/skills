@@ -73,7 +73,7 @@
             {
               "label": "Rien si le code est identique (Recommandé)",
               "valeur": "comparer",
-              "effet": "La CI compare le code fusionné à celui de la PR, et rejoue tous les jobs s'il diffère ou si un contrôle de la PR n'est pas vert.",
+              "effet": "La CI compare le code fusionné à celui de la PR, et rejoue tous les jobs s'il diffère, si un contrôle de la PR n'est pas vert, ou si la PR a sauté un job alors que la CI du commit précédent n'est pas verte.",
               "exemple": "Par exemple, un push direct dans develop, sans PR, lance une CI complète."
             },
             {

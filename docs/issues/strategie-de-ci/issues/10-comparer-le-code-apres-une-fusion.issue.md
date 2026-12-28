@@ -80,7 +80,7 @@ Sur un dépôt d'essai privé sous GitHub Actions, avec les gabarits du ticket :
 2026-12-28 — Choix faits en codant, là où le ticket ne tranchait pas ; chacun fait jouer plus, jamais moins :
 
 - **Un changement de base de la PR** compte comme une sortie du brouillon : les passages antérieurs des jobs du projet sont écartés. Ils ont jugé la PR contre une autre base, où `test-db` a pu s'arrêter.
-- **Deux PR qui ont le même commit de tête** mêlent leurs contrôles. Tout joue si l'autre PR est en brouillon, ou si elle vise une autre branche que `main` ou `staging`. Exemple : un correctif urgent proposé à la fois à `main` et à `develop`. Sinon, la sortie du brouillon de l'autre PR compte comme celle de la PR fusionnée. Les PR fermées sans fusion se lisent par leur branche ; une telle PR ouverte depuis une branche d'un autre nom n'est pas vue.
+- **Deux PR qui ont le même commit de tête** mêlent leurs contrôles. Tout joue si l'autre PR est en brouillon, ou si elle vise une autre branche que la branche poussée, `main` ou `staging`. Exemple : un correctif urgent proposé à la fois à `main` et à `develop`. Sinon, la sortie du brouillon de l'autre PR compte comme celle de la PR fusionnée. Les PR fermées sans fusion se lisent par leur branche ; une telle PR ouverte depuis une branche d'un autre nom n'est pas vue.
 - **Chaque run gardé de `ci.yml` doit être terminé en succès**, en plus de ses jobs : un job qui en attend un autre n'a pas encore de contrôle sur GitHub, et GitHub peut créer le run d'un brouillon après celui de la sortie du brouillon, qu'il annule alors. Un run rouge relancé jusqu'au vert compte toujours.
 - **Un run de brouillon relancé** après la sortie du brouillon garde son événement de brouillon : la date de création du run est comparée aussi.
 - **L'application que la règle impose** à un contrôle exigé est respectée. Un même nom publié par deux applications doit être vert pour les deux.
@@ -88,13 +88,14 @@ Sur un dépôt d'essai privé sous GitHub Actions, avec les gabarits du ticket :
 - **CircleCI, la PR ouverte** qui fait tout jouer part de la branche poussée, quelle qu'elle soit, vers `develop`, `main` ou `staging`.
 - **CircleCI, un job du workflow `push` avec une matrice** fait tout jouer : ses statuts ont des noms calculés.
 - **CircleCI, le jeton de lecture** ne peut pas lire les check-runs : GitHub n'ouvre cet appel ni aux jetons « fine-grained » d'un compte, ni à aucun de leurs droits (`docs.github.com/en/rest/checks/runs`, lu le 2026-12-28). Le script ne les lit que si un contrôle hors de CircleCI est exigé ; dans ce cas, avec ce jeton, tout joue. Écrit dans `admin.md`.
+- **La réouverture de la PR** compte aussi comme une sortie du brouillon : sous CircleCI, un push comparé pendant que la PR était fermée laisse des verts sur le même sommet.
 - **Un fichier `comparer-fusion.mjs` absent** ou une réponse sans fin de l'API (30 secondes par appel) fait jouer tout, sans arrêter la CI.
 
 2026-12-28 — Le script, joué sur quatre fusions réelles de `MAJ-agency/skills` : « rien à rejouer » pour #390 et #391 ; « contrôle complet » pour #389 et #392, des PR de documentation seule dont la CI de ce dépôt saute des jobs par un `if:`, ce que les gabarits des projets ne font pas.
 
 2026-12-28 — La section « Mesure » n'est pas jouée par la session, qui n'a accès qu'à ce dépôt : l'architecte la joue sur le dépôt d'essai après la fusion.
 
-2026-12-28 — Fichiers touchés hors de la liste, parce que leur texte disait l'ancien comportement ou nommait les scripts à poser : `CONTEXT.md`, `CONTENU.md` du socle de la chaîne, `scripts/ci/jobs.json` du gabarit (son commentaire), `skills/monorepo/documentation-seule/SKILL.md`.
+2026-12-28 — Fichiers touchés hors de la liste, parce que leur texte disait l'ancien comportement ou nommait les scripts à poser : `CONTEXT.md`, `CONTENU.md` du socle de la chaîne, `scripts/ci/jobs.json` du gabarit (son commentaire), `skills/monorepo/documentation-seule/SKILL.md`. La spec aussi : l'architecte a demandé d'y écrire A-29.
 
 2026-12-28 — Cinquième condition, ajoutée après la revue de la PR (A-29). L'architecte a demandé de vérifier son raisonnement : à empreinte identique, le diff du premier parent au commit poussé est contenu dans celui de la PR, donc le recalcul ne se trompe que vers plus de contrôles. Il tient, sauf dans deux cas :
 
@@ -102,3 +103,5 @@ Sur un dépôt d'essai privé sous GitHub Actions, avec les gabarits du ticket :
 - **Le début de la branche de la PR poussé directement dans la base après ses contrôles**, quand la suite de la PR annule une partie de ce début. Ce cas n'est pas traité : il demande un push direct de commits déjà dans la PR.
 
 Sous CircleCI, le workflow `pr` d'une PR qui part de la branche publie les mêmes noms que celui du push du parent. Il est écarté, reconnu à son statut `pr-titre`.
+
+2026-12-28 — `commits/<sha>/pulls` rend aussi la PR d'une fusion dans une branche qui n'est pas celle par défaut : essayé sur deux fusions de `MAJ-agency/skills` dans un `sujet/…`. Une livraison dans `main`, quand `develop` est la branche par défaut, est donc comparée.

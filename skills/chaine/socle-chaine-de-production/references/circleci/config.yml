@@ -23,8 +23,8 @@
 #   - Chaque job est un check `ci/circleci: <nom>`. Les workflows `pr` et `push` portent les mêmes
 #     noms : `develop` exige ceux de `pr` (sauf `pr-titre`, jamais exigé : le
 #     capitaine reste le juge), `main` ceux de `push`, sans `perimetre`.
-#   - Un push sur develop, main ou staging lance toujours le workflow `push`. Si le code est celui d'une PR fusionnée dont
-#     les contrôles sont verts (scripts/ci/comparer-fusion.mjs), chaque job s'arrête vert ; sinon, tout joue.
+#   - Un push sur develop, main ou staging lance toujours le workflow `push`. Si le commit est déjà vérifié (conditions
+#     en tête de scripts/ci/comparer-fusion.mjs), chaque job s'arrête vert ; sinon, tout joue.
 #   - Les réglages de la clé `ci` de .claude/chaine.json : `perimetre` lit `testDb`, `brouillon` (les jobs de cette liste
 #     jouent aussi sur un brouillon, par `sauter-si`) et `apresFusionDevelop` ; `machines` (`parallelism:` d'un job)
 #     s'écrit ici. `pnpm check:ci` refuse un écart entre la clé et ce fichier.
@@ -32,8 +32,9 @@
 #     et pousse. Jamais de commit vide pour relancer la CI.
 #   - Le cache est commun à toutes les branches et immuable : une clé déjà prise n'est jamais réécrite.
 #   - Les conteneurs de service n'ont pas de contrôle de santé : on attend que le port réponde.
-#   - `checkout` fait un clone superficiel : `method: full` là où l'historique et la base de fusion
-#     servent (`qualite`, qui juge aussi les messages de commit).
+#   - `checkout` fait un clone sans les contenus de l'historique (`blobless`) : les commits et la liste des fichiers
+#     changés s'y lisent, ce qui suffit à `perimetre` ; `method: full` là où ces contenus servent
+#     (`qualite`, qui juge aussi les messages de commit).
 #
 # DURCISSEMENT (`pnpm check:circleci` : gate circleci-durcie, puis `circleci config validate`)
 #   - Toute image est épinglée par son empreinte (`@sha256:…`), version en clair avant.

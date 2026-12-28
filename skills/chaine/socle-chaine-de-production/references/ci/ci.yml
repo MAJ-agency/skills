@@ -11,8 +11,8 @@
 #     Le périmètre est rouge quand rien ne serait vérifié (événement illisible, base inconnue du clone).
 #   - Un brouillon n'est pas vérifié (P-79) : chaque job s'arrête vert tout de suite (`pret` faux) ; ce vert ne prouve
 #     rien et n'est jamais lu comme une preuve. La sortie du brouillon (`ready_for_review`) relance un run qui vérifie.
-#   - Un push sur develop, main ou staging lance toujours ce workflow. Si le code est celui d'une PR fusionnée dont les
-#     contrôles sont verts (scripts/ci/comparer-fusion.mjs), chaque job s'arrête vert (`pret` faux) ; sinon, tout joue.
+#   - Un push sur develop, main ou staging lance toujours ce workflow. Si le commit est déjà vérifié (conditions en tête
+#     de scripts/ci/comparer-fusion.mjs), chaque job s'arrête vert (`pret` faux) ; sinon, tout joue.
 #   - Les réglages de la clé `ci` de .claude/chaine.json : le périmètre lit `testDb`, `brouillon` (un job de cette liste
 #     joue aussi sur un brouillon) et `apresFusionDevelop` ; `machines` (la matrice d'un job) s'écrit ici.
 #     `pnpm check:ci` refuse un écart entre la clé et ce fichier.

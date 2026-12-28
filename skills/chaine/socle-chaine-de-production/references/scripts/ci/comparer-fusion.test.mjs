@@ -148,9 +148,7 @@ test('arrêt : code identique et contrôles verts, pour un squash, une fusion de
     await arret({ ...m, runs: [...m.runs, run(3, { event: 'push' })], checks: [...m.checks, check('qualite', 3), check('test-db', 3)] });
   }
   // Documentation seule : `test-db`, arrêté par le périmètre, est en succès, et compte.
-  const doc = vert();
-  doc.checks.at(-1).output = { title: 'documentation seule' };
-  await arret(doc);
+  await arret(avec({ fichiers: DOC, parent: PARENTS.actions('success') }));
 });
 
 test('contrôle complet : code différent, ou empreinte illisible des deux côtés', async () => {
@@ -233,6 +231,14 @@ test('un vert qui ne prouve rien, seul : brouillon, avant l’ouverture de la PR
 test('un vert d’avant un changement de base : jugé contre une autre base, contrôle complet', async () => {
   for (const event of ['base_ref_changed', 'automatic_base_change_succeeded'])
     await complet(avec({ evenements: [...vert().evenements, { event, created_at: h('11:00:00') }] }), /« qualite » est absent/);
+});
+
+// PR de develop vers main sous CircleCI, fermée puis rouverte : entre les deux, un push sur develop a été comparé, et ses
+// verts portent sur le même sommet.
+test('un vert d’avant la réouverture de la PR ne compte pas', async () => {
+  const evenements = [...vert().evenements, { event: 'closed', created_at: h('09:50:00') }, { event: 'reopened', created_at: h('11:00:00') }];
+  await complet(avecCircleci({ evenements }), /est absent sur la PR #12/, { ci: 'circleci' });
+  await complet(avec({ evenements }), /est absent sur la PR #12/);
 });
 
 test('un vert de la PR suivi d’un passage de push, vert ou rouge : arrêt ; un rouge de la PR suivi d’un vert de push : contrôle complet', async () => {
@@ -366,7 +372,9 @@ for (const [ci, monde] of [['actions', vert], ['circleci', vertCircleci]]) {
     for (const [etat, dit] of [['failure', 'rouge'], ['cancelled', ci === 'actions' ? 'annulé' : 'rouge'], ['pending', 'en cours']])
       await complet(vers('develop', { fichiers: WEB, parent: parent(etat) }), new RegExp(`test-db » est ${dit} sur le commit précédent de develop \\(eeeeeee\\)`), { ci });
     await complet(vers('develop', { fichiers: WEB }), /(aucun run|absent).*le commit précédent de develop/, { ci });
+    // Vert par une CI complète, ou par une comparaison : les mêmes contrôles, publiés en succès par le run du push.
     await arret(vers('develop', { fichiers: WEB, parent: parent('success') }), { ci });
+    await arret(vers('develop', { fichiers: DOC, parent: parent('success') }), { ci });
     await complet(vers('develop', { fichiers: DOC, parent: parent('failure') }), /le commit précédent/, { ci });
     // Un diff vide ne dit rien de celui de la PR.
     await complet(vers('develop', { fichiers: [], parent: parent('success') }), /ne change rien au code de son premier parent/, { ci });
