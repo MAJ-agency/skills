@@ -7,8 +7,8 @@
 // insérées aux cinq zones qui ferment une table restent dans leur table, hors de portée de Prettier ; `trancher` ; aucun
 // repère `{{…}}` éclaté par Prettier dans un fichier posé. Un de plus (ticket 132) : les fragments des services insérés
 // aux trois zones collées à une liste passent Prettier.
-// Ticket 11 (A-30) : la racine seule se pousse avant la chaîne, l'ADR du registre est citée par son numéro, et les textes
-// des skills disent ces gestes.
+// Ticket 11 (A-30) : la racine seule se pousse avant la chaîne, et l'ADR du registre est citée par son numéro. Les textes
+// des skills qui disent ces gestes sont jugés par `pose-du-socle-textes.test.mjs`.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -344,6 +344,17 @@ test('la racine posée seule : lint et format:check verts, six références nomm
 
     const { gelees } = await geler(projet, jouer);
     assert.deepEqual(gelees.map((g) => cle([g.fichier, g.reference])).sort(), [...DE_SOCLE_TESTS, ...DE_LA_CHAINE].map(cle).sort());
+    // Les quatre de `socle-tests` gelées seules : les deux de la chaîne suffisent à rougir.
+    const complete = readFileSync(join(projet, DETTE), 'utf8');
+    const contenu = lireLaDette(projet);
+    contenu.references = contenu.references.filter((e) => DE_SOCLE_TESTS.map(cle).includes(sansLigne(e)));
+    assert.equal(contenu.references.length, 4);
+    writeFileSync(join(projet, DETTE), JSON.stringify(contenu));
+    git('add', '-A');
+    const sansLesDeux = await jouer('check:contexte', scripts['check:contexte']);
+    assert.notEqual(sansLesDeux.status, 0, `check:contexte est vert sans le gel des deux références : ${dire(sansLesDeux)}`);
+    for (const [, reference] of DE_LA_CHAINE) assert.ok(`${sansLesDeux.stdout}${sansLesDeux.stderr}`.includes(`« ${reference} »`), dire(sansLesDeux));
+    writeFileSync(join(projet, DETTE), complete);
     git('add', '-A');
     const contexte = await jouer('check:contexte', scripts['check:contexte']);
     assert.equal(contexte.status, 0, `check:contexte : ${dire(contexte)}`);
@@ -393,28 +404,4 @@ test(`les fichiers posés${anchorpost ? ' avec Anchorpost' : ''} citent l'ADR du
   } finally {
     rmSync(racine, { recursive: true, force: true });
   }
-});
-
-test('les textes des skills disent les gestes de la pose (ticket 11)', () => {
-  const lire = (chemin) => readFileSync(join(RACINE, chemin), 'utf8');
-  const etape = (texte, n) => texte.split(/^(?=## )/m).find((s) => s.startsWith(`## Étape ${n} `));
-  const monorepo = lire('skills/monorepo/socle-monorepo/SKILL.md');
-  const chaine = lire('skills/chaine/socle-chaine-de-production/SKILL.md');
-  const attendus = [
-    ['étape 7, les deux références', etape(monorepo, 7), /`docs\/couts\/index\.md` dans `\.claude\/rules\/documentation\.md`, et `\.claude\/chaine\.json` dans `\.claude\/rules\/tests\.md`/],
-    ['étape 7, leur raison et la chaîne cochée', etape(monorepo, 7), /la chaîne n'étant pas encore posée[\s\S]*même quand \*\*chaîne\*\* est cochée/],
-    ['étape 7, git add avant pnpm check', etape(monorepo, 7), /git add -A[^\n]*\npnpm check/],
-    ['étape 5, les contrats', etape(monorepo, 5), /dès que `api`, `web` ou `mobile` est choisi \(les services \*\*tests\*\* et \*\*chaîne\*\*, seuls, ne les posent pas\)/],
-    ['étape 4, la copie', etape(monorepo, 4), /\[`references\/agents\/\*`\][^\n]* vers `docs\/agents\/`/],
-    ['la liste des repères', etape(monorepo, 1), /`\{\{ADR_REGISTRE\}\}` : l'identifiant complet que `next-id\.mjs` a donné à l'ADR du registre/],
-    ['étape 3 de la chaîne', etape(chaine, 3), /git add -A[\s\S]*references-agent\.mjs --elaguer`, qui retire les deux entrées/],
-    ['anchorpost, la lecture du numéro', lire('skills/chaine/anchorpost/SKILL.md'), /`\{\{ADR_REGISTRE\}\}` vaut l'identifiant du registre, lu dans le nom du fichier `docs\/adr\/ADR_ALL_ARC-<n>-registre-un-fichier-par-regle\.md`/],
-    ['anchorpost, le fichier absent', lire('skills/chaine/anchorpost/SKILL.md'), /si le projet n'a pas ce fichier, retirer de l'ADR posée la citation du registre, du point-virgule à la fin de la ligne/],
-    ['question 1 sans apps/api/', etape(chaine, 1), /sans `apps\/api\/`, aucun de plus que les gardes de la chaîne/],
-    ['question 3 avec apps/api/', etape(chaine, 1), /Avec `apps\/api\/`, une seule valeur est recommandée : `apps\/api\/prisma\/migrations\/` si le projet a `apps\/api\/prisma\/`, sinon `apps\/api\/src\/db\/migrations\/`/],
-    ['question 3 sans apps/api/', etape(chaine, 1), /Sans `apps\/api\/` : garder la valeur du gabarit `chaine\.json`, sans effet tant que le dossier n'existe pas/],
-  ];
-  for (const [nom, texte, motif] of attendus) assert.match(texte, motif, nom);
-  assert.doesNotMatch(etape(monorepo, 4), /setup-matt-pocock-skills|GitHub à la place/, 'étape 4 : ni invocation, ni choix de GitHub');
-  assert.doesNotMatch(lire('skills/monorepo/socle-monorepo/references/agents/issue-tracker.md'), /setup-matt-pocock-skills|basculer vers `gh`/);
 });

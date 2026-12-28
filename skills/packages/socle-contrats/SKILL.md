@@ -17,7 +17,7 @@ Tous les gabarits vivent dans [`references/`](references/). Les copier **verbati
 2. Si `packages/contracts/` existe déjà, **s'arrêter et demander**.
 3. Les placeholders (`{{PROJET}}`, `{{SCOPE}}`, …) sont ceux fixés par `socle-monorepo`. S'ils ne sont pas dans la conversation, les relire dans `package.json` et `CLAUDE.md`.
 
-Ce skill ne pose **aucune question** : il n'y a rien à trancher. C'est `socle-monorepo` qui l'invoque, avant tout service, dès qu'un service est choisi.
+Ce skill ne pose **aucune question** : il n'y a rien à trancher. C'est `socle-monorepo` qui l'invoque, avant tout service, quand son étape 5 le demande.
 
 ## Étape 1 — poser `contracts`
 
