@@ -1,6 +1,6 @@
 # Stratégie de CI : que vérifier avant un push, sur une PR et après une fusion
 
-État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25. Complétée le 2026-12-27 par le responsable du produit : A-26 et A-27. Complétée le 2026-12-28 : A-28 (responsable du produit) et A-29 (architecte).
+État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25. Complétée le 2026-12-27 par le responsable du produit : A-26 et A-27. Complétée le 2026-12-28 : A-28 (responsable du produit), A-29 et A-30 (architecte).
 
 ## Le problème
 
@@ -84,6 +84,7 @@ Décidées par le responsable du produit, sauf mention contraire.
 - **A-27 — Une analyse complète se lance au-delà de 15 minutes d'attente, de 2 CI complètes par PR, ou de 10 % d'échecs d'un même contrôle joué au moins 10 fois ; un projet peut avoir ses propres seuils** (responsable du produit). Raison : les mesures de quatre dépôts, dont `skills`. Un projet dont la CI reste longue après une analyse donnerait sinon un signal à chaque session. Tranche `Q-1`, précise A-17. Écrit dans le ticket 6 et dans le skill `analyse-ci`. 2026-12-27.
 - **A-28 — Après une fusion, la CI d'un projet compare le code à celui de la PR, et ne rejoue tout que s'il diffère ou si un contrôle n'est pas vert** (responsable du produit). `apresFusionDevelop` vaut `comparer`, par défaut, ou `tout` ; `rien` disparaît. Raison : « rien » laisse entrer sans vérification un push direct ou une fusion qui contourne la règle de protection, et « tout » vérifie deux fois le même code. `skills` ne change pas : `main` y exige une branche à jour, et rien ne s'y déploie. Remplace, pour ce réglage, A-14 et A-20. Écrit dans la règle 5 et dans le ticket 10, qui s'ajoute à A-18. 2026-12-28.
 - **A-29 — Quand le périmètre a pu arrêter un job sur la PR, la comparaison exige aussi une CI verte sur le premier parent du commit poussé** (architecte). Raison : un push direct qui casse l'API, suivi d'une PR qui ne touche que le web, entrerait sinon sans que `test-db` ait joué. Une PR qui a tout joué n'en dépend pas : elle a vérifié le code entier, et sans cette exception, une fusion pendant une CI complète ferait rejouer la suivante, puis la suivante. Complète A-28. Écrit dans la règle 5, dans le ticket 10, dans l'ADR gabarit `ci-sur-circleci`, dans la note de la 10.8.0, et dans `comparer-fusion.mjs` (condition 5) et `perimetre.mjs` (`jobArrete`) du socle de la chaîne. 2026-12-28.
+- **A-30 — Les défauts d'installation trouvés par les essais du ticket 5 entrent dans ce programme, et une référence vers la chaîne se gèle à la pose de la racine** (architecte). Raison : le premier essai s'est arrêté sur eux, et sans installation complète ni le formulaire ni la comparaison après une fusion ne se vérifient. Le gel existe déjà pour les autres briques absentes ; pousser `main` après la chaîne est impossible, puisqu'elle crée `develop` depuis `main`. Écrit dans les tickets 11 et 12, qui s'ajoutent à A-18. 2026-12-28.
 
 ## Vérification
 
@@ -105,6 +106,8 @@ Décidées par le responsable du produit, sauf mention contraire.
 | [8](issues/8-rapides-repartis-selon-leur-duree.issue.md) | Les deux tranches de `rapides` réparties selon la durée des bancs | 2 | sonnet |
 | [9](issues/9-pre-controle-bloque-sur-une-entree-muette.issue.md) | Le pré-contrôle ne se bloque plus sur une entrée standard muette | 7 | sonnet |
 | [10](issues/10-comparer-le-code-apres-une-fusion.issue.md) | Après une fusion, la CI compare le code à celui de la PR | — | opus |
+| [11](issues/11-pose-du-socle-sans-blocage.issue.md) | Une pose du socle va jusqu'au premier push sans blocage | — | sonnet |
+| [12](issues/12-racine-sans-api-et-hooks-graphify.issue.md) | La racine d'un dépôt sans API, et tous les hooks de graphify | 11 | sonnet |
 
 ## Questions au produit
 
