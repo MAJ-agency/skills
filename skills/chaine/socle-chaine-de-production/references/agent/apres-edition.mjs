@@ -35,9 +35,10 @@ const { lireEntree, relatif, RACINE } = await charger('entree.mjs', { lireEntree
 const { lignesDesPoses, lintable } = await charger('regles.mjs', { lignesDesPoses: 'function', lintable: 'function' });
 
 const chemin = relatif(lireEntree().tool_input?.file_path);
+// Le `.prettierignore` du projet qui porte ce hook, par un chemin fixe : rien d'extérieur n'y entre.
 const lirePrettierignore = () => {
   try {
-    return readFileSync(join(RACINE, '.prettierignore'), 'utf8');
+    return readFileSync(new URL('../../.prettierignore', import.meta.url), 'utf8');
   } catch {
     return null;
   }
