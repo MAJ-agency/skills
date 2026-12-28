@@ -2,7 +2,7 @@
 // avec le contrat `.claude/chaine.json` du gabarit au régime voulu : 8 (le gabarit tel quel, `{{DEPUIS}}` rempli), 7 (le
 // gabarit sans la clé `relecture`). Lu par `references-posees.test.mjs` (ticket 90) ; une table, pour que la pose de la
 // racine (`socle-monorepo`, TABLE-RACINE.md) puisse s'y ajouter sans réécrire le garde.
-// `poserLaChaineSeule` pose cette racine et le socle de la chaîne en « chaîne seule », sans service : le garde
+// `poserLaRacineSeule` pose la racine seule ; `poserLaChaineSeule` pose cette racine et le socle de la chaîne en « chaîne seule », sans service : le garde
 // `socle-pose-passe-son-gate.test.mjs` (ticket 114) y joue `lint`, `format:check` (ticket 126) et `check:contexte`.
 // `jouerEnGroupe` joue un banc dans son propre groupe de processus et le tue en entier au délai (A-259).
 import { execFileSync, spawn } from 'node:child_process';
@@ -351,25 +351,15 @@ export function declarerDans(texte, declarations, retires = [], { avant } = {}) 
   return t.replace(re, () => `  "controles": [\n${controles.map(ligne).join(',\n')}\n  ]`);
 }
 
-// Rend `{ poses, restes }` : les fichiers posés (chemins du projet) et ceux où reste un placeholder `{{…}}`.
-// Option `anchorpost` : y ajoute ce que disent les étapes 3 à 5 de `skills/chaine/anchorpost/SKILL.md` (le manifeste, un
-// bouchon de l'index, le gate relais, la fiche d'écriture, le routage, la recette de l'administrateur) ; la CLI n'est pas
-// installée, l'index est un bouchon. Option `tests` : y ajoute les gestes d'insertion de l'étape 3 de
-// `skills/monorepo/socle-tests/SKILL.md` (ses gates, leurs scripts, leurs étapes et leurs lignes du pre-push, leurs
-// déclarations), sans service ni dépendance : le jouet n'a pas d'API.
-// Chaque étape insérée dans `scripts/check.mjs` et chaque contrôle ajouté au pre-push reçoit sa déclaration dans
-// `scripts/chemins-documentation.json` (`declarer`, skill `documentation-seule`), comme le disent les SKILL.md.
-export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, ci = 'circleci' } = {}) {
-  if (!CI[ci]) throw new Error(`CI ${ci} : circleci ou actions`);
-  const M = join(RACINE, 'skills/monorepo/socle-monorepo/references');
-  const C = join(RACINE, 'skills/chaine/socle-chaine-de-production/references');
-  const T = join(RACINE, 'skills/chaine/tickets/references');
-  const S = join(RACINE, 'skills/chaine');
-  const DATE = '2026-11-23';
-  const ADR = { REGISTRE: 5, CHAINE: 6, SUJET: 7, RECETTE: 8, RELECTURE: 9, CI: 10 };
+const DATE = '2026-11-23';
+const ADR = { REGISTRE: 5, CHAINE: 6, SUJET: 7, RECETTE: 8, RELECTURE: 9, CI: 10, ANCHORPOST: 11 };
+
+// Les gestes de copie communs aux deux poses : `poser`, `poserDossier`, `declarer`, `substituer`, et la liste `poses`.
+function outilsDePose(projet) {
   const VALEURS = {
     PROJET: 'jouet', PROJET_SNAKE: 'jouet', SCOPE: 'jouet', TITRE: 'Jouet', DESCRIPTION: 'Dépôt jouet posé en chaîne seule.',
     LANGUE: 'français', DATE, DEPUIS: '2026-11-23T00:00:00Z',
+    ADR_REGISTRE: `ADR_ALL_ARC-${ADR.REGISTRE}`,
     ADR_CHAINE: `ADR_ALL_ARC-${ADR.CHAINE}`, ADR_SUJET: `ADR_ALL_ARC-${ADR.SUJET}`, ADR_RELECTURE: `ADR_ALL_ARC-${ADR.RELECTURE}`,
   };
   const poses = [];
@@ -401,6 +391,31 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     writeFileSync(f, declarerDans(readFileSync(f, 'utf8'), declarations));
   }
 
+  return { poses, substituer, poser, poserDossier, declarer };
+}
+
+/** Les fichiers posés sous `projet` où reste un placeholder `{{…}}`. */
+function placeholdersRestants(projet) {
+  const restes = [];
+  const parcourir = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      // Une pose rejouée sur un jouet déjà en git : ni son dépôt, ni son lien vers les dépendances ne sont posés.
+      if (e.name === '.git' || e.name === 'node_modules') continue;
+      if (e.isDirectory()) parcourir(p);
+      else if ((!/^(scripts|docs\/agents\/gabarits)\//.test(relative(projet, p)) || relative(projet, p) === 'scripts/docs/index-generes.json') && /\{\{[A-Z_]+\}\}/.test(readFileSync(p, 'utf8'))) restes.push(relative(projet, p));
+    }
+  };
+  parcourir(projet);
+  return restes;
+}
+
+// Pose, sous `projet` (un dossier vide), la racine seule de `socle-monorepo`, sans aucun service (étapes 2, 4 et 6).
+// Mêmes branches et même retour que `poserLaChaineSeule`, qui l'appelle.
+export function poserLaRacineSeule(projet, outils = outilsDePose(projet)) {
+  const { poses, poser, poserDossier } = outils;
+  const M = join(RACINE, 'skills/monorepo/socle-monorepo/references');
+  const S = join(RACINE, 'skills/chaine');
 
   // socle-monorepo, étape 2 (TABLE-RACINE.md).
   mkdirSync(projet, { recursive: true });
@@ -449,6 +464,25 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
       '',
     ].join('\n'),
   );
+  return { poses, restes: placeholdersRestants(projet) };
+}
+
+// Rend `{ poses, restes }` : les fichiers posés (chemins du projet) et ceux où reste un placeholder `{{…}}`.
+// Option `anchorpost` : y ajoute ce que disent les étapes 3 à 5 de `skills/chaine/anchorpost/SKILL.md` (le manifeste, un
+// bouchon de l'index, le gate relais, la fiche d'écriture, le routage, la recette de l'administrateur, l'ADR) ; la CLI n'est pas
+// installée, l'index est un bouchon. Option `tests` : y ajoute les gestes d'insertion de l'étape 3 de
+// `skills/monorepo/socle-tests/SKILL.md` (ses gates, leurs scripts, leurs étapes et leurs lignes du pre-push, leurs
+// déclarations), sans service ni dépendance : le jouet n'a pas d'API.
+// Chaque étape insérée dans `scripts/check.mjs` et chaque contrôle ajouté au pre-push reçoit sa déclaration dans
+// `scripts/chemins-documentation.json` (`declarer`, skill `documentation-seule`), comme le disent les SKILL.md.
+export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, ci = 'circleci' } = {}) {
+  if (!CI[ci]) throw new Error(`CI ${ci} : circleci ou actions`);
+  const C = join(RACINE, 'skills/chaine/socle-chaine-de-production/references');
+  const T = join(RACINE, 'skills/chaine/tickets/references');
+  const S = join(RACINE, 'skills/chaine');
+  const outils = outilsDePose(projet);
+  const { poses, substituer, poser, poserDossier, declarer } = outils;
+  poserLaRacineSeule(projet, outils);
 
   // socle-chaine-de-production, étape 2.
   // 2.1 tickets poser.
@@ -641,15 +675,10 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     inserer(projet, 'README.md', '<!-- socle:ou-vit-quoi -->', join(A, 'fragments'), 'readme-ou-vit-quoi.md');
     const admin = join(projet, 'docs/agents/chaine-admin.md');
     writeFileSync(admin, `${readFileSync(admin, 'utf8').trimEnd()}\n\n${readFileSync(join(A, 'fragments/admin.md'), 'utf8')}`);
+    // Étape 7 : l'ADR de l'index, sa ligne « Décideurs » remplie.
+    const adr = `docs/adr/ADR_ALL_ARC-${ADR.ANCHORPOST}-index-anchorpost.md`;
+    poser(join(A, 'adr/ADR_ALL_ARC-N-index-anchorpost.md'), adr, { n: ADR.ANCHORPOST });
+    writeFileSync(join(projet, adr), readFileSync(join(projet, adr), 'utf8').replace('{{qui a tranché}}', 'La MOA'));
   }
-  const restes = [];
-  const parcourir = (d) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name);
-      if (e.isDirectory()) parcourir(p);
-      else if ((!/^(scripts|docs\/agents\/gabarits)\//.test(relative(projet, p)) || relative(projet, p) === 'scripts/docs/index-generes.json') && /\{\{[A-Z_]+\}\}/.test(readFileSync(p, 'utf8'))) restes.push(relative(projet, p));
-    }
-  };
-  parcourir(projet);
-  return { poses, restes };
+  return { poses, restes: placeholdersRestants(projet) };
 }

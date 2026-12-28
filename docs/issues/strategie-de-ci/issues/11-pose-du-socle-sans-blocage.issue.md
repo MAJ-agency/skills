@@ -1,6 +1,6 @@
 # Une pose du socle va jusqu'au premier push sans blocage
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#396
 Type: bug
 Modèle: sonnet — des textes de skills, un repère de gabarit et un banc tiré d'une fonction qui existe.
 Blocked by: —
@@ -51,3 +51,12 @@ Le même essai a montré cinq consignes fausses ou ambiguës, corrigées ici.
 ## Comments
 
 2026-12-28 — Relu seul avant le code, deux passages par deux agents neufs : chaque bloquant est corrigé dans le ticket, le doute aussi. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-28 — Choix pris en codant, hors de ce que le ticket écrit :
+
+- Le test de texte vit dans `scripts/pose-du-socle-textes.test.mjs`, et non dans le banc de pose : il lit des `SKILL.md` (`.claude/rules/documentation-seule.md`).
+- Le gabarit d'ADR d'`anchorpost` ne passait pas `format:check` une fois posé : sa table est réalignée.
+- L'étape 8 de `socle-monorepo` demande `git reset` avant le premier commit, à cause du `git add -A` de l'étape 7.
+- `README.md` et `socle-contrats` contredisaient les étapes 4 et 5 : corrigés.
+- Le banc du formulaire attend les nouvelles questions 1 et 3.
+- La pose d'essai garde son contrat sans la clé `migrations`, comme avant : le point 6 change la recommandation, pas les réponses du jouet.

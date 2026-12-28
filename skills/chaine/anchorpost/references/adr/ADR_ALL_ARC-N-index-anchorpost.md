@@ -34,14 +34,14 @@ Ce projet est lu par Anchorpost, qui montre à la MOA ses règles métier, leurs
 
 **Risques et parades.**
 
-| Risque                                      | Parade                                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Index périmé poussé avec une vieille CLI    | `anchorpost check` en CI, et la même validation rejouée par Anchorpost avant affichage   |
-| Un agent écrit l'index à la main            | `index-generes.json` : le hook refuse l'édition, le gate compare à la génération          |
-| Le plancher baisse sans que personne le voie | Le gate refuse un compte de règles prouvées sous le plancher du contexte                 |
+| Risque                                       | Parade                                                                                 |
+| -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Index périmé poussé avec une vieille CLI     | `anchorpost check` en CI, et la même validation rejouée par Anchorpost avant affichage |
+| Un agent écrit l'index à la main             | `index-generes.json` : le hook refuse l'édition, le gate compare à la génération       |
+| Le plancher baisse sans que personne le voie | Le gate refuse un compte de règles prouvées sous le plancher du contexte               |
 
 ## Liens
 
-- `ADR_ALL_ARC-1` — les identifiants ; `ADR_ALL_ARC-<N>` — le registre, un fichier par règle
+- `ADR_ALL_ARC-1` — les identifiants ; `{{ADR_REGISTRE}}` — le registre, un fichier par règle
 - `.claude/rules/anchorpost.md` — la fiche d'écriture ; `docs/agents/chaine-admin.md` — la recette de l'accès au paquet (case « Lire les paquets privés de l'organisation »)
 - Anchorpost : la spec du schéma pivot et deux ADR du dépôt `MAJ-agency/anchorpost` (celles de l'index et de sa lecture), à lire dans ce dépôt

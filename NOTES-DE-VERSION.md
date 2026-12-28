@@ -2,6 +2,24 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.8.1 — 2026-12-28
+
+Spec `docs/issues/strategie-de-ci/`, ticket 11 (`A-30`) : la pose d'un projet neuf va jusqu'au premier push sans blocage.
+
+### Ce qui change
+
+- **Le premier push de `main` passe.** `socle-monorepo` fait geler les deux références vers des fichiers que seule la chaîne pose, et `socle-chaine-de-production` les retire une fois ses fichiers posés.
+- **`git add -A` précède le premier `pnpm check`**, qui ne lit que les fichiers suivis.
+- **Les contrats ne se posent que pour `api`, `web` ou `mobile`.**
+- **`docs/agents/` est copié du socle.** La pose n'invoque plus `setup-matt-pocock-skills`, et les tickets restent en markdown, avec ou sans remote GitHub.
+- **Les ADR posées citent le registre par son numéro**, par le repère `{{ADR_REGISTRE}}`.
+- **Les questions 1 et 3 de la chaîne** ont une recommandation sans API, et la question 3 une seule avec.
+- **Le gabarit d'ADR d'`anchorpost` passe `format:check`.**
+
+### Ce qu'un projet fait pour en profiter
+
+Rien pour un projet déjà posé.
+
 ## 10.8.0 — 2026-12-28
 
 Spec `docs/issues/strategie-de-ci/`, ticket 10 (`A-28`, `A-29`) : après une fusion, la CI d'un projet ne rejoue tout que si c'est utile.

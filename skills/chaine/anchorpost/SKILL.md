@@ -106,7 +106,7 @@ Ajouter la section de [`references/fragments/admin.md`](references/fragments/adm
 
 ## Étape 7 — l'ADR
 
-`node scripts/docs/next-id.mjs ADR ALL ARC`, puis [`references/adr/ADR_ALL_ARC-N-index-anchorpost.md`](references/adr/ADR_ALL_ARC-N-index-anchorpost.md) → `docs/adr/`, `{{N}}` et `{{DATE}}` substitués, une ligne `Décideurs`. Elle dit pourquoi l'index est commis dans le dépôt et généré par la CLI, paquet privé de l'organisation, et ce qu'on a écarté.
+`node scripts/docs/next-id.mjs ADR ALL ARC`, puis [`references/adr/ADR_ALL_ARC-N-index-anchorpost.md`](references/adr/ADR_ALL_ARC-N-index-anchorpost.md) → `docs/adr/`, `{{N}}` et `{{DATE}}` substitués, une ligne `Décideurs`. `{{ADR_REGISTRE}}` vaut l'identifiant du registre, lu dans le nom du fichier `docs/adr/ADR_ALL_ARC-<n>-registre-un-fichier-par-regle.md` du projet ; si le projet n'a pas ce fichier, retirer de l'ADR posée la citation du registre, du point-virgule à la fin de la ligne. Elle dit pourquoi l'index est commis dans le dépôt et généré par la CLI, paquet privé de l'organisation, et ce qu'on a écarté.
 
 ## Passer au pivot 3 (`pivot-3`)
 

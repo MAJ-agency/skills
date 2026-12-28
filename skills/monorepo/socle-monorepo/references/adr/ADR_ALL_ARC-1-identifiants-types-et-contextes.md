@@ -42,5 +42,5 @@ La règle opérationnelle complète vit dans [`../methode/nomenclature.md`](../m
 ## Liens
 
 - Règle opérationnelle : [`../methode/nomenclature.md`](../methode/nomenclature.md)
-- Le registre, un fichier par règle : `ADR_ALL_ARC-<N>-registre-un-fichier-par-regle.md`
+- Le registre, un fichier par règle : `{{ADR_REGISTRE}}-registre-un-fichier-par-regle.md`
 - Format et critères d'écriture des ADR : [`../methode/decisions.md`](../methode/decisions.md)
