@@ -1,6 +1,6 @@
 # Le hook d'agent lit l'accord d'une dépendance sur `develop` quand le ticket n'a pas de sujet
 
-État : écrite le 2026-12-26 sur un défaut remonté par un projet. Le responsable du produit a validé le principe le même jour (lire `develop` pour un ticket sans sujet) ; `A-1` à `A-4` attendent l'architecte du plugin.
+État : écrite le 2026-12-26 sur un défaut remonté par un projet. Le responsable du produit a validé le principe le même jour (lire `develop` pour un ticket sans sujet), puis `A-1` à `A-4` le 2026-12-29.
 
 ## Le problème
 
