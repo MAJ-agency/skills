@@ -10,6 +10,8 @@ Une livraison se recette en la faisant jouer par un humain sur l'environnement d
 
 **À côté de `recette-humaine`, pas à sa place.** `recette-humaine` inventorie un module et le prouve par des tests rouges, côté code. Ce skill recette une livraison par les écrans, côté utilisateur. Les deux partagent les neuf familles de défauts (A à I) et le format du ticket de défaut (`recette-humaine`, `references/methode.md`) : les anomalies triées en défauts ici entrent dans sa phase 4, « tickets ».
 
+**Avant la recetteuse**, une première passe par un agent, sur une copie locale : le skill `lancer-recette`. Ses résultats sont signés « par l'agent » dans la page, et une saisie de la recetteuse les remplace.
+
 Méthode, règles de rédaction et leçons des campagnes passées : [`references/methode.md`](references/methode.md). Format du cahier : [`references/format.md`](references/format.md). Branchement d'un projet : [`references/branchement.md`](references/branchement.md).
 
 ## Le script

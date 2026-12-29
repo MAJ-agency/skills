@@ -217,6 +217,12 @@ test("pagePour : le titre et le cahier en données, `<` échappé, fichiers en b
   assert.throws(() => pagePour(c, "<p>sans marque</p>", EXEMPLE_DOSSIER), /sans la marque du cahier/);
 });
 
+test("le gabarit signe « par l'agent » un résultat de lancer-recette, et une saisie d'une personne efface cette signature", () => {
+  assert.match(GABARIT, /r\.agent \? " — par l'agent" : ""/);
+  const saisie = GABARIT.match(/const suivant = \{[^\n]*\};/)[0];
+  assert.doesNotMatch(saisie, /agent|\.\.\.actuel/);
+});
+
 test("le gabarit lit les résultats par identifiant de cas, jamais par position", () => {
   assert.match(GABARIT, /ecrire\(`resultats\/\$\{id\}`, suivant\)/);
   assert.match(GABARIT, /resultats\.set\(d\.id, /);
