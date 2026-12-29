@@ -3025,6 +3025,46 @@ test("C4, une PR de mise à jour : un fichier manquant qui n'est pas dans `sans-
   assert.deepEqual([v.status, v.stdout], [1, `fichiers du diff relu que la commande ne lirait pas :\n${AUTRE}\nc4-verifier : sortie 1\n`], v.sortie);
 });
 
+const COPIE = "scripts/docs/copie-du-plugin.mjs";
+const texteDuPlugin = () => lire(`${CHAINE}/fusionner/scripts/verdict.mjs`);
+
+test("C4, une PR de mise à jour : une copie conforme (`copies.txt`) et un index à commande (`dispenses.txt`) sans écart entre la base et le sommet ne comptent pas comme manquants", { timeout: 120_000 }, () => {
+  const garde = (texte) => ({ commune: "// commune\n", sujet: texte, develop: "// develop\n", resolu: texte });
+  const { p, m, B } = miseAJour(84, { [COPIE]: garde(texteDuPlugin()), [INDEX_ADR.chemin]: garde("# L'index du sujet\n"), [TOTAL]: conflitChange });
+  for (const s of ["diff", "c4"]) { const r = p.joue(s, m); assert.equal(r.status, 0, r.sortie); }
+  assert.deepEqual(["fichiers", "copies", "dispenses", "sans-ecart"].map((l) => listeDe(join(B, `${l}.txt`))), [[TOTAL, INDEX_ADR.chemin, COPIE], [COPIE], [INDEX_ADR.chemin], []]);
+  p.cwd = join(p.session, ".relecture-securite");
+  const v = p.joue("c4-verifier", m);
+  assert.equal(v.status, 0, v.sortie);
+});
+
+test("C4 : une copie conforme et un index à commande qui diffèrent de la base et manquent au diff à trois points restent refusés, même nommés dans `copies.txt` et `dispenses.txt`", { timeout: 120_000 }, () => {
+  const p = projetJouet();
+  p.git(p.auteur, "switch", "-q", "sujet/facture");
+  p.ecrire(COPIE, texteDuPlugin());
+  p.commit("chore: la copie du plugin");
+  p.git(p.auteur, "switch", "-q", "-c", "feat/spec-all-fac-1-03-retard");
+  p.ecrire(TOTAL, "export const total = 85;\n");
+  const sommet = p.commit("feat(facture): SPEC_ALL_FAC-1.03 le total");
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  // La base avance sur les deux fichiers après le départ de la PR : la PR ne les change pas, et ils diffèrent de la base.
+  p.git(p.auteur, "switch", "-q", "sujet/facture");
+  p.ecrire(COPIE, "// la base a avancé\n");
+  p.ecrire(INDEX_ADR.chemin, "# La base a avancé\n");
+  p.commit("chore: la base avance");
+  p.git(p.auteur, "push", "-q", "origin", "sujet/facture");
+  p.cloner();
+  const m = PR("85", "sujet/facture", "feat/spec-all-fac-1-03-retard", sommet);
+  for (const s of ["etape2", "liste"]) { const r = p.joue(s, m); assert.equal(r.status, 0, r.sortie); }
+  const B = p.brouillonsDe(m);
+  writeFileSync(join(B, "fichiers.txt"), `${TOTAL}\n${INDEX_ADR.chemin}\n${COPIE}\n`);
+  for (const s of ["diff", "c4"]) { const r = p.joue(s, m); assert.equal(r.status, 0, r.sortie); }
+  assert.deepEqual([listeDe(join(B, "copies.txt")), listeDe(join(B, "dispenses.txt"))], [[COPIE], [INDEX_ADR.chemin]]);
+  p.cwd = join(p.session, ".relecture-securite");
+  const v = p.joue("c4-verifier", m);
+  assert.deepEqual([v.status, v.stdout], [1, `fichiers du diff relu que la commande ne lirait pas :\n${INDEX_ADR.chemin}\n${COPIE}\nc4-verifier : sortie 1\n`], v.sortie);
+});
+
 test("C4 : un index supprimé (`index-supprimes.txt`) et un lockfile changé (`hors.txt`) sont dans « git diff origin/HEAD... » : c4-verifier sort en 0", { timeout: 120_000 }, () => {
   const p = projetJouet();
   p.git(p.auteur, "switch", "-q", "sujet/facture");

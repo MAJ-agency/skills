@@ -1198,9 +1198,17 @@ c4_verifier() {
   [ "$(git rev-parse HEAD)" = "$sommet" ] || quitter 1 "HEAD n'est pas le sommet relu"
   [ "$(git rev-parse origin/HEAD 2> /dev/null)" = "$(git -C "$S" rev-parse "origin/$base")" ] || quitter 1 "origin/HEAD n'est pas la base de la PR"
   git -c core.quotePath=false diff --name-only --no-renames origin/HEAD... | sort -u > "$B/securite.txt" || quitter 1 "« git diff origin/HEAD... » ne se lit pas"
-  # Un fichier que `diff` a classé sans écart contre la base n'est pas dans un diff à trois points : lui seul sort de la
-  # comparaison (aucun tant que `diff` ne s'est pas joué).
-  if [ -f "$B/sans-ecart.txt" ]; then cp "$B/sans-ecart.txt" "$B/securite-sans-ecart.txt"; else : > "$B/securite-sans-ecart.txt"; fi
+  # Un fichier sans écart contre la base n'est pas dans un diff à trois points : lui seul sort de la comparaison (aucun
+  # tant que `diff` ne s'est pas joué). `sans-ecart.txt` le dit déjà ; une copie conforme ou un index à commande, que
+  # `diff` a sortis avant ce classement, n'y entre que si git ne voit aucun écart entre la base et le sommet : être dans
+  # `copies.txt` ou `dispenses.txt` ne suffit pas.
+  local l
+  git -c core.quotePath=false diff --name-only --no-renames origin/HEAD HEAD > "$B/securite-ecarts-bruts.txt" || quitter 1 "« git diff origin/HEAD HEAD » ne se lit pas"
+  sort -u "$B/securite-ecarts-bruts.txt" > "$B/securite-ecarts.txt"
+  for l in copies dispenses; do
+    [ ! -f "$B/$l.txt" ] || cat "$B/$l.txt"
+  done | sort -u | comm -23 - "$B/securite-ecarts.txt" > "$B/securite-sans-ecart.txt"
+  [ ! -f "$B/sans-ecart.txt" ] || sort -u "$B/sans-ecart.txt" "$B/securite-sans-ecart.txt" -o "$B/securite-sans-ecart.txt"
   sort -u "$B/fichiers.txt" | comm -23 - "$B/securite.txt" | comm -23 - "$B/securite-sans-ecart.txt" > "$B/securite-manquants.txt"
   [ ! -s "$B/securite-manquants.txt" ] || quitter 1 "fichiers du diff relu que la commande ne lirait pas :" "$(cat "$B/securite-manquants.txt")"
   # Un fichier que le diff relu montre en texte ne doit pas être, pour la commande, un binaire dont elle ne lit que le nom.
