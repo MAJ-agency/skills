@@ -10,7 +10,7 @@ Architecte: aucun, à nommer par le produit ; précédents : architecte preuves-
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
 Dépôts: `MAJ-agency/skills` (chantier 1) ; le projet client sans Anchorpost (chantier 2, attaché à son tour) ; le projet suivi par Anchorpost (repose facultative) ; `MAJ-agency/anchorpost` (lu au chantier 1, écrit au chantier 3 seulement).
 Source: le prompt de lancement du produit (2026-12-15), résumé dans `## Source` — entrée brute, ni spec ni décision.
-Capitaines: `skills` : celui du programme `strategie-de-ci`, seul pour le dépôt ; `anchorpost` : aucun de ce programme depuis le 2026-12-28
+Capitaines: `skills` : absent, celui du programme `strategie-de-ci` arrêté le 2026-12-29 ; `anchorpost` : aucun de ce programme depuis le 2026-12-28
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -115,7 +115,7 @@ Le 2026-12-29, le produit arrête l'architecte du 2026-12-28 et demande la passa
 - **Chantier 5** : aucun code écrit. Le ticket 1 attend le compte rendu du premier projet (P-17). Avant de le lancer, le relire contre `main` : le paquet publié est en 0.1.2, et MAJ-agency/skills#397 a changé des scripts qu'il copie.
 - **Premier projet** : le paquet 0.1.2 y est ajouté sur une PR ouverte, essayée par une session neuve. Restent sa fusion, la repose de quatre skills, l'essai de déploiement et le compte rendu, tous à son architecte.
 - **Ce qui attend le produit** : deux questions de `## Fog`, la CLI Anchorpost sur npmjs.com et le jeton `read:packages`, et l'analyse complète de la CI d'`anchorpost`, dont l'attente médiane dépasse le seuil du skill `analyse-ci`.
-- **Sessions en vie** : aucune de ce programme. À prévenir du nouvel architecte : celui du premier projet, qui doit lui adresser son compte rendu, et celui de `strategie-de-ci`, qui tient le capitaine de `skills`.
+- **Sessions en vie** : aucune de ce programme. À prévenir du nouvel architecte : celui du premier projet, qui doit lui adresser son compte rendu, et le nouvel architecte de `strategie-de-ci`, avec qui s'accorder sur un seul capitaine pour `skills`.
 - **Environnement de la session de suite** : `skills` et `anchorpost` en écriture, les deux projets en lecture, et le jeton de lecture des paquets.
 
 ## Journal
