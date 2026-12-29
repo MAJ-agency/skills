@@ -75,23 +75,24 @@ const monterPlanning = () => {
   q("pl-nom").textContent = document.title = TITRE;
   q("pl-releve").textContent = `Relevé du ${dateDe(auj).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.`;
   const mk = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt) n.textContent = txt; return n; };
-  const poser = (p, cls, i, txt) => { const n = mk("span", cls, txt); n.style.left = pos(i); p.append(n); return n; };
-  for (const [k, l] of Object.entries(STATUT)) { const li = mk("li"), i = mk("i", `b-${k}`); li.append(i, l + (NOTE[k] ? ` : ${NOTE[k]}` : "")); q("pl-statuts").append(li); }
-  const g = q("pl-grille"), axe = mk("div", "rang axe"), pa = mk("div", "piste"); axe.append(mk("b"), pa); g.append(axe);
+  const ajouter = (parent, ...noeuds) => { for (const n of noeuds) parent.appendChild(n); };
+  const poser = (p, cls, i, txt) => { const n = mk("span", cls, txt); n.style.left = pos(i); p.appendChild(n); return n; };
+  for (const [k, l] of Object.entries(STATUT)) { const li = mk("li"), i = mk("i", `b-${k}`); ajouter(li, i, document.createTextNode(l + (NOTE[k] ? ` : ${NOTE[k]}` : ""))); ajouter(q("pl-statuts"), li); }
+  const g = q("pl-grille"), axe = mk("div", "rang axe"), pa = mk("div", "piste"); ajouter(axe, mk("b"), pa); ajouter(g, axe);
   for (let i = 0; i <= N; i++) {
     const d = dateDe(i);
     if (i === 0 || d.getDate() === 1) poser(pa, "mois", i, d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }));
     poser(pa, i === auj ? "j auj2" : "j", i, String(d.getDate()));
   }
   poser(pa, "auj", auj, `aujourd'hui, ${enLettres(auj)}`);
-  const fx = mk("span", "fix", "Date à fixer"); fx.style.left = (SPAN + 0.02) * 100 + "%"; pa.append(fx);
+  const fx = mk("span", "fix", "Date à fixer"); fx.style.left = (SPAN + 0.02) * 100 + "%"; ajouter(pa, fx);
 
   const pistes = [];
   for (const m of PLANNING) {
-    const r = mk("div", "rang"), p = mk("div", "piste"), f = mk("div", "fond"); r.append(mk("b", "", m.nom), p); p.append(f); g.append(r);
-    const trait = (cls, i, l) => { const n = mk("i", cls); n.style.left = pos(i); if (l) n.style.width = l; f.append(n); };
+    const r = mk("div", "rang"), p = mk("div", "piste"), f = mk("div", "fond"); ajouter(r, mk("b", "", m.nom), p); ajouter(p, f); ajouter(g, r);
+    const trait = (cls, i, l) => { const n = mk("i", cls); n.style.left = pos(i); if (l) n.style.width = l; ajouter(f, n); };
     for (let i = 0; i <= N; i++) { if (JOURS_SANS_TRAVAIL.some((d) => jourDe(d) === i)) trait("off", i - 0.5, SPAN / N * 100 + "%"); else if ([0, 6].includes(dateDe(i).getDay())) trait("we", i - 0.5, SPAN / N * 100 + "%"); trait("f", i); }
-    const af = mk("i", "af"); af.style.left = (SPAN + 0.01) * 100 + "%"; f.append(af); trait("t", auj);
+    const af = mk("i", "af"); af.style.left = (SPAN + 0.01) * 100 + "%"; ajouter(f, af); trait("t", auj);
     let avant = null;
     const cartes = m.jalons.map((j, k) => {
       const x = j.fin ? jourDe(j.fin) : null;
@@ -106,7 +107,7 @@ const monterPlanning = () => {
       const [a, b] = j.jauge; c.style.background = `linear-gradient(90deg,#a7dcb8 0 ${a}%,#f9c08a ${a}% ${a + b}%,#fff ${a + b}%)`;
       const ouvrir = () => { q("pl-titre").textContent = `${k + 1}. ${j.titre}`; q("pl-meta").textContent = `${m.nom} · ${meta}`; q("pl-texte").textContent = j.texte; const dl = q("pl-detail"); dl.onclose = () => c.focus(); dl.showModal(); };
       c.addEventListener("click", ouvrir); t.addEventListener("click", ouvrir);
-      p.append(c, t);
+      ajouter(p, c, t);
       return { c, t, k, j, x, de };
     });
     pistes.push({ p, cartes });
