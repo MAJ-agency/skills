@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: #f4f6f9; color: #1a1a1a; font: 15px/1.5 system-ui, sans-serif; }
+h1, h2, p { margin: 0; }
+button { font-family: inherit; }
+:focus-visible { outline: 3px solid #1d5fd1; outline-offset: 2px; }
+main { max-width: 1480px; margin: 0 auto; }
+.pl { background: #fff; color: #1a1a1a; border: 1px solid #d9dfe8; border-radius: 12px; padding: 20px; display: grid; gap: 14px; }
+.pl > p { max-width: 86ch; }
+.leg { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; margin: 0; padding: 0; font-size: .92rem; }
+.leg li { display: flex; gap: 7px; align-items: center; }
+.leg i { width: 26px; height: 16px; border-radius: 4px; border: 2px solid transparent; }
+.defile { overflow-x: auto; position: relative; }
+.grille { min-width: 1290px; }
+.rang { display: grid; grid-template-columns: 9em minmax(0, 1fr); border-top: 1px solid #d9dfe8; }
+.rang > b { position: sticky; left: 0; z-index: 4; background: #fff; padding: 10px 8px 10px 0; line-height: 1.25; font-size: .95rem; }
+.rang.axe { border: 0; }
+.piste { position: relative; margin-left: 8px; min-height: 44px; }
+.axe .piste { height: 62px; font-size: 11px; color: #5b6778; }
+.axe span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.axe .mois { transform: none; font-size: 13px; font-weight: 700; color: #1a1a1a; top: 0; }
+.axe .auj { color: #c2272d; font-weight: 700; font-size: 13px; top: 20px; }
+.axe .j { top: 43px; } .axe .j.auj2 { color: #c2272d; font-weight: 700; }
+.axe .fix { transform: none; font-size: 13px; font-weight: 700; top: 20px; color: #1a1a1a; }
+.fond { position: absolute; inset: 0; pointer-events: none; }
+.fond i { position: absolute; top: 0; bottom: 0; }
+.fond .f { width: 1px; background: #eef1f5; } .fond .we { background: #f1f3f6; } .fond .off { background: #c9d0da; } .fond .af { background: #fdf6ec; right: 0; }
+.fond .t { width: 3px; background: #d92d20; transform: translateX(-50%); z-index: 1; }
+.carte { position: absolute; z-index: 2; height: 32px; border: 2px solid #1a1a1a; border-radius: 6px; padding: 0 7px; font-size: 13px; font-weight: 600; color: #1a1a1a; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.carte.serre { padding: 0; justify-content: center; }
+.b-faire { border: 2px dashed #7b8492 !important; } .b-spec { border-color: #7048c6 !important; } .b-bloque { border-color: #c2272d !important; border-style: dashed !important; } .b-dev { border-color: #1a1a1a !important; } .b-pret { border-color: #0f7c8a !important; } .b-attente { border-color: #1d5fd1 !important; } .b-recette { border-color: #c2410c !important; } .b-recette_ok { border-color: #1f7a45 !important; } .b-livre { border-color: #1f7a45 !important; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px #1f7a45; }
+.carte svg, .leg svg { width: 15px; height: 15px; flex: none; }
+.dehors { position: absolute; z-index: 3; height: 32px; border: 0; background: none; color: #1a1a1a; padding: 0 5px; font-size: 13px; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+.dehors svg { width: 15px; height: 15px; }
+dialog { border: 0; border-radius: 12px; padding: 24px; max-width: min(540px, calc(100vw - 32px)); background: #fff; color: #1a1a1a; }
+dialog::backdrop { background: rgba(10, 18, 32, .5); }
+dialog h2 { margin-bottom: 8px; } dialog .meta { color: #5b6778; margin-bottom: 12px; } .btn { margin-top: 18px; min-height: 44px; padding: 8px 16px; border: 1px solid #7b8492; border-radius: 8px; background: #fff; color: inherit; font-weight: 600; cursor: pointer; }
+@media (max-width: 700px) { body { padding: 12px; } .pl { padding: 16px 12px; } .rang { grid-template-columns: minmax(0, 1fr); } .rang > b { justify-self: start; padding: 8px 6px 4px 0; } .axe > b { display: none; } }
+</style>
+</head>
+<body>
+<main><section class="pl">
+    <h1 id="pl-nom"></h1>
+    <p>Chaque ligne est un module, chaque carte un jalon. La longueur de la carte donne ses dates, du début du travail à la fin du développement. Son remplissage donne l'avancement : une carte remplie à moitié ne dit pas que la moitié du délai est passée. Cliquez sur une carte pour lire le détail.</p>
+    <p>Les dates futures sont des estimations, d'après le rythme de travail des derniers jours. L'avancement est estimé et arrondi à 5 %. <b id="pl-releve"></b></p>
+    <ul class="leg" id="pl-statuts" aria-label="Statuts"></ul>
+    <ul class="leg" aria-label="Avancement">
+      <li><i style="background:#a7dcb8"></i>Fait</li><li><i style="background:#f9c08a"></i>En cours</li>
+      <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1"/><path d="M5.5 14h5M8 11v3"/></svg>Visible sur l'environnement de recette</li>
+      <li><i style="background:#c9d0da"></i>Jour sans travail</li>
+    </ul>
+    <div class="defile" id="pl-defile" tabindex="0" role="region" aria-label="Planning des jalons, à faire défiler"><div class="grille" id="pl-grille"></div></div>
+  </section></main>
+<dialog id="pl-detail" aria-labelledby="pl-titre"><h2 id="pl-titre"></h2><p class="meta" id="pl-meta"></p><p id="pl-texte"></p><button class="btn" type="button" id="pl-fermer">Fermer</button></dialog>
+<script src="planning.js"></script>
+<script>
+const q = (id) => document.getElementById(id);
+/* Dessine les données de planning.js. Rien à modifier ici pour une mise à jour. */
+const PREVU = ["faire", "spec", "dev", "bloque"], JOUR = 864e5, SPAN = 0.78;
+const jourDe = (d) => { const [a, m, j] = d.split("-").map(Number); return Math.round((Date.UTC(a, m - 1, j) - Date.UTC(...DEBUT.split("-").map((v, i) => i === 1 ? v - 1 : +v))) / JOUR); };
+const dateDe = (i) => { const [a, m, j] = DEBUT.split("-").map(Number); return new Date(a, m - 1, j + i); };
+const enLettres = (i) => { const d = dateDe(i); return (d.getDate() === 1 ? "1er" : d.getDate()) + " " + d.toLocaleDateString("fr-FR", { month: "short" }); };
+const STATUT = { faire: "À faire", spec: "Spécifié", dev: "En cours de dev", pret: "Prêt", attente: "Recette en attente", recette: "Recette en cours", recette_ok: "Recetté", livre: "Livré", bloque: "En attente" };
+const NOTE = { faire: "rien n'est fait", spec: "rien n'est développé", pret: "développé, pas encore sur l'environnement de recette", attente: "sur l'environnement de recette", livre: "en production", bloque: "quelque chose bloque" };
+const ECRAN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1"/><path d="M5.5 14h5M8 11v3"/></svg>';
+const monterPlanning = () => {
+  const N = jourDe(FIN), auj = jourDe(RELEVE), pos = (i) => i / N * SPAN * 100 + "%";
+  q("pl-nom").textContent = document.title = TITRE;
+  q("pl-releve").textContent = `Relevé du ${dateDe(auj).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.`;
+  const mk = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt) n.textContent = txt; return n; };
+  const ajouter = (parent, ...noeuds) => { for (const n of noeuds) parent.appendChild(n); };
+  const poser = (p, cls, i, txt) => { const n = mk("span", cls, txt); n.style.left = pos(i); p.appendChild(n); return n; };
+  for (const [k, l] of Object.entries(STATUT)) { const li = mk("li"), i = mk("i", `b-${k}`); ajouter(li, i, document.createTextNode(l + (NOTE[k] ? ` : ${NOTE[k]}` : ""))); ajouter(q("pl-statuts"), li); }
+  const g = q("pl-grille"), axe = mk("div", "rang axe"), pa = mk("div", "piste"); ajouter(axe, mk("b"), pa); ajouter(g, axe);
+  for (let i = 0; i <= N; i++) {
+    const d = dateDe(i);
+    if (i === 0 || d.getDate() === 1) poser(pa, "mois", i, d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }));
+    poser(pa, i === auj ? "j auj2" : "j", i, String(d.getDate()));
+  }
+  poser(pa, "auj", auj, `aujourd'hui, ${enLettres(auj)}`);
+  const fx = mk("span", "fix", "Date à fixer"); fx.style.left = (SPAN + 0.02) * 100 + "%"; ajouter(pa, fx);
+
+  const pistes = [];
+  for (const m of PLANNING) {
+    const r = mk("div", "rang"), p = mk("div", "piste"), f = mk("div", "fond"); ajouter(r, mk("b", "", m.nom), p); ajouter(p, f); ajouter(g, r);
+    const trait = (cls, i, l) => { const n = mk("i", cls); n.style.left = pos(i); if (l) n.style.width = l; ajouter(f, n); };
+    for (let i = 0; i <= N; i++) { if (JOURS_SANS_TRAVAIL.some((d) => jourDe(d) === i)) trait("off", i - 0.5, SPAN / N * 100 + "%"); else if ([0, 6].includes(dateDe(i).getDay())) trait("we", i - 0.5, SPAN / N * 100 + "%"); trait("f", i); }
+    const af = mk("i", "af"); af.style.left = (SPAN + 0.01) * 100 + "%"; ajouter(f, af); trait("t", auj);
+    let avant = null;
+    const cartes = m.jalons.map((j, k) => {
+      const x = j.fin ? jourDe(j.fin) : null;
+      let de = j.de ? jourDe(j.de) : avant ?? (PREVU.includes(j.statut) ? auj : 0);
+      if (!j.de && PREVU.includes(j.statut)) de = Math.max(de, auj);
+      if (x !== null) avant = x;
+      const date = x === null ? "date à fixer" : enLettres(x) + (PREVU.includes(j.statut) ? ", a priori" : "");
+      const jauge = `${j.jauge[0]} % fait${j.jauge[1] ? `, ${j.jauge[1]} % en cours` : ""}`;
+      const meta = `${STATUT[j.statut]} · ${date} · ${j.test ? "visible en recette" : "pas encore visible en recette"} · jauge : ${jauge}`;
+      const c = mk("button", `carte b-${j.statut}`), t = mk("button", "dehors"); c.type = t.type = "button"; t.tabIndex = -1;
+      c.title = t.title = `${j.titre}. ${meta}`; c.setAttribute("aria-label", `${m.nom}, ${k + 1}. ${j.titre}. ${meta}`); t.setAttribute("aria-hidden", "true");
+      const [a, b] = j.jauge; c.style.background = `linear-gradient(90deg,#a7dcb8 0 ${a}%,#f9c08a ${a}% ${a + b}%,#fff ${a + b}%)`;
+      const ouvrir = () => { q("pl-titre").textContent = `${k + 1}. ${j.titre}`; q("pl-meta").textContent = `${m.nom} · ${meta}`; q("pl-texte").textContent = j.texte; const dl = q("pl-detail"); dl.onclose = () => c.focus(); dl.showModal(); };
+      c.addEventListener("click", ouvrir); t.addEventListener("click", ouvrir);
+      ajouter(p, c, t);
+      return { c, t, k, j, x, de };
+    });
+    pistes.push({ p, cartes });
+  }
+  const placer = () => {
+    for (const { p, cartes } of pistes) {
+      const W = p.clientWidth; if (!W) return;
+      for (const o of cartes) {
+        const plein = () => { o.c.className = `carte b-${o.j.statut}`; o.c.textContent = `${o.k + 1}. ${o.j.titre}`; if (o.j.test) o.c.insertAdjacentHTML("beforeend", ECRAN); o.t.style.display = "none"; };
+        plein(); o.c.style.width = "auto"; const nat = Math.ceil(o.c.getBoundingClientRect().width) + 1;
+        if (o.x === null) { o.g = Math.max(0, Math.min(W * (SPAN + 0.02), W - nat)); o.l = o.occ = nat; }
+        else {
+          o.g = Math.max(0, (o.de - 0.5) / N * SPAN * W); o.l = o.occ = Math.max(24, (o.x + 0.5) / N * SPAN * W - o.g);
+          if (nat > o.l) {
+            o.c.classList.add("serre"); o.c.textContent = o.k + 1;
+            o.t.textContent = o.j.titre; if (o.j.test) o.t.insertAdjacentHTML("beforeend", ECRAN);
+            o.t.style.display = "flex"; o.t.style.left = o.g + o.l + 2 + "px"; o.occ = o.l + 2 + o.t.offsetWidth;
+          }
+        }
+        o.c.style.left = o.g + "px"; o.c.style.width = o.l + "px";
+      }
+      const couloirs = [];
+      for (const o of [...cartes].sort((a, b) => a.g - b.g || a.g + a.occ - b.g - b.occ)) {
+        let n = couloirs.findIndex((fin) => fin + 4 <= o.g); if (n < 0) n = couloirs.push(0) - 1;
+        couloirs[n] = o.g + o.occ; o.c.style.top = o.t.style.top = 6 + n * 38 + "px";
+      }
+      p.style.height = couloirs.length * 38 + 6 + "px";
+    }
+  };
+  placer();
+  const de = q("pl-defile"), ob = new ResizeObserver(placer); ob.observe(de);
+  document.fonts?.ready.then(placer);
+  de.scrollLeft = pa.offsetLeft + auj / N * SPAN * pa.clientWidth - de.clientWidth * 0.55;
+  const dl = q("pl-detail"); q("pl-fermer").addEventListener("click", () => dl.close()); dl.addEventListener("click", (e) => { if (e.target === dl) dl.close(); });
+};
+monterPlanning();
+</script>
+</body>
+</html>

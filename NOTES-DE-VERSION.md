@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.10.0 — 2026-12-29
+
+Trois skills : un pour faire jouer une recette par un agent, deux pour le planning d'un produit.
+
+### Ce qui change
+
+- **`lancer-recette`** : un agent joue en local un cahier de recette déjà écrit, remplit la page du cahier cas par cas, et livre un prompt pour faire corriger les anomalies.
+- **`creation-planning`** : une page qui montre les jalons de chaque module, avec leur statut, leur date et leur avancement. Le responsable valide le tableau avant le dessin.
+- **`mise-a-jour-planning`** : la mise à jour de cette page à partir de l'état réel, avec le résumé de ce qui a changé.
+- **La page de `cahier-de-recette`** signe « par l'agent » un résultat saisi par `lancer-recette`.
+
+### Ce qu'un projet fait pour en profiter
+
+- Mettre à jour le plugin. Rien n'est à reposer dans le projet.
+- Une page de recette déjà publiée se republie à la même adresse pour afficher « par l'agent » : ses résultats restent.
+
 ## 10.9.0 — 2026-12-28
 
 Spec `docs/issues/scripts-communs-a-tous/`, tickets 1 à 7 : ce qu'un projet avait dû adapter dans sa copie des scripts, et qui sert à tous.

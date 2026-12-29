@@ -600,7 +600,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
       : (modeLocal || !db ? "Les captures demandent d'ouvrir la page depuis claude.ai, connecté." : "Votre accès ne permet pas d'ajouter de capture : décrivez l'écran dans la note.");
     rendreVignettes(li, id, r.captures || []);
     li.querySelector(".signe").textContent = r.par || r.le
-      ? `${LIBELLE_STATUT[statut]}${r.par ? " — " + (noms.get(r.par) || "un membre de l'équipe") : ""}${r.le ? ", " + dateCourte(r.le) : ""}`
+      ? `${LIBELLE_STATUT[statut]}${r.par ? " — " + (noms.get(r.par) || "un membre de l'équipe") : r.agent ? " — par l'agent" : ""}${r.le ? ", " + dateCourte(r.le) : ""}`
       : "";
     // Un cas dont le texte a changé depuis la saisie : la saisie reste, le cas est à rejouer.
     li.querySelector(".revise").textContent = statut !== "a_jouer" && c && c.revise && Number.isInteger(r.v) && r.v < c.revise ? `Cas révisé depuis cette saisie : à rejouer` : "";
@@ -793,7 +793,7 @@ td.rep { white-space: nowrap; font-family: var(--f-code); font-size: .84rem; fon
           ? v.captures.filter((x) => x && typeof x.id === "string" && ID_ASSET.test(x.id)).slice(0, MAX_CAPTURES)
             .map((x) => ({ id: x.id, nom: typeof x.nom === "string" ? x.nom.slice(0, 120) : "", le: typeof x.le === "string" ? x.le : null }))
           : [];
-        resultats.set(d.id, { statut: typeof v.statut === "string" && v.statut in LIBELLE_STATUT ? v.statut : "a_jouer", gravite: typeof v.gravite === "string" ? v.gravite : "", note: typeof v.note === "string" ? v.note : "", captures, par: typeof v.par === "string" ? v.par : null, le: typeof v.le === "string" ? v.le : null, v: Number.isInteger(v.v) ? v.v : null });
+        resultats.set(d.id, { statut: typeof v.statut === "string" && v.statut in LIBELLE_STATUT ? v.statut : "a_jouer", gravite: typeof v.gravite === "string" ? v.gravite : "", note: typeof v.note === "string" ? v.note : "", captures, agent: v.agent === true, par: typeof v.par === "string" ? v.par : null, le: typeof v.le === "string" ? v.le : null, v: Number.isInteger(v.v) ? v.v : null });
       }
       toutRafraichir(); resoudreNoms();
       if (!snap.metadata.fromCache) { premier.r = true; pret(); }
