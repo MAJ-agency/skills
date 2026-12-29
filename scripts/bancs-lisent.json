@@ -53,6 +53,7 @@
     { "nom": "skills/backend/socle-nest-hexagonal/scripts/deploiement.test.mjs", "lit": [] },
     { "nom": "skills/chaine/analyse-ci/scripts/analyse-ci.test.mjs", "lit": [] },
     { "nom": "skills/chaine/cahier-de-recette/scripts/cahier.test.mjs", "lit": [] },
+    { "nom": "skills/chaine/creation-planning/scripts/planning.test.mjs", "lit": [] },
     { "nom": "skills/chaine/criticite/scripts/contexte-regle.test.mjs", "lit": [] },
     { "nom": "skills/chaine/criticite/scripts/pivot-regles.test.mjs", "lit": [] },
     { "nom": "skills/chaine/documenter/references/scripts/agent/garde-documentation.test.mjs", "lit": [] },
