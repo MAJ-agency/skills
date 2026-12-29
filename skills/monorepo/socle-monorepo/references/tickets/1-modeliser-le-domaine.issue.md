@@ -3,7 +3,7 @@
 Status: needs-info
 Type: grilling
 
-Le socle technique tourne, mais **rien du métier n'est connu** : `GLOSSARY.md` attend ses premiers termes, `application/` ne contient aucun use case, `docs/metier/` n'existe pas.
+Le socle technique tourne, mais **rien du métier n'est connu** : `GLOSSARY.md` attend ses premiers termes, aucun use case n'existe, `docs/metier/` n'existe pas.
 
 **C'est le ticket bloquant.** Presque tous les autres en dépendent : on ne choisit pas une stratégie d'authentification, un modèle de données ou un gate CI sans savoir ce que le service fait.
 

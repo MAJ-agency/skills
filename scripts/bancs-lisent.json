@@ -43,7 +43,7 @@
     { "nom": "scripts/sautes-admis.test.mjs", "lit": [] },
     { "nom": "scripts/second-avis.test.mjs", "lit": ["CONTEXT.md", "skills/chaine/chantier/SKILL.md", "skills/chaine/relecteur/SKILL.md"] },
     { "nom": "scripts/socle-pose-passe-son-gate.test.mjs", "lit": [] },
-    { "nom": "scripts/pose-du-socle-textes.test.mjs", "lit": ["skills/chaine/anchorpost/SKILL.md", "skills/chaine/socle-chaine-de-production/SKILL.md", "skills/monorepo/socle-monorepo/SKILL.md"] },
+    { "nom": "scripts/pose-du-socle-textes.test.mjs", "lit": ["NOTES-DE-VERSION.md", "skills/backend/socle-nest-hexagonal/SKILL.md", "skills/chaine/anchorpost/SKILL.md", "skills/chaine/socle-chaine-de-production/SKILL.md", "skills/monorepo/socle-monorepo/SKILL.md"] },
     { "nom": "scripts/tests-et-heure.test.mjs", "lit": ["skills/monorepo/socle-tests/SKILL.md"] },
     { "nom": "scripts/ticket-seul-avant-le-code.test.mjs", "lit": ["skills/chaine/architecte/SKILL.md", "skills/chaine/chantier/SKILL.md", "skills/chaine/revue-de-ticket/SKILL.md", "skills/chaine/tickets/SKILL.md"] },
     { "nom": "scripts/tranches.test.mjs", "lit": [] },
