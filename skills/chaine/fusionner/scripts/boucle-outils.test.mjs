@@ -5,9 +5,9 @@
 import { test } from "node:test";
 import { spawn, spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-const { depotJouet, script: scriptDe, GRAMMAIRE } = await import(
+const { depotJouet, outilsDeMacos, script: scriptDe, GRAMMAIRE } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url))
     ? "./depot-jouet.mjs"
     : "../../sujet/scripts/depot-jouet.mjs"
@@ -131,6 +131,18 @@ test("scripts/docs/identifiants.mjs absent de develop : arrêt (6), aucun script
   assert.deepEqual(lu(), [""]);
 });
 
+test("scripts/docs/identifiants.mjs absent de develop, avec un tar qui accepte une archive vide (macOS) : arrêt (6) quand même", () => {
+  const { d, publier, lu } = jouet();
+  outilsDeMacos(d);
+  publier({ "file.sh": fileSh(1, 1), "passer.sh": passerSh(1) });
+  d.git("rm", "-q", "scripts/docs/identifiants.mjs");
+  publier({}, "chore: sans la grammaire");
+  const r = d.lancer(BOUCLE);
+  assert.equal(r.status, 6, r.stdout + r.stderr);
+  assert.match(r.stderr, /ARRÊT : scripts\/docs\/identifiants\.mjs absent d'origin\/develop/);
+  assert.deepEqual(lu(), []);
+});
+
 // --- Instance unique et arrêt d'un geste -----------------------------------------------------------
 // Boucle lancée en tâche de fond (nouveau groupe de processus) dont `passer.sh` bloque : le temps
 // de lancer une seconde boucle, ou `--arreter`. `/bin/sleep` : le `sleep` du jouet est factice.
@@ -220,6 +232,42 @@ test("--arreter pendant un tour termine la boucle et ses processus, et pose le f
     assert.match(boucle.sortie(), /signal reçu/);
     assert.ok(existsSync(fichierArret(d)), "fichier d'arrêt posé");
     assert.deepEqual(lu(), ["passer v1", "passer bloqué"], "aucun second passage");
+  } finally {
+    boucle.nettoyer();
+  }
+});
+
+// Sans /proc (macOS), le verrou se lit par `lsof -t`. `BOUCLE_PROC` nomme un dossier absent ; le faux `lsof` du jouet
+// répond depuis /proc, pour un poste sans lsof, et passe la main au vrai sur un poste sans /proc.
+const FAUX_LSOF = `#!/usr/bin/env bash
+[ -d /proc/self/fd ] || exec /usr/sbin/lsof "$@"
+for f in /proc/[0-9]*/fd/*; do [ "$f" -ef "\${!#}" ] || continue; p=\${f#/proc/}; echo "\${p%%/*}"; done 2>/dev/null | sort -un
+`;
+test("--arreter sans /proc (macOS) : la boucle est trouvée par lsof et arrêtée ; sans lsof non plus, c'est dit, jamais « aucune boucle en cours »", async () => {
+  const { d, publier, lu } = jouet();
+  publier({ "file.sh": fileSh(1, 2), "passer.sh": passerSh(1, BLOQUE) });
+  d.env.BOUCLE_PROC = join(d.racine, "sans-proc");
+  const boucle = enTacheDeFond(d);
+  try {
+    await attendre(() => lu().includes("passer bloqué"));
+    // Un PATH aux seuls outils qu'il faut à `--arreter`, sans lsof.
+    const reduit = join(d.racine, "sans-lsof");
+    mkdirSync(reduit);
+    for (const o of ["bash", "git", "flock", "date", "sort", "awk", "ps", "pgrep", "tr", "seq", "cat", "env"])
+      symlinkSync(spawnSync("which", [o], { encoding: "utf8" }).stdout.trim(), join(reduit, o));
+    const sans = spawnSync("bash", [BOUCLE, "--arreter"], { cwd: d.travail, env: { ...d.env, PATH: reduit }, encoding: "utf8" });
+    assert.notEqual(sans.status, 0, sans.stdout + sans.stderr);
+    assert.match(sans.stderr, /lsof/);
+    assert.doesNotMatch(sans.stdout, /aucune boucle en cours/);
+    writeFileSync(join(d.racine, "bin/lsof"), FAUX_LSOF, { mode: 0o755 });
+    const r = d.lancer(BOUCLE, "--arreter");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /boucle arrêtée/);
+    const { code } = await Promise.race([
+      boucle.fini,
+      new Promise((_, ko) => setTimeout(() => ko(new Error("boucle encore vivante")), 10000)),
+    ]);
+    assert.equal(code, 143);
   } finally {
     boucle.nettoyer();
   }

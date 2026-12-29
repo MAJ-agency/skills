@@ -36,7 +36,7 @@ if (!lireTicket(id)) {
 }
 const dansBranche = (branche) => branchePorte(branche, id);
 
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const pris = [];
 
 // 1. Ligne Status: sur origin/develop et sur les branches de sujet.

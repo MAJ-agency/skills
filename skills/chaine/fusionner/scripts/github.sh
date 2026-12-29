@@ -1057,17 +1057,36 @@ exige_branche_a_jour() {
   esac
 }
 
+# Durée de l'attente de la CI d'un passage ou d'un lot, en minutes : `attenteCi` de .claude/chaine.json, un entier de 60 à
+# 100, lu sur origin/develop seulement (une PR ne règle pas l'attente du capitaine). Sans la clé ou sans contrat : 60 ;
+# mal formée : 60, dit sur la sortie d'erreur. 100 au plus : une tâche de fond du capitaine vit 120 minutes, et
+# `attendre_ci` peut attendre 10 minutes de plus le sommet et les checks. veille.sh allonge sa marge d'autant.
+attente_ci_reglee() {
+  local contrat a
+  contrat=$(git show origin/develop:.claude/chaine.json 2>/dev/null) || { echo 60; return 0; }
+  a=$(jq -r 'if type == "object" and has("attenteCi") then
+      (.attenteCi | if type == "number" and . == floor and . >= 60 and . <= 100 then . else "illisible" end)
+    else 60 end' <<<"$contrat" 2>/dev/null) && [[ "$a" =~ ^[0-9]+$ ]] || {
+    echo "attente de la CI : la clé « attenteCi » de .claude/chaine.json (origin/develop) est illisible ou mal formée (minutes entières, 60 à 100) : 60" >&2
+    a=60
+  }
+  echo "$a"
+}
+
 # Attend la CI exigée de `<sommet>`, la tête de la PR `<pr>` : le sommet sur la PR (5 min au plus), un check exigé
-# apparu (5 min), puis le verdict de tous (60 min). Liste des exigés lue dans la protection de develop : les checks du
+# apparu (5 min), puis le verdict de tous (`attente_ci_reglee`, 60 min par défaut). Liste des exigés lue dans la protection de develop : les checks du
 # sommet ne montrent que ceux déjà créés, et un check de synthèse (qui attend toute une matrice) n'apparaît qu'en fin
 # de matrice. Partagée par passer.sh et sujet.sh. Retours : 0 vert ; 1 rouge, la liste sur la sortie standard, une
 # ligne « ␣␣nom : ÉTAT » par check ; 2 aucun check exigé apparu au bout de 5 min (CI non déclenchée) ; 3 encore en
-# attente après 60 min, les contrôles encore en attente sur la sortie standard, séparés par « , » ; 4, seulement sous
+# attente au bout de cette durée, les contrôles encore en attente sur la sortie standard, séparés par « , » ; 4, seulement sous
 # ATTENDRE_CI_FIGEE=1 (`sujet.sh fusionner`), CI figée dès la première lecture d'un verdict (`etat_ci_des_lignes`, sans
 # lecture de plus), « contrôles<TAB>minutes » sur la sortie standard, sans attendre la borne ; 5 GitHub illisible pendant l'attente (lire_github, motif sur la sortie d'erreur) : jamais lu
 # comme « encore en attente » ni comme « aucun check ». 6 réglage du dépôt (checks_exiges : une règle de checks exigés vide).
+# Au-delà de 60 min réglées, le verrou du passage (90 min) est rafraîchi toutes les 30 min d'attente, par
+# `rafraichir_passage` ou par la fonction que nomme ATTENDRE_CI_RAFRAICHIR (lot.sh, qui en tient plusieurs).
 attendre_ci() {
-  local n=$1 sommet=$2 requis etats rouges attente nom c vu s depuis
+  local n=$1 sommet=$2 requis etats rouges attente nom c vu s depuis tours i
+  tours=$(($(attente_ci_reglee) * 2)) # une lecture toutes les 30 s
   for _ in $(seq 1 60); do
     s=$(pr_sommet "$n") || return 5
     [ "$s" = "$sommet" ] && break
@@ -1080,12 +1099,14 @@ attendre_ci() {
   vu=0
   for _ in $(seq 1 30); do
     etats=$(checks_commit "$sommet" "$depuis") || return 5
-    # Pas de `grep -q` : sous pipefail, `gh` tué par SIGPIPE ferait échouer le test.
-    [ "$(printf '%s\n' "$etats" | awk -F '\t' -v r="$requis" 'BEGIN { n = split(r, t, "\n"); for (i = 1; i <= n; i++) if (t[i] != "") e[t[i]] = 1 } ($1 in e) { v = 1 } END { print v + 0 }')" = 1 ] && { vu=1; break; }
+    # Pas de `grep -q` : sous pipefail, `gh` tué par SIGPIPE ferait échouer le test. La liste passe par l'environnement :
+    # l'awk de macOS refuse une variable `-v` de plusieurs lignes.
+    [ "$(printf '%s\n' "$etats" | REQUIS="$requis" awk -F '\t' 'BEGIN { n = split(ENVIRON["REQUIS"], t, "\n"); for (i = 1; i <= n; i++) if (t[i] != "") e[t[i]] = 1 } ($1 in e) { v = 1 } END { print v + 0 }')" = 1 ] && { vu=1; break; }
     sleep 10
   done
   [ "$vu" = 1 ] || return 2
-  for _ in $(seq 1 120); do # 60 min au plus
+  for i in $(seq 1 "$tours"); do
+    [ "$tours" -le 120 ] || [ $((i % 60)) != 0 ] || "${ATTENDRE_CI_RAFRAICHIR:-rafraichir_passage}" >&2
     etats=$(checks_commit "$sommet" "$depuis") || return 5
     attente=0
     rouges=''

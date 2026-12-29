@@ -152,9 +152,15 @@ usage() { echo "usage : boucle.sh [--arreter | --reprendre]" >&2; exit 64; }
 # `sleep` du PATH peut être factice (tests) : l'attente d'arrêt prend celui du système.
 pause_reelle() { PATH=/usr/bin:/bin sleep "$1"; }
 # Processus qui tiennent réellement le verrou : ceux qui ont le fichier ouvert (`-ef` : même inode).
-# Le pid noté dans le fichier peut être mort ou recyclé : on ne tue que ce que /proc montre.
+# Le pid noté dans le fichier peut être mort ou recyclé : on ne tue que ce que /proc montre, ou `lsof` sans /proc
+# (macOS). `BOUCLE_PROC` remplace /proc, pour les bancs seulement.
+sans_proc() { [ ! -d "${BOUCLE_PROC:-/proc}/self/fd" ]; }
 detenteurs() {
   local f p
+  if sans_proc; then
+    for p in $(lsof -t -- "$VERROU" 2>/dev/null); do [ "$p" = "$$" ] || echo "$p"; done | sort -un
+    return 0
+  fi
   for f in /proc/[0-9]*/fd/*; do
     [ "$f" -ef "$VERROU" ] || continue
     p=${f#/proc/}; p=${p%%/*}
@@ -170,6 +176,10 @@ pgid_de() { ps -o pgid= -p "$1" 2>/dev/null | tr -d ' '; }
 arreter_boucle() {
   date +%FT%T > "$ARRET"
   local det pg moi cibles essai p
+  if sans_proc && ! command -v lsof >/dev/null; then
+    echo "[boucle] ni /proc ni lsof : une boucle en cours ne se voit pas ; fichier d'arrêt posé ($ARRET), elle s'arrêtera au tour suivant ; installer lsof pour l'arrêter tout de suite" >&2
+    return 1
+  fi
   det=$(detenteurs)
   if [ -z "$det" ]; then echo "[boucle] aucune boucle en cours ; fichier d'arrêt posé ($ARRET), --reprendre le retire"; return 0; fi
   pg=$(awk '{ print $2 }' "$VERROU" 2>/dev/null)
@@ -279,7 +289,9 @@ rafraichir_outils() {
     arret_outils "scripts/chaine absent d'origin/develop"
   [ -f "$COPIE.nouveau/scripts/chaine/boucle.sh" ] || arret_outils "scripts/chaine/boucle.sh absent d'origin/develop"
   # La grammaire des identifiants (skill `tickets`), que identifiant.mjs cherche dans ../docs/.
-  git archive origin/develop scripts/docs/identifiants.mjs 2>/dev/null | tar -x -C "$COPIE.nouveau" 2>/dev/null ||
+  # Son absence se lit dans git : le `tar` de macOS sort en 0 sur l'archive vide que rend alors `git archive`.
+  { git cat-file -e origin/develop:scripts/docs/identifiants.mjs 2>/dev/null &&
+    git archive origin/develop scripts/docs/identifiants.mjs 2>/dev/null | tar -x -C "$COPIE.nouveau" 2>/dev/null; } ||
     arret_outils "scripts/docs/identifiants.mjs absent d'origin/develop (skill tickets : /maj-skills:tickets poser)"
   rm -rf "$COPIE" && mv "$COPIE.nouveau" "$COPIE"
   outils="$COPIE/scripts/chaine"
@@ -962,7 +974,7 @@ while :; do
       elif [[ "$derniere" == *"CI non déclenchée"* ]]; then
         echo "[#$n] sans CI : de côté jusqu'à la prochaine fusion"
         attente_fusion="$attente_fusion$n "
-      elif [[ "$derniere" == "[#$n] checks exigés toujours en attente après 60 min"* ]]; then
+      elif [[ "$derniere" == "[#$n] checks exigés toujours en attente après "* ]]; then
         # Un contrôle exigé encore en attente au bout de l'attente du passage (A-2) : la PR est mise de côté, jamais un
         # ARRÊT de toute la boucle ; la file la dira « CI figée » si rien ne le met à jour.
         echo "[#$n] CI toujours en attente : de côté jusqu'à la prochaine fusion"

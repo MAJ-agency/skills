@@ -37,6 +37,31 @@ test("regenerer_index joue les contrôles après toutes les commandes, dans l’
   assert.equal(d.lire("trace"), "cmd-a\ncmd-b\nver-a\nver-b\n");
 });
 
+test("attente_ci_reglee : la clé `attenteCi` d'origin/develop, de 60 à 100 min ; 60 sans elle ou sans contrat ; mal formée, 60 et une ligne sur la sortie d'erreur", () => {
+  const d = depotJouet();
+  const lire = () => spawnSync("bash", ["-c", `source ${GITHUB}; attente_ci_reglee`], { cwd: d.travail, env: d.env, encoding: "utf8" });
+  const regler = (texte) => {
+    d.ecrire(".claude/chaine.json", texte);
+    d.commit("chore: contrat");
+    d.git("push", "-q", "origin", "HEAD:develop");
+    d.git("fetch", "-q", "origin");
+  };
+  assert.deepEqual([lire().stdout, lire().stderr], ["60\n", ""], "sans contrat");
+  // L'arbre de travail ne compte pas : une PR ne règle pas l'attente du capitaine.
+  d.ecrire(".claude/chaine.json", JSON.stringify({ attenteCi: 90 }));
+  assert.equal(lire().stdout, "60\n");
+  for (const [contrat, attendu] of [[{}, "60\n"], [{ attenteCi: 60 }, "60\n"], [{ attenteCi: 90 }, "90\n"], [{ attenteCi: 100 }, "100\n"]]) {
+    regler(JSON.stringify(contrat));
+    assert.deepEqual([contrat, lire().stdout, lire().stderr], [contrat, attendu, ""]);
+  }
+  for (const contrat of [...[59, 101, 60.5, "90", null, {}].map((attenteCi) => JSON.stringify({ attenteCi })), "{ cassé"]) {
+    regler(contrat);
+    const r = lire();
+    assert.deepEqual([contrat, r.stdout], [contrat, "60\n"]);
+    assert.match(r.stderr, /attenteCi.*60 à 100/, contrat);
+  }
+});
+
 test("regenerer_index dédoublonne les contrôles identiques", () => {
   const d = depotJouet();
   declarer(d, [

@@ -120,3 +120,16 @@ export function depotJouet({ fichiers = {}, branches = [] } = {}) {
   for (const outil of ['git', 'node']) symlinkSync(execFileSync('which', [outil], { encoding: 'utf8' }).trim(), join(bin, outil));
   return { racine, travail, bin, git };
 }
+
+/**
+ * Ajoute au dernier commit de `d.travail` 9 000 fichiers sous `docs/annexes/` : leur liste dépasse 1 Mio, la borne par
+ * défaut de `execFileSync`. Écrits dans l'index seulement, jamais sur le disque ; poussés sur `branche`.
+ */
+export function alourdirDocs(d, branche = 'develop') {
+  const git = (args, input) => execFileSync('git', args, { cwd: d.travail, env: ENV, encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+  const objet = git(['hash-object', '-w', '--stdin'], '# annexe\n').trim();
+  git(['update-index', '--index-info'], Array.from({ length: 9000 }, (_, i) => `100644 ${objet}\tdocs/annexes/${'x'.repeat(120)}-${i}.md\n`).join(''));
+  git(['commit', '-q', '-m', 'annexes']);
+  git(['push', '-q', 'origin', `HEAD:refs/heads/${branche}`]);
+  git(['fetch', '-q', 'origin']);
+}

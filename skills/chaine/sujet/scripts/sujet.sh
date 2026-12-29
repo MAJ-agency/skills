@@ -1755,7 +1755,8 @@ etat() {
     # dedans (elles y seront reciblées) — sans elles, le sujet se croirait fini trop tôt.
     fermees=$(lire_github "$DEPOT/pulls?state=closed&per_page=100&base=$(uri "sujet/$nom")" --paginate) || exit 5
     fermees=$(jq -rs '.[][].head.ref' <<<"$fermees")
-    sous=$(awk -F '\t' -v b="sujet/$nom" -v f="$fermees" 'BEGIN { n = split(f, t, "\n"); for (i = 1; i <= n; i++) h[t[i]] = 1 }
+    # La liste passe par l'environnement : l'awk de macOS refuse une variable `-v` de plusieurs lignes.
+    sous=$(FERMEES="$fermees" awk -F '\t' -v b="sujet/$nom" 'BEGIN { n = split(ENVIRON["FERMEES"], t, "\n"); for (i = 1; i <= n; i++) h[t[i]] = 1 }
       $1 == b || ($1 in h) { printf "#%s ", $3 }' <<<"$prs")
     # Livraison ouverte : depuis le sujet, ou depuis sa branche jetable `livraison/<nom>-<date>`.
     # Sans la seconde, une livraison intermédiaire bloquée était rouverte à chaque tour.

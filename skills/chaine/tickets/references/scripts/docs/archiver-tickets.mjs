@@ -32,7 +32,7 @@ const appliquer = args.includes('--appliquer');
 const jours = Number(args.find((a) => a.startsWith('--jours='))?.slice(8) ?? 180);
 const aujourdhui = args.find((a) => a.startsWith('--aujourdhui='))?.slice(13) ?? new Date().toISOString().slice(0, 10);
 
-const git = (...a) => execFileSync('git', a, { encoding: 'utf8' });
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const mds = [...new Set(git('ls-files', '-z', 'docs/**/*.md').split('\0').filter(Boolean))];
 if (git('rev-parse', '--is-shallow-repository').trim() === 'true')
   console.warn('! clone superficiel : des tickets anciens peuvent paraître récents (`git fetch --unshallow` pour un relevé exact).');
@@ -46,7 +46,7 @@ for (const f of mds) {
   if (!identifiantDuTicket(basename(f)) || estArchive(f) || basename(dirname(f)) !== 'issues') continue;
   const m = LIGNE_FAIT.exec(readFileSync(f, 'utf8'));
   if (!m) continue;
-  const date = git('log', '-1', '--format=%cs', '-G', '^(- )?\\**Status\\**\\s*:\\**\\s*Fait — PR', '--', f).trim();
+  const date = git('log', '-1', '--format=%cs', '-G', '^(- )?\\**Status\\**[[:space:]]*:\\**[[:space:]]*Fait — PR', '--', f).trim();
   if (!date) {
     sansDate.push(f);
     continue;

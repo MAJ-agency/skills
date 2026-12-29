@@ -44,7 +44,7 @@ if (!feature || !cible) {
 }
 const { contexte: CTX, trigramme: TRI } = cible;
 const ctx = dossierDuContexte(CTX);
-const git = (...a) => execFileSync('git', a, { encoding: 'utf8' });
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const racine = git('rev-parse', '--show-toplevel').trim();
 const dossier = `docs/features/${feature}`;
 const mds = git('ls-files', '-z', 'docs/**/*.md').split('\0').filter(Boolean);

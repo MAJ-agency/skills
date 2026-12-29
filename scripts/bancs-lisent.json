@@ -120,6 +120,7 @@
     { "nom": "skills/chaine/tickets/references/scripts/docs/archiver-tickets.test.mjs", "lit": [] },
     { "nom": "skills/chaine/tickets/references/scripts/docs/avancement.test.mjs", "lit": [] },
     { "nom": "skills/chaine/tickets/references/scripts/docs/couts.test.mjs", "lit": [] },
+    { "nom": "skills/chaine/tickets/references/scripts/docs/grande-liste.test.mjs", "lit": [] },
     { "nom": "skills/chaine/tickets/references/scripts/docs/ligne-sujet.test.mjs", "lit": [] },
     { "nom": "skills/chaine/tickets/references/scripts/docs/migrer-couts.test.mjs", "lit": [] },
     { "nom": "skills/chaine/tickets/references/scripts/docs/migrer-tickets.test.mjs", "lit": [] },

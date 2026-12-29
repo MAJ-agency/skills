@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { GRAMMAIRE, depotJouet, script } from "./depot-jouet.mjs";
+import { GRAMMAIRE, depotJouet, outilsDeMacos, script } from "./depot-jouet.mjs";
 
 const SCRIPT = script("sujet", "sujet.sh");
 const { ecrireSegment, ecrireVerdict } = await import(
@@ -1505,4 +1505,17 @@ test("regrouper : une lecture de PR illisible (GitHub en panne sur pulls/<n>) ar
   assert.equal(sujetsDistants(d), "", "aucun sujet ouvert");
   assert.deepEqual(d.journal(), [], "aucune écriture");
   assert.deepEqual(bases(d), { 1: "develop", 2: "develop" });
+});
+
+test("etat avec l'awk de macOS : une PR empilée sur l'une de plusieurs sous-PR fusionnées compte dans le sujet", () => {
+  const d = depotJouet();
+  outilsDeMacos(d);
+  d.branche("sujet/demo", "origin/develop", { "docs/x.md": "x\n" });
+  d.branche("feat/pile", "origin/sujet/demo", { "docs/y.md": "y\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const fusionnee = (number, head) => ({ number, title: `feat(demo): ${number}`, head, base: "sujet/demo", labels: [], state: "closed", merged_at: "2026-11-20T00:00:00Z" });
+  d.github({ pulls: [fusionnee(3, "feat/a"), fusionnee(4, "feat/b"), { number: 5, title: "feat(demo): pile", head: "feat/pile", base: "feat/b", labels: [] }] });
+  const r = d.lancer(SCRIPT, "etat");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^demo\t1\t0\t#5/m, r.stdout);
 });

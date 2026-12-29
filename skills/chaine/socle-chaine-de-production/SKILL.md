@@ -72,7 +72,7 @@ Rien d'autre : les branches sont `develop` et `main`, les labels ont leurs noms,
 Un fragment d'arborescence porte son propre bloc de code et finit par une ligne vide : il se pose en dessous du bloc de l'arbre déjà dessiné, dans le même style (indentation ou `├──`).
 
 11. **La liste de l'admin** : `references/admin.md` → `docs/agents/chaine-admin.md`, cases à cocher par l'humain.
-12. **Le bloc des scripts posés** : après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien. Le hook d'après-édition (`apres-edition.mjs`) ne passe jamais ces dossiers à Prettier, même sans le bloc.
+12. **Le bloc des scripts posés** : après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien. Le hook d'après-édition (`apres-edition.mjs`) lit ce bloc ; sans lui, il ne passe à Prettier aucun fichier de ces dossiers.
 
 ## Étape 3 — vérifier, puis seulement conclure
 

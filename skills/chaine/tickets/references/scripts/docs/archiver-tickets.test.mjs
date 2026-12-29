@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { ENV, depotJouet, script } from './depot-jouet.mjs';
 
@@ -33,4 +34,15 @@ test('--appliquer : le ticket passe dans issues/archive/, les liens qui le visen
   assert.match(readFileSync(`${d.travail}/docs/features/socle/all/SPEC_ALL_SOC-1-socle.spec.md`, 'utf8'), /\(issues\/archive\/SPEC_ALL_SOC-1-socle\.01\.issue\.md\)/);
   assert.ok(existsSync(`${d.travail}/docs/features/vieux/issues/SOC-9-vieux.01.issue.md`));
   assert.match(lancer(d).stdout, /rien à archiver/);
+});
+
+test('la date de clôture se lit aussi avec un git aux expressions POSIX strictes, où `\\s` vaut la lettre s (macOS)', () => {
+  const d = depotJouet({ fichiers: FICHIERS });
+  // Le git du jouet, qui lit le motif de `-G` comme une bibliothèque sans les raccourcis de GNU.
+  const git = realpathSync(join(d.bin, 'git'));
+  rmSync(join(d.bin, 'git'));
+  writeFileSync(join(d.bin, 'git'), `#!${process.execPath}\nconst { spawnSync } = require('node:child_process');\nconst a = process.argv.slice(2);\nconst i = a.indexOf('-G');\nif (i >= 0) a[i + 1] = a[i + 1].replace(/\\\\([swdb])/gi, '$1');\nprocess.exit(spawnSync(${JSON.stringify(git)}, a, { stdio: 'inherit' }).status);\n`, { mode: 0o755 });
+  const r = lancer(d);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /1 ticket\(s\) Fait depuis plus de 180 jours/);
 });

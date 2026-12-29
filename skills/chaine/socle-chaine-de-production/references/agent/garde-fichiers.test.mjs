@@ -14,7 +14,7 @@ import { test } from 'node:test';
 const PROJET = existsSync(new URL('../docs/identifiants.mjs', import.meta.url));
 const DOCS = PROJET ? new URL('../docs/', import.meta.url) : new URL('../../../tickets/references/scripts/docs/', import.meta.url);
 const GRAMMAIRE = PROJET ? new URL('../docs/identifiants.mjs', import.meta.url) : new URL('../../../../monorepo/socle-monorepo/references/scripts/docs/identifiants.mjs', import.meta.url);
-const { ENV, depotJouet } = await import(new URL('depot-jouet.mjs', DOCS).href);
+const { ENV, alourdirDocs, depotJouet } = await import(new URL('depot-jouet.mjs', DOCS).href);
 
 const TICKET = 'docs/features/demo/all/issues/SPEC_ALL_DEMO-1-demo.01.issue.md';
 const ticket = (ligne) => `# SPEC_ALL_DEMO-1.01 — x\n\nStatus: ready-for-agent\n${ligne}\n\n## Le besoin\n\nx\n`;
@@ -268,4 +268,12 @@ test('un index généré de la liste du projet est refusé, sa commande nommée 
   writeFileSync(join(docs, 'index-generes.json'), JSON.stringify({ index: [{ chemin: 'docs/index/*.md', commande: 'node scripts/docs/index.mjs' }] }));
   refuse(ecrire(d, 'docs/index/regles.md'), /docs\/index\/regles\.md est généré : le régénérer avec « node scripts\/docs\/index\.mjs »/);
   passe(ecrire(d, 'docs/index/sous/regles.md'));
+});
+
+test('régime 8 : la ligne `Sensibles:` se lit sur un sujet dont la liste de docs/ dépasse 1 Mio', () => {
+  const d = depot();
+  d.git('checkout', '-q', 'origin/sujet/demo');
+  alourdirDocs(d, 'sujet/demo');
+  d.git('checkout', '-q', '-f', 'feat/spec-all-demo-1-01-garde');
+  passe(ecrire(d, 'scripts/agent/garde.mjs'));
 });

@@ -63,7 +63,7 @@
 #
 # Échéance. L'outil Bash arrête une tâche de fond à 30 min par défaut, à 2 h au plus : la session lance la veille
 # avec son `timeout` à 7200000 (ms, skill fusionner § « Boucle »), et la veille compte sur ces 2 h ; tuée au milieu
-# d'un passage, elle laisse une PR à moitié mise à jour. Aucun passage ne commence à moins de `--marge` minutes (40) de cette limite : la veille
+# d'un passage, elle laisse une PR à moitié mise à jour. Aucun passage ne commence à moins de `--marge` minutes (40, plus ce que `attenteCi` ajoute à 60) de cette limite : la veille
 # calcule l'échéance absolue (démarrage + (120 - marge) min), la transmet à la boucle
 # (`BOUCLE_ECHEANCE`, secondes depuis l'époque Unix), qui la vérifie avant chaque passage et s'arrête
 # sur `ÉCHÉANCE` (sortie 0), et ne relance plus la boucle passé l'échéance : « VEILLE FINIE <hh:mm>
@@ -154,7 +154,8 @@ fi
 limite=${VEILLE_LIMITE:-120}
 pause=120
 duree=75
-marge=40
+marge=''
+marge_donnee=0
 sondes=""
 reprendre=0
 invalide() { echo "veille.sh : $1" >&2; exit 64; }
@@ -163,7 +164,7 @@ while [ $# -gt 0 ]; do
   case "$option" in
     --pause) pause=${valeur:?--pause attend des secondes} ;;
     --duree) duree=$valeur ;;
-    --marge) marge=$valeur ;;
+    --marge) marge=$valeur marge_donnee=1 ;;
     --sondes) sondes=${valeur:?--sondes attend un nombre} ;;
     --reprendre) reprendre=1; shift; continue ;;
     *) echo "usage : veille.sh [--pause <s>] [--duree <min>] [--marge <min>] [--reprendre] [--sondes <n>] | --etat" >&2; exit 64 ;;
@@ -172,6 +173,11 @@ while [ $# -gt 0 ]; do
 done
 [[ "$duree" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v d="$duree" 'BEGIN { exit !(d > 0) }' ||
   invalide "--duree attend des minutes, un nombre positif (« $duree »)"
+# Marge par défaut : 40 min, plus ce que `attenteCi` ajoute aux 60 min d'attente d'une CI (`attente_ci_reglee`).
+if [ "$marge_donnee" = 0 ]; then
+  attente=$(. "$outils/github.sh" && attente_ci_reglee) || attente=60
+  marge=$((40 + attente - 60))
+fi
 [[ "$marge" =~ ^[0-9]+$ ]] && awk -v m="$marge" -v l="$limite" 'BEGIN { exit !(m < l) }' ||
   invalide "--marge attend des minutes entières, sous la limite de $limite min d'une tâche de fond (« $marge »)"
 fin=$(awk -v d="$duree" 'BEGIN { printf "%d", d * 60 }')

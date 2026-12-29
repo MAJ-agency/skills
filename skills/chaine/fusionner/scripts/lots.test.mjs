@@ -199,6 +199,24 @@ test("CI du lot qui ne finit pas en 60 min : sortie 3, PR du lot fermée, rien d
   assert.deepEqual(fusions(d), []);
 });
 
+test("CI du lot encore en cours après 60 min : `attenteCi` d'origin/develop prolonge l'attente, chaque verrou est rafraîchi, et le lot passe ; à la borne, sortie 3 qui dit la durée", () => {
+  const jouer = (attenteCi, etats) => {
+    const { d } = monter(trois.slice(0, 2), { ...CONTRAT, attenteCi });
+    d.github({ checks: { "*": { qualite: etats } } });
+    return { d, r: lot(d, 30, 31) };
+  };
+  // Une CI verte à 75 min (une lecture toutes les 30 s) : la durée par défaut fermerait le lot (test ci-dessus).
+  const { d, r } = jouer(100, [...Array(150).fill("IN_PROGRESS"), "SUCCESS"]);
+  assert.equal(r.status, 0, sortie(r));
+  assert.equal(fusions(d).length, 1);
+  // Un verrou expire à 90 min : celui de chaque PR prise est rafraîchi au début, puis toutes les 30 min d'attente.
+  const rafraichis = d.journal().filter((e) => e.methode === "PATCH" && /, tour \d/.test(JSON.stringify(e)));
+  assert.equal(rafraichis.length, 6, "deux PR, au début, à 30 min et à 60 min");
+  const borne = jouer(61, "IN_PROGRESS").r;
+  assert.equal(borne.status, 3, sortie(borne));
+  assert.match(dernier(borne), /CI du lot #32 toujours en attente après 61 min : lots suspendus/);
+});
+
 test("un `refusé` tombé sur une PR pendant la CI du lot : lot dissous (sortie 5), rien de fusionné", () => {
   const { d, shas } = monter(trois.slice(0, 2));
   d.github({ pendantCi: [{ lectures: 1, pr: 31, commentaire: refuse(shas[31]) }] });

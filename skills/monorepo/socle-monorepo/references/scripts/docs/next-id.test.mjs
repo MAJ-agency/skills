@@ -298,3 +298,18 @@ test('un clone --single-branch : develop est fetché avec sa destination, origin
   });
   assert.equal(r.stdout, '4\n', r.stderr);
 });
+
+test('une branche dont la liste de docs/ dépasse 1 Mio est lue : son numéro est pris (sans maxBuffer, ENOBUFS la faisait ignorer)', () => {
+  const d = depotJouet({ fichiers: { 'docs/features/socle/all/SPEC_ALL_SOC-1-a.spec.md': '# a\n' } });
+  const git = (args, input) => execFileSync('git', args, { cwd: d.travail, env: ENV, encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+  const objet = git(['hash-object', '-w', '--stdin'], '# x\n').trim();
+  const annexes = Array.from({ length: 9000 }, (_, i) => `100644 ${objet}\tdocs/annexes/${'x'.repeat(120)}-${i}.md\n`);
+  git(['update-index', '--index-info'], [...annexes, `100644 ${objet}\tdocs/features/socle/all/SPEC_ALL_SOC-7-b.spec.md\n`].join(''));
+  git(['commit', '-q', '-m', 'annexes']);
+  git(['push', '-q', 'origin', 'HEAD:refs/heads/sujet/lourd']);
+  git(['fetch', '-q', 'origin']);
+  git(['reset', '-q', '--hard', 'origin/develop']);
+  const numero = (nom) => Number(/^SPEC_ALL_SOC-(\d+)-/.exec(nom)?.[1] ?? 0) || null;
+  process.chdir(d.travail);
+  assert.equal(plusGrandSurBranches(numero), 7);
+});

@@ -3001,6 +3001,90 @@ test("A-164, une PR de mise à jour : un binaire que seul le premier parent voit
   assert.equal(deux.p.joue("lus", deux.m, {}, { "<i>": "1 resolution" }).status, 0);
 });
 
+// Un fichier en conflit dont la résolution garde la version du sujet est dans la liste, sans écart contre la base.
+const GARDE = "apps/api/src/facture/garde.ts";
+const conflitGarde = { commune: "export const garde = 0;\n", sujet: "export const garde = 1;\n", develop: "export const garde = 2;\n", resolu: "export const garde = 1;\n" };
+const conflitChange = { commune: "export const taux = 0;\n", sujet: "export const taux = 1;\n", develop: "export const taux = 2;\n", resolu: "export const taux = 3;\n" };
+
+test("C4, une PR de mise à jour : un fichier sans écart contre la base (`sans-ecart.txt`) n'est pas dans « git diff origin/HEAD... », et c4-verifier sort en 0", { timeout: 120_000 }, () => {
+  const { p, m, B } = miseAJour(81, { [GARDE]: conflitGarde, [TOTAL]: conflitChange });
+  for (const s of ["diff", "c4"]) { const r = p.joue(s, m); assert.equal(r.status, 0, r.sortie); }
+  assert.deepEqual([listeDe(join(B, "fichiers.txt")), listeDe(join(B, "sans-ecart.txt"))], [[GARDE, TOTAL], [GARDE]]);
+  p.cwd = join(p.session, ".relecture-securite");
+  const v = p.joue("c4-verifier", m);
+  assert.equal(v.status, 0, v.sortie);
+});
+
+test("C4, une PR de mise à jour : un fichier manquant qui n'est pas dans `sans-ecart.txt` est encore refusé, et lui seul est nommé", { timeout: 120_000 }, () => {
+  const { p, m, B } = miseAJour(82, { [GARDE]: conflitGarde, [TOTAL]: conflitChange });
+  for (const s of ["diff", "c4"]) { const r = p.joue(s, m); assert.equal(r.status, 0, r.sortie); }
+  const AUTRE = "apps/api/src/auth/un-autre.ts";
+  writeFileSync(join(B, "fichiers.txt"), `${AUTRE}\n${GARDE}\n${TOTAL}\n`);
+  p.cwd = join(p.session, ".relecture-securite");
+  const v = p.joue("c4-verifier", m);
+  assert.deepEqual([v.status, v.stdout], [1, `fichiers du diff relu que la commande ne lirait pas :\n${AUTRE}\nc4-verifier : sortie 1\n`], v.sortie);
+});
+
+const COPIE = "scripts/docs/copie-du-plugin.mjs";
+const texteDuPlugin = () => lire(`${CHAINE}/fusionner/scripts/verdict.mjs`);
+
+test("C4, une PR de mise à jour : une copie conforme (`copies.txt`) et un index à commande (`dispenses.txt`) sans écart entre la base et le sommet ne comptent pas comme manquants", { timeout: 120_000 }, () => {
+  const garde = (texte) => ({ commune: "// commune\n", sujet: texte, develop: "// develop\n", resolu: texte });
+  const { p, m, B } = miseAJour(84, { [COPIE]: garde(texteDuPlugin()), [INDEX_ADR.chemin]: garde("# L'index du sujet\n"), [TOTAL]: conflitChange });
+  for (const s of ["diff", "c4"]) { const r = p.joue(s, m); assert.equal(r.status, 0, r.sortie); }
+  assert.deepEqual(["fichiers", "copies", "dispenses", "sans-ecart"].map((l) => listeDe(join(B, `${l}.txt`))), [[TOTAL, INDEX_ADR.chemin, COPIE], [COPIE], [INDEX_ADR.chemin], []]);
+  p.cwd = join(p.session, ".relecture-securite");
+  const v = p.joue("c4-verifier", m);
+  assert.equal(v.status, 0, v.sortie);
+});
+
+test("C4 : une copie conforme et un index à commande qui diffèrent de la base et manquent au diff à trois points restent refusés, même nommés dans `copies.txt` et `dispenses.txt`", { timeout: 120_000 }, () => {
+  const p = projetJouet();
+  p.git(p.auteur, "switch", "-q", "sujet/facture");
+  p.ecrire(COPIE, texteDuPlugin());
+  p.commit("chore: la copie du plugin");
+  p.git(p.auteur, "switch", "-q", "-c", "feat/spec-all-fac-1-03-retard");
+  p.ecrire(TOTAL, "export const total = 85;\n");
+  const sommet = p.commit("feat(facture): SPEC_ALL_FAC-1.03 le total");
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  // La base avance sur les deux fichiers après le départ de la PR : la PR ne les change pas, et ils diffèrent de la base.
+  p.git(p.auteur, "switch", "-q", "sujet/facture");
+  p.ecrire(COPIE, "// la base a avancé\n");
+  p.ecrire(INDEX_ADR.chemin, "# La base a avancé\n");
+  p.commit("chore: la base avance");
+  p.git(p.auteur, "push", "-q", "origin", "sujet/facture");
+  p.cloner();
+  const m = PR("85", "sujet/facture", "feat/spec-all-fac-1-03-retard", sommet);
+  for (const s of ["etape2", "liste"]) { const r = p.joue(s, m); assert.equal(r.status, 0, r.sortie); }
+  const B = p.brouillonsDe(m);
+  writeFileSync(join(B, "fichiers.txt"), `${TOTAL}\n${INDEX_ADR.chemin}\n${COPIE}\n`);
+  for (const s of ["diff", "c4"]) { const r = p.joue(s, m); assert.equal(r.status, 0, r.sortie); }
+  assert.deepEqual([listeDe(join(B, "copies.txt")), listeDe(join(B, "dispenses.txt"))], [[COPIE], [INDEX_ADR.chemin]]);
+  p.cwd = join(p.session, ".relecture-securite");
+  const v = p.joue("c4-verifier", m);
+  assert.deepEqual([v.status, v.stdout], [1, `fichiers du diff relu que la commande ne lirait pas :\n${INDEX_ADR.chemin}\n${COPIE}\nc4-verifier : sortie 1\n`], v.sortie);
+});
+
+test("C4 : un index supprimé (`index-supprimes.txt`) et un lockfile changé (`hors.txt`) sont dans « git diff origin/HEAD... » : c4-verifier sort en 0", { timeout: 120_000 }, () => {
+  const p = projetJouet();
+  p.git(p.auteur, "switch", "-q", "sujet/facture");
+  p.git(p.auteur, "switch", "-q", "-c", "feat/spec-all-fac-1-03-c4");
+  p.git(p.auteur, "rm", "-q", INDEX_ADR.chemin);
+  p.ecrire("scripts/docs/index-generes.json", `${JSON.stringify({ index: [] })}\n`);
+  p.ecrire("pnpm-lock.yaml", "lockfileVersion: '9.0'\n# changé\n");
+  p.ecrire(TOTAL, "export const total = 81;\n");
+  const sommet = p.commit("feat(facture): SPEC_ALL_FAC-1.03 le total");
+  p.git(p.auteur, "push", "-q", "origin", "HEAD");
+  p.cloner();
+  const m = PR("83", "sujet/facture", "feat/spec-all-fac-1-03-c4", sommet);
+  for (const s of ["etape2", "liste", "diff", "c4"]) { const r = p.joue(s, m); assert.equal(r.status, 0, r.sortie); }
+  const B = p.brouillonsDe(m);
+  assert.deepEqual([listeDe(join(B, "index-supprimes.txt")), listeDe(join(B, "hors.txt"))], [[INDEX_ADR.chemin], ["pnpm-lock.yaml"]]);
+  p.cwd = join(p.session, ".relecture-securite");
+  const v = p.joue("c4-verifier", m);
+  assert.equal(v.status, 0, v.sortie);
+});
+
 test("A-164, une résolution « ours » qui jette ce que develop vient d'ajouter : jamais « aucun axe », la résolution se relit et la revue est exigée ; un git sans --remerge-diff : la résolution ne se relit pas, sortie 12", { timeout: 120_000 }, () => {
   const F = "apps/api/src/facture/ours.ts";
   const { p, m, B } = miseAJour(71, {

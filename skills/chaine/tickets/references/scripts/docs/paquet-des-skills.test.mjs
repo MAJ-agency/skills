@@ -109,3 +109,11 @@ test('installer : sans réglage, à jour ou `node_modules` lié, rien ; lockfile
     assert.ok(v.stderr.startsWith(`paquet-des-skills : ${manque} introuvable`), v.stderr);
   }
 });
+
+test('la commande : un dossier de la racine qui déclare le paquet sans le réglage est nommé, avec le réglage à écrire ; un autre dossier, ou un package.json illisible, ne change rien', async () => {
+  const declare = JSON.stringify({ devDependencies: { '@maj-agency/skills': '^0.1.0' } });
+  const m = await charger(projet({ fichiers: { 'outils/package.json': declare } }));
+  assert.equal(m.commandeDInstallation(), 'écrire "paquet": { "dossier": "outils" } dans .claude/chaine.json, puis node scripts/docs/paquet-des-skills.mjs installer');
+  const autre = await charger(projet({ fichiers: { 'apps/package.json': '{ cassé', 'web/package.json': '{}', 'node_modules/package.json': declare } }));
+  assert.equal(autre.commandeDInstallation(), 'pnpm add -D -w @maj-agency/skills@^0.1.0');
+});
