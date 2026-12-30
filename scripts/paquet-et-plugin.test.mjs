@@ -1,11 +1,17 @@
 // Le banc d'équivalence du paquet et du plugin (paquet-des-skills, ticket 2, décision 13) : tant que les deux portent la
-// lecture de l'en-tête d'une règle, elles lisent la même chose. Une
-// correction faite d'un seul côté rougit ici.
+// lecture de l'en-tête d'une règle et celle des règles de l'index, elles lisent la même chose. Une correction faite d'un
+// seul côté rougit ici. Il juge aussi le `paquet-des-skills.mjs` du paquet contre celui du skill tickets (A-32).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as paquet from "../paquet/en-tete-de-regle.mjs";
 import * as plugin from "../skills/chaine/fusionner/scripts/double-relecture.mjs";
+import * as moduleDuPaquet from "../paquet/scripts/docs/paquet-des-skills.mjs";
+import * as moduleDuPlugin from "../skills/chaine/tickets/references/scripts/docs/paquet-des-skills.mjs";
 
 // ——— Le corpus : les textes que double-relecture.test.mjs passe à `enTeteDeRegle` et à `casDeRegle`, recopiés ———
 
@@ -639,7 +645,7 @@ const joue = (module, fonction, texte) => {
 };
 
 test("la lecture de l'en-tête d'une règle : la copie du paquet lit ce que lit double-relecture.mjs", () => {
-  assert.deepEqual(Object.keys(paquet).sort(), ["Illisible", "casDeRegle", "enTeteDeRegle"]);
+  assert.deepEqual(Object.keys(paquet).sort(), ["Illisible", "casDeRegle", "enTeteDeRegle", "reglesDeLIndex"]);
   // Les trois en-têtes à leur taille d'origine se comparent sans leurs variantes : une par ligne de 300 000 caractères.
   const entrees = new Set([...CORPUS.flatMap((t) => [t, ...variantes(t)]), ...hostiles(300_000)]);
   for (const fonction of ["enTeteDeRegle", "casDeRegle"]) {
@@ -651,4 +657,96 @@ test("la lecture de l'en-tête d'une règle : la copie du paquet lit ce que lit 
     }
     assert.ok(vus.valeur > 0 && vus.refus > 0, `${fonction} : le corpus porte des textes lus et des textes refusés`);
   }
+});
+
+// ——— Les règles de l'index (tickets-et-documentation-dans-le-paquet, ticket 2, décision 5) ———
+
+const index = (rules, schema = "3") => JSON.stringify({ schema, rules });
+const entree = (champs) => ({ key: "RULE_ALL_FAC-16", ...champs });
+const INDEX_LUS = [
+  index([]),
+  index([entree({ criticality: { level: "high" }, code: ["apps/api/a.ts"], validation: { status: "validated" } })], "2"),
+  index([entree({}), { key: "RULE_ALL_FAC-17", validation: { status: "rejected" } }, { key: "RULE_ALL_FAC-18", validation: { status: "obsolete" } }]),
+];
+const INDEX_REFUSES = [
+  "{ cassé",
+  "null",
+  "[]",
+  "3",
+  index([], "1"),
+  index([], 3),
+  JSON.stringify({ rules: [] }),
+  JSON.stringify({ schema: "3" }),
+  index("aucune"),
+  index([null]),
+  index([{}]),
+  index([{ key: "" }]),
+  index([entree({}), { key: "rule_all_fac-16" }]),
+  index([entree({ criticality: {} })]),
+  index([entree({ criticality: null })]),
+  index([entree({ criticality: { level: "haute" } })]),
+  index([entree({ code: "apps/a.ts" })]),
+  index([entree({ code: [1] })]),
+];
+
+test("la lecture des règles de l'index : la copie du paquet lit ce que lit double-relecture.mjs", () => {
+  for (const texte of INDEX_LUS) {
+    const lu = joue(paquet, "reglesDeLIndex", texte);
+    assert.ok("valeur" in lu, texte);
+    assert.deepEqual(lu, joue(plugin, "reglesDeLIndex", texte), texte);
+  }
+  for (const texte of INDEX_REFUSES) {
+    const lu = joue(paquet, "reglesDeLIndex", texte);
+    assert.ok("refus" in lu, texte);
+    assert.deepEqual(lu, joue(plugin, "reglesDeLIndex", texte), texte);
+  }
+});
+
+// ——— Le module propre au paquet (même ticket, décision 2) ———
+
+/** Ce que rend `dossierDuReglage` de `module` sur ce projet : `{ valeur }`, ou `{ refus }`. */
+const reglage = (module, projet) => {
+  try {
+    return { valeur: module.dossierDuReglage(projet) };
+  } catch (e) {
+    assert.ok(e instanceof module.ReglageMalForme, e.stack);
+    return { refus: e.message };
+  }
+};
+
+test("paquet-des-skills.mjs du paquet : le réglage se lit comme dans le plugin", () => {
+  const projet = mkdtempSync(join(tmpdir(), "reglage-"));
+  try {
+    const comparer = (contrat) => {
+      const lu = reglage(moduleDuPaquet, projet);
+      assert.deepEqual(lu, reglage(moduleDuPlugin, projet), String(contrat));
+      return lu;
+    };
+    assert.deepEqual(comparer("absent"), { valeur: null });
+    mkdirSync(join(projet, ".claude"));
+    const vus = { valeur: 0, refus: 0 };
+    for (const contrat of [
+      "{ pas du JSON",
+      "{}",
+      '{ "paquet": { "dossier": "outils" } }',
+      '{ "paquet": null }',
+      '{ "paquet": { "dossier": "outils", "autre": 1 } }',
+      '{ "paquet": { "dossier": "../x" } }',
+      '{ "paquet": { "dossier": "" } }',
+    ]) {
+      writeFileSync(join(projet, ".claude/chaine.json"), contrat);
+      vus["refus" in comparer(contrat) ? "refus" : "valeur"]++;
+    }
+    assert.deepEqual(vus, { valeur: 3, refus: 4 });
+  } finally {
+    rmSync(projet, { recursive: true, force: true });
+  }
+});
+
+test("paquet-des-skills.mjs du paquet : ses exports, sans commande d'installation, et rien quand on le lance", () => {
+  assert.deepEqual(Object.keys(moduleDuPaquet).sort(), ["ReglageMalForme", "commandeDInstallation", "dossierDuReglage", "importerLePaquet"]);
+  assert.equal(moduleDuPaquet.commandeDInstallation(), null);
+  const chemin = fileURLToPath(new URL("../paquet/scripts/docs/paquet-des-skills.mjs", import.meta.url));
+  const r = spawnSync(process.execPath, [chemin, "installer"], { encoding: "utf8" });
+  assert.deepEqual({ status: r.status, stdout: r.stdout, stderr: r.stderr }, { status: 0, stdout: "", stderr: "" });
 });

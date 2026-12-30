@@ -1,20 +1,28 @@
 #!/usr/bin/env node
-// La commande `maj-scripts <script> [arguments]` : lance un script de suivi du paquet sur le dépôt git du dossier
+// La commande `maj-scripts <script> [arguments]` : lance un script de suivi ou de contrôle du paquet sur le dépôt git du dossier
 // courant. La racine est `PROJET_RACINE`, sinon celle que git donne ; le script la reçoit dans la même variable.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { constants } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Les scripts que la commande lance, chacun avec son dossier. Les autres fichiers de `scripts/` sont des modules.
 const SCRIPTS = new Map([
   ['archiver-tickets', 'docs'],
   ['avancement', 'docs'],
+  ['budget-contexte', 'verify'],
+  ['cas-criticite', 'verify'],
+  ['coherence-doc', 'verify'],
   ['couts', 'docs'],
+  ['documentation', 'verify'],
   ['migrer-couts', 'docs'],
   ['migrer-tickets', 'docs'],
   ['next-id', 'docs'],
+  ['references-agent', 'verify'],
   ['renvois', 'docs'],
   ['ticket-libre', 'docs'],
+  ['tickets', 'verify'],
   ['vagues', 'docs'],
 ]);
 
@@ -51,7 +59,14 @@ function lancer([nom, ...args]) {
   }
   const projet = racine();
   if (projet === null) return echec(`aucun dépôt git ici (${process.cwd()})`);
-  const script = fileURLToPath(new URL(`./scripts/${SCRIPTS.get(nom)}/${nom}.mjs`, import.meta.url));
+  // Le chemin réel : `coherence-doc` se tait quand son adresse diffère de `process.argv[1]`.
+  let script;
+  try {
+    const commande = realpathSync(fileURLToPath(import.meta.url));
+    script = realpathSync(join(dirname(commande), 'scripts', SCRIPTS.get(nom), `${nom}.mjs`));
+  } catch (e) {
+    return echec(e.message);
+  }
   const { error, signal, status } = spawnSync(process.execPath, [script, ...args], {
     stdio: 'inherit',
     env: { ...process.env, PROJET_RACINE: projet },
