@@ -1,6 +1,6 @@
 # Les tests des scripts installés ne jouent que si le diff les touche
 
-Status: needs-triage
+Status: ready-for-agent
 Type: task
 Modèle: opus — une décision de ne pas vérifier, commune au pre-push et aux deux CI ; une liste trop courte laisse passer un script cassé.
 Blocked by: —
@@ -47,20 +47,21 @@ Aucun banc ne lit `docs/` ni un `.md` du projet : les autres lectures sont dans 
    - `CHECK_BASE` est `origin/main` ou `origin/staging`, et le diff n'est pas de documentation seule ;
    - une branche à juger (fonction `branches`) est `develop`, `main`, `staging`, `sujet/…` ou `livraison/…`. `staging` ne compte que dans cette décision : `BRANCHES_TOUT`, qui vaut pour toutes les étapes, ne change pas ;
    - `scripts/ci/perimetre.mjs` existe et ne contient pas la ligne `export const BANCS_SI_TOUCHES = true;`. Ce ticket l'ajoute au gabarit : elle annonce que le point 6 est en place. Le fichier est lu comme du texte, jamais importé, car il importe lui-même ce module ;
-   - le module ou la liste est absent ou illisible, ou `check:bancs` n'a pas de `horsDocumentation`, ou l'a mal formée ;
+   - le module est absent, illisible (une erreur de syntaxe) ou sans cette fonction : un module d'avant ce ticket compte comme absent ;
+   - la liste est absente ou illisible, ou `check:bancs` n'a pas de `horsDocumentation`, ou l'a mal formée ;
    - un fichier du diff est couvert par `horsDocumentation` ou par `lit` de `check:bancs`. Un fichier renommé compte pour ses deux chemins.
 3. **`check.mjs` ne change pas**, hors son en-tête : il lance l'étape `check:bancs` comme aujourd'hui, et la commande décide. Sur un diff de documentation seule, il continue de choisir les étapes lui-même, comme aujourd'hui, sur `staging` aussi ; la seule différence est la clé mal formée du point 1, qui fait jouer `check:bancs`. Sautés, les bancs sortent en 0, sans lancer de test. Le journal dit dans tous les cas s'ils jouent ou sont sautés, et pourquoi, avec la base et, s'il y en a un, le fichier qui les fait jouer.
 4. **Le pre-push** ne change pas : il exporte déjà `CHECK_BASE`. `documentation-seule.mjs --base` rend toujours `*` pour un diff qui n'est pas de documentation seule, et les autres contrôles du hook jouent comme aujourd'hui.
 5. **Les deux CI.** Le job qui joue `check:bancs`, `qualite` dans les gabarits, pose `CHECK_BASE=origin/<base>` sur toute PR (`evenement` à `pr` dans le périmètre), et plus seulement pour la documentation seule. Sur un push, et dans un pipeline lancé à la main sur `develop`, `main` ou `staging`, il ne la pose pas : tout joue. Les gabarits gardent `check:bancs` dans `qualite`. `perimetre-ci.md` dit qu'un projet qui le joue dans un job à part y pose `CHECK_BASE` de la même façon ; sans elle, ce job joue tout.
 6. **Après une fusion** (A-31). `jobArrete`, dans `perimetre.mjs`, rend aussi vrai quand la décision du point 2, prise sur le même diff avec `origin/<branche poussée>` pour base et sans nom de branche, saute les bancs. Si ce calcul lève une erreur, le contrôle est complet, comme aujourd'hui.
-7. **La commande, et la liste qui reste complète.** `check:bancs` devient `node scripts/verify/jouer-les-bancs.mjs`, suivi des mêmes motifs de fichiers. Le script prend la décision du point 2 ; module absent, il joue tout.
+7. **La commande, et la liste qui reste complète.** `check:bancs` devient `node scripts/verify/jouer-les-bancs.mjs`, suivi des mêmes motifs de fichiers. Le script prend la décision du point 2 ; module absent, illisible ou sans la fonction, il joue tout, sans témoin.
    - Quand les bancs jouent, il lance `node --test` sur ces fichiers, avec un témoin préchargé par `NODE_OPTIONS` dans chaque processus Node, enfants compris. Le témoin note chaque fichier existant du projet que Node lit, copie, importe ou dont il teste l'existence, et chaque dossier qu'il liste. Un test d'existence sur un dossier ne compte pas. `.git/` et tout dossier `node_modules/` sont écartés.
    - Une fois les tests finis, il sort en 1 si un chemin noté n'est pas déclaré, même si tous les tests sont verts. Un fichier de documentation doit être couvert par `lit`, tout autre par `horsDocumentation`. Un dossier listé doit être sous un dossier déclaré, ou être ce dossier : être le parent d'un chemin déclaré ne suffit pas, et la racine est donc toujours refusée. Le message nomme le fichier ou le dossier lu, le script qui le lit et la clé à compléter.
    - `tickets.mjs` ne prépare plus la commande d'installation que si le paquet manque : sans cela, `tickets-gate.test.mjs` liste la racine et le témoin le refuse. Ses messages ne changent pas.
    - Un test rouge garde sa sortie et son code. Si `check:bancs` n'a pas de `horsDocumentation` valide, les tests jouent sans témoin : le point 2 les fait alors toujours jouer.
    - Ajouter ou changer un banc touche `scripts/` : le témoin joue donc sur la PR qui ajoute une lecture.
    - Limite acceptée : une lecture faite par git ou par un script shell n'est pas vue par le témoin. L'en-tête du script le dit. Le relevé ci-dessus n'en montre que deux : `.gitattributes`, déclaré, et `.git/`.
-8. **La pose et les textes.** `pose-du-socle.mjs`, `tickets/SKILL.md` et `socle-chaine-de-production/SKILL.md` posent la commande et la déclaration. La fiche `documentation-seule.md` dit comment compléter `horsDocumentation`. `perimetre-ci.md` et l'ADR gabarit disent le nouveau comportement. Les deux fichiers neufs entrent dans `FICHIERS_POSES`.
+8. **La pose et les textes.** `pose-du-socle.mjs`, `tickets/SKILL.md` et `socle-chaine-de-production/SKILL.md` posent la commande et la déclaration. Dans `pose-du-socle.mjs`, la valeur du point 1 est écrite une seule fois, dans une fonction exportée qui remplit l'entrée `check:bancs` de `scripts/chemins-documentation.json`. `poserLaChaineSeule` l'appelle là où elle déclare aujourd'hui `['check:bancs', []]`. `poserLeSocle` et la pose de `scripts/poses.test.mjs`, qui n'écrivent pas cette entrée, l'appellent aussi, et y copient d'abord le gabarit de la liste s'il manque. La fiche `documentation-seule.md` dit comment compléter `horsDocumentation`. `perimetre-ci.md` et l'ADR gabarit disent le nouveau comportement. Les deux fichiers neufs entrent dans `FICHIERS_POSES`.
 9. **La version** : la mineure suivante de `main`, avec sa note. La note dit à un projet de reposer dans la même PR le module, la déclaration, la commande `check:bancs`, sa CI et `perimetre.mjs`. Une repose partielle ne saute rien à tort : sans la clé, sans `CHECK_BASE` avec l'ancienne commande ou avec l'ancien `perimetre.mjs`, les bancs jouent. Elle dit aussi à un projet qui joue `check:bancs` dans un job à part d'y poser `CHECK_BASE`.
 
 ## Tests attendus
@@ -75,7 +76,7 @@ Aucun banc ne lit `docs/` ni un `.md` du projet : les autres lectures sont dans 
 | Un fichier du diff sous chacun des douze chemins du point 1, un cas par chemin : les bancs jouent, et le journal nomme le fichier | test de `jouer-les-bancs.mjs` |
 | Un script de `scripts/` déplacé sous `apps/` : les bancs jouent | même test |
 | Un chemin couvert par `lit` de `check:bancs`, dans un diff mêlé : les bancs jouent | `documentation-seule.test.mjs` |
-| Doute, un cas chacun, sur un diff qui ne touche qu'`apps/` : `CHECK_BASE` absente ; vide ; inconnue du clone alors qu'`origin/develop` existe ; sans ancêtre commun avec la branche ; `origin/main` ; `origin/staging` ; module absent ; liste absente ; liste illisible ; clé absente ; clé vide ; clé mal formée ; `perimetre.mjs` présent sans sa ligne. Les bancs jouent, et le journal dit la raison | test de `jouer-les-bancs.mjs` |
+| Doute, un cas chacun, sur un diff qui ne touche qu'`apps/` : `CHECK_BASE` absente ; vide ; inconnue du clone alors qu'`origin/develop` existe ; sans ancêtre commun avec la branche ; `origin/main` ; `origin/staging` ; module absent ; module illisible, par une erreur de syntaxe ; module présent sans la fonction de décision ; liste absente ; liste illisible ; clé absente ; clé vide ; clé mal formée ; `perimetre.mjs` présent sans sa ligne. Les bancs jouent, et le journal dit la raison | test de `jouer-les-bancs.mjs` |
 | `perimetre.mjs` absent, comme dans un dépôt sans la chaîne, ou présent avec sa ligne : un diff d'`apps/` saute les bancs | même test |
 | Le `perimetre.mjs` du gabarit porte la ligne `export const BANCS_SI_TOUCHES = true;` | `perimetre.test.mjs` |
 | Un diff vide : les bancs jouent | même test que les cas de doute |
@@ -86,6 +87,7 @@ Aucun banc ne lit `docs/` ni un `.md` du projet : les autres lectures sont dans 
 | `check:documentation-seule` refuse `horsDocumentation` sur une autre entrée, vide, ou mal formée, et nomme l'entrée | `documentation-seule.test.mjs` |
 | Dans les deux gabarits de CI, la commande de `qualite`, jouée avec un périmètre factice, pose `CHECK_BASE` sur une PR de code et sur une PR de documentation, et ne la pose pas sur un push | `scripts/depot.test.mjs` |
 | `jobArrete` : vers `develop`, vrai pour un diff d'`apps/api/` seul (`test-db` a joué, les bancs non), faux pour un diff d'`apps/api/` et de `scripts/chaine/` ; vers `main` et `staging`, faux pour un diff d'`apps/api/` ; vrai, comme aujourd'hui, pour la documentation seule | `perimetre.test.mjs` |
+| Le calcul de la décision des bancs lève une erreur dans `jobArrete` : contrôle complet, sous les deux CI, commit précédent vert compris | `perimetre.test.mjs` |
 | Après une fusion d'une PR d'`apps/api/` dans `develop`, sous les deux CI : commit précédent rouge, contrôle complet ; vert, arrêt | `perimetre.test.mjs`, avec la vraie comparaison et une API injectée |
 | Le témoin refuse un banc vert qui lit un fichier non déclaré, par lecture, par test d'existence, par copie, par import, par liste d'un dossier, et depuis un processus Node enfant ; un cas chacun, le message nomme le fichier, le script et la clé | test de `jouer-les-bancs.mjs` |
 | Le témoin refuse la liste de la racine, et celle de `.claude/` quand seul `.claude/chaine.json` est déclaré ; il accepte la liste d'un dossier déclaré et d'un de ses sous-dossiers | même test |
@@ -93,7 +95,7 @@ Aucun banc ne lit `docs/` ni un `.md` du projet : les autres lectures sont dans 
 | `tickets.mjs` : paquet présent, il ne liste pas la racine ; paquet absent, son message porte la même commande d'installation qu'avant | `tickets-gate.test.mjs` |
 | Un fichier de documentation lu demande `lit`, même s'il est couvert par `horsDocumentation` | même test |
 | Un test rouge sort en échec avec sa sortie ; sans clé valide, les tests jouent et le code de sortie est le leur | même test |
-| La liste posée couvre les bancs posés, sous les deux CI | `scripts/references-posees.test.mjs`, qui joue ses bancs par `jouer-les-bancs.mjs` ; `scripts/poses.test.mjs`, qui précharge le même témoin dans ses tranches pour `scripts/chaine/` |
+| La liste posée couvre les bancs posés, sous les deux CI | `scripts/references-posees.test.mjs`, qui joue ses bancs par `jouer-les-bancs.mjs` ; `scripts/poses.test.mjs`, qui précharge le même témoin dans ses tranches pour `scripts/chaine/`. Les deux projets d'essai reçoivent la valeur `horsDocumentation` du point 1, écrite par la fonction du point 8. Chaque test échoue si l'entrée `check:bancs` ou sa clé manque : il ne passe jamais sans témoin |
 | Un projet posé a la commande, la déclaration et les deux fichiers neufs, et passe `check:documentation-seule` | `scripts/poses.test.mjs`, tests de la pose sous chaque CI |
 | `perimetre-ci.md` et la note de version disent de poser `CHECK_BASE` dans un job à part | `scripts/depot.test.mjs`, test de texte neuf |
 | La version et sa note | `scripts/depot.test.mjs`, ses tests actuels |
@@ -114,3 +116,7 @@ Le gain est un objectif, à vérifier sur le dépôt d'essai après la livraison
 - `horsDocumentation` sur un autre contrôle.
 - La CI du dépôt `skills`, et la repose dans les projets existants.
 - `scripts/github/pr-titre.test.mjs`, que `check:bancs` ne joue pas aujourd'hui.
+
+## Comments
+
+2026-12-30 — Relu seul avant le code, deux passages par deux agents neufs : trois bloquants et un doute chaque fois, tous corrigés dans le ticket. Les dernières corrections sont relues par l'architecte, sans nouveau passage — maj-skills:axe-de-relecture, Sonnet
