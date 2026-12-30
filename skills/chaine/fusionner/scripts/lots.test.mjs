@@ -670,7 +670,7 @@ test("GitHub illisible pendant la reprise, moment par moment : lot ouvert, verro
   assert.equal(fusions(d).length, 1);
 });
 
-test("un lot mis à jour avec develop, puis repris : fusionné ; arrêté entre le push et l'écriture du sommet, la mise à jour est recalculée à l'identique, index compris", async () => {
+test("un lot mis à jour avec develop, puis repris : fusionné ; arrêté entre le push et l'écriture du sommet, la mise à jour est recalculée à l'identique, index régénérés exceptés", async () => {
   const deux = [{ n: 30, tete: "feat/a", fichiers: { "docs/adr/ADR_1.md": "a\n" } }, trois[1]];
   for (const coupe of [false, true]) {
     const { d } = laisserOuvert(deux);
@@ -705,7 +705,7 @@ test("un lot mis à jour avec develop, puis repris : fusionné ; arrêté entre 
     ouvert(d);
     if (coupe) {
       // Une panne de cette machine pendant le calcul n'est pas une tête étrangère.
-      execFileSync("sh", ["-c", coupureDOrigin(d, `switch -q --detach ${avant}`)]);
+      execFileSync("sh", ["-c", coupureDOrigin(d, 'rev-list --parents')]);
       const panne = await reprendre(d);
       rmSync(join(d.racine, "bin", "git"));
       assert.equal(panne.status, 5, sortie(panne));
@@ -1020,46 +1020,54 @@ test("une panne pendant les contrôles d'une reprise ne juge rien : sortie 5, lo
   });
 });
 
-// Un index à `commande` n'est pas comparé par `lot_reconnu` : la reprise le régénère sur le sommet du lot.
-test("un lot repris dont un index généré n'est pas celui que sa commande produit : lot fermé avant toute CI ; régénération en échec, lot ouvert puis repris", async () => {
+// Le contenu d'un index à `commande` n'est jugé nulle part : celui d'une mise à jour poussée peut venir d'un générateur que
+// develop a changé, ou d'un hook qui le reformate.
+test("une mise à jour poussée, non écrite dans le corps, dont l'index n'est pas celui que la commande rend ici : reconnue, reprise et fusionnée", async () => {
   const index = [{ ...trois[0], fichiers: adr(1) }, trois[1], trois[2]];
-  const faux = (d) => (d.ecrire("docs/adr/README.md", "- ADR_1.md\n- intrus.md\n"), d.git("add", "-A"));
   const formes = {
-    "dans un commit à part": (d) => falsifier(d, () => (faux(d), d.git("commit", "-q", "-m", "docs: régénère les index du lot"))),
-    "dans la fusion d'une PR": (d, shas) => falsifier(d, () => {
-      d.git("reset", "-q", "--hard", d.git("log", "--first-parent", "--format=%H", "--merges", "-n", "1") + "^1");
-      d.git("merge", "-q", "--no-commit", "--no-ff", shas[32]);
-      faux(d);
-      d.git("commit", "-q", "--no-edit");
-    }),
+    "générateur changé par develop": [{ "docs/adr/ADR_9.md": "9\n", "scripts/docs/adr-index.mjs": "import { writeFileSync } from 'node:fs';\nwriteFileSync('docs/adr/README.md', 'neuf\\n');\n" }, "- ADR_1.md\n- ADR_9.md\n"],
+    "index reformaté par un hook": [{ "docs/adr/ADR_9.md": "9\n" }, "- ADR_1.md\n- ADR_9.md\nreformaté\n"],
+    "index en conflit, résolu dans la fusion": [adr(9), "- ADR_1.md\n- ADR_9.md\nreformaté\n"],
   };
-  await parForme(formes, async (forme, attaque) => {
-    const { d, shas } = await lotOuvert(index);
-    attaque(d, shas);
+  await parForme(formes, async (forme, [surDevelop, pousse]) => {
+    const { d } = await lotOuvert(index);
+    const { head } = lots(d)[0];
+    avancerDevelop(d, "autre", surDevelop);
+    d.git("switch", "-q", "--detach", `origin/${head}`);
+    let conflit = false;
+    try { d.git("merge", "-q", "--no-edit", "origin/develop"); } catch { conflit = true; }
+    assert.equal(conflit, "docs/adr/README.md" in surDevelop, forme);
+    d.ecrire("docs/adr/README.md", pousse);
+    d.git("add", "-A");
+    d.git("commit", "-q", ...(conflit ? ["--no-edit"] : ["-m", "docs: régénère les index du lot"]));
+    d.git("push", "-q", "origin", `HEAD:refs/heads/${head}`);
+    d.git("switch", "-q", "--detach", "origin/develop");
+    await reprisEtFusionne(d, forme);
+  });
+});
+
+// Le générateur que develop change lit un fichier que seul `pnpm install` pose, comme une dépendance.
+test("develop change un générateur d'index et sa dépendance : la mise à jour du lot installe avant de régénérer ; installation en échec, lot ouvert puis repris", async () => {
+  const generateur = "import { readFileSync, writeFileSync } from 'node:fs';\nwriteFileSync('docs/adr/README.md', readFileSync('.git/dependance', 'utf8'));\n";
+  const formes = {
+    "sans conflit": { "docs/adr/ADR_9.md": "9\n" },
+    "index en conflit": adr(9),
+  };
+  await parForme(formes, async (forme, fichiers) => {
+    const { d } = await lotOuvert([{ ...trois[0], fichiers: adr(1) }, trois[1], trois[2]]);
+    const coupure = join(d.racine, "coupure");
+    writeFileSync(coupure, "");
+    d.outil("pnpm", `cat > /dev/null\n[ -f scripts/docs/dependance ] || exit 0\n[ ! -f "${coupure}" ] || exit 1\ncp scripts/docs/dependance .git/dependance`);
+    avancerDevelop(d, "autre", { ...fichiers, "scripts/docs/dependance": "neuf\n", "scripts/docs/adr-index.mjs": generateur });
     const r = await reprendre(d);
     assert.equal(r.status, 5, `${forme} : ${sortie(r)}`);
-    assert.match(dernier(r), /un index généré du lot n'est pas celui que sa commande produit \(docs\/adr\/README\.md\) : lot dissous/, forme);
-    assert.equal(lots(d)[0].state, "closed", forme);
-    assert.deepEqual(fusions(d), [], forme);
+    assert.match(dernier(r), /pnpm install en échec à la mise à jour du lot #33 avec develop : lot laissé ouvert/, forme);
+    ouvert(d, 33);
     propre(d);
+    rmSync(coupure);
+    await reprisEtFusionne(d, forme);
+    assert.equal(d.developDistant("docs/adr/README.md"), "neuf", forme);
   });
-
-  // La commande écrit un index neuf, puis échoue : rien ne reste dans l'arbre.
-  const { d } = await lotOuvert(index, {
-    prealable: (d) => {
-      const f = "scripts/docs/index-generes.json";
-      d.ecrire(f, JSON.stringify({ index: [...JSON.parse(d.lire(f)).index, { chemin: "docs/neuf.md", commande: "node scripts/docs/neuf.mjs" }] }));
-      d.ecrire("scripts/docs/neuf.mjs", "import { existsSync, writeFileSync } from 'node:fs';\nif (existsSync('../coupure')) { writeFileSync('docs/neuf.md', 'x'); process.exit(1); }\n");
-    },
-  });
-  writeFileSync(join(d.travail, "..", "coupure"), "");
-  const r = await reprendre(d);
-  assert.equal(r.status, 5, sortie(r));
-  assert.match(dernier(r), /régénération des index en échec à la reprise du lot #33 : lot laissé ouvert, reprise/);
-  ouvert(d, 33);
-  propre(d);
-  rmSync(join(d.travail, "..", "coupure"));
-  await reprisEtFusionne(d, "régénération en échec");
 });
 
 test("après la CI du lot : une PR reciblée le ferme ; un contrôle en panne (ascendance, conflits de la mise à jour, éligibilité en sortie 3) le laisse ouvert, puis il est repris", async () => {
@@ -1282,6 +1290,15 @@ test("un lot sain n'est jamais fermé par le contrôle de ses commits, forme par
   const rien = () => {};
   const formes = {
     "première PR en avance rapide": [trois, {}, rien],
+    // Seul le commit d'index passe par `pre-commit` : les fusions sans conflit jouent `pre-merge-commit`.
+    "index reformaté par un hook": [
+      index.map((p, k) => (k ? { ...p, fichiers: { [`docs/adr/ADR_${k + 1}.md`]: "x\n" } } : p)),
+      { avantLot: (d) => poserHook(d, "pre-commit", "echo reformaté >> docs/adr/README.md\ngit add docs/adr/README.md") },
+      (d) => {
+        d.git("fetch", "-q", "origin");
+        assert.match(d.git("show", `origin/${lots(d)[0].head}:docs/adr/README.md`), /reformaté$/, "le hook a reformaté l'index du lot");
+      },
+    ],
     "première PR par fusion": [trois, { avantLot: develop(1, { "docs/y.md": "y\n" }) }, rien],
     "conflit d'index": [index, { avantLot: develop(1, adr(9)) }, rien],
     "une mise à jour avec develop": [trois, {}, (d) => uneMiseAJour(d, 1, { "docs/y.md": "y\n" })],
