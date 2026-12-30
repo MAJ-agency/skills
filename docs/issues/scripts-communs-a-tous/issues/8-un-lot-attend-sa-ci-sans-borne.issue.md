@@ -66,3 +66,10 @@ Chaque banc qui prouve un comportement neuf échoue sur le code d'avant. Deux ba
 ## Comments
 
 - 2026-12-30 — Relu seul par un agent neuf : onze bloquants, corrigés dans les décisions 2, 4 à 8, 11, 12 et les surfaces.
+- 2026-12-30 — Choix pris en codant :
+  - **Décision 8, la première PR.** Quand elle part du sommet de `develop`, git la fait entrer dans le lot par avance rapide, sans commit de fusion : son sommet n'est le second parent de rien. La reprise accepte donc, pour cette première PR seulement, un sommet présent sur la ligne des premiers parents du lot au-dessus de `develop`.
+  - **Décision 8, les dépendances.** Elles s'installent après la mise en place de `capitaine/lot-<n>`, sur l'arbre du lot. Un échec de l'installation laisse le lot ouvert, sortie 5.
+  - **Décision 9.** La reprise se joue en tête de chaque tour, le premier compris, avant la relance des PR rouges.
+  - **Décision 7.** Un verrou dont la date ne se lit pas compte comme tenu par un autre capitaine. Une liste mal formée ne ferme le lot qu'après la lecture des verrous des PR qu'elle nomme encore.
+  - **Décision 6.** `develop` qui avance au moment même de la fusion laisse le lot ouvert, sortie 5. Une fusion dont la réponse s'est perdue se vérifie en relisant la PR du lot.
+  - **`return` dans une trappe.** Jouée depuis la trappe d'un signal, `lire_github` rendait le code d'avant la trappe : bash le fait pour un `return` sans valeur. Une lecture réussie passait pour une panne, et la branche d'un lot arrêté avant sa PR restait. `github.sh` écrit maintenant la valeur.

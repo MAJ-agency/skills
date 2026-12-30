@@ -58,6 +58,7 @@ echo boucle >> "${dir}/lancements"
 echo boucle "$@" >> "${dir}/arguments"
 echo boucle >> "${trace}"
 echo "\${BOUCLE_ECHEANCE-absente}" > "${dir}/echeance"
+echo "\${BOUCLE_RENDRE_LA_MAIN-absente}" > "${dir}/rendre"
 k=$(cat "${dir}/k" 2>/dev/null || echo 0)
 echo $((k+1)) > "${dir}/k"
 ${apresLancement}
@@ -104,7 +105,7 @@ cat "$f"
     const compte = Number(lire("compte") || 0);
     const lignes = lire("trace") ? lire("trace").split("\n") : [];
     const appels = lire("arguments") ? lire("arguments").split("\n") : [];
-    return { ...r, lancements, compte, trace: lignes, echeance: lire("echeance"), arguments: appels };
+    return { ...r, lancements, compte, trace: lignes, echeance: lire("echeance"), rendre: lire("rendre"), arguments: appels };
   };
   // Publie un contrat sur le develop d'origine depuis le clone (il peut citer `trace`, connue ici seulement).
   const publier = (c) => {
@@ -464,7 +465,7 @@ test("boot_id illisible : préparation jouée au démarrage, une ligne le dit, p
   assert.deepEqual(r2.trace, ["prep", "boucle", "boucle", "prep", "boucle"]);
 });
 
-test("défauts : durée 75 min, marge 40 min, et BOUCLE_ECHEANCE transmise à la boucle", () => {
+test("défauts : durée 75 min, marge 40 min ; BOUCLE_ECHEANCE et BOUCLE_RENDRE_LA_MAIN, dix minutes avant la limite, transmises à la boucle", () => {
   const avant = Math.floor(Date.now() / 1000);
   const r = veilleJouet([""], { args: ["--pause", "0.2", "--sondes", "0"] });
   assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -472,6 +473,7 @@ test("défauts : durée 75 min, marge 40 min, et BOUCLE_ECHEANCE transmise à la
   const echeance = Number(r.echeance);
   assert.ok(Number.isInteger(echeance), `échéance notée : ${r.echeance}`);
   assert.ok(Math.abs(echeance - (avant + 80 * 60)) <= 5, `échéance ${echeance}, attendue ${avant + 80 * 60}`);
+  assert.ok(Math.abs(Number(r.rendre) - (avant + 110 * 60)) <= 5, `instant ${r.rendre}, attendu ${avant + 110 * 60}`);
 });
 
 test("marge par défaut : `attenteCi` au-delà de 60 min l'allonge d'autant, pour qu'un passage finisse avant la limite ; --marge donnée l'emporte", () => {

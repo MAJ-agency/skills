@@ -639,9 +639,11 @@ lire_github() {
     esac
     shift
   done
+  # `return $?`, pas `return` : jouée depuis une trappe (la sortie d'un passage arrêté par un signal), bash rend avec
+  # `return` seul le code d'avant la trappe, et la lecture réussie passe pour une panne.
   if [ "$paginer" = 0 ]; then
     _lire_github_page "$route" "$route" "$avec_absent" "$absent"
-    return
+    return $?
   fi
   par_page=$(sed -nE 's/^[^?]*\?(.*&)?per_page=([0-9]+)(&.*)?$/\2/p' <<<"$route")
   if [ -z "$par_page" ]; then
@@ -653,7 +655,7 @@ lire_github() {
       printf 'GitHub illisible (%s) : plus de 50 pages\n' "$route" >&2
       return 5
     fi
-    lue=$(_lire_github_page "$route&page=$page" "$route" "$([ "$page" = 1 ] && echo "$avec_absent" || echo 0)" "$absent") || return
+    lue=$(_lire_github_page "$route&page=$page" "$route" "$([ "$page" = 1 ] && echo "$avec_absent" || echo 0)" "$absent") || return $?
     longueur=$(jq 'if type == "array" then length elif type == "object" and (.check_runs | type) == "array" then .check_runs | length else "sans" end' <<<"$lue" 2>/dev/null)
     if ! [[ "$longueur" =~ ^[0-9]+$ ]]; then
       # Le défaut de `--absent`, rendu sur un 404 de la page 1, n'est pas une page à mesurer.
@@ -1057,7 +1059,7 @@ exige_branche_a_jour() {
   esac
 }
 
-# Durée de l'attente de la CI d'un passage ou d'un lot, en minutes : `attenteCi` de .claude/chaine.json, un entier de 60 à
+# Durée de l'attente de la CI d'un passage (une PR seule, jamais un lot, que lot.sh attend sans borne), en minutes : `attenteCi` de .claude/chaine.json, un entier de 60 à
 # 100, lu sur origin/develop seulement (une PR ne règle pas l'attente du capitaine). Sans la clé ou sans contrat : 60 ;
 # mal formée : 60, dit sur la sortie d'erreur. 100 au plus : une tâche de fond du capitaine vit 120 minutes, et
 # `attendre_ci` peut attendre 10 minutes de plus le sommet et les checks. veille.sh allonge sa marge d'autant.
@@ -1084,13 +1086,33 @@ attente_ci_reglee() {
 # comme « encore en attente » ni comme « aucun check ». 6 réglage du dépôt (checks_exiges : une règle de checks exigés vide).
 # Au-delà de 60 min réglées, le verrou du passage (90 min) est rafraîchi toutes les 30 min d'attente, par
 # `rafraichir_passage` ou par la fonction que nomme ATTENDRE_CI_RAFRAICHIR (lot.sh, qui en tient plusieurs).
+# ATTENDRE_CI_SANS_BORNE=1 (lot.sh) : le verdict s'attend sans borne, jamais de retour 3 ; une lecture toutes les 30 s
+# pendant la première heure, comptée depuis la date du commit `<sommet>`, puis toutes les 5 min ; les verrous rafraîchis
+# avant 30 min d'attente ; à chaque heure pleine, la fonction que nomme ATTENDRE_CI_JOURNAL reçoit les minutes et les
+# contrôles en attente. ATTENDRE_CI_RENDRE_A (secondes depuis l'époque Unix) : aucune pause, celles du début comprises,
+# ne dépasse cet instant ; atteint, retour 7. Sans ces variables, rien ne change.
+pause_ci() { # <secondes> ; retour 7 : l'instant ATTENDRE_CI_RENDRE_A est atteint
+  local s=$1 reste
+  if [ -n "${ATTENDRE_CI_RENDRE_A:-}" ]; then
+    reste=$((ATTENDRE_CI_RENDRE_A - $(date +%s)))
+    [ "$reste" -gt 0 ] || return 7
+    [ "$s" -le "$reste" ] || s=$reste
+  fi
+  sleep "$s" || :
+}
 attendre_ci() {
-  local n=$1 sommet=$2 requis etats rouges attente nom c vu s depuis tours i
+  local n=$1 sommet=$2 requis etats rouges attente nom c vu s depuis tours i sans_borne=${ATTENDRE_CI_SANS_BORNE:-0}
+  local origine=0 rafraichi=0 heures=0 age t
+  if [ "$sans_borne" = 1 ]; then
+    rafraichi=$(date +%s)
+    origine=$(git show -s --format=%ct "$sommet" 2>/dev/null) && [[ "$origine" =~ ^[0-9]+$ ]] || origine=$rafraichi
+    heures=$(((rafraichi - origine) / 3600))
+  fi
   tours=$(($(attente_ci_reglee) * 2)) # une lecture toutes les 30 s
   for _ in $(seq 1 60); do
     s=$(pr_sommet "$n") || return 5
     [ "$s" = "$sommet" ] && break
-    sleep 5
+    pause_ci 5 || return 7
   done
   requis=$(checks_exiges) || return $? # 5 illisible, 6 réglage du dépôt
   requis=$(jq -r '.[]' <<<"$requis")
@@ -1102,35 +1124,47 @@ attendre_ci() {
     # Pas de `grep -q` : sous pipefail, `gh` tué par SIGPIPE ferait échouer le test. La liste passe par l'environnement :
     # l'awk de macOS refuse une variable `-v` de plusieurs lignes.
     [ "$(printf '%s\n' "$etats" | REQUIS="$requis" awk -F '\t' 'BEGIN { n = split(ENVIRON["REQUIS"], t, "\n"); for (i = 1; i <= n; i++) if (t[i] != "") e[t[i]] = 1 } ($1 in e) { v = 1 } END { print v + 0 }')" = 1 ] && { vu=1; break; }
-    sleep 10
+    pause_ci 10 || return 7
   done
   [ "$vu" = 1 ] || return 2
-  for i in $(seq 1 "$tours"); do
-    [ "$tours" -le 120 ] || [ $((i % 60)) != 0 ] || "${ATTENDRE_CI_RAFRAICHIR:-rafraichir_passage}" >&2
+  i=0
+  attente=''
+  while [ "$sans_borne" = 1 ] || [ "$i" -lt "$tours" ]; do
+    i=$((i + 1))
+    [ "$sans_borne" = 1 ] || [ "$tours" -le 120 ] || [ $((i % 60)) != 0 ] || "${ATTENDRE_CI_RAFRAICHIR:-rafraichir_passage}" >&2
     etats=$(checks_commit "$sommet" "$depuis") || return 5
-    attente=0
+    attente=''
     rouges=''
     while IFS= read -r nom; do
       c=$(printf '%s\n' "$etats" | awk -F '\t' -v n="$nom" '$1 == n { c = $2 } END { print c }')
       case "$c" in
         SUCCESS | SKIPPED | NEUTRAL) ;;
         FAILURE | CANCELLED | TIMED_OUT | ACTION_REQUIRED | STARTUP_FAILURE | ERROR) rouges="$rouges  $nom : $c"$'\n' ;;
-        *) attente=1 ;;
+        *) attente="$attente${attente:+, }$nom" ;;
       esac
     done <<<"$requis"
     if [ -n "$rouges" ]; then printf '%s' "$rouges"; return 1; fi
-    [ "$attente" = 1 ] || return 0
+    [ -n "$attente" ] || return 0
     if [ "${ATTENDRE_CI_FIGEE:-0}" = 1 ]; then
       c=$(etat_ci_des_lignes "$etats" "$(jq -Rnc '[inputs | select(. != "")]' <<<"$requis")")
       case "$c" in "figée : "*) printf '%s\n' "${c#figée : }"; return 4 ;; esac
     fi
-    sleep 30
+    s=30
+    if [ "$sans_borne" = 1 ]; then
+      t=$(date +%s)
+      age=$((t - origine))
+      [ "$age" -lt 3600 ] || s=300
+      if [ $((age / 3600)) -gt "$heures" ]; then
+        heures=$((age / 3600))
+        "${ATTENDRE_CI_JOURNAL:-:}" $((age / 60)) "$attente"
+      fi
+      if [ $((t + s - rafraichi)) -ge 1800 ]; then
+        "${ATTENDRE_CI_RAFRAICHIR:-rafraichir_passage}" >&2
+        rafraichi=$t
+      fi
+    fi
+    pause_ci "$s" || return 7
   done
-  attente=''
-  while IFS= read -r nom; do
-    c=$(printf '%s\n' "$etats" | awk -F '\t' -v n="$nom" '$1 == n { c = $2 } END { print c }')
-    case "$c" in SUCCESS | SKIPPED | NEUTRAL) ;; *) attente="$attente${attente:+, }$nom" ;; esac
-  done <<<"$requis"
   printf '%s\n' "$attente"
   return 3
 }
@@ -1226,7 +1260,7 @@ fi
 epoch_passage() {
   if [[ "${PASSAGE_HORLOGE_BANC-}" =~ ^[0-9]{1,12}$ ]]; then
     printf '%s\n' "$PASSAGE_HORLOGE_BANC"
-    return
+    return 0
   fi
   date -u +%s
 }
@@ -1268,6 +1302,43 @@ FILTRE_PASSAGE='def marque: [.body | match("<!-- capitaine:passage ([A-Za-z0-9_-
   | { tenu: ([$vivantes[] | select(.m != $moi and .id < $mien and .date > $t - 5400)]
         | sort_by(.id) | first | if . == null then null else "\(.m) \(.date | todate)" end),
       anciens: [$vivantes[] | select(.m == $moi) | .id] }'
+# Les verrous vivants de la PR `<n>`, lus sans rien écrire : la décision de `FILTRE_PASSAGE`, comme la lirait un passage
+# qui poserait sa marque maintenant (`mien` au-dessus de tout id, `cree` à l'heure de `epoch_passage`) : { tenu, anciens }.
+# Retours : 5 lecture GitHub en panne ; 1 une date illisible.
+verrous_de() {
+  local lus
+  lus=$(lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate) || return 5
+  jq -cs --arg moi "$CAPITAINE_ID" --argjson mien 9007199254740991 --arg cree "$(jq -nr --argjson e "$(epoch_passage)" '$e | todate')" \
+    "$FILTRE_PASSAGE" <<<"$lus" 2>/dev/null || return 1
+}
+# Les lots ouverts (lot.sh) : les PR de tête `lot/…` du dépôt lui-même, vers develop, écrites par un compte de
+# l'organisation, dont le corps commence par la marque `<!-- lot-capitaine <CAPITAINE_ID> -->`. Un tableau JSON, le plus
+# ancien d'abord : { n, capitaine, branche, sommet, prises: [{ n, sha, titre }], citees, forme }. `prises` : les
+# lignes « - <titre> (#<n>) — `<sha>` » du corps ; `sommet` : celui de la ligne « Sommet du lot : `<sha>` » ; `forme` :
+# false si l'une de ces lignes est mal formée, répétée ou absente ; `citees` : les numéros des PR prises ; d'une liste
+# mal formée, tous ceux qui s'y lisent. Entrée : des PR en JSON REST (pages d'une liste, ou une PR).
+filtre_lots() {
+  jq -cs '[.[] | if type == "array" then .[] else . end
+    | select(.state == "open" and .base.ref == "develop" and (.head.ref | startswith("lot/")))
+    | select((.head.repo.full_name // "") != "" and .head.repo.full_name == .base.repo.full_name)
+    | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+    | ((.body // "") | gsub("\r"; "")) as $corps
+    | ($corps | capture("^<!-- lot-capitaine (?<id>[A-Za-z0-9_-]{1,100}) -->\n")? // null) as $marque
+    | select($marque != null)
+    | [$corps | split("\n")[] | select(startswith("- "))] as $lignes
+    | [$lignes[] | capture("^- (?<titre>.*) \\(#(?<n>[0-9]{1,12})\\) — `(?<sha>[0-9a-f]{40})`$")? | .n |= tonumber] as $prises
+    | [$corps | split("\n")[] | select(startswith("Sommet du lot"))] as $sommets
+    | ([$sommets[] | capture("^Sommet du lot : `(?<s>[0-9a-f]{40})`$")? | .s] | first // "") as $sommet
+    | (($prises | length) >= 2 and ($prises | length) == ($lignes | length) and ($sommets | length) == 1 and $sommet != ""
+        and ([$prises[].n] | unique | length) == ($prises | length)) as $forme
+    | { n: .number, capitaine: $marque.id, branche: .head.ref, sommet: $sommet, prises: $prises, forme: $forme,
+        citees: (if $forme then [$prises[].n] else [$lignes[] | scan("\\(#([0-9]{1,12})\\)")[0] | tonumber] | unique end) }] | sort_by(.n)' 2>/dev/null
+}
+lots_ouverts() { # retour 5 : GitHub illisible
+  local lus
+  lus=$(lire_github "$DEPOT/pulls?state=open&base=develop&per_page=100" --paginate) || return 5
+  filtre_lots <<<"$lus" || { echo "GitHub illisible ($DEPOT/pulls) : PR d'une forme inattendue" >&2; return 5; }
+}
 # Pose le verrou sur la PR `<n>` (CAPITAINE_ID valide exigé de l'appelant). Retours : 0 pris par ce capitaine
 # (PASSAGE_COMMENTAIRE gardé, la trappe de l'appelant doit jouer finir_passage) ; 1 tenu par un autre capitaine,
 # son propre commentaire retiré, motif dans PASSAGE_MOTIF ; 2 pose impossible (écriture refusée) ; 3 lecture des
