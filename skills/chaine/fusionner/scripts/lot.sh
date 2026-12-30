@@ -17,7 +17,8 @@
 #      de squash, jamais de rebase : sa tête testée devient un parent). Attend le lot suivant, rien n'étant résolu : une PR
 #      en conflit avec le lot hors des index régénérés (ceux qui ont une `commande`, `lire_regeneres`), une PR qui partage
 #      avec lui des commits absents de develop (`sans_commit_du_lot`), une PR dont un hook git change le contenu à la
-#      fusion (`meme_fusion`). Index générés régénérés une fois sur le sommet du lot.
+#      fusion (`meme_fusion`). Index générés régénérés une fois sur le sommet du lot. Les réglages git qui changent le
+#      résultat d'une fusion sont fixés par le script (`regler_git`), quelle que soit la configuration de la machine.
 #   3. Moins de deux PR prises : aucun lot, `classique #<première>`, sortie 7.
 #   4. Contrôle du contenu (`lot_reconnu` : le lot ne porte que ses PR, develop et des index régénérés), avant ce push comme
 #      avant celui d'une mise à jour ; push de `lot/<AAAAMMJJ-HHMM>-<première>` sous les hooks du projet, puis PR `lot/…` → develop, ouverte aussitôt
@@ -44,8 +45,8 @@
 #      étiquettes, sa base, sa tête ; changée : lot fermé), le contenu du lot au sommet écrit (`lot_reconnu` : un commit
 #      que le capitaine n'écrit pas ferme le lot), l'éligibilité de chaque PR ; alors seulement, le lot se place et
 #      s'exécute ici : la mise à jour avec develop poussée sans que le corps la porte, recalculée à l'identique (sinon lot
-#      fermé), la marque réécrite, les dépendances, puis
-#      l'étape 5 avec tous ses contrôles. Avant l'ouverture de la PR du lot, un arrêt termine les verrous et supprime la
+#      fermé), la marque réécrite, les dépendances, les index régénérés (l'un change : lot fermé ; en échec : lot ouvert),
+#      puis l'étape 5 avec tous ses contrôles. Avant l'ouverture de la PR du lot, un arrêt termine les verrous et supprime la
 #      branche déjà poussée.
 #   8. Rouge : la PR du lot est commentée et fermée ; ses PR gardent `à-fusionner` et deviennent SUSPECTES
 #      (`<git-common-dir>/lot-suspects` : « taille <s> » puis les numéros) : dichotomie. Tant qu'une suspecte est dans les
@@ -58,10 +59,10 @@
 #   7  aucun lot (désactivé, première candidate non groupable, moins de deux PR) : la dernière ligne `classique #<n>`
 #      nomme la PR à passer seule
 #   8  LOT ROUGE : checks exigés rouges sur le sommet du lot ; PR du lot fermée, suspectes notées, aucune PR renvoyée
-#   3  lot impossible à juger (contenu changé par un hook git, push refusé, PR du lot refusée, CI non déclenchée, fusion refusée durablement) : PR du lot
+#   3  lot impossible à juger (contenu d'un commit changé, push refusé, PR du lot refusée, CI non déclenchée, fusion refusée durablement) : PR du lot
 #      fermée ; la boucle suspend les lots jusqu'à sa fin et passe les PR seules
 #   5  reprise au tour suivant. Lot fermé, puis reformé : develop bougé trois fois, une PR prise changée (sommet,
-#      étiquette, verdict) ou en conflit avec develop, une tête, une liste ou un commit de lot étrangers. Lot laissé ouvert,
+#      étiquette, verdict) ou en conflit avec develop, une tête, une liste, un commit ou un index de lot étrangers. Lot laissé ouvert,
 #      puis repris : GitHub ou origin illisible, git ou un contrôle en panne
 #   9  EN ATTENTE : l'instant de la veille est atteint, lot laissé ouvert ; la boucle finit, le lancement suivant le reprend
 #   6  worktree du capitaine pas propre · 12 arbre du merge ≠ arbre testé · 64 usage, CAPITAINE_ID, abandon refusé · 69 jq
@@ -85,6 +86,18 @@ unset LOT_COPIE
 cd "$(git rev-parse --show-toplevel)"
 COMMUN=$(git rev-parse --path-format=absolute --git-common-dir)
 SUSPECTS="$COMMUN/lot-suspects"
+# Une même fusion rend le même arbre sur toute machine : ces réglages valent pour toutes les commandes git du script et de
+# ce qu'il lance, à la suite des `GIT_CONFIG_*` déjà posés (jeton, proxy, réécriture d'URL), jamais à leur place.
+regler_git() { # <clé> <valeur> …
+  local n=${GIT_CONFIG_COUNT:-0}
+  while [ "$#" -gt 0 ]; do
+    export "GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"
+    n=$((n + 1))
+    shift 2
+  done
+  export GIT_CONFIG_COUNT=$n
+}
+regler_git merge.directoryRenames conflict merge.renames true diff.algorithm histogram
 
 log() { printf '[lot] %s\n' "$*"; }
 sortir() { log "$2"; exit "$1"; }
@@ -221,7 +234,9 @@ titre_du_lot() { echo "chore(lot): ${#PRISES[@]} PR ($(printf '#%s, ' "${PRISES[
 ecrire_corps() { gh api -X PATCH "$DEPOT/pulls/$LOT_PR" -f body="$(corps_lot "$1")" >/dev/null </dev/null; }
 
 # Les index régénérés : ceux qui ont une `commande` dans la liste d'origin/develop, jamais dans celle du lot. Leur contenu
-# n'est pas comparé, la CI exigée le contrôle ; un index sans `commande` se compare comme tout fichier. Retour 1 : illisible.
+# n'est pas comparé ici : la reprise les régénère sur le sommet du lot (`index_du_lot_a_jour`), la CI ne juge pas ceux que
+# leur chemin littéral dispense (`index-a-jour.sh`). Un index sans `commande` se compare comme tout fichier. Retour 1 :
+# illisible.
 REGENERES=''
 lire_regeneres() {
   local liste='{"index":[]}' presente
@@ -231,6 +246,19 @@ lire_regeneres() {
   REGENERES=$(jq -r '[.index[] | objects | select((.commande // "") != "") | .chemin | select(. != "")
     | gsub("(?<c>[.+?^${}()|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; "[^/]+")] | "^(" + join("|") + ")$"' <<<"$liste" 2>/dev/null) &&
     [ -n "$REGENERES" ]
+}
+# Rend l'arbre après une régénération, en échec comprise : un index neuf, non suivi, resterait après un `git reset` seul.
+rendre_les_index() { ajouter_index >/dev/null 2>&1 || :; git reset -q --hard; }
+# Les index du sommet placé ici sont-ils ceux que leur commande produit ? Retours : 0 oui ; 1 non, le premier dans
+# INDEX_FAUX ; 2 régénération en échec. L'arbre est rendu propre.
+INDEX_FAUX=''
+index_du_lot_a_jour() {
+  local rc=0
+  INDEX_FAUX=''
+  if ! regenerer_index || ! INDEX_FAUX=$(git -c core.quotePath=false diff --cached --no-renames --name-only); then rc=2
+  elif [ -n "$INDEX_FAUX" ]; then INDEX_FAUX=${INDEX_FAUX%%$'\n'*} rc=1; fi
+  rendre_les_index
+  return "$rc"
 }
 # <chemins>, un par ligne, en portent-ils un hors des index régénérés ? Retours : 0 oui ; 1 non ; 2 contrôle en panne.
 hors_regeneres() {
@@ -322,13 +350,17 @@ raison_changee() {
 }
 # La PR prise de rang <i> est-elle éligible à son sommet (passer.sh --eligibilite) ? Seules ses sorties 0, 4 et 7 jugent la
 # PR ; toute autre (GitHub ou origin illisible, garde en échec, signal) est une panne. Retours : 0 oui ; 1 non ; 2 panne.
-# La sortie et sa dernière ligne dans INELIGIBLE.
+# La sortie et sa dernière ligne dans INELIGIBLE. Un régime illisible (sortie 0) peut venir d'une panne d'un instant : un
+# second essai, puis la PR est jugée, car une clé mal formée sur develop bloquerait la file sans fin.
 INELIGIBLE=''
 eligible() {
-  local elig rc n=${PRISES[$1]}
-  elig=$(bash "$LOT_OUTILS/passer.sh" --eligibilite "$n" </dev/null 2>&1) && rc=0 || rc=$?
-  elig=$({ grep . <<<"$elig" || true; } | tail -n 1 | tr -d '\r')
-  INELIGIBLE="sortie $rc : ${elig#\[#$n\] }"
+  local elig rc essai n=${PRISES[$1]}
+  for essai in 1 2; do
+    elig=$(bash "$LOT_OUTILS/passer.sh" --eligibilite "$n" </dev/null 2>&1) && rc=0 || rc=$?
+    elig=$({ grep . <<<"$elig" || true; } | tail -n 1 | tr -d '\r')
+    INELIGIBLE="sortie $rc : ${elig#\[#$n\] }"
+    [ "$rc" = 0 ] && [[ "$elig" == *"régime illisible"* ]] || break
+  done
   case $rc in
     0) [[ "$elig" == *"régime 8, éligible au sommet ${SOMMETS[$1]}" ]] || return 1 ;;
     4 | 7) return 1 ;;
@@ -420,7 +452,7 @@ mise_a_jour_du_sommet() { # <sommet écrit> <tête>
   rc=1
   if ! pnpm install --frozen-lockfile --prefer-offline >/dev/null 2>&1 || ! regenerer_index || ! arbre=$(git write-tree); then rc=2
   elif [ "$arbre" = "$voulu" ]; then rc=0; fi
-  git reset -q --hard
+  rendre_les_index
   return "$rc"
 }
 # shellcheck disable=SC2086  # `citees` : des numéros séparés par des espaces
@@ -532,6 +564,12 @@ reprendre_lot() {
   LOCALE="capitaine/lot-${PRISES[0]}"
   git switch -q -C "$LOCALE" "$sommet" || sortir 5 "branche $LOCALE non replacée sur le lot #$numero : lot laissé ouvert, reprise"
   pnpm install --frozen-lockfile --prefer-offline >/dev/null 2>&1 || sortir 5 "pnpm install en échec à la reprise du lot #$numero : lot laissé ouvert, reprise"
+  index_du_lot_a_jour && rc=0 || rc=$?
+  case $rc in
+    0) ;;
+    1) sortir_ferme 5 "un index généré du lot n'est pas celui que sa commande produit ($INDEX_FAUX) : lot dissous, reformé au tour suivant" ;;
+    *) sortir 5 "régénération des index en échec à la reprise du lot #$numero : lot laissé ouvert, reprise" ;;
+  esac
   # Toutes ses PR suspectes : un lot de dichotomie. Sans le fichier (machine neuve), un lot ordinaire.
   if [ -f "$SUSPECTS" ]; then
     suspectes_actives=1
@@ -719,7 +757,7 @@ fi
 lot_reconnu HEAD && rc=0 || rc=$?
 case $rc in
   0) ;;
-  1) sortir_ferme 3 "un hook git a changé le contenu d'un commit du lot (${INCONNU:0:7}) : rien n'est poussé, lots suspendus, les PR passent seules" ;;
+  1) sortir_ferme 3 "un hook git, ou la commande d'un index qui écrit aussi un index déclaré sans « commande », a changé le contenu d'un commit du lot (${INCONNU:0:7}) : rien n'est poussé, lots suspendus, les PR passent seules" ;;
   *) sortir_ferme 5 "commits du lot non recalculés sur cette machine (git en échec) : reprise" ;;
 esac
 
@@ -806,7 +844,7 @@ while :; do
   log "verdicts relus juste avant la fusion : ${PRISES[*]}"
   rapatrier_develop || sortir 5 "origin illisible avant la fusion du lot #$LOT_PR : lot laissé ouvert, reprise"
   lire_regeneres || sortir 5 "liste des index générés d'origin/develop illisible : lot #$LOT_PR laissé ouvert, reprise"
-  verdict=$(ascendance "$sommet" origin/develop) || sortir_ferme 3 "contrôle d'ascendance du lot illisible (cause ci-dessus)"
+  verdict=$(ascendance "$sommet" origin/develop) || sortir 5 "contrôle d'ascendance du lot #$LOT_PR illisible (cause ci-dessus) : lot laissé ouvert, reprise"
   # `ascendance` compte tout index déclaré : celui qui n'a pas de `commande` n'est pas régénéré, son conflit en est un.
   if [ "${verdict%%$'\n'*}" = conflit-index ]; then
     hors_regeneres "$(sed 1d <<<"$verdict")" && rc=0 || rc=$?
@@ -825,6 +863,7 @@ while :; do
       if ! fusionner_avec origin/develop >/dev/null 2>&1; then
         conflits=$(git diff --name-only --diff-filter=U)
         hors_regeneres "$conflits" && rc=0 || rc=$?
+        [ "$rc" != 2 ] || { annuler_fusion; sortir 5 "conflits du lot #$LOT_PR avec develop illisibles sur cette machine : lot laissé ouvert, reprise"; }
         [ -n "$conflits" ] && [ "$rc" = 1 ] ||
           { annuler_fusion; sortir_ferme 3 "mise à jour du lot avec develop refusée (hook git, ou conflit hors index)"; }
         git checkout --theirs -- $conflits && git add -- $conflits
@@ -838,7 +877,7 @@ while :; do
       lot_reconnu HEAD && rc=0 || rc=$?
       case $rc in
         0) ;;
-        1) sortir_ferme 3 "un hook git a changé le contenu d'un commit du lot (${INCONNU:0:7}) à la mise à jour avec develop : rien n'est poussé, lots suspendus" ;;
+        1) sortir_ferme 3 "un hook git, ou la commande d'un index qui écrit aussi un index déclaré sans « commande », a changé le contenu d'un commit du lot (${INCONNU:0:7}) à la mise à jour avec develop : rien n'est poussé, lots suspendus" ;;
         *) sortir 5 "commits du lot #$LOT_PR non recalculés sur cette machine (git en échec) : lot laissé ouvert, reprise" ;;
       esac
       pousser "HEAD:refs/heads/$BRANCHE_LOT" "$BRANCHE_LOT" "$sommet" && rc=0 || rc=$?

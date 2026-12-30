@@ -816,6 +816,7 @@ test("boucle.sh : l'instant de la veille atteint pendant un lot, la boucle finit
 
 // ── Un lot ne contient que ses PR : le corps de sa PR et sa branche se modifient avec l'écriture sur le dépôt ───────
 const VRAI_GIT = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+const VRAI_GREP = execFileSync("sh", ["-c", "command -v grep"], { encoding: "utf8" }).trim();
 const lireOuVide = (f) => (existsSync(f) ? readFileSync(f, "utf8") : "");
 const pnpmJoues = (d) => lireOuVide(join(d.racine, "faux-gh", "pnpm.log"));
 // `git` note ses arguments, et sort en 128 sur ceux que `panne` contient (tant qu'elle est posée).
@@ -842,10 +843,13 @@ async function lotOuvert(prs = trois, { contrat = CONTRAT, prealable, avantLot =
   return { ...j, numero: lots(d)[0].number };
 }
 const parForme = (formes, jouer) => Promise.all(Object.entries(formes).map(([forme, cas]) => jouer(forme, cas)));
-// Un commit de plus sur develop, poussé.
+// Un commit de plus sur develop, poussé. Un fichier à `null` est supprimé.
 const avancerDevelop = (d, nom, fichiers) => {
   d.git("fetch", "-q", "origin");
-  const sha = d.branche(nom, "origin/develop", fichiers);
+  d.git("switch", "-q", "--detach", "origin/develop");
+  for (const [f, texte] of Object.entries(fichiers)) texte === null ? d.git("rm", "-q", "--", f) : d.ecrire(f, texte);
+  d.commit(`feat: ${nom}`);
+  const sha = d.git("rev-parse", "HEAD");
   d.git("push", "-q", "origin", `${sha}:refs/heads/develop`);
   d.git("fetch", "-q", "origin");
   d.git("switch", "-q", "--detach", "origin/develop");
@@ -1016,6 +1020,146 @@ test("une panne pendant les contrôles d'une reprise ne juge rien : sortie 5, lo
   });
 });
 
+// Un index à `commande` n'est pas comparé par `lot_reconnu` : la reprise le régénère sur le sommet du lot.
+test("un lot repris dont un index généré n'est pas celui que sa commande produit : lot fermé avant toute CI ; régénération en échec, lot ouvert puis repris", async () => {
+  const index = [{ ...trois[0], fichiers: adr(1) }, trois[1], trois[2]];
+  const faux = (d) => (d.ecrire("docs/adr/README.md", "- ADR_1.md\n- intrus.md\n"), d.git("add", "-A"));
+  const formes = {
+    "dans un commit à part": (d) => falsifier(d, () => (faux(d), d.git("commit", "-q", "-m", "docs: régénère les index du lot"))),
+    "dans la fusion d'une PR": (d, shas) => falsifier(d, () => {
+      d.git("reset", "-q", "--hard", d.git("log", "--first-parent", "--format=%H", "--merges", "-n", "1") + "^1");
+      d.git("merge", "-q", "--no-commit", "--no-ff", shas[32]);
+      faux(d);
+      d.git("commit", "-q", "--no-edit");
+    }),
+  };
+  await parForme(formes, async (forme, attaque) => {
+    const { d, shas } = await lotOuvert(index);
+    attaque(d, shas);
+    const r = await reprendre(d);
+    assert.equal(r.status, 5, `${forme} : ${sortie(r)}`);
+    assert.match(dernier(r), /un index généré du lot n'est pas celui que sa commande produit \(docs\/adr\/README\.md\) : lot dissous/, forme);
+    assert.equal(lots(d)[0].state, "closed", forme);
+    assert.deepEqual(fusions(d), [], forme);
+    propre(d);
+  });
+
+  // La commande écrit un index neuf, puis échoue : rien ne reste dans l'arbre.
+  const { d } = await lotOuvert(index, {
+    prealable: (d) => {
+      const f = "scripts/docs/index-generes.json";
+      d.ecrire(f, JSON.stringify({ index: [...JSON.parse(d.lire(f)).index, { chemin: "docs/neuf.md", commande: "node scripts/docs/neuf.mjs" }] }));
+      d.ecrire("scripts/docs/neuf.mjs", "import { existsSync, writeFileSync } from 'node:fs';\nif (existsSync('../coupure')) { writeFileSync('docs/neuf.md', 'x'); process.exit(1); }\n");
+    },
+  });
+  writeFileSync(join(d.travail, "..", "coupure"), "");
+  const r = await reprendre(d);
+  assert.equal(r.status, 5, sortie(r));
+  assert.match(dernier(r), /régénération des index en échec à la reprise du lot #33 : lot laissé ouvert, reprise/);
+  ouvert(d, 33);
+  propre(d);
+  rmSync(join(d.travail, "..", "coupure"));
+  await reprisEtFusionne(d, "régénération en échec");
+});
+
+test("après la CI du lot : une PR reciblée le ferme ; un contrôle en panne (ascendance, conflits de la mise à jour, éligibilité en sortie 3) le laisse ouvert, puis il est repris", async () => {
+  const { d: r0 } = await lotOuvert();
+  r0.github({ checks: { "*": { qualite: ["IN_PROGRESS", "IN_PROGRESS", "SUCCESS"] } }, lectures: {} });
+  r0.oublierLesPauses();
+  r0.aLaPause(1, surLEtat(r0, "e.pulls.find((p)=>p.number===32).base='sujet/x'"));
+  const r = await reprendre(r0);
+  assert.equal(r.status, 5, sortie(r));
+  assert.match(dernier(r), /#32 a changé .*\(base hors develop\)/);
+  assert.equal(pull(r0, 33).state, "closed");
+  assert.deepEqual(fusions(r0), []);
+  propre(r0);
+
+  const index = [{ ...trois[0], fichiers: adr(1) }, trois[1], trois[2]];
+  const enPanne = {
+    "ascendance": [trois, () => {}, (d) => surveillerGit(d, "merge-base --is-ancestor origin/develop"), /contrôle d'ascendance du lot #33 illisible/],
+    // `grep` n'échoue que sur les conflits de la fusion en cours, dans l'arbre.
+    "conflits de la mise à jour": [
+      index, (d) => avancerDevelop(d, "autre", adr(9)),
+      (d) => d.outil("grep", `if [ -f "${join(d.travail, ".git", "MERGE_HEAD")}" ]; then exit 2; fi\nexec ${VRAI_GREP} "$@"`),
+      /conflits du lot #33 avec develop illisibles sur cette machine/,
+    ],
+    "éligibilité en sortie 3": [
+      trois, () => {},
+      (d) => {
+        d.outil("node", `case "$*" in *"revue-exigee.mjs"*"--ouverte"*) [ ! -f "${join(d.racine, "coupure")}" ] || exit 9 ;; esac\nexec "${process.execPath}" "$@"`);
+        d.github({ checks: { "*": { qualite: ["IN_PROGRESS", "IN_PROGRESS", "SUCCESS"] } }, lectures: {} });
+        d.oublierLesPauses();
+        d.aLaPause(1, `: > "${join(d.racine, "coupure")}"`);
+      },
+      /contrôle en panne \(sortie 3 : revue du capitaine en échec.*lot #33 laissé ouvert/,
+    ],
+  };
+  await parForme(enPanne, async (forme, [prs, avant, poser, motif]) => {
+    const { d } = await lotOuvert(prs);
+    avant(d);
+    poser(d);
+    const s = await reprendre(d);
+    for (const nom of ["git", "grep", "node"]) rmSync(join(d.racine, "bin", nom), { force: true });
+    d.aLaPause(0);
+    assert.equal(s.status, 5, `${forme} : ${sortie(s)}`);
+    assert.match(dernier(s), motif, forme);
+    ouvert(d, 33);
+    propre(d);
+    await reprisEtFusionne(d, forme);
+  });
+});
+
+test("régime d'une PR illisible à la reprise : un second essai le relit et le lot est fusionné ; encore illisible, le lot est fermé", async () => {
+  for (const [forme, pannes] of [["une fois", 1], ["toujours", 99]]) {
+    const { d } = await lotOuvert();
+    const f = join(d.racine, "regimes");
+    writeFileSync(f, "");
+    d.outil("node", `case "$*" in *regimeDeLaPr*) echo x >> "${f}"; [ "$(wc -l < "${f}")" -gt ${pannes} ] || exit 1 ;; esac\nexec "${process.execPath}" "$@"`);
+    if (pannes === 1) await reprisEtFusionne(d, forme);
+    else {
+      const r = await reprendre(d);
+      assert.equal(r.status, 5, sortie(r));
+      assert.match(dernier(r), /#30 n'est pas éligible à la reprise du lot \(sortie 0 : .*régime illisible/);
+      assert.equal(readFileSync(f, "utf8"), "x\nx\n", "deux essais, pas plus");
+      assert.equal(pull(d, 33).state, "closed");
+      assert.deepEqual(fusions(d), []);
+      propre(d);
+    }
+  }
+});
+
+test("les réglages de fusion de la machine ne changent pas le lot : construit sur un clone réglé, repris sur un clone qui ne l'est pas ; une entrée GIT_CONFIG_* déjà posée reste lue", async () => {
+  const long = "1\n2\n3\n4\n5\n6\n7\n8\n";
+  const prs = [
+    { ...trois[0], fichiers: { "docs/long.md": null, "docs/renomme.md": long } },
+    { ...trois[1], fichiers: { "docs/avant/neuf.md": "neuf\n" } },
+    trois[2],
+  ];
+  const { d } = await lotOuvert(prs, {
+    prealable: (d) => (d.ecrire("docs/long.md", long), d.ecrire("docs/avant/un.md", `un\n${long}`), d.ecrire("docs/avant/deux.md", `deux\n${long}`)),
+    avantLot: (d) => {
+      avancerDevelop(d, "autre", {
+        "docs/long.md": long.replace("1", "un"),
+        "docs/avant/un.md": null, "docs/avant/deux.md": null, "docs/apres/un.md": `un\n${long}`, "docs/apres/deux.md": `deux\n${long}`,
+      });
+      for (const [cle, valeur] of [["merge.directoryRenames", "false"], ["merge.renames", "false"], ["diff.algorithm", "patience"]]) d.git("config", cle, valeur);
+    },
+  });
+  // La PR en conflit aux réglages fixés attend dès la construction ; celle qui renomme un fichier est prise.
+  assert.deepEqual([...lots(d)[0].body.matchAll(/^- .*\(#(\d+)\)/gm)].map((m) => m[1]), ["30", "32"]);
+  const cwd = join(d.racine, "neuf");
+  execFileSync("git", ["clone", "-q", `file://${d.origine}`, cwd], { env: d.env });
+  await reprisEtFusionne(d, "clone sans réglage", { cwd });
+
+  // L'adresse du distant ne se résout que par l'entrée posée avant le lancement.
+  const { d: e } = monter(trois.slice(0, 2));
+  const adresse = e.git("remote", "get-url", "origin");
+  e.git("remote", "set-url", "origin", "reecrit:depot");
+  const r = await lancerEnGroupe(e, [LOT, 30, 31], { env: { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${adresse}.insteadOf`, GIT_CONFIG_VALUE_0: "reecrit:depot" } });
+  assert.equal(r.status, 0, sortie(r));
+  assert.equal(fusions(e).length, 1);
+});
+
 test("à la construction : une PR partie d'une autre PR du lot attend le lot suivant ; git en panne à ce contrôle, sortie 5, verrous terminés, aucune PR jugée", async () => {
   const { d, shas } = monter(trois);
   annulerLaPremiere(d, shas);
@@ -1064,7 +1208,7 @@ test("un hook git qui change le contenu du commit d'index ou de la mise à jour 
   const r = await lancerEnGroupe(d, [LOT, 30, 31]);
   gitNormal(d);
   assert.equal(r.status, 3, sortie(r));
-  assert.match(dernier(r), /un hook git a changé le contenu d'un commit du lot \([0-9a-f]{7}\) : rien n'est poussé/);
+  assert.match(dernier(r), /un hook git, ou la commande d'un index .*, a changé le contenu d'un commit du lot \([0-9a-f]{7}\) : rien n'est poussé/);
   assert.deepEqual(pousses().filter((l) => /^push /.test(l)), []);
   assert.deepEqual(lots(d), []);
   for (const n of [30, 31]) assert.deepEqual(verrousVivants(d, n), []);
@@ -1077,11 +1221,23 @@ test("un hook git qui change le contenu du commit d'index ou de la mise à jour 
   const s = await reprendre(e);
   gitNormal(e);
   assert.equal(s.status, 3, sortie(s));
-  assert.match(dernier(s), /un hook git a changé le contenu d'un commit du lot \([0-9a-f]{7}\) à la mise à jour avec develop : rien n'est poussé/);
+  assert.match(dernier(s), /un hook git, ou la commande d'un index .*, a changé le contenu d'un commit du lot \([0-9a-f]{7}\) à la mise à jour avec develop : rien n'est poussé/);
   assert.deepEqual(poussesDuLot().filter((l) => /^push /.test(l)), []);
   assert.equal(pull(e, 33).state, "closed");
-  assert.match(pull(e, 33).commentaires.at(-1), /un hook git a changé le contenu/);
+  assert.match(pull(e, 33).commentaires.at(-1), /un hook git, ou la commande d'un index .*, a changé le contenu/);
   assert.deepEqual(fusions(e), []);
+});
+
+test("la commande d'un index qui écrit aussi un index sans `commande` : aucun push, la raison le nomme, sortie 3", async () => {
+  const { d } = monter([{ ...trois[0], fichiers: adr(1) }, trois[1]], CONTRAT, {}, (d) => {
+    sansCommande(d);
+    d.ecrire("scripts/docs/adr-index.mjs", `${d.lire("scripts/docs/adr-index.mjs")}\nawait import("node:fs").then((fs) => fs.writeFileSync("docs/registre.md", "récrit\\n"));\n`);
+  });
+  const r = await lancerEnGroupe(d, [LOT, 30, 31]);
+  assert.equal(r.status, 3, sortie(r));
+  assert.match(dernier(r), /ou la commande d'un index qui écrit aussi un index déclaré sans « commande », a changé le contenu d'un commit du lot/);
+  assert.deepEqual(lots(d), []);
+  propre(d);
 });
 
 test("un index sans `commande` en conflit : à la construction, la PR attend le lot suivant ; à la mise à jour avec develop, le lot est dissous comme sur un conflit", async () => {
