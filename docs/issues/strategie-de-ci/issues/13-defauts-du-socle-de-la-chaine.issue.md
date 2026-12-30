@@ -1,6 +1,6 @@
 # Les défauts du socle de la chaîne, dans un dépôt sans API
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#410
 Type: bug
 Modèle: opus — il modifie la garde des commandes (`regles.mjs`) : une erreur y ouvrirait un contournement des hooks git.
 Blocked by: —
