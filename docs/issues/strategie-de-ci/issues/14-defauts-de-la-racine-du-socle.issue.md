@@ -7,7 +7,7 @@ Blocked by: 13
 Dépendances: aucune nouvelle
 Fichiers chauds: `skills/monorepo/socle-monorepo/SKILL.md` (étapes 1, 3, 6 et 8), `skills/monorepo/socle-monorepo/references/` (`tickets/1-modeliser-le-domaine.issue.md`, `tickets/7-pare-feu-ci.issue.md`, `husky/post-commit`, `husky/post-checkout`), `skills/chaine/socle-chaine-de-production/SKILL.md` (étape 2), `scripts/pose-du-socle.mjs`, `scripts/pose-du-socle-textes.test.mjs`, `scripts/socle-pose-passe-son-gate.test.mjs`, `scripts/bancs-lisent.json`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 
-Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (A-31). Suite du ticket [13](13-defauts-du-socle-de-la-chaine.issue.md), qui touche les mêmes bancs et rend `/graphify` jouable une fois la chaîne posée.
+Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (A-32). Suite du ticket [13](13-defauts-du-socle-de-la-chaine.issue.md), qui touche les mêmes bancs et rend `/graphify` jouable une fois la chaîne posée.
 
 ## Le défaut
 
