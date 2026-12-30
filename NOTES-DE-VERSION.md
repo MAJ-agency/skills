@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 10.13.0 — 2026-12-30
+## 10.14.0 — 2026-12-30
 
 Spec `docs/issues/scripts-communs-a-tous/`, ticket 8 (`A-6` à `A-9`) : un lot attend sa CI jusqu'à son verdict, et survit à l'arrêt du capitaine.
 
@@ -19,6 +19,22 @@ Spec `docs/issues/scripts-communs-a-tous/`, ticket 8 (`A-6` à `A-9`) : un lot a
 - Reposer les scripts de la chaîne par « poser », dans une PR du projet, puis relancer le capitaine avec une copie neuve de ses outils.
 - Ajouter `CI en cours depuis|EN ATTENTE` au filtre du `Monitor` d'un capitaine déjà lancé.
 - Un lot ouvert par une version antérieure ne porte pas la marque que la reprise cherche : le laisser finir, ou le fermer à la main, avant de relancer.
+
+## 10.13.0 — 2026-12-30
+
+Spec `docs/issues/strategie-de-ci/`, ticket 17 (`A-35`) : les réglages de CI d'un projet sans API.
+
+### Ce qui change
+
+- **Sans `apps/api/`, le formulaire de CI ne pose plus les questions sur les tests de base de données.** La session le dit en une ligne. La clé `ci` reçoit alors `"sansApi": true`.
+- **La repose des réglages de CI suit la même règle.** Elle retire `test-db` des réglages en place d'un projet sans API.
+- **À l'arrivée de l'API, l'architecte repose les réglages de CI**, et la personne répond aux questions qu'elle n'a pas encore vues. `socle-nest-hexagonal` le signale.
+- **`check:ci` accepte la clé `sansApi`**, avec `true` pour seule valeur.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet déjà posé reprend `scripts/verify/ci.mjs` et son banc `ci.test.mjs`.
+- Un projet posé sans API avant cette version a déjà répondu à ces questions : il n'a pas la clé, et rien ne change pour lui.
 
 ## 10.12.0 — 2026-12-30
 
