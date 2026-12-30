@@ -9,15 +9,18 @@ Spec `docs/issues/scripts-communs-a-tous/`, ticket 9 (`A-10`) : la reprise d'un 
 ### Ce qui change
 
 - **La reprise vérifie que le lot ne contient que ses PR** avant d'installer ou d'exécuter quoi que ce soit. Un commit que le capitaine n'écrit pas ferme le lot, et le journal nomme ce commit.
+- **La reprise régénère les index du lot** avant de lire sa CI. Un index différent de ce que sa `commande` produit ferme le lot.
 - **Chaque PR de la liste est relue et jugée éligible dès la reprise**, comme juste avant la fusion.
 - **Une panne de git ou d'un contrôle laisse le lot ouvert** : la boucle le reprend au tour suivant.
 - **Une PR qui partage des commits avec une PR du lot attend le lot suivant**, comme une PR dont un hook git change le contenu à la fusion.
 - **Un hook git qui change un commit d'index ou une mise à jour du lot arrête le lot avant son push**, et la boucle passe les PR seules.
-- **Un index généré sans `commande` se compare comme tout fichier** : son conflit n'est plus résolu par le capitaine.
+- **Un index généré sans `commande` se compare comme tout fichier** : dans un lot, son conflit n'est plus résolu par le capitaine.
+- **Les réglages git de la machine ne changent plus le contenu d'un lot** : `lot.sh` fixe ceux qui jouent sur une fusion.
 
 ### Ce qu'un projet fait pour en profiter
 
 - Reposer les scripts de la chaîne par « poser », dans une PR du projet, puis relancer le capitaine avec une copie neuve de ses outils. Un projet qui a posé la 10.14.0 et réglé la clé `lots` le fait sans attendre.
+- Dans `scripts/docs/index-generes.json`, si la `commande` d'un index en écrit aussi un autre, déclarer la même `commande` sur les deux. Sinon, le lot est arrêté avant son push.
 - Un lot ouvert par la 10.14.0 se reprend. S'il porte ce que cette version refuse, il est fermé et ses PR repassent.
 
 ## 10.14.0 — 2026-12-30
