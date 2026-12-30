@@ -2,6 +2,7 @@
   "_": "La documentation du dépôt que lit chaque banc de `pnpm test`, pour `scripts/bancs.mjs jouer rapides --base <ref>`. `controles` : `[]` si le banc ne lit aucun document, sinon les chemins qu'il lit. `inconnus` : les bancs dont les lectures ne se relèvent pas ; ils jouent toujours. Comment déclarer : .claude/rules/documentation-seule.md.",
   "controles": [
     { "nom": "paquet/index.test.mjs", "lit": [] },
+    { "nom": "paquet/maj-scripts.test.mjs", "lit": [] },
     { "nom": "paquet/preuves-grille.test.mjs", "lit": [] },
     { "nom": "paquet/preuves.test.mjs", "lit": [] },
     { "nom": "scripts/agent/garde-documentation.test.mjs", "lit": [] },
@@ -14,6 +15,7 @@
     { "nom": "scripts/chaine-seule.test.mjs", "lit": ["NOTES-DE-VERSION.md", "README.md", "skills/*/*/SKILL.md"] },
     { "nom": "scripts/check-doc-seule.test.mjs", "lit": [] },
     { "nom": "scripts/copies-documenter.test.mjs", "lit": [] },
+    { "nom": "scripts/copies-du-paquet.test.mjs", "lit": [] },
     { "nom": "scripts/demarrer-local-socle.test.mjs", "lit": [] },
     { "nom": "scripts/depot-public.test.mjs", "lit": ["docs/", "*.md", "skills/*/*/SKILL.md"] },
     { "nom": "scripts/depot.test.mjs", "lit": ["CONTEXT.md", "NOTES-DE-VERSION.md", "README.md", "docs/issues/criticite-sans-anchorpost/issues/3-niveau-exige-des-cas.issue.md", "skills/*/*/SKILL.md"] },
