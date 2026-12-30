@@ -73,7 +73,8 @@ const REGISTRE = {
   'docs/metier/regles/all/RULE_ALL_LIC-3.md': '---\nid: RULE_ALL_LIC-3\n---\n',
   'docs/metier/regles/nord/RULE_NORD_LIC-05.md': '---\nid: RULE_NORD_LIC-05\n---\n',
   'docs/metier/regles/all/RULE_NORD_LIC-7.md': '---\nhors du dossier de son contexte : pas au registre\n---\n',
-  'apps/api/src/licence.spec.ts': "describe('licence', () => {\n  it('[RULE_NORD_LIC-05] refuse une licence expirée', () => {});\n  it.skip('accepte un mineur', () => {});\n});\n",
+  // Ces titres s'écrivent en deux morceaux : ce banc est posé dans des projets, où `maj-preuves` les lirait comme des preuves.
+  'apps/api/src/licence.spec.ts': "describe('licence', () => {\n  it('[" + "RULE_NORD_LIC-05] refuse une licence expirée', () => {});\n  it.skip('accepte un mineur', () => {});\n});\n",
 };
 const NORD = 'docs/features/structures/nord/issues/SPEC_NORD_STR-6-structures.01.issue.md';
 const DEFAUT_FAIT = (regles, titre) =>
@@ -376,7 +377,8 @@ test("K3, gate : au pivot 3 par la clé du contrat, sans index, l'en-tête de la
     'docs/metier/regles/all/RULE_ALL_SOC-1.md': '---\nid: RULE_ALL_SOC-1\ncriticality:\n  level: medium\n  by: agent\n  reason: "Une erreur se voit."\ncases:\n  - id: nominal\n    title: Le cas normal\n    kind: nominal\n    scope: business\n---\n',
     'docs/metier/regles/all/RULE_ALL_SOC-2.md': '---\nid: RULE_ALL_SOC-2\n---\n',
   };
-  const TEST = { 'apps/api/a.test.ts': "it('[RULE_ALL_SOC-1#nominal] le cas normal', () => {});\nit('[RULE_ALL_SOC-1#fantome] un cas inconnu', () => {});\n" };
+  // Ces titres s'écrivent en deux morceaux : ce banc est posé dans des projets, où `maj-preuves` les lirait comme des preuves.
+  const TEST = { 'apps/api/a.test.ts': "it('[" + "RULE_ALL_SOC-1#nominal] le cas normal', () => {});\nit('[" + "RULE_ALL_SOC-1#fantome] un cas inconnu', () => {});\n" };
   const jouer = (fichiers, surfaces = '| nominal | [RULE_ALL_SOC-1#nominal] |\n') => lancer(depotJouet({ fichiers: { ...DETTE, ...REGLES, ...TEST, ...fichiers, [K3_TICKET]: K3_PRET(surfaces) } }));
   const r = jouer(CONTRAT);
   assert.equal(r.status, 0, r.stderr);
