@@ -2,6 +2,7 @@
 // Le faux refuse toute autre commande que `gh api --method GET <adresse>` : le script n'écrit rien sur GitHub.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -51,12 +52,19 @@ const evenement = (event, created_at, plus = {}) => ({ event, created_at, ...plu
 /** Le faux `gh` d'un dépôt `{ prs, apresFusion, contenus, statuts, commits, pannes }`, et le relevé de ses appels. */
 const fauxGh = (depot) => {
   const appels = [];
-  const { prs = [], apresFusion = [], contenus = { ".github/workflows/ci.yml": enBase64("name: CI") }, statuts = {}, commits = {}, pannes = [] } = depot;
+  const { prs = [], apresFusion = [], contenus = { ".github/workflows/ci.yml": enBase64("name: CI") }, statuts = {}, commits = {}, pannes = [], limite, echec } = depot;
   const repondre = (args) => {
     assert.deepEqual(args.slice(0, 3), ["api", "--method", "GET"], "le script n'appelle que gh api en lecture");
     assert.equal(args.length, 4, "aucun champ, aucun corps");
+    // Sans `limite`, `rate_limit` est illisible ; un nombre est le reste lu, une chaîne la sortie d'erreur d'un refus.
+    if (args[3] === "rate_limit") {
+      if (typeof limite === "string") return { panne: limite };
+      return typeof limite === "number" ? { resources: { core: { remaining: limite, reset: Date.parse(h("13:14:15")) / 1000 } } } : {};
+    }
     const url = new URL(args[3], "https://api.github.com/");
     const chemin = url.pathname.replace(`/repos/${DEPOT}`, "");
+    const stderr = echec?.(chemin);
+    if (stderr) return { panne: stderr };
     if (pannes.some((p) => p.test(chemin))) return { panne: true };
     const page = (l, cle) => {
       const [taille, n] = [Number(url.searchParams.get("per_page")), Number(url.searchParams.get("page"))];
@@ -67,8 +75,14 @@ const fauxGh = (depot) => {
     if (chemin === "/pulls") return page(prs);
     if ((m = /^\/issues\/(\d+)\/events$/.exec(chemin))) return page(prs.find((p) => p.number === +m[1]).evenements);
     if ((m = /^\/pulls\/(\d+)\/(commits|files)$/.exec(chemin))) return page(prs.find((p) => p.number === +m[1])[m[2] === "files" ? "fichiers" : "commits"]);
-    if (/^\/actions\/workflows\/[^/]+\/runs$/.test(chemin)) {
+    if ((m = /^\/actions\/workflows\/([^/]+)\/runs$/.exec(chemin))) {
       const q = url.searchParams;
+      // L'appel qui dit si le workflow a des runs : un seul élément par page, les runs créés depuis la date donnée.
+      if (q.get("per_page") === "1") {
+        const depuis = Date.parse(q.get("created").slice(2));
+        const siens = [...new Set(prs.flatMap((p) => p.runs))].filter((r) => r.path.split("/").pop() === m[1] && Date.parse(r.created_at) >= depuis);
+        return { total_count: "total" in depot ? depot.total : siens.length, workflow_runs: siens.slice(0, 1) };
+      }
       const tous = q.get("event") === "push" ? apresFusion : prs.filter((p) => p.head.ref === q.get("branch")).flatMap((p) => p.runs);
       return page([...new Set(tous)], "workflow_runs");
     }
@@ -82,16 +96,33 @@ const fauxGh = (depot) => {
   const gh = async (args) => {
     appels.push(args);
     const r = repondre(args);
-    if (r?.panne) return { code: 1, stdout: "", stderr: "gh: Server Error (HTTP 502)" };
+    if (r?.panne) return { code: 1, stdout: "", stderr: typeof r.panne === "string" ? r.panne : "gh: Server Error (HTTP 502)" };
     if (r === null) return { code: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)" };
     return { code: 0, stdout: typeof r === "string" ? r : JSON.stringify(r), stderr: "" };
   };
-  return Object.assign(gh, { appels });
+  return Object.assign(gh, { appels, depot });
 };
 const lire = (depot, plus = {}) => lirePeriode({ depot: DEPOT, bornes: BORNES, gh: fauxGh(depot), ...plus });
 const lecture = async (depot, plus) => indicateursDeLecture(await lire(depot, plus));
 const complete = async (depot, plus) => indicateursComplets(await lire(depot, { complete: true, ...plus }));
 const texte = async (depot, plus = {}) => rapport({ depot: DEPOT, bornes: BORNES, lu: await lire(depot, plus), complete: plus.complete });
+const SUR_PR = /\/issues\/\d+\/|\/pulls\/\d+\/|\/runs\?.*branch=|\/actions\/runs\/\d+\/jobs|\/commits\//;
+const appelsSurPr = (gh) => gh.appels.filter((a) => SUR_PR.test(a[3]));
+/** La PR que lit cette adresse. */
+const numeroDe = (adresse, { prs }) => {
+  const m = /\/(?:issues|pulls)\/(\d+)\/|branch=b(\d+)&|\/commits\/(?:tete|fusion)(\d+)\//.exec(adresse);
+  if (m) return [Number(m[1] ?? m[2] ?? m[3])];
+  const run = Number(/\/actions\/runs\/(\d+)\/jobs/.exec(adresse)?.[1]);
+  return prs.filter((p) => p.runs.some((r) => r.id === run)).map((p) => p.number);
+};
+/** `n` PR, chacune d'un run complet sur son sommet, lancé à 10 h et fini à `fin`. */
+const deux = (n, fin = "10:10") => ({ prs: Array.from({ length: n }, (_, i) => pr(i + 1, { runs: [simple(h("10:00"), h(fin), "success", { head_sha: `tete${i + 1}` })] })) });
+/** Les lignes annoncées et la lecture elle-même. */
+const annonces = async (depot, plus = {}) => {
+  const lignes = [];
+  const lu = await lire(depot, { annoncer: (l) => lignes.push(l), ...plus, gh: fauxGh(depot) });
+  return { lignes, lu };
+};
 /** Un run complet lancé à `debut`, d'un seul job `qualite`, qui finit à `fin`. */
 const simple = (debut, fin, conclusion = "success", plus) => run(debut, conclusion, [job("qualite", debut, fin, conclusion)], plus);
 
@@ -282,8 +313,9 @@ test("complete : runs annulés, et runs qui suivent une mise à jour par la base
 
 test("complete : PR de documentation seule, par chemins-documentation.json, par DOCUMENTATION_SEULE, ou « inconnu »", async () => {
   const ci = { ".github/workflows/ci.yml": enBase64("name: CI") };
+  // Un run sur la première PR : sans aucun run du workflow, aucune PR n'est lue.
   const prs = [
-    pr(1, { fichiers: [{ filename: "docs/a.md" }] }),
+    pr(1, { fichiers: [{ filename: "docs/a.md" }], runs: [simple(h("10:00"), h("10:10"))] }),
     pr(2, { fichiers: [{ filename: "docs/a.md" }, { filename: "src/a.mjs" }] }),
     pr(3, { fichiers: [{ filename: "docs/b.mjs", previous_filename: "src/b.mjs" }] }),
     pr(4, { fichiers: [{ filename: "README.md" }] }),
@@ -303,7 +335,7 @@ test("complete : PR de documentation seule, par chemins-documentation.json, par 
 test("la définition de la documentation seule de ce dépôt se lit dans scripts/bancs.mjs", async () => {
   const source = readFileSync(new URL("../../../../scripts/bancs.mjs", import.meta.url), "utf8");
   const contenus = { ".github/workflows/ci.yml": enBase64("name: CI"), "scripts/bancs.mjs": enBase64(source) };
-  const prs = [pr(1, { fichiers: [{ filename: "skills/chaine/sujet/SKILL.md" }, { filename: "docs/a.md" }] }), pr(2)];
+  const prs = [pr(1, { fichiers: [{ filename: "skills/chaine/sujet/SKILL.md" }, { filename: "docs/a.md" }], runs: [simple(h("10:00"), h("10:10"))] }), pr(2)];
   assert.deepEqual((await complete({ prs, contenus })).documentationSeule.valeur, { prs: 1, sur: 2 });
 });
 
@@ -509,14 +541,24 @@ test("aucun run lu alors que des PR le sont : tout est « inconnu », et la sort
   assert.match(t, /\nseuil non comparé, indicateur inconnu : attente, CI complètes par PR, taux d'échec\n$/);
   assert.doesNotMatch(t, /aucun seuil dépassé/);
   assert.match(await texte({ prs: [pr(1)], pannes: [/^\/actions\/runs$/] }), /Lancés par pull_request : liste illisible/);
-  assert.ok((await complete({ prs: [pr(1)] })).annules.inconnu);
+  for (const complete of [false, true]) {
+    const gh = fauxGh({ prs: [pr(1), pr(2)], lances });
+    const sortie = await texte({}, { gh, complete });
+    assert.deepEqual(appelsSurPr(gh), [], "aucun appel ne porte sur une PR");
+    assert.doesNotMatch(sortie, /échantillon/);
+    assert.match(sortie, /Lancés par pull_request : \.github\/workflows\/pr\.yml\n/);
+  }
+  const rien = await complete({ prs: [pr(1)] });
+  for (const [nom, m] of Object.entries(rien)) assert.equal(m.inconnu, "non lu : runs", nom);
   assert.ok((await lecture({ contenus: CIRCLECI, prs: [pr(1)] })).ciParPr.inconnu);
   const lu = { contenus: { ".github/workflows/pr.yml": enBase64("name: PR") }, prs: [pr(1, { runs: [simple(h("10:00"), h("10:10"), "success", { path: ".github/workflows/pr.yml" })] })] };
   assert.equal((await lecture(lu, { workflow: ".github/workflows/pr.yml" })).ciParPr.valeur, 1);
 });
 
 test("aucune PR fusionnée : les indicateurs sont inconnus, jamais zéro", async () => {
-  const i = await lecture({ prs: [] });
+  const gh = fauxGh({ prs: [] });
+  const i = await lecture({}, { gh });
+  assert.deepEqual(gh.appels.filter((a) => /\/runs/.test(a[3])), []);
   for (const m of [i.attente, i.ciParPr, i.tauxEchec]) assert.equal(m.inconnu, "aucune donnée sur la période");
 });
 
@@ -525,6 +567,217 @@ test("aucune CI, ou deux : le script demande --ci au lieu de choisir", async () 
   const deux = { ...CIRCLECI, ".github/workflows/ci.yml": enBase64("name: CI") };
   await assert.rejects(lire({ contenus: deux }), /deux CI trouvées/);
   assert.equal((await lire({ contenus: deux }, { ci: "actions" })).ci, "actions");
+});
+
+// ─── Workflow sans run ──────────────────────────────────────────────────────────────────────────────────────────────
+
+test("un workflow qui a des runs, ou un total illisible, sans run sur les PR lues : « inconnu », aucun autre workflow cité ni lu", async () => {
+  const autre = simple(h("10:00"), h("10:10"), "success", { head_repository: { full_name: "autre/jouet" } });
+  for (const depot of [{ prs: [pr(1, { runs: [autre] })] }, { prs: [pr(1)], total: "?" }]) {
+    const gh = fauxGh({ ...depot, lances: [{ path: ".github/workflows/pr.yml" }] });
+    const sortie = await texte({}, { gh });
+    assert.match(sortie, /\n {2}aucun run de \.github\/workflows\/ci\.yml sur les PR lues\n/);
+    assert.doesNotMatch(sortie, /pr\.yml|--workflow|échantillon/);
+    assert.match(sortie, /CI complètes par PR, en moyenne : inconnu \(non lu : runs\)/);
+    assert.ok(appelsSurPr(gh).length > 0);
+    assert.deepEqual(gh.appels.filter((a) => a[3].includes("/actions/runs?")), []);
+  }
+});
+
+test("un run créé avant la période, d'une PR fusionnée pendant : la lecture a lieu", async () => {
+  const ancien = simple(h("09:00", "01"), h("09:10", "01"));
+  const depot = { prs: [pr(1, { created_at: h("08:00", "01"), runs: [ancien] })] };
+  assert.equal((await lecture(depot)).ciParPr.valeur, 1);
+});
+
+test("l'appel qui cherche les runs échoue : la lecture continue, et la prévision s'écrit « au moins »", async () => {
+  // Les deux premiers appels aux runs du workflow échouent : celui qui cherche les runs, et sa relance.
+  let essais = 0;
+  const echec = (c) => (c.endsWith("/workflows/ci.yml/runs") && (essais += 1) <= 2 ? "gh: Server Error (HTTP 502)" : null);
+  const { lignes, lu } = await annonces({ ...deux(3), echec });
+  assert.match(lignes[0], /^3 PR fusionnées à lire ; appels prévus pour les lire : au moins 6 ;/);
+  assert.equal(indicateursDeLecture(lu).ciParPr.valeur, 1);
+});
+
+// ─── Plafond et échantillon ─────────────────────────────────────────────────────────────────────────────────────────
+
+test("plafond : 1 000 ou --appels, même avec un reste de 14 000 ; la moitié du reste quand elle est plus basse", async () => {
+  const plafond = async (plus, options) => Number(/plafond : (\d+) appels/.exec((await annonces({ ...deux(1), ...plus }, options)).lignes[0])[1]);
+  assert.equal(await plafond({ limite: 14000 }), 1000);
+  assert.equal(await plafond({ limite: 14000 }, { appels: 50 }), 50);
+  assert.equal(await plafond({ limite: 15 }), 7);
+  assert.equal(await plafond({ limite: 1 }), 1);
+  assert.equal(await plafond({ limite: 15 }, { appels: 5 }), 5);
+  assert.deepEqual(lireArguments(["lecture", "--appels", "1"]), { complete: false, appels: 1 });
+  for (const mauvais of ["0", "-1", "1.5", "1e3", "dix"]) assert.throws(() => lireArguments(["lecture", "--appels", mauvais]), /--appels/, mauvais);
+});
+
+test("rate_limit illisible ou refusé : 1 000 appels au plus, et la lecture continue ; reste à zéro : aucune lecture", async () => {
+  for (const limite of [undefined, "gh: API rate limit exceeded for user ID 1. (HTTP 403)", "gh: Server Error (HTTP 502)"]) {
+    const { lignes, lu } = await annonces({ ...deux(2), limite });
+    assert.match(lignes[0], /plafond : 1000 appels$/);
+    assert.equal(lu.prs.length, 2);
+  }
+  const gh = fauxGh({ ...deux(2), limite: 0 });
+  await assert.rejects(lire({}, { gh }), /il ne reste aucun appel, remise à zéro à 2026-12-11 13:14:15 UTC/);
+  assert.deepEqual(gh.appels.map((a) => a[3]), ["rate_limit"]);
+});
+
+test("l'annonce précède le premier appel sur une PR ; elle donne les PR, les appels prévus et le plafond", async () => {
+  const gh = fauxGh({ ...deux(3), limite: 14000 });
+  const lignes = [];
+  await lire({}, { gh, annoncer: (l) => lignes.push(l, appelsSurPr(gh).length) });
+  assert.deepEqual(lignes, ["3 PR fusionnées à lire ; appels prévus pour les lire : 9 ; plafond : 1000 appels", 0]);
+  assert.match((await annonces({ ...deux(3), limite: 100 })).lignes[0], /plafond : 50 appels \(moitié du reste, 100, lu, non garanti\)$/);
+  const circle = () => surCircleci(jobCi("qualite", 1, 1, h("10:00"), h("10:05")));
+  assert.match((await annonces(circle())).lignes[0], /: au moins 3 ;/);
+  assert.match((await annonces(circle(), { complete: true })).lignes[0], /: au moins 5 ;/);
+});
+
+test("le nombre d'appels annoncé est celui du relevé sur les PR, en lecture et en complete", async () => {
+  for (const complete of [false, true]) {
+    const gh = fauxGh(deux(4));
+    const lignes = [];
+    await lire({}, { gh, complete, annoncer: (l) => lignes.push(l) });
+    assert.equal(Number(/les lire : (\d+) ;/.exec(lignes[0])[1]), appelsSurPr(gh).length);
+  }
+});
+
+test("les relances et les lectures hors PR comptent dans le plafond, et précèdent toutes la première PR", async () => {
+  for (const complete of [false, true]) {
+    let pannes = 0;
+    const depot = { ...deux(3), echec: (c) => (c === "/pulls" && pannes++ === 0 ? "gh: Server Error (HTTP 502)" : null) };
+    const entier = fauxGh({ ...deux(3) });
+    await lire({}, { gh: entier, complete });
+    const horsPr = entier.appels.length - 1 - appelsSurPr(entier).length;
+    // Le plafond vaut les lectures hors PR plus la relance : sans elle, une PR serait commencée.
+    const gh = fauxGh(depot);
+    const lu = await lire({}, { gh, complete, appels: horsPr + 1 });
+    assert.equal(lu.prs.length, 0);
+    assert.equal(gh.appels.length - 1, horsPr + 1);
+    const tout = fauxGh(deux(3));
+    await lire({}, { gh: tout, complete });
+    const premier = tout.appels.findIndex((a) => SUR_PR.test(a[3]));
+    assert.ok(tout.appels.slice(premier).every((a) => SUR_PR.test(a[3])), "aucune lecture hors PR après la première PR");
+    // Au-delà du plafond, ces lectures se font en entier.
+    const court = fauxGh(deux(3));
+    await lire({}, { gh: court, complete, appels: 1 });
+    assert.equal(court.appels.length - 1, horsPr);
+  }
+});
+
+test("--appels 1 : aucune PR lue, chaque indicateur est « inconnu », aucun compte à zéro", async () => {
+  for (const complete of [false, true]) {
+    const lu = await lire(deux(3), { complete, appels: 1 });
+    for (const m of Object.values({ ...indicateursDeLecture(lu), ...(complete ? indicateursComplets(lu) : {}) })) assert.equal(m.inconnu, "aucune PR lue");
+    const sortie = rapport({ depot: DEPOT, bornes: BORNES, lu, complete });
+    assert.match(sortie, /\nLu : aucune PR\n/);
+    assert.match(sortie, /échantillon : 0 PR sur 3/);
+    assert.doesNotMatch(sortie, /: 0\b(?! PR sur)|aucun seuil dépassé|à lancer/);
+  }
+});
+
+test("au plafond : chaque PR commencée est lue en entier, aucune autre ne l'est, et les indicateurs sont ceux de ces PR", async () => {
+  const n = 40;
+  const actions = () => deux(n);
+  const circle = () => ({
+    contenus: CIRCLECI,
+    prs: Array.from({ length: n }, (_, i) => pr(i + 1)),
+    statuts: Object.fromEntries(Array.from({ length: n }, (_, i) => [`tete${i + 1}`, jobCi("qualite", i + 1, i + 1, h("10:00"), h("10:05"))])),
+  });
+  for (const fabrique of [actions, circle]) {
+    const gh = fauxGh(fabrique());
+    const lu = await lire({}, { gh, complete: true, appels: 30 });
+    assert.ok(lu.prs.length > 0 && lu.prs.length < n, `${lu.prs.length} PR`);
+    assert.equal(lu.total, n);
+    const lues = lu.prs.map((p) => p.numero);
+    const touchees = new Set(appelsSurPr(gh).flatMap((a) => numeroDe(a[3], gh.depot)));
+    assert.deepEqual([...touchees].sort((a, b) => a - b), lues);
+    for (const p of lu.prs) assert.deepEqual([p.runs.length, p.fichiers.length, p.runs[0].executions.length], [1, 1, 1], `PR #${p.numero}`);
+    assert.equal(indicateursDeLecture(lu).ciParPr.valeur, 1);
+    assert.equal(indicateursComplets(lu).documentationSeule.inconnu, "aucune donnée sur la période");
+  }
+});
+
+test("les PR se commencent dans l'ordre de leur empreinte, le même d'une lecture à l'autre", async () => {
+  const numeros = Array.from({ length: 12 }, (_, i) => i + 1);
+  const empreinte = (n) => createHash("sha256").update(`${DEPOT}#${n}`).digest("hex");
+  const attendu = [...numeros].sort((a, b) => empreinte(a).localeCompare(empreinte(b)));
+  assert.notDeepEqual(attendu, numeros);
+  assert.notDeepEqual(attendu, [...numeros].reverse());
+  for (let fois = 0; fois < 2; fois += 1) {
+    const gh = fauxGh(deux(12));
+    await lire({}, { gh });
+    assert.deepEqual(gh.appels.flatMap((a) => /\/issues\/(\d+)\/events/.exec(a[3])?.[1] ?? []).map(Number), attendu);
+  }
+});
+
+test("la taille de l'échantillon est écrite en tête, sur chaque indicateur et sur le signal ; absente d'une lecture entière", async () => {
+  const depot = () => deux(20, "10:40");
+  for (const complete of [false, true]) {
+    const lu = await lire(depot(), { complete, appels: 20 });
+    const taille = `échantillon : ${lu.prs.length} PR sur 20`;
+    const sortie = rapport({ depot: DEPOT, bornes: BORNES, lu, complete });
+    assert.ok(sortie.split("\n")[1].includes(taille), "en tête");
+    const titres = ["PR sans aucun run", "Attente, médiane", "CI complètes par PR, en", "Taux d'échec", ...(complete ? ["Durée des", "Part du temps", "Runs annulés", "Runs qui suivent", "PR de documentation", "Runs d'après fusion"] : ["analyse complète à lancer : attente"])];
+    for (const titre of titres) assert.ok(sortie.split("\n").find((l) => l.startsWith(titre))?.includes(`(${taille})`), titre);
+    assert.doesNotMatch(await texte(depot(), { complete }), /échantillon/);
+  }
+});
+
+// ─── Limite atteinte ────────────────────────────────────────────────────────────────────────────────────────────────
+
+const REFUS = "gh: API rate limit exceeded for user ID 1. (HTTP 403)";
+
+test("un 429 pour limite atteinte arrête de même ; un 502 et un 403 d'une autre cause sont rejoués une fois", async () => {
+  const essais = async (stderr) => {
+    const gh = fauxGh({ ...deux(1), echec: (c) => (c === "/pulls" ? stderr : null) });
+    const erreur = await lire({}, { gh }).then(() => null, (e) => e);
+    return [gh.appels.filter((a) => a[3].includes("/pulls?")).length, erreur?.message ?? null];
+  };
+  const [n, message] = await essais("gh: You have exceeded a secondary rate limit. (HTTP 429)");
+  assert.equal(n, 1);
+  assert.match(message, /secondary rate limit/);
+  assert.deepEqual(await essais("gh: Server Error (HTTP 502)"), [2, null]);
+  assert.deepEqual(await essais("gh: Resource not accessible by integration (HTTP 403)"), [2, null]);
+});
+
+test("limite atteinte, en ligne de commande : un seul essai, plus aucun appel, sortie 2, aucun rapport ni heure", (t) => {
+  const dossier = mkdtempSync(join(tmpdir(), "analyse-ci-"));
+  t.after(() => rmSync(dossier, { recursive: true, force: true }));
+  const env = { ...process.env, PATH: `${dossier}${delimiter}${dirname(process.execPath)}` };
+  // `refuse` : l'expression des adresses refusées.
+  const jouer = (refuse) => {
+    const journal = join(dossier, "appels.txt");
+    rmSync(journal, { force: true });
+    writeFileSync(
+      join(dossier, "gh"),
+      `#!${process.execPath}
+const a = process.argv.at(-1);
+require("node:fs").appendFileSync(${JSON.stringify(journal)}, a + "\\n");
+if (a === "rate_limit") { console.log('{"resources":{"core":{"remaining":14000,"reset":1798675200}}}'); process.exit(0); }
+if (${refuse}.test(a)) { console.error(${JSON.stringify(REFUS)}); process.exit(1); }
+const merged_at = new Date().toISOString();
+if (/\\/pulls\\?/.test(a)) console.log(JSON.stringify([1, 2, 3].map((n) => ({ number: n, draft: false, created_at: merged_at, merged_at, merge_commit_sha: "f", head: { ref: "b" + n, sha: "t", repo: null } }))));
+else if (/\\/runs\\?/.test(a)) console.log('{"total_count":1,"workflow_runs":[]}');
+else if (/contents.*ci\\.yml/.test(a)) console.log("{}");
+else if (/contents/.test(a)) { console.error("gh: Not Found (HTTP 404)"); process.exit(1); }
+else console.log("[]");
+`,
+    );
+    chmodSync(join(dossier, "gh"), 0o755);
+    const r = spawnSync(process.execPath, [SCRIPT, "lecture", "--depot", DEPOT], { encoding: "utf8", env });
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(r.stdout, "");
+    assert.match(r.stderr, /Refus : repos\/maj\/jouet\/.*API rate limit exceeded for user ID 1/);
+    assert.doesNotMatch(r.stderr, /remise à zéro|UTC/);
+    return readFileSync(journal, "utf8").trim().split("\n");
+  };
+  assert.equal(jouer("/repos/").length, 2, "rate_limit, puis un seul essai");
+  const appels = jouer("/events/");
+  const refuses = appels.filter((a) => a.includes("/events"));
+  assert.equal(new Set(refuses).size, refuses.length, "aucun appel refusé n'est rejoué");
+  assert.ok(appels.slice(appels.indexOf(refuses[0])).every((a) => a.includes("/events")), "aucun appel neuf après le refus");
 });
 
 // ─── Seuils ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -598,7 +851,7 @@ const a = args.at(-1);
 if (/circleci|chemins-documentation|bancs|chaine/.test(a)) { console.error("gh: Not Found (HTTP 404)"); process.exit(1); }
 const merged_at = new Date().toISOString();
 if (/\\/pulls\\?/.test(a)) console.log(JSON.stringify([{ number: 1, draft: false, created_at: merged_at, merged_at, merge_commit_sha: "f", head: { ref: "b", sha: "t", repo: null } }]));
-else if (/\\/runs\\?/.test(a)) console.log('{"total_count":0,"workflow_runs":[]}');
+else if (/\\/runs\\?/.test(a)) console.log('{"total_count":1,"workflow_runs":[]}');
 else console.log(/contents/.test(a) ? "{}" : "[]");
 `,
   );
@@ -611,6 +864,6 @@ else console.log(/contents/.test(a) ? "{}" : "[]");
   }
   const appels = readFileSync(journal, "utf8").trim().split("\n").map((l) => JSON.parse(l));
   assert.ok(appels.length > 8);
-  for (const a of appels) assert.ok(a.length === 4 && a.slice(0, 3).join(" ") === "api --method GET" && a[3].startsWith(`repos/${DEPOT}/`), a.join(" "));
+  for (const a of appels) assert.ok(a.length === 4 && a.slice(0, 3).join(" ") === "api --method GET" && (a[3] === "rate_limit" || a[3].startsWith(`repos/${DEPOT}/`)), a.join(" "));
   assert.equal(spawnSync(process.execPath, [SCRIPT, "ecrire"], { encoding: "utf8", env }).status, 2);
 });

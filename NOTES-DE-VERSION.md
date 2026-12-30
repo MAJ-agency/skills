@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.11.0 — 2026-12-30
+
+`analyse-ci` plafonne ses appels à GitHub, dont la limite est partagée par toutes les sessions d'un compte.
+
+### Ce qui change
+
+- **Un plafond de 1 000 appels par lecture**, que `--appels <n>` remplace. La moitié des appels qui restent au compte le remplace quand elle est plus basse.
+- **Un échantillon au-delà** : le script lit des PR en entier jusqu'au plafond, et la sortie écrit « échantillon : <n> PR sur <N> » en tête et sur chaque indicateur.
+- **L'arrêt au premier refus** pour limite atteinte : erreur, sans rapport, et aucun autre appel.
+- **Un workflow sans run se voit avant la première PR**, et non après la lecture de toutes.
+- **L'annonce** : avant de lire les PR, le script donne leur nombre, les appels prévus et le plafond.
+
+### Ce qu'un projet fait pour en profiter
+
+- Mettre à jour le plugin. Rien n'est à reposer dans le projet.
+
 ## 10.10.0 — 2026-12-29
 
 Trois skills : un pour faire jouer une recette par un agent, deux pour le planning d'un produit.
