@@ -66,7 +66,11 @@
 # vers develop est « prête », elle et les « prête » qui la suivent vont à `lot.sh`, qui en fusionne plusieurs dans une
 # branche `lot/…`, attend UNE CI sur son sommet et la fait entrer par un commit de merge (arbre vérifié, sortie 12
 # sinon). 0 : lot fusionné ; 8 : lot rouge, dichotomie au tour suivant, aucun renvoi ; 7 : la PR de `classique #<m>`
-# passe seule (passer.sh) ; 5 : pause ; 3 : lots suspendus jusqu'à la fin de la boucle ; autre : arrêt.
+# passe seule (passer.sh) ; 5 : pause ; 3 : lots suspendus jusqu'à la fin de la boucle ; 9 : l'instant de la veille est
+# atteint, le lot reste ouvert et la boucle finit comme à l'échéance ; autre : arrêt.
+# Un lot ouvert finit toujours : à chaque tour, le premier compris, avant toute PR, `lot.sh --reprendre` reprend celui
+# qu'un arrêt, une panne ou un autre capitaine a laissé (lu sur GitHub), même lots suspendus ou clé `lots` retirée.
+# `--arreter` laisse donc le lot ouvert ; `lot.sh --abandonner <pr du lot> <motif>`, boucle arrêtée, le ferme.
 #
 # Ordre de la file (file.sh) : sous-PR de sujet (quelques secondes), livraisons de sujet (une PR
 # qui en vaut N, `prio:haute` comprise), `prio:haute`, puis numéro.
@@ -108,7 +112,8 @@
 # `prendre_passage` écrit donc un témoin `<git-common-dir>/capitaine-passages/<n>`, que `finir_passage` retire. Au
 # démarrage, verrou pris, avant le premier tour, la boucle relit sur GitHub la PR de chaque témoin et dit au journal
 # `FUSIONNÉE (passage interrompu…)` avec le sha de fusion, ou « rien n'est entré » ; elle termine le commentaire si le
-# `CAPITAINE_ID` est le sien. Une PR illisible garde le témoin. Pas d'action manuelle pendant ce démarrage.
+# `CAPITAINE_ID` est le sien. Une PR illisible garde le témoin ; une PR prise dans un lot ouvert garde le témoin et son
+# verrou, que la reprise du lot relaie. Pas d'action manuelle pendant ce démarrage.
 #
 # Échéance. La veille (`veille.sh`) pose `BOUCLE_ECHEANCE` (secondes depuis l'époque Unix) : au-delà,
 # un passage commencé ne finirait pas avant la limite de 2 h de la tâche de fond qui la porte. La boucle
@@ -495,20 +500,21 @@ rafraichir_sujets() {
 # `tenus` : « sujet/<nom>:<numéro> », entre espaces (un nom de branche ne contient ni espace ni deux-points) ; jamais
 # un tableau associatif, dont l'indice, un nom de branche, serait évalué. `TENUS` : les mêmes, un par ligne.
 TENUS="$COMMUN/boucle-tenus"
-# Marque de passage vivante d'un autre capitaine sur la sous-PR `<n>`, lue sans rien écrire : `FILTRE_PASSAGE` de
-# github.sh (la décision du verrou) sur ses commentaires, comme le lirait un passage qui poserait sa marque maintenant
-# (`mien` au-dessus de tout id, `cree` à l'heure de `epoch_passage`, l'horloge du verrou). Écrit « <capitaine> <date
+# Marque de passage vivante d'un autre capitaine sur la sous-PR `<n>`, lue sans rien écrire (`verrous_de` de
+# github.sh). Écrit « <capitaine> <date
 # du verrou> » ; rien : personne, ou une marque expirée (90 minutes) ; « illisible » : commentaires ou dates
 # illisibles, et dans le doute elle tient. Son passage, lui, pose sa marque et tranche (`prendre_passage`). « panne » :
 # la lecture GitHub elle-même a échoué ; elle ne donne jamais le sujet (A-161) : à ce tour, aucune sous-PR du sujet.
 # La veille ne suit pas un sujet suspendu : il est repris au prochain changement de la file, ou à la veille suivante
 # (au pire à la fin de la veille en cours, 75 minutes par défaut ; A-165).
 verrou_d_un_autre() {
-  local lus
-  lus=$(lire_github "$DEPOT/issues/$1/comments?per_page=100" --paginate) || { echo panne; return 0; }
-  jq -rs --arg moi "$CAPITAINE_ID" --argjson mien 9007199254740991 --arg cree "$(jq -nr --argjson e "$(epoch_passage)" '$e | todate')" \
-      "$FILTRE_PASSAGE | .tenu // \"\"" <<<"$lus" 2>/dev/null ||
-    echo illisible
+  local lus rc
+  lus=$(verrous_de "$1") && rc=0 || rc=$?
+  case $rc in
+    0) jq -r '.tenu // ""' <<<"$lus" ;;
+    5) echo panne ;;
+    *) echo illisible ;;
+  esac
 }
 # Date du verrou d'un autre capitaine, lue sur la DERNIÈRE ligne d'une sortie 7 de `sujet.sh` (son `sortir` :
 # « #<n> en passage chez le capitaine <id> depuis <date> : … », `PASSAGE_MOTIF` de github.sh), jamais sur un motif cherché
@@ -831,16 +837,24 @@ lots_suspendus=''
 # est celui d'un passage mort (github.sh, `prendre_passage`). La PR est relue sur GitHub et ce que le passage a fait se
 # dit au journal. Du même `CAPITAINE_ID`, le commentaire est terminé (`finir_passage` retire le témoin si le PATCH
 # réussit) ; d'un autre, la ligne seule, le commentaire expire comme avant, le témoin est retiré. PR illisible : le
-# témoin reste, relue au prochain démarrage.
+# témoin reste, relue au prochain démarrage. PR prise dans un lot ouvert : son verrou reste vivant, la reprise du lot
+# (`lot.sh --reprendre`) le relaie ; lots illisibles : aucun témoin n'est touché.
 relire_passages_interrompus() {
-  local dossier t n id capitaine reste pr base sha
+  local dossier t n id capitaine reste pr base sha lots lot
   dossier="$COMMUN/capitaine-passages"
   [ -d "$dossier" ] || return 0
+  ls "$dossier" 2>/dev/null | grep -qE '^[0-9]+$' || return 0
+  lots=$(lots_ouverts) || { echo "[boucle] lots ouverts illisibles (cause ci-dessus) : passages interrompus relus au prochain démarrage"; return 0; }
   while read -r n; do
     t="$dossier/$n"
     [ -f "$t" ] || continue
     read -r id capitaine reste < "$t" || :
     [[ "$n" =~ ^[0-9]+$ && "$id" =~ ^[0-9]+$ ]] || { rm -f "$t"; continue; }
+    lot=$(jq -r --argjson n "$n" 'first(.[] | select(.citees | index($n)) | .n) // ""' <<<"$lots")
+    if [ -n "$lot" ]; then
+      echo "[#$n] passage interrompu : prise dans le lot #$lot, encore ouvert ; verrou gardé, le lot est repris"
+      continue
+    fi
     if ! pr=$(pr_json "$n"); then
       echo "[#$n] passage interrompu : PR illisible (cause ci-dessus), relue au prochain démarrage"
       continue
@@ -860,13 +874,36 @@ relire_passages_interrompus() {
   done < <(ls "$dossier" 2>/dev/null | grep -E '^[0-9]+$' | sort -n)
 }
 relire_passages_interrompus
-# Ordre d'un tour : jobs rouges relancés, sous-PR (quelques secondes chacune), puis UNE livraison vers develop (ou un
+# La suite d'une sortie de lot.sh, construction ou reprise. Retour 0 : tour suivant ; 1 : les PR passent seules.
+suite_du_lot() { # <code>
+  local derniere
+  derniere=$(grep -a '^\[lot\] ' "$sortie" | tail -n 1 | tr -d '\r')
+  echo "[lot] sortie=$1 $(date +%H:%M)"
+  case "$1" in
+    0) attente_fusion=' ' ;;
+    8) echo "[lot] LOT ROUGE : dichotomie au tour suivant (aucun renvoi)" ;;
+    5) mettre_en_pause "[lot] PAUSE" "(sortie 5) : $derniere" "$sortie" ;;
+    9) finir_echeance ;;
+    3) lots_suspendus=1
+       echo "[lot] LOTS SUSPENDUS jusqu'à la fin de cette boucle (sortie 3 : $derniere) : les PR passent seules"
+       return 1 ;;
+    12) echo "ARRÊT sur le lot (sortie 12) : arbre du merge ≠ arbre testé"; exit 12 ;;
+    *) echo "ARRÊT sur le lot (sortie $1)"; exit "$1" ;;
+  esac
+}
+# Ordre d'un tour : un lot laissé ouvert repris (`lot.sh --reprendre`), jobs rouges relancés, sous-PR (quelques secondes chacune), puis UNE livraison vers develop (ou un
 # lot, lot.sh) ; les sujets ne reçoivent develop que dans un tour où aucune livraison n'est prête (`rafraichir_sujets`,
 # interrompu dès qu'une le devient), jamais en tête de lancement.
 while :; do
   verifier_arret
   verifier_echeance
   rafraichir_outils "$@"
+  # Un lot laissé ouvert passe avant tout (en-tête). Sortie 7 : aucun lot à reprendre.
+  if [ -f "$outils/lot.sh" ]; then
+    bash "$outils/lot.sh" --reprendre </dev/null 2>&1 | tee "$sortie"
+    rc=${PIPESTATUS[0]}
+    if [ "$rc" != 7 ]; then suite_du_lot "$rc" || :; continue; fi
+  fi
   traiter_rouges
   traiter_sujets
   # La file se lit avec son code : illisible (5), une pause puis le tour suivant ; un autre échec arrête la boucle.
@@ -923,19 +960,13 @@ while :; do
     # shellcheck disable=SC2086
     bash "$outils/lot.sh" $candidates </dev/null 2>&1 | tee "$sortie"
     rc=${PIPESTATUS[0]}
-    derniere=$(grep -a '^\[lot\] ' "$sortie" | tail -n 1 | tr -d '\r')
-    echo "[lot] sortie=$rc $(date +%H:%M)"
-    case "$rc" in
-      0) attente_fusion=' '; continue ;;
-      8) echo "[lot] LOT ROUGE : dichotomie au tour suivant (aucun renvoi)"; continue ;;
-      5) mettre_en_pause "[lot] PAUSE" "(sortie 5) : $derniere" "$sortie"; continue ;;
-      7) m=$(sed -n 's/^.*classique #\([0-9][0-9]*\)$/\1/p' <<<"$derniere")
-         [ -z "$m" ] || n=$m ;;
-      3) lots_suspendus=1
-         echo "[lot] LOTS SUSPENDUS jusqu'à la fin de cette boucle (sortie 3 : $derniere) : les PR passent seules" ;;
-      12) echo "ARRÊT sur le lot (sortie 12) : arbre du merge ≠ arbre testé"; exit 12 ;;
-      *) echo "ARRÊT sur le lot (sortie $rc)"; exit "$rc" ;;
-    esac
+    if [ "$rc" = 7 ]; then
+      echo "[lot] sortie=7 $(date +%H:%M)"
+      m=$(grep -a '^\[lot\] ' "$sortie" | tail -n 1 | tr -d '\r' | sed -n 's/^.*classique #\([0-9][0-9]*\)$/\1/p')
+      [ -z "$m" ] || n=$m
+    elif suite_du_lot "$rc"; then
+      continue
+    fi
   fi
   echo "[#$n] DÉBUT $(date +%H:%M)"
   passer "$n"

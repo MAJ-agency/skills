@@ -19,15 +19,28 @@
 #   3. Moins de deux PR prises : aucun lot, `classique #<première>`, sortie 7.
 #   4. Push de `lot/<AAAAMMJJ-HHMM>-<première>` sous les hooks du projet, puis PR `lot/…` → develop, ouverte aussitôt
 #      (sous CircleCI, le job `perimetre` relit la PR de la branche pendant 3 minutes) ; la CI exigée de develop tourne sur
-#      le sommet du lot, lue par `attendre_ci`, comme celle d'une PR.
+#      le sommet du lot, lue par `attendre_ci`, sans borne : une lecture toutes les 30 s la première heure (depuis la date
+#      du commit au sommet), puis toutes les 5 min, et une ligne par heure pleine, « LOT #<n> : CI en cours depuis … ».
+#      `attenteCi` ne vaut pas pour un lot, et une CI figée ne le ferme pas.
 #   5. Vert : second contrôle du verdict de chaque PR prise (sommet inchangé, `à-fusionner`, `passer.sh --eligibilite`),
 #      puis règle d'ascendance (`ascendance`) : `à-jour` → fusion ; `retard`/`conflit-index` → develop fusionné dans le
-#      lot, poussé, CI attendue, deux reprises au plus ; `conflit` → lot dissous.
+#      lot, poussé, CI attendue, deux mises à jour au plus dans un même lancement ; `conflit` → lot dissous.
 #   6. Fusion de la PR du lot par UN commit de merge (`merge_method: merge`, `sha` = sommet testé) : develop passe d'un
 #      coup de son état à l'arbre testé. Contrôle 12 inchangé : arbre du merge = arbre du sommet testé, sinon
 #      `signaler_arbre_different` sur la PR du lot, sortie 12. Chaque PR prise : GitHub la marque fusionnée (sa tête est
 #      dans develop) ; sinon le capitaine la ferme avec un commentaire qui nomme le lot. `à-fusionner` retiré.
-#   7. Rouge : la PR du lot est commentée et fermée ; ses PR gardent `à-fusionner` et deviennent SUSPECTES
+#   7. Un lot survit au capitaine. Dès que sa PR est ouverte, un signal, l'instant de la veille (`BOUCLE_RENDRE_LA_MAIN`)
+#      ou GitHub (ou origin) illisible laisse la PR, sa branche et les verrous de ses PR en place : `--reprendre`, que la
+#      boucle joue à chaque tour, le relit sur GitHub, jamais dans un fichier local. Le corps de la PR du lot porte la marque
+#      `<!-- lot-capitaine <CAPITAINE_ID> -->`, la liste des PR prises avec leur sommet, et le sommet poussé du lot, réécrit
+#      à chaque mise à jour (`filtre_lots` de github.sh). Se reprend, le plus ancien d'abord, le lot que la marque donne à
+#      ce capitaine, ou dont aucune PR n'a de verrou vivant d'un autre. Reprendre : les verrous (`reprendre_verrou`, ou `prendre_passage` ; un
+#      autre capitaine en tient un : les siens lâchés, rien n'est fermé), la tête distante (le sommet écrit, ou sa mise à
+#      jour avec develop, recalculée à l'identique ; toute autre tête ferme le lot), chaque PR prise (son sommet, second
+#      parent d'une fusion du lot, et ses étiquettes ; changée : lot fermé), la marque réécrite, les dépendances, puis
+#      l'étape 5 avec tous ses contrôles. Avant l'ouverture de la PR du lot, un arrêt termine les verrous et supprime la
+#      branche déjà poussée.
+#   8. Rouge : la PR du lot est commentée et fermée ; ses PR gardent `à-fusionner` et deviennent SUSPECTES
 #      (`<git-common-dir>/lot-suspects` : « taille <s> » puis les numéros) : dichotomie. Tant qu'une suspecte est dans les
 #      candidates, le lot suivant ne prend que des suspectes, au plus `s` (la moitié du lot rouge), et chaque lot de
 #      suspectes, vert ou rouge, divise `s` par deux ; à `s` = 1, la suspecte passe seule (`classique #<n>`, sortie 7), et
@@ -38,12 +51,18 @@
 #   7  aucun lot (désactivé, première candidate non groupable, moins de deux PR) : la dernière ligne `classique #<n>`
 #      nomme la PR à passer seule
 #   8  LOT ROUGE : checks exigés rouges sur le sommet du lot ; PR du lot fermée, suspectes notées, aucune PR renvoyée
-#   3  lot impossible à juger (push refusé, PR du lot refusée, CI non déclenchée, CI qui ne finit pas dans `attenteCi`, fusion
-#      refusée durablement) : PR du lot fermée ; la boucle suspend les lots jusqu'à sa fin et passe les PR seules
-#   5  reprise : GitHub illisible, develop bougé trois fois, une PR prise changée (sommet, étiquette, verdict) ou en
-#      conflit avec develop : PR du lot fermée, lot reformé au tour suivant
-#   6  worktree du capitaine pas propre · 12 arbre du merge ≠ arbre testé · 64 CAPITAINE_ID · 69 jq
+#   3  lot impossible à juger (push refusé, PR du lot refusée, CI non déclenchée, fusion refusée durablement) : PR du lot
+#      fermée ; la boucle suspend les lots jusqu'à sa fin et passe les PR seules
+#   5  reprise au tour suivant. Lot fermé, puis reformé : develop bougé trois fois, une PR prise changée (sommet,
+#      étiquette, verdict) ou en conflit avec develop, une tête ou une liste de lot étrangère. Lot laissé ouvert, puis
+#      repris : GitHub ou origin illisible
+#   9  EN ATTENTE : l'instant de la veille est atteint, lot laissé ouvert ; la boucle finit, le lancement suivant le reprend
+#   6  worktree du capitaine pas propre · 12 arbre du merge ≠ arbre testé · 64 usage, CAPITAINE_ID, abandon refusé · 69 jq
 # Usage : bash scripts/chaine/lot.sh <n>…          (les candidates, dans l'ordre de la file)
+#         bash scripts/chaine/lot.sh --reprendre    (le lot laissé ouvert, s'il y en a un ; sortie 7 sinon, sans `classique`)
+#         bash scripts/chaine/lot.sh --abandonner <numéro de la PR du lot> <motif>
+#                                                   (ferme exprès un lot en attente et termine les verrous de ce capitaine ;
+#                                                   sortie 64 si la boucle tourne ou si un autre capitaine tient le lot)
 #         bash scripts/chaine/lot.sh --taille       (la taille réglée sur origin/develop, 0 si désactivé ; sortie 0)
 # =============================================================================
 set -euo pipefail
@@ -81,18 +100,318 @@ if [ "${1:-}" = --taille ]; then taille_reglee; exit 0; fi
 
 capitaine_id_valide "${CAPITAINE_ID-}" ||
   sortir 64 "CAPITAINE_ID absent ou mal formé (l'id de la session du capitaine : skill fusionner, « Mise en place ») : aucun lot"
-[ "$#" -ge 1 ] || sortir 64 "usage : lot.sh <n>… (les candidates, dans l'ordre de la file)"
-for n in "$@"; do [[ "$n" =~ ^[0-9]+$ ]] || sortir 64 "candidate « $n » : un numéro de PR"; done
-[ -z "$(git status --porcelain)" ] || sortir 6 "worktree du capitaine pas propre : committer ou nettoyer d'abord"
-git_masque fetch -q origin '+refs/heads/develop:refs/remotes/origin/develop' ||
-  sortir 5 "origin illisible au rapatriement de develop : reprise au tour suivant"
+RENDRE_A=${BOUCLE_RENDRE_LA_MAIN:-}
+[ -z "$RENDRE_A" ] || [[ "$RENDRE_A" =~ ^[1-9][0-9]*$ ]] ||
+  sortir 64 "BOUCLE_RENDRE_LA_MAIN (« $RENDRE_A ») n'est pas un entier positif (secondes depuis l'époque Unix, posées par veille.sh)"
+mode=construire
+case "${1:-}" in
+  --reprendre)
+    mode=reprendre
+    [ "$#" = 1 ] || sortir 64 "usage : lot.sh --reprendre" ;;
+  --abandonner)
+    mode=abandonner
+    [[ "${2:-}" =~ ^[0-9]+$ ]] && [[ "${3:-}" =~ [^[:space:]] ]] && [ "$#" = 3 ] ||
+      sortir 64 "usage : lot.sh --abandonner <numéro de la PR du lot> <motif>" ;;
+  *)
+    [ "$#" -ge 1 ] || sortir 64 "usage : lot.sh <n>… (les candidates, dans l'ordre de la file)"
+    for n in "$@"; do [[ "$n" =~ ^[0-9]+$ ]] || sortir 64 "candidate « $n » : un numéro de PR"; done ;;
+esac
+arbre_propre() { [ -z "$(git status --porcelain)" ] || sortir 6 "worktree du capitaine pas propre : committer ou nettoyer d'abord"; }
+rapatrier_develop() { git_masque fetch -q origin '+refs/heads/develop:refs/remotes/origin/develop'; }
+
+# ── Verrous du passage, un par PR prise (github.sh n'en tient qu'un à la fois : gardés ici) ────────────────────────
+VERROUS_PR=() VERROUS_ID=() VERROUS_ANCIENS=()
+garder_verrou() {
+  VERROUS_PR+=("$PASSAGE_PR") VERROUS_ID+=("$PASSAGE_COMMENTAIRE") VERROUS_ANCIENS+=("$PASSAGE_ANCIENS")
+  PASSAGE_PR='' PASSAGE_COMMENTAIRE='' PASSAGE_ANCIENS='' PASSAGE_POSE_LANCEE=''
+}
+lacher_verrou() { # <n> : termine le verrou de cette PR seule
+  local i
+  for i in "${!VERROUS_PR[@]}"; do
+    [ "${VERROUS_PR[$i]}" = "$1" ] || continue
+    PASSAGE_PR=${VERROUS_PR[$i]} PASSAGE_COMMENTAIRE=${VERROUS_ID[$i]} PASSAGE_ANCIENS=${VERROUS_ANCIENS[$i]} PASSAGE_POSE_LANCEE=''
+    finir_passage
+    VERROUS_PR[$i]='' VERROUS_ID[$i]='' VERROUS_ANCIENS[$i]=''
+  done
+}
+# L'état du lot, que la sortie lit : sa PR (vide avant son ouverture), sa branche, le sommet poussé.
+LOT_PR='' BRANCHE_LOT='' LOT_FUSIONNE=0 LOT_FERMER=0 LOT_MOTIF='' sommet='' LOCALE='' PR_LANCEE=0
+PRISES=() SOMMETS=() TITRES=()
+suspectes_actives=0
+reponse='' refus=''
+fermer_lot() { # ferme la PR du lot, si elle existe et n'est pas fusionnée ; retour 1 : GitHub refuse la fermeture
+  local ferme=0 distant
+  [ "$LOT_FUSIONNE" = 0 ] || return 0
+  if [ -n "$LOT_PR" ]; then
+    commenter "$LOT_PR" "$(printf 'Lot fermé sans fusion : %s. Les PR du lot gardent `à-fusionner` et repassent.%s' "$LOT_MOTIF" "$PIED_DE_PAGE")" 2>/dev/null </dev/null || :
+    gh api -X PATCH "$DEPOT/pulls/$LOT_PR" -f state=closed >/dev/null 2>&1 </dev/null || ferme=1
+  elif [ -n "$BRANCHE_LOT" ]; then
+    # Pas de PR : la branche n'est à ce lot que si elle porte son sommet (un autre capitaine a pu prendre le même nom).
+    distant=$(git ls-remote origin "refs/heads/$BRANCHE_LOT" 2>/dev/null) || :
+    [ -n "$sommet" ] && [ "${distant%%[[:space:]]*}" = "$sommet" ] || return 0
+  else
+    return 0
+  fi
+  [ "$ferme" = 1 ] || gh api -X DELETE "$DEPOT/git/refs/heads/$(uri "$BRANCHE_LOT")" >/dev/null 2>&1 </dev/null || :
+  LOT_PR='' BRANCHE_LOT=''
+  return "$ferme"
+}
+# La PR du lot retrouvée par sa branche, quand sa création est partie sans que son numéro soit lu. Retours : 0 trouvée
+# (LOT_PR) ; 1 aucune ; 5 GitHub illisible.
+retrouver_pr_du_lot() {
+  local lu
+  lu=$(lire_github "$DEPOT/pulls?state=open&per_page=1&head={owner}:$(uri "$BRANCHE_LOT")") || return 5
+  LOT_PR=$(jq -r --arg b "$BRANCHE_LOT" '[.[] | select(.head.ref == $b)][0].number // ""' <<<"$lu" 2>/dev/null) || { LOT_PR=''; return 5; }
+  [ -n "$LOT_PR" ]
+}
+finir_tout() {
+  local i rc=0 garder=0
+  # Un second signal n'interrompt pas la sortie ; les commandes lancées d'ici l'ignorent aussi.
+  trap '' TERM INT
+  [ -z "$reponse$refus" ] || rm -f "$reponse" "$refus"
+  [[ "$LOT_PR" =~ ^[0-9]+$ ]] || LOT_PR=''
+  if [ -z "$LOT_PR" ] && [ "$PR_LANCEE" = 1 ]; then
+    retrouver_pr_du_lot || rc=$?
+    [ "$rc" != 5 ] || garder=1
+  fi
+  [ -z "$LOT_PR" ] || [ "$LOT_FUSIONNE" = 1 ] || [ "$LOT_FERMER" = 1 ] || garder=1
+  # Lot laissé ouvert : sa PR, sa branche et les verrous vivants de ses PR restent, la reprise les relaie.
+  if [ "$garder" = 0 ]; then
+    fermer_lot || :
+    [ -z "$PASSAGE_PR" ] || finir_passage # un signal pendant `prendre_passage` : ce verrou-là n'est pas encore gardé
+    for i in "${!VERROUS_PR[@]}"; do [ -z "${VERROUS_PR[$i]}" ] || lacher_verrou "${VERROUS_PR[$i]}"; done
+  fi
+  git merge --abort 2>/dev/null || git reset -q --hard 2>/dev/null || :
+  git switch -q --detach origin/develop 2>/dev/null || :
+  [ -z "$LOCALE" ] || git branch -q -D "$LOCALE" 2>/dev/null || :
+}
+signal_recu() { # <code>
+  trap '' TERM INT
+  LOT_MOTIF='passage interrompu par un signal'
+  if [[ "$LOT_PR" =~ ^[0-9]+$ ]]; then
+    if [ "$LOT_FUSIONNE" = 1 ]; then log "signal reçu : LOT #$LOT_PR déjà fusionné"
+    else log "signal reçu : LOT #$LOT_PR laissé ouvert, repris au prochain lancement"; fi
+  fi
+  exit "$1"
+}
+proteger_la_sortie() {
+  trap 'finir_tout' EXIT
+  trap 'signal_recu 143' TERM
+  trap 'signal_recu 130' INT
+}
+# Une sortie qui ferme le lot, s'il est ouvert, et termine ses verrous ; `sortir` seul laisse ouvert un lot dont la PR
+# existe (GitHub ou origin illisible, instant de la veille).
+sortir_ferme() { LOT_MOTIF=$2 LOT_FERMER=1; sortir "$1" "$2"; }
+rendre_la_main() { sortir 9 "LOT #$LOT_PR EN ATTENTE : reprise au prochain lancement"; }
+
+# Le corps de la PR du lot : tout ce qu'une reprise relit (`filtre_lots` de github.sh).
+liste_prises() { local i; for i in "${!PRISES[@]}"; do printf -- '- %s (#%s) — `%s`\n' "${TITRES[$i]}" "${PRISES[$i]}" "${SOMMETS[$i]}"; done; }
+corps_lot() { # <sommet poussé>
+  printf '<!-- lot-capitaine %s -->\nLot du capitaine de fusion (skill fusionner, « Lots ») : une seule CI pour ces PR, fusionnées telles que relues (leur sommet est un parent du lot). Vert, il entre dans develop par un commit de merge, arbre vérifié ; rouge, il est fermé et ses PR repassent par dichotomie. Ce corps sert à reprendre le lot : ne pas le modifier.\n\n%s\n\nSommet du lot : `%s`%s' \
+    "$CAPITAINE_ID" "$(liste_prises)" "$1" "$PIED_DE_PAGE"
+}
+titre_du_lot() { echo "chore(lot): ${#PRISES[@]} PR ($(printf '#%s, ' "${PRISES[@]}" | sed 's/, $//'))"; }
+ecrire_corps() { gh api -X PATCH "$DEPOT/pulls/$LOT_PR" -f body="$(corps_lot "$1")" >/dev/null </dev/null; }
+
+# Ce qui a changé sur la PR prise de rang <i> depuis son choix, ou rien. Retour 5 : GitHub illisible.
+raison_changee() {
+  local pr
+  pr=$(pr_json "${PRISES[$1]}") || return 5
+  jq -r --arg s "${SOMMETS[$1]}" '[.labels[].name] as $l
+    | if .state != "open" then "non ouverte" elif .draft != false then "en brouillon"
+      elif ($l | index("à-fusionner")) == null then "sans le label à-fusionner"
+      elif ($l | index("fusion-bloquée")) != null then "label fusion-bloquée"
+      elif .head.sha != $s then "sommet changé" else "" end' <<<"$pr"
+}
+# Les verrous des PR <n>… vus de ce capitaine, sans rien poser. Un autre en tient un : ceux d'ici (d'un passage
+# précédent) sont lâchés, TENU_PAR le nomme, retour 1. Illisible : retour 5. Libres : 0.
+TENU_PAR=''
+verrous_libres() {
+  local n lu rc tenu miens=()
+  TENU_PAR=''
+  for n in "$@"; do
+    lu=$(verrous_de "$n") && rc=0 || rc=$?
+    [ "$rc" != 5 ] || return 5
+    [ "$rc" = 0 ] || lu='{"tenu":"illisible ?","anciens":[]}' # une date illisible : dans le doute, tenu
+    tenu=$(jq -r '.tenu // ""' <<<"$lu")
+    [ -z "$tenu" ] || TENU_PAR=${TENU_PAR:-"#$n, capitaine ${tenu%% *}"}
+    miens+=("$n $(jq -r '.anciens | map(tostring) | join(" ")' <<<"$lu")")
+  done
+  [ -n "$TENU_PAR" ] || return 0
+  finir_anciens "${miens[@]}"
+  return 1
+}
+finir_anciens() { # « <n> <id du commentaire>… » par argument
+  local m
+  for m in "$@"; do
+    [ -n "${m#* }" ] || continue
+    PASSAGE_PR=${m%% *} PASSAGE_COMMENTAIRE='' PASSAGE_ANCIENS=${m#* } PASSAGE_POSE_LANCEE=''
+    finir_passage
+    PASSAGE_PR=''
+  done
+}
+lacher_les_miens() { # <n>… : les verrous vivants de ce capitaine, lus sur GitHub
+  local n lu
+  for n in "$@"; do
+    lu=$(verrous_de "$n") || continue
+    finir_anciens "$n $(jq -r '.anciens | map(tostring) | join(" ")' <<<"$lu")"
+  done
+}
+
+# ── Abandon : le seul geste du capitaine qui ferme un lot en attente ────────────────────────────────────────────
+if [ "$mode" = abandonner ]; then
+  command -v flock >/dev/null || sortir 64 "flock (util-linux) requis : une boucle en cours ne se verrait pas"
+  exec 9>>"$COMMUN/boucle.verrou"
+  flock -n 9 || sortir 64 "la boucle tourne : « boucle.sh --arreter » d'abord, puis abandonner le lot"
+  pr=$(pr_json "$2") || sortir 5 "GitHub illisible à la lecture de #$2 : lot laissé ouvert"
+  lot=$(filtre_lots <<<"$pr" | jq -c '.[0] // empty') && [ -n "$lot" ] || sortir 64 "#$2 n'est pas un lot ouvert du capitaine"
+  citees=$(jq -r '.citees | map(tostring) | join(" ")' <<<"$lot")
+  # shellcheck disable=SC2086
+  verrous_libres $citees && rc=0 || rc=$?
+  case $rc in
+    0) ;;
+    1) sortir 64 "le lot #$2 est tenu par un autre capitaine ($TENU_PAR) : c'est à lui de l'abandonner" ;;
+    *) sortir 5 "GitHub illisible à la lecture des verrous du lot #$2 : lot laissé ouvert" ;;
+  esac
+  LOT_PR=$2 BRANCHE_LOT=$(jq -r .branche <<<"$lot") LOT_MOTIF="abandonné par le capitaine, $3"
+  fermer_lot || sortir 5 "GitHub refuse la fermeture du lot #$2 : lot laissé ouvert"
+  lacher_les_miens $citees
+  sortir 0 "LOT #$2 ABANDONNÉ : $3"
+fi
+
+# ── Reprise d'un lot laissé ouvert ──────────────────────────────────────────────────────────────────────────────
+# <tête> est-elle la mise à jour du sommet écrit avec un commit de develop, celle que `mettre_a_jour` pousse (une fusion,
+# puis au plus un commit d'index) ? La fusion et les index se rejouent, et les arbres se comparent. Retours : 0 oui ;
+# 1 non ; 2 une panne de cette machine (git, dépendances, régénération des index), rien n'est jugé.
+mise_a_jour_du_sommet() { # <sommet écrit> <tête>
+  local ecrit=$1 tete=$2 p1 p2 p3 arbre conflits rc=1
+  read -r _ p1 p2 p3 <<<"$(git rev-list --parents -n 1 "$tete")"
+  if [ -n "$p1" ] && [ -z "$p2" ]; then read -r _ p1 p2 p3 <<<"$(git rev-list --parents -n 1 "$p1")"; fi
+  [ "$p1" = "$ecrit" ] && [ -n "$p2" ] && [ -z "$p3" ] && git merge-base --is-ancestor "$p2" origin/develop || return 1
+  git switch -q --detach "$ecrit" || return 2
+  if ! git merge -q --no-commit --no-ff "$p2" >/dev/null 2>&1; then
+    conflits=$(git diff --name-only --diff-filter=U)
+    # Un conflit hors index : le capitaine n'aurait rien poussé. Une fusion refusée sans conflit est une panne d'ici.
+    [ -n "$conflits" ] || { git reset -q --hard; return 2; }
+    ! grep -Evq "$GENERES" <<<"$conflits" || { git reset -q --hard; return 1; }
+    git checkout --theirs -- $conflits 2>/dev/null && git add -- $conflits || { git reset -q --hard; return 2; }
+  fi
+  if ! pnpm install --frozen-lockfile --prefer-offline >/dev/null 2>&1 || ! regenerer_index || ! arbre=$(git write-tree); then rc=2
+  elif [ "$arbre" = "$(git rev-parse "$tete^{tree}")" ]; then rc=0; fi
+  git reset -q --hard
+  return "$rc"
+}
+# shellcheck disable=SC2086  # `citees` : des numéros séparés par des espaces
+# Reprend le lot <objet de filtre_lots>. Retour 0 : repris, l'étape 5 continue ; 1 : ce lot n'est pas à reprendre ici.
+reprendre_lot() {
+  local lot=$1 numero capitaine rc n i sha titre raison pr relu tete seconds ligne
+  numero=$(jq -r .n <<<"$lot") capitaine=$(jq -r .capitaine <<<"$lot")
+  citees=$(jq -r '.citees | map(tostring) | join(" ")' <<<"$lot")
+  # La marque d'un autre capitaine, ou une liste mal formée (aucun verrou ne s'y prend) : les verrous se lisent d'abord.
+  if [ "$capitaine" != "$CAPITAINE_ID" ] || [ "$(jq -r .forme <<<"$lot")" != true ]; then
+    verrous_libres $citees && rc=0 || rc=$?
+    case $rc in
+      0) ;;
+      1) log "LOT #$numero tenu par un autre capitaine ($TENU_PAR) : ni repris ni fermé"; return 1 ;;
+      *) sortir 5 "GitHub illisible à la lecture des verrous du lot #$numero : reprise" ;;
+    esac
+  fi
+  arbre_propre
+  rapatrier_develop || sortir 5 "origin illisible au rapatriement de develop : reprise du lot #$numero au tour suivant"
+  LOT_PR=$numero BRANCHE_LOT=$(jq -r .branche <<<"$lot")
+  proteger_la_sortie
+  if [ "$(jq -r .forme <<<"$lot")" != true ]; then
+    lacher_les_miens $citees
+    sortir_ferme 5 "la liste des PR du lot #$numero est mal formée (corps de la PR du lot modifié) : lot dissous, reformé au tour suivant"
+  fi
+  for n in $citees; do
+    reprendre_verrou "$n" && rc=0 || rc=$?
+    if [ "$rc" = 1 ]; then prendre_passage "$n" && rc=0 || rc=$?; fi
+    case $rc in
+      0) garder_verrou ;;
+      1)
+        log "LOT #$numero : #$n $PASSAGE_MOTIF ; ni repris ni fermé"
+        PASSAGE_PR='' PASSAGE_COMMENTAIRE='' PASSAGE_ANCIENS=''
+        rendre_les_verrous
+        return 1 ;;
+      *) sortir 5 "verrou du passage non posé sur #$n (cause ci-dessus) : lot #$numero laissé ouvert, reprise" ;;
+    esac
+  done
+  # Les verrous pris, la PR du lot est relue : un autre capitaine a pu la mener à sa fin, ou la mettre à jour, entre-temps.
+  pr=$(pr_json "$numero") || sortir 5 "GitHub illisible à la relecture du lot #$numero : reprise"
+  relu=$(filtre_lots <<<"$pr" | jq -c '.[0] // empty') || relu=''
+  if [ "$(jq -c .prises <<<"$relu")" != "$(jq -c .prises <<<"$lot")" ] || [ "$(jq -r .forme <<<"$relu")" != true ]; then
+    log "LOT #$numero a changé pendant la prise de ses verrous : relu au tour suivant"
+    rendre_les_verrous
+    return 1
+  fi
+  lot=$relu
+  while IFS=$'\t' read -r n sha titre; do PRISES+=("$n") SOMMETS+=("$sha") TITRES+=("$titre"); done \
+    < <(jq -r '.prises[] | "\(.n)\t\(.sha)\t\(.titre | gsub("\t"; " "))"' <<<"$lot")
+  sommet=$(jq -r .sommet <<<"$lot")
+  log "LOT #$numero repris : $BRANCHE_LOT, PR ${PRISES[*]}"
+  # La tête distante : le sommet écrit, ou sa mise à jour poussée juste avant l'arrêt.
+  tete=$(git ls-remote origin "refs/heads/$BRANCHE_LOT" 2>/dev/null) || sortir 5 "origin illisible à la lecture de $BRANCHE_LOT : reprise"
+  tete=${tete%%[[:space:]]*}
+  [ -n "$tete" ] || sortir_ferme 5 "la branche $BRANCHE_LOT n'existe plus : lot dissous, reformé au tour suivant"
+  git_masque fetch -q origin "+refs/heads/$BRANCHE_LOT:refs/remotes/origin/$BRANCHE_LOT" || sortir 5 "origin illisible au rapatriement de $BRANCHE_LOT : reprise"
+  if [ "$tete" != "$sommet" ]; then
+    mise_a_jour_du_sommet "$sommet" "$tete" && rc=0 || rc=$?
+    case $rc in
+      0) log "mise à jour du lot retrouvée et recalculée à l'identique ($(git rev-parse --short "$tete"))" ;;
+      2) sortir 5 "mise à jour du lot #$numero non recalculée sur cette machine (git, pnpm install ou régénération des index en échec) : lot laissé ouvert, reprise" ;;
+      *) sortir_ferme 5 "la tête de $BRANCHE_LOT (${tete:0:7}) n'est pas celle que le capitaine a poussée (${sommet:0:7}) : lot dissous, reformé au tour suivant" ;;
+    esac
+    sommet=$tete
+  fi
+  # Chaque PR prise : son sommet est dans le lot par une fusion, et rien n'a changé sur elle. La première, partie du sommet
+  # de develop, est entrée sans commit de fusion (avance rapide) : son sommet est alors sur la ligne des premiers parents.
+  ligne=$(git rev-list --first-parent "$sommet" ^origin/develop)
+  seconds=" $(git log --first-parent --format=%P "$sommet" ^origin/develop | awk 'NF == 2 { printf "%s ", $2 }')"
+  for i in "${!PRISES[@]}"; do
+    [[ "$seconds" == *" ${SOMMETS[$i]} "* ]] ||
+      { [ "$i" = 0 ] && grep -qx "${SOMMETS[0]}" <<<"$ligne"; } ||
+      sortir_ferme 5 "le sommet de #${PRISES[$i]} (${SOMMETS[$i]:0:7}) n'est pas fusionné dans le lot : lot dissous, reformé au tour suivant"
+    raison=$(raison_changee "$i") || sortir 5 "GitHub illisible à la relecture de #${PRISES[$i]} : reprise"
+    [ -z "$raison" ] || sortir_ferme 5 "#${PRISES[$i]} a changé pendant l'arrêt du capitaine ($raison) : lot dissous, reformé au tour suivant"
+  done
+  ecrire_corps "$sommet" || sortir 5 "GitHub refuse la réécriture du corps du lot #$numero : lot laissé ouvert, reprise"
+  LOCALE="capitaine/lot-${PRISES[0]}"
+  git switch -q -C "$LOCALE" "$sommet" || sortir 5 "branche $LOCALE non replacée sur le lot #$numero : lot laissé ouvert, reprise"
+  pnpm install --frozen-lockfile --prefer-offline >/dev/null 2>&1 || sortir 5 "pnpm install en échec à la reprise du lot #$numero : lot laissé ouvert, reprise"
+  # Toutes ses PR suspectes : un lot de dichotomie. Sans le fichier (machine neuve), un lot ordinaire.
+  if [ -f "$SUSPECTS" ]; then
+    suspectes_actives=1
+    for n in "${PRISES[@]}"; do [[ " $(sed -n '2p' "$SUSPECTS") " == *" $n "* ]] || suspectes_actives=0; done
+  fi
+}
+rendre_les_verrous() { # un autre capitaine mène ce lot : tout ce que celui-ci tient est rendu, la PR reste ouverte
+  local i
+  for i in "${!VERROUS_PR[@]}"; do [ -z "${VERROUS_PR[$i]}" ] || lacher_verrou "${VERROUS_PR[$i]}"; done
+  lacher_les_miens $citees
+  VERROUS_PR=() VERROUS_ID=() VERROUS_ANCIENS=()
+  LOT_PR='' BRANCHE_LOT=''
+}
+if [ "$mode" = reprendre ]; then
+  lots=$(lots_ouverts) || sortir 5 "GitHub illisible à la lecture des lots ouverts : reprise"
+  GENERES=$(index_generes_regex)
+  repris=''
+  for k in $(jq 'keys[]' <<<"$lots"); do
+    if reprendre_lot "$(jq -c ".[$k]" <<<"$lots")"; then repris=1; break; fi
+  done
+  [ -n "$repris" ] || exit 7
+fi
+
+# ── Construction d'un lot neuf (jusqu'au `fi` de l'étape 4) ─────────────────────────────────────────────────────
+if [ "$mode" = construire ]; then
+arbre_propre
+rapatrier_develop || sortir 5 "origin illisible au rapatriement de develop : reprise au tour suivant"
 TAILLE=$(taille_reglee)
 [ "$TAILLE" -ge 2 ] || sortir 7 "lots désactivés (clé « lots » absente de .claude/chaine.json d'origin/develop) : classique #$1"
 
 # ── Dichotomie : les suspectes d'un lot rouge passent d'abord, en lots de moitié ───────────────────────────────────
 reserve=("$@")
 max=$TAILLE
-suspectes_actives=0
 if [ -f "$SUSPECTS" ]; then
   s=$(sed -n '1s/^taille \([0-9]\{1,\}\)$/\1/p' "$SUSPECTS")
   connues=" $(sed -n '2p' "$SUSPECTS") "
@@ -112,41 +431,7 @@ if [ -f "$SUSPECTS" ]; then
   fi
 fi
 
-# ── Verrous du passage, un par PR prise (github.sh n'en tient qu'un à la fois : gardés ici) ────────────────────────
-VERROUS_PR=() VERROUS_ID=() VERROUS_ANCIENS=()
-garder_verrou() {
-  VERROUS_PR+=("$PASSAGE_PR") VERROUS_ID+=("$PASSAGE_COMMENTAIRE") VERROUS_ANCIENS+=("$PASSAGE_ANCIENS")
-  PASSAGE_PR='' PASSAGE_COMMENTAIRE='' PASSAGE_ANCIENS='' PASSAGE_POSE_LANCEE=''
-}
-lacher_verrou() { # <n> : termine le verrou de cette PR seule
-  local i
-  for i in "${!VERROUS_PR[@]}"; do
-    [ "${VERROUS_PR[$i]}" = "$1" ] || continue
-    PASSAGE_PR=${VERROUS_PR[$i]} PASSAGE_COMMENTAIRE=${VERROUS_ID[$i]} PASSAGE_ANCIENS=${VERROUS_ANCIENS[$i]} PASSAGE_POSE_LANCEE=''
-    finir_passage
-    VERROUS_PR[$i]='' VERROUS_ID[$i]='' VERROUS_ANCIENS[$i]=''
-  done
-}
-LOT_PR='' BRANCHE_LOT='' LOT_FUSIONNE=0 LOT_MOTIF='lot interrompu'
-fermer_lot() { # ferme la PR du lot, si elle existe et n'est pas fusionnée ; jamais un échec
-  [ -n "$LOT_PR" ] && [ "$LOT_FUSIONNE" = 0 ] || return 0
-  commenter "$LOT_PR" "$(printf 'Lot fermé sans fusion : %s. Les PR du lot gardent `à-fusionner` et repassent.%s' "$LOT_MOTIF" "$PIED_DE_PAGE")" 2>/dev/null </dev/null || :
-  gh api -X PATCH "$DEPOT/pulls/$LOT_PR" -f state=closed >/dev/null 2>&1 </dev/null || :
-  gh api -X DELETE "$DEPOT/git/refs/heads/$(uri "$BRANCHE_LOT")" >/dev/null 2>&1 </dev/null || :
-  LOT_PR=''
-}
-finir_tout() {
-  local i
-  fermer_lot
-  for i in "${!VERROUS_PR[@]}"; do [ -z "${VERROUS_PR[$i]}" ] || lacher_verrou "${VERROUS_PR[$i]}"; done
-  git merge --abort 2>/dev/null || :
-  git switch -q --detach origin/develop 2>/dev/null || :
-  git branch -q -D "${LOCALE:-capitaine/lot-x}" 2>/dev/null || :
-}
-trap 'finir_tout' EXIT
-trap 'LOT_MOTIF="passage interrompu par un signal"; exit 143' TERM
-trap 'LOT_MOTIF="passage interrompu par un signal"; exit 130' INT
-sortir_ferme() { LOT_MOTIF=$2; sortir "$1" "$2"; }
+proteger_la_sortie
 
 # Motifs qui excluent une PR d'un lot : les chemins sensibles du contrat de develop, `.claude/`, le dossier des migrations,
 # les fichiers d'outillage. Syntaxe de `cheminsSensibles` (`regex_du_motif` de delta_documentaire).
@@ -172,8 +457,6 @@ bases_ouvertes=" $(jq -rs '[.[][] | .base.ref] | unique | join(" ")' <<<"$ouvert
 # ── 1 et 2. Choix et construction ───────────────────────────────────────────────────────────────────────────────
 LOCALE="capitaine/lot-${reserve[0]}"
 git switch -q -C "$LOCALE" origin/develop
-DEPART=$(git rev-parse HEAD)
-PRISES=() SOMMETS=() TITRES=() TETES=()
 fichiers_lot=''
 premiere=1
 refuser() { # <n> <motif> : la première refusée arrête tout (classique), une suivante attend
@@ -248,7 +531,7 @@ for n in "${reserve[@]}"; do
     continue
   fi
   premiere=0
-  PRISES+=("$n") SOMMETS+=("$sha") TITRES+=("$(champ .title)") TETES+=("$tete")
+  PRISES+=("$n") SOMMETS+=("$sha") TITRES+=("$(champ .title)")
   fichiers_lot=$(printf '%s\n%s\n' "$fichiers_lot" "$propres")
   log "#$n prise ($(git rev-parse --short "$sha"))"
 done
@@ -276,16 +559,24 @@ case $rc in
   3) sortir_ferme 3 "push du lot refusé par le hook pre-push (sortie ci-dessus) : lots suspendus, les PR passent seules" ;;
   *) sortir_ferme 3 "push du lot refusé par le distant (sortie ci-dessus) : lots suspendus" ;;
 esac
-liste_prises() { local i; for i in "${!PRISES[@]}"; do printf -- '- %s (#%s) — `%s`\n' "${TITRES[$i]}" "${PRISES[$i]}" "${SOMMETS[$i]}"; done; }
-titre_lot="chore(lot): ${#PRISES[@]} PR ($(printf '#%s, ' "${PRISES[@]}" | sed 's/, $//'))"
-corps_lot=$(printf '<!-- lot-capitaine -->\nLot du capitaine de fusion (skill fusionner, « Lots ») : une seule CI pour ces PR, fusionnées telles que relues (leur sommet est un parent du lot). Vert, il entre dans develop par un commit de merge, arbre vérifié ; rouge, il est fermé et ses PR repassent par dichotomie.\n\n%s%s' "$(liste_prises)" "$PIED_DE_PAGE")
-LOT_PR=$(gh api -X POST "$DEPOT/pulls" -f title="$titre_lot" -f head="$BRANCHE_LOT" -f base=develop -f body="$corps_lot" --jq .number 2>&1 </dev/null) ||
-  { printf '%s\n' "$LOT_PR" | masquer_url >&2; LOT_PR=''; sortir_ferme 3 "PR du lot refusée par GitHub (cause ci-dessus) : lots suspendus"; }
-[[ "$LOT_PR" =~ ^[0-9]+$ ]] || { LOT_PR=''; sortir_ferme 3 "PR du lot : réponse de GitHub sans numéro"; }
+PR_LANCEE=1
+if ! LOT_PR=$(gh api -X POST "$DEPOT/pulls" -f title="$(titre_du_lot)" -f head="$BRANCHE_LOT" -f base=develop -f body="$(corps_lot "$sommet")" --jq .number 2>&1 </dev/null) ||
+  ! [[ "$LOT_PR" =~ ^[0-9]+$ ]]; then
+  # Refusée, ou créée sans que la réponse arrive : la branche tranche.
+  printf '%s\n' "$LOT_PR" | masquer_url >&2
+  LOT_PR=''
+  retrouver_pr_du_lot && rc=0 || rc=$?
+  case $rc in
+    0) ;;
+    5) sortir 5 "PR du lot $BRANCHE_LOT créée ou non, GitHub illisible : reprise" ;;
+    *) PR_LANCEE=0; sortir_ferme 3 "PR du lot refusée par GitHub (cause ci-dessus) : lots suspendus" ;;
+  esac
+fi
 log "LOT #$LOT_PR ouvert : $BRANCHE_LOT, PR ${PRISES[*]}, sommet $(git rev-parse --short "$sommet")"
 for n in "${PRISES[@]}"; do
   commenter "$n" "$(printf 'Prise dans le lot #%s (`%s`) : une seule CI pour %s PR.%s' "$LOT_PR" "$BRANCHE_LOT" "${#PRISES[@]}" "$PIED_DE_PAGE")" </dev/null || :
 done
+fi
 
 # Mémoire de la dichotomie : `taille <s>` puis les suspectes.
 noter_suspectes() { # <taille> <numéros>…
@@ -302,45 +593,47 @@ rafraichir_verrous() { # le verrou de chaque PR prise
   done
   PASSAGE_PR='' PASSAGE_COMMENTAIRE=''
 }
+# La ligne horaire de l'attente : `attendre_ci` est capturée, la ligne sort par le descripteur 5, la sortie de lot.sh.
+dire_attente() { log "LOT #$LOT_PR : CI en cours depuis $1 min, contrôles en attente : $2" >&5; }
 tour=0
 while :; do
   tour=$((tour + 1))
   rafraichir_verrous
-  rouges=$(ATTENDRE_CI_RAFRAICHIR=rafraichir_verrous attendre_ci "$LOT_PR" "$sommet") && rc=0 || rc=$?
+  { rouges=$(ATTENDRE_CI_SANS_BORNE=1 ATTENDRE_CI_RENDRE_A=$RENDRE_A ATTENDRE_CI_JOURNAL=dire_attente ATTENDRE_CI_RAFRAICHIR=rafraichir_verrous \
+    attendre_ci "$LOT_PR" "$sommet") && rc=0 || rc=$?; } 5>&1
   case $rc in
     0) ;;
     1)
       if [ "$suspectes_actives" = 1 ] || [ "${#PRISES[@]}" -ge 2 ]; then noter_suspectes $(( ${#PRISES[@]} / 2 )) "${PRISES[@]}"; fi
       sortir_ferme 8 "LOT ROUGE #$LOT_PR (${PRISES[*]}) : checks exigés rouges :"$'\n'"${rouges%$'\n'} ; dichotomie au tour suivant" ;;
     2) sortir_ferme 3 "aucun check sur le sommet du lot #$LOT_PR après 5 min : CI non déclenchée sur lot/ (réglage de la CI à vérifier) ; lots suspendus" ;;
-    5) sortir_ferme 5 "GitHub illisible pendant l'attente de la CI du lot : reprise" ;;
+    5) sortir 5 "GitHub illisible pendant l'attente de la CI du lot #$LOT_PR : lot laissé ouvert, reprise" ;;
     6) sortir_ferme 3 "réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop" ;;
-    *) sortir_ferme 3 "CI du lot #$LOT_PR toujours en attente après $(attente_ci_reglee 2>/dev/null) min : lots suspendus" ;;
+    7) rendre_la_main ;;
+    *) sortir 5 "attente de la CI du lot #$LOT_PR interrompue (code $rc) : lot laissé ouvert, reprise" ;;
   esac
-  sommet_lu=$(pr_sommet "$LOT_PR") || sortir_ferme 5 "GitHub illisible à la relecture du sommet du lot : reprise"
+  sommet_lu=$(pr_sommet "$LOT_PR") || sortir 5 "GitHub illisible à la relecture du sommet du lot #$LOT_PR : lot laissé ouvert, reprise"
   [ "$sommet_lu" = "$sommet" ] || sortir_ferme 5 "la branche du lot a bougé pendant la CI : reprise"
   # Second contrôle du verdict, sur chaque PR prise : sommet inchangé, étiquettes, tour validé (passer.sh --eligibilite).
   for i in "${!PRISES[@]}"; do
     n=${PRISES[$i]}
-    pr=$(pr_json "$n") || sortir_ferme 5 "GitHub illisible à la relecture de #$n : reprise"
-    raison=$(jq -r --arg s "${SOMMETS[$i]}" '[.labels[].name] as $l
-      | if .state != "open" then "non ouverte" elif .draft != false then "en brouillon"
-        elif ($l | index("à-fusionner")) == null then "sans le label à-fusionner"
-        elif ($l | index("fusion-bloquée")) != null then "label fusion-bloquée"
-        elif .head.sha != $s then "sommet changé" else "" end' <<<"$pr")
+    raison=$(raison_changee "$i") || sortir 5 "GitHub illisible à la relecture de #$n : lot #$LOT_PR laissé ouvert, reprise"
     [ -z "$raison" ] || sortir_ferme 5 "#$n a changé pendant la CI du lot ($raison) : lot dissous, reformé au tour suivant"
     elig=$(bash "$LOT_OUTILS/passer.sh" --eligibilite "$n" </dev/null 2>&1) && rc=0 || rc=$?
     fin=$({ grep . <<<"$elig" || true; } | tail -n 1 | tr -d '\r')
+    # 128 : un `git fetch` de passer.sh sans réponse d'origin (son `set -e`) ; au-delà, un signal.
+    [ "$rc" != 5 ] && [ "$rc" -lt 128 ] || sortir 5 "GitHub ou origin illisible à l'éligibilité de #$n : lot #$LOT_PR laissé ouvert, reprise"
     [ "$rc" = 0 ] && [[ "$fin" == *"régime 8, éligible au sommet ${SOMMETS[$i]}" ]] ||
       sortir_ferme 5 "#$n n'est plus éligible juste avant la fusion du lot (sortie $rc : ${fin#\[#$n\] }) : lot dissous, la PR repasse seule ou dans un autre lot"
   done
   log "verdicts relus juste avant la fusion : ${PRISES[*]}"
-  git_masque fetch -q origin "+refs/heads/develop:refs/remotes/origin/develop" || sortir_ferme 5 "origin illisible avant la fusion du lot"
+  rapatrier_develop || sortir 5 "origin illisible avant la fusion du lot #$LOT_PR : lot laissé ouvert, reprise"
   verdict=$(ascendance "$sommet" origin/develop) || sortir_ferme 3 "contrôle d'ascendance du lot illisible (cause ci-dessus)"
   case ${verdict%%$'\n'*} in
     à-jour) break ;;
     retard | conflit-index)
       [ "$tour" -lt 3 ] || sortir_ferme 5 "develop a bougé trois fois pendant la CI du lot : reprise"
+      [ -z "$RENDRE_A" ] || [ "$(date +%s)" -lt "$RENDRE_A" ] || rendre_la_main
       log "develop a bougé pendant la CI du lot : mise à jour du lot ($tour sur 2)"
       if ! fusionner_avec origin/develop >/dev/null 2>&1; then
         conflits=$(git diff --name-only --diff-filter=U)
@@ -355,8 +648,13 @@ while :; do
           sortir_ferme 3 "commit des index refusé par un hook git"
       fi
       pousser "HEAD:refs/heads/$BRANCHE_LOT" "$BRANCHE_LOT" "$sommet" && rc=0 || rc=$?
+      if [ "$rc" = 5 ]; then # la branche a bougé, le push est arrivé sans sa réponse, ou origin ne répond pas
+        distant=$(git ls-remote origin "refs/heads/$BRANCHE_LOT" 2>/dev/null) || sortir 5 "origin illisible au push de la mise à jour du lot #$LOT_PR : lot laissé ouvert, reprise"
+        [ "${distant%%[[:space:]]*}" != "$(git rev-parse HEAD)" ] || rc=0
+      fi
       [ "$rc" = 0 ] || sortir_ferme "$([ "$rc" = 5 ] && echo 5 || echo 3)" "push de la mise à jour du lot refusé (sortie ci-dessus)"
       sommet=$(git rev-parse HEAD)
+      ecrire_corps "$sommet" || sortir 5 "GitHub refuse la réécriture du corps du lot #$LOT_PR : lot laissé ouvert, reprise"
       log "mise à jour du lot poussée ($(git rev-parse --short "$sommet"))" ;;
     conflit) sortir_ferme 5 "le lot est en conflit avec develop (une PR entrée pendant sa CI) : dissous, chaque PR repasse" ;;
     *) sortir_ferme 3 "contrôle d'ascendance du lot illisible (verdict « ${verdict%%$'\n'*} »)" ;;
@@ -365,20 +663,24 @@ done
 
 # ── 6. Un commit de merge, arbre vérifié ────────────────────────────────────────────────────────────────────────
 reponse=$(mktemp) refus=$(mktemp)
-trap 'rm -f "$reponse" "$refus"; finir_tout' EXIT
 liste_prises |
-  jq -Rs --arg sha "$sommet" --arg titre "$titre_lot (#$LOT_PR)" '{merge_method: "merge", sha: $sha, commit_title: $titre, commit_message: .}' |
+  jq -Rs --arg sha "$sommet" --arg titre "$(titre_du_lot) (#$LOT_PR)" '{merge_method: "merge", sha: $sha, commit_title: $titre, commit_message: .}' |
   gh api -X PUT "$DEPOT/pulls/$LOT_PR/merge" --input - --jq .sha >"$reponse" 2>"$refus" || {
   message=$(masquer_url <"$refus")
   printf '%s\n' "$message" >&2
-  if grep -qiE 'HTTP (409|5[0-9]{2})([^0-9]|$)|branch was modified|not up to date' <<<"$message" || ! grep -qE 'HTTP [0-9]{3}([^0-9]|$)' <<<"$message"; then
-    sortir_ferme 5 "fusion du lot refusée (develop ou le lot a bougé, ou GitHub en panne) : reprise"
+  # GitHub en panne (5xx, ou aucune réponse HTTP) : la fusion a pu se faire. La PR relue le dit.
+  if grep -qE 'HTTP 5[0-9]{2}([^0-9]|$)' <<<"$message" || ! grep -qE 'HTTP [0-9]{3}([^0-9]|$)' <<<"$message"; then
+    pr=$(pr_json "$LOT_PR") && jq -er 'select(.merged_at != null) | .merge_commit_sha' <<<"$pr" >"$reponse" ||
+      sortir 5 "GitHub en panne à la fusion du lot #$LOT_PR : lot laissé ouvert, reprise"
+  else
+    rapatrier_develop && verdict=$(ascendance "$sommet" origin/develop) ||
+      sortir 5 "origin illisible après le refus de la fusion du lot #$LOT_PR : lot laissé ouvert, reprise"
+    [ "${verdict%%$'\n'*}" = à-jour ] ||
+      sortir 5 "fusion du lot #$LOT_PR refusée, develop a bougé entre le test et la fusion : lot laissé ouvert, mis à jour à la reprise"
+    ! grep -qiE 'HTTP 409([^0-9]|$)|branch was modified|not up to date' <<<"$message" ||
+      sortir_ferme 5 "fusion du lot refusée (le lot a bougé) : reprise"
+    sortir_ferme 3 "fusion du lot refusée par GitHub pour une autre raison qu'une branche qui a bougé (droit, règle du dépôt, méthode merge interdite) : message ci-dessus ; lots suspendus"
   fi
-  if git_masque fetch -q origin "+refs/heads/develop:refs/remotes/origin/develop" &&
-    verdict=$(ascendance "$sommet" origin/develop) && [ "${verdict%%$'\n'*}" != à-jour ]; then
-    sortir_ferme 5 "fusion du lot refusée, mais develop a bougé entre le test et la fusion : reprise"
-  fi
-  sortir_ferme 3 "fusion du lot refusée par GitHub pour une autre raison qu'une branche qui a bougé (droit, règle du dépôt, méthode merge interdite) : message ci-dessus ; lots suspendus"
 }
 LOT_FUSIONNE=1
 git_masque fetch -q origin "+refs/heads/develop:refs/remotes/origin/develop" || :

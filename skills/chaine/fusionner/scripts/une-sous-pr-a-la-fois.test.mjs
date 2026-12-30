@@ -331,7 +331,8 @@ test("boucle.sh : qui tient le sujet le garde — une sous-PR de numéro plus pe
   ci(d, null);
   checksDe(d, "SUCCESS", 81, 83);
   checksDe(d, "IN_PROGRESS", 80);
-  d.github({ pannes: [{ route: "^pulls\\?state=open", fois: 12 }] });
+  // La panne vise la file (`file.sh`) : la lecture des lots ouverts, en tête de tour, a son propre banc (`lots.test.mjs`).
+  d.github({ pannes: [{ route: "^pulls\\?state=open&(?!base=develop)", fois: 12 }] });
   r = tour(d);
   assert.match(r.stdout, /^PAUSE \d\d:\d\d \(file\.sh, sortie 5\) : file illisible/m);
   // Selon l'endroit où GitHub redevient lisible, les gestes du tour sont dans cette boucle ou dans la suivante.

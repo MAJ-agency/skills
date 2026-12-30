@@ -2,6 +2,24 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.14.0 — 2026-12-30
+
+Spec `docs/issues/scripts-communs-a-tous/`, ticket 8 (`A-6` à `A-9`) : un lot attend sa CI jusqu'à son verdict, et survit à l'arrêt du capitaine.
+
+### Ce qui change
+
+- **L'attente de la CI d'un lot n'a plus de borne.** La clé `attenteCi` ne vaut plus que pour une PR seule.
+- **Un arrêt du capitaine ne ferme plus le lot.** La PR du lot, sa branche et les verrous de ses PR restent en place, et le lancement suivant de la boucle reprend le même lot, sur une autre machine aussi.
+- **Une panne de GitHub ne ferme plus un lot** : la boucle fait sa pause, puis le reprend.
+- **`lot.sh --abandonner <PR du lot> <motif>`** ferme un lot en attente, la boucle arrêtée. Aucun autre geste du capitaine ne le ferme.
+- **Une ligne au journal à chaque heure d'attente** nomme les contrôles que le lot attend.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de la chaîne par « poser », dans une PR du projet, puis relancer le capitaine avec une copie neuve de ses outils.
+- Ajouter `CI en cours depuis|EN ATTENTE` au filtre du `Monitor` d'un capitaine déjà lancé.
+- Un lot ouvert par une version antérieure ne porte pas la marque que la reprise cherche : le laisser finir, ou le fermer à la main, avant de relancer.
+
 ## 10.13.0 — 2026-12-30
 
 Spec `docs/issues/strategie-de-ci/`, ticket 17 (`A-35`) : les réglages de CI d'un projet sans API.
