@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 10.14.0 — 2026-12-30
+## 10.13.0 — 2026-12-30
 
 Spec `docs/issues/scripts-communs-a-tous/`, ticket 8 (`A-6` à `A-9`) : un lot attend sa CI jusqu'à son verdict, et survit à l'arrêt du capitaine.
 
