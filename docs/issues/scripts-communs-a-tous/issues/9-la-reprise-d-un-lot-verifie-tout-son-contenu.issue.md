@@ -62,3 +62,9 @@ Le contenu d'un index régénéré n'est pas comparé : la CI exigée le contrô
 
 - 2026-12-30 — Défaut trouvé par la revue de sécurité du report de la 10.14.0 dans un projet, et reproduit sur le faux GitHub des bancs.
 - 2026-12-30 — Relu seul par un agent neuf : quatre bloquants, corrigés dans les décisions 2, 3, 6 et 8 et dans les surfaces.
+- 2026-12-30 — Choix pris en codant :
+  - **Décision 2, la liste des index.** Elle se relit après chaque rapatriement de `develop`. Illisible, elle compte comme une panne.
+  - **Décision 2, deux PR qui changent un même index sans `commande`.** Elles peuvent entrer dans un même lot quand git les fusionne sans conflit : le choix des PR ne change pas, et la fusion se recalcule.
+  - **Décision 2, une `commande` qui écrit aussi un index déclaré sans `commande`.** Le commit d'index du lot touche alors cet index, et le contrôle d'avant le push arrête le lot, sortie 3. Le projet déclare la même `commande` sur les deux index.
+  - **Décision 3, un régime illisible.** `passer.sh --eligibilite` sort alors en 0 sans dire la PR éligible : le lot est fermé, comme le ticket le dit de la sortie 0.
+  - **Décision 5, la place du contrôle à la construction.** Il vient après l'éligibilité, qui complète un clone superficiel.

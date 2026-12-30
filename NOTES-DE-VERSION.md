@@ -2,6 +2,24 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.14.1 — 2026-12-30
+
+Spec `docs/issues/scripts-communs-a-tous/`, ticket 9 (`A-10`) : la reprise d'un lot vérifie tout son contenu.
+
+### Ce qui change
+
+- **La reprise vérifie que le lot ne contient que ses PR** avant d'installer ou d'exécuter quoi que ce soit. Un commit que le capitaine n'écrit pas ferme le lot, et le journal nomme ce commit.
+- **Chaque PR de la liste est relue et jugée éligible dès la reprise**, comme juste avant la fusion.
+- **Une panne de git ou d'un contrôle laisse le lot ouvert** : la boucle le reprend au tour suivant.
+- **Une PR qui partage des commits avec une PR du lot attend le lot suivant**, comme une PR dont un hook git change le contenu à la fusion.
+- **Un hook git qui change un commit d'index ou une mise à jour du lot arrête le lot avant son push**, et la boucle passe les PR seules.
+- **Un index généré sans `commande` se compare comme tout fichier** : son conflit n'est plus résolu par le capitaine.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts de la chaîne par « poser », dans une PR du projet, puis relancer le capitaine avec une copie neuve de ses outils. Un projet qui a posé la 10.14.0 et réglé la clé `lots` le fait sans attendre.
+- Un lot ouvert par la 10.14.0 se reprend. S'il porte ce que cette version refuse, il est fermé et ses PR repassent.
+
 ## 10.14.0 — 2026-12-30
 
 Spec `docs/issues/scripts-communs-a-tous/`, ticket 8 (`A-6` à `A-9`) : un lot attend sa CI jusqu'à son verdict, et survit à l'arrêt du capitaine.
