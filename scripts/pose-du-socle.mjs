@@ -373,7 +373,7 @@ export function declarerLesBancs(projet) {
     mkdirSync(dirname(f), { recursive: true });
     copyFileSync(join(RACINE, 'skills/monorepo/documentation-seule/references/chemins-documentation.json'), f);
   }
-  const horsDocumentation = ['scripts/', '.github/', '.circleci/', '.husky/', '.claude/chaine.json', '.gitattributes', 'commitlint.config.mjs', 'package.json', 'pnpm-lock.yaml', '*/package.json', '*/pnpm-lock.yaml', '.nvmrc'];
+  const horsDocumentation = ['scripts/', '.github/', '.circleci/', '.husky/', '.claude/chaine.json', '.gitattributes', 'commitlint.config.mjs', 'package.json', 'pnpm-lock.yaml', '*/package.json', '*/pnpm-lock.yaml', '.nvmrc', 'apps/api/stryker.config.mjs', 'apps/api/stryker.regles.config.mjs'];
   const texte = declarerDans(readFileSync(f, 'utf8'), [['check:bancs', []]]);
   const controles = JSON.parse(texte).controles.map((c) => (c.nom === 'check:bancs' ? { ...c, horsDocumentation } : c));
   writeFileSync(f, ecrireControles(texte, controles));

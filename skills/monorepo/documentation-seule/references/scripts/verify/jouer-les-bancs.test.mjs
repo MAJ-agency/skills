@@ -22,7 +22,7 @@ after(() => {
 });
 
 // La liste posée pour `check:bancs` ; `scripts/depot.test.mjs` du plugin la compare à celle que pose le socle.
-const HORS = ["scripts/", ".github/", ".circleci/", ".husky/", ".claude/chaine.json", ".gitattributes", "commitlint.config.mjs", "package.json", "pnpm-lock.yaml", "*/package.json", "*/pnpm-lock.yaml", ".nvmrc"];
+const HORS = ["scripts/", ".github/", ".circleci/", ".husky/", ".claude/chaine.json", ".gitattributes", "commitlint.config.mjs", "package.json", "pnpm-lock.yaml", "*/package.json", "*/pnpm-lock.yaml", ".nvmrc", "apps/api/stryker.config.mjs", "apps/api/stryker.regles.config.mjs"];
 const declarations = (bancs = { lit: [], horsDocumentation: HORS }) =>
   JSON.stringify({ prefixes: ["docs/"], extensions: [".md"], exclus: ["scripts/", ".claude/", "apps/"], controles: [{ nom: "build", lit: [] }, { nom: "check:bancs", ...bancs }] });
 const LISTE = "scripts/chemins-documentation.json";
@@ -94,9 +94,9 @@ test("un diff de documentation seule les saute, vers develop comme vers main ; s
   joues(jouer(), /base origin\/develop : branche staging/);
 });
 
-test("un fichier sous chacun des douze chemins déclarés les fait jouer, et le journal le nomme", () => {
+test("un fichier sous chacun des chemins déclarés les fait jouer, et le journal le nomme", () => {
   const { ecrire, jouer, nettoyer } = depot({ "commitlint.config.mjs": "export default {};\n", "package.json": "{}\n" });
-  const fichiers = ["scripts/chaine/x.sh", ".github/workflows/ci.yml", ".circleci/config.yml", ".husky/pre-push", ".claude/chaine.json", ".gitattributes", "commitlint.config.mjs", "package.json", "pnpm-lock.yaml", "outils/package.json", "outils/pnpm-lock.yaml", ".nvmrc"];
+  const fichiers = ["scripts/chaine/x.sh", ".github/workflows/ci.yml", ".circleci/config.yml", ".husky/pre-push", ".claude/chaine.json", ".gitattributes", "commitlint.config.mjs", "package.json", "pnpm-lock.yaml", "outils/package.json", "outils/pnpm-lock.yaml", ".nvmrc", "apps/api/stryker.config.mjs", "apps/api/stryker.regles.config.mjs"];
   assert.equal(fichiers.length, HORS.length);
   for (const f of fichiers) {
     ecrire(f, f.endsWith(".json") ? '{ "private": true }\n' : "# x\n");

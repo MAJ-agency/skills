@@ -128,3 +128,4 @@ Le gain est un objectif, à vérifier sur le dépôt d'essai après la livraison
 - Un test d'existence sur un fichier se note à part : si le même fichier est aussi lu ou importé, le message nomme le geste le plus fort.
 - `scripts/github/pr-titre.test.mjs` reste hors de `check:bancs`, comme le dit « Hors périmètre ».
 - Dans `scripts/poses.test.mjs`, le rapporteur des tranches passe de la racine du projet posé à `scripts/` : le témoin refuserait sa lecture à la racine.
+- La liste posée compte deux chemins de plus que celle du point 1 : `apps/api/stryker.config.mjs` et `apps/api/stryker.regles.config.mjs`. Le banc `mutation-regles.test.mjs` de `socle-tests` les lit quand ils existent ; le relevé du ticket vient d'un projet sans application, où ils manquent. Trouvé par `scripts/references-posees.test.mjs`, que le témoin rendait rouge sur ces deux lectures.
