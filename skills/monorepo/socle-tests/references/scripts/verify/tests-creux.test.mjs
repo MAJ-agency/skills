@@ -61,10 +61,11 @@ test("un cas dont la seule assertion est toBeDefined est refusé, avec son fichi
 
 // Les noms de tests sont en français (ADR_ALL_ARC-4) : le gate ne lit pas la langue du nom, il le recopie.
 test("un cas creux nommé en français, étiqueté par une règle, est refusé de même", () => {
+  // Ce titre s'écrit en deux morceaux : ce banc est posé dans des projets, où `maj-preuves` le lirait comme une preuve.
   const r = lancer(
     depot({
       "apps/api/src/a.spec.ts": `describe('LicenceService', () => {
-  it("[RULE_ALL_LIC-2] crée le service quand l'équipe l'appelle", async () => {
+  it("[` + `RULE_ALL_LIC-2] crée le service quand l'équipe l'appelle", async () => {
     const r = await make();
     expect(r).toBeDefined();
   });

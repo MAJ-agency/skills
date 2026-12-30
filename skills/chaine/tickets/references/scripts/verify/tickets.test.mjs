@@ -451,7 +451,8 @@ const SPEC_TS = [
   "import { describe, it } from 'vitest';",
   '',
   "describe('licences', () => {",
-  "  it('[RULE_ALL_LIC-3] refuse une licence expirée', () => {",
+  // Ce titre s'écrit en deux morceaux : ce banc est posé dans des projets, où `maj-preuves` le lirait comme une preuve.
+  "  it('[" + "RULE_ALL_LIC-3] refuse une licence expirée', () => {",
   '    expect(1).toBe(1);',
   '  });',
   '  // skip: SPEC_ALL_SOC-1.04 — rouge de recette',

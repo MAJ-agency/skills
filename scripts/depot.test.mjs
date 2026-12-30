@@ -1606,7 +1606,7 @@ test("le socle de la chaîne pose CircleCI : config durcie, mêmes jobs dans pr 
   assert.match(w, /circleci-agent step halt/, "arrêt vert de la commande sauter-si");
   assert.match(definitions, /node scripts\/ci\/perimetre\.mjs/);
   assert.match(definitions, /CHECK_DOC_SEULE=/);
-  assert.match(definitions, /pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "le paquet API paramétré");
+  assert.match(definitions, /pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api --fail-if-no-match test:db\n/, "le paquet API paramétré");
   assert.match(w, /POSTGRES_DB: \{\{PROJET_SNAKE\}\}_test/, "la base de test paramétrée");
   assert.match(definitions, /qualite:[\s\S]*checkout:\n {10}method: full[\s\S]*commits-a-relire\.mjs/, "qualite juge les messages de commit sur un clone complet");
   assert.match(definitions, /pnpm exec node scripts\/chaine\/commits-a-relire\.mjs/, "commitlint par pnpm exec, jamais pnpm dlx");
@@ -1664,9 +1664,26 @@ test("le socle de la chaîne pose aussi GitHub Actions : mêmes noms de jobs que
   assert.deepEqual(sousCle(titre, "permissions"), ["contents: read", "packages: read", "pull-requests: read"]);
   assert.match(ci, /pull_request:\n {4}branches: \["develop", "main", "staging", "sujet\/\*\*"\]\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \["develop", "main", "staging"\]\n/);
   assert.match(titre, /pull_request:\n {4}branches: \["develop", "sujet\/\*\*"\]\n {4}types: \[opened, edited, reopened, ready_for_review, synchronize\]\n/);
-  assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.api == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api test:db/, "test-db sur le drapeau api (scripts/ci/jobs.json)");
+  assert.match(ci, /test-db:[\s\S]*steps\.perimetre\.outputs\.api == 'true'[\s\S]*pnpm --filter @\{\{SCOPE\}\}\/\{\{PROJET\}\}-api --fail-if-no-match test:db\n/, "test-db sur le drapeau api (scripts/ci/jobs.json)");
   assert.match(ci, /image: postgres:16@sha256:[0-9a-f]{64}\n/, "Postgres épinglé par empreinte, comme sous CircleCI");
   assert.match(titre, /PR_TITRE: \$\{\{ github\.event\.pull_request\.title \}\}/, "le titre par env:");
+});
+
+// Ticket 13 de strategie-de-ci (A-32) : ces trois actions visaient Node.js 20, que GitHub a déclaré obsolète.
+test("les trois gabarits et les trois workflows de skills épinglent checkout, setup-node et upload-artifact aux versions sous Node.js 24", () => {
+  const ATTENDUES = {
+    "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+    "actions/setup-node": "249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0",
+    "actions/upload-artifact": "b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0",
+  };
+  const mutation = "skills/monorepo/socle-tests/references/actions/mutation.yml";
+  const fichiers = [`${SOCLE}/references/ci/ci.yml`, `${SOCLE}/references/ci/pr-titre.yml`, mutation, ...["ci.yml", "attribution.yml", "publier-paquet.yml"].map((f) => `.github/workflows/${f}`)];
+  for (const f of fichiers) {
+    const uses = [...readFileSync(join(RACINE, f), "utf8").matchAll(/^\s*(?:-\s+)?uses:\s*([^@\s]+)@(.+)$/gm)].filter((m) => ATTENDUES[m[1]]);
+    const noms = new Set(uses.map((m) => m[1]));
+    assert.deepEqual([...noms].sort(), Object.keys(ATTENDUES).filter((a) => a !== "actions/upload-artifact" || f === mutation), `${f} : les actions lues`);
+    for (const [, action, version] of uses) assert.equal(version, ATTENDUES[action], `${f} : ${action}`);
+  }
 });
 
 // Tickets 4 et 10 de strategie-de-ci (règle 5, A-28) : ce qui lance la CI, évalué sur les deux gabarits, avec la mutation

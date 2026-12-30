@@ -2233,6 +2233,101 @@ test('ticket 132 : écrire sans exécuter, ou exécuter un fichier que la comman
     assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), null, commande);
 });
 
+// Ticket 13 de strategie-de-ci : une redirection vers `/dev/null`, écrite littéralement, n'écrit aucun fichier. Une cible
+// donnée par une variable compte toujours, et un programme donné par une variable incertaine reste refusé (hooks git).
+// Le bloc du nettoyage final du skill de graphify 0.9.138 (paquet `graphifyy`, licence Apache-2.0), recopié tel quel.
+const NETTOYAGE_GRAPHIFY = `$(cat graphify-out/.graphify_python) -c "
+import json
+from pathlib import Path
+from datetime import datetime, timezone
+from graphify.detect import save_manifest
+
+# Save manifest for --update
+detect = json.loads(Path('graphify-out/.graphify_detect.json').read_text(encoding=\\"utf-8\\"))
+extract = json.loads(Path('graphify-out/.graphify_extract.json').read_text(encoding=\\"utf-8\\"))
+INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\\"utf-8-sig\\").strip()
+# In --update mode, 'all_files' carries the full corpus; 'files' is the changed
+# subset. Full-rebuild mode populates only 'files', so the fallback handles that.
+# root= relativizes the manifest keys to the scan root (same base as the build),
+# so the on-disk manifest is portable across clones/machines and a later --update
+# matches cached files instead of missing every one (#1417).
+#
+# Only stamp semantic files (docs/papers/images) that ACTUALLY produced output:
+# a detected file whose chunk failed or was omitted must stay unstamped so the
+# next --update re-queues it, otherwise it is marked done and its content is lost
+# forever (#2015). This mirrors the library extract path exactly
+# (cli._stamped_manifest_files + clear_semantic + scan_corpus); do not stamp the
+# raw corpus. Code files are always stamped (AST is deterministic); only semantic
+# types are gated on output.
+from graphify.cli import _stamped_manifest_files
+_corpus = detect.get('all_files') or detect['files']
+# A file a subagent only partly read DID produce output, so the stamp filter alone would
+# keep it - but its node set covers just the head of the file, and stamping it means
+# detect_incremental reads it as done and never re-queues it, leaving the truncated graph
+# live forever. Name those files so they stay unstamped and are retried next run (#2225).
+_pf = Path('graphify-out/.graphify_partial.txt')
+_partial = {l.strip() for l in _pf.read_text(encoding=\\"utf-8\\").splitlines() if l.strip()} if _pf.exists() else set()
+_manifest_files = _stamped_manifest_files(_corpus, extract, Path(INPUT_PATH), partial_source_files=_partial)
+# Files dispatched this run (the changed subset) but NOT stamped above still carry
+# a stale semantic_hash from a prior run; clear it so detect_incremental re-queues
+# them instead of reading them as unchanged (#1948).
+_sem_types = ('document', 'paper', 'image')
+_dispatched = {f for t, fl in detect['files'].items() if t in _sem_types for f in fl}
+_stamped = {f for fl in _manifest_files.values() for f in fl}
+_cleared = _dispatched - _stamped
+# scan_corpus = the RAW full corpus (not the stamp-filtered subset) so in-root
+# files newly excluded since last run are dropped rather than masquerading as
+# deletions; untouched files' prior rows are still preserved (#1908).
+_scan = {f for fl in _corpus.values() for f in fl}
+save_manifest(_manifest_files, root=INPUT_PATH, scan_corpus=_scan, clear_semantic=_cleared or None)
+
+# Update cumulative cost tracker
+input_tok = extract.get('input_tokens', 0)
+output_tok = extract.get('output_tokens', 0)
+
+cost_path = Path('graphify-out/cost.json')
+if cost_path.exists():
+    cost = json.loads(cost_path.read_text(encoding=\\"utf-8\\"))
+else:
+    cost = {'runs': [], 'total_input_tokens': 0, 'total_output_tokens': 0}
+
+cost['runs'].append({
+    'date': datetime.now(timezone.utc).isoformat(),
+    'input_tokens': input_tok,
+    'output_tokens': output_tok,
+    'files': detect.get('total_files', 0),
+})
+cost['total_input_tokens'] += input_tok
+cost['total_output_tokens'] += output_tok
+cost_path.write_text(json.dumps(cost, indent=2, ensure_ascii=False), encoding=\\"utf-8\\")
+
+print(f'This run: {input_tok:,} input tokens, {output_tok:,} output tokens')
+print(f'All time: {cost[\\"total_input_tokens\\"]:,} input, {cost[\\"total_output_tokens\\"]:,} output ({len(cost[\\"runs\\"])} runs)')
+"
+rm -f graphify-out/.graphify_detect.json graphify-out/.graphify_extract.json graphify-out/.graphify_ast.json graphify-out/.graphify_semantic.json graphify-out/.graphify_analysis.json graphify-out/.graphify_partial.txt
+find graphify-out -maxdepth 1 -name '.graphify_chunk_*.json' -delete 2>/dev/null
+rm -f graphify-out/.needs_update 2>/dev/null || true`;
+test('strategie-de-ci 13 : 2>/dev/null n\'est pas un fichier écrit ; toute autre cible le reste, une variable comprise', async () => {
+  const { RAISON_HOOKS_GIT } = await import(REGLES);
+  const RAISON_ECRIT_PUIS_EXECUTE = decisionCommande(`${H_132}bash s.sh`).raison;
+  assert.match(RAISON_ECRIT_PUIS_EXECUTE, /écrit puis exécuté/);
+  for (const [commande, raison] of [
+    ['rm x 2>/dev/null; $(cat p.txt) s.py', null],
+    ['rm x 2>/dev/null; $P s.py', null],
+    ["rm x 2>/dev/null; $P -c 'print(1)'", null],
+    [NETTOYAGE_GRAPHIFY, null],
+    ['rm x 2>/dev/null; P=a; P=b; $P s.py', RAISON_HOOKS_GIT],
+    ['rm x 2>/dev/null; P=$(cat p.txt); $P s.py', RAISON_HOOKS_GIT],
+    ['rm x > s.sh; $(cat p.txt) s.py', RAISON_ECRIT_PUIS_EXECUTE],
+    ['rm x > s.sh; $P s.py', RAISON_ECRIT_PUIS_EXECUTE],
+    ['rm x 2>/dev/null > s.sh; $P s.py', RAISON_ECRIT_PUIS_EXECUTE],
+    ['rm x 2>$F; $P s.py', RAISON_ECRIT_PUIS_EXECUTE],
+    ['F=/dev/null; rm x 2>$F; $P s.py', RAISON_ECRIT_PUIS_EXECUTE],
+    ['printf x > /dev/nullx; $P s.py', RAISON_ECRIT_PUIS_EXECUTE],
+  ])
+    assert.deepEqual(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), raison === null ? null : { decision: 'refuser', raison }, commande.slice(0, 120));
+});
+
 // Ticket 133 : un texte construit par la commande et envoyé par un tube à un shell qui le lit sur son entrée standard.
 // Aucun fichier n'est écrit : le ticket 132 ne le voit pas. Bash exécute le texte décodé, qui peut porter un push forcé.
 // Chacun de ces cas passait sur `main` (9.62.0). La garde refuse sans relire le texte envoyé (`A-283`).
