@@ -84,6 +84,7 @@
     { "nom": "skills/chaine/fusionner/scripts/sensibles-du-capitaine.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/suites-du-lot-5.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/sujet-fusionner.test.mjs", "lit": [] },
+    { "nom": "skills/chaine/fusionner/scripts/temoin-de-ci.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/titre-court.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/une-sous-pr-a-la-fois.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/veille.test.mjs", "lit": [] },

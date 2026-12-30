@@ -16,7 +16,8 @@
 #                       depuis 60 minutes ou plus (`etat_ci` de github.sh ; un check sans date n'est jamais figé) :
 #                       boucle.sh le dit une fois par sommet, sans fusion ni renvoi (A-2 de defauts-capitaine-precontrole)
 #   CI rouge : <checks> base = develop, un check exigé a échoué : boucle.sh relance les jobs
-#                       rouges une fois, puis renvoie la PR s'ils retombent
+#                       rouges une fois, puis renvoie la PR s'ils retombent. Ou le témoin de la CI est sauté ou
+#                       absent (`temoin_refuse` de github.sh) : renvoyée sans relance, avec quoi faire
 #   prête (à recibler)  empilée sur une PR déjà fusionnée : passer.sh la recible (sa CI
 #                       ne tourne qu'à ce moment-là, les PR vers une autre base n'en ont pas)
 #   attend #N           empilée sur la PR #N, encore ouverte

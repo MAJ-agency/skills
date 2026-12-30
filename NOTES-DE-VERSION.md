@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.10.1 — 2026-12-30
+
+Spec `docs/issues/temoin-de-la-ci/`, ticket 1 : une CI dont tous les jobs sont sautés n'est plus lue verte.
+
+### Ce qui change
+
+- **Le capitaine regarde d'abord le contrôle du périmètre.** Quand « Périmètre des changements » (ou « perimetre ») est sauté ou manque, la PR n'entre pas. Elle est renvoyée avec le geste à faire : relancer le run annulé, ou pousser le prochain commit utile.
+- Une PR de documentation, dont seuls certains contrôles sont sautés, passe comme avant. Un projet sans contrôle de périmètre ne voit aucun changement.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer dans la même PR `fusionner` et `sujet`.
+
 ## 10.10.0 — 2026-12-29
 
 Trois skills : un pour faire jouer une recette par un agent, deux pour le planning d'un produit.

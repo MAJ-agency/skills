@@ -933,6 +933,45 @@ checks_commit() {
   [ -z "$lignes" ] || printf '%s\n' "$lignes"
 }
 
+# Le témoin de la CI (ticket 1 de temoin-de-la-ci) : le contrôle qui calcule le périmètre, « … Périmètre des changements » ou
+# « … perimetre ». Un contrôle exigé sauté est légitime (« Couverture » d'une documentation seule) quand le témoin est en
+# succès ; le témoin sauté dit que le run entier l'est. Cas vécu : le run d'une PR sortie du brouillon, annulé par un
+# second run du même sommet dont tous les jobs étaient sautés ; le plus récent l'emporte, la PR se lisait verte.
+# `temoin_refuse <lignes de checks_commit> <exigés, un par ligne>` : rien, ou une ligne sans « : » entre espaces (sujet.sh y
+# coupe le nom d'un contrôle), le témoin et quoi faire. Refusé : sauté ou neutre ; exigé et absent alors que tous les
+# autres exigés sont verts (sinon, une CI en cours). Les témoins exigés sont jugés ; sans eux, ceux du sommet ; aucun :
+# rien à dire (le gate `required-checks` tient la liste des exigés).
+MARQUE_TEMOIN="la CI n'a rien vérifié sur ce sommet"
+# La lecture commune aux deux fonctions ci-dessous, sur les mêmes arguments. Trois champs séparés par des tabulations :
+# le témoin fautif ou rien, son état (« sauté », « absent »), puis 1 si tous les autres exigés, un au moins, sont verts.
+lire_temoin() {
+  printf '%s\n' "$1" | REQUIS="$2" awk -F '\t' '
+    function temoin(n) { return n ~ /(^|[ \/:])(Périmètre des changements|perimetre)$/ }
+    $1 != "" { etat[$1] = $2 }
+    END {
+      n = split(ENVIRON["REQUIS"], t, "\n")
+      for (i = 1; i <= n; i++) {
+        if (t[i] == "") continue
+        if (temoin(t[i])) juges[t[i]] = ++exiges
+        else { autres++; if (etat[t[i]] ~ /^(SUCCESS|SKIPPED|NEUTRAL)$/) verts++ }
+      }
+      complets = autres > 0 && verts == autres
+      if (!exiges) for (x in etat) if (temoin(x)) juges[x] = 1
+      for (x in juges) {
+        if (etat[x] ~ /^(SKIPPED|NEUTRAL)$/) { nom = x; vu = "sauté"; break }
+        if (etat[x] == "" && complets) { nom = x; vu = "absent" }
+      }
+      printf "%s\t%s\t%d\n", nom, vu, complets
+    }'
+}
+temoin_refuse() {
+  local lu
+  lu=$(lire_temoin "$1" "$2")
+  [ "${lu%%$'\t'*}" != '' ] || return 0
+  echo "$(cut -f 1,2 <<<"$lu" | tr '\t' ' '), $MARQUE_TEMOIN ; relancer son run annulé (gh api -X POST 'repos/{owner}/{repo}/actions/runs/<id>/rerun'), jamais le run sauté, qui le resterait ; sans run annulé, pousser le prochain commit utile, jamais un commit vide"
+}
+autres_exiges_verts() { [ "$(lire_temoin "$1" "$2" | cut -f 3)" = 1 ]; }
+
 # État de la CI exigée d'un sommet : `etat_ci <sommet> <depuis> <exigés, tableau JSON>`, une ligne :
 #   « vert », « sans CI » (aucun contrôle exigé posé), « rouge : <contrôles> », « figée : <contrôles><TAB><minutes> »,
 #   « en cours ». Rouge l'emporte sur figée, figée sur en cours. Un contrôle exigé non conclu est figé quand sa date
@@ -940,6 +979,7 @@ checks_commit() {
 #   Sans date, jamais figé. Les contrôles figés se nomment tous, par ordre alphabétique ; les minutes, entières et
 #   arrondies vers le bas, sont celles du plus ancien (ticket 2 de defauts-capitaine-precontrole, décision A-2). Figée
 #   n'est jamais vert : la PR n'entre pas, et GitHub refuse la fusion tant qu'un statut exigé est en attente.
+#   Un témoin sauté ou absent (`temoin_refuse`) est rouge, quel que soit l'état des autres contrôles.
 #   Retour 5 : checks illisibles (`checks_commit`).
 CI_BORNE_FIGEE=3600
 etat_ci() {
@@ -949,6 +989,9 @@ etat_ci() {
 }
 # Le même jugement sur des lignes de `checks_commit` déjà lues : `etat_ci_des_lignes <lignes> <exigés, tableau JSON>`.
 etat_ci_des_lignes() {
+  local temoin
+  temoin=$(temoin_refuse "$1" "$(jq -r '.[]' <<<"$2")")
+  [ -z "$temoin" ] || { echo "rouge : $temoin"; return 0; }
   printf '%s' "$1" | jq -Rnr --argjson requis "$2" --argjson borne "$CI_BORNE_FIGEE" '
     def rouge: test("^(FAILURE|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE|ERROR)$");
     def vert: test("^(SUCCESS|SKIPPED|NEUTRAL)$");
@@ -1084,8 +1127,9 @@ attente_ci_reglee() {
 # comme « encore en attente » ni comme « aucun check ». 6 réglage du dépôt (checks_exiges : une règle de checks exigés vide).
 # Au-delà de 60 min réglées, le verrou du passage (90 min) est rafraîchi toutes les 30 min d'attente, par
 # `rafraichir_passage` ou par la fonction que nomme ATTENDRE_CI_RAFRAICHIR (lot.sh, qui en tient plusieurs).
+# Un témoin sauté ou absent (`temoin_refuse`) attend 5 min, le bon run pouvant arriver après le run sauté, puis rend 1.
 attendre_ci() {
-  local n=$1 sommet=$2 requis etats rouges attente nom c vu s depuis tours i
+  local n=$1 sommet=$2 requis etats rouges attente nom c vu s depuis tours i temoin sans_temoin=0
   tours=$(($(attente_ci_reglee) * 2)) # une lecture toutes les 30 s
   for _ in $(seq 1 60); do
     s=$(pr_sommet "$n") || return 5
@@ -1119,6 +1163,14 @@ attendre_ci() {
       esac
     done <<<"$requis"
     if [ -n "$rouges" ]; then printf '%s' "$rouges"; return 1; fi
+    temoin=$(temoin_refuse "$etats" "$requis")
+    if [ -n "$temoin" ]; then
+      sans_temoin=$((sans_temoin + 1))
+      [ "$sans_temoin" -le 10 ] || { printf '  %s\n' "$temoin"; return 1; } # 10 attentes de 30 s
+      attente=1
+    else
+      sans_temoin=0
+    fi
     [ "$attente" = 1 ] || return 0
     if [ "${ATTENDRE_CI_FIGEE:-0}" = 1 ]; then
       c=$(etat_ci_des_lignes "$etats" "$(jq -Rnc '[inputs | select(. != "")]' <<<"$requis")")

@@ -40,8 +40,8 @@ export const FICHIERS_POSES = {
     'pre-controle.test.mjs', 'proprietaire.sh', 'refus.sh', 'relecture-suspendue.test.mjs', 'renvoyer.sh',
     'revue-exigee.mjs', 'revue-exigee.test.mjs', 'sensibles-du-capitaine.test.mjs', 'suites-du-lot-5.test.mjs',
     'sujet-carte.test.mjs', 'sujet-clore.test.mjs', 'sujet-fusionner.test.mjs', 'sujet-refs.test.mjs', 'sujet.sh',
-    'sujet.test.mjs', 'titre-court.mjs', 'titre-court.test.mjs', 'une-sous-pr-a-la-fois.test.mjs', 'veille.sh',
-    'veille.test.mjs', 'verdict-du-capitaine.test.mjs', 'verdict.mjs', 'verdict.test.mjs',
+    'sujet.test.mjs', 'temoin-de-ci.test.mjs', 'titre-court.mjs', 'titre-court.test.mjs',
+    'une-sous-pr-a-la-fois.test.mjs', 'veille.sh', 'veille.test.mjs', 'verdict-du-capitaine.test.mjs', 'verdict.mjs', 'verdict.test.mjs',
   ],
   'scripts/ci/': [
     'comparer-fusion.mjs', 'comparer-fusion.test.mjs', 'index-a-jour.sh', 'index-a-jour.test.mjs', 'jobs.json',

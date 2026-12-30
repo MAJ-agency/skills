@@ -1134,7 +1134,7 @@ fusionner() {
     # Checks exigés sur develop, lus sur le sommet de la sous-PR. Un job lourd que le périmètre arrête sur une sous-PR
     # de sujet (aucun de ses chemins touché, scripts/ci/jobs.json) finit vert sans rien vérifier, donc compté réussi :
     # il tourne sur la livraison du sujet, comme toute PR vers develop.
-    local requis etats rouges='' attente=0 nom c depuis
+    local requis etats rouges='' attente=0 nom c depuis temoin
     requis=$(checks_exiges) || {
       [ $? != 6 ] || sortir 11 "#$n : réglage du dépôt (motif ci-dessus) : une règle de checks exigés vide sur develop, aucun renvoi"
       sortir 5 "#$n : GitHub illisible à la lecture des checks exigés (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
@@ -1152,6 +1152,9 @@ fusionner() {
       esac
     done <<<"$requis"
     [ -z "$rouges" ] || sortir 3 "checks rouges sur #$n :$rouges"
+    # Un run dont tous les jobs sont sautés n'est jamais vert (ticket 1 de temoin-de-la-ci) ; le renvoi revient à `traiter_rouges`.
+    temoin=$(temoin_refuse "$etats" "$requis")
+    [ -z "$temoin" ] || sortir 5 "#$n : $temoin (aucun renvoi ici, la PR n'entre pas)"
     [ "$attente" = 0 ] || sortir 5 "checks encore en cours sur #$n : reprise au tour suivant, aucun renvoi (la PR reste dans la file tant que la CI ne finit pas)"
     # Régime 8 : les retouches sont dans le verdict (le premier contrôle a lu la résolution et les retouches) ; le second
     # contrôle, avant d'avancer le sujet (A-105).
