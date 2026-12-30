@@ -5,12 +5,16 @@
 //   node analyse-ci.mjs complete (mêmes options)
 //   --ci actions|circleci   la CI à lire ; sans elle, celle dont le fichier est sur la branche par défaut
 //   --workflow <chemin>     sous GitHub Actions, le workflow de la CI (défaut : .github/workflows/ci.yml)
+//   --appels <n>            le plafond d'appels à GitHub (défaut : 1000)
 //
 // La population : les PR fusionnées dans la période (jours UTC, bornes comprises), et leurs runs de PR.
 // Un run complet : lancé hors brouillon, conclu en succès ou en échec, dont aucun job n'a été refusé sans démarrer.
+// La limite d'appels est celle du compte, partagée par toutes les sessions. Au plafond, aucune autre PR n'est commencée :
+// la mesure porte sur un échantillon de PR lues en entier. Au premier refus pour limite atteinte, le script s'arrête.
 // Une lecture qui échoue rend « inconnu » chaque indicateur qui en dépend, jamais un nombre calculé sur le reste.
-// Sorties : 0, la mesure est écrite (indicateurs inconnus compris) ; 2, arguments ou CI introuvables.
+// Sorties : 0, la mesure est écrite (indicateurs inconnus compris) ; 2, arguments ou CI introuvables, ou limite d'appels atteinte.
 import { execFile, execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { classer, FICHIER, valider } from "../../../monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs";
@@ -25,6 +29,10 @@ const WORKFLOW = ".github/workflows/ci.yml";
 const CONFIG_CIRCLECI = ".circleci/config.yml";
 const JOUR = 86_400_000;
 const PAGE = 100;
+/** Le plafond d'appels sans `--appels`. */
+export const PLAFOND = 1000;
+// Les appels par PR, hors jobs des runs sous GitHub Actions ; sous CircleCI, avec un sommet par PR.
+const APPELS_PAR_PR = { actions: { lecture: 2, complete: 4 }, circleci: { lecture: 3, complete: 5 } };
 const EN_PARALLELE = 8;
 // Au-delà, GitHub coupe la liste sans le dire.
 const MAX_COMMITS = 250;
@@ -94,12 +102,51 @@ class Illisible extends Error {
   }
 }
 
-/** Les lectures du dépôt : `un(chemin)` et `liste(chemin, cle)`, qui lit toutes les pages. Une lecture en échec est rejouée une fois. */
+/** GitHub a refusé un appel pour limite atteinte : rien ne se rejoue, aucun appel ne part plus. Ce n'est pas un `Illisible`. */
+class LimiteAtteinte extends Error {}
+
+const refusPourLimite = (stderr) => /HTTP (403|429)/.test(stderr) && /rate limit/i.test(stderr);
+
+/**
+ * Le reste d'appels du compte, `{ reste, remise }`, lu par `rate_limit`, qui ne compte pas dans la limite ; `null` s'il est
+ * illisible. GitHub peut le rendre haut alors qu'il refuse les appels : il ne sert qu'à baisser le plafond.
+ */
+const resteLu = async (gh) => {
+  const r = await gh(["api", "--method", "GET", "rate_limit"]);
+  if (r.code !== 0) return null;
+  try {
+    const core = JSON.parse(r.stdout)?.resources?.core;
+    return Number.isInteger(core?.remaining) && core.remaining >= 0 ? { reste: core.remaining, remise: core.reset } : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Le plafond de cette lecture, `{ plafond, reste }` ; `reste` n'est donné que s'il a baissé le plafond. */
+const plafondDe = async (gh, fixe) => {
+  const lu = await resteLu(gh);
+  if (lu?.reste === 0) {
+    const t = new Date(lu.remise * 1000);
+    const heure = Number.isFinite(t.getTime()) ? `à ${t.toISOString().slice(0, 19).replace("T", " ")} UTC` : "à une heure illisible";
+    throw new LimiteAtteinte(`limite d'appels de GitHub : il ne reste aucun appel, remise à zéro ${heure}. Aucune lecture n'est faite.`);
+  }
+  const moitie = lu ? Math.max(1, Math.floor(lu.reste / 2)) : Infinity;
+  return moitie < fixe ? { plafond: moitie, reste: lu.reste } : { plafond: fixe };
+};
+
+/**
+ * Les lectures du dépôt : `un(chemin)` et `liste(chemin, cle)`, qui lit toutes les pages ; `appels()` compte les appels
+ * partis. Une lecture en échec est rejouée une fois, sauf un refus pour limite atteinte.
+ */
 const lecteur = (depot, gh) => {
+  let appels = 0;
+  let refus = null;
   const un = async (chemin) => {
     const adresse = `repos/${depot}${chemin}`;
     let motif = "";
     for (let essai = 1; essai <= 2; essai += 1) {
+      if (refus) throw refus;
+      appels += 1;
       const r = await gh(["api", "--method", "GET", adresse]);
       if (r.code === 0) {
         try {
@@ -111,6 +158,10 @@ const lecteur = (depot, gh) => {
       }
       if (/HTTP 404/.test(r.stderr)) throw new Illisible(`${adresse} : absent`, true);
       motif = r.stderr.trim().split("\n")[0] || "échec de gh";
+      if (refusPourLimite(r.stderr)) {
+        refus = new LimiteAtteinte(`limite d'appels de GitHub atteinte, aucune mesure n'est écrite. Refus : ${adresse} : ${r.stderr.trim()}`);
+        throw refus;
+      }
     }
     throw new Illisible(`${adresse} : ${motif}`);
   };
@@ -136,15 +187,15 @@ const lecteur = (depot, gh) => {
       throw e;
     }
   };
-  return { un, liste, texte, existe };
+  return { un, liste, texte, existe, appels: () => appels };
 };
 
-/** Joue `geste` sur chaque élément, `EN_PARALLELE` à la fois. */
-const chacun = async (elements, geste) => {
+/** Joue `geste` sur chaque élément, dans l'ordre et `EN_PARALLELE` à la fois ; `encore()` faux, aucun autre n'est commencé. */
+const chacun = async (elements, geste, encore = () => true) => {
   const file = [...elements];
   await Promise.all(
     Array.from({ length: EN_PARALLELE }, async () => {
-      while (file.length) await geste(file.shift());
+      while (file.length && encore()) await geste(file.shift());
     }),
   );
 };
@@ -232,7 +283,9 @@ export const sommetsDeLaBranche = (tete, commits) => {
 /** La CI à lire. Lève une erreur si le dépôt n'en a pas, ou s'il en a deux. */
 const choisirCi = async (api, ci, workflow) => {
   if (ci) return ci;
-  const [actions, circleci] = await Promise.all([api.existe(`/contents/${workflow}`), api.existe(`/contents/${CONFIG_CIRCLECI}`)]);
+  // L'une après l'autre : après un refus pour limite atteinte, aucun second appel ne doit être déjà parti.
+  const actions = await api.existe(`/contents/${workflow}`);
+  const circleci = await api.existe(`/contents/${CONFIG_CIRCLECI}`);
   if (actions === circleci)
     throw new Error(`${actions ? "deux CI trouvées" : "aucune CI trouvée"} (${workflow}, ${CONFIG_CIRCLECI}) : donner --ci, et --workflow pour un autre workflow`);
   return actions ? "actions" : "circleci";
@@ -319,8 +372,36 @@ const sansRun = async (api, workflow, bornes) => {
   return `aucun run de ${workflow} sur les PR lues. Un autre workflow l'appelle peut-être : donner le sien par --workflow. Lancés par pull_request : ${autres}`;
 };
 
-/** Lit la population de la période : `{ ci, prs, manques }`, plus `seuils` en lecture, et les autres mesures en complète. `manques` : ce qui n'a pas pu être lu, par nature. */
-export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORKFLOW, complete = false, gh = ghReel }) => {
+/** Le nombre de runs de PR de `workflow` créés depuis `depuis` ; `null` s'il est illisible. */
+const runsDuWorkflow = async (api, workflow, depuis) => {
+  const filtre = new URLSearchParams({ event: "pull_request", created: `>=${depuis}`, per_page: 1 });
+  try {
+    const total = (await api.un(`/actions/workflows/${workflow.split("/").pop()}/runs?${filtre}`))?.total_count;
+    return Number.isInteger(total) ? total : null;
+  } catch (e) {
+    if (!(e instanceof Illisible)) throw e;
+    return null;
+  }
+};
+
+/** L'ordre de lecture des PR : celui d'une empreinte de leur nom, le même à chaque lecture et sans lien avec leur date. */
+const parEmpreinte = (depot, prs) => {
+  const empreinte = new Map(prs.map((p) => [p, createHash("sha256").update(`${depot}#${p.numero}`).digest("hex")]));
+  return [...prs].sort((a, b) => empreinte.get(a).localeCompare(empreinte.get(b)));
+};
+
+/** La ligne qui annonce la lecture des PR. Elle ne dit jamais que la limite suffit. */
+const annonce = ({ nombrePr, prevus, auMoins, plafond, reste }) =>
+  `${nombrePr} PR fusionnées à lire ; appels prévus pour les lire : ${auMoins ? "au moins " : ""}${prevus} ; plafond : ${plafond} appels` +
+  (reste === undefined ? "" : ` (moitié du reste, ${reste}, lu, non garanti)`);
+
+/**
+ * Lit la population de la période : `{ ci, prs, total, manques }`, plus `seuils` en lecture, et les autres mesures en
+ * complète. `prs` : les PR lues ; `total` : les PR de la période ; `manques` : ce qui n'a pas pu être lu, par nature ;
+ * `aucunRun` : le workflow n'a aucun run, aucune PR n'est lue. Les lectures hors PR précèdent toutes la première PR.
+ */
+export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORKFLOW, complete = false, appels = PLAFOND, gh = ghReel, annoncer = () => {} }) => {
+  const { plafond, reste } = await plafondDe(gh, appels);
   const api = lecteur(depot, gh);
   const ci = await choisirCi(api, ciVoulue, workflow);
   const manques = {};
@@ -340,6 +421,25 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
     .filter((p) => dedans(instant(p.merged_at)))
     .map((p) => ({ numero: p.number, branche: p.head.ref, depotTete: p.head.repo?.full_name, tete: p.head.sha, fusion: p.merge_commit_sha, ouverte: instant(p.created_at), fusionnee: instant(p.merged_at), brouillon: p.draft, dates: [p.created_at, p.merged_at], runs: [] }));
 
+  // Un workflow sans run se voit avant de lire la première PR.
+  let nombreRuns = null;
+  if (ci === "actions" && prs.length) {
+    const depuis = prs.reduce((a, p) => (p.ouverte < a.ouverte ? p : a)).dates[0];
+    nombreRuns = await runsDuWorkflow(api, workflow, depuis);
+    if (nombreRuns === 0) {
+      manques.runs = [await sansRun(api, workflow, bornes)];
+      return { ci, prs, total: prs.length, manques, aucunRun: true, ...(complete ? {} : { seuils: await lireSeuils(api) }) };
+    }
+  }
+
+  const seuils = complete ? null : await lireSeuils(api);
+  let pousses = null;
+  if (complete && ci === "actions") {
+    const filtre = new URLSearchParams({ event: "push", created: `>=${bornes.du}` });
+    pousses = await essayer("apresFusion", () => api.liste(`/actions/workflows/${workflow.split("/").pop()}/runs?${filtre}`, "workflow_runs"));
+  }
+  const documentation = complete ? await essayer("definition", () => definitionDocumentation(api)) : null;
+
   const executions = async (run) => {
     const jobs = await essayer("jobs", () => api.liste(`/actions/runs/${run.id}/jobs?filter=all`, "jobs"));
     if (!jobs) {
@@ -354,23 +454,8 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
   };
   const pris = new Set();
 
-  await chacun(prs, async (pr) => {
-    const evenements = await essayer("evenements", () => api.liste(`/issues/${pr.numero}/events`));
-    const enBrouillon = brouillonA(evenements ?? [], pr.brouillon);
-    if (complete || ci === "circleci")
-      pr.commits = await essayer("commits", async () => {
-        const c = await api.liste(`/pulls/${pr.numero}/commits`);
-        if (c.length >= MAX_COMMITS) throw new Illisible(`PR #${pr.numero} : ${MAX_COMMITS} commits ou plus, liste coupée par GitHub`);
-        return c;
-      });
-    if (complete)
-      pr.fichiers = await essayer("fichiers", async () => {
-        const f = await api.liste(`/pulls/${pr.numero}/files`);
-        if (f.length >= MAX_FICHIERS) throw new Illisible(`PR #${pr.numero} : ${MAX_FICHIERS} fichiers ou plus, liste coupée par GitHub`);
-        return f.flatMap((x) => (x.previous_filename ? [x.filename, x.previous_filename] : [x.filename]));
-      });
+  const lireRuns = async (pr, evenements, enBrouillon) => {
     const vecue = (t) => t >= pr.ouverte && t <= pr.fusionnee;
-
     if (ci === "circleci") {
       if (!pr.commits) return;
       // GitHub ne dit pas quels sommets un push forcé a remplacés : leurs statuts manquent.
@@ -393,39 +478,61 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
       pr.runs.push({ id: r.id, sommet: r.head_sha, debut, fin: instant(r.updated_at), etat: etatActions(r), brouillon: enBrouillon(debut), executions: [] });
     }
     for (const run of pr.runs) if (complete || estComplet(run)) await executions(run);
-  });
+  };
 
-  // Aucun run sur toute la période : le workflow lu n'est sans doute pas celui qui part sur une PR. Zéro serait faux.
-  if (prs.length && !manques.runs && prs.every((p) => p.runs.length === 0))
-    manques.runs = [ci === "actions" ? await sansRun(api, workflow, bornes) : "aucun statut CircleCI sur les PR lues"];
-
-  if (!complete) return { ci, prs, manques, seuils: await lireSeuils(api) };
-
-  const fusions = new Set(prs.map((p) => p.fusion).filter(Boolean));
   let apresFusion = 0;
-  if (ci === "actions") {
-    const filtre = new URLSearchParams({ event: "push", created: `>=${bornes.du}` });
-    const runs = await essayer("apresFusion", () => api.liste(`/actions/workflows/${workflow.split("/").pop()}/runs?${filtre}`, "workflow_runs"));
-    apresFusion = (runs ?? []).filter((r) => r.path?.split("@")[0] === workflow && r.event === "push" && fusions.has(r.head_sha)).length;
-  } else
-    await chacun(prs.filter((p) => p.fusion), async (p) => {
-      const runs = await essayer("apresFusion", async () => runsCircleci(p.fusion, await api.liste(`/commits/${p.fusion}/statuses`), () => false, p.fusionnee));
-      apresFusion += runs?.length ?? 0;
-    });
+  // Deux PR peuvent porter le même commit de fusion : ses runs de push ne comptent qu'une fois.
+  const fusionsComptees = new Set();
+  /** Toutes les lectures d'une PR. */
+  const lirePr = async (pr) => {
+    const evenements = await essayer("evenements", () => api.liste(`/issues/${pr.numero}/events`));
+    if (complete || ci === "circleci")
+      pr.commits = await essayer("commits", async () => {
+        const c = await api.liste(`/pulls/${pr.numero}/commits`);
+        if (c.length >= MAX_COMMITS) throw new Illisible(`PR #${pr.numero} : ${MAX_COMMITS} commits ou plus, liste coupée par GitHub`);
+        return c;
+      });
+    if (complete)
+      pr.fichiers = await essayer("fichiers", async () => {
+        const f = await api.liste(`/pulls/${pr.numero}/files`);
+        if (f.length >= MAX_FICHIERS) throw new Illisible(`PR #${pr.numero} : ${MAX_FICHIERS} fichiers ou plus, liste coupée par GitHub`);
+        return f.flatMap((x) => (x.previous_filename ? [x.filename, x.previous_filename] : [x.filename]));
+      });
+    await lireRuns(pr, evenements, brouillonA(evenements ?? [], pr.brouillon));
+    if (!complete) return;
 
-  // Un sommet qu'un push forcé a retiré de la branche n'est plus dans les commits de la PR : il se lit seul.
-  await chacun(prs.filter((p) => p.commits), async (p) => {
-    const connus = new Map(p.commits.map((c) => [c.sha, c]));
-    for (const run of p.runs) {
+    if (ci === "actions") {
+      if (!fusionsComptees.has(pr.fusion)) apresFusion += (pousses ?? []).filter((r) => r.path?.split("@")[0] === workflow && r.event === "push" && r.head_sha === pr.fusion).length;
+      fusionsComptees.add(pr.fusion);
+    } else if (pr.fusion) {
+      const runs = await essayer("apresFusion", async () => runsCircleci(pr.fusion, await api.liste(`/commits/${pr.fusion}/statuses`), () => false, pr.fusionnee));
+      apresFusion += runs?.length ?? 0;
+    }
+    if (!pr.commits) return;
+    // Un sommet qu'un push forcé a retiré de la branche n'est plus dans les commits de la PR : il se lit seul.
+    const connus = new Map(pr.commits.map((c) => [c.sha, c]));
+    for (const run of pr.runs) {
       const commit = connus.get(run.sommet) ?? (await essayer("commits", () => api.un(`/commits/${run.sommet}`)));
       if (!commit) continue;
       connus.set(run.sommet, commit);
       // Le second parent d'une mise à jour vient de la base : il n'est pas un commit de la PR.
-      run.miseAJour = commit.parents.length === 2 && !p.commits.some((c) => c.sha === commit.parents[1].sha);
+      run.miseAJour = commit.parents.length === 2 && !pr.commits.some((c) => c.sha === commit.parents[1].sha);
     }
-  });
-  const documentation = await essayer("definition", () => definitionDocumentation(api));
-  return { ci, prs, manques, apresFusion, documentation };
+  };
+
+  if (toutes) {
+    const parPr = APPELS_PAR_PR[ci][complete ? "complete" : "lecture"];
+    annoncer(annonce({ nombrePr: prs.length, prevus: prs.length * parPr + (nombreRuns ?? 0), auMoins: ci === "circleci" || (prs.length > 0 && nombreRuns === null), plafond, reste }));
+  }
+  const commencees = new Set();
+  await chacun(parEmpreinte(depot, prs), (pr) => (commencees.add(pr), lirePr(pr)), () => api.appels() < plafond);
+  const lues = prs.filter((p) => commencees.has(p));
+
+  // Aucun run sur les PR lues, alors que le workflow en a : zéro serait faux.
+  if (lues.length && !manques.runs && lues.every((p) => p.runs.length === 0))
+    manques.runs = [ci === "actions" ? `aucun run de ${workflow} sur les PR lues` : "aucun statut CircleCI sur les PR lues"];
+
+  return { ci, prs: lues, total: prs.length, manques, ...(complete ? { apresFusion, documentation } : { seuils }) };
 };
 
 // ─── Les indicateurs ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -444,8 +551,14 @@ const NATURES = {
   definition: "définition de la documentation seule",
 };
 
-/** Rend `(natures, calcul) => { valeur } | { inconnu }` : aucun calcul sur une lecture partielle. */
-const sousReserve = (manques) => (natures, calcul) => {
+/** La taille de l'échantillon, à écrire ; `null` quand toutes les PR de la période sont lues, ou qu'aucune n'est à lire. */
+const echantillon = ({ prs, total, aucunRun }) => (!aucunRun && prs.length < total ? `échantillon : ${prs.length} PR sur ${total}` : null);
+const aucunePrLue = (lu) => lu.prs.length === 0 && echantillon(lu) !== null;
+
+/** Rend `(natures, calcul) => { valeur } | { inconnu }` : aucun calcul sur une lecture partielle, ni sans aucune PR lue. */
+const sousReserve = (lu) => (natures, calcul) => {
+  if (aucunePrLue(lu)) return { inconnu: "aucune PR lue" };
+  const { manques } = lu;
   const absentes = natures.filter((n) => manques[n]);
   if (absentes.length) return { inconnu: `non lu : ${absentes.map((n) => NATURES[n]).join(", ")}` };
   const valeur = calcul();
@@ -459,8 +572,9 @@ const parNom = (executions) => {
   return [...m].sort(([a], [b]) => a.localeCompare(b, "fr"));
 };
 
-export const indicateursDeLecture = ({ ci, prs, manques }) => {
-  const mesure = sousReserve(manques);
+export const indicateursDeLecture = (lu) => {
+  const { ci, prs } = lu;
+  const mesure = sousReserve(lu);
   const complets = prs.flatMap((p) => p.runs).filter(estComplet);
   const base = ["pr", "evenements", "runs", ...sommetsLus(ci)];
   return {
@@ -478,8 +592,9 @@ export const indicateursDeLecture = ({ ci, prs, manques }) => {
   };
 };
 
-export const indicateursComplets = ({ ci, prs, manques, apresFusion, documentation }) => {
-  const mesure = sousReserve(manques);
+export const indicateursComplets = (lu) => {
+  const { ci, prs, apresFusion, documentation, aucunRun } = lu;
+  const mesure = sousReserve(lu);
   const runs = prs.flatMap((p) => p.runs);
   const base = ["pr", "runs", ...sommetsLus(ci)];
   // Sous CircleCI, les événements séparent les runs d'un même sommet : ils changent leur nombre.
@@ -503,7 +618,7 @@ export const indicateursComplets = ({ ci, prs, manques, apresFusion, documentati
       const l = runs.filter((r) => r.miseAJour);
       return { runs: l.length, complets: l.filter(estComplet).length };
     }),
-    documentationSeule: mesure(["pr", "fichiers", "definition"], () =>
+    documentationSeule: mesure(["pr", ...(aucunRun ? ["runs"] : []), "fichiers", "definition"], () =>
       documentation && prs.length ? { prs: prs.filter((p) => documentation(p.fichiers)).length, sur: prs.length } : null,
     ),
     apresFusion: mesure(["pr", "runs", "apresFusion"], () => apresFusion),
@@ -525,21 +640,22 @@ export const signaux = ({ attente, ciParPr, tauxEchec }, seuils = SEUILS) => [
 const nombre = (n, decimales = 0) => n.toLocaleString("fr-FR", { maximumFractionDigits: decimales }).replace(/[\u202f\u00a0]/g, " ");
 const pourcent = (x) => `${nombre(x * 100, 1)} %`;
 const duree = (s) => `${nombre(s)} s`;
-const ecrire = (titre, mesure, forme) => {
+const ecrivain = (taille) => (nom, mesure, forme) => {
+  const titre = taille ? `${nom} (${taille})` : nom;
   if (mesure.inconnu) return [`${titre} : inconnu (${mesure.inconnu})`];
   const f = forme(mesure.valeur);
   return Array.isArray(f) ? [`${titre} :`, ...f.map((l) => `  ${l}`)] : [`${titre} : ${f}`];
 };
 
 /** Les lignes qui comparent les indicateurs aux seuils : lesquels, d'où ils viennent, et les signaux. */
-const comparaison = (l, { valeurs, propres, erreur }) => {
+const comparaison = (l, { valeurs, propres, erreur }, taille) => {
   if (erreur) return [`erreur, aucun seuil comparé : ${erreur}`];
   const origine = (nom) => (propres.includes(nom) ? "propre au projet" : "commun");
   const inconnus = [["attente", l.attente], ["CI complètes par PR", l.ciParPr], ["taux d'échec", l.tauxEchec]].filter(([, m]) => m.inconnu).map(([nom]) => nom);
   const s = signaux(l, valeurs);
   return [
     `Seuils comparés : attente ${nombre(valeurs.attenteMinutes, 2)} min (${origine("attenteMinutes")}) ; CI complètes par PR ${nombre(valeurs.ciParPr, 2)} (${origine("ciParPr")}) ; taux d'échec ${nombre(valeurs.tauxEchecPourcent, 2)} % (${origine("tauxEchecPourcent")}), pour un contrôle joué au moins ${EXECUTIONS_MIN} fois`,
-    ...s.map((x) => `analyse complète à lancer : ${x}`),
+    ...s.map((x) => `analyse complète à lancer : ${x}${taille ? ` (${taille})` : ""}`),
     ...(inconnus.length ? [`seuil non comparé, indicateur inconnu : ${inconnus.join(", ")}`] : s.length ? [] : ["aucun seuil dépassé"]),
   ];
 };
@@ -558,9 +674,14 @@ export const rapport = ({ depot, bornes, lu, complete = false }) => {
   const runs = prs.flatMap((p) => p.runs);
   const compte = (f) => runs.filter(f).length;
   const l = indicateursDeLecture(lu);
+  const taille = echantillon(lu);
+  const ecrire = ecrivain(taille);
   const lignes = [
     `CI de ${depot} (${ci === "circleci" ? "CircleCI" : "GitHub Actions"}), du ${bornes.du} au ${bornes.au}, jours UTC compris`,
-    `Lu : ${prs.length} PR fusionnées, ${runs.length} runs de PR, dont ${compte(estComplet)} complets, ${compte((r) => r.brouillon)} en brouillon, ${compte((r) => !r.brouillon && r.etat === "annule")} annulés hors brouillon et ${compte((r) => r.etat === "en-cours")} en cours`,
+    ...(taille ? [`Mesure sur un ${taille} : le plafond d'appels est atteint, aucun total n'est extrapolé`] : []),
+    aucunePrLue(lu)
+      ? "Lu : aucune PR"
+      : `Lu : ${prs.length} PR fusionnées, ${runs.length} runs de PR, dont ${compte(estComplet)} complets, ${compte((r) => r.brouillon)} en brouillon, ${compte((r) => !r.brouillon && r.etat === "annule")} annulés hors brouillon et ${compte((r) => r.etat === "en-cours")} en cours`,
     ...ecrire("PR sans aucun run", l.prSansRun, (v) => `${v.aucun} ; PR sans run complet : ${v.sansComplet}`),
     ...refus(prs),
     ...Object.entries(manques).flatMap(([nature, motifs]) => [
@@ -585,14 +706,14 @@ export const rapport = ({ depot, bornes, lu, complete = false }) => {
       ...ecrire("Runs d'après fusion, hors des mesures ci-dessus", c.apresFusion, (v) => nombre(v)),
     );
   } else {
-    lignes.push("", ...comparaison(l, lu.seuils));
+    lignes.push("", ...comparaison(l, lu.seuils, taille));
   }
   return `${lignes.join("\n")}\n`;
 };
 
 // ─── Ligne de commande ──────────────────────────────────────────────────────────────────────────────────────────────
 
-const USAGE = "usage : node analyse-ci.mjs lecture|complete [--depot <propriétaire/nom>] [--jours <n> | --du <date> --au <date>] [--ci actions|circleci] [--workflow <chemin>]";
+const USAGE = "usage : node analyse-ci.mjs lecture|complete [--depot <propriétaire/nom>] [--jours <n> | --du <date> --au <date>] [--ci actions|circleci] [--workflow <chemin>] [--appels <n>]";
 
 // Ces valeurs entrent dans des adresses : aucun segment `.` ni `..`.
 const DEPOT = /^(?!\.{1,2}\/)[\w.-]+\/(?!\.{1,2}$)[\w.-]+$/;
@@ -601,13 +722,17 @@ export const lireArguments = ([commande, ...reste]) => {
   if (commande !== "lecture" && commande !== "complete") throw new Error(USAGE);
   const o = {};
   for (let i = 0; i < reste.length; i += 2) {
-    const nom = /^--(depot|jours|du|au|ci|workflow)$/.exec(reste[i])?.[1];
+    const nom = /^--(depot|jours|du|au|ci|workflow|appels)$/.exec(reste[i])?.[1];
     if (!nom || reste[i + 1] === undefined || reste[i + 1].startsWith("--") || nom in o) throw new Error(USAGE);
     o[nom] = reste[i + 1];
   }
   if (o.jours !== undefined) {
     if (o.du || o.au) throw new Error("--jours ne se donne pas avec --du et --au");
     o.jours = /^\d+$/.test(o.jours) ? Number(o.jours) : NaN;
+  }
+  if (o.appels !== undefined) {
+    o.appels = /^\d+$/.test(o.appels) ? Number(o.appels) : 0;
+    if (o.appels < 1) throw new Error("--appels demande un entier à partir de 1");
   }
   if (o.ci && o.ci !== "actions" && o.ci !== "circleci") throw new Error("--ci vaut actions ou circleci");
   if (o.depot !== undefined && !DEPOT.test(o.depot)) throw new Error("--depot s'écrit <propriétaire>/<nom>");
@@ -632,7 +757,7 @@ const principal = async (args) => {
     const o = lireArguments(args);
     const bornes = periode(o);
     const depot = o.depot ?? depotCourant();
-    const lu = await lirePeriode({ depot, bornes, ci: o.ci, workflow: o.workflow, complete: o.complete });
+    const lu = await lirePeriode({ depot, bornes, ci: o.ci, workflow: o.workflow, complete: o.complete, appels: o.appels, annoncer: (ligne) => console.error(ligne) });
     process.stdout.write(rapport({ depot, bornes, lu, complete: o.complete }));
     return 0;
   } catch (e) {
