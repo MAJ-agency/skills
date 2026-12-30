@@ -19,6 +19,14 @@
  *      pre-push : le sujet visé par le push, sinon la plus proche de `origin/develop` et des `origin/sujet/*`, sinon
  *      `origin/main`). Le diff compte les commits de la branche, l'arbre de travail et les fichiers non suivis.
  *
+ *   5. Les tests des scripts installés (`check:bancs`) : ils ne jouent que si le diff touche ce qu'ils lisent, sur un diff
+ *      de code aussi. L'entrée `check:bancs`, et elle seule, porte `horsDocumentation` : les chemins, hors documentation,
+ *      que ces tests lisent, sous la forme de `lit`. `deciderLesBancs` décide ; `scripts/verify/jouer-les-bancs.mjs`
+ *      l'applique à `$CHECK_BASE`, et `scripts/ci/perimetre.mjs` après une fusion. Dans le doute, ils jouent : base
+ *      absente ou inconnue du clone (aucune autre ne la remplace), diff vide ou illisible, `origin/main` ou
+ *      `origin/staging` hors documentation seule, branche de la règle 3 ou `staging`, `scripts/ci/perimetre.mjs` d'avant
+ *      cette règle, liste illisible, clé absente ou mal formée (vide compris).
+ *
  * Usage :
  *   node scripts/verify/documentation-seule.mjs --base <ref>     les étapes qui jouent, une par ligne, ou `*`
  *   node scripts/verify/documentation-seule.mjs --base-auto      idem, base choisie comme au pre-push
@@ -37,6 +45,15 @@ export const FICHIER = "scripts/chemins-documentation.json";
 export const FICHE = ".claude/rules/documentation-seule.md";
 /** Les branches où tout joue (règle 3) : elles intègrent ou livrent. */
 export const BRANCHES_TOUT = /^(develop|main|sujet\/.+|livraison\/.+)$/;
+
+/** Le contrôle qui joue les tests des scripts installés, le seul qui porte `horsDocumentation` (règle 5). */
+export const BANCS = "check:bancs";
+/** Les branches où les tests des scripts installés jouent toujours : `staging` ne compte que pour eux. */
+export const BRANCHES_BANCS = /^(develop|main|staging|sujet\/.+|livraison\/.+)$/;
+/** Les bases de promotion : tout y joue, hors documentation seule. */
+const BASES_DE_PROMOTION = /^(refs\/remotes\/)?origin\/(main|staging)$/;
+/** La ligne par laquelle le périmètre de la CI annonce qu'il compte les tests sautés après une fusion. */
+const LIGNE_DU_PERIMETRE = /^export const BANCS_SI_TOUCHES = true;\r?$/m;
 
 const estListe = (v) => Array.isArray(v) && v.every((x) => typeof x === "string" && x.length > 0);
 
@@ -58,6 +75,15 @@ export function valider(chemins) {
     noms.add(c.nom);
   }
   return chemins;
+}
+
+/** `horsDocumentation` a-t-elle la forme attendue : une liste de chemins, jamais vide ? */
+const horsValide = (v) => estListe(v) && v.length > 0;
+
+/** Les chemins hors documentation que lisent les tests des scripts installés ; null sans clé valide. */
+export function horsDocumentationDesBancs(chemins) {
+  const hors = chemins?.controles?.find((c) => c.nom === BANCS)?.horsDocumentation;
+  return horsValide(hors) ? hors : null;
 }
 
 /** `scripts/chemins-documentation.json` du dépôt `racine`, validé ; null s'il est absent ou illisible. */
@@ -117,12 +143,15 @@ export function decider({ branche, fichiers, chemins, etapes }) {
     return tout(`le diff touche ${code}, qui n'est pas de la documentation : tout joue`);
   }
   const declarations = new Map(chemins.controles.map((c) => [c.nom, c.lit]));
+  const bancs = chemins.controles.find((c) => c.nom === BANCS);
+  const bancsMalFormes = bancs !== undefined && Object.hasOwn(bancs, "horsDocumentation") && !horsValide(bancs.horsDocumentation);
   return {
     tout: false,
     raison: `documentation seule (${fichiers.length} fichier(s))`,
     etapes: noms.map((nom) => {
       const lit = declarations.get(nom);
       if (!lit) return { nom, joue: true, raison: "non déclarée : elle joue" };
+      if (nom === BANCS && bancsMalFormes) return { nom, joue: true, raison: "« horsDocumentation » vide ou mal formée : elle joue" };
       if (lit.length === 0) return { nom, joue: false, raison: "ne lit aucun fichier de documentation" };
       const touche = fichiers.find((f) => lit.some((d) => correspond(d, f)));
       return touche
@@ -183,6 +212,38 @@ export function lireDiff(racine, base) {
 }
 
 /**
+ * Règle 5, sur un diff déjà lu : les tests des scripts installés jouent-ils ? Rend `{ joue, raison, fichier }`, `fichier`
+ * étant celui du diff qui les fait jouer, sinon null. Aucune branche nommée : la règle des branches ne s'applique pas.
+ */
+export function deciderLesBancs({ base, branche, fichiers, chemins }) {
+  const jouent = (raison, fichier = null) => ({ joue: true, raison, fichier });
+  if (!base) return jouent("CHECK_BASE absente ou vide");
+  const lus = valider(chemins);
+  if (!lus || !Array.isArray(lus.controles)) return jouent(`${FICHIER} absent, illisible ou sans clé « controles »`);
+  const hors = horsDocumentationDesBancs(lus);
+  if (!hors) return jouent(`« horsDocumentation » de ${BANCS} absente, vide ou mal formée dans ${FICHIER}`);
+  const protegee = [branche].flat().find((b) => typeof b === "string" && BRANCHES_BANCS.test(b));
+  if (protegee) return jouent(`branche ${protegee}`);
+  if (!Array.isArray(fichiers) || fichiers.length === 0) return jouent("diff vide ou illisible");
+  if (BASES_DE_PROMOTION.test(base) && classer(fichiers, lus) !== "documentation") return jouent("base de promotion, et le diff n'est pas de documentation seule");
+  const declares = [...hors, ...lus.controles.find((c) => c.nom === BANCS).lit];
+  const touche = fichiers.find((f) => declares.some((d) => correspond(d, f)));
+  if (touche !== undefined) return jouent(`le diff touche ${touche}, que ces tests lisent`, touche);
+  return { joue: false, raison: `aucun des ${fichiers.length} fichier(s) du diff n'est lu par ces tests`, fichier: null };
+}
+
+/** La même décision dans le dépôt `racine`, contre `$CHECK_BASE` et elle seule ; rend aussi `base`. */
+export function deciderLesBancsDuDepot(racine, env = process.env) {
+  const base = env.CHECK_BASE ?? "";
+  const jouent = (raison) => ({ joue: true, raison, fichier: null, base });
+  if (base && !refExiste(racine, base)) return jouent("CHECK_BASE ne désigne aucun commit du clone");
+  const perimetre = join(racine, "scripts/ci/perimetre.mjs");
+  if (existsSync(perimetre) && !LIGNE_DU_PERIMETRE.test(readFileSync(perimetre, "utf8")))
+    return jouent("scripts/ci/perimetre.mjs est d'avant cette règle (ligne BANCS_SI_TOUCHES absente)");
+  return { ...deciderLesBancs({ base, branche: branches(racine, env), fichiers: base ? lireDiff(racine, base) : null, chemins: lireChemins(racine) }), base };
+}
+
+/**
  * Les noms des étapes de `scripts/check.mjs` : le premier texte de chaque entrée `[ "nom", "commande", "conseil" ]`,
  * un tableau de trois textes exactement. Un autre tableau de textes du fichier (les arguments d'un `git`) n'en est pas un.
  */
@@ -211,7 +272,14 @@ export function verifier({ etapes, chemins }) {
   if (!Array.isArray(chemins.controles))
     return [`${FICHIER} : pas de clé « controles » ; chaque contrôle y déclare ce qu'il lit. Voir ${FICHE}.`];
   const declares = chemins.controles.map((c) => c.nom);
+  const avecHors = chemins.controles.filter((c) => Object.hasOwn(c, "horsDocumentation"));
   return [
+    ...avecHors
+      .filter((c) => c.nom !== BANCS)
+      .map((c) => `${c.nom} : « horsDocumentation » refusée dans ${FICHIER}, seul ${BANCS} peut la porter. Voir ${FICHE}.`),
+    ...avecHors
+      .filter((c) => c.nom === BANCS && !horsValide(c.horsDocumentation))
+      .map((c) => `${c.nom} : « horsDocumentation » vide ou mal formée dans ${FICHIER} : une liste d'au moins un chemin, sous la forme de « lit ». Voir ${FICHE}.`),
     ...etapes
       .filter((n) => !declares.includes(n))
       .map((n) => `${n} : contrôle sans déclaration dans ${FICHIER}. Relever dans son code les chemins qu'il ouvre et les déclarer comme le dit ${FICHE}.`),

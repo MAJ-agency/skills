@@ -173,8 +173,8 @@ test('socle-nest-hexagonal signale la repose des réglages de CI quand la clé p
     assert.ok(l.includes(attendu), attendu);
 });
 
-test('la note 10.11.0 nomme `scripts/verify/ci.mjs`, qu\'un projet déjà posé reprend', () => {
-  const note = lireDuPlugin('NOTES-DE-VERSION.md').split(/^(?=## )/m).find((s) => s.startsWith('## 10.11.0 ')) ?? '';
+test('la note 10.13.0 nomme `scripts/verify/ci.mjs`, qu\'un projet déjà posé reprend', () => {
+  const note = lireDuPlugin('NOTES-DE-VERSION.md').split(/^(?=## )/m).find((s) => s.startsWith('## 10.13.0 ')) ?? '';
   const reprise = note.slice(note.indexOf("### Ce qu'un projet fait"));
   assert.match(reprise, /Un projet déjà posé reprend `scripts\/verify\/ci\.mjs`/);
 });
