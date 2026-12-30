@@ -4,13 +4,13 @@ Un projet au pivot 3 sans Anchorpost sait, pour chaque cas d'une règle, quel te
 
 ## Fiche
 
-Phase: suivi — chantier 1 livré le 2026-12-17 (PR #300, plugin 9.54.0) ; chantier 2 : contrôle en place dans le projet client, en avertissement ; chantier 4, le paquet des skills, livré le 2026-12-23 (plugin 10.0.0) ; chantier 3 livré le 2026-12-26 (paquet des skills 0.1.1, CLI Anchorpost 2.0.5) ; chantier 5 : spec validée le 2026-12-27, code après le compte rendu du premier projet, dont l'installation est en cours
+Phase: suivi — chantier 1 livré le 2026-12-17 (PR #300, plugin 9.54.0) ; chantier 2 : contrôle en place dans le projet client, en avertissement ; chantier 4, le paquet des skills, livré le 2026-12-23 (plugin 10.0.0) ; chantier 3 livré le 2026-12-26 (paquet des skills 0.1.1, CLI Anchorpost 2.0.5) ; chantier 5 : spec validée le 2026-12-27, ticket 1 lancé le 2026-12-30 (P-20), tickets suivants après le compte rendu du premier projet, dont l'installation est en cours
 Responsable: le responsable du produit
-Architecte: architecte preuves-sans-anchorpost du 2026-12-28 (mode « Auto », autre compte ; dépôts `skills`, `anchorpost`, et les deux projets en lecture) ; précédent : architecte preuves-sans-anchorpost du 2026-12-15, arrêté par le produit le 2026-12-28
+Architecte: architecte preuves-sans-anchorpost du 2026-12-30 (mode « Auto » ; `skills` et `anchorpost` en écriture) ; précédents : architecte preuves-sans-anchorpost du 2026-12-28, arrêté par le produit le 2026-12-29 (mode « Auto », autre compte ; dépôts `skills`, `anchorpost`, et les deux projets en lecture), et architecte preuves-sans-anchorpost du 2026-12-15, arrêté par le produit le 2026-12-28
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
 Dépôts: `MAJ-agency/skills` (chantier 1) ; le projet client sans Anchorpost (chantier 2, attaché à son tour) ; le projet suivi par Anchorpost (repose facultative) ; `MAJ-agency/anchorpost` (lu au chantier 1, écrit au chantier 3 seulement).
 Source: le prompt de lancement du produit (2026-12-15), résumé dans `## Source` — entrée brute, ni spec ni décision.
-Capitaines: `skills` : aucun de ce programme ; `anchorpost` : aucun de ce programme depuis le 2026-12-28
+Capitaines: `skills` : capitaine skills du 2026-12-30, lancé par l'architecte de `strategie-de-ci` pour tous les programmes ; `anchorpost` : aucun de ce programme depuis le 2026-12-28
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -30,7 +30,7 @@ Dans l'ordre où ils se font.
 | —   | Repose facultative dans le projet suivi par Anchorpost                         | ce projet              | —                                                                                                                                                      | —                            | —                                   | à proposer au produit (P-1)                                                                                                                                                                                                                                                                                                                                                                             |
 | 4   | Le paquet des skills, d'abord le calcul des preuves                            | `skills`               | [`paquet-des-skills.spec.md`](../issues/paquet-des-skills/paquet-des-skills.spec.md)                                                                   | —                            | l'architecte                        | spec validée le 2026-12-18 (P-8) ; ticket 1 fait, `0.0.1` publiée sur GitHub Packages (P-10, P-11) ; ticket 2 fait, `0.1.0` publiée avec le calcul des preuves (P-12) ; livré le 2026-12-23 : ticket 3 fait, le plugin 10.0.0 utilise le paquet (MAJ-agency/skills#362, MAJ-agency/skills#364) ; tickets 4 et 5 faits (MAJ-agency/skills#390, MAJ-agency/skills#391)                                    |
 | 3   | La CLI Anchorpost sur la grille commune du paquet des skills (P-15)            | `skills`, `anchorpost` | [`cli-sur-la-grille-commune.spec.md`](../issues/cli-sur-la-grille-commune/cli-sur-la-grille-commune.spec.md)                                           | sans carte de chantier       | l'architecte                        | premier pas avant le ticket 3 du chantier 4 (P-13) : `SPEC_ALL_ANC-4.62`, la CLI telle qu'elle est sur GitHub Packages, fait le 2026-12-23, `2.0.4` publiée (anchorpost#517) ; spec validée le 2026-12-26 (P-16) ; livré le 2026-12-26 : ticket 1 fait, `0.1.1` publiée (MAJ-agency/skills#370, MAJ-agency/skills#372) ; ticket prévu 2 fait, `SPEC_ALL_ANC-4.63`, CLI `2.0.5` publiée (anchorpost#521) |
-| 5   | Les scripts des tickets et de la documentation dans le paquet des skills (P-5) | `skills`               | [`tickets-et-documentation-dans-le-paquet.spec.md`](../issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md) | —                            | l'architecte                        | spec validée le 2026-12-27 (P-18) ; ticket 1 prêt pour agent ; code après le compte rendu du premier projet (P-17)                                                                                                                                                                                                                                                                                      |
+| 5   | Les scripts des tickets et de la documentation dans le paquet des skills (P-5) | `skills`               | [`tickets-et-documentation-dans-le-paquet.spec.md`](../issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md) | —                            | l'architecte                        | spec validée le 2026-12-27 (P-18) ; ticket 1 lancé le 2026-12-30 (P-20) ; tickets 2 à 4 après le compte rendu du premier projet (P-17)                                                                                                                                                                                                                                                                                      |
 
 ## Decisions-so-far
 
@@ -62,8 +62,10 @@ Décisions du produit :
 - P-14 — 2026-12-23. La session du ticket 3 du chantier 4 se lance dès la fusion du ticket, sans autre question. Écrit dans `## Comments` de `docs/issues/paquet-des-skills/issues/3-le-plugin-passe-au-paquet.issue.md`.
 - P-15 — 2026-12-26. La CLI Anchorpost partage avec le paquet des skills la grille seule, pas la lecture des tests. Amende P-5. Écrit dans `docs/issues/cli-sur-la-grille-commune/cli-sur-la-grille-commune.spec.md` et dans `## Chantiers`.
 - P-16 — 2026-12-26. La spec du chantier 3 est validée. Écrit dans `docs/issues/cli-sur-la-grille-commune/cli-sur-la-grille-commune.spec.md`. La CLI Anchorpost reste privée (P-7) : la dépendance qui motivait P-7 n'a plus lieu (`A-14` de cette spec), la distribution ne change pas (P-11).
-- P-17 — 2026-12-27. La spec du premier lot de scripts à entrer dans le paquet, ceux des tickets et de la documentation, se prépare sans attendre l'installation du paquet dans un premier projet ; le code attend le compte rendu de cette installation. Écrit dans `docs/issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md` et dans `## Chantiers`.
+- P-17 — 2026-12-27 (amendée par P-20 pour le ticket 1). La spec du premier lot de scripts à entrer dans le paquet, ceux des tickets et de la documentation, se prépare sans attendre l'installation du paquet dans un premier projet ; le code attend le compte rendu de cette installation. Écrit dans `docs/issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md` et dans `## Chantiers`.
 - P-18 — 2026-12-27. La spec du chantier 5 est validée, sa question Q-2 comprise. Écrit dans `docs/issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md` et dans `## Chantiers`.
+- P-19 — 2026-12-29. Dans le premier projet, une session ajoute le paquet à la place du produit, avec un jeton de lecture qu'il enregistre lui-même dans l'environnement des sessions. Écrit dans `## Journal`.
+- P-20 — 2026-12-30. Le ticket 1 du chantier 5 se lance sans attendre le compte rendu du premier projet ; les tickets suivants l'attendent. Amende P-17. Écrit dans `docs/issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md` et dans `## Chantiers`.
 
 Décisions de l'architecte :
 
@@ -79,6 +81,7 @@ Décisions de l'architecte :
 - _(tranché le 2026-12-26, P-15)_ Chantier 3 et l'amendement de `RULE_ALL_ANC-28` : la règle n'est pas amendée, `A-17` de `docs/issues/cli-sur-la-grille-commune/cli-sur-la-grille-commune.spec.md`.
 - _(tranché le 2026-12-18, P-6)_ Le paquet des skills est privé ; son nom, sa numérotation, son registre et ses clés sont tranchés dans la spec `paquet-des-skills`.
 - _(tranché le 2026-12-22)_ Une session cloud installe-t-elle un paquet privé ? Oui : la sonde, `## Comments` de `docs/issues/paquet-des-skills/issues/1-paquet-vide-et-sonde.issue.md`.
+- L'installation du paquet à part (`paquet-des-skills.mjs`) n'a pas de délai maximal face à un registre qui ne répond pas : relevé par le premier projet le 2026-12-29, à traiter avec son compte rendu.
 - Les versions de la CLI Anchorpost publiées sur npmjs.com avant P-11 : les laisser, les déprécier ou les retirer. À poser au produit.
 - Le jeton `read:packages` des sessions cloud et des postes : sa durée, et qui le renouvelle. À poser au produit avant la première repose.
 - _(tranché, A-1)_ Le nom et les valeurs de la clé du contrat.
@@ -103,10 +106,13 @@ Décisions de l'architecte :
 | ticket    | `cli-sur-la-grille-commune` 1 | ticket cli-sur-la-grille-commune 1 du 2026-12-26 | Sonnet | 265 k        | 4,68   |
 | ticket    | `SPEC_ALL_ANC-4.63`           | ticket SPEC_ALL_ANC-4.63 du 2026-12-26           | Opus   | 370 k        | 13,63  |
 | capitaine | —                             | capitaine anchorpost du 2026-12-28               | Sonnet | 253 k        | 4,41   |
+| architecte | —                             | architecte preuves-sans-anchorpost du 2026-12-15 | —      | —            | —      |
+| architecte | —                             | architecte preuves-sans-anchorpost du 2026-12-28 | —      | 234 k        | 14,29  |
+| ticket    | `tickets-et-documentation-dans-le-paquet` 1 | ticket tickets-et-documentation-dans-le-paquet 1 du 2026-12-30 | Sonnet | à relever | à relever |
 
 ## Passation
 
-Aucune.
+Aucune en cours. Celle du 2026-12-29 est reprise le 2026-12-30 par l'architecte de la fiche.
 
 ## Journal
 
@@ -153,3 +159,11 @@ Aucune.
 - 2026-12-28 — Le produit arrête le programme, puis le reprend avec un nouvel architecte, sur un autre compte.
 - 2026-12-28 — Relevé du nouvel architecte. Premier projet : l'installation dans un dossier à part est commencée ; elle attend que le produit ajoute le paquet depuis son poste. Le compte rendu (P-17) n'est pas écrit.
 - 2026-12-28 — Une session d'un autre programme corrige dans `skills` des scripts que le ticket 1 du chantier 5 copie (`ticket-libre`, `vagues`, `archiver-tickets`, `next-id`) : le ticket 1 part après sa fusion.
+- 2026-12-29 — MAJ-agency/skills#397 (plugin 10.9.0, corrections communes de scripts) relue par l'architecte, 254 tests rejoués sans échec, fusionnée par le produit.
+- 2026-12-29 — Premier projet : le paquet 0.1.2 est ajouté par une session (P-19), contrôles du projet verts. Une session neuve joue l'essai d'installation en lecture seule : six étapes sans échec. L'essai de déploiement reste à faire.
+- 2026-12-29 — La limite de sessions simultanées de l'organisation bloque plusieurs heures l'essai du premier projet et le capitaine de `skills`.
+- 2026-12-29 — Passation à un nouvel architecte, sur demande du produit.
+- 2026-12-30 — Un nouvel architecte reprend le programme. Coût de l'architecte du 2026-12-28 : relevé avant la fin de sa passation, il est donc incomplet. L'accès en lecture au paquet est vérifié, version 0.1.2.
+- 2026-12-30 — Premier projet : son architecte ne signale qu'un défaut du paquet, celui de `## Fog` sur le délai d'installation. L'installation y attend une autre livraison, sans date ; le registre injoignable et le déploiement sans jeton ne sont pas essayés.
+- 2026-12-30 — Ticket 1 du chantier 5 relu contre `main` : six des seize scripts copiés ont changé avec MAJ-agency/skills#397, sans import nouveau ; ses décisions tiennent. Session lancée (P-20), après trois refus du service de création des sessions.
+- 2026-12-30 — CI de `skills` : aucun seuil du skill `analyse-ci` dépassé. CI d'`anchorpost` : analyse complète jouée, attente médiane de 2 620 s sur 74 runs complets du 2026-12-17 au 2026-12-30, au-dessus du seuil ; la suite revient au programme `strategie-de-ci`.
