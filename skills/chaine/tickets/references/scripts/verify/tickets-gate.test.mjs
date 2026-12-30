@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir as tmpdirDuBanc } from 'node:os';
 import { after, test } from 'node:test';
@@ -409,11 +409,11 @@ const N_TICKET = (lignes) =>
   `# x\n\nStatus: ready-for-agent\nType: task\nRègles: RULE_ALL_SOC-1\nModèle: sonnet\nFichiers chauds: —\n\n## Où\n\n- a\n\n## Décisions\n\n- b\n\n## Surfaces\n\n| Surface | Preuve |\n| --- | --- |\n${lignes.join('\n')}\n\n## Vérification\n\n- d\n`;
 const N_CONTRAT = (preuves) => ({ '.claude/chaine.json': `${JSON.stringify({ regles: { schema: 3, ...(preuves ? { preuves } : {}) } })}\n` });
 const N_BIEN = ['| RULE_ALL_SOC-1#nominal | `apps/api/src/a.spec.ts` « [RULE_ALL_SOC-1#nominal] émet » — nominal, niveau exigé : tout niveau |', '| RULE_ALL_SOC-1#refus | `apps/api/test/a.spec.ts` « [RULE_ALL_SOC-1#refus] refuse » — refusal, niveau exigé : P1 ou P2 |'];
-const nJouer = (lignes, { preuves = null, fichiers = {}, gate = SCRIPT, crlf = false, surfacesEnDernier = false } = {}) => {
+const nJouer = (lignes, { preuves = null, fichiers = {}, gate = SCRIPT, crlf = false, surfacesEnDernier = false, env = {} } = {}) => {
   const texte = surfacesEnDernier ? N_TICKET(lignes).replace('\n\n## Vérification\n\n- d\n', '').replace('## Surfaces', '## Vérification\n\n- d\n\n## Surfaces') : N_TICKET(lignes);
   const ticket = crlf ? texte.replace(/\n/g, '\r\n') : texte;
   const d = depotJouet({ fichiers: { ...DETTE, ...N_CONTRAT(preuves), 'docs/metier/regles/all/RULE_ALL_SOC-1.md': N_REGLE, ...fichiers, [K3_TICKET]: ticket } });
-  return spawnSync(process.execPath, [gate, ...[]], { cwd: d.travail, env: { ...ENV, PATH: d.bin, PROJET_RACINE: d.travail }, encoding: 'utf8' });
+  return spawnSync(process.execPath, [gate, ...[]], { cwd: d.travail, env: { ...ENV, PATH: d.bin, PROJET_RACINE: d.travail, ...env }, encoding: 'utf8' });
 };
 /** Le gate dans une copie des scripts posés, avec sa grille du projet (`null` : sans ce fichier). */
 const nPose = (grille) => {
@@ -454,6 +454,38 @@ test('K3 sans index : le paquet est lu dans le dossier que nomme `paquet.dossier
   const sans = nJouer(N_BIEN, { gate: partielle });
   assert.equal(sans.status, 2, sans.stdout);
   assert.match(sans.stderr, /^tickets : scripts\/docs\/paquet-des-skills\.mjs introuvable/m);
+});
+
+// Ticket 15 de strategie-de-ci : `check:bancs` refuse un banc qui liste la racine du projet.
+test('la commande d’installation du paquet ne se cherche que s’il manque : présent, le gate ne liste pas la racine de son projet ; absent, la même commande qu’avant', () => {
+  const listees = (gate) => {
+    const d = join(gate, '../../..');
+    const journal = join(d, 'listes.txt');
+    writeFileSync(join(d, 'noter-les-listes.cjs'), `const fs = require('node:fs');\nconst lister = fs.readdirSync;\nfs.readdirSync = (c, ...r) => {\n  fs.appendFileSync(${JSON.stringify(journal)}, require('node:path').resolve(String(c)) + '\\n');\n  return lister(c, ...r);\n};\nrequire('node:module').syncBuiltinESMExports();\n`);
+    const r = nJouer(N_BIEN, { gate, env: { NODE_OPTIONS: `--require "${join(d, 'noter-les-listes.cjs')}"` } });
+    assert.equal(r.status, 0, r.stderr);
+    const racine = realpathSync(d);
+    const lignes = existsSync(journal) ? readFileSync(journal, 'utf8').split('\n').filter(Boolean) : [];
+    return { stdout: r.stdout, racine: lignes.some((l) => realpathSync(l) === racine) };
+  };
+  const present = listees(nPose(null));
+  assert.equal(present.racine, false, 'paquet présent');
+  assert.doesNotMatch(present.stdout, /installer :/);
+  const sans = (fichiers = {}) => {
+    const gate = nPose(null);
+    const d = join(gate, '../../..');
+    rmSync(join(d, 'node_modules'), { recursive: true });
+    for (const [f, texte] of Object.entries(fichiers)) {
+      mkdirSync(join(d, f, '..'), { recursive: true });
+      writeFileSync(join(d, f), texte);
+    }
+    return listees(gate);
+  };
+  const absent = sans();
+  assert.equal(absent.racine, true, 'paquet absent : la racine se lit pour dire où l’installer');
+  assert.match(absent.stdout, /@maj-agency\/skills absent ou antérieur à 0\.1\.0 : .* ; installer : pnpm add -D -w @maj-agency\/skills@\^0\.1\.0 \(accès au registre : docs\/agents\/chaine-admin\.md\)/);
+  const aPart = sans({ 'outils/package.json': '{ "devDependencies": { "@maj-agency/skills": "^0.1.0" } }' });
+  assert.match(aPart.stdout, /installer : écrire "paquet": \{ "dossier": "outils" \} dans \.claude\/chaine\.json, puis node scripts\/docs\/paquet-des-skills\.mjs installer/);
 });
 
 test('K3 sans index, niveau prévu : les lignes rendues par --exigences, chemin et titre remplis, passent ; {{fichier de test prévu}} laissé, un fichier P0 pour un refus moyen, un fichier hors table, une ligne sans fichier sont des écarts', () => {

@@ -2,6 +2,26 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.11.0 — 2026-12-30
+
+Spec `docs/issues/strategie-de-ci/`, ticket 15 (`A-31`) : dans un projet, les tests des scripts installés par les skills ne jouent que si le diff touche ce qu'ils lisent.
+
+### Ce qui change
+
+- **`check:bancs` décide s'il joue.** Sa commande devient `node scripts/verify/jouer-les-bancs.mjs`, suivie des mêmes fichiers. Elle compare le diff depuis `CHECK_BASE` aux chemins que déclare l'entrée `check:bancs` de `scripts/chemins-documentation.json`, dont la clé nouvelle `horsDocumentation`. Si le diff n'en touche aucun, les tests sont sautés et le journal dit pourquoi. La réponse est la même dans `pnpm check`, au pre-push et en CI.
+- **Dans le doute, tout joue** : base absente ou inconnue, déclaration absente ou mal formée, PR de code vers `main` ou `staging`, branche `develop`, `main`, `staging`, `sujet/…` ou `livraison/…`, push.
+- **La liste reste complète.** Quand les tests jouent, la commande note chaque fichier du projet que Node lit, et échoue si l'un d'eux n'est pas déclaré.
+- **La CI pose `CHECK_BASE` sur toute PR**, et plus seulement sur une PR de documentation seule.
+- **Après une fusion**, si la PR a pu sauter ces tests, la CI du commit précédent doit être verte. Sinon, tout rejoue.
+- **`tickets.mjs`** ne cherche la commande d'installation du paquet des skills que si le paquet manque. Ses messages ne changent pas.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer dans la même PR : `scripts/verify/documentation-seule.mjs` et les trois fichiers `jouer-les-bancs*` (`documentation-seule`) ; `scripts/verify/tickets.mjs`, la commande `check:bancs` et sa déclaration (`tickets`, étape 1) ; `scripts/ci/perimetre.mjs` et la commande du job `qualite` (`socle-chaine-de-production`).
+- **Un projet qui joue `check:bancs` dans un job à part** pose `CHECK_BASE=origin/<base de la PR>` dans ce job, sur une PR et jamais sur un push. Sans elle, ce job joue tout.
+- Une repose partielle ne saute rien à tort : sans la déclaration, sans `CHECK_BASE` ou avec l'ancien `perimetre.mjs`, les tests jouent tous.
+- Un test écrit par le projet qui lit un autre fichier fait échouer `check:bancs` : ajouter le chemin que nomme le message, comme le dit `.claude/rules/documentation-seule.md`, à reposer aussi.
+
 ## 10.10.0 — 2026-12-29
 
 Trois skills : un pour faire jouer une recette par un agent, deux pour le planning d'un produit.

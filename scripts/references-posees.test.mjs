@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
+import { horsDocumentationDesBancs } from '../skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs';
 import { sautesAttendus } from './sautes-admis.mjs';
 import { bancsDesReferences, destinationDuDossier, jouerEnGroupe, poserLeSocle } from './pose-du-socle.mjs';
 
@@ -48,11 +49,16 @@ for (const [regime, ci] of [[8, 'circleci'], [7, 'actions']]) {
       delete env.NODE_PATH;
       // Un poste qui garde les dépôts jouets (GARDER_JOUETS) laisserait des dossiers : l'assertion sur TMPDIR le lirait à tort.
       delete env.GARDER_JOUETS;
+      // Joués par la commande de `check:bancs`, avec son témoin : une lecture que la liste posée ne déclare pas rougit ici.
+      const liste = JSON.parse(readFileSync(join(projet, 'scripts/chemins-documentation.json'), 'utf8'));
+      assert.ok(horsDocumentationDesBancs(liste), "l'entrée check:bancs et sa clé horsDocumentation : sans elles, aucun témoin");
       // Un banc à la fois : `pnpm test` joue déjà ses fichiers en parallèle. Les durées de `regles.test.mjs` se bornent en
       // étalons depuis le ticket 91 (une charge ne les fait plus dépasser) ; un à la fois garde le garde court en mémoire.
       // Au délai, tout le groupe de processus est tué (A-259) : un banc qui a lancé un processus ne le laisse pas orphelin.
-      const r = await jouerEnGroupe(['--test', '--test-concurrency=1', '--test-reporter=tap', ...bancs], { cwd: projet, env, borne: 840_000 });
+      const r = await jouerEnGroupe(['scripts/verify/jouer-les-bancs.mjs', '--test-concurrency=1', '--test-reporter=tap', ...bancs], { cwd: projet, env, borne: 840_000 });
       assert.equal(r.tue, false, `régime ${regime} : délai de 840 s atteint, groupe tué`);
+      assert.match(r.stdout, /^check:bancs — tests des scripts installés joués, base absente/);
+      assert.deepEqual(r.stderr.split('\n').filter((l) => l.startsWith('✗ check:bancs')), [], `régime ${regime} : lectures non déclarées`);
       const compte = (nom) => Number((r.stdout.match(new RegExp(`^# ${nom} (\\d+)$`, 'm')) ?? [])[1]);
       const echecs = [...r.stdout.matchAll(/^not ok \d+ - (.*)$/gm)].map((m) => m[1]);
       t.diagnostic(`régime ${regime} : ${bancs.length} bancs, ${compte('tests')} tests, ${compte('pass')} verts, ${compte('skipped')} sautés`);

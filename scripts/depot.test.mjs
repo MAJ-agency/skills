@@ -8,6 +8,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
 import { nomsDeProjets } from "./noms-de-projets.mjs";
+import { declarerLesBancs } from "./pose-du-socle.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const LIMITE = 200;
@@ -2240,4 +2241,68 @@ test("les textes du niveau exigé : gabarit de ticket, consignes du découpage a
     ),
     "le $comment du contrat dit regles.preuves",
   );
+});
+
+// Ticket 15 de strategie-de-ci (A-31) : `check:bancs` ne joue que si le diff touche ce que ses tests lisent.
+/** La commande `run:` qui joue `pnpm check` dans le gabarit, désindentée. */
+function commandeDeQualite(fichier) {
+  const lignes = readFileSync(join(RACINE, fichier), "utf8").split("\n");
+  const appel = lignes.findIndex((l) => /^\s+pnpm (run )?check\b(?!:)/.test(l));
+  assert.notEqual(appel, -1, `${fichier} : \`pnpm check\` introuvable`);
+  const debut = lignes.slice(0, appel).findLastIndex((l) => /^\s+(- )?(run|command): \|/.test(l));
+  const marge = lignes[debut + 1].match(/^ */)[0].length;
+  const bloc = [];
+  for (const l of lignes.slice(debut + 1)) {
+    if (l.trim() && l.match(/^ */)[0].length < marge) break;
+    bloc.push(l.slice(marge));
+  }
+  return bloc.join("\n");
+}
+
+for (const fichier of ["ci/ci.yml", "circleci/config.yml"])
+  test(`${fichier}, la commande de qualite : CHECK_BASE sur une PR de code et sur une PR de documentation, jamais sur un push`, () => {
+    const d = mkdtempSync(join(tmpdir(), "qualite-"));
+    try {
+      const perimetre = join(d, "perimetre.json");
+      const script = commandeDeQualite(`${SKILLS_CHAINE}/socle-chaine-de-production/references/${fichier}`);
+      assert.ok(script.includes("/tmp/espace/ci/perimetre.json"), "le périmètre se lit dans l'espace du job");
+      mkdirSync(join(d, "bin"));
+      writeFileSync(join(d, "bin/pnpm"), '#!/bin/sh\necho "$* doc=$CHECK_DOC_SEULE base=${CHECK_BASE-absente}"\n', { mode: 0o755 });
+      const { CHECK_BASE: _b, CHECK_DOC_SEULE: _d, ...env } = process.env;
+      const jouer = (p) => {
+        writeFileSync(perimetre, JSON.stringify(p));
+        const r = spawnSync("bash", ["-eo", "pipefail", "-c", script.replaceAll("/tmp/espace/ci/perimetre.json", perimetre)], { cwd: d, encoding: "utf8", env: { ...env, PATH: `${join(d, "bin")}:${process.env.PATH}` } });
+        assert.equal(r.status, 0, r.stderr);
+        return r.stdout.split("\n").find((l) => /^(run )?check /.test(l));
+      };
+      assert.match(jouer({ evenement: "pr", base: "develop", doc: false }), / doc=0 base=origin\/develop$/);
+      assert.match(jouer({ evenement: "pr", base: "sujet/a", doc: true }), / doc=1 base=origin\/sujet\/a$/);
+      for (const base of ["develop", "main", "staging"]) assert.match(jouer({ evenement: "push", base, doc: false }), / doc=0 base=absente$/);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+test("la fiche du périmètre et la note de version disent de poser CHECK_BASE dans un job à part", () => {
+  exiger(`${SKILLS_CHAINE}/socle-chaine-de-production/references/rules/perimetre-ci.md`, [
+    "Un projet qui joue `check:bancs` dans un job séparé y pose `CHECK_BASE` de la même façon. Sans elle, ce job joue tout.",
+  ]);
+  exiger("NOTES-DE-VERSION.md", [
+    "**Un projet qui joue `check:bancs` dans un job à part** pose `CHECK_BASE=origin/<base de la PR>` dans ce job, sur une PR et jamais sur un push. Sans elle, ce job joue tout.",
+  ]);
+});
+
+test("la liste de check:bancs : celle du skill tickets et celle de son test sont celle que la pose écrit", () => {
+  const d = mkdtempSync(join(tmpdir(), "liste-"));
+  try {
+    declarerLesBancs(d);
+    const posee = JSON.parse(readFileSync(join(d, "scripts/chemins-documentation.json"), "utf8")).controles.find((c) => c.nom === "check:bancs");
+    assert.deepEqual(posee.lit, []);
+    const skill = readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8").match(/"horsDocumentation": (\[[^\]]*\])/);
+    assert.deepEqual(JSON.parse(skill[1]), posee.horsDocumentation);
+    const banc = readFileSync(join(RACINE, "skills/monorepo/documentation-seule/references/scripts/verify/jouer-les-bancs.test.mjs"), "utf8").match(/^const HORS = (\[[^\]]*\]);/m);
+    assert.deepEqual(JSON.parse(banc[1].replaceAll("'", '"').replace(/,\s*\]$/, "]")), posee.horsDocumentation);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
 });

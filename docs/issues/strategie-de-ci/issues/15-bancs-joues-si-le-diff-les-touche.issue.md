@@ -120,3 +120,11 @@ Le gain est un objectif, à vérifier sur le dépôt d'essai après la livraison
 ## Comments
 
 2026-12-30 — Relu seul avant le code, deux passages par deux agents neufs : trois bloquants et un doute chaque fois, tous corrigés dans le ticket. Les dernières corrections sont relues par l'architecte, sans nouveau passage — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-30 — Choix pris en codant, hors de ce que le ticket écrit :
+
+- Un processus Node lancé par un test avec un environnement réduit perdrait `NODE_OPTIONS`. Le témoin se remet donc dans l'environnement de chaque processus enfant.
+- Un fichier atteint par un lien symbolique compte pour les deux chemins, celui du lien et celui du fichier.
+- Un test d'existence sur un fichier se note à part : si le même fichier est aussi lu ou importé, le message nomme le geste le plus fort.
+- `scripts/github/pr-titre.test.mjs` reste hors de `check:bancs`, comme le dit « Hors périmètre ».
+- Dans `scripts/poses.test.mjs`, le rapporteur des tranches passe de la racine du projet posé à `scripts/` : le témoin refuserait sa lecture à la racine.

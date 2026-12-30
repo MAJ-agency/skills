@@ -315,10 +315,11 @@ const reglageOuSortir = async (lecture) => {
     process.exit(2);
   }
 };
-const installation = await reglageOuSortir(() => commandeDInstallation());
+const preuves = await reglageOuSortir(() => importerLePaquet());
+// Cherchée seulement si le paquet manque : elle liste la racine du projet, que les bancs ne lisent pas sinon.
+const installation = preuves ? null : await reglageOuSortir(() => commandeDInstallation());
 const sansLePaquet = (nonJuge) =>
   `@maj-agency/skills absent ou antérieur à 0.1.0 : ${nonJuge} ; installer : ${installation} (accès au registre : docs/agents/chaine-admin.md)`;
-const preuves = await reglageOuSortir(() => importerLePaquet());
 /** Joue une lecture du paquet : une pièce mal formée (`Illisible`) arrête le gate en 2, `suite` après la cause. */
 const lireOuSortir = (lecture, suite = '') => {
   try {
