@@ -1,6 +1,6 @@
 # La reprise d'un lot vérifie tout son contenu
 
-Status: ready-for-agent
+Status: Fait — PR #415
 Type: fix
 Label: contre-revue
 Modèle: opus — une erreur ferme un lot sain, ou fait entrer dans develop un commit que personne n'a jugé.
