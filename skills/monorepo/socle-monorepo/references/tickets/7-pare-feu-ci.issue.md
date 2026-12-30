@@ -3,7 +3,10 @@
 Status: ready-for-human
 Type: task
 
-Les gardes tournent en local (`pnpm check` au `git push`) mais **aucune CI ne les rejoue**. Or le principe est écrit : _aucun invariant critique ne dépend d'un relecteur._
+Les gardes tournent en local (`pnpm check` au `git push`). Le principe est écrit : _aucun invariant critique ne dépend d'un relecteur._ Ce qui reste à faire en CI dépend de `.claude/chaine.json`, le contrat de la chaîne de production :
+
+- **si `.claude/chaine.json` existe**, la CI de la chaîne de production rejoue déjà `pnpm check`. Il reste l'analyse des secrets, qu'aucune CI ni aucun hook de la chaîne ne joue, l'anti-dérive et les gates propres aux invariants ;
+- **sinon**, aucune CI ne rejoue les gardes : la liste ci-dessous est à faire en entier.
 
 ## À faire
 
@@ -19,7 +22,7 @@ Puis, **au sprint où leur surface apparaît**, les gates propres aux invariants
 
 <!-- ══ TENANT-B ══ -->
 
-Le gate anti-fuite tenant de `ADR_ALL_ARC-2` ne suit pas cette cadence : il est bloquant **dès la première table**, parce que la surface qu'il protège apparaît avec elle. Une migration qui crée une table sans sa politique RLS ne merge pas.
+Le gate anti-fuite tenant de `ADR_ALL_ARC-2` (posée avec l'API) ne suit pas cette cadence : il est bloquant **dès la première table**, parce que la surface qu'il protège apparaît avec elle. Une migration qui crée une table sans sa politique RLS ne merge pas.
 <!-- ══ /TENANT-B ══ -->
 
 ## La règle qui rend ça praticable
