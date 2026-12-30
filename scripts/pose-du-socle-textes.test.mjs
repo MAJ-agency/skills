@@ -166,3 +166,50 @@ test('la note 10.10.1 nomme les fichiers qu\'un projet déjà posé reprend', ()
   for (const f of ['.circleci/config.yml', '.github/workflows/ci.yml', 'pr-titre.yml', 'mutation.yml', 'scripts/agent/regles.mjs', 'docs/agents/pieges.md', 'contexte-ticket.test.mjs', 'tickets-gate.test.mjs', 'tickets.test.mjs'])
     assert.ok(reprise.includes(f), f);
 });
+
+// Ticket 14 (A-32) : les textes de la racine, pour un dépôt sans API.
+const MONOREPO = 'skills/monorepo/socle-monorepo';
+const etapeDuMonorepo = (n) => lireDuPlugin(`${MONOREPO}/SKILL.md`).split(/^(?=## )/m).find((s) => s.startsWith(`## Étape ${n} `));
+const gabarit = (nom) => lireDuPlugin(`${MONOREPO}/references/tickets/${nom}.issue.md`);
+
+test("étape 1 : chacune des huit questions porte une recommandation", () => {
+  const questions = etapeDuMonorepo(1).split(/^(?=\d\. )/m).filter((q) => /^\d\. /.test(q));
+  assert.deepEqual(questions.map((q) => q.slice(0, 2)), ['1.', '2.', '3.', '4.', '5.', '6.', '7.', '8.']);
+  for (const q of questions) assert.match(q, /Recommandé/, q);
+  assert.match(questions[0], /Recommandé : le nom du dossier du dépôt, en kebab-case\./);
+  assert.match(questions[1], /Recommandé : le propriétaire du dépôt GitHub, en minuscules, lu dans `git remote get-url origin` ; sans remote, le nom du projet\./);
+  assert.match(questions[2], /Recommandé : un titre et une phrase que la session propose d'après ce que la personne a dit du projet\./);
+});
+
+test("tickets 1 et 7 : chaque ligne qui cite ADR_ALL_ARC-2 dit qu'elle est posée avec l'API", () => {
+  for (const nom of ['1-modeliser-le-domaine', '7-pare-feu-ci']) {
+    const lignes = gabarit(nom).split('\n').filter((l) => l.includes('ADR_ALL_ARC-2'));
+    assert.ok(lignes.length > 0, nom);
+    for (const l of lignes) assert.match(l, /`ADR_ALL_ARC-2` \(posée avec l'API\)/, `${nom} : ${l}`);
+  }
+});
+
+test('ticket 7 : le paragraphe multi-tenant reste entre ses marqueurs, seuls marqueurs du fichier', () => {
+  const texte = gabarit('7-pare-feu-ci');
+  assert.deepEqual(texte.match(/<!-- ══ [^ ]+ ══ -->/g), ['<!-- ══ TENANT-B ══ -->', '<!-- ══ /TENANT-B ══ -->']);
+  assert.match(texte, /<!-- ══ TENANT-B ══ -->\n\nLe gate anti-fuite tenant[\s\S]*?\n<!-- ══ \/TENANT-B ══ -->/);
+});
+
+test('/graphify se joue une fois, après les briques réellement posées (étapes 3 et 8)', () => {
+  const trois = etapeDuMonorepo(3);
+  const fin = etapeDuMonorepo(8).split('\n\n').find((p) => p.startsWith('**`/graphify` en tout dernier.**')) ?? '';
+  assert.ok(etapeDuMonorepo(8).trimEnd().endsWith(fin) && fin, "le rappel à la fin de l'étape 8");
+  for (const texte of [trois, fin]) {
+    assert.match(texte, /après les commits de l'étape 8, puis ceux de la chaîne et d'Anchorpost, pour celles des deux qui sont réellement posées/);
+    assert.match(texte, /Une brique cochée mais reportée ne le retarde pas/);
+    assert.match(texte, /une seule fois/);
+  }
+  assert.match(trois, /sa pose plus tard ne le fait pas rejouer/);
+  assert.match(trois, /la chaîne est posée[^\n]*`docs\/agents\/pieges\.md`/);
+  assert.doesNotMatch(trois, /Après le dernier commit de l'étape 8/);
+});
+
+test('la note 10.10.2 dit à un projet déjà posé de reprendre les deux relais', () => {
+  const note = lireDuPlugin('NOTES-DE-VERSION.md').split(/^(?=## )/m).find((s) => s.startsWith('## 10.10.2 ')) ?? '';
+  assert.match(note.slice(note.indexOf("### Ce qu'un projet fait")), /Un projet déjà posé reprend les deux relais, `\.husky\/post-commit` et `\.husky\/post-checkout`/);
+});

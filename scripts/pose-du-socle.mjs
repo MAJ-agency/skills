@@ -278,12 +278,17 @@ export function jouerEnGroupe(args, { cwd, env, borne }) {
 // retirer les marqueurs de A. Un marqueur retiré emporte la ligne vide qui le suit seulement si une ligne vide le précède :
 // sinon deux lignes vides resteraient (Prettier les refuse), ou deux paragraphes se colleraient (ticket 126, décision 5).
 // Le lookbehind ne consomme rien : deux marqueurs voisins se lisent chacun sur le texte d'origine.
-export function trancher(texte) {
+// Le jouet est mono-tenant ; `roles` nomme la branche des rôles à garder : `A` (sans rôles) ou `B` (avec).
+export function trancher(texte, { roles = 'A' } = {}) {
+  const otees = `(TENANT-B|ROLES-${roles === 'A' ? 'B' : 'A'})`;
+  const gardees = `(?:TENANT-A|ROLES-${roles})`;
+  const bloc = `^<!-- ══ ${otees} ══ -->\\n[\\s\\S]*?^<!-- ══ \\/\\1 ══ -->\\n`;
+  const marqueur = `^<!-- ══ \\/?${gardees} ══ -->\\n`;
   return texte
-    .replace(/(?<=\n\n)^<!-- ══ (TENANT|ROLES)-B ══ -->\n[\s\S]*?^<!-- ══ \/\1-B ══ -->\n\n/gm, '')
-    .replace(/^<!-- ══ (TENANT|ROLES)-B ══ -->\n[\s\S]*?^<!-- ══ \/\1-B ══ -->\n/gm, '')
-    .replace(/(?<=\n\n)^<!-- ══ \/?(TENANT|ROLES)-A ══ -->\n\n/gm, '')
-    .replace(/^<!-- ══ \/?(TENANT|ROLES)-A ══ -->\n/gm, '');
+    .replace(new RegExp(`(?<=\\n\\n)${bloc}\\n`, 'gm'), '')
+    .replace(new RegExp(bloc, 'gm'), '')
+    .replace(new RegExp(`(?<=\\n\\n)${marqueur}\\n`, 'gm'), '')
+    .replace(new RegExp(marqueur, 'gm'), '');
 }
 
 // Le geste d'insertion des skills (`socle-monorepo`, étape 1 ; `socle-chaine-de-production`, étape 2.3) : le fragment
@@ -355,7 +360,7 @@ const DATE = '2026-11-23';
 const ADR = { REGISTRE: 5, CHAINE: 6, SUJET: 7, RECETTE: 8, RELECTURE: 9, CI: 10, ANCHORPOST: 11 };
 
 // Les gestes de copie communs aux deux poses : `poser`, `poserDossier`, `declarer`, `substituer`, et la liste `poses`.
-function outilsDePose(projet) {
+function outilsDePose(projet, { roles = 'A' } = {}) {
   const VALEURS = {
     PROJET: 'jouet', PROJET_SNAKE: 'jouet', SCOPE: 'jouet', TITRE: 'Jouet', DESCRIPTION: 'Dépôt jouet posé en chaîne seule.',
     LANGUE: 'français', DATE, DEPUIS: '2026-11-23T00:00:00Z',
@@ -373,7 +378,7 @@ function outilsDePose(projet) {
     // des index générés, un gabarit (socle de la chaîne, étape 2.3).
     const tel = destination.replace(/^\.\//, '');
     if (binaire(source) || (/^(scripts|docs\/agents\/gabarits)\//.test(tel) && tel !== 'scripts/docs/index-generes.json')) copyFileSync(source, d);
-    else writeFileSync(d, trancher(substituer(readFileSync(source, 'utf8'), n)));
+    else writeFileSync(d, trancher(substituer(readFileSync(source, 'utf8'), n), { roles }));
     if (/\.sh$/.test(d) || d.includes('/.husky/')) chmodSync(d, 0o755);
     poses.push(destination);
   }
@@ -411,8 +416,8 @@ function placeholdersRestants(projet) {
 }
 
 // Pose, sous `projet` (un dossier vide), la racine seule de `socle-monorepo`, sans aucun service (étapes 2, 4 et 6).
-// Mêmes branches et même retour que `poserLaChaineSeule`, qui l'appelle.
-export function poserLaRacineSeule(projet, outils = outilsDePose(projet)) {
+// Même retour que `poserLaChaineSeule`, qui l'appelle. `roles` : la branche des rôles à garder (`trancher`).
+export function poserLaRacineSeule(projet, { roles = 'A', outils = outilsDePose(projet, { roles }) } = {}) {
   const { poses, poser, poserDossier } = outils;
   const M = join(RACINE, 'skills/monorepo/socle-monorepo/references');
   const S = join(RACINE, 'skills/chaine');
@@ -482,7 +487,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
   const S = join(RACINE, 'skills/chaine');
   const outils = outilsDePose(projet);
   const { poses, substituer, poser, poserDossier, declarer } = outils;
-  poserLaRacineSeule(projet, outils);
+  poserLaRacineSeule(projet, { outils });
 
   // socle-chaine-de-production, étape 2.
   // 2.1 tickets poser.

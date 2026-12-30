@@ -383,10 +383,10 @@ test('la chaîne posée sur la racine gelée, puis --elaguer : les deux référe
 // fichiers dans ce que la racine pose ; les textes de `CLAUDE.md`, du ticket 1 et du `README.md`.
 const ISSUES = 'docs/features/socle/all/issues';
 const ticket = (n) => `${ISSUES}/SPEC_ALL_SOC-1-socle.${n}.issue.md`;
-const deLaRacine = (essai) => {
+const deLaRacine = (essai, options) => {
   const racine = mkdtempSync(join(tmpdir(), 'socle-pose-sans-api-'));
   try {
-    const { poses } = poserLaRacineSeule(racine);
+    const { poses } = poserLaRacineSeule(racine, options);
     essai(racine, poses.map((f) => f.replace(/^\.\//, '')));
   } finally {
     rmSync(racine, { recursive: true, force: true });
@@ -414,6 +414,41 @@ test('CLAUDE.md, le ticket 1 et le README.md posés ne promettent ni service ni 
     assert.match(lire('README.md'), /^### Comment une feature traverse le dépôt\n\nCette sous-section décrit le dépôt une fois ses services posés\. /m);
   }));
 
+// Ticket 14 : le ticket 1 posé sans `api`, sans les rôles puis avec (branche `ROLES-B` gardée).
+for (const roles of ['A', 'B'])
+test(`la racine posée sans api${roles === 'B' ? ', avec les rôles' : ''} : le ticket 1 ne suppose ni écran, ni ticket absent, ni paquet de contrats`, () =>
+  deLaRacine((racine) => {
+    const texte = readFileSync(join(racine, ticket('01')), 'utf8');
+    assert.doesNotMatch(texte, /écran|══/);
+    const presents = readdirSync(join(racine, ISSUES)).map((f) => /\.(\d\d)\.issue\.md$/.exec(f)[1]);
+    const cites = [...texte.matchAll(/SPEC_ALL_SOC-1\.(\d\d)/g)].map((m) => m[1]);
+    assert.deepEqual(cites.filter((n) => !presents.includes(n)), []);
+    const contrats = texte.split('\n').filter((l) => l.includes('packages/contracts'));
+    assert.equal(contrats.length, roles === 'B' ? 1 : 0, contrats.join('\n'));
+    for (const l of contrats) assert.match(l, /rôles[\s\S]*`packages\/contracts\/src\/roles\.ts`[^.]*\. Ce paquet n'existe que si `api`, `web` ou `mobile` est posé\. Sans lui, le catalogue naît avec la première de ces briques\./);
+    assert.match(texte, /première tranche verticale\*\* : un use case réel, de l'entrée à ce que voit l'utilisateur, à travers les briques installées/);
+    assert.match(texte, /tickets de couche, s'ils existent/);
+  }, { roles }));
+
+test("le ticket 7 posé dit ce qu'il reste à faire avec la chaîne et sans elle, le même texte dans les deux poses", () => {
+  const lus = [poserLaRacineSeule, poserLaChaineSeule].map((poser) => {
+    const racine = mkdtempSync(join(tmpdir(), 'socle-pose-ticket-7-'));
+    try {
+      poser(racine);
+      return readFileSync(join(racine, ticket('07')), 'utf8');
+    } finally {
+      rmSync(racine, { recursive: true, force: true });
+    }
+  });
+  const [seule, chaine] = lus;
+  assert.equal(chaine, seule);
+  assert.doesNotMatch(seule, /══/);
+  assert.match(seule, /\*\*si `\.claude\/chaine\.json` existe\*\*, la CI de la chaîne de production rejoue déjà `pnpm check`/);
+  assert.match(seule, /Il reste l'analyse des secrets, qu'aucune CI ni aucun hook de la chaîne ne joue, l'anti-dérive et les gates propres aux invariants/);
+  assert.match(seule, /\*\*sinon\*\*, aucune CI ne rejoue les gardes : la liste ci-dessous est à faire en entier/);
+  for (const ligne of ['qualité', 'anti-dérive', 'secrets', 'tests']) assert.match(seule, new RegExp(`^- \\*\\*${ligne}\\*\\*`, 'm'));
+});
+
 // Ticket 12, point 6 : les relais vers les hooks que `graphify hook install` pose dans `.git/hooks/`. Chaque relais est
 // joué comme Husky le joue (`sh -e`), avec un hook factice qui écrit dans un journal ses arguments et son entrée standard.
 function avecLeDepot(poser, essai) {
@@ -436,11 +471,13 @@ function avecLeDepot(poser, essai) {
 }
 
 const RELAIS = [
+  ['post-commit', [], ''],
+  ['post-checkout', ['aaa', 'bbb', '1'], ''],
   ['post-merge', ['0'], ''],
   ['post-rewrite', ['rebase'], 'aaa bbb\nccc ddd\n'],
 ];
 for (const [pose, poser] of [['la racine', poserLaRacineSeule], ['la chaîne', poserLaChaineSeule]])
-test(`${pose} : les relais post-merge et post-rewrite jouent le hook graphify, et sortent en 0 s'il échoue ou manque`, () =>
+test(`${pose} : les quatre relais jouent le hook graphify, et sortent en 0 s'il échoue ou manque`, () =>
   avecLeDepot(poser, ({ racine, hook, jouer, journal }) => {
     // Sous la chaîne, `post-merge` joue aussi `index-fusion.mjs` : sans note à régénérer, il n'écrit rien au journal.
     for (const [nom, args, input] of RELAIS) {
