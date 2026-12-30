@@ -2,7 +2,8 @@
 # =============================================================================
 # Passe la file de fusion jusqu'à ce qu'elle soit vide (skill /fusionner).
 # Avant chaque passage, une PR dont la CI est rouge sur son sommet (`file.sh --rouges`) voit
-# ses jobs rouges relancés une fois (instabilité), puis est renvoyée s'ils retombent. En régime 8 (A-243), avant cette
+# ses jobs rouges relancés une fois (instabilité), puis est renvoyée s'ils retombent (témoin de la CI sauté ou absent : renvoyée sans
+# relance, `traiter_rouges`). En régime 8 (A-243), avant cette
 # relance, et dès qu'une PR « CI en cours » est dans la file (la sous-PR qui tient ou prend son sujet), son verdict est
 # contrôlé une fois par sommet (`eligibilite`) : sans tour validé pour son sommet, renvoyée sans attendre sa CI.
 # Dans les deux régimes (A-271, point 3), une PR illisible avant la relance (GitHub en panne) n'est ni relancée ni
@@ -380,10 +381,23 @@ ci_figee() { # <n>
 # base) ; une sortie 4 la renvoie avec son motif, sans relance.
 # Dans les deux régimes (A-271, point 3), une PR illisible avant la relance (GitHub en panne) n'est ni relancée ni
 # renvoyée : une ligne au journal le dit, reprise au tour suivant.
+# Un témoin sauté ou absent (`temoin_refuse` de github.sh, ticket 1 de temoin-de-la-ci) n'a aucun run en échec à relancer : la PR est
+# renvoyée avec quoi faire, une fois les runs du sommet finis depuis 5 min (le bon run peut arriver après le run sauté) ;
+# sans aucun run (la CI de repli n'en a pas), dès que tous les autres contrôles exigés sont verts, jamais avant.
 traiter_rouges() {
-  local n checks sommet runs id tentative relance pr
+  local n checks sommet runs id tentative relance pr requis depuis etats
   bash "$outils/file.sh" --rouges | while IFS="$(printf '\t')" read -r n checks; do
     sommet=$(pr_sommet "$n") || continue
+    if [[ "$checks" == *"$MARQUE_TEMOIN"* ]]; then
+      runs=$(gh api "$DEPOT/actions/runs?head_sha=$sommet&per_page=50" \
+        --jq 'if .workflow_runs == [] then "aucun" elif any(.workflow_runs[]; .status != "completed" or (.updated_at | fromdateiso8601) > now - 300) then "attendre" else "finis" end' 2>/dev/null </dev/null) || continue
+      if [ "$runs" = aucun ]; then
+        requis=$(checks_exiges </dev/null) && depuis=$(sortie_du_brouillon "$n" </dev/null) && etats=$(checks_commit "$sommet" "$depuis" </dev/null) || continue
+        ! autres_exiges_verts "$etats" "$(jq -r '.[]' <<<"$requis")" || runs=finis
+      fi
+      [ "$runs" != finis ] || bash "$outils/renvoyer.sh" "$n" "CI sans vérification : $checks" </dev/null
+      continue
+    fi
     runs=$(gh api "$DEPOT/actions/runs?head_sha=$sommet&per_page=50" \
       --jq '.workflow_runs[] | select(.conclusion == "failure") | "\(.id) \(.run_attempt)"' 2>/dev/null </dev/null) || continue
     [ -n "$runs" ] || continue # runs encore en cours, ou API muette : on reverra au prochain tour

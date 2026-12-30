@@ -89,6 +89,7 @@ scripts/chaine/sujet-fusionner.test.mjs
 scripts/chaine/sujet-refs.test.mjs
 scripts/chaine/sujet.sh
 scripts/chaine/sujet.test.mjs
+scripts/chaine/temoin-de-ci.test.mjs
 scripts/chaine/titre-court.mjs
 scripts/chaine/titre-court.test.mjs
 scripts/chaine/une-sous-pr-a-la-fois.test.mjs
