@@ -15,7 +15,7 @@ mkdirSync(join(ISOLE, 'scripts/agent'), { recursive: true });
 copyFileSync(new URL('./regles.mjs', import.meta.url), join(ISOLE, 'scripts/agent/regles.mjs'));
 const REGLES = pathToFileURL(join(ISOLE, 'scripts/agent/regles.mjs')).href;
 const { ajouteUneDependance, decisionCommande, decisionOutilGithub, lireDependances, lireSujet, dependancesDuTicket, paquetsAjoutes, pousseSurUnSujet, refusEdition, sansTexte, segmentsDeCommande, lintable } = await import(REGLES);
-const { lireCommande, RAISON_ILLISIBLE, LECTURE_7_9, RAISON_TROP_LONGUE, appelsGit, sauteLesHooks, ecritUneRefDeSuivi, amendeUnCommit } = await import(REGLES);
+const { lireCommande, RAISON_DEPENDANCE_ABSENTE, RAISON_DEPENDANCE_ILLISIBLE, RAISON_ILLISIBLE, LECTURE_7_9, RAISON_TROP_LONGUE, appelsGit, sauteLesHooks, ecritUneRefDeSuivi, amendeUnCommit } = await import(REGLES);
 
 // Les durées se bornent en étalons (ticket 91), jamais en millisecondes : un banc posé tourne aussi sur une machine
 // chargée (le pre-push et la CI du projet, le garde `references-posees.test.mjs` du plugin), où une borne fixe rougit un
@@ -1064,6 +1064,38 @@ test('dependancesDuTicket : le sujet déclaré fait seul foi, sinon l’intersec
     'deux copies sur le même sujet',
   );
   assert.equal(dependancesDuTicket([], []), null);
+});
+
+test('dependancesDuTicket : la copie de develop, passée à part, accorde un ticket sans sujet et jamais un ticket qui en déclare un', () => {
+  const t = (...lignes) => `# X\n\nStatus: x\n${lignes.join('\n')}\n\n## Le besoin\n\nx\n`;
+  const c = (sujet, ...lignes) => ({ sujet, texte: t(...lignes) });
+  const dev = (copies, specs = []) => ({ copies: copies.map((l) => c('develop', ...l)), specs: specs.map((l) => c('develop', ...l)) });
+  assert.deepEqual(dependancesDuTicket([], [], dev([['Dépendances: `leaflet`']])), ['leaflet'], 'develop seule');
+  assert.deepEqual(dependancesDuTicket([], [], dev([['Dépendances: —']])), [], 'ligne lue et vide : une liste, pas null');
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Dépendances: `zod`')], [], dev([['Dépendances: `leaflet`']])), ['zod', 'leaflet'], 'sans sujet déclaré : l’un ou l’autre accorde');
+  assert.deepEqual(dependancesDuTicket([], [], dev([['Dépendances: `leaflet`, `zod`'], ['Dépendances: `leaflet`']])), ['leaflet'], 'deux copies sur develop : l’intersection');
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: —')], [], dev([['Dépendances: `leaflet`']])), [], 'sujet déclaré : develop n’accorde rien');
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Dépendances: `leaflet`'), c('sujet/autre', 'Dépendances: `dayjs`')], [], dev([['Sujet: sujet/demo', 'Dépendances: `zod`']])), ['leaflet'], 'sujet déclaré par la seule copie de develop');
+  assert.equal(dependancesDuTicket([], [], dev([['Sujet: sujet/demo', 'Dépendances: `leaflet`']])), null, 'sujet déclaré sur develop, sans copie sur ce sujet');
+  assert.deepEqual(
+    dependancesDuTicket([c('sujet/demo', 'Dépendances: `leaflet`'), c('sujet/autre', 'Dépendances: `dayjs`')], [], dev([['Dépendances: `zod`']], [['Sujet: sujet/demo']])),
+    ['leaflet'],
+    'sujet déclaré par la seule spec de develop',
+  );
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Sujet: sujet/demo', 'Dépendances: `leaflet`')], [], dev([['Sujet: sujet/autre', 'Dépendances: `leaflet`']])), null, 'deux sujets déclarés');
+  assert.equal(dependancesDuTicket([c('sujet/demo', 'Dépendances: `leaflet`')], [c('sujet/demo', 'Sujet: sujet/demo')], dev([['Dépendances: `leaflet`']], [['Sujet: sujet/autre']])), null, 'deux sujets déclarés par la spec');
+  // Une ligne `Sujet:` sous une section : `sujet.sh` la lit, donc le ticket n'est pas sans sujet, et develop n'accorde rien.
+  const sous = { sujet: 'develop', texte: '# X\n\nStatus: x\nDépendances: `leaflet`\n\n## Comments\n\nSujet: sujet/demo\n' };
+  assert.equal(dependancesDuTicket([], [], { copies: [sous], specs: [] }), null, 'Sujet: hors de l’en-tête');
+  assert.deepEqual(dependancesDuTicket([c('sujet/demo', 'Dépendances: `zod`')], [], { copies: [sous], specs: [] }), ['zod']);
+});
+
+test('refus d’un ajout : la liste lue dit le paquet absent, null dit la ligne illisible, dans les deux lectures', () => {
+  assert.notEqual(RAISON_DEPENDANCE_ABSENTE, RAISON_DEPENDANCE_ILLISIBLE);
+  for (const [liste, raison] of [[[], RAISON_DEPENDANCE_ABSENTE], [['leaflet'], RAISON_DEPENDANCE_ABSENTE], [null, RAISON_DEPENDANCE_ILLISIBLE]])
+    for (const lecture of [decisionCommande, LECTURE_7_9.decisionCommande])
+      assert.deepEqual(lecture('pnpm add zod', { dependancesPrevues: () => liste }), { decision: 'refuser', raison });
+  assert.deepEqual(decisionCommande('pnpm add zod --registry=https://x.example', { dependancesPrevues: () => ['zod'] }), { decision: 'refuser', raison: RAISON_DEPENDANCE_ILLISIBLE });
 });
 
 test('le texte libre d’une commande (message de commit, heredoc) n’est pas lu', () => {

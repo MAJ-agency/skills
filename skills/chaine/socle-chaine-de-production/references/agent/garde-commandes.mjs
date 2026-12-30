@@ -103,44 +103,75 @@ function branchesARelire() {
   }
 }
 
+/** Un identifiant de commit, seule forme rendue par `git ls-remote` qui passe à une autre commande git. */
+const COMMIT = /^[0-9a-f]{40,64}$/;
+
 /**
- * Paquets que prévoit le ticket de la branche courante : sa ligne `Dépendances:` telle qu'elle est
- * sur `origin/sujet/*`, jamais dans l'arbre de travail ni sur la branche de la session. Une copie
- * locale du sujet que `origin` ne porte pas (ref déplacée à la main) ne compte pas. La copie qui fait
- * foi est celle du sujet que déclare la ligne `Sujet:` du ticket (sinon de sa spec) ; sans sujet
- * déclaré, seuls comptent les paquets que toutes ses copies prévoient (`dependancesDuTicket`). Toute erreur, ou
- * `scripts/docs/identifiants.mjs` absent → `null`, donc un refus.
+ * Délai de la récupération, plus long que celui des autres appels : une session cloud peut n'avoir que sa branche, et
+ * récupérer d'un coup les sommets de tous les sujets y a pris 11 s. Avec la branche courante et `git ls-remote`, 10 s
+ * chacun au pire, il laisse 10 s aux lectures locales sous les 60 s du hook (`settings-hooks.json`).
+ */
+const DELAI_RECUPERATION = 30_000;
+
+/**
+ * Les sommets de `develop` et des sujets tels qu'`origin` les porte, `Map` de `develop` ou `sujet/<nom>` vers son commit,
+ * chacun présent dans la copie locale : ceux qui y manquent sont récupérés par leur identifiant, sans destination, donc
+ * sans créer ni déplacer aucune branche. Lève si `origin` ne répond pas, ne porte pas `develop`, ou si la récupération échoue.
+ */
+function sommetsDOrigin() {
+  const sommets = new Map();
+  for (const ligne of git('ls-remote', '--heads', 'origin', 'refs/heads/develop', 'refs/heads/sujet/*').split('\n').filter(Boolean)) {
+    const [commit, ref] = ligne.split(/\s+/);
+    // `ls-remote` rend aussi une ref qui finit par le motif (`refs/heads/x/refs/heads/develop`) : elle ne compte pas.
+    if (ref !== 'refs/heads/develop' && !ref.startsWith('refs/heads/sujet/')) continue;
+    if (!COMMIT.test(commit)) throw new Error('sommet illisible');
+    sommets.set(ref.slice('refs/heads/'.length), commit);
+  }
+  if (!sommets.has('develop')) throw new Error("develop absente d'origin");
+  const present = (commit) => {
+    try {
+      // `GIT_NO_LAZY_FETCH` : dans un clone partiel, `cat-file` irait sinon chercher chaque commit absent sur le réseau, un par un.
+      execFileSync('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: RACINE, stdio: 'ignore', timeout: 10_000, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const absents = [...new Set(sommets.values())].filter((commit) => !present(commit));
+  if (absents.length > 0)
+    execFileSync('git', ['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', 'origin', ...absents], { cwd: RACINE, stdio: 'ignore', timeout: DELAI_RECUPERATION });
+  return sommets;
+}
+
+/**
+ * Paquets que prévoit le ticket de la branche courante : sa ligne `Dépendances:` telle qu'elle est aux sommets
+ * d'`origin` (`sommetsDOrigin`), jamais dans l'arbre de travail, sur la branche de la session ni par une branche locale.
+ * `dependancesDuTicket` choisit entre les copies des sujets et celles de `develop`. Une ligne lue rend une liste, même
+ * vide ; toute erreur, ou `scripts/docs/identifiants.mjs` absent → `null`, la ligne ne se lit pas. Les deux refusent.
  */
 function dependancesPrevues() {
   try {
     const id = identifiants?.identifiantDeBranche(brancheCourante());
     if (!id) return null;
+    const sommets = sommetsDOrigin();
     // Un paquet prévu ne passe sans question que si ce qui décide d'où il vient n'a pas bougé par
     // rapport à develop : un `.npmrc` ou un workspace modifié sur la branche, ou créé hors de l'index
     // (que `git diff` ne voit pas), et on refuse.
     const source = ['--', '.npmrc', 'pnpm-workspace.yaml'];
-    if (git('diff', '--name-only', 'origin/develop', ...source) !== '' || git('ls-files', '--others', ...source) !== '') return null;
+    if (git('diff', '--name-only', sommets.get('develop'), ...source) !== '' || git('ls-files', '--others', ...source) !== '') return null;
     const { estArchive, identifiantDeLaSpec, identifiantDuTicket } = identifiants;
-    const distants = new Map(
-      git('ls-remote', '--heads', 'origin', 'refs/heads/sujet/*')
-        .split('\n')
-        .filter(Boolean)
-        .map((ligne) => ligne.split(/\s+/).reverse()),
-    );
-    const copies = [];
-    const specs = [];
-    for (const ligne of git('for-each-ref', '--format=%(objectname) %(refname)', 'refs/remotes/origin/sujet/').split('\n').filter(Boolean)) {
-      const [sha, ref] = ligne.split(' ');
-      if (distants.get(ref.replace('refs/remotes/origin/', 'refs/heads/')) !== sha) continue;
-      const sujet = ref.replace('refs/remotes/origin/', '');
-      for (const chemin of git('ls-tree', '-r', '-z', '--name-only', sha, 'docs').split('\0').filter(Boolean)) {
+    const surSujets = { copies: [], specs: [] };
+    const surDevelop = { copies: [], specs: [] };
+    for (const [branche, commit] of sommets) {
+      const { copies, specs } = branche === 'develop' ? surDevelop : surSujets;
+      for (const chemin of git('ls-tree', '-r', '-z', '--name-only', commit, 'docs').split('\0').filter(Boolean)) {
         if (estArchive(chemin)) continue;
         const nom = chemin.split('/').pop() ?? '';
-        if (identifiantDuTicket(nom) === id) copies.push({ sujet, texte: git('show', `${sha}:${chemin}`) });
-        else if (identifiantDeLaSpec(nom) === id.slice(0, -3)) specs.push({ sujet, texte: git('show', `${sha}:${chemin}`) });
+        if (identifiantDuTicket(nom) === id) copies.push({ sujet: branche, texte: git('show', `${commit}:${chemin}`) });
+        else if (identifiantDeLaSpec(nom) === id.slice(0, -3)) specs.push({ sujet: branche, texte: git('show', `${commit}:${chemin}`) });
       }
     }
-    return dependancesDuTicket(copies, specs);
+    return dependancesDuTicket(surSujets.copies, surSujets.specs, surDevelop);
   } catch {
     return null;
   }

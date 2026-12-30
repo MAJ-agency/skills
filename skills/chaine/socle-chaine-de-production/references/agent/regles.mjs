@@ -164,8 +164,14 @@ const COMMANDES_INTERDITES = [
   [/\bgit\s+(rebase|reset\s+--hard)\b[^;&|]*\b(origin\/)?(develop|main|sujet\/)/i, 'rebase ou reset --hard sur une branche partagée : jamais ; un sujet se rafraîchit par merge (sujet.sh rafraichir).'],
 ];
 
-const RAISON_DEPENDANCE =
-  "Dépendance nouvelle refusée : elle n'est pas sur la ligne `Dépendances:` du ticket, lue sur le sujet (ou cette ligne ne se lit pas : origin injoignable, option qui change la source, `.npmrc` modifié, ticket hors sujet, branche sans ticket). Écris à qui a lancé ta session, ton conducteur dans un chantier : le paquet, pourquoi, ce qu'il remplace. C'est lui qui l'accorde, en complétant la ligne sur le sujet. Un paquet prévu par cette ligne passe.";
+const ACCORD_DEPENDANCE =
+  "Écris à qui a lancé ta session, ton conducteur dans un chantier : le paquet, pourquoi, ce qu'il remplace. C'est lui qui l'accorde, en complétant la ligne sur le sujet, ou sur develop pour un ticket sans sujet.";
+/** La ligne `Dépendances:` se lit, et un paquet au moins n'y figure pas. */
+export const RAISON_DEPENDANCE_ABSENTE = `Dépendance nouvelle refusée : la ligne \`Dépendances:\` du ticket a été lue sur origin, et un paquet de la commande n'y figure pas. ${ACCORD_DEPENDANCE}`;
+/** La ligne `Dépendances:` ne se lit pas, ou une option change la source du paquet. */
+export const RAISON_DEPENDANCE_ILLISIBLE = `Dépendance nouvelle refusée : la ligne \`Dépendances:\` du ticket n'a pas pu être lue sur origin, ce qui ne dit pas si le paquet y figure. Causes possibles : origin injoignable ou sans develop, récupération d'un commit en échec, branche sans ticket, \`scripts/docs/identifiants.mjs\` absent, ticket introuvable, sujet déclaré qui ne porte pas le ticket, copies qui déclarent des sujets différents, \`.npmrc\` ou \`pnpm-workspace.yaml\` différent de develop, option qui change la source du paquet. Vérifie-les avant de conclure ; si le paquet n'est pas accordé : ${ACCORD_DEPENDANCE}`;
+/** Le refus d'un ajout, selon que `dependancesPrevues` a rendu une liste ou `null`. */
+const raisonDependance = (prevues) => (Array.isArray(prevues) ? RAISON_DEPENDANCE_ABSENTE : RAISON_DEPENDANCE_ILLISIBLE);
 
 /** Options de pnpm suivies d'une valeur, qu'il ne faut pas prendre pour un paquet. */
 const OPTIONS_A_VALEUR = new Set(['--filter', '-F', '--dir', '-C', '--reporter', '--loglevel', '--store-dir', '--modules-dir', '--lockfile-dir', '--network-concurrency', '--child-concurrency']);
@@ -254,20 +260,25 @@ export function lireSujet(texte) {
 }
 
 /**
- * Paquets que prévoit un ticket, d'après ses copies sur les sujets (`{ sujet, texte }`, `sujet` en
- * `sujet/<nom>`) et celles de sa spec. Le sujet que déclare la ligne `Sujet:` du ticket (sinon de sa
- * spec) fait seul foi : l'intersection des lignes `Dépendances:` de ses copies sur ce sujet. Aucun sujet
- * déclaré : l'intersection de toutes les copies. Plusieurs sujets déclarés, sujet déclaré sans copie,
- * ou aucune copie → `null`, donc un refus.
+ * Paquets que prévoit un ticket, d'après ses copies sur les sujets (`{ sujet, texte }`, `sujet` en `sujet/<nom>`) et
+ * celles de sa spec, puis, à part, les mêmes sur `develop` (`develop.copies`, `develop.specs`).
+ * - Le sujet que déclare la ligne `Sujet:` d'une copie du ticket, `develop` comprise (sinon d'une copie de sa spec),
+ *   fait seul foi : l'intersection des lignes `Dépendances:` de ses copies sur ce sujet, jamais celle de `develop`.
+ * - Aucun sujet déclaré : l'intersection des copies des sujets, plus l'intersection de celles de `develop`. Une ligne
+ *   `Sujet:` hors de l'en-tête retire celles de `develop` : `sujet.sh`, qui lit tout le fichier, y voit un sujet.
+ * - Plusieurs sujets déclarés, sujet déclaré sans copie, ou aucune copie → `null` : la ligne ne se lit pas.
  */
-export function dependancesDuTicket(copies, specs) {
+export function dependancesDuTicket(copies, specs, develop = { copies: [], specs: [] }) {
   const declares = (liste) => [...new Set(liste.flatMap(({ texte }) => lireSujet(texte)))];
-  let sujets = declares(copies);
-  if (sujets.length === 0) sujets = declares(specs);
+  const communs = (liste) =>
+    liste.length === 0 ? null : liste.map(({ texte }) => lireDependances(texte)).reduce((gardes, prevus) => gardes.filter((p) => prevus.includes(p)));
+  let sujets = declares([...copies, ...develop.copies]);
+  if (sujets.length === 0) sujets = declares([...specs, ...develop.specs]);
   if (sujets.length > 1) return null;
-  const lues = (sujets.length === 1 ? copies.filter(({ sujet }) => sujet === sujets[0]) : copies).map(({ texte }) => lireDependances(texte));
-  if (lues.length === 0) return null;
-  return lues.reduce((communs, prevus) => communs.filter((p) => prevus.includes(p)));
+  if (sujets.length === 1) return communs(copies.filter(({ sujet }) => sujet === sujets[0]));
+  const horsEnTete = [...copies, ...develop.copies, ...specs, ...develop.specs].some(({ texte }) => /^(- )?\**Sujet ?:\** *sujet\/[a-z0-9]/m.test(texte));
+  const [surSujets, surDevelop] = [communs(copies), horsEnTete ? null : communs(develop.copies)];
+  return surSujets === null && surDevelop === null ? null : [...new Set([...(surSujets ?? []), ...(surDevelop ?? [])])];
 }
 
 const RAISON_PUSH_SUJET =
@@ -2837,8 +2848,8 @@ export const amendeUnCommit = (commande) => lireGit(lireCommande(commande), comm
  *   `git push` sans refspec, ou vers `HEAD`, depuis une branche `sujet/…` (`brancheCourante`, lue
  *   une fois au plus) l'est aussi ; un refspec illisible (variable, substitution, motif, `--all`)
  *   l'est aussi.
- *   `dependancesPrevues` : paquets de la ligne `Dépendances:` du ticket de la branche, lue sur le
- *   sujet (`null` si introuvable) ; appelée seulement si la commande ajoute un paquet. Une commande
+ *   `dependancesPrevues` : paquets de la ligne `Dépendances:` du ticket de la branche, lue sur
+ *   `origin` (`null` si elle ne se lit pas) ; appelée seulement si la commande ajoute un paquet. Une commande
  *   passe sans question quand chacun de ses paquets y figure et qu'aucune option ne change la source
  *   (`--registry`, `--config.*`) ; un seul paquet absent ou une telle option, et elle est refusée.
  */
@@ -3094,7 +3105,7 @@ function decisionDuLecteur(
   const prevues = sansRisque ? dependancesPrevues() : null;
   const paquets = liste.flatMap((a) => a.paquets);
   if (Array.isArray(prevues) && paquets.every((p) => prevues.includes(p))) return avertissement;
-  return { decision: 'refuser', raison: RAISON_DEPENDANCE };
+  return { decision: 'refuser', raison: raisonDependance(prevues) };
 }
 
 /**
@@ -3755,8 +3766,8 @@ export const LECTURE_7_9 = (() => {
    *   `git push` sans refspec, ou vers `HEAD`, depuis une branche `sujet/…` (`brancheCourante`, lue
    *   une fois au plus) l'est aussi ; un refspec illisible (variable, substitution, motif, `--all`)
    *   l'est aussi.
-   *   `dependancesPrevues` : paquets de la ligne `Dépendances:` du ticket de la branche, lue sur le
-   *   sujet (`null` si introuvable) ; appelée seulement si la commande ajoute un paquet. Une commande
+   *   `dependancesPrevues` : paquets de la ligne `Dépendances:` du ticket de la branche, lue sur
+   *   `origin` (`null` si elle ne se lit pas) ; appelée seulement si la commande ajoute un paquet. Une commande
    *   passe sans question quand chacun de ses paquets y figure et qu'aucune option ne change la source
    *   (`--registry`, `--config.*`) ; un seul paquet absent ou une telle option, et elle est refusée.
    */
@@ -3781,7 +3792,7 @@ export const LECTURE_7_9 = (() => {
     const prevues = sansRisque ? dependancesPrevues() : null;
     const paquets = liste.flatMap((a) => a.paquets);
     if (Array.isArray(prevues) && paquets.every((p) => prevues.includes(p))) return null;
-    return { decision: 'refuser', raison: RAISON_DEPENDANCE };
+    return { decision: 'refuser', raison: raisonDependance(prevues) };
   }
 
   /**
