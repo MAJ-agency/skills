@@ -1,6 +1,6 @@
 # Les tests des scripts installés ne jouent que si le diff les touche
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#409
 Type: task
 Modèle: opus — une décision de ne pas vérifier, commune au pre-push et aux deux CI ; une liste trop courte laisse passer un script cassé.
 Blocked by: —
