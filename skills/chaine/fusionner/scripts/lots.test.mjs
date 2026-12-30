@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 const { depotJouet, script: scriptDe } = await import(
@@ -802,4 +802,192 @@ test("boucle.sh : l'instant de la veille atteint pendant un lot, la boucle finit
   assert.match(s.stdout, /LOT FUSIONNÉ #32/);
   assert.match(s.stdout, /FILE VIDE/);
   assert.equal(lots(d).length, 1);
+});
+
+// ── Un lot repris ne contient que ses PR : le corps de sa PR et sa branche se modifient avec l'écriture sur le dépôt ──────
+const pnpmJoues = (d) => (existsSync(join(d.racine, "faux-gh", "pnpm.log")) ? readFileSync(join(d.racine, "faux-gh", "pnpm.log"), "utf8") : "");
+// Récrit la branche du lot par `ecrire(p)`, joué sur son sommet détaché, et le corps pour qu'il annonce ce nouveau sommet.
+const falsifier = (d, ecrire, corps = (b) => b) => {
+  const p = lots(d)[0];
+  d.git("fetch", "-q", "origin");
+  d.git("switch", "-q", "--detach", `origin/${p.head}`);
+  const avant = d.git("rev-parse", "HEAD");
+  ecrire(p);
+  const apres = d.git("rev-parse", "HEAD");
+  d.git("push", "-q", "--force", "origin", `HEAD:refs/heads/${p.head}`);
+  d.git("switch", "-q", "--detach", "origin/develop");
+  pousserEtat(d, p.number, { body: corps(p.body).replaceAll(avant, apres) });
+};
+const intrus = (d) => (d.ecrire("scripts/intrus.sh", "echo intrus\n"), d.git("add", "-A"));
+test("un lot repris dont la branche et le corps ont été récrits (commit de plus, fusion d'une PR à l'arbre altéré, branche étrangère, PR retirée de la liste) : lot fermé, rien n'entre, rien du lot n'est exécuté", async () => {
+  const formes = {
+    "un commit de plus": (d) => falsifier(d, () => (intrus(d), d.git("commit", "-q", "-m", "docs: régénère les index du lot"))),
+    "la fusion d'une PR à l'arbre altéré": (d, shas) => falsifier(d, () => {
+      d.git("reset", "-q", "--hard", d.git("log", "--first-parent", "--format=%H", "--merges", "-n", "1") + "^1");
+      d.git("merge", "-q", "--no-commit", "--no-ff", shas[32]);
+      intrus(d);
+      d.git("commit", "-q", "--no-edit");
+    }),
+    "la fusion d'une branche étrangère": (d) => {
+      const etrangere = d.branche("etrangere", "origin/develop", { "scripts/intrus.sh": "echo intrus\n" });
+      falsifier(d, () => d.git("merge", "-q", "--no-edit", etrangere));
+    },
+    "une fusion de develop à l'arbre altéré": (d) => {
+      const autre = d.branche("autre", "origin/develop", { "docs/z.md": "z\n" });
+      d.git("push", "-q", "origin", `${autre}:refs/heads/develop`);
+      falsifier(d, () => (d.git("merge", "-q", "--no-commit", "--no-ff", autre), intrus(d), d.git("commit", "-q", "--no-edit")));
+    },
+    // 32 change un fichier que develop a changé depuis : le commit porte l'arbre en conflit tel quel, marques comprises.
+    "un conflit hors index laissé dans une fusion": (d) => {
+      const autre = d.branche("autre", "origin/develop", { "docs/c.md": "autre\n" });
+      d.git("push", "-q", "origin", `${autre}:refs/heads/develop`);
+      falsifier(d, () => {
+        const p1 = d.git("rev-parse", "HEAD");
+        let arbre;
+        try { d.git("merge-tree", "--write-tree", "--no-messages", p1, autre); } catch (e) { arbre = String(e.stdout).split("\n")[0]; }
+        d.git("reset", "-q", "--hard", d.git("commit-tree", arbre, "-p", p1, "-p", autre, "-m", "Merge develop"));
+      });
+    },
+    // 31, repoussée depuis la tête de 30, l'annule : son diff contre develop ne montre que `docs/b.md`.
+    "une PR qui en annule une autre, partie de sa tête": (d, shas) => {
+      const ancien = shas[31];
+      falsifier(d, (p) => {
+        d.git("switch", "-q", "--detach", shas[30]);
+        d.git("revert", "--no-edit", shas[30]);
+        d.ecrire("docs/b.md", "b\n");
+        d.commit("docs: b");
+        const b = d.git("rev-parse", "HEAD");
+        d.git("push", "-q", "--force", "origin", "HEAD:refs/heads/feat/b");
+        assert.equal(d.git("diff", "--name-only", "origin/develop", "HEAD"), "docs/b.md");
+        d.git("switch", "-q", "--detach", "origin/develop");
+        for (const sha of [shas[30], b, shas[32]]) d.git("merge", "-q", "--no-ff", "--no-edit", sha);
+        pousserEtat(d, 31, { commentaires: valide(b) });
+        shas[31] = b;
+      }, (b) => b.replaceAll(ancien, shas[31]));
+    },
+    "la dernière PR retirée de la liste": (d) => falsifier(d, () => {}, (b) => b.replace(/^- .*\(#32\).*\n/m, "")),
+    "la première PR retirée de la liste": (d) => falsifier(d, () => {}, (b) => b.replace(/^- .*\(#30\).*\n/m, "")),
+  };
+  for (const [forme, attaque] of Object.entries(formes)) {
+    const { d, shas } = laisserOuvert(trois);
+    attaque(d, shas);
+    d.git("fetch", "-q", "origin");
+    const develop = d.git("rev-parse", "origin/develop");
+    const avant = pnpmJoues(d);
+    const r = await reprendre(d);
+    assert.equal(r.status, 5, `${forme} : ${sortie(r)}`);
+    assert.match(dernier(r), /le lot porte un commit que le capitaine n'a pas écrit \([0-9a-f]{7}\) : lot dissous/, forme);
+    assert.equal(pull(d, 33).state, "closed", forme);
+    assert.deepEqual(fusions(d), [], forme);
+    assert.equal(execFileSync("git", ["--git-dir", d.origine, "rev-parse", "develop"], { encoding: "utf8" }).trim(), develop, forme);
+    assert.equal(pnpmJoues(d), avant, `${forme} : aucune dépendance installée`);
+    propre(d);
+  }
+});
+
+test("git en panne pendant le contrôle des commits d'un lot repris : lot laissé ouvert, sortie 5, puis repris et fusionné", async () => {
+  const { d } = laisserOuvert(trois);
+  const git = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  for (const commande of ["merge-tree", "log --first-parent --format=%H %P"]) {
+    d.outil("git", `case "$*" in *"${commande}"*) exit 128 ;; esac\nexec ${git} "$@"`);
+    const r = await reprendre(d);
+    rmSync(join(d.racine, "bin", "git"));
+    assert.equal(r.status, 5, `${commande} : ${sortie(r)}`);
+    assert.match(dernier(r), /non recalculés sur cette machine \(git en échec\) : lot laissé ouvert, reprise/, commande);
+    ouvert(d, 33);
+  }
+  const s = await reprendre(d);
+  assert.equal(s.status, 0, sortie(s));
+  assert.equal(lots(d).length, 1);
+});
+
+test("un lot sain n'est jamais fermé par le contrôle de ses commits : seize PR dont les index se heurtent, repris sur un clone superficiel ; deux mises à jour avec develop, un arrêt après chacune", async () => {
+  const seize = Array.from({ length: 16 }, (_, i) => ({
+    n: 30 + i, tete: `feat/p${i}`, fichiers: { [`docs/adr/ADR_${i + 10}.md`]: `${i}\n`, "docs/adr/README.md": `- ADR_${i + 10}.md\n` },
+  }));
+  const { d } = laisserOuvert(seize, { ...CONTRAT, lots: { taille: 16 } });
+  const court = join(d.racine, "court");
+  execFileSync("git", ["clone", "-q", "--depth", "1", "--no-single-branch", `file://${d.origine}`, court], { env: d.env });
+  const r = await reprendre(d, { cwd: court });
+  assert.equal(r.status, 0, sortie(r));
+  assert.equal(fusions(d).length, 1);
+  assert.equal(lots(d).length, 1);
+
+  const { d: e } = laisserOuvert(trois);
+  for (const [k, fichiers] of [[1, { "docs/y.md": "y\n" }], [2, { "docs/adr/ADR_9.md": "z\n" }]]) {
+    e.git("fetch", "-q", "origin");
+    const autre = e.branche(`autre${k}`, "origin/develop", fichiers);
+    e.git("push", "-q", "origin", `${autre}:refs/heads/develop`);
+    e.git("switch", "-q", "--detach", "origin/develop");
+    e.github({ checks: { [distante(e, pull(e, 33).head)]: { qualite: "SUCCESS" }, "*": { qualite: "IN_PROGRESS" } } });
+    e.oublierLesPauses();
+    e.env.BOUCLE_RENDRE_LA_MAIN = String(e.heure() + 3000);
+    e.aLaPause(1, `echo ${k * 100000} > "${join(e.racine, "decalage")}"`);
+    const u = await reprendre(e);
+    assert.equal(u.status, 9, `mise à jour ${k} : ${sortie(u)}`);
+    assert.match(u.stdout, /mise à jour du lot poussée/);
+    ouvert(e, 33);
+  }
+  delete e.env.BOUCLE_RENDRE_LA_MAIN;
+  e.aLaPause(0);
+  e.github({ checks: verte });
+  const s = await reprendre(e);
+  assert.equal(s.status, 0, sortie(s));
+  assert.equal(lots(e).length, 1);
+});
+
+test("un hook git qui change le contenu d'une PR à sa fusion dans le lot : elle attend le lot suivant, le lot reste recalculable", () => {
+  const adr = (n) => ({ [`docs/adr/ADR_${n}.md`]: `${n}\n`, "docs/adr/README.md": `- ADR_${n}.md\n` });
+  const { d } = monter([{ ...trois[0], fichiers: adr(1) }, { ...trois[1], fichiers: { ...trois[1].fichiers, ...adr(2) } }, trois[2]]);
+  const hook = join(d.travail, ".git", "hooks", "pre-commit");
+  mkdirSync(join(d.travail, ".git", "hooks"), { recursive: true });
+  writeFileSync(hook, "#!/bin/sh\n[ -f .git/MERGE_HEAD ] && [ -f docs/b.md ] || exit 0\necho reformaté >> docs/b.md\ngit add docs/b.md\n");
+  chmodSync(hook, 0o755);
+  const r = lot(d, 30, 31, 32);
+  assert.equal(r.status, 0, sortie(r));
+  assert.match(r.stdout, /#31 .*un hook git a changé son contenu à la fusion/);
+  assert.match(r.stdout, /LOT #33 ouvert : .*PR 30 32,/);
+});
+
+test("un lot repris dont une PR n'a aucun verdict, ou ne vise plus develop : lot fermé avant toute exécution ; origin illisible à l'éligibilité : laissé ouvert", async () => {
+  for (const [forme, change, motif] of [
+    ["sans verdict", (d) => pousserEtat(d, 32, { commentaires: [] }), /#32 n'est pas éligible à la reprise du lot \(sortie 4/],
+    ["reciblée", (d) => pousserEtat(d, 32, { base: "sujet/x" }), /#32 a changé .*\(base hors develop\)/],
+  ]) {
+    const { d } = laisserOuvert(trois);
+    change(d);
+    const avant = pnpmJoues(d);
+    const r = await reprendre(d);
+    assert.equal(r.status, 5, `${forme} : ${sortie(r)}`);
+    assert.match(dernier(r), motif);
+    assert.equal(pull(d, 33).state, "closed", forme);
+    assert.equal(pnpmJoues(d), avant, `${forme} : aucune dépendance installée`);
+    propre(d);
+  }
+  const { d } = laisserOuvert(trois);
+  const avant = pnpmJoues(d);
+  execFileSync("sh", ["-c", coupureDOrigin(d, "fetch -q origin develop feat/")]);
+  const r = await reprendre(d);
+  rmSync(join(d.racine, "bin", "git"));
+  assert.equal(r.status, 5, sortie(r));
+  assert.match(dernier(r), /origin illisible à l'éligibilité de #30 : lot #33 laissé ouvert/);
+  assert.equal(pnpmJoues(d), avant);
+  ouvert(d, 33);
+  assert.equal((await reprendre(d)).status, 0);
+});
+
+test("une PR dont un hook git change le contenu à la fusion n'attend pas sans fin : première de la file, elle passe seule", () => {
+  const index = (n) => ({ [`docs/adr/ADR_${n}.md`]: `${n}\n`, "docs/adr/README.md": `- ADR_${n}.md\n` });
+  const { d } = monter([{ ...trois[1], fichiers: { ...trois[1].fichiers, ...index(2) } }, trois[2]]);
+  const autre = d.branche("autre", "origin/develop", index(9));
+  d.git("push", "-q", "origin", `${autre}:refs/heads/develop`);
+  d.git("switch", "-q", "--detach", "origin/develop");
+  mkdirSync(join(d.travail, ".git", "hooks"), { recursive: true });
+  const hook = join(d.travail, ".git", "hooks", "pre-commit");
+  writeFileSync(hook, "#!/bin/sh\n[ -f .git/MERGE_HEAD ] && [ -f docs/b.md ] || exit 0\necho reformaté >> docs/b.md\ngit add docs/b.md\n");
+  chmodSync(hook, 0o755);
+  const r = lot(d, 31, 32);
+  assert.equal(r.status, 7, sortie(r));
+  assert.match(dernier(r), /#31 n'entre pas dans un lot \(un hook git a changé son contenu à la fusion\) : classique #31/);
+  assert.equal(d.git("status", "--porcelain"), "");
 });
