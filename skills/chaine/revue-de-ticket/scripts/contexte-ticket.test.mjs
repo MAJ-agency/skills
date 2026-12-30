@@ -361,7 +361,8 @@ const fichiersPreuves = (extra) => ({
   "docs/metier/regles/all/RULE_ALL_LIC-3.md": REGLE_CAS,
   // Un cas sans genre dans une règle hors du ticket ne gêne pas le compte des règles du ticket.
   "docs/metier/regles/all/RULE_ALL_LIC-4.md": "---\nid: RULE_ALL_LIC-4\ncases:\n  - id: autre\n---\n",
-  "apps/api/licence.spec.ts": "it('[RULE_ALL_LIC-3#nominal] délivre une première licence', () => {});\nit('[RULE_ALL_LIC-3#seconde] refuse une seconde licence', () => {});\nit('[RULE_ALL_LIC-3#fantome] un cas inconnu', () => {});\nit('[RULE_ALL_LIC-4#ailleurs] une autre règle', () => {});\n",
+  // Ces titres s'écrivent en deux morceaux : ce banc est posé dans des projets, où `maj-preuves` les lirait comme des preuves.
+  "apps/api/licence.spec.ts": "it('[" + "RULE_ALL_LIC-3#nominal] délivre une première licence', () => {});\nit('[" + "RULE_ALL_LIC-3#seconde] refuse une seconde licence', () => {});\nit('[" + "RULE_ALL_LIC-3#fantome] un cas inconnu', () => {});\nit('[" + "RULE_ALL_LIC-4#ailleurs] une autre règle', () => {});\n",
   ...extra,
 });
 const AU_3 = { ".claude/chaine.json": '{"regles":{"schema":3}}\n' };
@@ -464,7 +465,7 @@ test("« Preuves des cas » : la grille du dossier qui lance, jamais celle de l'
   // Le dossier qui lance : sa grille range src/** en P2. L'arbre relu : la sienne le range en P0.
   const lanceur = depot({ "scripts/verify/preuves-grille.json": grille("P2") });
   lierLePaquet(lanceur);
-  const { racine: relu } = jouerPreuves({ ...AU_3, "scripts/verify/preuves-grille.json": grille("P0"), "src/licence.spec.ts": "it('[RULE_ALL_LIC-3#seconde] refuse', () => {});\n" });
+  const { racine: relu } = jouerPreuves({ ...AU_3, "scripts/verify/preuves-grille.json": grille("P0"), "src/licence.spec.ts": "it('[" + "RULE_ALL_LIC-3#seconde] refuse', () => {});\n" });
   const r = spawnSync(process.execPath, [join(lanceur, "scripts/chaine/contexte-ticket.mjs"), "SPEC_ALL_SOC-1.03"], { cwd: relu, env: { ...process.env, PROJET_RACINE: relu }, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   const seconde = jsonDesPreuves(r.stdout).regles[0].cas.find((c) => c.id === "seconde");

@@ -2903,6 +2903,7 @@ function fichierLu(mot, affectes) {
  * here-doc lu comme des commandes, `bash -c`, substitution comprise). Un fichier écrit : la cible d'une redirection qui
  * écrit, un argument de `tee`, la valeur de `dd of=`, la destination de `cp`, `mv`, `install` ou `ln`. Un fichier
  * exécuté : le programme donné par un chemin, ou un argument d'un interpréteur (`INTERPRETES`) lancé sans code en texte.
+ * Une redirection dont la cible s'écrit `/dev/null` n'écrit aucun fichier ; donnée par une variable, elle compte.
  * Les noms se comparent par leur nom de base ; un nom qui ne se lit pas (`fichierLu`) vaut n'importe quel nom. Les
  * redirections d'une commande ne comptent pas contre le fichier qu'elle lance elle-même. Le contenu écrit n'est pas relu : une variable, un échappement de `printf` ou un décodage le rendent incertain.
  */
@@ -2931,6 +2932,7 @@ export function ecritPuisExecute(lu) {
     for (const r of cmd.redirections) {
       if (!REDIRECTIONS_ECRITES.has(r.operateur)) continue;
       if (r.operateur === '>&' && !r.cible.expansion && /^(?:\d+|-)$/.test(r.cible.valeur)) continue;
+      if (!r.cible.expansion && r.cible.valeur === '/dev/null') continue;
       redirige.push(nommer(r.cible));
     }
     const { mots } = cmd;

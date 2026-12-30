@@ -2,10 +2,14 @@
 // Un banc à part, joué avec `rapides` : il lit des `SKILL.md`, qu'un banc de pose saute sur un diff de documentation
 // seule (`.claude/rules/documentation-seule.md`).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { RACINE } from './pose-du-socle.mjs';
+import { decisionCommande } from '../skills/chaine/socle-chaine-de-production/references/agent/regles.mjs';
+import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
+import { poserLaChaineSeule, RACINE } from './pose-du-socle.mjs';
 
 test('les textes des skills disent les gestes de la pose (ticket 11)', () => {
   const lire = (chemin) => readFileSync(join(RACINE, chemin), 'utf8');
@@ -47,4 +51,118 @@ test("les textes des skills disent les tickets sans api, les hooks de graphify e
     ['la note, les deux relais', note ?? '', /déjà posé[^\n]* reprend les deux relais, `post-merge` et `post-rewrite`/],
   ];
   for (const [nom, texte, motif] of attendus) assert.match(texte, motif, nom);
+});
+
+// Ticket 13 (A-32, A-33) : les textes du socle de la chaîne.
+const CHAINE = 'skills/chaine/socle-chaine-de-production';
+const lireDuPlugin = (chemin) => readFileSync(join(RACINE, chemin), 'utf8');
+const etapeDeLaChaine = (n) => lireDuPlugin(`${CHAINE}/SKILL.md`).split(/^(?=## )/m).find((s) => s.startsWith(`## Étape ${n} `));
+/** Les textes entre accents graves d'une étape, hors des blocs de code. */
+const codesDe = (texte) => [...texte.replace(/^```[\s\S]*?^```$/gm, '').matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
+/** Vrai si chaque motif se trouve dans `texte`, après le précédent. */
+function dansLOrdre(texte, motifs) {
+  let i = 0;
+  for (const motif of motifs) {
+    const m = motif.exec(texte.slice(i));
+    assert.ok(m, `${motif} absent, ou avant le précédent`);
+    i += m.index + m[0].length;
+  }
+}
+
+test("étape 4 de la chaîne : chaque en-tête de commit imposé a 120 caractères au plus", () => {
+  const enTetes = codesDe(etapeDeLaChaine(4)).filter((c) => /^[a-z]+(?:\([a-z-]+\))?!?: /.test(c));
+  assert.equal(enTetes.length, 2, enTetes.join('\n'));
+  for (const e of enTetes) assert.ok(e.length <= 120, `${e.length} caractères : ${e}`);
+  assert.ok(enTetes.includes('docs(adr): consigne la chaîne de production, les sujets, la recette, la relecture indépendante et la CI'));
+});
+
+test("étape 4 de la chaîne : la branche part d'origin/develop, se pousse, et sa PR s'ouvre en brouillon vers develop, sans push direct", () => {
+  const etape = etapeDeLaChaine(4);
+  dansLOrdre(etape, [
+    /avant le premier commit : `git switch -c chore\/chaine-de-production origin\/develop`/,
+    /`chore\(chaine\): pose le socle/,
+    /après le dernier commit : `git push -u origin chore\/chaine-de-production`, puis une PR \*\*en brouillon\*\* vers `develop`/,
+  ]);
+  assert.match(etape, /Jamais de push direct dans `develop`/);
+  const commandes = codesDe(etape).filter((c) => /^(?:git|gh) /.test(c));
+  assert.deepEqual(commandes.filter((c) => /\bpush\b/.test(c)), ['git push -u origin chore/chaine-de-production']);
+  // La garde posée laisse passer ces commandes, depuis la branche de la pose.
+  const contexte = { brancheCourante: () => 'chore/chaine-de-production', brancheParDefaut: () => 'develop' };
+  for (const c of commandes) assert.equal(decisionCommande(c, contexte), null, c);
+  assert.equal(decisionCommande('git push origin HEAD:develop', contexte)?.decision, 'refuser');
+});
+
+test("étape 4 de la chaîne : la PR entre sans revue, par les gestes de l'administrateur, jamais par la session", () => {
+  const etape = etapeDeLaChaine(4);
+  assert.match(etape, /Sa description dit qu'elle entre sans revue/);
+  assert.match(etape, /`pr-titre` reste rouge sur cette PR[^.]*ne bloque pas la fusion/);
+  dansLOrdre(etape, [/L'administrateur du dépôt, dans cet ordre/, /sort la PR du brouillon/, /attend que les contrôles exigés soient verts sur ce sommet/, /la fusionne/]);
+  assert.match(etape, /Un vert obtenu sur un brouillon ne suffit pas/);
+  assert.match(etape, /La session ne sort pas la PR du brouillon et ne la fusionne pas/);
+});
+
+test('étape 3 de la chaîne : les hooks se nomment, sans aucun compte', () => {
+  const etape = etapeDeLaChaine(3);
+  const fragment = JSON.parse(lireDuPlugin(`${CHAINE}/references/settings-hooks.json`)).hooks;
+  const scripts = Object.values(fragment).flat().flatMap((g) => g.hooks).map((h) => /scripts\/agent\/([a-z-]+)\.mjs/.exec(h.command)[1]);
+  assert.ok(scripts.length >= 6, scripts.join(', '));
+  const phrase = etape.split('\n').find((l) => l.startsWith('`pnpm check:settings` est vert'));
+  assert.ok(phrase, 'la phrase des hooks');
+  for (const nom of [...scripts, 'garde-documentation']) assert.ok(phrase.includes(`\`${nom}\``), `${nom} non nommé`);
+  assert.match(phrase, /ceux de graphify/);
+  assert.doesNotMatch(etape, /\b(?:\d+|un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix) (?:hooks|graphify|agent)\b/i);
+});
+
+test("étape 3 de la chaîne : la recherche des repères ne rend rien sur la chaîne posée, et trouve un repère oublié", () => {
+  const recherche = /^git grep .*$/m.exec(etapeDeLaChaine(3))?.[0];
+  assert.ok(recherche, "la commande de recherche dans l'étape 3");
+  const projet = mkdtempSync(join(tmpdir(), 'socle-textes-reperes-'));
+  try {
+    poserLaChaineSeule(projet);
+    const env = { ...environnementDeBanc(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    const chercher = () => {
+      execFileSync('git', ['add', '-A'], { cwd: projet, env });
+      const r = spawnSync('bash', ['-c', recherche], { cwd: projet, env, encoding: 'utf8' });
+      return [r.status, r.stdout, r.stderr];
+    };
+    execFileSync('git', ['init', '-q'], { cwd: projet, env });
+    assert.deepEqual(chercher(), [1, '', ''], 'git grep sort en 1 quand il ne trouve rien');
+    appendFileSync(join(projet, 'docs/agents/chaine-admin.md'), '{{PROJET}}\n');
+    const [status, trouve] = chercher();
+    assert.equal(status, 0);
+    assert.match(trouve, /^docs\/agents\/chaine-admin\.md:\d+:\{\{PROJET\}\}\n$/);
+  } finally {
+    rmSync(projet, { recursive: true, force: true });
+  }
+});
+
+test("le Relecteur ne se demande qu'à `active`, le gabarit vaut sa clé, et chaque CI dit qu'elle est seule", () => {
+  const contrat = JSON.parse(lireDuPlugin(`${CHAINE}/references/chaine.json`));
+  const { mode } = contrat.relecture;
+  assert.match(etapeDeLaChaine(3), /Si `relecture\.mode` vaut `active`, et seulement alors, dire [^.]* qu'un Relecteur doit tourner/);
+  const point2 = etapeDeLaChaine(2).split('\n').find((l) => l.startsWith('2. **Le contrat**'));
+  assert.ok(point2.includes(`**\`${mode}\`, la valeur du gabarit**`), "étape 2 : la valeur du gabarit");
+  dansLOrdre(point2, [/\*\*`suspendue`, la valeur du gabarit\*\* : ni Relecteur ni session de relecture/, /\*\*`active`, la valeur lue quand la sous-clé manque\*\* : toute PR/]);
+  assert.equal(point2.split('ni Relecteur ni session de relecture').length, 2, 'une seule fois, à `suspendue`');
+  assert.ok(contrat.$comment.includes(`\`${mode}\` (la valeur du gabarit) ou \`active\` (la valeur lue sans la sous-clé`), '$comment');
+  assert.doesNotMatch(contrat.$comment, /`active` \(le gabarit/);
+  for (const [f, autre] of [['ci/ci.yml', 'CircleCI'], ['circleci/config.yml', 'GitHub Actions']]) {
+    const enTete = /^(?:#.*\n)+/.exec(lireDuPlugin(`${CHAINE}/references/${f}`))[0].replace(/\n# ?/g, ' ');
+    assert.ok(enTete.includes(`Le dépôt ne porte que cette CI : l'entrée \`changer-de-ci\` du skill la remplace par l'autre, ${autre}.`), f);
+    assert.doesNotMatch(enTete, /Posée avec|une seule des deux/, f);
+  }
+});
+
+test('pieges.md donne la commande qui remplace deux blocs du skill graphify, et la garde la laisse passer', () => {
+  const commande = /deux blocs du skill `graphify`[\s\S]*?```bash\n([\s\S]*?)\n *```/.exec(lireDuPlugin(`${CHAINE}/references/docs-agents/pieges.md`))?.[1].trim();
+  assert.match(commande ?? '', /^mkdir -p graphify-out && uv tool run --from graphifyy python -c "[^\n]*\.graphify_python[^\n]*\.graphify_root[^\n]*"$/);
+  assert.equal(decisionCommande(commande, { brancheCourante: () => 'feat/x' }), null);
+});
+
+test('la note 10.10.1 nomme les fichiers qu\'un projet déjà posé reprend', () => {
+  const note = lireDuPlugin('NOTES-DE-VERSION.md').split(/^(?=## )/m).find((s) => s.startsWith('## 10.10.1 ')) ?? '';
+  const reprise = note.slice(note.indexOf("### Ce qu'un projet fait"));
+  assert.match(reprise, /Un projet déjà posé reprend/);
+  for (const f of ['.circleci/config.yml', '.github/workflows/ci.yml', 'pr-titre.yml', 'mutation.yml', 'scripts/agent/regles.mjs', 'docs/agents/pieges.md', 'contexte-ticket.test.mjs', 'tickets-gate.test.mjs', 'tickets.test.mjs'])
+    assert.ok(reprise.includes(f), f);
 });

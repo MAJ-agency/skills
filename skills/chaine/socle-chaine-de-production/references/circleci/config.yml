@@ -1,7 +1,6 @@
 # CI de la chaîne de production sur CircleCI (skill socle-chaine-de-production, ADR « CI sur CircleCI ou GitHub Actions »).
 # Mode d'emploi de l'admin : docs/agents/chaine-admin.md.
-# Posée avec les workflows GitHub Actions du socle : une seule des deux CI est active, choisie sur les plateformes ; un
-# job ajouté ici s'ajoute aussi à ces workflows, sous le même nom.
+# Le dépôt ne porte que cette CI : l'entrée `changer-de-ci` du skill la remplace par l'autre, GitHub Actions.
 #
 # CE QU'IL FAUT SAVOIR DE CIRCLECI
 #   - L'organisation CircleCI est de type OAuth : chaque push de chaque branche crée un pipeline
@@ -271,6 +270,7 @@ jobs:
 
   # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
   # Joué si la PR touche l'API ou un paquet (drapeau `api`, scripts/ci/jobs.json), et toujours vers main ou staging.
+  # Sans `apps/api/`, l'étape `test:db` le dit et sort verte ; avec, un paquet introuvable la rougit (`--fail-if-no-match`).
   test-db:
     executor: pile-test
     steps:
@@ -288,7 +288,12 @@ jobs:
             exit 1
       - run:
           name: Suites Postgres de l'API (test:db)
-          command: pnpm --filter @{{SCOPE}}/{{PROJET}}-api test:db
+          command: |
+            if [ ! -d apps/api ]; then
+              echo "Aucune API dans ce dépôt : test-db n'a rien à vérifier."
+              exit 0
+            fi
+            pnpm --filter @{{SCOPE}}/{{PROJET}}-api --fail-if-no-match test:db
       # socle-tests:test-db-apres
 
   # Le titre et la description, comme le capitaine (scripts/github/pr-titre.mjs) : non exigé, il montre
