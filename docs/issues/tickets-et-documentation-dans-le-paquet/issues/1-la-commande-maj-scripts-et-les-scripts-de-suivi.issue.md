@@ -1,14 +1,14 @@
 # La commande `maj-scripts` et les scripts de suivi dans le paquet
 
-Status: ready-for-agent
+Status: Fait — PR #403
 Type: task
 Label: contre-revue
-Modèle: sonnet — quinze copies à l'octet près, une commande courte et ses tests ; aucun comportement de script à changer.
+Modèle: sonnet — seize copies à l'octet près, une commande courte et ses tests ; aucun comportement de script à changer.
 Blocked by: —
 Dépendances: aucune nouvelle — le paquet n'a toujours aucune dépendance (`A-5`), les bancs n'emploient que `node:` et `git`
 Fichiers chauds: `paquet/package.json`, `paquet/index.test.mjs`, `paquet/maj-scripts.mjs`, `paquet/maj-scripts.test.mjs`, `paquet/scripts/**`, `scripts/copies-du-paquet.test.mjs`, `scripts/bancs-lisent.json`, `docs/issues/tickets-et-documentation-dans-le-paquet/issues/1-la-commande-maj-scripts-et-les-scripts-de-suivi.issue.md`
 
-Spec : [`../tickets-et-documentation-dans-le-paquet.spec.md`](../tickets-et-documentation-dans-le-paquet.spec.md), validée (`P-18`) : faits 1, 2 et 4, `A-18` à `A-21`, `A-26`, `A-27`, ticket prévu 1. Programme : carte `docs/programmes/preuves-sans-anchorpost.programme.md`, chantier 5. Part de `main`, le paquet `0.1.1` publié. Le lancement attend le compte rendu du premier projet (`P-17`).
+Spec : [`../tickets-et-documentation-dans-le-paquet.spec.md`](../tickets-et-documentation-dans-le-paquet.spec.md), validée (`P-18`) : faits 1, 2 et 4, `A-18` à `A-21`, `A-26`, `A-27`, ticket prévu 1. Programme : carte `docs/programmes/preuves-sans-anchorpost.programme.md`, chantier 5. Part de `main`, le paquet `0.1.2` publié.
 
 ## Le besoin
 
@@ -85,3 +85,6 @@ Chaque décision est tranchée ; la session ne les rouvre pas. Un doute qui rest
 
 - 2026-12-27 — Relu seul avant le code, premier passage : deux bloquants, corrigés (le lancement impossible sans test ; le chemin d'installation à deux lectures) — maj-skills:axe-de-relecture, Sonnet.
 - 2026-12-27 — Relu seul avant le code, second passage : aucun bloquant (0 écarté, 0 doute répondu) — maj-skills:axe-de-relecture, Sonnet. Lancement en attente du compte rendu du premier projet (`P-17`).
+- 2026-12-30 — Le produit a levé, pour ce seul ticket, l'attente du compte rendu du premier projet (`P-17`) ; la carte du programme la consigne dans une PR à part.
+- 2026-12-30 — `main` et le registre sont en `0.1.2`, non `0.1.1` comme le ticket l'écrivait : la mention est corrigée, la version ne change pas (décision 2).
+- 2026-12-30 — Choix des bancs : `paquet/maj-scripts.test.mjs` importe `environnement-de-banc.mjs` du skill `socle-monorepo` (modules `node:` seuls) et pose un faux `gh` qui ne liste aucune PR, pour ne rien lire sur le réseau. `migrer-couts`, `migrer-tickets` et `renvois` sont comparés au script du plugin sans exiger de succès.
