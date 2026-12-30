@@ -1,6 +1,6 @@
 # Les défauts de la racine du socle, dans un dépôt sans API
 
-Status: needs-triage
+Status: ready-for-agent
 Type: bug
 Modèle: sonnet — des textes de skill, deux tickets gabarits et deux relais de hook, avec leurs bancs.
 Blocked by: 13
@@ -57,3 +57,5 @@ Relevé le 2026-12-29 par la même pose que le ticket 13, relu le 2026-12-30 sur
 - La durée de `check:bancs` : traitée à part.
 
 ## Comments
+
+2026-12-30 — Relu seul trois fois avant le code : 5, puis 6 bloquants, tous corrigés ; aucun écart au dernier passage — maj-skills:axe-de-relecture, Sonnet

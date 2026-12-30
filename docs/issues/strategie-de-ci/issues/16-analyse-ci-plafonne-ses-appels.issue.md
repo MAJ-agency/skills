@@ -1,6 +1,6 @@
 # `analyse-ci` plafonne ses appels à GitHub
 
-Status: needs-triage
+Status: ready-for-agent
 Type: bug
 Modèle: sonnet — un seul script et son banc, qui a déjà un faux `gh`.
 Blocked by: —
@@ -87,3 +87,5 @@ Sauf mention contraire, dans `skills/chaine/analyse-ci/scripts/analyse-ci.test.m
 - Les appels des autres scripts de la chaîne.
 
 ## Comments
+
+2026-12-30 — Relu seul trois fois avant le code : 9, 4, puis 3 bloquants, tous corrigés. Les dernières corrections ont été relues par l'architecte, sans nouveau passage — maj-skills:axe-de-relecture, Sonnet

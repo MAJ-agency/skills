@@ -1,6 +1,6 @@
 # Les défauts du socle de la chaîne, dans un dépôt sans API
 
-Status: needs-triage
+Status: ready-for-agent
 Type: bug
 Modèle: opus — il modifie la garde des commandes (`regles.mjs`) : une erreur y ouvrirait un contournement des hooks git.
 Blocked by: —
@@ -177,3 +177,5 @@ rm -f graphify-out/.needs_update 2>/dev/null || true
 - Les citations de `apps/api/CLAUDE.md` dans `criteres-revue.md` : l'étape 3 les fait déjà geler.
 
 ## Comments
+
+2026-12-30 — Relu seul trois fois avant le code : 7, 2, puis 4 bloquants et 1 doute, tous corrigés. Les dernières corrections ont été relues par l'architecte, sans nouveau passage — maj-skills:axe-de-relecture, Sonnet

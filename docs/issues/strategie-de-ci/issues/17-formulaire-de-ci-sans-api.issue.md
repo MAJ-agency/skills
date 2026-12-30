@@ -1,6 +1,6 @@
 # Le formulaire de CI d'un projet sans API
 
-Status: needs-triage
+Status: ready-for-agent
 Type: task
 Modèle: sonnet — un formulaire en JSON, trois textes de skill, une clé acceptée par un contrôle, et leurs bancs.
 Blocked by: 13
@@ -69,3 +69,5 @@ Sauf mention contraire, dans `skills/chaine/socle-chaine-de-production/scripts/f
 - L'étape `test:db` de la CI : ticket 13.
 
 ## Comments
+
+2026-12-30 — Relu seul deux fois avant le code : 4, puis 1 bloquant et 1 doute, tous corrigés. Les dernières corrections ont été relues par l'architecte, sans nouveau passage — maj-skills:axe-de-relecture, Sonnet
