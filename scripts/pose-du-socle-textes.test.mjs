@@ -209,7 +209,7 @@ test('/graphify se joue une fois, après les briques réellement posées (étape
   assert.doesNotMatch(trois, /Après le dernier commit de l'étape 8/);
 });
 
-test('la note 10.10.2 dit à un projet déjà posé de reprendre les deux relais', () => {
-  const note = lireDuPlugin('NOTES-DE-VERSION.md').split(/^(?=## )/m).find((s) => s.startsWith('## 10.10.2 ')) ?? '';
+test('la note 10.11.1 dit à un projet déjà posé de reprendre les deux relais', () => {
+  const note = lireDuPlugin('NOTES-DE-VERSION.md').split(/^(?=## )/m).find((s) => s.startsWith('## 10.11.1 ')) ?? '';
   assert.match(note.slice(note.indexOf("### Ce qu'un projet fait")), /Un projet déjà posé reprend les deux relais, `\.husky\/post-commit` et `\.husky\/post-checkout`/);
 });

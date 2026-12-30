@@ -171,6 +171,9 @@ scripts/verify/documentation-seule.test.mjs
 scripts/verify/documentation.mjs
 scripts/verify/documentation.test.mjs
 scripts/verify/glossaire-dette.json
+scripts/verify/jouer-les-bancs-temoin.cjs
+scripts/verify/jouer-les-bancs.mjs
+scripts/verify/jouer-les-bancs.test.mjs
 scripts/verify/mutation-regles-synthese.mjs
 scripts/verify/mutation-regles-synthese.test.mjs
 scripts/verify/mutation-regles.mjs

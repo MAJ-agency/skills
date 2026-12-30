@@ -18,6 +18,14 @@ Un seul fichier porte le classement et les déclarations, pour que le pre-push, 
 
 Le gabarit ne déclare que les étapes que pose `socle-monorepo`. Un skill qui pose une autre étape insère sa déclaration, faute de quoi `check:documentation-seule` la refuse. `check:contexte` déclare `docs/` et tout `.md` : ses trois scripts lisent les `CLAUDE.md`, le glossaire, `docs/agents/` et les chemins des `paths:` de la fiche de documentation, et vérifient que chaque chemin cité existe, donc qu'aucun document n'a été déplacé ou supprimé.
 
+## `scripts/verify/jouer-les-bancs.mjs` et `jouer-les-bancs-temoin.cjs` — les tests des scripts installés
+
+Sur un projet neuf, ces tests faisaient presque toute la durée du job `qualite`, alors qu'une PR ordinaire ne peut pas les faire échouer (décision A-31 de la spec `strategie-de-ci`). La commande décide elle-même, par `deciderLesBancs` du module : la réponse est la même dans `pnpm check`, au pre-push et dans un job de CI à part.
+
+Une liste trop courte sauterait un test utile. Le second fichier est donc chargé dans chaque processus Node des tests et note ce que chacun lit ; une lecture non déclarée fait échouer la commande. Ajouter un test touche `scripts/`, donc les tests jouent et cette vérification a lieu sur la PR qui ajoute la lecture. Un processus que le test lance avec un environnement réduit reçoit aussi le témoin. Les lectures de git et des scripts shell ne sont pas vues.
+
+La liste posée est écrite par `declarerLesBancs` (`scripts/pose-du-socle.mjs` du plugin) et recopiée dans l'étape 1 du skill `tickets` ; `scripts/depot.test.mjs` compare les deux.
+
 ## `scripts/verify/documentation-seule.mjs` — le module et son contrôle
 
 Un module pur, avec son banc : `classer`, `correspond`, `decider`, puis la lecture du diff et le choix de la base. Une seule définition, pour qu'une même PR ait une seule réponse. Les replis vont tous du même côté : une étape non déclarée, un fichier illisible, un diff vide ou une branche qui intègre ou livre font tout jouer. Un oubli coûte du temps, jamais un contrôle.

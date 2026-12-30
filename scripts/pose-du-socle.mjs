@@ -6,7 +6,7 @@
 // `socle-pose-passe-son-gate.test.mjs` (ticket 114) y joue `lint`, `format:check` (ticket 126) et `check:contexte`.
 // `jouerEnGroupe` joue un banc dans son propre groupe de processus et le tue en entier au délai (A-259).
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
@@ -204,6 +204,8 @@ export function poserLeSocle(projet, { regime, ci = 'circleci' }) {
     poser(`${FRAGMENTS_SOCLE_TESTS_ACTIONS}/mutation.yml`, '.github/workflows/mutation.yml');
   }
 
+  declarerLesBancs(projet);
+
   const contrat = JSON.parse(readFileSync(join(RACINE, CONTRAT), 'utf8'));
   if (regime === 8) contrat.relecture.depuis = '2026-11-22T00:00:00Z';
   else if (regime === 7) delete contrat.relecture;
@@ -334,6 +336,17 @@ export function ajouterAuPrePush(texte, noms) {
   const selon = (nom) => `if [ "$CONTROLES" = '*' ] || printf '%s\\n' "$CONTROLES" | grep -qx '${nom}'; then\n  pnpm run ${nom} --base-auto\nfi\n`;
   return `${t.replace(/\n*$/, '\n')}${noms.map(selon).join('')}`;
 }
+/** `controles` réécrits dans le texte de `chemins-documentation.json`, une déclaration par ligne, `horsDocumentation` dépliée (Prettier). */
+const RE_CONTROLES = /^ {2}"controles": \[\n[\s\S]*?\n {2}\]/m;
+function ecrireControles(texte, controles) {
+  const liste = (v) => `[${v.map((x) => JSON.stringify(x)).join(', ')}]`;
+  const depliee = (v) => (!Array.isArray(v) ? JSON.stringify(v) : v.length ? `[\n${v.map((x) => `        ${JSON.stringify(x)}`).join(',\n')}\n      ]` : '[]');
+  const ligne = ({ nom, lit, horsDocumentation }) =>
+    horsDocumentation !== undefined
+      ? `    {\n      "nom": ${JSON.stringify(nom)},\n      "lit": ${liste(lit)},\n      "horsDocumentation": ${depliee(horsDocumentation)}\n    }`
+      : `    { "nom": ${JSON.stringify(nom)}, "lit": ${liste(lit)} }`;
+  return texte.replace(RE_CONTROLES, () => `  "controles": [\n${controles.map(ligne).join(',\n')}\n  ]`);
+}
 /**
  * Chaque `[nom, lit]` entre dans `controles` de `chemins-documentation.json`, ou y remplace la déclaration du même nom,
  * et chaque nom de `retires` en sort (un contrôle retiré du dépôt) ; une déclaration nouvelle entre juste avant celle
@@ -342,18 +355,33 @@ export function ajouterAuPrePush(texte, noms) {
  */
 export function declarerDans(texte, declarations, retires = [], { avant } = {}) {
   const t = enLf(texte);
-  const re = /^ {2}"controles": \[\n[\s\S]*?\n {2}\]/m;
-  if (!re.test(t)) throw new Error('scripts/chemins-documentation.json : clé « controles » introuvable');
+  if (!RE_CONTROLES.test(t)) throw new Error('scripts/chemins-documentation.json : clé « controles » introuvable');
   const controles = JSON.parse(t).controles.filter((c) => !retires.includes(c.nom));
   for (const [nom, lit] of declarations) {
     const i = controles.findIndex((c) => c.nom === nom);
     const j = avant === undefined ? -1 : controles.findIndex((c) => c.nom === avant);
-    if (i !== -1) controles[i] = { nom, lit };
+    if (i !== -1) controles[i] = { ...controles[i], lit };
     else if (j !== -1) controles.splice(j, 0, { nom, lit });
     else controles.push({ nom, lit });
   }
-  const ligne = (c) => `    { "nom": ${JSON.stringify(c.nom)}, "lit": [${c.lit.map((x) => JSON.stringify(x)).join(', ')}] }`;
-  return t.replace(re, () => `  "controles": [\n${controles.map(ligne).join(',\n')}\n  ]`);
+  return ecrireControles(t, controles);
+}
+
+/**
+ * L'entrée `check:bancs` de `scripts/chemins-documentation.json` sous `projet` : aucune documentation lue, et la liste
+ * `horsDocumentation` des chemins que lisent les tests des scripts installés (skill `documentation-seule`), écrite ici et
+ * nulle part ailleurs dans le code. Le gabarit de la liste est copié d'abord s'il manque.
+ */
+export function declarerLesBancs(projet) {
+  const f = join(projet, 'scripts/chemins-documentation.json');
+  if (!existsSync(f)) {
+    mkdirSync(dirname(f), { recursive: true });
+    copyFileSync(join(RACINE, 'skills/monorepo/documentation-seule/references/chemins-documentation.json'), f);
+  }
+  const horsDocumentation = ['scripts/', '.github/', '.circleci/', '.husky/', '.claude/chaine.json', '.gitattributes', 'commitlint.config.mjs', 'package.json', 'pnpm-lock.yaml', '*/package.json', '*/pnpm-lock.yaml', '.nvmrc', 'apps/api/stryker.config.mjs', 'apps/api/stryker.regles.config.mjs'];
+  const texte = declarerDans(readFileSync(f, 'utf8'), [['check:bancs', []]]);
+  const controles = JSON.parse(texte).controles.map((c) => (c.nom === 'check:bancs' ? { ...c, horsDocumentation } : c));
+  writeFileSync(f, ecrireControles(texte, controles));
 }
 
 const DATE = '2026-11-23';
@@ -571,7 +599,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     pkg.devDependencies = { ...pkg.devDependencies, '@maj-agency/skills': '^0.1.0' };
     writeFileSync(join(projet, '.npmrc'), '@maj-agency:registry=https://npm.pkg.github.com\n');
     pkg.scripts['check:tickets'] = 'node scripts/verify/tickets.mjs && node scripts/verify/coherence-doc.mjs && maj-preuves --controle && node scripts/docs/poses-du-plugin.mjs --check';
-    pkg.scripts['check:bancs'] = 'node --test scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs scripts/ci/*.test.mjs';
+    pkg.scripts['check:bancs'] = 'node scripts/verify/jouer-les-bancs.mjs scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs scripts/ci/*.test.mjs';
     pkg.scripts['check:migrations-ordre'] = 'node scripts/chaine/migrations-ordre.mjs origin/develop HEAD';
     pkg.scripts['check:settings'] = 'node scripts/verify/settings-json.mjs';
     pkg.scripts['check:index-fusion'] = 'node scripts/docs/index-fusion.mjs --check';
@@ -603,7 +631,6 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     // les ADR des écarts. Les autres ne lisent que des scripts ou de la configuration.
     declarer(
       ['check:tickets', ['docs/', '**/*.issue.md', 'GLOSSARY.md', 'CONTEXT.md']],
-      ['check:bancs', []],
       ['check:settings', []],
       ['check:index-fusion', []],
       ...(CI[ci].check ? [[CI[ci].check.nom, []]] : []),
@@ -611,6 +638,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
       ['check:perimetre', []],
       ['check:ci', ['docs/adr/']],
     );
+    declarerLesBancs(projet);
   }
   if (tests) {
     // socle-tests, étape 3 : les gates sous scripts/verify/, leurs scripts, l'étape check:tests-creux après lint, la
