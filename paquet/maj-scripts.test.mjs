@@ -8,6 +8,7 @@ import { delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { environnementDeBanc } from "../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs";
+import { SECTIONS_TRACKER, VALEURS_TRIAGE } from "./scripts/verify/tickets-regles.mjs";
 
 const PAQUET = dirname(fileURLToPath(import.meta.url));
 const RACINE = join(PAQUET, "..");
@@ -255,10 +256,9 @@ function depotDesControles(dossier) {
   ecrire(join(d, "CLAUDE.md"), "# Projet\n");
   ecrire(join(d, ".claude/rules/documentation.md"), FICHE);
   ecrire(join(d, "GLOSSARY.md"), glossaire("la somme des lignes"));
-  // Les deux fiches du skill tickets, sans leurs accents graves : leurs chemins ne sont pas ceux du dépôt jouet.
-  for (const fiche of ["issue-tracker.md", "triage-labels.md"]) {
-    ecrire(join(d, "docs/agents", fiche), readFileSync(join(RACINE, "skills/chaine/tickets/references/agents", fiche), "utf8").replaceAll("`", "").replaceAll("/maj-skills", "maj-skills"));
-  }
+  // Les deux fiches que le gate `tickets` exige, réduites à ce qu'il y cherche.
+  ecrire(join(d, "docs/agents/issue-tracker.md"), SECTIONS_TRACKER.map((titre) => `## ${titre}\n`).join("\n"));
+  ecrire(join(d, "docs/agents/triage-labels.md"), VALEURS_TRIAGE.map((valeur) => `- ${valeur}\n`).join(""));
   ecrire(join(d, REGLE), UNE_REGLE);
   ecrire(join(d, TICKET.replace(".01.", ".02.")), unTicket());
   ecrire(join(d, TICKET), unTicket());
