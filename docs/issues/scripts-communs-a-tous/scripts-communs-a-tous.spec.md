@@ -19,6 +19,7 @@ Chaque fichier du projet a été comparé à la version du plugin la plus proche
 7. **Le bloc `socle:poses-du-plugin` exclut six dossiers entiers.** Le ticket 91 de `gouverner-nos-boucles` (« Ce qui a été trouvé en plus », point 4) l'admettait parce qu'aucun code de projet n'y vivait. Le projet comparé y a 139 fichiers à lui, que ni Prettier ni ESLint ne lisent.
 8. **Une attente finie ferme un lot sain.** Dans un projet, sur 80 lots relevés du 2026-12-27 au 2026-12-30, sept ont été fermés à la borne de 60 minutes, leur CI encore en attente.
 9. **Un signal ferme aussi le lot.** La trappe de `lot.sh` ferme la PR du lot à tout TERM. La veille admet un passage jusqu'à 80 minutes après son départ et vit 120 minutes, alors qu'un lot peut attendre 60 minutes, plusieurs fois si `develop` bouge. Dans le même relevé, 16 lots ont été fermés par un signal ; cinq l'ont été sans contrôle en échec, après 51 à 102 minutes. Le lien entre ces cinq et la limite de la veille n'est pas prouvé.
+10. **La reprise d'un lot ne regarde pas tout son contenu** (10.14.0). Elle vérifie que chaque PR annoncée est dans le lot, pas que le lot ne porte rien d'autre. La liste et le sommet attendu viennent du corps de la PR du lot, que tout compte avec l'écriture sur le dépôt peut modifier. Les contrôles exigés restent exigés.
 
 ## Décisions de conception
 
@@ -31,6 +32,7 @@ Chaque fichier du projet a été comparé à la version du plugin la plus proche
 - **A-7 — Un lot survit à l'arrêt du capitaine.** La limite de deux heures d'une tâche de fond, qui avait fait écarter l'attente sans borne en `A-1`, ne compte plus dès qu'un lancement suivant reprend le lot. Écrit dans le ticket 8.
 - **A-8 — L'état d'un lot en attente se lit sur GitHub.** Écarté : un fichier local, perdu quand la machine du capitaine est recyclée ou le capitaine relevé. Écrit dans le ticket 8.
 - **A-9 — Pendant l'attente d'un lot, la boucle ne fait rien d'autre**, comme aujourd'hui. Écarté pour ce ticket : traiter les sous-PR des sujets en même temps, qui demande deux worktrees. Écrit ici.
+- **A-10 — Le corps de la PR du lot dit quoi chercher, jamais quoi croire.** La reprise recalcule le contenu du lot depuis les PR relues sur GitHub, avant d'exécuter quoi que ce soit. Précise A-8. Écarté : signer le corps, car le capitaine n'a aucun secret à lui. Écrit dans le ticket 9.
 
 ## Abandonné, propre à un projet
 
@@ -53,3 +55,4 @@ Chaque fichier du projet a été comparé à la version du plugin la plus proche
 6. [L'ordre et le message du paquet à part](issues/6-ordre-et-message-du-paquet-a-part.issue.md)
 7. [Le bloc des scripts posés liste des fichiers](issues/7-bloc-des-fichiers-poses.issue.md)
 8. [Un lot attend sa CI sans borne](issues/8-un-lot-attend-sa-ci-sans-borne.issue.md)
+9. [La reprise d'un lot vérifie tout son contenu](issues/9-la-reprise-d-un-lot-verifie-tout-son-contenu.issue.md)
