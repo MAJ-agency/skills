@@ -1,6 +1,6 @@
 # Un lot attend sa CI jusqu'à son verdict, et survit à l'arrêt du capitaine
 
-Status: ready-for-agent
+Status: Fait — PR #413
 Type: feature
 Label: contre-revue
 Modèle: opus — reprise d'un lot par une boucle neuve, verrous et signaux : une erreur ferme un lot sain ou fait passer une PR deux fois.
@@ -73,3 +73,7 @@ Chaque banc qui prouve un comportement neuf échoue sur le code d'avant. Deux ba
   - **Décision 7.** Un verrou dont la date ne se lit pas compte comme tenu par un autre capitaine. Une liste mal formée ne ferme le lot qu'après la lecture des verrous des PR qu'elle nomme encore.
   - **Décision 6.** `develop` qui avance au moment même de la fusion laisse le lot ouvert, sortie 5. Une fusion dont la réponse s'est perdue se vérifie en relisant la PR du lot.
   - **`return` dans une trappe.** Jouée depuis la trappe d'un signal, `lire_github` rendait le code d'avant la trappe : bash le fait pour un `return` sans valeur. Une lecture réussie passait pour une panne, et la branche d'un lot arrêté avant sa PR restait. `github.sh` écrit maintenant la valeur.
+- 2026-12-30 — Après la contre-revue, qui accepte l'écart à la décision 8 :
+  - **Décision 6.** Un `git fetch` de `passer.sh` sans réponse d'`origin` pendant l'éligibilité sort en 128 : le lot reste ouvert, comme pour toute panne.
+  - **Décision 8.** Une panne de la machine pendant le calcul de la mise à jour (git, dépendances, régénération des index) laisse le lot ouvert ; seule une tête réellement étrangère le ferme. La reprise ressert le verrou encore vivant de ce capitaine (`reprendre_verrou`), au lieu de poser un commentaire neuf à chaque tour. `prendre_passage` ne change pas pour ses autres appelants.
+  - **`une-sous-pr-a-la-fois.test.mjs`.** La panne posée sur la lecture de la file était consommée par la lecture des lots ouverts, jouée avant elle. Elle vise maintenant la seule lecture de `file.sh` ; ce que le banc exige ne change pas.

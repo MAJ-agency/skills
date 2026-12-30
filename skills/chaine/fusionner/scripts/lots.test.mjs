@@ -399,6 +399,17 @@ test("TERM avant l'ouverture de la PR du lot : verrous terminés, aucune branche
   for (const n of [30, 31]) assert.equal(verrousVivants(d, n).length, 1);
 });
 
+test("TERM juste après la fusion du lot : le journal dit le lot fusionné, jamais laissé ouvert ; les verrous sont terminés", async () => {
+  const { d } = monter(trois.slice(0, 2));
+  d.outil("gh", `case "$*" in *"-X DELETE"*"/issues/30/labels/"*) ${SIGNAUX}; exit 1 ;; esac\nexec node ${JSON.stringify(scriptDe("sujet", "faux-gh.mjs"))} "$@"`);
+  const r = await lancerEnGroupe(d, [LOT, 30, 31]);
+  assert.ok([130, 143].includes(r.status), sortie(r));
+  assert.match(r.stdout, /signal reçu : LOT #32 déjà fusionné/);
+  assert.doesNotMatch(r.stdout, /laissé ouvert/);
+  assert.equal(fusions(d).length, 1);
+  for (const n of [30, 31]) assert.deepEqual(verrousVivants(d, n), []);
+});
+
 test("l'instant de la veille atteint : la pause ne le dépasse pas, sortie 9, lot ouvert ; une reprise après une heure lit toutes les 5 min", async () => {
   const { d } = monter(trois.slice(0, 2));
   d.github({ checks: enCours });
@@ -469,17 +480,21 @@ test("reprise d'un lot rouge pendant l'arrêt : sortie 8 et dichotomie ; aucun l
 
 test("un lot de suspectes repris vert : `lot-suspects` divisé comme sans arrêt ; sur une machine neuve, un lot ordinaire", async () => {
   const quatre = [...trois, { n: 33, tete: "feat/e", fichiers: { "docs/e.md": "e\n" } }];
-  const { d } = monter(quatre, { ...CONTRAT, lots: { taille: 4 } });
-  writeFileSync(join(d.travail, ".git", "lot-suspects"), "taille 2\n30 31 32 33\n");
-  d.github({ checks: enCours });
-  d.env.BOUCLE_RENDRE_LA_MAIN = "1";
-  assert.equal(lot(d, 30, 31, 32, 33).status, 9);
-  delete d.env.BOUCLE_RENDRE_LA_MAIN;
-  d.github({ checks: verte });
-  const r = await reprendre(d);
-  assert.equal(r.status, 0, sortie(r));
-  assert.match(r.stdout, /PR 30 31$/m);
-  assert.equal(suspectes(d), "taille 1\n32 33\n");
+  for (const machineNeuve of [false, true]) {
+    const { d } = monter(quatre, { ...CONTRAT, lots: { taille: 4 } });
+    writeFileSync(join(d.travail, ".git", "lot-suspects"), "taille 2\n30 31 32 33\n");
+    d.github({ checks: enCours });
+    d.env.BOUCLE_RENDRE_LA_MAIN = "1";
+    assert.equal(lot(d, 30, 31, 32, 33).status, 9);
+    delete d.env.BOUCLE_RENDRE_LA_MAIN;
+    d.github({ checks: verte });
+    if (machineNeuve) rmSync(join(d.travail, ".git", "lot-suspects"));
+    const r = await reprendre(d);
+    assert.equal(r.status, 0, sortie(r));
+    assert.match(r.stdout, /PR 30 31$/m);
+    if (machineNeuve) assert.ok(!existsSync(join(d.travail, ".git", "lot-suspects")), "aucune suspecte notée");
+    else assert.equal(suspectes(d), "taille 1\n32 33\n");
+  }
 });
 
 test("une PR changée pendant l'arrêt : lot fermé, sortie 5, rien n'entre, verrous terminés", async () => {
@@ -570,23 +585,32 @@ test("une liste de lot mal formée : lot fermé, sortie 5, verrous terminés", a
   for (const n of [30, 31]) assert.deepEqual(verrousVivants(d, n), []);
 });
 
+// `origin` ne répond plus aux commandes git qui commencent par `<debut>`, tant que le fichier `coupure` existe : rend la
+// commande (sh) qui le pose.
+function coupureDOrigin(d, debut) {
+  const git = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+  const f = join(d.racine, "coupure");
+  d.outil("git", `case "$*" in "${debut}"*) [ ! -f "${f}" ] || exit 128 ;; esac\nexec ${git} "$@"`);
+  return `: > "${f}"`;
+}
 test("GitHub ou origin illisible après l'ouverture de la PR du lot, moment par moment : sortie 5, lot ouvert, verrous vivants, puis repris et fusionné", async () => {
   const panne = (route) => (d) => surLEtat(d, `e.pannes=[{route:'${route}'}]`);
   const moments = {
     "pendant l'attente": [panne("check-runs"), /GitHub illisible pendant l'attente de la CI du lot #32/],
     "au sommet du lot relu": [panne("^pulls/32$"), /GitHub illisible à la relecture du sommet du lot #32/],
     "au second contrôle": [panne("^pulls/31$"), /GitHub illisible à la relecture de #31/],
-    "à l'éligibilité": [panne("^issues/30/comments"), /GitHub illisible à l'éligibilité de #30/],
+    "à l'éligibilité": [panne("^issues/30/comments"), /GitHub ou origin illisible à l'éligibilité de #30/],
     "à la fusion": [(d) => surLEtat(d, "e.pulls.find((p)=>p.number===32).refusFusion='gh: Bad Gateway (HTTP 502)'"), /GitHub en panne à la fusion du lot #32/],
     "origin avant la fusion": [
       (d) => {
         const git = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
-        // Le quatrième `fetch` de develop après la pause : les deux éligibilités et leurs lectures passent.
-        d.outil("git", `case "$*" in "fetch -q origin +refs/heads/develop:refs/remotes/origin/develop") if [ -f "${join(d.racine, "coupure")}" ] && [ "$PPID_LOT" = "" ] && ! ps -o args= -p "$PPID" | grep -q eligibilite; then exit 128; fi ;; esac\nexec ${git} "$@"`);
+        // Les `fetch` que joue l'éligibilité passent : elle a son propre moment, juste après.
+        d.outil("git", `case "$*" in "fetch -q origin +refs/heads/develop:refs/remotes/origin/develop") if [ -f "${join(d.racine, "coupure")}" ] && ! ps -o args= -p "$PPID" | grep -q eligibilite; then exit 128; fi ;; esac\nexec ${git} "$@"`);
         return `: > "${join(d.racine, "coupure")}"`;
       },
       /origin illisible avant la fusion du lot #32/,
     ],
+    "origin à l'éligibilité": [(d) => coupureDOrigin(d, "fetch -q origin develop feat/"), /GitHub ou origin illisible à l'éligibilité de #30/],
   };
   await Promise.all(Object.entries(moments).map(async ([moment, [poser, motif]]) => {
     const { d } = monter(trois.slice(0, 2));
@@ -618,6 +642,16 @@ test("GitHub illisible pendant la reprise, moment par moment : lot ouvert, verro
     for (const n of [30, 31]) assert.ok(verrousVivants(d, n).length > 0, `${moment} : verrou de #${n}`);
     propre(d);
   }
+  for (const debut of ["fetch -q origin +refs/heads/develop:", "ls-remote origin refs/heads/lot/", "fetch -q origin +refs/heads/lot/"]) {
+    execFileSync("sh", ["-c", coupureDOrigin(d, debut)]);
+    const r = await reprendre(d);
+    rmSync(join(d.racine, "coupure"));
+    rmSync(join(d.racine, "bin", "git"));
+    assert.equal(r.status, 5, `${debut} : ${sortie(r)}`);
+    assert.match(dernier(r), /origin illisible/, debut);
+    ouvert(d);
+    for (const n of [30, 31]) assert.equal(verrousVivants(d, n).length, 1, `${debut} : un seul verrou sur #${n}, celui d'avant l'arrêt`);
+  }
   const vrai = `node ${JSON.stringify(scriptDe("sujet", "faux-gh.mjs"))} "$@"`;
   d.outil("gh", `case "$*" in *"/merge "*) ${vrai} >/dev/null; echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1 ;; esac\nexec ${vrai}`);
   const r = await reprendre(d);
@@ -638,9 +672,6 @@ test("un lot mis à jour avec develop, puis repris : fusionné ; arrêté entre 
     const vrai = `node ${JSON.stringify(scriptDe("sujet", "faux-gh.mjs"))} "$@"`;
     // Le corps n'est réécrit qu'à la reprise (premier PATCH) ; celui de la mise à jour échoue.
     if (coupe) d.outil("gh", `case "$*" in *"-X PATCH"*"/pulls/32 -f body"*) echo x >> "${join(d.racine, "corps")}"; [ "$(grep -c . "${join(d.racine, "corps")}")" != 2 ] || { echo "gh: HTTP 502" >&2; exit 1; } ;; esac\nexec ${vrai}`);
-    else d.aLaPause(1, SIGNAUX);
-    d.github({ checks: { "*": { qualite: "SUCCESS" }, "#32": { qualite: "SUCCESS" } } });
-    if (!coupe) d.aLaPause(0);
     const avant = distante(d, pull(d, 32).head);
     let r;
     if (coupe) {
@@ -662,6 +693,15 @@ test("un lot mis à jour avec develop, puis repris : fusionné ; arrêté entre 
     assert.match(r.stdout, /mise à jour du lot \(1 sur 2\)/);
     assert.notEqual(distante(d, pull(d, 32).head), avant, "mise à jour poussée");
     ouvert(d);
+    if (coupe) {
+      // Une panne de cette machine pendant le calcul n'est pas une tête étrangère.
+      execFileSync("sh", ["-c", coupureDOrigin(d, `switch -q --detach ${avant}`)]);
+      const panne = await reprendre(d);
+      rmSync(join(d.racine, "bin", "git"));
+      assert.equal(panne.status, 5, sortie(panne));
+      assert.match(dernier(panne), /non recalculée sur cette machine/);
+      ouvert(d);
+    }
     const s = await reprendre(d);
     assert.equal(s.status, 0, sortie(s));
     assert[coupe ? "match" : "doesNotMatch"](s.stdout, /recalculée à l'identique/);
@@ -736,9 +776,11 @@ test("boucle.sh : au démarrage, elle garde le verrou d'une PR d'un lot ouvert q
   assert.match(r.stdout, /\[#30\] passage interrompu : prise dans le lot #32, encore ouvert ; verrou gardé/);
   assert.match(r.stdout, /LOT FUSIONNÉ #32/);
   assert.deepEqual(fusions(d).map((e) => e.route), ["pulls/32/merge"]);
-  // La première écriture après le démarrage est le verrou de la reprise, jamais la fin de celui de l'arrêt.
+  // La première écriture après le démarrage rafraîchit le verrou d'avant l'arrêt : ni terminé, ni doublé.
   const premiere = d.journal().slice(avant).find((e) => /capitaine:passage/.test(e.champs?.body ?? ""));
-  assert.deepEqual([premiere.methode, premiere.route], ["POST", "issues/30/comments"]);
+  assert.equal(premiere.methode, "PATCH");
+  assert.doesNotMatch(premiere.champs.body, /capitaine:fin/);
+  assert.ok(!d.journal().slice(avant).some((e) => e.methode === "POST" && /capitaine:passage/.test(e.champs?.body ?? "")), "aucun verrou neuf");
 });
 
 test("boucle.sh : l'instant de la veille atteint pendant un lot, la boucle finit en sortie 0 comme à l'échéance, le lot reste ouvert ; une panne met en pause, puis le lot est repris", async () => {

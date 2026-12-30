@@ -1339,6 +1339,24 @@ lots_ouverts() { # retour 5 : GitHub illisible
   lus=$(lire_github "$DEPOT/pulls?state=open&base=develop&per_page=100" --paginate) || return 5
   filtre_lots <<<"$lus" || { echo "GitHub illisible ($DEPOT/pulls) : PR d'une forme inattendue" >&2; return 5; }
 }
+# Reprend, sans commentaire neuf, le verrou que ce capitaine tient encore sur la PR `<n>` (la reprise d'un lot, à chaque
+# tour) : une seule marque de lui, datée de moins de 60 minutes (loin des 90 où un autre peut la prendre), rafraîchie.
+# Retours : 0 repris (comme `prendre_passage`) ; 1 rien à reprendre, `prendre_passage` tranche ; 5 GitHub illisible.
+reprendre_verrou() {
+  local n=$1 lus id
+  lus=$(lire_github "$DEPOT/issues/$n/comments?per_page=100" --paginate) || return 5
+  # `moi` vide : `tenu` est la plus ancienne marque vivante, à qui qu'elle soit ; celle d'un autre l'emporte.
+  id=$(jq -rs --arg nom "$CAPITAINE_ID" --arg moi "" --argjson mien 9007199254740991 --argjson e "$(epoch_passage)" --arg cree "$(jq -nr --argjson e "$(epoch_passage)" '$e | todate')" \
+    ". as \$pages | ($FILTRE_PASSAGE) as \$tous | (\$tous.tenu // \"\" | split(\" \")) as \$t
+      | if (\$t | length) == 2 and \$t[0] == \$nom and (\$t[1] | fromdateiso8601) > \$e - 3600 then
+          \$nom as \$moi | (\$pages | $FILTRE_PASSAGE) as \$miens
+          | if \$miens.tenu == null and (\$miens.anciens | length) == 1 then \$miens.anciens[0] else empty end
+        else empty end" <<<"$lus" 2>/dev/null) || return 1
+  [[ "$id" =~ ^[0-9]+$ ]] || return 1
+  PASSAGE_PR=$n PASSAGE_COMMENTAIRE=$id PASSAGE_ANCIENS='' PASSAGE_TOUR=0 PASSAGE_MOTIF='' PASSAGE_POSE_LANCEE=''
+  poser_temoin "$n" "$id"
+  rafraichir_passage
+}
 # Pose le verrou sur la PR `<n>` (CAPITAINE_ID valide exigé de l'appelant). Retours : 0 pris par ce capitaine
 # (PASSAGE_COMMENTAIRE gardé, la trappe de l'appelant doit jouer finir_passage) ; 1 tenu par un autre capitaine,
 # son propre commentaire retiré, motif dans PASSAGE_MOTIF ; 2 pose impossible (écriture refusée) ; 3 lecture des

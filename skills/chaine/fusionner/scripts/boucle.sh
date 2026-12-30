@@ -874,9 +874,6 @@ relire_passages_interrompus() {
   done < <(ls "$dossier" 2>/dev/null | grep -E '^[0-9]+$' | sort -n)
 }
 relire_passages_interrompus
-# Ordre d'un tour : jobs rouges relancés, sous-PR (quelques secondes chacune), puis UNE livraison vers develop (ou un
-# lot, lot.sh) ; les sujets ne reçoivent develop que dans un tour où aucune livraison n'est prête (`rafraichir_sujets`,
-# interrompu dès qu'une le devient), jamais en tête de lancement.
 # La suite d'une sortie de lot.sh, construction ou reprise. Retour 0 : tour suivant ; 1 : les PR passent seules.
 suite_du_lot() { # <code>
   local derniere
@@ -894,6 +891,9 @@ suite_du_lot() { # <code>
     *) echo "ARRÊT sur le lot (sortie $1)"; exit "$1" ;;
   esac
 }
+# Ordre d'un tour : un lot laissé ouvert repris (`lot.sh --reprendre`), jobs rouges relancés, sous-PR (quelques secondes chacune), puis UNE livraison vers develop (ou un
+# lot, lot.sh) ; les sujets ne reçoivent develop que dans un tour où aucune livraison n'est prête (`rafraichir_sujets`,
+# interrompu dès qu'une le devient), jamais en tête de lancement.
 while :; do
   verifier_arret
   verifier_echeance
