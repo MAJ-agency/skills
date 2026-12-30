@@ -19,7 +19,7 @@ Une PR sort du brouillon. Son run est annulé par un second run du même sommet,
 
 ## Tickets
 
-1. [Le témoin de la CI sauté ou absent n'est jamais lu vert](issues/1-temoin-saute-jamais-vert.issue.md)
+1. [Le témoin de la CI sauté ou absent n'est jamais lu vert](issues/1-temoin-saute-jamais-vert.issue.md) — Fait, PR #407
 
 ## Hors périmètre
 

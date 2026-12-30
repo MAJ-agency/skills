@@ -1,6 +1,6 @@
 # Le témoin de la CI sauté ou absent n'est jamais lu vert
 
-Status: en cours
+Status: Fait — PR #407
 Type: défaut
 Blocked by: —
 Dépendances: aucune nouvelle
