@@ -117,15 +117,35 @@ test('refus : la CI visée est déjà posée, ou aucune CI ne l’est', () => {
 
 test('les valeurs lues dans la config retirée : LF, CRLF, dernière ligne sans fin de ligne, et les variantes voisines écartées', () => {
   const attendu = { SCOPE: 'acme', PROJET: 'demo', PROJET_SNAKE: 'demo_db' };
-  const lignes = ['  db:', '    POSTGRES_DB: demo_db_test', '  run:', '    command: pnpm --filter @acme/demo-api test:db'];
-  assert.deepEqual(lireValeurs(`${lignes.join('\n')}\n`, 'c', {}), attendu);
-  assert.deepEqual(lireValeurs(`${lignes.join('\r\n')}\r\n`, 'c', {}), attendu, 'CRLF');
-  assert.deepEqual(lireValeurs(lignes.join('\r\n'), 'c', {}), attendu, 'dernière ligne sans fin de ligne, en CRLF');
-  // Les variantes voisines ne se lisent pas : `test:dbx`, `_testing`, une valeur suivie d'un commentaire.
-  const voisines = ['POSTGRES_DB: demo_db_testing', 'POSTGRES_DB: demo_db_test # base', 'command: pnpm --filter @acme/demo-api test:dbx'].join('\n');
+  for (const option of ['', '--fail-if-no-match ']) {
+    const lignes = ['  db:', '    POSTGRES_DB: demo_db_test', '  run:', `    command: pnpm --filter @acme/demo-api ${option}test:db`];
+    assert.deepEqual(lireValeurs(`${lignes.join('\n')}\n`, 'c', {}), attendu, `${option}LF`);
+    assert.deepEqual(lireValeurs(`${lignes.join('\r\n')}\r\n`, 'c', {}), attendu, `${option}CRLF`);
+    assert.deepEqual(lireValeurs(lignes.join('\r\n'), 'c', {}), attendu, `${option}dernière ligne sans fin de ligne, en CRLF`);
+  }
+  // Les variantes voisines ne se lisent pas : `test:dbx`, `_testing`, une valeur suivie d'un commentaire, une option voisine.
+  const voisines = ['POSTGRES_DB: demo_db_testing', 'POSTGRES_DB: demo_db_test # base', 'command: pnpm --filter @acme/demo-api test:dbx', 'command: pnpm --filter @acme/demo-api --fail-if-no-match test:dbx', 'command: pnpm --filter @acme/demo-api --fail-if-no-matches test:db'].join('\n');
   assert.throws(() => lireValeurs(voisines, 'c', {}), (e) => e instanceof Refus && /\{\{PROJET\}\}, \{\{SCOPE\}\}, \{\{PROJET_SNAKE\}\} introuvable/.test(e.message));
   assert.deepEqual(lireValeurs(voisines, 'c', attendu), attendu, '--valeur l’emporte');
 });
+
+// Ticket 13 de strategie-de-ci : la commande de `test:db` d'une config posée avant la 10.10.1 n'a pas `--fail-if-no-match`.
+for (const [depuis, vers, ancienne, nouvelle] of [
+  ['circleci', 'actions', CONFIG_CIRCLECI, CONFIG_ACTIONS],
+  ['actions', 'circleci', CONFIG_ACTIONS, CONFIG_CIRCLECI],
+])
+  test(`${depuis} changé vers ${vers} : les valeurs se lisent dans la commande de test:db avec et sans --fail-if-no-match`, () => {
+    const attendu = readFileSync(join(chaineSeule(vers), nouvelle), 'utf8');
+    for (const option of [true, false]) {
+      const projet = chaineSeule(depuis);
+      const config = join(projet, ancienne);
+      const texte = readFileSync(config, 'utf8');
+      assert.match(texte, /^ *pnpm --filter @\S+-api --fail-if-no-match test:db$/m, 'le gabarit porte la nouvelle forme');
+      if (!option) writeFileSync(config, texte.replace('-api --fail-if-no-match test:db', '-api test:db'));
+      changerDeCi(projet, vers);
+      assert.equal(readFileSync(join(projet, nouvelle), 'utf8'), attendu, option ? 'nouvelle forme' : 'ancienne forme');
+    }
+  });
 
 test('ce que le script ne convertit pas reste et se signale : un fichier inconnu de l’ancienne CI, une retouche de l’ancienne config', () => {
   const projet = socle('circleci');

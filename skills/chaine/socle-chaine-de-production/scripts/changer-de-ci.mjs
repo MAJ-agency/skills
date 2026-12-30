@@ -9,7 +9,8 @@
 // un job que `machines` met sur plusieurs machines
 // se signale (`découpage …`), son découpage se reportant à la main (`check:ci` refuse tant qu'il manque). Il réutilise les fonctions de pose du plugin (`scripts/pose-du-socle.mjs`).
 // Les placeholders `{{PROJET}}`, `{{SCOPE}}` et `{{PROJET_SNAKE}}` se lisent dans la CI retirée (la commande
-// `pnpm --filter @<scope>/<projet>-api test:db` et la ligne `POSTGRES_DB: <projet_snake>_test`), ou se donnent par `--valeur`.
+// `pnpm --filter @<scope>/<projet>-api --fail-if-no-match test:db`, ou sans l'option dans une config posée avant la 10.10.1,
+// et la ligne `POSTGRES_DB: <projet_snake>_test`), ou se donnent par `--valeur`.
 // Sortie 0 avec la liste des fichiers changés ; 1, sans rien écrire, si le projet ne porte pas exactement l'autre CI ou si
 // une valeur manque ; 2 pour un appel mal formé.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,7 +43,7 @@ function fichiersDeLaCi(projet, ci) {
 function lireValeurs(config, chemin, donnees) {
   const valeurs = { ...donnees };
   const lf = config.replace(/\r\n?/g, '\n');
-  const filtre = /pnpm --filter @([^/\s]+)\/(\S+)-api test:db(?=\s|$)/m.exec(lf);
+  const filtre = /pnpm --filter @([^/\s]+)\/(\S+)-api (?:--fail-if-no-match )?test:db(?=\s|$)/m.exec(lf);
   const base = /^ *POSTGRES_DB: (\S+)_test *$/m.exec(lf);
   if (filtre) {
     valeurs.SCOPE ??= filtre[1];
@@ -52,7 +53,7 @@ function lireValeurs(config, chemin, donnees) {
   const manquent = CLES.filter((k) => valeurs[k] === undefined);
   if (manquent.length)
     throw new Refus(
-      `${chemin} : ${manquent.map((k) => `{{${k}}}`).join(', ')} introuvable (lu dans « pnpm --filter @<scope>/<projet>-api test:db » et « POSTGRES_DB: <projet_snake>_test ») : le donner par --valeur ${manquent[0]}=…`,
+      `${chemin} : ${manquent.map((k) => `{{${k}}}`).join(', ')} introuvable (lu dans « pnpm --filter @<scope>/<projet>-api --fail-if-no-match test:db », avec ou sans l'option, et « POSTGRES_DB: <projet_snake>_test ») : le donner par --valeur ${manquent[0]}=…`,
     );
   return valeurs;
 }

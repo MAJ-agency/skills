@@ -1,6 +1,6 @@
 # CI de la chaîne de production sur GitHub Actions (skill socle-chaine-de-production, ADR « CI sur CircleCI ou GitHub
-# Actions »). Posée avec .circleci/config.yml : une seule des deux est active, choisie sur les plateformes, sans changer
-# le dépôt (docs/agents/chaine-admin.md, case « CI »).
+# Actions »). Le dépôt ne porte que cette CI : l'entrée `changer-de-ci` du skill la remplace par l'autre, CircleCI.
+# Mode d'emploi de l'admin : docs/agents/chaine-admin.md, case « CI ».
 #
 # CE QU'IL FAUT SAVOIR D'ACTIONS
 #   - Les jobs portent les noms des jobs de CircleCI, sans le préfixe `ci/circleci: ` : `qualite` (messages de commit compris), `test-db`,
@@ -54,12 +54,12 @@ jobs:
   qualite:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           registry-url: https://npm.pkg.github.com
@@ -154,6 +154,7 @@ jobs:
 
   # Les suites Postgres de l'API (`test:db`). Arrêté vert sur `pret` faux ou un diff de documentation seule.
   # Joué si la PR touche l'API ou un paquet (drapeau `api`, scripts/ci/jobs.json), et toujours vers main ou staging.
+  # Sans `apps/api/`, l'étape `test:db` le dit et sort verte ; avec, un paquet introuvable la rougit (`--fail-if-no-match`).
   test-db:
     runs-on: ubuntu-24.04
     services:
@@ -170,12 +171,12 @@ jobs:
       DATABASE_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
       DATABASE_MIGRATOR_URL: postgres://{{PROJET_SNAKE}}:{{PROJET_SNAKE}}@localhost:5432/{{PROJET_SNAKE}}_test
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           registry-url: https://npm.pkg.github.com
@@ -198,5 +199,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Suites Postgres de l'API (test:db)
         if: steps.perimetre.outputs.pret == 'true' && steps.perimetre.outputs.api == 'true'
-        run: pnpm --filter @{{SCOPE}}/{{PROJET}}-api test:db
+        run: |
+          if [ ! -d apps/api ]; then
+            echo "Aucune API dans ce dépôt : test-db n'a rien à vérifier."
+            exit 0
+          fi
+          pnpm --filter @{{SCOPE}}/{{PROJET}}-api --fail-if-no-match test:db
       # socle-tests:test-db-apres

@@ -18,6 +18,28 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - Mettre à jour le plugin. Rien n'est à reposer dans le projet.
 
+## 10.10.1 — 2026-12-30
+
+Spec `docs/issues/strategie-de-ci/`, ticket 13 (`A-32`, `A-33`) : les défauts du socle de la chaîne, trouvés en le posant sur un dépôt neuf et sans API.
+
+### Ce qui change
+
+- **`test-db` ne sort plus vert sans rien tester.** Sans `apps/api/`, l'étape dit que le dépôt n'a pas d'API et sort verte. Avec `apps/api/`, elle est rouge si le paquet de l'API ne se trouve pas, par exemple après un changement de nom.
+- **L'étape 4 du socle de la chaîne dit comment la pose entre** : sa branche, sa PR en brouillon vers `develop`, et les gestes de l'administrateur, qui la fusionne sans revue. Le message de commit des ADR tient dans les 120 caractères admis.
+- **L'étape 3 nomme les hooks attendus** au lieu de les compter, donne une recherche des repères oubliés qui écarte les fichiers corrects, et ne demande un Relecteur que si `relecture.mode` vaut `active`.
+- **Quatre bancs posés ne comptent plus comme des preuves du projet.** `maj-preuves` lisait leurs textes d'essai : une règle du projet nommée `RULE_ALL_SOC-1` pouvait être rendue « prouvée » sans aucun test.
+- **`/graphify` se joue une fois la chaîne posée.** `garde-commandes` ne compte plus `2>/dev/null` comme un fichier écrit, et `docs/agents/pieges.md` donne la commande qui remplace les deux blocs encore refusés.
+- **`actions/checkout`, `actions/setup-node` et `actions/upload-artifact`** passent à des versions qui tournent sous Node.js 24.
+
+### Ce qu'un projet fait pour en profiter
+
+Un projet déjà posé reprend dans une même PR :
+
+- les gabarits de sa CI : `.circleci/config.yml` sous CircleCI ; `.github/workflows/ci.yml`, `pr-titre.yml` et, s'il l'a, `mutation.yml` sous GitHub Actions ;
+- `scripts/agent/regles.mjs`, et son banc `regles.test.mjs` ;
+- `docs/agents/pieges.md` ;
+- les quatre bancs : `scripts/chaine/contexte-ticket.test.mjs`, `scripts/verify/tickets-gate.test.mjs`, `scripts/verify/tickets.test.mjs` et, avec `socle-tests`, `scripts/verify/tests-creux.test.mjs`.
+
 ## 10.10.0 — 2026-12-29
 
 Trois skills : un pour faire jouer une recette par un agent, deux pour le planning d'un produit.
