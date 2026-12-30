@@ -1,6 +1,6 @@
 # Stratégie de CI : que vérifier avant un push, sur une PR et après une fusion
 
-État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25. Complétée le 2026-12-27 par le responsable du produit : A-26 et A-27. Complétée le 2026-12-28 : A-28 (responsable du produit), A-29 et A-30 (architecte).
+État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25. Complétée le 2026-12-27 par le responsable du produit : A-26 et A-27. Complétée le 2026-12-28 : A-28 (responsable du produit), A-29 et A-30 (architecte). Complétée le 2026-12-30 : A-31 (responsable du produit), A-32 (architecte), A-33 (responsable du produit), A-34 (architecte), A-35 (responsable du produit).
 
 ## Le problème
 
@@ -30,9 +30,9 @@ Mesurés le 2026-12-23 sur 300 runs de la CI de `skills` (du 2026-12-05 au 2026-
    - si la base est une branche de promotion (`main` ou `staging` d'un projet), il ne la met pas à jour ;
    - si la PR est elle-même la mise à jour d'un sujet avec `develop` (branche `maj/<nom>`), il ne la met pas à jour (A-21).
 4. **Branche à jour exigée.** `develop` l'exige dans un projet, et `main` dans `skills`, qui n'a pas de `develop`. Les branches de promotion ne l'exigent pas. Les branches `sujet/…` n'ont pas de règle de protection : le capitaine y pousse directement.
-5. **Après une fusion.** Dans un projet, la CI compare le code fusionné à celui de la PR, dans `develop` comme dans une branche de promotion. S'il est identique et que les contrôles de la PR sont verts, elle s'arrête. Si le périmètre a pu arrêter un job sur la PR, il faut aussi que la CI du commit précédent soit verte. Sinon, ou dans le doute, la CI complète rejoue. Dans `skills`, rien ne rejoue après une fusion.
+5. **Après une fusion.** Dans un projet, la CI compare le code fusionné à celui de la PR, dans `develop` comme dans une branche de promotion. S'il est identique et que les contrôles de la PR sont verts, elle s'arrête. Si le périmètre a pu arrêter un job sur la PR, ou si les tests des scripts installés ont pu y être sautés (A-31), il faut aussi que la CI du commit précédent soit verte. Sinon, ou dans le doute, la CI complète rejoue. Dans `skills`, rien ne rejoue après une fusion.
 6. **Déploiement.** La production ne déploie qu'un commit de `main` dont la CI est verte.
-7. **Contrôles selon le diff.** Un job lourd, `test-db` compris, ne joue sur une PR vers `develop` que si le diff peut le faire échouer. Vers une branche de promotion, tout joue. Une PR de documentation seule, quelle que soit sa base, ne joue que les contrôles qui lisent les fichiers touchés (spec `documentation-seule`).
+7. **Contrôles selon le diff.** Un job lourd, `test-db` compris, ne joue sur une PR vers `develop` que si le diff peut le faire échouer. Vers une branche de promotion, tout joue. Une PR de documentation seule, quelle que soit sa base, ne joue que les contrôles qui lisent les fichiers touchés (spec `documentation-seule`). Les tests des scripts installés par les skills suivent A-31.
 8. **Pre-push.** `test-db` ne joue pas au pre-push, sauf écart écrit dans une ADR (A-20). Le dépôt `skills` n'a pas de hook pre-push : la session joue les bancs des fichiers qu'elle touche.
 9. **Répartition.** Le job qui fixe l'attente d'une PR se répartit sur plusieurs machines. Aucun résultat de test n'est mis en cache.
 10. **Une seule source pour les réglages.** Les réglages de CI d'un projet sont dans la clé `ci` de `.claude/chaine.json`. Un réglage différent du défaut cite une ADR dans `ci.ecarts`. Aucun réglage ne retire un contrôle avant la fusion.
@@ -83,8 +83,31 @@ Décidées par le responsable du produit, sauf mention contraire.
 - **A-26 — GitHub Actions est la CI recommandée à la pose, CircleCI le second choix** (responsable du produit). Raison : c'est la CI qu'utilisent les projets de l'organisation. Précise A-16. Écrit dans `socle-chaine-de-production` : le formulaire de la CI et le gabarit d'ADR de CircleCI, par le ticket 5. 2026-12-27.
 - **A-27 — Une analyse complète se lance au-delà de 15 minutes d'attente, de 2 CI complètes par PR, ou de 10 % d'échecs d'un même contrôle joué au moins 10 fois ; un projet peut avoir ses propres seuils** (responsable du produit). Raison : les mesures de quatre dépôts, dont `skills`. Un projet dont la CI reste longue après une analyse donnerait sinon un signal à chaque session. Tranche `Q-1`, précise A-17. Écrit dans le ticket 6 et dans le skill `analyse-ci`. 2026-12-27.
 - **A-28 — Après une fusion, la CI d'un projet compare le code à celui de la PR, et ne rejoue tout que s'il diffère ou si un contrôle n'est pas vert** (responsable du produit). `apresFusionDevelop` vaut `comparer`, par défaut, ou `tout` ; `rien` disparaît. Raison : « rien » laisse entrer sans vérification un push direct ou une fusion qui contourne la règle de protection, et « tout » vérifie deux fois le même code. `skills` ne change pas : `main` y exige une branche à jour, et rien ne s'y déploie. Remplace, pour ce réglage, A-14 et A-20. Écrit dans la règle 5 et dans le ticket 10, qui s'ajoute à A-18. 2026-12-28.
-- **A-29 — Quand le périmètre a pu arrêter un job sur la PR, la comparaison exige aussi une CI verte sur le premier parent du commit poussé** (architecte). Raison : un push direct qui casse l'API, suivi d'une PR qui ne touche que le web, entrerait sinon sans que `test-db` ait joué. Une PR qui a tout joué n'en dépend pas : elle a vérifié le code entier, et sans cette exception, une fusion pendant une CI complète ferait rejouer la suivante, puis la suivante. Complète A-28. Écrit dans la règle 5, dans le ticket 10, dans l'ADR gabarit `ci-sur-circleci`, dans la note de la 10.8.0, et dans `comparer-fusion.mjs` (condition 5) et `perimetre.mjs` (`jobArrete`) du socle de la chaîne. 2026-12-28.
+- **A-29 — Quand le périmètre a pu arrêter un job sur la PR, la comparaison exige aussi une CI verte sur le premier parent du commit poussé** (architecte). Raison : un push direct qui casse l'API, suivi d'une PR qui ne touche que le web, entrerait sinon sans que `test-db` ait joué. Une PR qui a tout joué n'en dépend pas : elle a vérifié le code entier, et sans cette exception, une fusion pendant une CI complète ferait rejouer la suivante, puis la suivante. Complète A-28. Écrit dans la règle 5, dans le ticket 10, dans l'ADR gabarit `ci-sur-circleci`, dans la note de la 10.8.0, et dans `comparer-fusion.mjs` (condition 5) et `perimetre.mjs` (`jobArrete`) du socle de la chaîne. 2026-12-28. Étendue aux tests des scripts installés par A-31.
 - **A-30 — Les défauts d'installation trouvés par les essais du ticket 5 entrent dans ce programme, et une référence vers la chaîne se gèle à la pose de la racine** (architecte). Raison : le premier essai s'est arrêté sur eux, et sans installation complète ni le formulaire ni la comparaison après une fusion ne se vérifient. Le gel existe déjà pour les autres briques absentes ; pousser `main` après la chaîne est impossible, puisqu'elle crée `develop` depuis `main`. Écrit dans les tickets 11 et 12, qui s'ajoutent à A-18. 2026-12-28.
+- **A-31 — Dans un projet, les tests des scripts installés par les skills (`check:bancs`) ne jouent que si le diff touche ces scripts ou ce qu'ils lisent ; dans le doute, tout joue** (responsable du produit). Raison : ils font presque toute la durée de `qualite` (mesure du ticket 15), et une PR ordinaire du projet ne peut pas les faire échouer. Une mise à jour des skills change ces scripts : elle les joue tous. Aucun contrôle ne disparaît, seul le moment où il joue change. Conséquence sur A-29 (architecte) : la CI du commit précédent est aussi exigée quand ces tests ont pu être sautés. Écrit dans les règles 5 et 7 et dans le ticket 15, qui s'ajoute à A-18. 2026-12-30.
+- **A-32 — Les défauts trouvés par l'essai 1 du ticket 5 se corrigent dans deux tickets, un par skill touché** (architecte). Les choix techniques et leurs raisons :
+  - **deux tickets** : quinze corrections ne tiennent pas dans une session relue en une fois ;
+  - **sans API, c'est l'étape de `test-db` qui le dit, pas le périmètre** : un job arrêté par le périmètre ferait dépendre chaque comparaison après une fusion de la CI du commit précédent (A-29), et déplacerait la couverture du diff (A-24) ;
+  - **les textes d'essai des bancs changent, pas le paquet `@maj-agency/skills`** : la correction arrive par une repose, sans publier de version ;
+  - **la garde des commandes ne change que pour `/dev/null`** : accepter un programme donné par une variable affectée plusieurs fois ouvrirait un contournement des hooks git ; une commande de remplacement suffit ;
+  - **`actions/setup-node` en v6.5.0, et non en v7** : la v7 ne définit plus `NODE_AUTH_TOKEN` quand l'étape ne le reçoit pas, et pnpm 12 écrit alors un avertissement à chaque commande ; la v5 allume un cache par défaut, que les gabarits refusent ;
+  - **les workflows de `skills` changent avec les gabarits** : `scripts/depot.test.mjs` exige que les gabarits portent les empreintes de la CI de `skills`, et le changement est le même ;
+  - **la clé `ci` porte `sansApi`** quand le projet a été posé sans API (A-35) : les valeurs recommandées écrites sans question ne se distinguent pas de celles que la personne a choisies, et une ADR ou une date en dirait plus que la repose n'en a besoin ;
+  - **le formulaire sans API a son propre ticket**, le 17 : il touche d'autres skills que le 13, déjà long.
+
+  Écrit dans les tickets 13, 14 et 17, qui s'ajoutent à A-18. 2026-12-30.
+- **A-33 — La PR qui installe la chaîne entre sans revue, et l'administrateur du dépôt la fusionne** (responsable du produit). Raison, donnée avec la question : elle ne porte presque que des fichiers copiés du plugin, et aucun capitaine ne tourne encore. Tranche `Q-3`. Écrit dans le ticket 13 (point 2). 2026-12-30.
+- **A-34 — `analyse-ci` a un plafond d'appels à GitHub, et mesure au-delà un échantillon de PR lues en entier** (architecte). Les choix techniques et leurs raisons :
+  - **un échantillon, et non un refus** : un dépôt très actif garde ses indicateurs, à un coût connu ;
+  - **des PR entières, dans un ordre tiré de leur numéro** : une mesure faite sur des PR lues à moitié serait fausse, et les plus récentes seules ne diraient rien du début de la période ;
+  - **le plafond fixe, 1 000 appels, est la vraie protection** : environ 250 PR sous GitHub Actions, donc aucun échantillon pour la plupart des dépôts ; le reste va aux autres sessions, qui partagent la limite du compte ;
+  - **la limite restante lue ne peut que baisser ce plafond** : dans une session cloud, elle peut rester haute pendant que GitHub refuse les appels (fait au ticket 16) ;
+  - **un refus pour limite atteinte arrête le script en erreur, sans rapport, à n'importe quel moment** : les PR déjà lues ne formeraient pas l'échantillon prévu, et un seul comportement se vérifie plus simplement que deux ;
+  - **la liste des PR se lit toujours en entier** : elle coûte un appel pour 100 PR, et la lire par date de mise à jour pourrait manquer une PR modifiée pendant la lecture.
+
+  Précise A-17. Écrit dans le ticket 16, qui s'ajoute à A-18. 2026-12-30.
+- **A-35 — Sans API, le formulaire de CI ne pose plus les questions sur les tests de base de données ; la repose les pose quand l'API arrive** (responsable du produit). Raison, donnée avec la question : ces tests n'ont alors rien à vérifier. Tranche `Q-2`. Écrit dans le ticket 17. 2026-12-30.
 
 ## Vérification
 
@@ -108,10 +131,17 @@ Décidées par le responsable du produit, sauf mention contraire.
 | [10](issues/10-comparer-le-code-apres-une-fusion.issue.md) | Après une fusion, la CI compare le code à celui de la PR | — | opus |
 | [11](issues/11-pose-du-socle-sans-blocage.issue.md) | Une pose du socle va jusqu'au premier push sans blocage | — | sonnet |
 | [12](issues/12-racine-sans-api-et-hooks-graphify.issue.md) | La racine d'un dépôt sans API, et tous les hooks de graphify | 11 | sonnet |
+| [13](issues/13-defauts-du-socle-de-la-chaine.issue.md) | Les défauts du socle de la chaîne, dans un dépôt sans API | — | opus |
+| [14](issues/14-defauts-de-la-racine-du-socle.issue.md) | Les défauts de la racine du socle, dans un dépôt sans API | 13 | sonnet |
+| [15](issues/15-bancs-joues-si-le-diff-les-touche.issue.md) | Les tests des scripts installés ne jouent que si le diff les touche | — | opus |
+| [16](issues/16-analyse-ci-plafonne-ses-appels.issue.md) | `analyse-ci` plafonne ses appels à GitHub, et voit d'abord si le workflow a des runs | — | sonnet |
+| [17](issues/17-formulaire-de-ci-sans-api.issue.md) | Le formulaire de CI d'un projet sans API, et la repose quand l'API arrive | 13 | sonnet |
 
 ## Questions au produit
 
 - **`Q-1` — Quels seuils déclenchent une analyse complète ?** Tranchée le 2026-12-27 : A-27.
+- **`Q-2` — Dans un projet sans API, le formulaire parle-t-il encore des tests de base de données ?** Tranchée le 2026-12-30 : A-35.
+- **`Q-3` — La PR qui installe la chaîne passe-t-elle une revue, et qui la fusionne ?** Tranchée le 2026-12-30 : A-33.
 
 ## Hors périmètre
 
