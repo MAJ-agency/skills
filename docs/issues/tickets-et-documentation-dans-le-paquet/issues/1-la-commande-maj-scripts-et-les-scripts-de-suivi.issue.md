@@ -3,7 +3,7 @@
 Status: Fait — PR #403
 Type: task
 Label: contre-revue
-Modèle: sonnet — quinze copies à l'octet près, une commande courte et ses tests ; aucun comportement de script à changer.
+Modèle: sonnet — seize copies à l'octet près, une commande courte et ses tests ; aucun comportement de script à changer.
 Blocked by: —
 Dépendances: aucune nouvelle — le paquet n'a toujours aucune dépendance (`A-5`), les bancs n'emploient que `node:` et `git`
 Fichiers chauds: `paquet/package.json`, `paquet/index.test.mjs`, `paquet/maj-scripts.mjs`, `paquet/maj-scripts.test.mjs`, `paquet/scripts/**`, `scripts/copies-du-paquet.test.mjs`, `scripts/bancs-lisent.json`, `docs/issues/tickets-et-documentation-dans-le-paquet/issues/1-la-commande-maj-scripts-et-les-scripts-de-suivi.issue.md`

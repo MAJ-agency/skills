@@ -23,11 +23,23 @@ test("paquet/scripts/ porte exactement les seize copies", () => {
   const presents = readdirSync(join(RACINE, "paquet/scripts"), { recursive: true, withFileTypes: true })
     .filter((e) => !e.isDirectory())
     .map((e) => relative(join(RACINE, "paquet/scripts"), join(e.parentPath, e.name)).split(sep).join("/"));
-  const attendus = Object.entries(COPIES).flatMap(([dossier, sources]) =>
-    Object.values(sources).flat().map((nom) => `${dossier}/${nom}.mjs`),
+  const originaux = new Map(
+    Object.entries(COPIES).flatMap(([dossier, sources]) =>
+      Object.entries(sources).flatMap(([origine, noms]) =>
+        noms.map((nom) => [`${dossier}/${nom}.mjs`, `${origine}/${dossier}/${nom}.mjs`]),
+      ),
+    ),
   );
-  assert.equal(attendus.length, 16);
-  assert.deepEqual(presents.sort(), attendus.sort());
+  assert.equal(originaux.size, 16);
+  const ecarts = [
+    ...[...originaux]
+      .filter(([copie]) => !presents.includes(copie))
+      .map(([copie, original]) => `paquet/scripts/${copie} manque : recopier ${original}`),
+    ...presents
+      .filter((f) => !originaux.has(f))
+      .map((f) => `paquet/scripts/${f} est en trop : le retirer, ou déclarer son original dans ce banc`),
+  ];
+  assert.deepEqual(presents.sort(), [...originaux.keys()].sort(), ecarts.join("\n"));
 });
 
 for (const [dossier, sources] of Object.entries(COPIES)) {

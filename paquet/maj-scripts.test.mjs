@@ -136,6 +136,11 @@ test("la racine d'un worktree est celle du worktree", () => {
 
 test("PROJET_RACINE donnée passe telle quelle ; vide, elle est ignorée", () => {
   assert.equal(jouer(NEXT_ID, { cwd: temporaire(), env: { PROJET_RACINE: jouet } }).stdout, "2\n");
+  // Depuis un autre dépôt git, où git seul donnerait 3 : la variable l'emporte.
+  const autre = depot();
+  ecrire(join(autre, "docs/adr/ADR_ALL_ARC-2-seconde.md"), "# Seconde\n");
+  assert.equal(jouer(NEXT_ID, { cwd: autre }).stdout, "3\n");
+  assert.equal(jouer(NEXT_ID, { cwd: autre, env: { PROJET_RACINE: jouet } }).stdout, "2\n");
   rendDeux(jouer(NEXT_ID, { cwd: jouet, env: { PROJET_RACINE: "" } }));
 });
 
