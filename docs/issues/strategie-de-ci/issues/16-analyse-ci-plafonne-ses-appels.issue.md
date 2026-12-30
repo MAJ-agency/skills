@@ -29,12 +29,12 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (A-17, A-34). 
 
 ## Ce qui est à faire
 
-1. **Voir d'abord si le workflow a des runs**, sous GitHub Actions. Après la liste des PR et avant de lire la première : un appel aux runs `pull_request` du workflow, créés depuis l'ouverture de la plus ancienne PR à lire, avec `per_page=1`. Si `total_count` vaut 0, le script rend tout de suite les indicateurs « inconnu », avec le message actuel : `--workflow`, et les workflows lancés par `pull_request`. Sans PR fusionnée dans la période, rien ne change. Si cet appel échoue, la lecture continue, sauf au cas du point 6.
+1. **Voir d'abord si le workflow a des runs**, sous GitHub Actions. Après la liste des PR et avant de lire la première : un appel aux runs `pull_request` du workflow, créés depuis l'ouverture de la plus ancienne PR à lire, avec `per_page=1`. Si `total_count` vaut 0, le script rend tout de suite la sortie actuelle de ce cas, avec son message : `--workflow`, et les workflows lancés par `pull_request`. Elle ne parle pas d'échantillon : ce n'est pas le cas « aucune PR lue » du point 5. Sans PR fusionnée dans la période, cet appel ne part pas, et la sortie ne change pas. Si cet appel échoue, la lecture continue, sauf au cas du point 6.
 2. **Le plafond fixe** : 1 000 appels, quelle que soit la limite lue. `--appels <n>`, un entier à partir de 1, remplace 1 000. Chaque appel compte, une relance comprise, `rate_limit` exclu.
 3. **La limite restante ne peut que baisser le plafond.** Le script la lit avant toute autre lecture, par `gh api --method GET rate_limit`, qui ne compte pas dans la limite : `resources.core.remaining` et `reset`.
    - La moitié du reste est sous le plafond fixe : elle le remplace. Elle s'arrondit à l'entier inférieur, et vaut 1 au moins.
    - Le reste est à zéro : le script s'arrête en erreur, sortie 2, sans rapport. La sortie d'erreur le dit et donne l'heure UTC de la remise à zéro.
-   - Le reste est plus haut, ou illisible : le plafond fixe ne bouge pas.
+   - Le reste est plus haut, ou illisible : le plafond fixe ne bouge pas. Un `rate_limit` lui-même refusé, limite atteinte comprise, est « illisible » : la lecture continue.
 4. **Annoncer**, sur la sortie d'erreur et avant de lire les PR : le nombre de PR fusionnées, les appels prévus pour les lire et le plafond. Le reste lu n'est écrit que s'il a baissé le plafond, avec la mention « lu, non garanti ». La sortie ne dit jamais que la limite suffit. Sous GitHub Actions, la prévision est le nombre de PR multiplié par le coût du tableau, plus le `total_count` du point 1. Si l'appel du point 1 a échoué, elle s'écrit « au moins <PR × coût> ». Sous CircleCI, le nombre de sommets n'est pas connu d'avance : elle s'écrit « au moins », avec un sommet par PR, soit 3 appels par PR en `lecture` et 5 en `complete`.
 5. **L'échantillon.**
    - Les PR se lisent dans l'ordre d'une empreinte SHA-256 de `<dépôt>#<numéro>` : le même ordre à chaque lecture, sans lien avec leur date.
@@ -45,12 +45,8 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (A-17, A-34). 
    - Aucune PR lue : chaque indicateur est « inconnu », et aucun compte ne s'écrit à zéro.
    - Les seuils se comparent comme sur une lecture entière, et la ligne « analyse complète à lancer » porte la taille de l'échantillon.
    - Toutes les PR lues : le mot « échantillon » n'apparaît pas.
-6. **S'arrêter au premier refus pour limite atteinte**, quel que soit le reste lu au point 3. Une réponse 403 ou 429 dont le message parle de limite d'appels (`rate limit`) n'est pas rejouée, et aucun nouvel appel ne part, ceux en attente compris. L'heure de la remise à zéro ne s'écrit pas : le reste lu n'est pas fiable.
-   - Avant que la liste des PR soit lue en entier : arrêt en erreur, sortie 2, sans rapport ; la sortie d'erreur cite le refus.
-   - Après cette liste : le rapport s'écrit, chaque indicateur est « inconnu », le refus est cité, sortie 0.
-
-   Un 403 d'une autre cause se traite comme aujourd'hui.
-7. **Les textes.** Le `SKILL.md` dit le plafond, `--appels`, la limite partagée par les sessions, le reste lu qui ne garantit rien, et la façon de lire un échantillon ; `argument-hint` porte l'option. `architecte/SKILL.md`, § 1, demande d'écrire la taille de l'échantillon avec les indicateurs.
+6. **S'arrêter au premier refus pour limite atteinte**, à n'importe quel moment et quel que soit le reste lu au point 3. Une réponse 403 ou 429 dont le message parle de limite d'appels (`rate limit`) n'est pas rejouée, et aucun nouvel appel ne part, ceux en attente compris. Le script s'arrête en erreur, sortie 2, sans rapport ni compte partiel. La sortie d'erreur cite le refus. L'heure de la remise à zéro ne s'écrit pas : le reste lu n'est pas fiable. Un 403 d'une autre cause se traite comme aujourd'hui.
+7. **Les textes.** Le `SKILL.md` dit le plafond, `--appels`, la limite partagée par les sessions, le reste lu qui ne garantit rien, l'arrêt en erreur au premier refus, et la façon de lire un échantillon ; `argument-hint` porte l'option. `architecte/SKILL.md`, § 1, demande d'écrire la taille de l'échantillon avec les indicateurs.
 8. **La version** : la mineure suivante de `main`, avec sa note.
 
 ## Tests attendus
@@ -59,11 +55,12 @@ Sauf mention contraire, dans `skills/chaine/analyse-ci/scripts/analyse-ci.test.m
 
 | Comportement | Preuve |
 | --- | --- |
-| Des PR fusionnées et un workflow sans run : « inconnu », le message cite `--workflow` et les workflows de `pull_request`, et aucun appel ne porte sur une PR | le test actuel « aucun run lu alors que des PR le sont », étendu au relevé des appels |
+| Des PR fusionnées et un workflow sans run : la sortie actuelle, « inconnu », avec `--workflow` et les workflows de `pull_request`, sans le mot « échantillon » ; aucun appel ne porte sur une PR | le test actuel « aucun run lu alors que des PR le sont », étendu au relevé des appels |
+| Aucune PR fusionnée : la sortie actuelle, et aucun appel aux runs | le test actuel « aucune PR fusionnée : les indicateurs sont inconnus, jamais zéro », étendu au relevé des appels |
 | Un run créé avant la période, d'une PR fusionnée pendant : la lecture a lieu | test neuf |
 | L'appel du point 1 en échec : la lecture continue, et la prévision s'écrit « au moins <PR × coût> » | test neuf |
 | Le plafond vaut 1 000 ou `--appels`, même avec un reste de 14 000 ; la moitié du reste quand elle est plus basse : 7 pour un reste de 15, 1 pour un reste de 1 ; `--appels` à zéro, négatif ou mal écrit est refusé | test neuf |
-| `rate_limit` illisible : 1 000 appels au plus ; reste à zéro : aucune autre lecture, aucun rapport, le message et l'heure de remise à zéro sur la sortie d'erreur, sortie 2 | test neuf |
+| `rate_limit` illisible, ou refusé par un 403 « API rate limit exceeded » : 1 000 appels au plus, et la lecture continue ; reste à zéro : aucune autre lecture, aucun rapport, le message et l'heure de remise à zéro sur la sortie d'erreur, sortie 2 | test neuf |
 | L'annonce donne les PR, les appels prévus et le plafond, avant le premier appel sur une PR ; « au moins » sous CircleCI, avec 3 appels par PR en `lecture` et 5 en `complete` ; le reste n'y est que s'il a baissé le plafond, avec « lu, non garanti » | test neuf |
 | Le nombre d'appels annoncé égale celui du relevé, pour les appels sur les PR, sur un dépôt dont tous les runs sont complets et tiennent en une page | test neuf, en `lecture` et en `complete` |
 | Les relances et les lectures hors PR comptent dans le plafond, et ces lectures précèdent toutes la première PR ; elles se font en entier même au-delà du plafond | test neuf, sur le relevé des appels, en `lecture` et en `complete` |
@@ -71,7 +68,7 @@ Sauf mention contraire, dans `skills/chaine/analyse-ci/scripts/analyse-ci.test.m
 | Au plafond : chaque PR commencée est lue en entier, aucune autre ne l'est, et les indicateurs sont ceux de ces seules PR | test neuf, sous les deux CI |
 | Le même dépôt lu deux fois donne le même échantillon, dans l'ordre des empreintes calculé par le test ; le jeu de PR est choisi pour que cet ordre diffère de l'ordre d'ouverture et de son inverse | test neuf |
 | La taille de l'échantillon est écrite en tête, sur chaque indicateur et sur le signal ; elle est absente d'une lecture entière | test neuf |
-| Reste lu de 14 000, et appels refusés par un 403 « API rate limit exceeded » : un seul essai, plus aucun appel ne part, le refus est cité sans heure de remise à zéro. Dès le premier appel, ou pendant la liste des PR : aucun rapport, sortie 2. Après la liste, au milieu des PR : chaque indicateur est « inconnu », sortie 0 | test neuf, en ligne de commande |
+| Reste lu de 14 000, et appels refusés par un 403 « API rate limit exceeded » : un seul essai, plus aucun appel ne part, sortie 2, le refus cité sur la sortie d'erreur sans heure de remise à zéro, rien sur la sortie standard. Le même résultat dès le premier appel et au milieu des PR | test neuf, en ligne de commande |
 | Un 429 pour la même cause : de même ; un 502 et un 403 d'une autre cause : rejoués une fois | test neuf |
 | Le script n'appelle `gh` que par `api --method GET` | le test actuel sur la ligne de commande |
 | Les textes du point 7 | `scripts/analyse-ci-textes.test.mjs`, test neuf |

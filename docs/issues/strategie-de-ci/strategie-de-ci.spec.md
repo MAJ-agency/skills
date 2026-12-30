@@ -102,7 +102,7 @@ Décidées par le responsable du produit, sauf mention contraire.
   - **des PR entières, dans un ordre tiré de leur numéro** : une mesure faite sur des PR lues à moitié serait fausse, et les plus récentes seules ne diraient rien du début de la période ;
   - **le plafond fixe, 1 000 appels, est la vraie protection** : environ 250 PR sous GitHub Actions, donc aucun échantillon pour la plupart des dépôts ; le reste va aux autres sessions, qui partagent la limite du compte ;
   - **la limite restante lue ne peut que baisser ce plafond** : dans une session cloud, elle peut rester haute pendant que GitHub refuse les appels (fait au ticket 16) ;
-  - **un refus pour limite atteinte arrête aussitôt les lectures et rend « inconnu »**, comme toute lecture en échec : les PR déjà lues ne formeraient pas l'échantillon prévu ;
+  - **un refus pour limite atteinte arrête le script en erreur, sans rapport, à n'importe quel moment** : les PR déjà lues ne formeraient pas l'échantillon prévu, et un seul comportement se vérifie plus simplement que deux ;
   - **la liste des PR se lit toujours en entier** : elle coûte un appel pour 100 PR, et la lire par date de mise à jour pourrait manquer une PR modifiée pendant la lecture.
 
   Précise A-17. Écrit dans le ticket 16, qui s'ajoute à A-18. 2026-12-30.
