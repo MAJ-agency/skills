@@ -66,6 +66,8 @@ Décisions du produit :
 - P-18 — 2026-12-27. La spec du chantier 5 est validée, sa question Q-2 comprise. Écrit dans `docs/issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md` et dans `## Chantiers`.
 - P-19 — 2026-12-29. Dans le premier projet, une session ajoute le paquet à la place du produit, avec un jeton de lecture qu'il enregistre lui-même dans l'environnement des sessions. Écrit dans `## Journal`.
 - P-20 — 2026-12-30 (amendée par P-23 pour les tickets 2 et 5). Le ticket 1 du chantier 5 se lance sans attendre le compte rendu du premier projet ; les tickets suivants l'attendent. Amende P-17. Écrit dans `docs/issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md` et dans `## Chantiers`.
+- P-21 — 2026-12-30. Les contrôles d'un lot rouge ne sont pas relancés avant la dichotomie, pour le moment. Écrit dans `docs/issues/scripts-communs-a-tous/issues/8-un-lot-attend-sa-ci-sans-borne.issue.md`.
+- P-22 — 2026-12-30. Le capitaine attend la CI d'un lot aussi longtemps qu'elle tourne, et la lit moins souvent après une heure. Écrit dans `docs/issues/scripts-communs-a-tous/scripts-communs-a-tous.spec.md` (`A-6` à `A-9`) et son ticket 8.
 - P-23 — 2026-12-30. Le produit lève l'attente du compte rendu du premier projet pour l'entrée des scripts de contrôle dans le paquet, tickets 2 et 5 du chantier 5 ; les tickets 3 et 4 l'attendent toujours. Amende P-17 et P-20. Écrit dans `docs/issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md` et dans `## Chantiers`.
 
 Décisions de l'architecte :
@@ -170,3 +172,4 @@ Aucune en cours. Celle du 2026-12-29 est reprise le 2026-12-30 par l'architecte 
 - 2026-12-30 — CI de `skills` : aucun seuil du skill `analyse-ci` dépassé. CI d'`anchorpost` : analyse complète jouée, attente médiane de 2 620 s sur 74 runs complets du 2026-12-17 au 2026-12-30, au-dessus du seuil ; la suite revient au programme `strategie-de-ci`.
 - 2026-12-30 — MAJ-agency/skills#403 (ticket 1 du chantier 5) contre-relue sans bloquant, trois retouches vérifiées, fusionnée. Aucune version publiée.
 - 2026-12-30 — Ticket 2 du chantier 5 écrit, puis coupé : les contrôles restent au ticket 2, la comparaison des copies passe au ticket 5. Le produit les lance sans attendre le compte rendu (P-23).
+- 2026-12-30 — Défauts de la file de fusion signalés par le premier projet : lots relevés, P-21 et P-22 prises, ticket 8 de `scripts-communs-a-tous` écrit.

@@ -67,7 +67,8 @@
 # calcule l'échéance absolue (démarrage + (120 - marge) min), la transmet à la boucle
 # (`BOUCLE_ECHEANCE`, secondes depuis l'époque Unix), qui la vérifie avant chaque passage et s'arrête
 # sur `ÉCHÉANCE` (sortie 0), et ne relance plus la boucle passé l'échéance : « VEILLE FINIE <hh:mm>
-# (échéance) ». Une `--duree` plus longue ne repousse pas l'échéance. `VEILLE_LIMITE` (minutes, décimal
+# (échéance) ». Un lot attend sa CI sans borne : `BOUCLE_RENDRE_LA_MAIN`, la limite moins 10 min, est l'instant où lot.sh
+# rend la main, son lot laissé ouvert ; le lancement suivant le reprend. Une `--duree` plus longue ne repousse pas l'échéance. `VEILLE_LIMITE` (minutes, décimal
 # permis) remplace la limite de 120, pour les bancs seulement.
 #
 # Une veille à la fois, et son état. Une veille tuée (l'outil, un conteneur redémarré, `kill`) n'écrit aucune ligne
@@ -184,6 +185,8 @@ fin=$(awk -v d="$duree" 'BEGIN { printf "%d", d * 60 }')
 debut=$(date +%s)
 echeance=$(awk -v t="$debut" -v l="$limite" -v m="$marge" 'BEGIN { printf "%d", t + (l - m) * 60 }')
 export BOUCLE_ECHEANCE=$echeance
+BOUCLE_RENDRE_LA_MAIN=$(awk -v t="$debut" -v l="$limite" 'BEGIN { printf "%d", t + (l - 10) * 60 }')
+export BOUCLE_RENDRE_LA_MAIN
 
 # Une veille à la fois (en-tête) : le verrou se tient sur le descripteur 7 jusqu'à la sortie ; chaque fils qui peut
 # survivre à la veille (boucle, tee, file.sh, sleep, fetch, préparation) est lancé avec `7>&-`. Puis l'état « lancee ».

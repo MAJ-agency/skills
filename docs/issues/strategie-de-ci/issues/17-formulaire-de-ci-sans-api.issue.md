@@ -1,6 +1,6 @@
 # Le formulaire de CI d'un projet sans API
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#411
 Type: task
 Modèle: sonnet — un formulaire en JSON, trois textes de skill, une clé acceptée par un contrôle, et leurs bancs.
 Blocked by: 13
@@ -71,3 +71,9 @@ Sauf mention contraire, dans `skills/chaine/socle-chaine-de-production/scripts/f
 ## Comments
 
 2026-12-30 — Relu seul deux fois avant le code : 4, puis 1 bloquant et 1 doute, tous corrigés. Les dernières corrections ont été relues par l'architecte, sans nouveau passage — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-30 — Choix faits pendant le code, non tranchés par le ticket :
+
+- L'exemple de « Choisir un par un » parle du hook avant un push, alors que sans API la question `prePush` ne se pose pas. Il reste tel quel : le point 2 ne change que l'exemple de « Garder tous les réglages recommandés ».
+- La repose sans API d'un projet posé avant cette version écrit `sansApi`, que son ancien `check:ci` refuse. `architecte/SKILL.md` dit donc de reprendre d'abord `scripts/verify/ci.mjs` et son banc.
+- Le banc du formulaire contrôle la liste des clés de `formulaire-ci.json` : `sansApi` s'y ajoute.

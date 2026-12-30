@@ -95,6 +95,8 @@ pnpm --filter @<scope>/<projet>-api dev            # puis curl localhost:3000/he
 
 Si la chaîne est posée (`scripts/docs/index-generes.json` existe), y ajouter l'entrée `{ "chemin": "apps/api/openapi.json", "commande": "pnpm --filter @<scope>/<projet>-api openapi:emit", "verification": "pnpm --filter @<scope>/<projet>-api openapi:check" }`.
 
+Si la chaîne est posée et que la clé `ci` de `.claude/chaine.json` porte `sansApi`, dire à la personne que la repose des réglages de CI est à faire, avec l'architecte (skill `architecte`, « La repose des réglages de CI ») : les questions sur les tests de base de données ne lui ont pas encore été posées. Ce skill ne pose pas les questions lui-même.
+
 `openapi:check` est aussi ce qui fait charger les sources de `packages/contracts` **par Node**, en direct : si les contrats ont été posés avant l'API, **rejouer ici la sonde de barrel** de `socle-contrats` (son étape 3 : `src/probe-sujet.ts` ré-exporté avec l'extension `.ts`, `pnpm check`, retrait) — elle n'avait pas encore d'API pour prouver le chargement.
 
 Vérifier aussi que **les gardes de couche mordent** — c'est ce qui distingue une règle écrite d'une règle appliquée. Créer un fichier de sonde important `Logger` depuis `@nestjs/common` dans `application/`, confirmer que `pnpm lint` échoue, **puis le supprimer**. Si le lint ne mord pas, c'est que `apps/api/eslint.rules.mjs` n'est pas chargé par l'ESLint racine. Même geste **entre deux modules** : une classe exportée par `application/sonde-b/services/sonde.service.ts`, importée depuis `application/sonde-a/`, doit faire échouer `pnpm lint` à la racine **et** `pnpm --filter @<scope>/<projet>-api lint`, avec un message qui cite « MUST — between modules » ; puis supprimer les deux dossiers.

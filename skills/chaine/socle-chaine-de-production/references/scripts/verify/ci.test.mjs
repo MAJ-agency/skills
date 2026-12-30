@@ -296,3 +296,11 @@ test('la couverture du diff, si socle-tests est posé : une CI qui ne la joue qu
   refuse(enCircleci('mutation', 'pret'), /^couverture du diff/);
   refuse(projet(DEFAUT, { [CIRCLECI]: circleci(), ...POSE }), /^couverture du diff/);
 });
+
+test('`sansApi` vaut `true` ou est absente ; toute autre valeur est refusée', () => {
+  for (const [, fichier, ci] of CIS) {
+    assert.deepEqual(verifier(projet({ ...DEFAUT, sansApi: true }, { [fichier]: ci() })), []);
+    assert.deepEqual(verifier(projet(DEFAUT, { [fichier]: ci() })), []);
+    for (const valeur of [false, 'true', 1, null, {}]) refuse(projet({ ...DEFAUT, sansApi: valeur }, { [fichier]: ci() }), /^ci\.sansApi : .*refusé/);
+  }
+});
