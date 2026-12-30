@@ -1,6 +1,6 @@
 # Le formulaire de CI d'un projet sans API
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#411
 Type: task
 Modèle: sonnet — un formulaire en JSON, trois textes de skill, une clé acceptée par un contrôle, et leurs bancs.
 Blocked by: 13
