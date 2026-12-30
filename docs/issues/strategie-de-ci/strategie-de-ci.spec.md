@@ -1,6 +1,6 @@
 # Stratégie de CI : que vérifier avant un push, sur une PR et après une fusion
 
-État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25. Complétée le 2026-12-27 par le responsable du produit : A-26 et A-27. Complétée le 2026-12-28 : A-28 (responsable du produit), A-29 et A-30 (architecte). Complétée le 2026-12-30 : A-32 (architecte), A-33 (responsable du produit), A-34 (architecte) et `Q-2`.
+État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25. Complétée le 2026-12-27 par le responsable du produit : A-26 et A-27. Complétée le 2026-12-28 : A-28 (responsable du produit), A-29 et A-30 (architecte). Complétée le 2026-12-30 : A-32 (architecte), A-33 (responsable du produit), A-34 (architecte), A-35 (responsable du produit).
 
 ## Le problème
 
@@ -91,9 +91,11 @@ Décidées par le responsable du produit, sauf mention contraire.
   - **les textes d'essai des bancs changent, pas le paquet `@maj-agency/skills`** : la correction arrive par une repose, sans publier de version ;
   - **la garde des commandes ne change que pour `/dev/null`** : accepter un programme donné par une variable affectée plusieurs fois ouvrirait un contournement des hooks git ; une commande de remplacement suffit ;
   - **`actions/setup-node` en v6.5.0, et non en v7** : la v7 ne définit plus `NODE_AUTH_TOKEN` quand l'étape ne le reçoit pas, et pnpm 12 écrit alors un avertissement à chaque commande ; la v5 allume un cache par défaut, que les gabarits refusent ;
-  - **les workflows de `skills` changent avec les gabarits** : `scripts/depot.test.mjs` exige que les gabarits portent les empreintes de la CI de `skills`, et le changement est le même.
+  - **les workflows de `skills` changent avec les gabarits** : `scripts/depot.test.mjs` exige que les gabarits portent les empreintes de la CI de `skills`, et le changement est le même ;
+  - **la clé `ci` porte `sansApi`** quand le projet a été posé sans API (A-35) : les valeurs recommandées écrites sans question ne se distinguent pas de celles que la personne a choisies, et une ADR ou une date en dirait plus que la repose n'en a besoin ;
+  - **le formulaire sans API a son propre ticket**, le 17 : il touche d'autres skills que le 13, déjà long.
 
-  Écrit dans les tickets 13 et 14, qui s'ajoutent à A-18. 2026-12-30.
+  Écrit dans les tickets 13, 14 et 17, qui s'ajoutent à A-18. 2026-12-30.
 - **A-33 — La PR qui installe la chaîne entre sans revue, et l'administrateur du dépôt la fusionne** (responsable du produit). Raison, donnée avec la question : elle ne porte presque que des fichiers copiés du plugin, et aucun capitaine ne tourne encore. Tranche `Q-3`. Écrit dans le ticket 13 (point 2). 2026-12-30.
 - **A-34 — `analyse-ci` a un plafond d'appels à GitHub, et mesure au-delà un échantillon de PR lues en entier** (architecte). Les choix techniques et leurs raisons :
   - **un échantillon, et non un refus** : un dépôt très actif garde ses indicateurs, à un coût connu ;
@@ -104,6 +106,7 @@ Décidées par le responsable du produit, sauf mention contraire.
   - **la liste des PR se lit toujours en entier** : elle coûte un appel pour 100 PR, et la lire par date de mise à jour pourrait manquer une PR modifiée pendant la lecture.
 
   Précise A-17. Écrit dans le ticket 16, qui s'ajoute à A-18. 2026-12-30.
+- **A-35 — Sans API, le formulaire de CI ne pose plus les questions sur les tests de base de données ; la repose les pose quand l'API arrive** (responsable du produit). Raison, donnée avec la question : ces tests n'ont alors rien à vérifier. Tranche `Q-2`. Écrit dans le ticket 17. 2026-12-30.
 
 ## Vérification
 
@@ -130,11 +133,12 @@ Décidées par le responsable du produit, sauf mention contraire.
 | [13](issues/13-defauts-du-socle-de-la-chaine.issue.md) | Les défauts du socle de la chaîne, dans un dépôt sans API | — | opus |
 | [14](issues/14-defauts-de-la-racine-du-socle.issue.md) | Les défauts de la racine du socle, dans un dépôt sans API | 13 | sonnet |
 | [16](issues/16-analyse-ci-plafonne-ses-appels.issue.md) | `analyse-ci` plafonne ses appels à GitHub, et voit d'abord si le workflow a des runs | — | sonnet |
+| [17](issues/17-formulaire-de-ci-sans-api.issue.md) | Le formulaire de CI d'un projet sans API, et la repose quand l'API arrive | 13 | sonnet |
 
 ## Questions au produit
 
 - **`Q-1` — Quels seuils déclenchent une analyse complète ?** Tranchée le 2026-12-27 : A-27.
-- **`Q-2` — Dans un projet sans API, le formulaire parle-t-il encore des tests de base de données ?** Ouverte le 2026-12-30. Aujourd'hui, la personne choisit quand jouer `test-db`, qui n'a rien à tester. Les questions sur le brouillon et le pre-push proposent aussi `test-db`. Deux réponses possibles : ne plus en parler sans API, et garder les valeurs recommandées ; ou garder le formulaire tel quel, pour une API ajoutée plus tard. Recommandation proposée : ne plus en parler, et poser ces questions à la repose qui suit l'arrivée de l'API.
+- **`Q-2` — Dans un projet sans API, le formulaire parle-t-il encore des tests de base de données ?** Tranchée le 2026-12-30 : A-35.
 - **`Q-3` — La PR qui installe la chaîne passe-t-elle une revue, et qui la fusionne ?** Tranchée le 2026-12-30 : A-33.
 
 ## Hors périmètre

@@ -7,7 +7,7 @@ Blocked by: —
 Dépendances: aucune nouvelle
 Fichiers chauds: `skills/chaine/socle-chaine-de-production/SKILL.md`, `skills/chaine/socle-chaine-de-production/references/` (`ci/ci.yml`, `ci/pr-titre.yml`, `circleci/config.yml`, `chaine.json`, `docs-agents/pieges.md`, `agent/regles.mjs` et son banc), `skills/chaine/socle-chaine-de-production/scripts/changer-de-ci.mjs` et son banc, `skills/monorepo/socle-tests/references/actions/mutation.yml`, `.github/workflows/` (`ci.yml`, `attribution.yml`, `publier-paquet.yml`), `skills/chaine/revue-de-ticket/scripts/contexte-ticket.test.mjs`, `skills/chaine/tickets/references/scripts/verify/` (`tickets-gate.test.mjs`, `tickets.test.mjs`), `scripts/pose-du-socle-textes.test.mjs`, `scripts/socle-pose-passe-son-gate.test.mjs`, `scripts/depot.test.mjs`, `scripts/bancs-lisent.json`, `.claude-plugin/plugin.json`, `NOTES-DE-VERSION.md`
 
-Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (A-32, A-33). Suite des tickets [11](11-pose-du-socle-sans-blocage.issue.md) et [12](12-racine-sans-api-et-hooks-graphify.issue.md). Les défauts de `socle-monorepo` sont au ticket [14](14-defauts-de-la-racine-du-socle.issue.md).
+Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (A-32, A-33). Suite des tickets [11](11-pose-du-socle-sans-blocage.issue.md) et [12](12-racine-sans-api-et-hooks-graphify.issue.md). Les défauts de `socle-monorepo` sont au ticket [14](14-defauts-de-la-racine-du-socle.issue.md), et le formulaire de CI au ticket [17](17-formulaire-de-ci-sans-api.issue.md).
 
 ## Le défaut
 
@@ -75,7 +75,6 @@ Relevé le 2026-12-29, en posant la 10.9.0 sur le dépôt d'essai, neuf et sans 
 
 ## Hors périmètre
 
-- La question `test-db` du formulaire dans un projet sans API : `Q-2` de la spec.
 - La durée de `check:bancs` : traitée à part.
 - Les citations de `apps/api/CLAUDE.md` dans `criteres-revue.md` : l'étape 3 les fait déjà geler.
 
