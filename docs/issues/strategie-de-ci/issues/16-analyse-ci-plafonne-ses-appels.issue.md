@@ -29,7 +29,9 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (A-17, A-34). 
 
 ## Ce qui est à faire
 
-1. **Voir d'abord si le workflow a des runs**, sous GitHub Actions. Après la liste des PR et avant de lire la première : un appel aux runs `pull_request` du workflow, créés depuis l'ouverture de la plus ancienne PR à lire, avec `per_page=1`. Si `total_count` vaut 0, le script rend tout de suite la sortie actuelle de ce cas, avec son message : `--workflow`, et les workflows lancés par `pull_request`. Elle ne parle pas d'échantillon : ce n'est pas le cas « aucune PR lue » du point 5. Sans PR fusionnée dans la période, cet appel ne part pas, et la sortie ne change pas. Si cet appel échoue, la lecture continue, sauf au cas du point 6.
+1. **Voir d'abord si le workflow a des runs**, sous GitHub Actions. Après la liste des PR et avant de lire la première : un appel aux runs `pull_request` du workflow, créés depuis l'ouverture de la plus ancienne PR à lire, avec `per_page=1`. Si `total_count` vaut 0, le script rend tout de suite la sortie actuelle de ce cas, avec son message : `--workflow`, et les workflows lancés par `pull_request`. Elle ne parle pas d'échantillon : ce n'est pas le cas « aucune PR lue » du point 5. En `complete` aussi, le script s'arrête avant de lire une PR : chaque indicateur qui en dépend est « inconnu », la part des PR de documentation seule comprise. Sans PR fusionnée dans la période, cet appel ne part pas, et la sortie ne change pas. Si cet appel échoue, la lecture continue, sauf au cas du point 6.
+
+   La liste des workflows lancés par `pull_request` n'est lue que dans ce cas, un `total_count` à 0. La lecture de cette liste après la boucle des PR disparaît. Si aucune PR lue n'a de run hors de ce cas, les indicateurs restent « inconnu », et le message le dit sans citer les autres workflows.
 2. **Le plafond fixe** : 1 000 appels, quelle que soit la limite lue. `--appels <n>`, un entier à partir de 1, remplace 1 000. Chaque appel compte, une relance comprise, `rate_limit` exclu.
 3. **La limite restante ne peut que baisser le plafond.** Le script la lit avant toute autre lecture, par `gh api --method GET rate_limit`, qui ne compte pas dans la limite : `resources.core.remaining` et `reset`.
    - La moitié du reste est sous le plafond fixe : elle le remplace. Elle s'arrondit à l'entier inférieur, et vaut 1 au moins.
@@ -37,7 +39,7 @@ Spec : [`../strategie-de-ci.spec.md`](../strategie-de-ci.spec.md) (A-17, A-34). 
    - Le reste est plus haut, ou illisible : le plafond fixe ne bouge pas. Un `rate_limit` lui-même refusé, limite atteinte comprise, est « illisible » : la lecture continue.
 4. **Annoncer**, sur la sortie d'erreur et avant de lire les PR : le nombre de PR fusionnées, les appels prévus pour les lire et le plafond. Le reste lu n'est écrit que s'il a baissé le plafond, avec la mention « lu, non garanti ». La sortie ne dit jamais que la limite suffit. Sous GitHub Actions, la prévision est le nombre de PR multiplié par le coût du tableau, plus le `total_count` du point 1. Si l'appel du point 1 a échoué, elle s'écrit « au moins <PR × coût> ». Sous CircleCI, le nombre de sommets n'est pas connu d'avance : elle s'écrit « au moins », avec un sommet par PR, soit 3 appels par PR en `lecture` et 5 en `complete`.
 5. **L'échantillon.**
-   - Les PR se lisent dans l'ordre d'une empreinte SHA-256 de `<dépôt>#<numéro>` : le même ordre à chaque lecture, sans lien avec leur date.
+   - Les PR se lisent dans l'ordre d'une empreinte SHA-256 de `<dépôt>#<numéro>` : le même ordre à chaque lecture, sans lien avec leur date. La taille de l'échantillon peut varier un peu d'une lecture à l'autre, parce que plusieurs PR se lisent en parallèle.
    - Au plafond, le script ne commence plus aucune PR et finit celles qui sont en cours, qui peuvent le dépasser de peu.
    - Lire une PR comprend toutes ses lectures, celles que le code joue aujourd'hui après la boucle comprises : les sommets retirés par un push forcé et, sous CircleCI, les statuts du commit de fusion.
    - Les lectures qui ne portent pas sur une PR se font avant et comptent dans le plafond, relances comprises. Elles se font en entier, même au-delà du plafond : aucune PR n'est alors lue.
@@ -55,7 +57,8 @@ Sauf mention contraire, dans `skills/chaine/analyse-ci/scripts/analyse-ci.test.m
 
 | Comportement | Preuve |
 | --- | --- |
-| Des PR fusionnées et un workflow sans run : la sortie actuelle, « inconnu », avec `--workflow` et les workflows de `pull_request`, sans le mot « échantillon » ; aucun appel ne porte sur une PR | le test actuel « aucun run lu alors que des PR le sont », étendu au relevé des appels |
+| Des PR fusionnées et un workflow sans run : la sortie actuelle, « inconnu », avec `--workflow` et les workflows de `pull_request`, sans le mot « échantillon » ; aucun appel ne porte sur une PR ; en `complete`, la part des PR de documentation seule est « inconnu » aussi | le test actuel « aucun run lu alors que des PR le sont », étendu au relevé des appels et à `complete` |
+| Un `total_count` au-dessus de 0, ou illisible, et aucun run sur les PR lues : « inconnu », le message ne cite aucun autre workflow, et leur liste n'est pas lue | test neuf |
 | Aucune PR fusionnée : la sortie actuelle, et aucun appel aux runs | le test actuel « aucune PR fusionnée : les indicateurs sont inconnus, jamais zéro », étendu au relevé des appels |
 | Un run créé avant la période, d'une PR fusionnée pendant : la lecture a lieu | test neuf |
 | L'appel du point 1 en échec : la lecture continue, et la prévision s'écrit « au moins <PR × coût> » | test neuf |
@@ -66,7 +69,7 @@ Sauf mention contraire, dans `skills/chaine/analyse-ci/scripts/analyse-ci.test.m
 | Les relances et les lectures hors PR comptent dans le plafond, et ces lectures précèdent toutes la première PR ; elles se font en entier même au-delà du plafond | test neuf, sur le relevé des appels, en `lecture` et en `complete` |
 | `--appels 1` : aucune PR lue, chaque indicateur est « inconnu », aucun compte à zéro | test neuf |
 | Au plafond : chaque PR commencée est lue en entier, aucune autre ne l'est, et les indicateurs sont ceux de ces seules PR | test neuf, sous les deux CI |
-| Le même dépôt lu deux fois donne le même échantillon, dans l'ordre des empreintes calculé par le test ; le jeu de PR est choisi pour que cet ordre diffère de l'ordre d'ouverture et de son inverse | test neuf |
+| Le même dépôt lu deux fois commence ses PR dans le même ordre, celui des empreintes calculé par le test ; le jeu de PR est choisi pour que cet ordre diffère de l'ordre d'ouverture et de son inverse | test neuf |
 | La taille de l'échantillon est écrite en tête, sur chaque indicateur et sur le signal ; elle est absente d'une lecture entière | test neuf |
 | Reste lu de 14 000, et appels refusés par un 403 « API rate limit exceeded » : un seul essai, plus aucun appel ne part, sortie 2, le refus cité sur la sortie d'erreur sans heure de remise à zéro, rien sur la sortie standard. Le même résultat dès le premier appel et au milieu des PR | test neuf, en ligne de commande |
 | Un 429 pour la même cause : de même ; un 502 et un 403 d'une autre cause : rejoués une fois | test neuf |
