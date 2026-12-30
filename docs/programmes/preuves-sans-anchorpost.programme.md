@@ -66,6 +66,8 @@ Décisions du produit :
 - P-18 — 2026-12-27. La spec du chantier 5 est validée, sa question Q-2 comprise. Écrit dans `docs/issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md` et dans `## Chantiers`.
 - P-19 — 2026-12-29. Dans le premier projet, une session ajoute le paquet à la place du produit, avec un jeton de lecture qu'il enregistre lui-même dans l'environnement des sessions. Écrit dans `## Journal`.
 - P-20 — 2026-12-30. Le ticket 1 du chantier 5 se lance sans attendre le compte rendu du premier projet ; les tickets suivants l'attendent. Amende P-17. Écrit dans `docs/issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md` et dans `## Chantiers`.
+- P-21 — 2026-12-30. Les contrôles d'un lot rouge ne sont pas relancés avant la dichotomie, pour le moment. Écrit dans `docs/issues/scripts-communs-a-tous/issues/8-un-lot-attend-sa-ci-sans-borne.issue.md`.
+- P-22 — 2026-12-30. Le capitaine attend la CI d'un lot aussi longtemps qu'elle tourne, et la lit moins souvent après une heure. Écrit dans `docs/issues/scripts-communs-a-tous/scripts-communs-a-tous.spec.md` (`A-6` à `A-9`) et son ticket 8.
 
 Décisions de l'architecte :
 
@@ -168,3 +170,4 @@ Aucune en cours. Celle du 2026-12-29 est reprise le 2026-12-30 par l'architecte 
 - 2026-12-30 — Ticket 1 du chantier 5 relu contre `main` : six des seize scripts copiés ont changé avec MAJ-agency/skills#397, sans import nouveau ; ses décisions tiennent. Session lancée (P-20), après trois refus du service de création des sessions.
 - 2026-12-30 — CI de `skills` : aucun seuil du skill `analyse-ci` dépassé. CI d'`anchorpost` : analyse complète jouée, attente médiane de 2 620 s sur 74 runs complets du 2026-12-17 au 2026-12-30, au-dessus du seuil ; la suite revient au programme `strategie-de-ci`.
 - 2026-12-30 — MAJ-agency/skills#403 (ticket 1 du chantier 5) contre-relue sans bloquant, trois retouches vérifiées, fusionnée. Aucune version publiée.
+- 2026-12-30 — Défauts de la file de fusion signalés par le premier projet : lots relevés, P-21 et P-22 prises, ticket 8 de `scripts-communs-a-tous` écrit.
