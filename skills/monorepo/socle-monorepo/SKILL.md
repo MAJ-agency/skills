@@ -25,9 +25,9 @@ Ce skill **écrit beaucoup de fichiers**. Il suppose un dépôt vide ou quasi vi
 
 Poser **la frontière en un seul tour**, chacune avec une recommandation, puis attendre. Ne pas enchaîner question par question.
 
-1. **Nom du projet** (kebab-case) — sert au nom du dépôt, au titre, aux paquets. Ex. `carnet-de-route`.
-2. **Portée npm** (sans `@`) — ex. `acme` → `@acme/carnet-de-route-api`.
-3. **Titre lisible et description en une phrase** — pour le README et les manifestes.
+1. **Nom du projet** (kebab-case) — sert au nom du dépôt, au titre, aux paquets. Ex. `carnet-de-route`. _(Recommandé : le nom du dossier du dépôt, en kebab-case.)_
+2. **Portée npm** (sans `@`) — ex. `acme` → `@acme/carnet-de-route-api`. _(Recommandé : le propriétaire du dépôt GitHub, en minuscules, lu dans `git remote get-url origin` ; sans remote, le nom du projet.)_
+3. **Titre lisible et description en une phrase** — pour le README et les manifestes. _(Recommandé : un titre et une phrase que la session propose d'après ce que la personne a dit du projet.)_
 4. **Langue de la documentation** — français ou anglais. _(Recommandé : celle de l'équipe. Les règles impératives des services restent en anglais dans les deux cas, pour rester diffables avec leur gabarit.)_
 5. **Services à installer** — choix multiple, chacun porté par son skill :
    - **api** — backend NestJS hexagonal → `/maj-skills:socle-nest-hexagonal` _(Recommandé : oui.)_
@@ -76,7 +76,7 @@ Puis **deux corrections** que graphify ne fait pas :
 
 `graphify-out/` est dans le `.gitignore` du gabarit : le graphe reste local.
 
-**Le premier graphe se construit à la main.** Les hooks git ne réextraient que le **code** (AST) ; la partie la plus utile pour comprendre l'architecture — les règles, les ADR, la méthode — est une extraction **sémantique** des documents, que seul `/graphify` lance. Après le dernier commit de l'étape 8, **invoquer `/graphify`** une fois sur le dépôt. Ensuite les hooks tiennent le code à jour, et `graphify update .` après une modification de documentation fait le reste.
+**Le premier graphe se construit à la main.** Les hooks git ne réextraient que le **code** (AST) ; la partie la plus utile pour comprendre l'architecture — les règles, les ADR, la méthode — est une extraction **sémantique** des documents, que seul `/graphify` lance. **Invoquer `/graphify` une seule fois sur le dépôt, en tout dernier** : après les commits de l'étape 8, puis ceux de la chaîne et d'Anchorpost, pour celles des deux qui sont réellement posées. Une brique cochée mais reportée ne le retarde pas, et sa pose plus tard ne le fait pas rejouer. Quand la chaîne est posée, sa garde refuse certains blocs du skill `graphify` : `docs/agents/pieges.md` donne la commande qui les remplace. Ensuite les hooks tiennent le code à jour, et `graphify update .` après une modification de documentation fait le reste.
 
 **Les plugins de skills** — `.claude/settings.json` du gabarit (posé à l'étape 2, **avant** `graphify claude install` qui y ajoute ses hooks) déclare déjà les marketplaces `mattpocock` (`mattpocock/skills`) et `maj` (`MAJ-agency/skills`) et active `mattpocock-skills@mattpocock` et `maj-skills@maj` : en local, Claude Code propose de les installer à l'ouverture du dépôt. Pour la session courante et pour un script de configuration cloud, vérifier ce qui est déjà installé (`claude plugin list`) puis :
 
@@ -171,6 +171,8 @@ L'index porte tout depuis le `git add -A` de l'étape 7 : `git reset` avant le p
 **Chaîne** cochée : pousser `main` (ce socle exige un remote GitHub), puis invoquer `/maj-skills:socle-chaine-de-production`. Il pose `tickets`, écrit ses propres commits et `docs/agents/chaine-admin.md` (develop, rulesets, labels : ce que l'admin fait à la main). Sans remote encore : le dire, et le lancer plus tard — `chantier` le réclame avant toute fille (son § 0).
 
 **Anchorpost** coché : invoquer `/maj-skills:anchorpost` **en tout dernier**, après la chaîne. Il exige `scripts/check.mjs`, `scripts/docs/index-generes.json` et le gate des tickets, et refuse sinon ; il installe la CLI, écrit le manifeste, génère le premier index et écrit ses propres commits. Sans chaîne : le dire, et le lancer plus tard.
+
+**`/graphify` en tout dernier.** L'invoquer une seule fois (étape 3) : après les commits de l'étape 8, puis ceux de la chaîne et d'Anchorpost, pour celles des deux qui sont réellement posées. Une brique cochée mais reportée ne le retarde pas.
 
 ## Ce que ce skill ne fait pas
 

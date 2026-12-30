@@ -1,6 +1,6 @@
 # Les défauts de la racine du socle, dans un dépôt sans API
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#412
 Type: bug
 Modèle: sonnet — des textes de skill, deux tickets gabarits et deux relais de hook, avec leurs bancs.
 Blocked by: 13
@@ -59,3 +59,9 @@ Relevé le 2026-12-29 par la même pose que le ticket 13, relu le 2026-12-30 sur
 ## Comments
 
 2026-12-30 — Relu seul trois fois avant le code : 5, puis 6 bloquants, tous corrigés ; aucun écart au dernier passage — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-30 — Choix pris en codant, hors de ce que le ticket écrit :
+
+- Dans `scripts/pose-du-socle.mjs`, le second paramètre de `poserLaRacineSeule` devient `{ roles, outils }` : la branche des rôles et les outils de pose s'y passent par leur nom.
+- `scripts/bancs-lisent.json` déclare le dossier `references/tickets/` pour `pose-du-socle-textes.test.mjs`, qui le lit désormais.
+- La phrase des rôles du ticket `1` dit « Le catalogue des rôles » : le test trouve ainsi le mot « rôles » et la condition dans la même ligne.

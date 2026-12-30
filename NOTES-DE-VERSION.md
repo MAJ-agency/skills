@@ -18,6 +18,22 @@ La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque pro
 
 - Mettre à jour le plugin. Rien n'est à reposer dans le projet.
 
+## 10.11.1 — 2026-12-30
+
+Spec `docs/issues/strategie-de-ci/`, ticket 14 (`A-32`) : les défauts de la racine du socle, dans un dépôt sans API.
+
+### Ce qui change
+
+- **Les huit questions de la pose ont une recommandation**, dont le nom du projet, la portée npm, le titre et la description.
+- **Le ticket `1` posé ne suppose plus d'API ni de client** : il décrit la première tranche verticale à travers les briques installées.
+- **Le ticket `7` posé dit ce qu'il reste à faire** quand la chaîne de production est posée, et quand elle ne l'est pas.
+- **`/graphify` se joue une seule fois**, après la chaîne et Anchorpost quand elles sont posées.
+- **Un hook graphify en échec ne fait plus échouer `git commit` ni `git checkout`.**
+
+### Ce qu'un projet fait pour en profiter
+
+Un projet déjà posé reprend les deux relais, `.husky/post-commit` et `.husky/post-checkout`.
+
 ## 10.11.0 — 2026-12-30
 
 Spec `docs/issues/strategie-de-ci/`, ticket 15 (`A-31`) : dans un projet, les tests des scripts installés par les skills ne jouent que si le diff touche ce qu'ils lisent.
