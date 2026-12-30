@@ -1,6 +1,6 @@
 # La commande `maj-scripts` et les scripts de suivi dans le paquet
 
-Status: ready-for-agent
+Status: Fait — PR #403
 Type: task
 Label: contre-revue
 Modèle: sonnet — quinze copies à l'octet près, une commande courte et ses tests ; aucun comportement de script à changer.
