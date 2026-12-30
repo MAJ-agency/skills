@@ -1,6 +1,6 @@
 # Les tests des scripts installés ne jouent que si le diff les touche
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#409
 Type: task
 Modèle: opus — une décision de ne pas vérifier, commune au pre-push et aux deux CI ; une liste trop courte laisse passer un script cassé.
 Blocked by: —
@@ -120,3 +120,12 @@ Le gain est un objectif, à vérifier sur le dépôt d'essai après la livraison
 ## Comments
 
 2026-12-30 — Relu seul avant le code, deux passages par deux agents neufs : trois bloquants et un doute chaque fois, tous corrigés dans le ticket. Les dernières corrections sont relues par l'architecte, sans nouveau passage — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-30 — Choix pris en codant, hors de ce que le ticket écrit :
+
+- Un processus Node lancé par un test avec un environnement réduit perdrait `NODE_OPTIONS`. Le témoin se remet donc dans l'environnement de chaque processus enfant.
+- Un fichier atteint par un lien symbolique compte pour les deux chemins, celui du lien et celui du fichier.
+- Un test d'existence sur un fichier se note à part : si le même fichier est aussi lu ou importé, le message nomme le geste le plus fort.
+- `scripts/github/pr-titre.test.mjs` reste hors de `check:bancs`, comme le dit « Hors périmètre ».
+- Dans `scripts/poses.test.mjs`, le rapporteur des tranches passe de la racine du projet posé à `scripts/` : le témoin refuserait sa lecture à la racine.
+- La liste posée compte deux chemins de plus que celle du point 1 : `apps/api/stryker.config.mjs` et `apps/api/stryker.regles.config.mjs`. Le banc `mutation-regles.test.mjs` de `socle-tests` les lit quand ils existent ; le relevé du ticket vient d'un projet sans application, où ils manquent. Trouvé par `scripts/references-posees.test.mjs`, que le témoin rendait rouge sur ces deux lectures.

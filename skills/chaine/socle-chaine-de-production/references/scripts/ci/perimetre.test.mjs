@@ -15,6 +15,7 @@ import {
   ATTENTE_MS,
   NOTE_SANS_PR,
   REGLAGES_CI,
+  BANCS_SI_TOUCHES,
   baseVerifiee,
   brancheDuCapitaine,
   decider,
@@ -24,6 +25,7 @@ import {
   github,
   executer,
   executerActions,
+  jobArrete,
   jobsLourds,
   lirePr,
   nonClasses,
@@ -437,12 +439,12 @@ test('Actions : hors API, vers un sujet comme vers develop : api faux', async ()
 // Ticket 4 de strategie-de-ci : la clé `ci` du contrat (`testDb`, `brouillon`), la branche staging, le pre-push.
 /** Le même cas sous les deux CI : `{ code, resultat }`. `job` : le job qui joue le périmètre sous Actions. */
 const CI_JOUEES = {
-  CircleCI: ({ base = 'develop', draft = false, fichiers, ci, push, comparer }) =>
-    executer({ env: env({ CIRCLE_BRANCH: push ?? 'feat/x', EVENEMENT: 'push' }), git: fauxGit(fichiers).git, chercher: async () => pr(draft, base), attendre: immediat, chemins, jobs, ci, comparer }),
-  'GitHub Actions': async ({ base = 'develop', draft = false, fichiers, ci, push, job = 'test-db', comparer }) =>
+  CircleCI: ({ base = 'develop', draft = false, fichiers, ci, push, comparer, liste = chemins }) =>
+    executer({ env: env({ CIRCLE_BRANCH: push ?? 'feat/x', EVENEMENT: 'push' }), git: fauxGit(fichiers).git, chercher: async () => pr(draft, base), attendre: immediat, chemins: liste, jobs, ci, comparer }),
+  'GitHub Actions': async ({ base = 'develop', draft = false, fichiers, ci, push, job = 'test-db', comparer, liste = chemins }) =>
     executerActions({
       env: actions(push ? { GITHUB_EVENT_NAME: 'push', GITHUB_REF_NAME: push, GITHUB_SHA: TETE } : { GITHUB_EVENT_NAME: 'pull_request', GITHUB_JOB: job }),
-      git: fauxGitActions(fichiers).git, evenement: evenementPr(draft, base), chemins, jobs, ci, comparer,
+      git: fauxGitActions(fichiers).git, evenement: evenementPr(draft, base), chemins: liste, jobs, ci, comparer,
     }),
 };
 const WEB = ['apps/web/p.tsx'];
@@ -537,6 +539,83 @@ for (const [nom, jouer] of Object.entries(CI_JOUEES)) {
     for (const base of ['develop', 'main', 'sujet/a']) for (const draft of [false, true]) assert.equal((await jouer({ base, draft, fichiers: API, comparer })).code, 0);
   });
 }
+
+// Ticket 15 de strategie-de-ci (A-31) : la PR a pu sauter les tests des scripts installés (`check:bancs`).
+const AVEC_BANCS = { ...chemins, controles: [{ nom: 'check:bancs', lit: [], horsDocumentation: ['scripts/', 'package.json'] }] };
+
+test('le périmètre porte, comme du texte, la ligne qui annonce qu’il compte les tests des scripts installés', () => {
+  assert.equal(BANCS_SI_TOUCHES, true);
+  assert.match(readFileSync(new URL('./perimetre.mjs', import.meta.url), 'utf8'), /^export const BANCS_SI_TOUCHES = true;$/m);
+});
+
+test('jobArrete : vrai aussi quand la PR a sauté les tests des scripts installés ; vers main et staging, seulement en documentation seule', () => {
+  const arrete = (branche, fichiers, liste = AVEC_BANCS) => jobArrete(fichiers, { branche, chemins: liste, jobs });
+  assert.equal(arrete('develop', API), true, 'test-db a joué, les tests des scripts non');
+  assert.equal(arrete('develop', [...API, 'scripts/chaine/passer.sh']), false, 'tout a joué');
+  assert.equal(arrete('develop', API, chemins), false, 'sans `horsDocumentation`, ces tests jouent toujours');
+  for (const branche of ['main', 'staging']) assert.equal(arrete(branche, API), false, branche);
+  for (const branche of ['develop', 'main', 'staging']) assert.equal(arrete(branche, DOC), true, `${branche}, documentation seule`);
+});
+
+/** L'API GitHub d'une PR fusionnée, verte, au commit `sha` ; la CI du commit précédent rend `parentVert`. Pour `comparerFusion`. */
+function apiDUneFusion(sousActions, { sha, parent, branche, parentVert }) {
+  const tete = 'd'.repeat(40);
+  const h = (heure) => `2026-01-05T${heure}:00Z`;
+  const laPr = { number: 12, merged_at: h('12:00'), merge_commit_sha: sha, created_at: h('08:00'), draft: false, base: { ref: branche }, head: { sha: tete, label: 'o:feat/x' } };
+  const jobsCi = ['perimetre', 'qualite', 'test-db'];
+  const app = { id: 1, slug: 'github-actions' };
+  const run = (event, conclusion) => ({ total_count: 1, workflow_runs: [{ id: 1, check_suite_id: 1, event, path: '.github/workflows/ci.yml', head_branch: event === 'push' ? branche : 'feat/x', created_at: h('09:00'), status: 'completed', conclusion }] });
+  const checks = (conclusion) => ({ total_count: 2, check_runs: ['qualite', 'test-db'].map((name, i) => ({ id: i + 1, name, app, check_suite: { id: 1 }, status: 'completed', conclusion, started_at: h('09:01') })) });
+  const statuts = (state) => jobsCi.flatMap((j, i) => ['pending', state].map((s, k) => ({ id: 2 * i + k + 1, context: `ci/circleci: ${j}`, state: s, created_at: h(k ? '09:20' : '09:01'), target_url: `https://app.circleci.com/workflow/${'0'.repeat(36)}/job/${j}` })));
+  const duParent = parentVert ? 'success' : 'failure';
+  return async (chemin) => {
+    const { pathname, searchParams } = new URL(chemin, 'http://x/');
+    const reponses = {
+      pulls: [],
+      [`commits/${sha}/pulls`]: [laPr],
+      [`commits/${tete}/pulls`]: [laPr],
+      [`git/commits/${sha}`]: { tree: { sha: 'c'.repeat(40) } },
+      [`git/commits/${tete}`]: { tree: { sha: 'c'.repeat(40) } },
+      [`rules/branches/${branche}`]: [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: sousActions ? 'qualite' : 'ci/circleci: qualite' }] } }],
+      [`branches/${branche}`]: { protection: { enabled: false } },
+      'issues/12/events': [],
+      'actions/runs': searchParams.get('head_sha') === parent ? run('push', duParent) : run('pull_request', 'success'),
+      [`commits/${parent}/check-runs`]: checks(duParent),
+      [`commits/${tete}/check-runs`]: sousActions ? checks('success') : { total_count: 0, check_runs: [] },
+      [`commits/${parent}/statuses`]: sousActions ? [] : statuts(duParent),
+      [`commits/${tete}/statuses`]: sousActions ? [] : statuts('success'),
+    };
+    const cle = pathname.slice(1);
+    if (!(cle in reponses)) throw new Error(`appel inattendu : ${chemin}`);
+    return { corps: reponses[cle], suite: false };
+  };
+}
+
+for (const [nom, jouer] of Object.entries(CI_JOUEES))
+  test(`${nom}, après la fusion d’une PR d’API qui a sauté les tests des scripts installés : commit précédent rouge, contrôle complet ; vert, arrêt ; décision en erreur, contrôle complet même vert`, async () => {
+    const { comparerFusion } = await import('./comparer-fusion.mjs');
+    const sousActions = nom === 'GitHub Actions';
+    // Les sha du faux git ne sont pas hexadécimaux : la comparaison les refuserait.
+    const vrais = { sha: 'a'.repeat(40), parent: 'e'.repeat(40) };
+    const comparer = (parentVert) => (cas) =>
+      comparerFusion({
+        ...cas, ...vrais, ci: sousActions ? 'actions' : 'circleci', proprietaire: 'o', attendre: immediat,
+        lire: apiDUneFusion(sousActions, { ...cas, ...vrais, parentVert }),
+        config: () => 'workflows:\n  push:\n    jobs:\n      - perimetre\n      - qualite\n      - test-db\n',
+      });
+    const pret = async (cas) => (await jouer({ push: 'develop', fichiers: API, liste: AVEC_BANCS, ...cas })).resultat;
+    const rouge = await pret({ comparer: comparer(false) });
+    assert.equal(rouge.pret, true, rouge.notes[1]);
+    assert.match(rouge.notes[1], /^Contrôle complet : .*rouge.*commit précédent de develop/);
+    const vert = await pret({ comparer: comparer(true) });
+    assert.equal(vert.pret, false, vert.notes[1]);
+    // Une PR qui a tout joué n'a pas besoin du commit précédent.
+    assert.equal((await pret({ fichiers: [...API, 'scripts/x.mjs'], comparer: comparer(false) })).pret, false);
+    const enErreur = { ...chemins, get controles() { throw new Error('liste cassée'); } };
+    const erreur = await pret({ liste: enErreur, comparer: comparer(true) });
+    assert.equal(erreur.pret, true);
+    assert.match(erreur.notes[1], /^Contrôle complet : .*liste cassée/);
+  });
 
 test('CircleCI : un pipeline lancé à la main, ou par un autre événement qu’un push, joue tout sans comparer', async () => {
   for (const evenement of ['api', 'schedule', '', undefined])
