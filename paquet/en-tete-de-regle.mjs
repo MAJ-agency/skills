@@ -1,9 +1,13 @@
-// La lecture de l'en-tête d'une règle, sans bibliothèque YAML : `enTeteDeRegle` et `casDeRegle`.
+// La lecture de l'en-tête d'une règle, sans bibliothèque YAML : `enTeteDeRegle` et `casDeRegle`, et la lecture des règles
+// de l'index : `reglesDeLIndex`.
 // Copie de celles de `double-relecture.mjs` (skill fusionner du plugin), avec tout ce qu'elles appellent, corps
 // inchangés. Les deux copies se corrigent ensemble : `scripts/paquet-et-plugin.test.mjs` garde la parité, tant que la
 // famille du capitaine n'est pas entrée dans le paquet (spec paquet-des-skills, A-7).
 const NIVEAUX = ['low', 'medium', 'high'];
 const HORS_VIGUEUR = ['rejected', 'obsolete'];
+const INDEX = 'anchorpost/anchorpost.json';
+// Comparable : NFC, majuscules puis minuscules.
+const comparable = (s) => s.normalize('NFC').toUpperCase().toLowerCase();
 
 /** Une lecture en échec : elle ne vaut jamais « non exigée ». */
 export class Illisible extends Error {}
@@ -400,4 +404,29 @@ export function casDeRegle(contenu) {
   const lus = extensions instanceof Map ? extensions.get('casNonRetenus') : undefined;
   const casNonRetenus = lus === undefined ? [] : Array.isArray(lus) ? lus.map((e) => (e instanceof Map ? { id: texteDe(e.get('id')), reason: texteDe(e.get('reason')) } : { id: null, reason: null })) : null;
   return { cas, genres, casNonRetenus };
+}
+
+// ── L'index Anchorpost ────────────────────────────────────────────────────────────────────────────────────────────
+/** Les règles d'un index au pivot 2 ou 3 : Map clé comparable → `{ cle, niveau, code, enVigueur }`. Autre chose : `Illisible`. */
+export function reglesDeLIndex(texte) {
+  let index;
+  try {
+    index = JSON.parse(texte);
+  } catch {
+    illisible(`${INDEX} n'est pas du JSON`);
+  }
+  if (index === null || typeof index !== 'object' || Array.isArray(index)) illisible(`${INDEX} n'est pas un objet`);
+  if (index.schema !== '2' && index.schema !== '3') illisible(`${INDEX} de schéma ${JSON.stringify(index.schema)} : ce lecteur lit "2" et "3"`);
+  if (!Array.isArray(index.rules)) illisible(`${INDEX} sans liste \`rules\``);
+  const regles = new Map();
+  for (const r of index.rules) {
+    if (typeof r?.key !== 'string' || r.key === '') illisible(`${INDEX} : une règle sans \`key\``);
+    if (regles.has(comparable(r.key))) illisible(`${INDEX} : deux entrées pour ${r.key}`);
+    const niveau = r.criticality === undefined ? null : r.criticality?.level;
+    if (niveau !== null && !NIVEAUX.includes(niveau)) illisible(`${INDEX} : \`criticality.level\` de ${r.key} illisible`);
+    const code = r.code ?? [];
+    if (!Array.isArray(code) || code.some((p) => typeof p !== 'string')) illisible(`${INDEX} : \`code\` de ${r.key} illisible`);
+    regles.set(comparable(r.key), { cle: r.key, niveau, code, enVigueur: !HORS_VIGUEUR.includes(r.validation?.status) });
+  }
+  return regles;
 }
