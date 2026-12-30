@@ -481,6 +481,8 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
   };
 
   let apresFusion = 0;
+  // Deux PR peuvent porter le même commit de fusion : ses runs de push ne comptent qu'une fois.
+  const fusionsComptees = new Set();
   /** Toutes les lectures d'une PR. */
   const lirePr = async (pr) => {
     const evenements = await essayer("evenements", () => api.liste(`/issues/${pr.numero}/events`));
@@ -499,8 +501,10 @@ export const lirePeriode = async ({ depot, bornes, ci: ciVoulue, workflow = WORK
     await lireRuns(pr, evenements, brouillonA(evenements ?? [], pr.brouillon));
     if (!complete) return;
 
-    if (ci === "actions") apresFusion += (pousses ?? []).filter((r) => r.path?.split("@")[0] === workflow && r.event === "push" && r.head_sha === pr.fusion).length;
-    else if (pr.fusion) {
+    if (ci === "actions") {
+      if (!fusionsComptees.has(pr.fusion)) apresFusion += (pousses ?? []).filter((r) => r.path?.split("@")[0] === workflow && r.event === "push" && r.head_sha === pr.fusion).length;
+      fusionsComptees.add(pr.fusion);
+    } else if (pr.fusion) {
       const runs = await essayer("apresFusion", async () => runsCircleci(pr.fusion, await api.liste(`/commits/${pr.fusion}/statuses`), () => false, pr.fusionnee));
       apresFusion += runs?.length ?? 0;
     }

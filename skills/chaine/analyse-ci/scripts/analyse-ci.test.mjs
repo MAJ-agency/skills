@@ -346,6 +346,8 @@ test("runs d'après fusion : absents de lecture, comptés à part dans complete"
   assert.deepEqual([i.attente.valeur, i.ciParPr.valeur, i.tauxEchec.valeur[0].echecs], [600, 1, 0]);
   assert.doesNotMatch(await texte(depot), /après fusion/);
   assert.equal((await complete(depot)).apresFusion.valeur, 1);
+  const meme = [...depot.prs, pr(2, { merge_commit_sha: "fusion1" })];
+  assert.equal((await complete({ ...depot, prs: meme })).apresFusion.valeur, 1, "deux PR du même commit de fusion");
   assert.match(await texte(depot, { complete: true }), /Runs d'après fusion, hors des mesures ci-dessus : 1/);
 });
 
@@ -742,12 +744,21 @@ test("un 429 pour limite atteinte arrête de même ; un 502 et un 403 d'une autr
   assert.deepEqual(await essais("gh: Resource not accessible by integration (HTTP 403)"), [2, null]);
 });
 
+test("après un refus sur une PR, les PR en cours ne lancent plus aucun appel", async () => {
+  const gh = fauxGh({ ...deux(3), echec: (c) => (c === "/issues/1/events" ? REFUS : null) });
+  await assert.rejects(lire({}, { gh }), /API rate limit exceeded/);
+  await new Promise((suite) => setImmediate(suite));
+  const depuis = gh.appels.findIndex((a) => a[3].includes("/issues/1/events"));
+  const apres = gh.appels.slice(depuis + 1).filter((a) => !a[3].includes("/events"));
+  assert.deepEqual(apres, []);
+});
+
 test("limite atteinte, en ligne de commande : un seul essai, plus aucun appel, sortie 2, aucun rapport ni heure", (t) => {
   const dossier = mkdtempSync(join(tmpdir(), "analyse-ci-"));
   t.after(() => rmSync(dossier, { recursive: true, force: true }));
   const env = { ...process.env, PATH: `${dossier}${delimiter}${dirname(process.execPath)}` };
   // `refuse` : l'expression des adresses refusées.
-  const jouer = (refuse) => {
+  const jouer = (refuse, reste = 14000) => {
     const journal = join(dossier, "appels.txt");
     rmSync(journal, { force: true });
     writeFileSync(
@@ -755,7 +766,7 @@ test("limite atteinte, en ligne de commande : un seul essai, plus aucun appel, s
       `#!${process.execPath}
 const a = process.argv.at(-1);
 require("node:fs").appendFileSync(${JSON.stringify(journal)}, a + "\\n");
-if (a === "rate_limit") { console.log('{"resources":{"core":{"remaining":14000,"reset":1798675200}}}'); process.exit(0); }
+if (a === "rate_limit") { console.log('{"resources":{"core":{"remaining":${reste},"reset":1798675200}}}'); process.exit(0); }
 if (${refuse}.test(a)) { console.error(${JSON.stringify(REFUS)}); process.exit(1); }
 const merged_at = new Date().toISOString();
 if (/\\/pulls\\?/.test(a)) console.log(JSON.stringify([1, 2, 3].map((n) => ({ number: n, draft: false, created_at: merged_at, merged_at, merge_commit_sha: "f", head: { ref: "b" + n, sha: "t", repo: null } }))));
@@ -769,11 +780,15 @@ else console.log("[]");
     const r = spawnSync(process.execPath, [SCRIPT, "lecture", "--depot", DEPOT], { encoding: "utf8", env });
     assert.equal(r.status, 2, r.stderr);
     assert.equal(r.stdout, "");
-    assert.match(r.stderr, /Refus : repos\/maj\/jouet\/.*API rate limit exceeded for user ID 1/);
-    assert.doesNotMatch(r.stderr, /remise à zéro|UTC/);
+    if (reste === 0) assert.match(r.stderr, /il ne reste aucun appel, remise à zéro à 2026-12-31 00:00:00 UTC/);
+    else {
+      assert.match(r.stderr, /Refus : repos\/maj\/jouet\/.*API rate limit exceeded for user ID 1/);
+      assert.doesNotMatch(r.stderr, /remise à zéro|UTC/);
+    }
     return readFileSync(journal, "utf8").trim().split("\n");
   };
   assert.equal(jouer("/repos/").length, 2, "rate_limit, puis un seul essai");
+  assert.deepEqual(jouer("/repos/", 0), ["rate_limit"]);
   const appels = jouer("/events/");
   const refuses = appels.filter((a) => a.includes("/events"));
   assert.equal(new Set(refuses).size, refuses.length, "aucun appel refusé n'est rejoué");
