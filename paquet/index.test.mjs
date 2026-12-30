@@ -13,8 +13,8 @@ test("package.json porte exactement les clés de la décision 1", () => {
     type: "module",
     engines: { node: ">=22" },
     exports: { ".": "./index.mjs", "./preuves": "./preuves.mjs" },
-    bin: { "maj-preuves": "./maj-preuves.mjs" },
-    files: ["index.mjs", "preuves.mjs", "preuves-grille.json", "en-tete-de-regle.mjs", "maj-preuves.mjs"],
+    bin: { "maj-preuves": "./maj-preuves.mjs", "maj-scripts": "./maj-scripts.mjs" },
+    files: ["index.mjs", "preuves.mjs", "preuves-grille.json", "en-tete-de-regle.mjs", "maj-preuves.mjs", "maj-scripts.mjs", "scripts"],
     license: "UNLICENSED",
     publishConfig: { registry: "https://npm.pkg.github.com" },
   });
