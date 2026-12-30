@@ -30,9 +30,11 @@ Dans un projet sans API, le formulaire demande quand jouer `test-db`, et propose
 4. **La clé `sansApi`.** `check:ci` l'accepte, avec `true` pour seule valeur. Le gabarit `chaine.json` ne la porte pas ; son `$comment` dit qui l'écrit et qui la retire. Rien d'autre ne la lit : ni `perimetre.mjs`, ni le hook.
 5. **Ce que la session dit**, en une ligne, avant le premier appel. Le texte est dans `formulaire-ci.json`, sous `sansApi.annonce` : « Ce projet n'a pas d'API : les questions sur les tests de base de données ne vous sont pas posées. Elles le seront à l'arrivée de l'API. »
 6. **La repose sans API**, dans « La repose des réglages de CI » d'`architecte/SKILL.md`. Les points 1 à 5 y valent, avec une différence : un réglage dont la question ne se pose pas garde sa valeur en place, et prend la valeur recommandée si elle est inconnue ou si la personne garde tous les réglages recommandés.
+   - Avant l'affichage, l'architecte retire `test-db` des valeurs en place de `brouillon` et de `prePush` : `qualite` et `test-db` devient `qualite`. Une valeur revenue au défaut suit la règle actuelle du retour au défaut (`ci.ecarts`, ADR « remplacée »).
+   - Il le dit en une ligne, sous `sansApi.retrait` : « Les tests de base de données sont retirés des réglages en place, car ce projet n'a pas d'API. » Rien à retirer : la ligne ne s'affiche pas.
 7. **L'arrivée de l'API.** `apps/api/` existe et `ci.sansApi` vaut `true` : les questions n'ont jamais été posées.
    - C'est un troisième cas où cette repose se joue, avec la demande du produit et l'absence de la clé `ci`.
-   - L'architecte joue la repose ordinaire entière, celle d'un projet avec API, avec les valeurs en place. Chaque réponse y a son sens habituel. Puis il retire `sansApi`, quelle que soit la réponse : la clé ne sert qu'à déclencher cette repose.
+   - L'architecte joue la repose ordinaire entière, celle d'un projet avec API. `testDb`, `brouillon` et `prePush` y comptent comme « inconnus », puisque la personne n'a jamais vu tous leurs choix : « Garder les réglages en place » les pose donc, comme tout réglage inconnu. Les autres réponses ont leur sens habituel. Puis il retire `sansApi`, quelle que soit la réponse : la clé ne sert qu'à déclencher cette repose.
    - Le skill `socle-nest-hexagonal`, quand la chaîne est posée et que la clé porte `sansApi`, dit à la personne que cette repose est à faire. Il ne pose pas les questions lui-même.
 8. **La version** : la mineure suivante de `main`, avec sa note. Un projet déjà posé reprend `scripts/verify/ci.mjs`. Un projet posé sans API avant cette version a déjà répondu à ces questions : il n'a pas la clé, et rien ne change pour lui.
 
@@ -43,7 +45,10 @@ Sauf mention contraire, dans `skills/chaine/socle-chaine-de-production/scripts/f
 | Comportement | Preuve |
 | --- | --- |
 | Sans API, le second appel pose `apresFusionDevelop` et `brouillon` seulement ; `brouillon` a deux options ; chaque question respecte les bornes de l'outil | test neuf, et le test actuel des bornes, étendu à la variante |
-| Sans API, aucun texte affiché ne cite `test-db` ; « base de données » n'est que dans l'annonce | test neuf |
+| Sans API, aucun texte affiché ne cite `test-db`, valeur en place comprise, à la pose comme à la repose ; « base de données » n'est que dans `sansApi.annonce` et `sansApi.retrait` | test neuf |
+| « La repose des réglages de CI » dit de retirer `test-db` des valeurs en place de `brouillon` et de `prePush` avant l'affichage ; `sansApi.retrait` est, mot pour mot, le texte du point 6 | test neuf |
+| Une chaîne posée sans API avec les valeurs ainsi réduites passe `check:ci` : `prePush` sans écart, `brouillon` à `qualite` avec son ADR | test neuf |
+| À l'arrivée de l'API, « La repose des réglages de CI » compte `testDb`, `brouillon` et `prePush` comme inconnus, et « Garder les réglages en place » les pose | test neuf |
 | `sansApi.annonce` est, mot pour mot, le texte du point 5 | test neuf |
 | L'exemple de « Garder tous les réglages recommandés » est, mot pour mot, celui du point 2, avec et sans API | test neuf |
 | Avec une API, les questions, leurs options et leur ordre ne changent pas, à cet exemple près | test neuf |
