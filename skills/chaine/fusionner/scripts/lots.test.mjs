@@ -1073,12 +1073,12 @@ test("un hook git qui change le contenu du commit d'index ou de la mise à jour 
   const { d: e } = await lotOuvert();
   avancerDevelop(e, "autre", { "docs/z.md": "z\n" });
   poserHook(e, "pre-merge-commit", "echo reformaté >> docs/z.md\ngit add docs/z.md");
-  const suite = surveillerGit(e);
+  const poussesDuLot = surveillerGit(e);
   const s = await reprendre(e);
   gitNormal(e);
   assert.equal(s.status, 3, sortie(s));
   assert.match(dernier(s), /un hook git a changé le contenu d'un commit du lot \([0-9a-f]{7}\) à la mise à jour avec develop : rien n'est poussé/);
-  assert.deepEqual(suite().filter((l) => /^push /.test(l)), []);
+  assert.deepEqual(poussesDuLot().filter((l) => /^push /.test(l)), []);
   assert.equal(pull(e, 33).state, "closed");
   assert.match(pull(e, 33).commentaires.at(-1), /un hook git a changé le contenu/);
   assert.deepEqual(fusions(e), []);
