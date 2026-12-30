@@ -9,13 +9,13 @@ Spec `docs/issues/scripts-communs-a-tous/`, ticket 9 (`A-10`) : la reprise d'un 
 ### Ce qui change
 
 - **La reprise vérifie que le lot ne contient que ses PR** avant d'installer ou d'exécuter quoi que ce soit. Un commit que le capitaine n'écrit pas ferme le lot, et le journal nomme ce commit.
-- **La reprise régénère les index du lot** avant de lire sa CI. Un index différent de ce que sa `commande` produit ferme le lot.
 - **Chaque PR de la liste est relue et jugée éligible dès la reprise**, comme juste avant la fusion.
 - **Une panne de git ou d'un contrôle laisse le lot ouvert** : la boucle le reprend au tour suivant.
 - **Une PR qui partage des commits avec une PR du lot attend le lot suivant**, comme une PR dont un hook git change le contenu à la fusion.
-- **Un hook git qui change un commit d'index ou une mise à jour du lot arrête le lot avant son push**, et la boucle passe les PR seules.
-- **Un index généré sans `commande` se compare comme tout fichier** : dans un lot, son conflit n'est plus résolu par le capitaine.
-- **Les réglages git de la machine ne changent plus le contenu d'un lot** : `lot.sh` fixe ceux qui jouent sur une fusion.
+- **Un hook git qui change autre chose que des index régénérés**, dans un commit d'index ou une mise à jour du lot, arrête le lot avant son push, et la boucle passe les PR seules.
+- **La mise à jour du lot avec develop installe les dépendances** avant de régénérer les index.
+- **Un index généré sans `commande` se compare comme tout fichier** : dans un lot, son conflit n'est plus résolu par le capitaine. Le contenu d'un index à `commande` n'est pas jugé à la reprise : le lot suivant, ou la mise à jour suivante, le régénère.
+- **`lot.sh` fixe trois réglages git**, quelle que soit la configuration de la machine : `merge.directoryRenames=conflict`, `merge.renames=true` et `diff.algorithm=histogram`. Un lot se recalcule ainsi à l'identique sur une autre machine.
 
 ### Ce qu'un projet fait pour en profiter
 
