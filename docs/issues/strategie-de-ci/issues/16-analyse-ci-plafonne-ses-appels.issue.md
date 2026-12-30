@@ -1,6 +1,6 @@
 # `analyse-ci` plafonne ses appels à GitHub
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#408
 Type: bug
 Modèle: sonnet — un seul script et son banc, qui a déjà un faux `gh`.
 Blocked by: —
@@ -89,3 +89,10 @@ Sauf mention contraire, dans `skills/chaine/analyse-ci/scripts/analyse-ci.test.m
 ## Comments
 
 2026-12-30 — Relu seul trois fois avant le code : 9, 4, puis 3 bloquants, tous corrigés. Les dernières corrections ont été relues par l'architecte, sans nouveau passage — maj-skills:axe-de-relecture, Sonnet
+
+2026-12-30 — Choix pris en codant, hors de ce que le ticket écrit :
+
+- La ligne « Refusés sans démarrer » ne porte pas la taille de l'échantillon : elle n'est pas un des indicateurs, et la tête de la sortie la donne.
+- `rate_limit` n'est pas rejoué : un échec le rend « illisible ».
+- La recherche du fichier de la CI se fait en deux appels l'un après l'autre, pour qu'aucun second appel ne soit parti au premier refus.
+- Sous GitHub Actions, un commit de fusion porté par deux PR lues ne compte ses runs d'après fusion qu'une fois.

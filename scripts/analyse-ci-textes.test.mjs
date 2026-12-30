@@ -52,6 +52,20 @@ test("architecte, § 1 : la lecture à chaque session, les trois indicateurs au 
     assert.ok(ligne.includes(attendu), attendu);
 });
 
+test("le plafond d'appels : le skill dit ce qu'il faut savoir, et l'architecte écrit la taille de l'échantillon", () => {
+  assert.match(SKILL, /^argument-hint: '.*\[--appels <n>\]'$/m);
+  const plafond = section(SKILL, "## Le plafond d'appels");
+  for (const attendu of [
+    "Toutes les sessions partagent cette limite",
+    "1 000 appels par lecture. `--appels <n>` donne un autre plafond",
+    "Ce chiffre ne garantit rien",
+    "**Au premier refus pour limite atteinte**, le script s'arrête en erreur (sortie 2), sans rapport",
+    "échantillon : <n> PR sur <N>",
+  ])
+    assert.ok(plafond.includes(attendu), attendu);
+  assert.ok(section(lire("skills/chaine/architecte/SKILL.md"), "## 1. Vérifier l'environnement").includes("il écrit sa taille avec les indicateurs (« échantillon : <n> PR sur <N> »)"));
+});
+
 test("socle-chaine-de-production renvoie à l'analyse avant de remplacer la CI d'un dépôt", () => {
   const terrain = section(lire("skills/chaine/socle-chaine-de-production/SKILL.md"), "## Avant de commencer — vérifier le terrain");
   const ligne = terrain.split("\n").find((l) => l.includes("**Le dépôt a déjà une CI**"));
