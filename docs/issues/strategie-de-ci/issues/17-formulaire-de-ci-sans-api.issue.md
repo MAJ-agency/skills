@@ -28,12 +28,11 @@ Dans un projet sans API, le formulaire demande quand jouer `test-db`, et propose
    L'exemple de « Garder tous les réglages recommandés » parle des tests de base de données. Il devient, avec ou sans API : « Par exemple, la CI ne joue aucun job du projet sur un brouillon. »
 3. **Ce qui s'écrit.** Une question qui ne se pose pas écrit sa première option : `testDb` vaut `si-concerne`, `prePush` vaut `qualite`. `brouillon` et `apresFusionDevelop` suivent les réponses. La clé `ci` reçoit aussi `"sansApi": true`. Ces valeurs ne sont pas des écarts : ni raison, ni ADR.
 4. **La clé `sansApi`.** `check:ci` l'accepte, avec `true` pour seule valeur. Le gabarit `chaine.json` ne la porte pas ; son `$comment` dit qui l'écrit et qui la retire. Rien d'autre ne la lit : ni `perimetre.mjs`, ni le hook.
-5. **Ce que la session dit**, en une ligne, avant le premier appel. Le texte est dans `formulaire-ci.json`, sous `sansApi.annonce` : « Ce projet n'a pas d'API : les réglages des tests de base de données gardent leur valeur recommandée, et vous seront demandés à l'arrivée de l'API. »
+5. **Ce que la session dit**, en une ligne, avant le premier appel. Le texte est dans `formulaire-ci.json`, sous `sansApi.annonce` : « Ce projet n'a pas d'API : les questions sur les tests de base de données ne vous sont pas posées. Elles le seront à l'arrivée de l'API. »
 6. **La repose sans API**, dans « La repose des réglages de CI » d'`architecte/SKILL.md`. Les points 1 à 5 y valent, avec une différence : un réglage dont la question ne se pose pas garde sa valeur en place, et prend la valeur recommandée si elle est inconnue ou si la personne garde tous les réglages recommandés.
 7. **L'arrivée de l'API.** `apps/api/` existe et `ci.sansApi` vaut `true` : les questions n'ont jamais été posées.
    - C'est un troisième cas où cette repose se joue, avec la demande du produit et l'absence de la clé `ci`.
-   - L'architecte pose en un appel les questions `testDb`, `brouillon` et `prePush`, entières, avec la valeur en place, sans la question `reglages`. Il écrit les réponses et retire `sansApi`. Un écart suit la règle de la pose.
-   - Si la repose a aussi une autre raison, le reste du formulaire suit, sans ces trois questions.
+   - L'architecte joue la repose ordinaire entière, celle d'un projet avec API, avec les valeurs en place. Chaque réponse y a son sens habituel. Puis il retire `sansApi`, quelle que soit la réponse : la clé ne sert qu'à déclencher cette repose.
    - Le skill `socle-nest-hexagonal`, quand la chaîne est posée et que la clé porte `sansApi`, dit à la personne que cette repose est à faire. Il ne pose pas les questions lui-même.
 8. **La version** : la mineure suivante de `main`, avec sa note. Un projet déjà posé reprend `scripts/verify/ci.mjs`. Un projet posé sans API avant cette version a déjà répondu à ces questions : il n'a pas la clé, et rien ne change pour lui.
 
@@ -45,12 +44,14 @@ Sauf mention contraire, dans `skills/chaine/socle-chaine-de-production/scripts/f
 | --- | --- |
 | Sans API, le second appel pose `apresFusionDevelop` et `brouillon` seulement ; `brouillon` a deux options ; chaque question respecte les bornes de l'outil | test neuf, et le test actuel des bornes, étendu à la variante |
 | Sans API, aucun texte affiché ne cite `test-db` ; « base de données » n'est que dans l'annonce | test neuf |
-| Avec une API, les questions, leurs options et leur ordre ne changent pas | test neuf |
+| `sansApi.annonce` est, mot pour mot, le texte du point 5 | test neuf |
+| L'exemple de « Garder tous les réglages recommandés » est, mot pour mot, celui du point 2, avec et sans API | test neuf |
+| Avec une API, les questions, leurs options et leur ordre ne changent pas, à cet exemple près | test neuf |
 | Une chaîne posée avec chaque réponse possible sans API et `sansApi` passe `check:ci`, sans ADR pour `testDb` et `prePush`, sous les deux CI | test neuf |
 | `sansApi` à `false`, ou d'un autre type, est refusé ; une clé `ci` sans `sansApi` passe | `skills/chaine/socle-chaine-de-production/references/scripts/verify/ci.test.mjs`, test neuf |
 | Le gabarit `chaine.json` ne porte pas `sansApi`, et son `$comment` la décrit | test neuf |
 | L'étape 1 dit le critère `apps/api/`, ce qui se retire, les valeurs écrites et l'annonce, sans recopier le formulaire ; l'étape 2 dit d'écrire `sansApi` | test neuf |
-| « La repose des réglages de CI » dit la repose sans API et ses valeurs, le troisième cas, ses trois questions, et le retrait de `sansApi` | test neuf |
+| « La repose des réglages de CI » dit la repose sans API et ses valeurs, le troisième cas, la repose entière qu'il déclenche, et le retrait de `sansApi` quelle que soit la réponse | test neuf |
 | `socle-nest-hexagonal` signale la repose à faire quand la clé porte `sansApi` | `scripts/pose-du-socle-textes.test.mjs`, test neuf |
 | La note nomme `scripts/verify/ci.mjs`, à reprendre dans un projet déjà posé | même fichier, test neuf |
 | La première note est celle de la version de `plugin.json` | `scripts/depot.test.mjs`, ses tests actuels |
