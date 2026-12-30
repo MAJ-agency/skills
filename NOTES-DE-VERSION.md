@@ -2,6 +2,21 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.10.1 — 2026-12-30
+
+Spec `docs/issues/dependances-hors-sujet/`, ticket 1 : un paquet accordé à un ticket sans sujet s'installe.
+
+### Ce qui change
+
+- **Le hook `garde-commandes` lit aussi la ligne `Dépendances:` sur `develop`** quand le ticket ne déclare pas de sujet. Un ticket qui en déclare un se lit toujours sur ce sujet seul.
+- **La copie locale peut n'avoir que la branche de la session.** Le hook récupère lui-même les commits qui lui manquent, sans créer ni déplacer de branche.
+- **Le refus dit sa cause** : le paquet n'est pas sur la ligne, ou la ligne n'a pas pu être lue.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer `scripts/agent/garde-commandes.mjs` et `scripts/agent/regles.mjs` avec leurs bancs, `docs/agents/chaine-de-production.md` et le fragment « Fusion vers develop » de `CLAUDE.md` (`socle-chaine-de-production`).
+- Vérifier dans `.claude/settings.json` que `garde-commandes` porte `"timeout": 60` et `"onFailure": "block"` : récupérer les commits manquants prend plus de temps qu'avant.
+
 ## 10.10.0 — 2026-12-29
 
 Trois skills : un pour faire jouer une recette par un agent, deux pour le planning d'un produit.

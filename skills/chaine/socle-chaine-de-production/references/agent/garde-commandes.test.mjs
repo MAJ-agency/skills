@@ -1,9 +1,9 @@
 // Le hook garde-commandes sur un dépôt jouet : la ligne `Dépendances:` du ticket ne compte que lue
-// sur `origin/sujet/*`. Les hooks sont copiés dans un dossier `scripts/` jouet, avec
+// aux sommets d'`origin`, sur les sujets ou sur `develop`. Les hooks sont copiés dans un dossier `scripts/` jouet, avec
 // `scripts/docs/identifiants.mjs` (skill `socle-monorepo`), comme dans un projet ; CLAUDE_PROJECT_DIR
 // désigne le clone de travail.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -380,4 +380,200 @@ test('la ligne `Dépendances:` se lit sur un sujet dont la liste de docs/ dépas
   alourdirDocs(d, 'sujet/demo');
   d.git('checkout', '-q', '-f', branche);
   passe(lancer(d, 'pnpm add leaflet'));
+});
+
+// ── dependances-hors-sujet, ticket 1 : la ligne se lit aux sommets d'`origin`, `develop` comprise ────────────────
+
+const { RAISON_DEPENDANCE_ABSENTE, RAISON_DEPENDANCE_ILLISIBLE } = await import(new URL('regles.mjs', import.meta.url).href);
+/** Refusée parce que la ligne lue ne porte pas le paquet. */
+const refuseAbsent = (r, message) => {
+  assert.equal(r.status, 2, message ?? r.stdout);
+  assert.equal(r.stderr, `${RAISON_DEPENDANCE_ABSENTE}\n`, message);
+};
+/** Refusée parce que la ligne ne se lit pas. */
+const refuseIllisible = (r, message) => {
+  assert.equal(r.status, 2, message ?? r.stdout);
+  assert.equal(r.stderr, `${RAISON_DEPENDANCE_ILLISIBLE}\n`, message);
+};
+
+const BRANCHE = 'feat/spec-all-demo-1-01-carte';
+const SPEC = 'docs/features/demo/all/SPEC_ALL_DEMO-1-demo.spec.md';
+const COPIE = 'docs/demo-bis/all/issues/SPEC_ALL_DEMO-1-demo.01.issue.md';
+
+/**
+ * Pousse sur `branche` d'`origin` un commit parti de `depuis`, sans rien changer à la copie locale que ce que `git push`
+ * y écrit : la branche courante est reprise ensuite. `fichiers` : `{ chemin: contenu }`.
+ */
+function pousser(d, branche, fichiers, depuis = 'origin/develop') {
+  d.git('checkout', '-q', '--detach', depuis);
+  for (const [chemin, contenu] of Object.entries(fichiers)) {
+    mkdirSync(join(d.travail, chemin, '..'), { recursive: true });
+    writeFileSync(join(d.travail, chemin), contenu);
+    d.git('add', chemin);
+  }
+  d.git('commit', '-q', '--allow-empty', '-m', `écrit ${branche}`);
+  d.git('push', '-q', 'origin', `HEAD:refs/heads/${branche}`);
+  d.git('checkout', '-q', BRANCHE);
+}
+
+/**
+ * Dépôt jouet dont `origin` porte `develop` (ses `fichiers`) et les `sujets` (`{ 'sujet/x': fichiers }`), la session sur la
+ * branche du ticket. `neuf` : la copie locale est refaite avec la seule branche de la session, comme en session cloud ;
+ * elle n'a alors ni les refs ni les commits des autres branches qui ont avancé depuis.
+ */
+function depotOrigine({ develop = {}, sujets = {}, neuf = false } = {}) {
+  const d = depot('Modèle: sonnet');
+  d.git('push', '-q', 'origin', '--delete', 'sujet/demo');
+  if (neuf) d.git('push', '-q', 'origin', `${BRANCHE}:refs/heads/${BRANCHE}`);
+  pousser(d, 'develop', develop);
+  for (const [sujet, fichiers] of Object.entries(sujets)) pousser(d, sujet, fichiers);
+  if (!neuf) {
+    d.git('merge', '-q', '--ff-only', 'origin/develop');
+    return d;
+  }
+  const travail = join(d.racine, 'neuf');
+  // `file://` : par un chemin nu, git copierait tous les objets d'`origin`.
+  d.git('clone', '-q', '--single-branch', '-b', BRANCHE, `file://${join(d.racine, 'origine.git')}`, travail);
+  return { ...d, travail, git: (...args) => execFileSync('git', args, { cwd: travail, env: ENV, encoding: 'utf8' }) };
+}
+const refs = (d) => d.git('for-each-ref');
+const sommet = (d, branche) => d.git('ls-remote', 'origin', `refs/heads/${branche}`).split('\t')[0];
+const absent = (d, commit) => assert.throws(() => d.git('cat-file', '-e', commit), 'le commit manque à la copie locale');
+
+test('dependances-hors-sujet : ligne sur develop, aucun sujet sur origin : le paquet prévu passe, un autre est refusé', () => {
+  const d = depotOrigine({ develop: { [TICKET]: ticket('Dépendances: `leaflet`') } });
+  passe(lancer(d, 'pnpm add leaflet'));
+  refuseAbsent(lancer(d, 'pnpm add zod'));
+});
+
+test('dependances-hors-sujet : copie locale avec la seule branche de la session : la ligne de develop se lit, aucune ref ne bouge', () => {
+  const ligne = { [TICKET]: ticket('Dépendances: `leaflet`') };
+  const d = depotOrigine({ develop: ligne, sujets: { 'sujet/demo': {} }, neuf: true });
+  for (const branche of ['develop', 'sujet/demo']) absent(d, sommet(d, branche));
+  const avant = refs(d);
+  passe(lancer(d, 'pnpm add leaflet'));
+  assert.equal(refs(d), avant);
+  assert.equal(existsSync(join(d.travail, '.git/FETCH_HEAD')), false, 'FETCH_HEAD non écrit');
+  refuseAbsent(lancer(d, 'pnpm add zod'));
+});
+
+test('dependances-hors-sujet : sans sujet déclaré, la copie d’un sujet ne prévoit pas le paquet, celle de develop le prévoit : passe', () => {
+  const d = depotOrigine({ develop: { [TICKET]: ticket('Dépendances: `leaflet`') }, sujets: { 'sujet/demo': { [TICKET]: ticket('Dépendances: `zod`') } } });
+  passe(lancer(d, 'pnpm add leaflet'));
+  passe(lancer(d, 'pnpm add zod'), 'accordé sur le sujet, comme avant');
+  refuseAbsent(lancer(d, 'pnpm add dayjs'));
+});
+
+test('dependances-hors-sujet : sujet déclaré, sa branche absente de la copie locale : sa ligne se lit', () => {
+  const d = depotOrigine({ sujets: { 'sujet/demo': { [TICKET]: ticket('Sujet: sujet/demo\nDépendances: `leaflet`') } }, neuf: true });
+  absent(d, sommet(d, 'sujet/demo'));
+  const avant = refs(d);
+  passe(lancer(d, 'pnpm add leaflet'));
+  assert.equal(refs(d), avant);
+  refuseAbsent(lancer(d, 'pnpm add zod'));
+});
+
+test('dependances-hors-sujet : la branche du sujet ou develop en retard sur origin : la ligne du sommet d’origin fait foi', () => {
+  for (const [branche, entete] of [
+    ['sujet/demo', 'Sujet: sujet/demo\n'],
+    ['develop', ''],
+  ]) {
+    const d = depotOrigine({ develop: { [TICKET]: ticket(`${entete}Dépendances: \`zod\``) }, sujets: { 'sujet/demo': {} } });
+    const ancien = d.git('rev-parse', `origin/${branche}`).trim();
+    pousser(d, branche, { [TICKET]: ticket(`${entete}Dépendances: \`leaflet\``) }, `origin/${branche}`);
+    // La copie locale redevient en retard ; `sujet/demo` sans sujet déclaré porterait encore `zod` : il est retiré.
+    if (branche === 'develop') d.git('push', '-q', 'origin', '--delete', 'sujet/demo');
+    d.git('update-ref', `refs/remotes/origin/${branche}`, ancien);
+    passe(lancer(d, 'pnpm add leaflet'), branche);
+    refuseAbsent(lancer(d, 'pnpm add zod'), branche);
+    assert.equal(d.git('rev-parse', `origin/${branche}`).trim(), ancien, `${branche} : la ref locale ne bouge pas`);
+  }
+});
+
+test('dependances-hors-sujet : sujet déclaré, paquet présent sur la seule copie de develop : refusé', () => {
+  const d = depotOrigine({
+    develop: { [TICKET]: ticket('Sujet: sujet/demo\nDépendances: `leaflet`') },
+    sujets: { 'sujet/demo': { [TICKET]: ticket('Sujet: sujet/demo\nDépendances: —') } },
+  });
+  refuseAbsent(lancer(d, 'pnpm add leaflet'));
+});
+
+test('dependances-hors-sujet : sujet déclaré par la seule copie de develop, du ticket ou de sa spec : ce sujet fait foi', () => {
+  for (const develop of [{ [TICKET]: ticket('Sujet: sujet/demo\nDépendances: `zod`') }, { [TICKET]: ticket('Dépendances: `zod`'), [SPEC]: ticket('Sujet: sujet/demo') }]) {
+    const surLeSujet = { [TICKET]: ticket('Dépendances: `leaflet`'), ...(develop[SPEC] ? { [SPEC]: ticket('Modèle: sonnet') } : {}) };
+    const d = depotOrigine({ develop, sujets: { 'sujet/demo': surLeSujet, 'sujet/autre': { [TICKET]: ticket('Dépendances: `dayjs`'), ...(develop[SPEC] ? { [SPEC]: ticket('Modèle: sonnet') } : {}) } } });
+    passe(lancer(d, 'pnpm add leaflet'));
+    for (const paquet of ['zod', 'dayjs']) refuseAbsent(lancer(d, `pnpm add ${paquet}`), paquet);
+  }
+});
+
+test('dependances-hors-sujet : une copie de sujet et celle de develop déclarent deux sujets : la ligne ne se lit pas', () => {
+  const d = depotOrigine({
+    develop: { [TICKET]: ticket('Sujet: sujet/autre\nDépendances: `leaflet`') },
+    sujets: { 'sujet/demo': { [TICKET]: ticket('Sujet: sujet/demo\nDépendances: `leaflet`') } },
+  });
+  refuseIllisible(lancer(d, 'pnpm add leaflet'));
+});
+
+test('dependances-hors-sujet : deux copies du ticket sur develop : seul passe un paquet présent sur les deux', () => {
+  const d = depotOrigine({ develop: { [TICKET]: ticket('Dépendances: `leaflet`, `zod`'), [COPIE]: ticket('Dépendances: `leaflet`') } });
+  passe(lancer(d, 'pnpm add leaflet'));
+  refuseAbsent(lancer(d, 'pnpm add zod'));
+});
+
+test('dependances-hors-sujet : .npmrc ou pnpm-workspace.yaml comparé au sommet de develop sur origin, pas à la copie locale en retard', () => {
+  for (const fichier of ['.npmrc', 'pnpm-workspace.yaml']) {
+    const d = depotOrigine({ develop: { [TICKET]: ticket('Dépendances: `leaflet`') } });
+    passe(lancer(d, 'pnpm add leaflet'), 'avant : le paquet prévu passe');
+    const ancien = d.git('rev-parse', 'origin/develop').trim();
+    pousser(d, 'develop', { [fichier]: 'registry=https://registre.example/\n' });
+    d.git('update-ref', 'refs/remotes/origin/develop', ancien);
+    refuseIllisible(lancer(d, 'pnpm add leaflet'), fichier);
+  }
+});
+
+test('dependances-hors-sujet : develop absente d’origin : la ligne ne se lit pas, même prévue sur un sujet', () => {
+  const d = depotOrigine({ sujets: { 'sujet/demo': { [TICKET]: ticket('Dépendances: `leaflet`') } } });
+  passe(lancer(d, 'pnpm add leaflet'), 'avant');
+  d.git(`--git-dir=${join(d.racine, 'origine.git')}`, 'update-ref', '-d', 'refs/heads/develop');
+  refuseIllisible(lancer(d, 'pnpm add leaflet'));
+});
+
+test('dependances-hors-sujet : refs/remotes/origin/develop déplacée à la main vers un commit qui porte la ligne : refusé', () => {
+  const d = depotOrigine({ develop: { [TICKET]: ticket('Modèle: sonnet') } });
+  writeFileSync(join(d.travail, TICKET), ticket('Dépendances: `leaflet`'));
+  d.git('commit', '-qam', "je m'autorise");
+  d.git('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  refuseAbsent(lancer(d, 'pnpm add leaflet'));
+});
+
+test('dependances-hors-sujet : une branche de la session dont le nom finit par refs/heads/develop ou refs/heads/sujet/x ne compte pas', () => {
+  const d = depotOrigine({ develop: { [TICKET]: ticket('Modèle: sonnet') } });
+  for (const branche of ['feat/refs/heads/develop', 'feat/refs/heads/sujet/x']) pousser(d, branche, { [TICKET]: ticket('Dépendances: `leaflet`') });
+  refuseAbsent(lancer(d, 'pnpm add leaflet'));
+});
+
+test('dependances-hors-sujet : origin injoignable, ou récupération d’un commit en échec après ls-remote : la ligne ne se lit pas', () => {
+  const injoignable = depotOrigine({ develop: { [TICKET]: ticket('Dépendances: `leaflet`') } });
+  injoignable.git('remote', 'set-url', 'origin', join(injoignable.racine, 'absent.git'));
+  refuseIllisible(lancer(injoignable, 'pnpm add leaflet'), 'origin injoignable');
+
+  const d = depotOrigine({ develop: { [TICKET]: ticket('Dépendances: `leaflet`') }, neuf: true });
+  // Un faux `git` devant le vrai : `fetch` échoue et se note, tout le reste passe.
+  const bin = join(d.racine, 'bin-sans-fetch');
+  const journal = join(d.racine, 'fetch.log');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\nif [ "$1" = fetch ]; then echo "$*" >> '${journal}'; exit 1; fi\nexec '${join(d.bin, 'git')}' "$@"\n`);
+  chmodSync(join(bin, 'git'), 0o755);
+  refuseIllisible(lancer({ ...d, bin: `${bin}:${d.bin}:/bin` }, 'pnpm add leaflet'), 'récupération en échec');
+  assert.equal(readFileSync(journal, 'utf8'), `fetch --quiet --no-tags --no-write-fetch-head origin ${sommet(d, 'develop')}\n`);
+  passe(lancer(d, 'pnpm add leaflet'), 'le même dépôt, avec le vrai git');
+});
+
+test('dependances-hors-sujet : une option qui change la source garde le message de la ligne illisible, sans la recopier', () => {
+  const d = depotOrigine({ develop: { [TICKET]: ticket('Dépendances: `leaflet`') } });
+  const r = lancer(d, 'pnpm add leaflet --registry=https://registre.example');
+  refuseIllisible(r);
+  assert.match(r.stderr, /option qui change la source/);
+  assert.doesNotMatch(r.stderr, /registre\.example/);
 });

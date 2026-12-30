@@ -38,7 +38,7 @@ Les trois refus sont le défaut. Dans le projet qui l'a remonté, le hook posé 
 
 `A-1` à `A-4` de la spec. Ce qui suit les applique.
 
-1. **Un seul `git ls-remote --heads origin`** donne le sommet de `develop` et ceux des sujets. Les commits absents de la copie locale se récupèrent en un seul `git fetch --no-tags --no-write-fetch-head origin <commit>…`, sans destination.
+1. **Un seul `git ls-remote --heads origin`** donne le sommet de `develop` et ceux des sujets. Les commits absents de la copie locale se récupèrent en un seul `git fetch --no-tags --no-write-fetch-head origin <commit>…`, sans destination, avec un délai propre de 30 s, sous les 60 s du hook : dans une copie neuve d'un projet, récupérer onze sujets a pris 11 s, au-delà des 10 s des autres appels.
 2. **La lecture se fait à ces sommets**, jamais par une branche locale. La copie de `develop` est passée à `dependancesDuTicket` à part des copies des sujets, pour que la fonction reste pure. Plusieurs copies du ticket sur `develop` : seuls comptent les paquets que toutes prévoient, comme pour les copies d'un sujet.
 3. **Le contrôle de `.npmrc` et de `pnpm-workspace.yaml`** compare au même sommet de `develop`. Un sommet qui ne se lit pas vaut une ligne illisible. Il ne change pas autrement.
 4. **`dependancesPrevues` rend `null`** quand la ligne ne se lit pas, et une liste, même vide, quand elle se lit. Les deux messages de `A-4` suivent cette différence. Une option qui change la source garde le message de la ligne illisible : un texte fixe, qui cite cette cause parmi les autres, sans recopier l'option passée. `LECTURE_7_9` choisit entre les deux mêmes messages ; rien d'autre n'y change.
@@ -69,6 +69,8 @@ Bancs : `garde-commandes.test.mjs` (GC) sur le dépôt jouet, `regles.test.mjs` 
 | sans sujet déclaré, paquet absent de `develop` mais présent sur toutes les copies des sujets : passe | GC, « ticket du sujet avec Dépendances: `leaflet` → pnpm add leaflet passe, zod est refusé », inchangé |
 | ligne écrite par la session dans son arbre ou sur sa branche : refusé | GC, « ticket modifié dans l’arbre de travail ou sur la branche, pas sur le sujet → refusé », inchangé |
 | `refs/remotes/origin/develop` déplacée à la main vers un commit qui porte la ligne : refusé | GC, nouveau |
+| une branche dont le nom finit par `refs/heads/develop` ou `refs/heads/sujet/<nom>`, que `git ls-remote` rend aussi : elle ne compte pas | GC, nouveau |
+| la ligne `Sujet:` du ticket est sous une section, hors de l'en-tête : `develop` n'accorde rien | R, nouveau |
 | `origin` injoignable : refusé, avec le message de la ligne illisible | GC, nouveau |
 | `git ls-remote` répond, puis la récupération d'un commit échoue : refusé, avec le message de la ligne illisible | GC, nouveau |
 | une option qui change la source (`--registry`) : refusé, avec le message de la ligne illisible | GC, nouveau |
@@ -85,3 +87,4 @@ Bancs : `garde-commandes.test.mjs` (GC) sur le dépôt jouet, `regles.test.mjs` 
 - 2026-12-26 — Écrit par l'architecte d'un projet, à la demande du responsable du produit.
 - 2026-12-29 — Le responsable du produit valide `A-1` à `A-4`. Relu dans le code de `main` à `1cc4408` (plugin 10.9.0) : la lecture n'a pas changé, les numéros de ligne sont à jour.
 - 2026-12-29 — Relu seul avant le code, deux passages (maj-skills:axe-de-relecture, Sonnet) : douze bloquants, tous corrigés dans le ticket (huit lignes de `## Surfaces` manquantes ou incomplètes, quatre lectures ambiguës tranchées par les décisions 2, 4, 5 et 6). Les corrections du second passage n'ont pas eu de troisième passage.
+- 2026-12-30 — Codé. Trois ajouts au ticket : le délai de la récupération (décision 1), et deux lignes de `## Surfaces` (les noms de branche que `git ls-remote` rend en trop, la ligne `Sujet:` hors de l'en-tête). Limite d'`A-1` : quand la relecture d'un projet est suspendue, une session peut faire fusionner sur `develop` la ligne qui l'autorise, comme elle le peut déjà sur un sujet par une sous-PR ; à trancher par le responsable du produit.

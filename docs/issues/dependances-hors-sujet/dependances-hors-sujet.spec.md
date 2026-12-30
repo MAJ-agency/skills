@@ -10,7 +10,7 @@ Un ticket sans sujet part de `develop` et y revient par une PR directe. Sa ligne
 
 Dedans : la lecture de la ligne `Dépendances:` par `garde-commandes.mjs`, et le message de refus.
 
-Dehors : la ligne `Sensibles:`, que `garde-fichiers.mjs` lit aussi sur les seules branches de sujet.
+Dehors : la ligne `Sensibles:`, lue par `garde-fichiers.mjs`.
 
 ## Décisions de conception
 
