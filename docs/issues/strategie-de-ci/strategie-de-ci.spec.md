@@ -1,6 +1,6 @@
 # Stratégie de CI : que vérifier avant un push, sur une PR et après une fusion
 
-État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25. Complétée le 2026-12-27 par le responsable du produit : A-26 et A-27. Complétée le 2026-12-28 : A-28 (responsable du produit), A-29 et A-30 (architecte). Complétée le 2026-12-30 : A-32 (architecte), A-33 (responsable du produit), A-34 (architecte, proposée) et `Q-2`.
+État : rédigée le 2026-12-26 d'après les décisions du responsable du produit prises du 2026-12-23 au 2026-12-26, question par question. Validée par lui le 2026-12-26, A-19 et A-20 comprises. Précisée le même jour après la relecture de chaque ticket : règles 7 et 8, A-19 et A-20. Complétée le même jour par l'architecte : A-21 à A-25. Complétée le 2026-12-27 par le responsable du produit : A-26 et A-27. Complétée le 2026-12-28 : A-28 (responsable du produit), A-29 et A-30 (architecte). Complétée le 2026-12-30 : A-32 (architecte), A-33 (responsable du produit), A-34 (architecte) et `Q-2`.
 
 ## Le problème
 
@@ -95,11 +95,12 @@ Décidées par le responsable du produit, sauf mention contraire.
 
   Écrit dans les tickets 13 et 14, qui s'ajoutent à A-18. 2026-12-30.
 - **A-33 — La PR qui installe la chaîne entre sans revue, et l'administrateur du dépôt la fusionne** (responsable du produit). Raison, donnée avec la question : elle ne porte presque que des fichiers copiés du plugin, et aucun capitaine ne tourne encore. Tranche `Q-3`. Écrit dans le ticket 13 (point 2). 2026-12-30.
-- **A-34 — `analyse-ci` a un plafond d'appels à GitHub, et mesure au-delà un échantillon de PR lues en entier** (architecte, proposée ; acquise quand le ticket 16 passe à `ready-for-agent`). Les choix techniques et leurs raisons :
+- **A-34 — `analyse-ci` a un plafond d'appels à GitHub, et mesure au-delà un échantillon de PR lues en entier** (architecte). Les choix techniques et leurs raisons :
   - **un échantillon, et non un refus** : un dépôt très actif garde ses indicateurs, à un coût connu ;
   - **des PR entières, dans un ordre tiré de leur numéro** : une mesure faite sur des PR lues à moitié serait fausse, et les plus récentes seules ne diraient rien du début de la période ;
-  - **1 000 appels au plus, et jamais plus de la moitié de ce qui reste** : environ 250 PR sous GitHub Actions, donc aucun échantillon pour la plupart des dépôts ; le reste va aux autres sessions, qui partagent la limite du compte ;
-  - **une limite atteinte en route rend « inconnu »**, comme toute lecture en échec : les PR déjà lues ne formeraient pas l'échantillon prévu ;
+  - **le plafond fixe, 1 000 appels, est la vraie protection** : environ 250 PR sous GitHub Actions, donc aucun échantillon pour la plupart des dépôts ; le reste va aux autres sessions, qui partagent la limite du compte ;
+  - **la limite restante lue ne peut que baisser ce plafond** : dans une session cloud, elle peut rester haute pendant que GitHub refuse les appels (fait au ticket 16) ;
+  - **un refus pour limite atteinte arrête aussitôt les lectures et rend « inconnu »**, comme toute lecture en échec : les PR déjà lues ne formeraient pas l'échantillon prévu ;
   - **la liste des PR se lit toujours en entier** : elle coûte un appel pour 100 PR, et la lire par date de mise à jour pourrait manquer une PR modifiée pendant la lecture.
 
   Précise A-17. Écrit dans le ticket 16, qui s'ajoute à A-18. 2026-12-30.
