@@ -1,7 +1,7 @@
 ---
 name: analyse-ci
 description: Mesure la CI d'un dépôt et propose des réglages, sans rien changer. Un script en lecture seule lit GitHub (GitHub Actions, ou CircleCI par ses statuts de commit). `lecture` rend trois indicateurs sur les PR fusionnées des 14 derniers jours — l'attente d'une CI complète, le nombre de CI complètes par PR, le taux d'échec par contrôle — et demande une analyse complète quand un seuil est dépassé. `complete` ajoute les durées et la part du temps machine par job, les runs annulés, les runs rejoués après une mise à jour et les PR de documentation seule. L'analyse complète suit un ordre fixe et finit par des propositions soumises au produit une à une. À utiliser à chaque session d'architecte pour la lecture, et quand on demande « analyse la CI », « pourquoi la CI est lente », « combien de fois la CI rejoue » ou « quels réglages de CI pour ce dépôt ».
-argument-hint: '[lecture | complete] [--depot <propriétaire>/<nom>] [--jours <n> | --du <date> --au <date>]'
+argument-hint: '[lecture | complete] [--depot <propriétaire>/<nom>] [--jours <n> | --du <date> --au <date>] [--appels <n>]'
 ---
 
 # Analyser la CI d'un dépôt
@@ -15,7 +15,7 @@ node <dossier du skill>/scripts/analyse-ci.mjs lecture
 node <dossier du skill>/scripts/analyse-ci.mjs complete
 ```
 
-`<dossier du skill>` est le dossier de base donné au chargement (à défaut, `~/.claude/plugins/marketplaces/maj/skills/chaine/analyse-ci`). Le script se joue depuis un clone du dépôt à mesurer, ou avec `--depot <propriétaire>/<nom>`. Il ne fait que des lectures, par `gh api`. Une lecture dure environ une demi-minute pour 70 PR fusionnées.
+`<dossier du skill>` est le dossier de base donné au chargement (à défaut, `~/.claude/plugins/marketplaces/maj/skills/chaine/analyse-ci`). Le script se joue depuis un clone du dépôt à mesurer, ou avec `--depot <propriétaire>/<nom>`. Il ne fait que des lectures, par `gh api`. Une lecture dure environ une demi-minute pour 70 PR fusionnées. Ses appels à GitHub sont plafonnés (« Le plafond d'appels »).
 
 - **La période** : les 14 derniers jours du calendrier UTC, celui du lancement compris. `--jours <n>` en change la longueur ; `--du <AAAA-MM-JJ> --au <AAAA-MM-JJ>` donne deux dates, comprises.
 - **La population** : les PR fusionnées dans la période, et tous leurs runs de PR.
@@ -23,6 +23,18 @@ node <dossier du skill>/scripts/analyse-ci.mjs complete
 - **La CI lue** : celle dont le fichier est sur la branche par défaut, `.github/workflows/ci.yml` ou `.circleci/config.yml`. Le script s'arrête s'il n'en trouve aucune, ou s'il trouve les deux : donner alors `--ci actions` ou `--ci circleci`. Un workflow qui porte un autre nom se donne par `--workflow <chemin>`.
 
 **Avant la première lecture d'un dépôt sous GitHub Actions, vérifier le chemin du workflow** : il doit partir lui-même sur `pull_request`. Un `ci.yml` appelé par un autre workflow (`workflow_call`) n'a aucun run à son nom : donner à `--workflow` celui qui l'appelle.
+
+## Le plafond d'appels
+
+GitHub limite le nombre d'appels par heure et par compte. **Toutes les sessions partagent cette limite** : une lecture qui l'épuise arrête les autres.
+
+- **Le plafond** : 1 000 appels par lecture. `--appels <n>` donne un autre plafond. Chaque appel compte, une relance comprise.
+- **Le reste lu** : avant de lire, le script demande à GitHub les appels qui restent au compte. La moitié de ce reste remplace le plafond quand elle est plus basse. **Ce chiffre ne garantit rien** : GitHub peut le rendre haut alors qu'il refuse les appels. À zéro, le script s'arrête et donne l'heure de la remise à zéro.
+- **L'annonce** : avant de lire les PR, la sortie d'erreur donne le nombre de PR fusionnées, les appels prévus et le plafond.
+- **Au premier refus pour limite atteinte**, le script s'arrête en erreur (sortie 2), sans rapport ni compte partiel. Ne pas le rejouer tout de suite : attendre la remise à zéro de la limite.
+- **Lire un échantillon** : au plafond, le script ne commence aucune autre PR. La sortie écrit « échantillon : <n> PR sur <N> » en tête et sur chaque indicateur. Les nombres, les parts et les seuils ne portent que sur ces <n> PR, et aucun total n'est extrapolé. Les PR sont prises dans un ordre tiré de leur numéro, sans lien avec leur date. Aucune PR lue : chaque indicateur est « inconnu ». Pour lire davantage, relever `--appels` ou réduire la période.
+
+## La sortie
 
 Quatre points à savoir pour lire la sortie :
 

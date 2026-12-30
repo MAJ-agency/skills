@@ -18,6 +18,22 @@ Spec `docs/issues/strategie-de-ci/`, ticket 17 (`A-35`) : les réglages de CI d'
 - Un projet déjà posé reprend `scripts/verify/ci.mjs` et son banc `ci.test.mjs`.
 - Un projet posé sans API avant cette version a déjà répondu à ces questions : il n'a pas la clé, et rien ne change pour lui.
 
+## 10.12.0 — 2026-12-30
+
+`analyse-ci` plafonne ses appels à GitHub, dont la limite est partagée par toutes les sessions d'un compte.
+
+### Ce qui change
+
+- **Un plafond de 1 000 appels par lecture**, que `--appels <n>` remplace. La moitié des appels qui restent au compte le remplace quand elle est plus basse.
+- **Un échantillon au-delà** : le script lit des PR en entier jusqu'au plafond, et la sortie écrit « échantillon : <n> PR sur <N> » en tête et sur chaque indicateur.
+- **L'arrêt au premier refus** pour limite atteinte : erreur, sans rapport, et aucun autre appel.
+- **Un workflow sans run se voit avant la première PR**, et non après la lecture de toutes.
+- **L'annonce** : avant de lire les PR, le script donne leur nombre, les appels prévus et le plafond.
+
+### Ce qu'un projet fait pour en profiter
+
+- Mettre à jour le plugin. Rien n'est à reposer dans le projet.
+
 ## 10.11.1 — 2026-12-30
 
 Spec `docs/issues/strategie-de-ci/`, ticket 14 (`A-32`) : les défauts de la racine du socle, dans un dépôt sans API.
