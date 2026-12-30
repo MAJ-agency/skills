@@ -29,7 +29,7 @@ Relevé le 2026-12-30 sur une copie du projet du dépôt d'essai, par `strace`, 
 | `.gitattributes` | git, lancé par les bancs du capitaine |
 | `.git/` | git, lancé par `revue-exigee.test.mjs` ; jamais dans un diff |
 
-Aucun banc ne lit `docs/` ni un `.md` du projet : les autres lectures sont dans des dépôts jouets, créés dans un dossier temporaire. `"lit": []` reste donc vrai pour `check:bancs`. Le relevé porte sur un projet sous GitHub Actions ; `.circleci/` n'y existe pas. Un seul banc sur 78 n'a pas fini sous `strace` : `une-sous-pr-a-la-fois.test.mjs`, arrêté à 1 500 secondes. La liste ne vaut donc que tenue par le témoin du point 7.
+Aucun banc ne lit `docs/` ni un `.md` du projet : les autres lectures sont dans des dépôts jouets, créés dans un dossier temporaire. `"lit": []` reste donc vrai pour `check:bancs`. Le relevé porte sur un projet sous GitHub Actions ; `.circleci/` n'y existe pas. Un seul banc sur 78 n'a pas fini sous `strace` : `une-sous-pr-a-la-fois.test.mjs`, arrêté à 1 500 secondes. Une ébauche du témoin du point 7 a ensuite joué les 78 bancs jusqu'au bout avec la liste du point 1, sans `.circleci/` : 1 752 tests verts, aucune lecture hors de la liste.
 
 ## Ce qui est à faire
 
