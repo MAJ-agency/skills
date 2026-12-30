@@ -1,6 +1,6 @@
 # Les contrôles des tickets et de la documentation dans le paquet
 
-Status: ready-for-agent
+Status: Fait — PR #414
 Type: task
 Label: contre-revue
 Modèle: sonnet — des copies à l'octet et un petit module : tout est tranché, et les surfaces le prouvent.
@@ -108,3 +108,5 @@ Le dépôt jouet de `paquet/maj-scripts.test.mjs` reçoit aussi les scripts du s
 
 - 2026-12-30 — Ticket écrit après les essais ci-dessus, puis réduit aux contrôles. Il se lance sans attendre le compte rendu du premier projet (`P-23`).
 - 2026-12-30 — Relu seul par un agent neuf : trois bloquants, corrigés dans la décision 4 et quatre surfaces.
+- 2026-12-30 — Choix de code : sans `PROJET_RACINE`, `paquet-des-skills.mjs` prend le dossier qui porte `scripts/`, le même repli que `tickets.mjs`. `maj-scripts` donne toujours la variable.
+- 2026-12-30 — Choix des bancs : le dépôt jouet des contrôles écrit les deux fiches que `tickets` exige, à partir des listes de `tickets-regles.mjs`, au lieu de copier celles du skill. `paquet/maj-scripts.test.mjs` ne lit ainsi aucune documentation, et sa déclaration dans `scripts/bancs-lisent.json` reste `"lit": []`.
