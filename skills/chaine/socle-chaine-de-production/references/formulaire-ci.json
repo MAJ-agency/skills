@@ -1,5 +1,5 @@
 {
-  "$comment": "Formulaire des réglages de CI (skill socle-chaine-de-production, étape 1 ; skill architecte, « La repose des réglages de CI »). Chaque entrée de `appels` est un appel de l'outil AskUserQuestion, dans l'ordre ; le second se fait seulement après l'option que nomme son `apres`. La description d'une option est son `effet` suivi de son `exemple`. `valeur` est ce que la réponse écrit : le choix de la CI pour la question `ci`, la clé `ci.<reglage>` de .claude/chaine.json pour les autres. `repose` change ces questions.",
+  "$comment": "Formulaire des réglages de CI (skill socle-chaine-de-production, étape 1 ; skill architecte, « La repose des réglages de CI »). Chaque entrée de `appels` est un appel de l'outil AskUserQuestion, dans l'ordre ; le second se fait seulement après l'option que nomme son `apres`. La description d'une option est son `effet` suivi de son `exemple`. `valeur` est ce que la réponse écrit : le choix de la CI pour la question `ci`, la clé `ci.<reglage>` de .claude/chaine.json pour les autres. `repose` change ces questions. Dans un projet sans `apps/api/`, la session retire les questions et les options marquées `exigeApi`, puis toute question à qui il reste moins de deux options, et dit les textes de `sansApi`.",
   "appels": [
     {
       "questions": [
@@ -11,7 +11,7 @@
             {
               "label": "Garder tous les réglages recommandés",
               "effet": "La session écrit les réglages recommandés et ne pose plus de question sur eux.",
-              "exemple": "Par exemple, la CI ne joue les tests de base de données que si le diff peut les faire échouer."
+              "exemple": "Par exemple, la CI ne joue aucun job du projet sur un brouillon."
             },
             {
               "label": "Choisir un par un",
@@ -47,6 +47,7 @@
         {
           "id": "testDb",
           "reglage": "testDb",
+          "exigeApi": true,
           "header": "test-db",
           "question": "Quand la CI joue-t-elle les tests de base de données (test-db) sur une PR ?",
           "options": [
@@ -105,6 +106,7 @@
             {
               "label": "qualite et test-db",
               "valeur": ["qualite", "test-db"],
+              "exigeApi": true,
               "effet": "La CI joue aussi qualite et test-db sur un brouillon, dans les mêmes cas que sur la PR prête.",
               "exemple": "Par exemple, un test de base de données en échec apparaît avant la sortie du brouillon."
             }
@@ -125,6 +127,7 @@
             {
               "label": "qualite et test-db",
               "valeur": "qualite+test-db",
+              "exigeApi": true,
               "effet": "Le hook joue aussi les tests de base de données avant un push, dans les cas d'une PR vers develop.",
               "exemple": "Par exemple, un push qui change une requête attend la fin de ces tests."
             }
@@ -147,5 +150,9 @@
     ],
     "valeurEnPlace": "Valeur en place : <valeur>.",
     "inconnue": "inconnue"
+  },
+  "sansApi": {
+    "annonce": "Ce projet n'a pas d'API : les questions sur les tests de base de données ne vous sont pas posées. Elles le seront à l'arrivée de l'API.",
+    "retrait": "Les tests de base de données sont retirés des réglages en place, car ce projet n'a pas d'API."
   }
 }

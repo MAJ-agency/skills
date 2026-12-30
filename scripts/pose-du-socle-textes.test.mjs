@@ -166,3 +166,15 @@ test('la note 10.10.1 nomme les fichiers qu\'un projet déjà posé reprend', ()
   for (const f of ['.circleci/config.yml', '.github/workflows/ci.yml', 'pr-titre.yml', 'mutation.yml', 'scripts/agent/regles.mjs', 'docs/agents/pieges.md', 'contexte-ticket.test.mjs', 'tickets-gate.test.mjs', 'tickets.test.mjs'])
     assert.ok(reprise.includes(f), f);
 });
+
+test('socle-nest-hexagonal signale la repose des réglages de CI quand la clé porte `sansApi`, sans poser les questions', () => {
+  const l = lireDuPlugin('skills/backend/socle-nest-hexagonal/SKILL.md').split('\n').find((x) => x.includes('`sansApi`')) ?? '';
+  for (const attendu of ['Si la chaîne est posée', '`ci`', '`.claude/chaine.json`', '« La repose des réglages de CI »', 'ne pose pas les questions lui-même'])
+    assert.ok(l.includes(attendu), attendu);
+});
+
+test('la note 10.11.0 nomme `scripts/verify/ci.mjs`, qu\'un projet déjà posé reprend', () => {
+  const note = lireDuPlugin('NOTES-DE-VERSION.md').split(/^(?=## )/m).find((s) => s.startsWith('## 10.11.0 ')) ?? '';
+  const reprise = note.slice(note.indexOf("### Ce qu'un projet fait"));
+  assert.match(reprise, /Un projet déjà posé reprend `scripts\/verify\/ci\.mjs`/);
+});

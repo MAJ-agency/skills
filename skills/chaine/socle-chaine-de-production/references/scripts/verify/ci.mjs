@@ -2,8 +2,9 @@
 // =============================================================================
 // Gate `ci` (`pnpm check:ci`, skill socle-chaine-de-production, ADR « CI sur CircleCI ou GitHub Actions ») : la clé `ci`
 // de .claude/chaine.json, le fichier de CI et le hook pre-push disent la même chose. Il refuse, en nommant le réglage :
-//   1. une valeur hors de sa liste (`VALEURS_CI` de scripts/ci/perimetre.mjs), un réglage inconnu, et dans `brouillon` un
-//      nom qui n'est pas un job que la CI du projet joue sur une PR ; `perimetre`, qui joue déjà sur un brouillon, aussi ;
+//   1. une valeur hors de sa liste (`VALEURS_CI` de scripts/ci/perimetre.mjs), un réglage inconnu, un `sansApi` autre que
+//      `true`, et dans `brouillon` un nom qui n'est pas un job que la CI du projet joue sur une PR ; `perimetre`, qui joue
+//      déjà sur un brouillon, aussi ;
 //   2. un réglage différent de son défaut sans ADR dans `ecarts`, et un écart qui cite une ADR absente de docs/adr/ ;
 //   3. un hook .husky/pre-push qui ne lit pas `prePush` ;
 //   4. un job de `brouillon` qui ne passe pas par scripts/ci/perimetre.mjs ;
@@ -366,8 +367,9 @@ export function verifier(racine) {
     if (lu?.ci !== undefined) ci = lu.ci;
     if (!estObjet(ci)) return [`ci : ${dit(ci)} n'est pas un objet (${CONTRAT}).`];
   }
-  const connus = [...Object.keys(REGLAGES_CI), 'machines', 'ecarts'];
+  const connus = [...Object.keys(REGLAGES_CI), 'machines', 'ecarts', 'sansApi'];
   for (const cle of Object.keys(ci)) if (!connus.includes(cle)) fautes.push(`ci.${cle} : réglage inconnu ; connus : ${connus.join(', ')}.`);
+  if (ci.sansApi !== undefined && ci.sansApi !== true) fautes.push(`ci.sansApi : ${dit(ci.sansApi)} refusé ; seule valeur admise : true.`);
   const lesFichiers = lesCi(racine, fautes);
 
   // 1. Les valeurs, et 2. ce qui diffère du défaut.
