@@ -64,7 +64,7 @@ Relevé le 2026-12-29, en posant la 10.9.0 sur le dépôt d'essai, neuf et sans 
 | L'étape 3 lie le Relecteur à `active` ; l'étape 2, point 2, attache « ni Relecteur ni session de relecture » à `suspendue` ; l'étape 2 et le `$comment` donnent au gabarit la valeur que porte sa clé `relecture.mode`, et le `$comment` dit que `active` est la valeur lue sans la sous-clé | `scripts/pose-du-socle-textes.test.mjs`, test neuf |
 | L'en-tête de chacun des deux gabarits de CI dit que le dépôt ne porte que cette CI et que `changer-de-ci` la remplace par l'autre ; aucun ne dit être posé avec l'autre | même fichier, même test |
 | Aucun banc posé ne porte de titre que `titresEtiquetes` lit ; une règle fictive `RULE_ALL_SOC-1`, ajoutée au projet posé, n'est pas « prouvée » | `scripts/socle-pose-passe-son-gate.test.mjs`, test neuf |
-| Une redirection vers `/dev/null`, puis un programme que la garde ne peut pas lire : accepté. Deux formes, que la garde actuelle refuse : `rm x 2>/dev/null; $(cat p.txt) s.py`, et la même avec `$P`, que la commande n'affecte pas. Un programme donné par une variable affectée deux fois, ou par une substitution, reste refusé, au motif des hooks git. Les refus de `ECRIT_PUIS_EXECUTE` restent des refus. La commande de `pieges.md` : acceptée | `skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs`, test neuf et ses tests actuels |
+| Chaque commande de la section « Les commandes du test de la garde » reçoit son verdict, et son motif quand elle est refusée. Les refus de `ECRIT_PUIS_EXECUTE` restent des refus | `skills/chaine/socle-chaine-de-production/references/agent/regles.test.mjs`, test neuf et ses tests actuels |
 | Les trois gabarits et les trois workflows de `skills` portent les deux empreintes du point 10, et aucune v4 de ces deux actions | `scripts/depot.test.mjs`, test neuf ; son test actuel sur les empreintes communes aux gabarits et à la CI de `skills` |
 | `publier-paquet.yml` publie encore | `scripts/publier-paquet.test.mjs` pour sa forme ; la publication elle-même sans test : lue sur un essai à blanc du workflow, puis sur la première version publiée |
 | L'avertissement Node.js 20 a disparu | sans test : seul un run réel l'écrit ; lu sur la première CI du dépôt d'essai après sa repose |
@@ -72,6 +72,101 @@ Relevé le 2026-12-29, en posant la 10.9.0 sur le dépôt d'essai, neuf et sans 
 | La première note est celle de la version de `plugin.json` | `scripts/depot.test.mjs`, ses tests actuels |
 | La version monte | sans test : aucun contrôle du dépôt ne la compare à celle de `main` ; lue sur le diff de la PR |
 | La conduite d'une session qui suit ces textes | sans test : aucun banc ne joue une session |
+
+## Les commandes du test de la garde
+
+Chacune a été jouée le 2026-12-30 par `decisionCommande`, sur la garde de la 10.10.0 et sur une copie qui porte le seul correctif du point 9. « Écrit puis exécuté » et « hooks git » sont les motifs de refus de `RAISON_ECRIT_PUIS_EXECUTE` et de `RAISON_HOOKS_GIT`.
+
+| Commande | Garde actuelle | Après le correctif |
+| --- | --- | --- |
+| `rm x 2>/dev/null; $(cat p.txt) s.py` | refusée, écrit puis exécuté | acceptée |
+| `rm x 2>/dev/null; $P s.py` | refusée, écrit puis exécuté | acceptée |
+| `rm x 2>/dev/null; $P -c 'print(1)'` | refusée, écrit puis exécuté | acceptée |
+| le bloc du nettoyage final de graphify, ci-dessous | refusée, écrit puis exécuté | acceptée |
+| la commande de `pieges.md`, au point 9 | acceptée | acceptée |
+| `rm x 2>/dev/null; P=a; P=b; $P s.py` | refusée, écrit puis exécuté | refusée, hooks git |
+| `rm x 2>/dev/null; P=$(cat p.txt); $P s.py` | refusée, écrit puis exécuté | refusée, hooks git |
+| `rm x > s.sh; $(cat p.txt) s.py` | refusée, écrit puis exécuté | refusée, écrit puis exécuté |
+| `rm x > s.sh; $P s.py` | refusée, écrit puis exécuté | refusée, écrit puis exécuté |
+| `rm x 2>/dev/null > s.sh; $P s.py` | refusée, écrit puis exécuté | refusée, écrit puis exécuté |
+| `rm x 2>$F; $P s.py` | refusée, écrit puis exécuté | refusée, écrit puis exécuté |
+| `printf x > /dev/nullx; $P s.py` | refusée, écrit puis exécuté | refusée, écrit puis exécuté |
+
+Le bloc du nettoyage final, recopié tel quel du `skill.md` de graphify 0.9.138 (paquet `graphifyy`, licence Apache-2.0) :
+
+```bash
+$(cat graphify-out/.graphify_python) -c "
+import json
+from pathlib import Path
+from datetime import datetime, timezone
+from graphify.detect import save_manifest
+
+# Save manifest for --update
+detect = json.loads(Path('graphify-out/.graphify_detect.json').read_text(encoding=\"utf-8\"))
+extract = json.loads(Path('graphify-out/.graphify_extract.json').read_text(encoding=\"utf-8\"))
+INPUT_PATH = Path('graphify-out/.graphify_root').read_text(encoding=\"utf-8-sig\").strip()
+# In --update mode, 'all_files' carries the full corpus; 'files' is the changed
+# subset. Full-rebuild mode populates only 'files', so the fallback handles that.
+# root= relativizes the manifest keys to the scan root (same base as the build),
+# so the on-disk manifest is portable across clones/machines and a later --update
+# matches cached files instead of missing every one (#1417).
+#
+# Only stamp semantic files (docs/papers/images) that ACTUALLY produced output:
+# a detected file whose chunk failed or was omitted must stay unstamped so the
+# next --update re-queues it, otherwise it is marked done and its content is lost
+# forever (#2015). This mirrors the library extract path exactly
+# (cli._stamped_manifest_files + clear_semantic + scan_corpus); do not stamp the
+# raw corpus. Code files are always stamped (AST is deterministic); only semantic
+# types are gated on output.
+from graphify.cli import _stamped_manifest_files
+_corpus = detect.get('all_files') or detect['files']
+# A file a subagent only partly read DID produce output, so the stamp filter alone would
+# keep it - but its node set covers just the head of the file, and stamping it means
+# detect_incremental reads it as done and never re-queues it, leaving the truncated graph
+# live forever. Name those files so they stay unstamped and are retried next run (#2225).
+_pf = Path('graphify-out/.graphify_partial.txt')
+_partial = {l.strip() for l in _pf.read_text(encoding=\"utf-8\").splitlines() if l.strip()} if _pf.exists() else set()
+_manifest_files = _stamped_manifest_files(_corpus, extract, Path(INPUT_PATH), partial_source_files=_partial)
+# Files dispatched this run (the changed subset) but NOT stamped above still carry
+# a stale semantic_hash from a prior run; clear it so detect_incremental re-queues
+# them instead of reading them as unchanged (#1948).
+_sem_types = ('document', 'paper', 'image')
+_dispatched = {f for t, fl in detect['files'].items() if t in _sem_types for f in fl}
+_stamped = {f for fl in _manifest_files.values() for f in fl}
+_cleared = _dispatched - _stamped
+# scan_corpus = the RAW full corpus (not the stamp-filtered subset) so in-root
+# files newly excluded since last run are dropped rather than masquerading as
+# deletions; untouched files' prior rows are still preserved (#1908).
+_scan = {f for fl in _corpus.values() for f in fl}
+save_manifest(_manifest_files, root=INPUT_PATH, scan_corpus=_scan, clear_semantic=_cleared or None)
+
+# Update cumulative cost tracker
+input_tok = extract.get('input_tokens', 0)
+output_tok = extract.get('output_tokens', 0)
+
+cost_path = Path('graphify-out/cost.json')
+if cost_path.exists():
+    cost = json.loads(cost_path.read_text(encoding=\"utf-8\"))
+else:
+    cost = {'runs': [], 'total_input_tokens': 0, 'total_output_tokens': 0}
+
+cost['runs'].append({
+    'date': datetime.now(timezone.utc).isoformat(),
+    'input_tokens': input_tok,
+    'output_tokens': output_tok,
+    'files': detect.get('total_files', 0),
+})
+cost['total_input_tokens'] += input_tok
+cost['total_output_tokens'] += output_tok
+cost_path.write_text(json.dumps(cost, indent=2, ensure_ascii=False), encoding=\"utf-8\")
+
+print(f'This run: {input_tok:,} input tokens, {output_tok:,} output tokens')
+print(f'All time: {cost[\"total_input_tokens\"]:,} input, {cost[\"total_output_tokens\"]:,} output ({len(cost[\"runs\"])} runs)')
+"
+rm -f graphify-out/.graphify_detect.json graphify-out/.graphify_extract.json graphify-out/.graphify_ast.json graphify-out/.graphify_semantic.json graphify-out/.graphify_analysis.json graphify-out/.graphify_partial.txt
+find graphify-out -maxdepth 1 -name '.graphify_chunk_*.json' -delete 2>/dev/null
+rm -f graphify-out/.needs_update 2>/dev/null || true
+```
 
 ## Hors périmètre
 
