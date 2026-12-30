@@ -184,5 +184,5 @@ rm -f graphify-out/.needs_update 2>/dev/null || true
 
 - Le test de la recherche des repères vit dans `scripts/pose-du-socle-textes.test.mjs`, et non dans le banc de pose : il lit un `SKILL.md`, ce qu'un banc de `references` ne peut pas déclarer (`.claude/rules/documentation-seule.md`).
 - La note de version ajoute `regles.test.mjs` aux fichiers à reprendre : le banc change avec sa garde.
-- Un quatrième banc posé porte un titre que `titresEtiquetes` lit : `tests-creux.test.mjs` de `socle-tests`, avec `[RULE_ALL_LIC-2]`, sans cas. Il ne prouve aucun cas. Le ticket n'en nomme que trois : non traité ici, signalé à l'architecte. Le test neuf porte sur la chaîne posée sans `socle-tests`.
+- Un quatrième banc posé portait un titre que `titresEtiquetes` lit : `tests-creux.test.mjs` de `socle-tests`, que le ticket ne nomme pas. Il est corrigé de même, sur décision de l'architecte du 2026-12-30. Le test lit tous les bancs posés, sous chaque CI, avec `socle-tests` et Anchorpost, sans liste de noms.
 - `references/CONTENU.md` du socle de la chaîne n'est pas dans la liste du ticket. Une phrase y change : elle redisait la commande de `test:db` et serait devenue fausse.

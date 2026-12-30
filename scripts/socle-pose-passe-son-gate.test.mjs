@@ -17,7 +17,7 @@ import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
 import { rapport, titresEtiquetes } from '../paquet/preuves.mjs';
-import { CONFIG_ACTIONS, CONFIG_CIRCLECI, inserer, jouerEnGroupe, poserLaChaineSeule, poserLaRacineSeule, RACINE, trancher } from './pose-du-socle.mjs';
+import { bancsDesReferences, CONFIG_ACTIONS, CONFIG_CIRCLECI, destinationDuDossier, horsDeLaCi, inserer, jouerEnGroupe, poserLaChaineSeule, poserLaRacineSeule, RACINE, trancher } from './pose-du-socle.mjs';
 
 // Les références que les gabarits posés en « chaîne seule » nomment vers une brique non posée, gelées à l'allumage. Par
 // fichier et par référence, sans numéro de ligne (il bouge à chaque retouche d'un gabarit). Une de plus, ou de moins,
@@ -545,26 +545,30 @@ test(`l'étape test:db posée sous ${ci} : sans apps/api/, elle le dit et sort e
 });
 
 // Ticket 13 (A-32) : `maj-preuves` lit tout fichier de test du projet, bancs posés compris.
-test('aucun banc posé par la chaîne ne porte de titre étiqueté : une règle fictive RULE_ALL_SOC-1 n\'est prouvée que par un test du projet', async () => {
-  const racine = mkdtempSync(join(tmpdir(), 'socle-pose-preuves-'));
-  try {
-    const { poses } = poserLaChaineSeule(racine);
-    const bancs = poses.filter((f) => f.endsWith('.test.mjs'));
-    for (const nom of ['contexte-ticket', 'tickets-gate', 'tickets']) assert.ok(bancs.some((f) => f.endsWith(`/${nom}.test.mjs`)), `${nom}.test.mjs non posé`);
-    assert.deepEqual(bancs.flatMap((f) => titresEtiquetes(readFileSync(join(racine, f), 'utf8')).map((t) => `${f} : ${t.titre}`)), []);
+for (const ci of ['circleci', 'actions'])
+  test(`${ci} : aucun banc posé, ceux de socle-tests et d'Anchorpost compris, ne porte de titre étiqueté : une règle fictive RULE_ALL_SOC-1 n'est prouvée que par un test du projet`, async () => {
+    const racine = mkdtempSync(join(tmpdir(), 'socle-pose-preuves-'));
+    try {
+      const { poses } = poserLaChaineSeule(racine, { anchorpost: true, tests: true, ci });
+      const bancs = poses.filter((f) => f.endsWith('.test.mjs'));
+      for (const { banc, dossier } of bancsDesReferences()) {
+        const nom = banc.split('/').pop();
+        if (!horsDeLaCi(nom, ci)) assert.ok(bancs.includes(`${destinationDuDossier(dossier)}/${nom}`), `${banc} non posé : ses titres ne seraient pas lus`);
+      }
+      assert.deepEqual(bancs.flatMap((f) => titresEtiquetes(readFileSync(join(racine, f), 'utf8')).map((t) => `${f} : ${t.titre}`)), []);
 
-    execFileSync('git', ['init', '-q'], { cwd: racine, env: { ...environnementDeBanc(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
-    mkdirSync(join(racine, 'docs/metier/regles/all'), { recursive: true });
-    writeFileSync(
-      join(racine, 'docs/metier/regles/all/RULE_ALL_SOC-1.md'),
-      '---\nid: RULE_ALL_SOC-1\ntitle: Une règle fictive\ncriticality:\n  level: low\n  by: agent\n  reason: "Règle du banc."\ncases:\n  - id: nominal\n    title: Le cas normal\n    kind: nominal\n    scope: business\n---\n\nUne règle fictive.\n',
-    );
-    const cas = async () => (await rapport(racine, 'RULE_ALL_SOC-1')).regles.flatMap((r) => r.cas.map((c) => [c.id, c.prouve, c.preuves.map((p) => p.chemin)]));
-    assert.deepEqual(await cas(), [['nominal', false, []]]);
-    mkdirSync(join(racine, 'packages/essai'), { recursive: true });
-    writeFileSync(join(racine, 'packages/essai/regle.spec.ts'), "it('[" + "RULE_ALL_SOC-1#nominal] le cas normal', () => {});\n");
-    assert.deepEqual(await cas(), [['nominal', true, ['packages/essai/regle.spec.ts']]], 'le banc lit bien les preuves');
-  } finally {
-    rmSync(racine, { recursive: true, force: true });
-  }
-});
+      execFileSync('git', ['init', '-q'], { cwd: racine, env: { ...environnementDeBanc(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
+      mkdirSync(join(racine, 'docs/metier/regles/all'), { recursive: true });
+      writeFileSync(
+        join(racine, 'docs/metier/regles/all/RULE_ALL_SOC-1.md'),
+        '---\nid: RULE_ALL_SOC-1\ntitle: Une règle fictive\ncriticality:\n  level: low\n  by: agent\n  reason: "Règle du banc."\ncases:\n  - id: nominal\n    title: Le cas normal\n    kind: nominal\n    scope: business\n---\n\nUne règle fictive.\n',
+      );
+      const cas = async () => (await rapport(racine, 'RULE_ALL_SOC-1')).regles.flatMap((r) => r.cas.map((c) => [c.id, c.prouve, c.preuves.map((p) => p.chemin)]));
+      assert.deepEqual(await cas(), [['nominal', false, []]]);
+      mkdirSync(join(racine, 'packages/essai'), { recursive: true });
+      writeFileSync(join(racine, 'packages/essai/regle.spec.ts'), "it('[" + "RULE_ALL_SOC-1#nominal] le cas normal', () => {});\n");
+      assert.deepEqual(await cas(), [['nominal', true, ['packages/essai/regle.spec.ts']]], 'le banc lit bien les preuves');
+    } finally {
+      rmSync(racine, { recursive: true, force: true });
+    }
+  });
