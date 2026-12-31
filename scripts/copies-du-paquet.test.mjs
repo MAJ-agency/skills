@@ -1,5 +1,6 @@
-// Banc d'égalité (ticket 1 de tickets-et-documentation-dans-le-paquet, décision 10) : chaque script de
-// `paquet/scripts/` est égal, octet à octet, à son original d'un skill, et la liste des fichiers est fermée.
+// Banc d'égalité (tickets 1 et 2 de tickets-et-documentation-dans-le-paquet) : chaque script de `paquet/scripts/` est
+// égal, octet à octet, à son original d'un skill, hors le seul fichier propre au paquet, et la liste des fichiers est
+// fermée.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -9,6 +10,7 @@ import { fileURLToPath } from "node:url";
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 const SOCLE = "skills/monorepo/socle-monorepo/references/scripts";
 const TICKETS = "skills/chaine/tickets/references/scripts";
+const DOCUMENTER = "skills/chaine/documenter/references/scripts";
 
 // Chaque copie, par dossier : son nom et le dossier de `scripts/` qui porte son original.
 const COPIES = {
@@ -16,10 +18,16 @@ const COPIES = {
     [SOCLE]: ["identifiants", "next-id", "next-id-branches", "pr-ouvertes"],
     [TICKETS]: ["archiver-tickets", "avancement", "avancement-regles", "couts", "couts-regles", "ligne-sujet", "migrer-couts", "migrer-tickets", "renvois", "ticket-libre", "vagues"],
   },
-  verify: { [TICKETS]: ["tickets-regles"] },
+  verify: {
+    [SOCLE]: ["budget-contexte", "references-agent", "references-agent-regles"],
+    [TICKETS]: ["cas-criticite", "coherence-doc", "tickets", "tickets-regles"],
+    [DOCUMENTER]: ["documentation", "documentation-regles"],
+  },
 };
+// Sans original : il diffère à dessein de celui du skill tickets (spec, A-32), et `paquet-et-plugin.test.mjs` le juge.
+const PROPRE_AU_PAQUET = "docs/paquet-des-skills.mjs";
 
-test("paquet/scripts/ porte exactement les seize copies", () => {
+test("paquet/scripts/ porte exactement les vingt-quatre copies et le module propre au paquet", () => {
   const presents = readdirSync(join(RACINE, "paquet/scripts"), { recursive: true, withFileTypes: true })
     .filter((e) => !e.isDirectory())
     .map((e) => relative(join(RACINE, "paquet/scripts"), join(e.parentPath, e.name)).split(sep).join("/"));
@@ -30,16 +38,17 @@ test("paquet/scripts/ porte exactement les seize copies", () => {
       ),
     ),
   );
-  assert.equal(originaux.size, 16);
+  assert.equal(originaux.size, 24);
+  const attendus = [...originaux.keys(), PROPRE_AU_PAQUET];
   const ecarts = [
     ...[...originaux]
       .filter(([copie]) => !presents.includes(copie))
       .map(([copie, original]) => `paquet/scripts/${copie} manque : recopier ${original}`),
     ...presents
-      .filter((f) => !originaux.has(f))
+      .filter((f) => !attendus.includes(f))
       .map((f) => `paquet/scripts/${f} est en trop : le retirer, ou déclarer son original dans ce banc`),
   ];
-  assert.deepEqual(presents.sort(), [...originaux.keys()].sort(), ecarts.join("\n"));
+  assert.deepEqual(presents.sort(), attendus.sort(), ecarts.join("\n"));
 });
 
 for (const [dossier, sources] of Object.entries(COPIES)) {

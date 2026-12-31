@@ -78,7 +78,7 @@ Chaque décision est tranchée ; la session ne les rouvre pas. Un doute qui rest
 
 ## Hors périmètre
 
-- Les contrôles (`tickets`, `cas-criticite`, `coherence-doc`, `documentation`, `budget-contexte`, `references-agent`), la comparaison des copies des projets et la publication : ticket 2.
+- Les contrôles (`tickets`, `cas-criticite`, `coherence-doc`, `documentation`, `budget-contexte`, `references-agent`) et leur publication : ticket 2. La comparaison des copies des projets : ticket 5.
 - Les messages d'usage, le plugin, la CI et les hooks : ticket 3.
 
 ## Comments

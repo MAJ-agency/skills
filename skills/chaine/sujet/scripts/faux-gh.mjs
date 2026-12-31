@@ -5,6 +5,7 @@
 //   pulls       PR { number, title, body, draft, state, labels: [noms], base, head, merged_at, merge_commit_sha, created_at, commentaires }
 //               `merge_commit_sha` : le commit de la fusion, posé avec `merged_at` ; `null` pour une PR non fusionnée
 //               `created_at` : la date d'ouverture, ISO 8601 (défaut 2026-11-17T11:00:00Z), lue par le Relecteur (régime)
+//               `association` : l'`author_association` de la PR (défaut OWNER)
 //               `fourche` : le dépôt de la tête (`head.repo.full_name`), « maj/jouet » par défaut, celui de la base
 //   maintenant  ISO 8601 : la date que reçoit tout commentaire posé (`POST issues/<n>/comments`), à la place de la date
 //               de son rang ; le banc l'avance, comme l'horloge de GitHub. Sans la clé, la date du rang
@@ -67,6 +68,7 @@
 //               (HTTP 502) »), `code` le code de sortie (défaut 1). Une lecture (`GET`) dont le chemin correspond à la
 //               première panne restante qui le prend y répond, puis décompte `fois` (défaut 1) ; à zéro, la panne sort
 //               de l'état. `brute: true` écrit `erreur` sans fin de ligne. Les écritures ne sont jamais en panne
+// `DELETE git/refs/heads/<branche>` supprime la branche du dépôt nu.
 // Le sommet d'une PR est lu dans le dépôt nu ($FAUX_GH_ORIGINE), comme GitHub. Chaque écriture
 // (méthode autre que GET) est appliquée à l'état et journalisée dans $FAUX_GH/journal.jsonl.
 // `mergeable_state` sur la seule lecture d'une PR (`GET`/`PATCH pulls/<n>`), jamais dans la liste `GET pulls` (comme
@@ -189,6 +191,7 @@ function versRest(pr) {
     merge_commit_sha: pr.merge_commit_sha ?? null,
     created_at: pr.created_at ?? "2026-11-17T11:00:00Z",
     labels: (pr.labels ?? []).map((name) => ({ name })),
+    author_association: pr.association ?? "OWNER",
     base: { ref: pr.base, repo: { full_name: "maj/jouet", default_branch: etat.brancheParDefaut ?? "main" } },
     head: { ref: pr.head, sha: pr.sha ?? ref(pr.head) ?? "0".repeat(40), repo: { full_name: pr.fourche ?? "maj/jouet" } },
     requested_reviewers: (pr.relecteurs ?? []).map((login) => ({ login })),
@@ -331,8 +334,14 @@ function repondre() {
   }
   if ((m = route.match(/^pulls\/(\d+)$/))) {
     if (methode === "PATCH")
-      Object.assign(pr(m[1]), champs.base ? { base: champs.base } : {}, champs.state ? { state: champs.state } : {});
+      Object.assign(pr(m[1]), champs.base ? { base: champs.base } : {}, champs.body ? { body: champs.body } : {}, champs.state ? { state: champs.state } : {});
     return { ...versRest(pr(m[1])), mergeable_state: etatDeFusion(pr(m[1])) };
+  }
+  if ((m = route.match(/^git\/refs\/heads\/(.+)$/)) && methode === "DELETE") {
+    const branche = decodeURIComponent(m[1]);
+    if (!ref(branche)) echec("gh: Reference does not exist (HTTP 422)");
+    git("update-ref", "-d", `refs/heads/${branche}`);
+    return {};
   }
   if ((m = route.match(/^pulls\/(\d+)\/merge$/)) && methode === "PUT")
     return fusionner(pr(m[1]), JSON.parse(entree));
