@@ -115,10 +115,21 @@ Décisions de l'architecte :
 | architecte | —                             | architecte preuves-sans-anchorpost du 2026-12-28 | —      | 234 k        | 14,29  |
 | ticket    | `tickets-et-documentation-dans-le-paquet` 1 | ticket tickets-et-documentation-dans-le-paquet 1 du 2026-12-30 | Sonnet | 211 k | 1,94 |
 | ticket    | `scripts-communs-a-tous` 9 | ticket scripts-communs-a-tous 9 du 2026-12-30 | Opus | 264 k | 11,03 |
+| ticket    | `tickets-et-documentation-dans-le-paquet` 2 | ticket tickets-et-documentation-dans-le-paquet 2 du 2026-12-30 | Sonnet | 291 k | 2,80 |
+| ticket    | `scripts-communs-a-tous` 8 | ticket scripts-communs-a-tous 8 du 2026-12-30 | Opus | 349 k | 12,08 |
+| ticket    | — | report de l'attente d'un lot dans un premier projet, du 2026-12-30 | Opus | 347 k | 31,36 |
+| ticket    | `tests-des-scripts-copies` 1 | ticket tests-des-scripts-copies 1 du 2026-12-31 | Opus | 361 k | 7,83 |
+| ticket    | `tests-des-scripts-copies` 2 | ticket tests-des-scripts-copies 2 du 2026-12-31 | Opus | 247 k | 9,70 |
 
 ## Passation
 
-Aucune en cours. Celle du 2026-12-29 est reprise le 2026-12-30 par l'architecte de la fiche.
+Le 2026-12-31, le produit demande la passation à un nouvel architecte, sur un autre compte, le quota hebdomadaire du compte étant épuisé. L'architecte sortant tenait aussi le programme de la spec [`strategie-de-ci`](../issues/strategie-de-ci/strategie-de-ci.spec.md), que le successeur reprend.
+
+- **Chantier 6** : le ticket 3 est en cours sur la branche `feat/retrait-des-tests-copies` ; son état est sous ses `## Comments`, sur cette branche. Il est `Label: contre-revue` : l'architecte relit la PR, écrit le verdict, puis l'ordre. Le ticket 4 suit.
+- **Attend le produit** : un moment pour le second essai de l'installation (ticket 5 de `strategie-de-ci`). Après le ticket 4 : `Q-1` et `Q-2` de la spec du retrait.
+- **Sessions** : toutes ont reçu l'ordre de s'arrêter. Le capitaine de `skills` est à relancer en premier.
+- **Tickets à écrire** : le pré-contrôle ne voit pas les discussions de revue ouvertes ; un numéro de ticket à trois chiffres est refusé par `identifiants.mjs` ; `sujet.sh` fait afficher à git un avertissement sur `GIT_GRAFT_FILE` ; `lots.test.mjs` est à couper ; `socle-pose-passe-son-gate.test.mjs` échoue quand la commande `circleci` est installée.
+- **Avant le ticket 3 du chantier 5** : une PR ne doit pas fournir elle-même la grille qui la juge.
 
 ## Journal
 
@@ -181,3 +192,4 @@ Aucune en cours. Celle du 2026-12-29 est reprise le 2026-12-30 par l'architecte 
 - 2026-12-30 — MAJ-agency/skills#415 (ticket 9 de `scripts-communs-a-tous`, plugin 10.14.1) fusionnée.
 - 2026-12-31 — Spec `tests-des-scripts-copies` validée (P-24) : chantier 6 ouvert, tickets 1 et 2 écrits, ticket 5 du chantier 5 clos sans être codé.
 - 2026-12-31 — MAJ-agency/skills#418 (ticket 1 du chantier 6, plugin 10.15.0) et MAJ-agency/skills#417 (ticket 2, plugin 10.16.0) fusionnées. Tickets 3 et 4 écrits, puis relus seuls par un agent neuf : deux bloquants, corrigés.
+- 2026-12-31 — Passation à un nouvel architecte, autre compte, demandée par le produit : le quota hebdomadaire du compte est épuisé, la session du ticket 3 du chantier 6 s'est arrêtée en cours de travail.

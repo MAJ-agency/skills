@@ -107,3 +107,4 @@ Sous CircleCI, le workflow `pr` d'une PR qui part de la branche publie les même
 2026-12-28 — `commits/<sha>/pulls` rend aussi la PR d'une fusion dans une branche qui n'est pas celle par défaut : essayé sur deux fusions de `MAJ-agency/skills` dans un `sujet/…`. Une livraison dans `main`, quand `develop` est la branche par défaut, est donc comparée.
 
 2026-12-28 — Revue de ticket, deux tours de trois agents neufs : huit bloquants et un défaut de code corrigés. Les corrections du second tour n'ont pas été relues. Le détail est dans la PR — maj-skills:axe-de-relecture
+- 2026-12-31 — Mesure sur le dépôt d'essai, première fusion dans `develop`, celle qui installe la chaîne : 29 min 00 au total, dont 28 min 42 pour `qualite`, presque entièrement `check:bancs`, et 41 s pour `test-db`. Restent à mesurer : une deuxième fusion, où la comparaison doit arrêter la CI, puis un push direct.
