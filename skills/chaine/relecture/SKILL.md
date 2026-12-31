@@ -21,7 +21,7 @@ Ce skill sert le **régime 8** : une PR dont la branche de base porte la clé `r
 
 ## Étape 0 — poser (une fois par dépôt, `poser`)
 
-Le skill ne pose aucun script dans le projet : `gestes.sh` se lance depuis le dossier du skill. Il joue ceux que deux autres skills posent, et lit ses prompts, ses critères et son gabarit dans son propre dossier. Après la copie de leurs scripts (table ci-dessous), `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien.
+Le skill ne pose aucun script dans le projet : `gestes.sh` se lance depuis le dossier du skill. Il joue ceux que deux autres skills posent, et lit ses prompts, ses critères et son gabarit dans son propre dossier. Après la copie de leurs scripts (table ci-dessous), `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien. Puis écrire le relevé (skill `tickets`, « Le relevé des scripts posés »).
 
 | Source | Destination |
 | --- | --- |

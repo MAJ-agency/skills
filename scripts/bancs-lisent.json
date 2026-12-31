@@ -138,6 +138,7 @@
     { "nom": "skills/chaine/tickets/references/scripts/verify/tickets-gate.test.mjs", "lit": [] },
     { "nom": "skills/chaine/tickets/references/scripts/verify/tickets.test.mjs", "lit": [] },
     { "nom": "skills/chaine/tickets/scripts/comparer-copies.test.mjs", "lit": [] },
+    { "nom": "skills/chaine/tickets/scripts/ecrire-scripts-poses.test.mjs", "lit": [] },
     { "nom": "skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.test.mjs", "lit": [] },
     { "nom": "skills/monorepo/documentation-seule/references/scripts/verify/jouer-les-bancs.test.mjs", "lit": [] },
     { "nom": "skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.test.mjs", "lit": [] },

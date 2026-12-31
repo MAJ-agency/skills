@@ -1,6 +1,6 @@
 # Le relevé des scripts posés et son contrôle
 
-Status: ready-for-agent
+Status: Fait — PR #417
 Type: task
 Label: contre-revue
 Modèle: opus — ce contrôle remplacera des tests : un script changé qu'il laisse passer ne se verra plus.
@@ -112,3 +112,14 @@ Mettre la branche à jour avec `main`, prendre la version mineure suivante, plac
 ## Comments
 
 - 2026-12-31 — Relu seul avant le code, deux passages : six bloquants et un doute, tous corrigés dans le ticket — maj-skills:axe-de-relecture, Sonnet.
+- 2026-12-31 — Choix pris au code, à juger par l'architecte :
+  - **Fichiers hors de la liste** : `README.md` dit de passer un script abandonné à `FICHIERS_RETIRES` ; `socle-monorepo/references/CONTENU.md` ajoute le relevé aux fichiers que le gabarit `gitignore` laisse passer. Sans cela, les deux textes seraient incomplets.
+  - **Un script du relevé que le plugin ne pose pas** est refusé par le contrôle.
+  - **Les chemins d'une déclaration** : un test doit être un fichier ; `fichiers` admet un dossier. Un lien qui mène hors du projet est refusé.
+  - **`changer-de-ci`** renvoie aussi au relevé, parce qu'il change les contrôles posés.
+  - **Deux gardes de `scripts/depot.test.mjs`** refusaient de nommer `codeowners.mjs` et `preuves-cas.mjs` ; ils admettent la seule liste `FICHIERS_RETIRES`.
+- 2026-12-31 — Relevé par la contre-relecture, sans code dans ce ticket :
+  - **`tests` d'une déclaration accepte n'importe quel fichier**, même s'il n'est pas un test. À trancher avec la version majeure du ticket 3.
+  - **Une copie `.sh` en CRLF ou sans bit exécutable passe le contrôle** : c'est conforme à `A-35`, qui ne juge que le contenu, fins de ligne ramenées à LF.
+- 2026-12-31 — Choix de l'architecte : les étapes d'une base locale restent réglées dans `demarrage.mjs`, et leur activation se déclare sous `adaptes`. `planDemarrage` reçoit la liste des étapes en second paramètre, `ETAPES_ACTIVES` par défaut : `regles.test.mjs` ne dépend plus du réglage du projet. Un banc de `scripts/depot.test.mjs` vérifie que le plugin livre les deux étapes désactivées. Écarté : faire adapter ce test par chaque projet, à refaire à chaque repose.
+- 2026-12-31 — Rouge de la CI, corrigé : `formulaire-ci.test.mjs` compare mot pour mot la question « Chemins sensibles » de `socle-chaine-de-production/SKILL.md`, à laquelle ce ticket ajoute `scripts/docs/poses-du-plugin.mjs`. La phrase attendue reçoit ce seul chemin ; la comparaison reste mot pour mot. `socle-chaine-de-production/references/CONTENU.md`, qui donne la même liste, le reçoit aussi.

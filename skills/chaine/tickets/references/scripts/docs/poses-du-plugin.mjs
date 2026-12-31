@@ -11,11 +11,17 @@
 // Chaque étape « poser » d'un skill qui pose des scripts sous `scripts/` le joue, après sa copie :
 //   node scripts/docs/poses-du-plugin.mjs           écrit le bloc, ou le met à jour ; ne touche rien hors du bloc
 //   node scripts/docs/poses-du-plugin.mjs --check   sort en 1 si le bloc manque ou diffère, ou si `eslint.config.mjs` le
-//                                                   lit encore comme des dossiers, en le disant
+//                                                   lit encore comme des dossiers, en le disant ; vérifie aussi que
+//                                                   chaque script posé est celui du plugin, d'après le relevé
+//                                                   `.claude/scripts-poses.json`
+// Le relevé porte l'empreinte de chaque script posé. Seul le plugin l'écrit (skill `tickets`, « Le relevé des scripts
+// posés ») : une commande du projet qui recalculerait les empreintes rendrait vert n'importe quel changement. Ce script
+// ne sait donc que le vérifier, et aucun de ses messages ne propose de le réécrire. Relevé absent : un avertissement.
 // Sorties : 0 fait (ou conforme) ; 1 écart (--check) ; 2 bloc mal formé, ou argument inconnu.
 // Le fichier garde ses fins de ligne (CRLF s'il en porte) ; un second passage ne change rien.
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** La seule liste : les fichiers que les skills posent, par dossier de `scripts/`. Un banc du plugin la tient exacte. */
@@ -77,10 +83,26 @@ export const FICHIERS_POSES = {
   ],
 };
 export const DOSSIERS_POSES = Object.keys(FICHIERS_POSES);
-/** Les données que les scripts posés écrivent dans ces dossiers (`JSON.stringify`) : Prettier en replierait les listes. */
-export const DONNEES = ['scripts/docs/index-generes.json', 'scripts/verify/*-dette.json', 'scripts/verify/preuves-grille.json'];
+const CHEMINS_POSES = DOSSIERS_POSES.flatMap((d) => FICHIERS_POSES[d].map((f) => `${d}${f}`));
+/** Les fichiers posés qui ne servent qu'aux tests : hors du relevé, comme les tests. */
+export const AIDES_DES_TESTS = [
+  'scripts/chaine/depot-jouet.mjs', 'scripts/chaine/faux-gh.mjs', 'scripts/docs/depot-jouet.mjs',
+  'scripts/docs/environnement-de-banc.mjs', 'scripts/verify/jouer-les-bancs-temoin.cjs', 'scripts/verify/jouer-les-bancs.mjs',
+];
+/** Parmi des fichiers posés, ceux que le relevé suit : ni JSON que le projet remplit, ni tests, ni leurs aides. */
+export const scriptsSuivis = (chemins) => chemins.filter((c) => !c.endsWith('.json') && !c.endsWith('.test.mjs') && !AIDES_DES_TESTS.includes(c)).sort();
+export const SCRIPTS_SUIVIS = scriptsSuivis(CHEMINS_POSES);
+/** Les scripts posés autrefois, que le plugin ne pose plus, tests exceptés. Un banc du plugin les tient égaux à l'historique. */
+export const FICHIERS_RETIRES = [
+  'scripts/chaine/plafonds.mjs', 'scripts/github/codeowners.mjs', 'scripts/verify/glossaire-regles.mjs', 'scripts/verify/glossaire.mjs',
+  'scripts/verify/preuves-cas.mjs', 'scripts/verify/skills-recopies-regles.mjs', 'scripts/verify/skills-recopies.mjs',
+];
+/** Le relevé des scripts posés, dans le projet. */
+export const RELEVE = '.claude/scripts-poses.json';
+/** Les données que les scripts posés et le plugin écrivent (`JSON.stringify`) : Prettier en replierait les listes. */
+export const DONNEES = ['scripts/docs/index-generes.json', 'scripts/verify/*-dette.json', 'scripts/verify/preuves-grille.json', RELEVE];
 /** Les lignes du bloc. */
-export const LIGNES = [...DOSSIERS_POSES.flatMap((d) => FICHIERS_POSES[d].map((f) => `${d}${f}`)), ...DONNEES];
+export const LIGNES = [...CHEMINS_POSES, ...DONNEES];
 export const DEBUT = '# socle:poses-du-plugin';
 export const FIN = '# /socle:poses-du-plugin';
 const ENTETE = [
@@ -153,6 +175,142 @@ export function ecartsDEslint(texte) {
   return ['eslint.config.mjs : lit le bloc comme des dossiers, donc relirait les fichiers posés ; y remplacer « .map((dossier) => …) » par « .map((ligne) => (ligne.endsWith("/") ? `${ligne}**` : ligne)) »'];
 }
 
+/** L'empreinte d'un contenu : le SHA-256 de ses octets, `\r\n` devenu `\n` (une copie en CRLF reste conforme). */
+export const empreinte = (octets) => createHash('sha256').update(Buffer.from(octets.toString('latin1').replaceAll('\r\n', '\n'), 'latin1')).digest('hex');
+
+/** Ce qu'est un chemin, sans suivre de lien : `absent`, `fichier` (ordinaire) ou `autre` (dossier, lien). */
+export function nature(chemin) {
+  try {
+    return lstatSync(chemin).isFile() ? 'fichier' : 'autre';
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return 'absent';
+    throw e;
+  }
+}
+
+/** Le relevé ne se lit pas, ou n'a pas sa forme. */
+export class ReleveMalForme extends Error {}
+
+const estObjet = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const estListe = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
+const FORMES = {
+  releve: { plugin: (v) => typeof v === 'string' && v !== '', scripts: estObjet, adaptes: estObjet },
+  declaration: { raison: (v) => typeof v === 'string', tests: estListe, fichiers: estListe },
+};
+
+/** Lève `ReleveMalForme` si une clé de `objet` manque, est inconnue ou d'un mauvais type ; `ou` dit l'endroit. */
+function exigerLaForme(objet, forme, facultatives, ou) {
+  for (const cle of Object.keys(objet)) if (!Object.hasOwn(forme, cle)) throw new ReleveMalForme(`${RELEVE} : clé inconnue « ${cle} »${ou}`);
+  for (const [cle, valide] of Object.entries(forme)) {
+    if (!Object.hasOwn(objet, cle)) {
+      if (facultatives.includes(cle)) continue;
+      throw new ReleveMalForme(`${RELEVE} : la clé « ${cle} » manque${ou}`);
+    }
+    if (!valide(objet[cle])) throw new ReleveMalForme(`${RELEVE} : la valeur de « ${cle} » n'a pas la forme attendue${ou}`);
+  }
+}
+
+/**
+ * Le relevé du projet : `null` s'il est absent ; lève `ReleveMalForme` s'il ne se lit pas ou n'a pas sa forme. À la
+ * première écriture (`premiere`), un relevé qui ne porte que `adaptes` est admis : `plugin` et `scripts` y manquent.
+ */
+export function lireReleve(racine, { premiere = false } = {}) {
+  const chemin = join(racine, RELEVE);
+  const etat = nature(chemin);
+  if (etat === 'absent') return null;
+  if (etat === 'autre') throw new ReleveMalForme(`${RELEVE} : illisible, ce n'est pas un fichier ordinaire`);
+  let releve;
+  try {
+    releve = JSON.parse(readFileSync(chemin, 'utf8'));
+  } catch (e) {
+    throw new ReleveMalForme(`${RELEVE} : illisible, ${e.message}`);
+  }
+  if (!estObjet(releve)) throw new ReleveMalForme(`${RELEVE} : un objet JSON est attendu`);
+  const seulementAdaptes = premiere && Object.keys(releve).join() === 'adaptes';
+  exigerLaForme(releve, FORMES.releve, seulementAdaptes ? ['plugin', 'scripts'] : ['adaptes'], '');
+  for (const [c, e] of Object.entries(releve.scripts ?? {}))
+    if (typeof e !== 'string' || !/^[0-9a-f]{64}$/.test(e)) throw new ReleveMalForme(`${RELEVE} : l'empreinte de « ${c} » n'est pas un SHA-256 en hexadécimal`);
+  for (const [c, d] of Object.entries(releve.adaptes ?? {})) {
+    if (!estObjet(d)) throw new ReleveMalForme(`${RELEVE} : la déclaration de « ${c} » n'est pas un objet`);
+    exigerLaForme(d, FORMES.declaration, ['fichiers'], `, dans la déclaration de « ${c} »`);
+  }
+  return releve;
+}
+
+/** Pourquoi un chemin d'une déclaration est faux (`null` s'il est juste) : relatif, dans le projet, liens suivis, et là. */
+function ecartDuChemin(racine, chemin, { fichier }) {
+  const dehors = (r) => r === '' || r === '..' || r.startsWith(`..${sep}`) || isAbsolute(r);
+  if (isAbsolute(chemin) || dehors(relative(racine, join(racine, chemin)))) return "n'est pas un chemin du projet";
+  let reel;
+  try {
+    reel = realpathSync(join(racine, chemin));
+  } catch {
+    return 'est absent';
+  }
+  if (dehors(relative(realpathSync(racine), reel))) return "n'est pas un chemin du projet";
+  return fichier && !statSync(reel).isFile() ? "n'est pas un fichier" : null;
+}
+
+/**
+ * Les déclarations fausses de `adaptes`, une phrase chacune. `originaux(chemin)` rend les empreintes dont l'égalité dit
+ * que la copie n'est plus adaptée ; un script retiré n'en a pas.
+ */
+export function ecartsDesDeclarations(racine, adaptes, originaux) {
+  return Object.entries(adaptes ?? {}).flatMap(([script, { raison, tests, fichiers = [] }]) => {
+    const faute = (quoi) => `${script} : déclaré sous « adaptes », mais ${quoi}`;
+    if (!SCRIPTS_SUIVIS.includes(script) && !FICHIERS_RETIRES.includes(script)) return [faute("le plugin ne pose ni n'a posé ce script : corriger le chemin, ou retirer la déclaration")];
+    const fautes = [];
+    if (raison.trim() === '') fautes.push(faute('sa raison est vide'));
+    if (tests.length === 0) fautes.push(faute('elle ne nomme aucun test'));
+    for (const [cle, chemins] of Object.entries({ tests, fichiers }))
+      for (const c of chemins) {
+        const e = ecartDuChemin(racine, c, { fichier: cle === 'tests' });
+        if (e !== null) fautes.push(faute(`« ${c} » (${cle}) ${e}`));
+      }
+    const etat = nature(join(racine, script));
+    if (etat === 'absent') fautes.push(faute('le script est absent'));
+    else if (etat === 'autre') fautes.push(faute("le script n'est pas un fichier ordinaire"));
+    else if (SCRIPTS_SUIVIS.includes(script) && originaux(script).includes(empreinte(readFileSync(join(racine, script))))) fautes.push(faute('la copie est celle du plugin : retirer la déclaration'));
+    return fautes;
+  });
+}
+
+/** Les scripts que le plugin ne pose plus, encore là et non déclarés : une phrase chacun. */
+export const ecartsDesRetires = (racine, adaptes = {}) =>
+  FICHIERS_RETIRES.filter((c) => !Object.hasOwn(adaptes, c) && nature(join(racine, c)) !== 'absent').map(
+    (c) => `${c} : le plugin ne pose plus ce script ; le supprimer, ou le déclarer sous « adaptes » de ${RELEVE} s'il est au projet`,
+  );
+
+/** Ce qui sépare les scripts du projet de son relevé : une phrase par écart. */
+export function ecartsDuReleve(racine, { scripts, adaptes = {} }) {
+  const inscrits = Object.entries(scripts).flatMap(([c, attendue]) => {
+    if (!SCRIPTS_SUIVIS.includes(c)) return [`${c} : inscrit dans ${RELEVE}, mais le plugin ne pose pas ce script`];
+    if (Object.hasOwn(adaptes, c)) return []; // jugé par sa déclaration
+    const etat = nature(join(racine, c));
+    if (etat === 'absent') return [`${c} : inscrit dans ${RELEVE}, mais absent ; remettre le fichier du plugin`];
+    if (etat === 'autre') return [`${c} : n'est pas un fichier ordinaire ; remettre le fichier du plugin`];
+    if (empreinte(readFileSync(join(racine, c))) === attendue) return [];
+    return [`${c} : n'est plus le fichier du plugin ; le remettre, ou déclarer l'adaptation sous « adaptes » de ${RELEVE}`];
+  });
+  const horsDuReleve = SCRIPTS_SUIVIS.filter((c) => !Object.hasOwn(scripts, c) && nature(join(racine, c)) !== 'absent').map(
+    (c) => `${c} : présent, mais hors de ${RELEVE} ; la repose est à moitié faite, la terminer (skill « tickets » du plugin)`,
+  );
+  const declarations = ecartsDesDeclarations(racine, adaptes, (c) => (Object.hasOwn(scripts, c) ? [scripts[c]] : []));
+  return [...inscrits, ...horsDuReleve, ...ecartsDesRetires(racine, adaptes), ...declarations];
+}
+
+/** Le relevé jugé : `{ avertissement, ecarts, conformes }`. Absent, il avertit et rien d'autre n'est vérifié. */
+function jugerLeReleve(racine) {
+  try {
+    const releve = lireReleve(racine);
+    if (releve === null) return { avertissement: `avertissement : ${RELEVE} est absent, le contenu des scripts posés n'est pas vérifié ; le plugin l'écrit à la prochaine repose`, ecarts: [], conformes: null };
+    return { avertissement: null, ecarts: ecartsDuReleve(racine, releve), conformes: Object.keys(releve.scripts).length };
+  } catch (e) {
+    if (e instanceof ReleveMalForme) return { avertissement: null, ecarts: [`${e.message} ; remettre la version commitée`], conformes: null };
+    throw e;
+  }
+}
+
 function principal(argv, racine) {
   const [option, ...reste] = argv;
   if (reste.length > 0 || (option !== undefined && option !== '--check')) {
@@ -165,13 +323,17 @@ function principal(argv, racine) {
   const eslint = ecartsDEslint(lire(join(racine, 'eslint.config.mjs')));
   try {
     if (option === '--check') {
-      const e = [...ecarts(texte), ...eslint];
+      const bloc = ecarts(texte);
+      const releve = jugerLeReleve(racine);
+      if (releve.avertissement !== null) console.error(releve.avertissement);
+      const e = [...bloc, ...eslint, ...releve.ecarts];
       if (e.length === 0) {
         console.log('poses-du-plugin : bloc conforme');
+        if (releve.conformes !== null) console.log(`poses-du-plugin : relevé conforme, ${releve.conformes} script(s)`);
         return 0;
       }
       for (const l of e) console.error(l);
-      if (e.length > eslint.length) console.error("remède : node scripts/docs/poses-du-plugin.mjs (sans --check), puis reposer les copies que Prettier a reformatées");
+      if (bloc.length > 0) console.error("remède : node scripts/docs/poses-du-plugin.mjs (sans --check), puis reposer les copies que Prettier a reformatées");
       return 1;
     }
     const neuf = ecrireBloc(texte);

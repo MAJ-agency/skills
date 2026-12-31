@@ -1081,7 +1081,11 @@ test('planDemarrage ne lance que les étapes manquantes et actives', async () =>
   assert.deepEqual(planDemarrage({ ...pret, lockfileMtime: 3, hooksGit: sansDossier }), ['install', 'hooks-git'], 'après install');
   assert.deepEqual(planDemarrage({ ...pret, hooksGit: { ...sansDossier, dossierPresent: true } }), [], 'hooks actifs');
   assert.deepEqual(planDemarrage({ ...pret, hooksGit: null }), [], 'état illisible : rien de plus');
-  assert.deepEqual(planDemarrage({ ...pret, postgres: false, baseTest: false }), [], 'étapes de base désactivées tant que le projet n’a pas sa base');
+  // La liste est passée ici : un projet qui active ces étapes dans `ETAPES_ACTIVES` garde ce test vert.
+  const sansBase = { ...pret, postgres: false, baseTest: false };
+  assert.deepEqual(planDemarrage(sansBase, new Set(['install'])), [], 'étapes de base désactivées');
+  assert.deepEqual(planDemarrage(sansBase, new Set(['install', 'postgres', 'base-test'])), ['postgres', 'base-test'], 'étapes de base activées');
+  assert.deepEqual(planDemarrage({ ...pret, postgres: true, baseTest: true }, new Set(['postgres', 'base-test'])), [], 'base déjà prête');
 });
 
 const PLUGINS = JSON.stringify({ version: 2, plugins: { 'maj-skills@maj': [{ scope: 'user', version: '4.2.0' }] } });

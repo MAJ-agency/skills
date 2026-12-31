@@ -198,6 +198,7 @@ scripts/verify/tickets.test.mjs
 scripts/docs/index-generes.json
 scripts/verify/*-dette.json
 scripts/verify/preuves-grille.json
+.claude/scripts-poses.json
 # /socle:poses-du-plugin
 
 # Gabarit de règle (skill `tickets`) : son en-tête YAML porte des repères `{{…}}` que Prettier lit comme des objets
