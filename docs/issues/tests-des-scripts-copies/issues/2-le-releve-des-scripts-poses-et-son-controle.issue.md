@@ -1,6 +1,6 @@
 # Le relevé des scripts posés et son contrôle
 
-Status: ready-for-agent
+Status: Fait — PR #417
 Type: task
 Label: contre-revue
 Modèle: opus — ce contrôle remplacera des tests : un script changé qu'il laisse passer ne se verra plus.
