@@ -51,6 +51,7 @@ Un projet mis à niveau ne joue plus les tests du plugin, ni en CI ni avant un p
 - **A-41 — Une seule comparaison avec les versions du plugin.** Elle est dans le plugin et couvre tous les fichiers du fait 1, tests compris. Elle remplace le ticket 5 de la spec du paquet (elle amende `A-33` de cette spec), dont elle reprend les deux empreintes, les trois réponses et le relevé tiré de l'historique de `main`. Le ticket 3 de la spec du paquet l'emploie avant de retirer les vingt-quatre scripts. Raison : les deux étapes doivent savoir si une copie vient du plugin avant de la supprimer. Les deux relevés ne se confondent pas : `empreintes.json`, dans le plugin, liste toutes les versions publiées et sert une fois, avant une suppression ; `scripts-poses.json`, dans le projet, donne la version posée et sert à chaque contrôle.
 - **A-42 — Trois vérifications disparaissent des projets, sans remplacement** : `commitlint.config.mjs` accepte les commits du capitaine, `.husky/pre-push` laisse passer la suppression d'une branche, la configuration de Stryker se charge. La quatrième du fait 10 reste, par `check:actions`. Raison : un défaut de ces trois fichiers se voit quand l'outil refuse ou échoue ; aucun ne laisse passer un code non vérifié. La note de version le dit.
 - **A-43 — Une mineure, puis une majeure.** Le relevé et son contrôle partent dans une mineure, où un relevé absent donne un avertissement. Le retrait des tests part dans la majeure suivante, où il devient un refus. Raison : le contrôle existe avant que les tests partent, et une majeure dit au projet qu'il doit agir (`A-26` de la spec du paquet).
+- **A-44 — Le retrait des tests passe avant le ticket 3 de la spec du paquet** (2026-12-31, à l'écriture du ticket 3). Chacun a sa version majeure, et les deux changent `FICHIERS_POSES`. Raison : le retrait répond à la demande sans attendre le paquet, et il réduit ce que l'autre ticket aura à retirer.
 
 ### Ce que cela change ailleurs
 
@@ -88,8 +89,8 @@ Une PR ouverte avant cette mise à niveau et qui change un script copié échoue
 
 1. **[La comparaison des copies](issues/1-la-comparaison-des-copies-avec-les-versions-du-plugin.issue.md)** (`A-41`) : le ticket 5 de la spec du paquet, réécrit pour le plugin et pour tous les fichiers du fait 1.
 2. **[Le relevé et son contrôle](issues/2-le-releve-des-scripts-poses-et-son-controle.issue.md)** (`A-35` à `A-39`, `A-43`), dans une mineure. Il peut se faire en même temps que le ticket 1.
-3. **Le retrait des tests** (`A-34`, `A-40`, `A-42`), dans la majeure, avec la commande de retrait et la section de repose du skill `tickets`. Il attend les tickets 1 et 2.
-4. **L'essai** : le dépôt d'essai suit la liste ci-dessus, avec un script adapté et un test du projet. On mesure `qualite` et on compare au fait 2. Il attend le ticket 3.
+3. **[Le retrait des tests](issues/3-le-retrait-des-tests-des-projets.issue.md)** (`A-34`, `A-40`, `A-42` à `A-44`), dans la majeure, avec la commande de retrait et la section de repose du skill `tickets`. Il attend les tickets 1 et 2.
+4. **[L'essai](issues/4-l-essai-sur-le-depot-d-essai.issue.md)** : le dépôt d'essai suit la liste ci-dessus, avec un script adapté et un test du projet. On mesure `qualite` et on compare au fait 2. Il attend le ticket 3.
 
 Chaque projet passe ensuite par son architecte (`Q-1`).
 
