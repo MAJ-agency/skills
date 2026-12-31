@@ -1,10 +1,10 @@
 # Les tests des scripts copiés quittent les projets, puis les scripts passent dans le paquet
 
-État : à valider par le produit. Rédigée le 2026-12-30 à sa demande. Part de `main` (plugin 10.13.0). Suite de sa décision `P-5` ([carte du programme](../../programmes/preuves-sans-anchorpost.programme.md)) ; les numéros `A-n` continuent ceux de ce programme.
+État : validée par le produit le 2026-12-31 (`P-24`). Rédigée le 2026-12-30 à sa demande. Part de `main` (plugin 10.14.1, paquet 0.2.0). Suite de sa décision `P-5` ([carte du programme](../../programmes/preuves-sans-anchorpost.programme.md)) ; les numéros `A-n` continuent ceux de ce programme.
 
 Trois specs voisines sont citées par un nom court :
 
-- « spec du paquet » : [`tickets-et-documentation-dans-le-paquet`](../tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md). Ses décisions `A-31` à `A-33` et ses tickets 2 et 5 sont sur la branche de son ticket 2, pas encore sur `main` ;
+- « spec du paquet » : [`tickets-et-documentation-dans-le-paquet`](../tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md) ;
 - « spec de la CI » : [`strategie-de-ci`](../strategie-de-ci/strategie-de-ci.spec.md) ;
 - « spec de la documentation seule » : [`documentation-seule`](../documentation-seule/documentation-seule.spec.md).
 
@@ -14,10 +14,10 @@ Le plugin copie ses scripts dans chaque projet, avec leurs tests. Chaque projet 
 
 La seconde demande n'a pas besoin de la première. Cette spec a donc deux étapes : les tests d'abord, les scripts ensuite.
 
-## Faits établis (2026-12-30)
+## Faits établis (2026-12-30 ; faits 1, 2, 5 et 11 revérifiés le 2026-12-31 sur la 10.14.1)
 
 1. **Ce que le plugin copie.** `FICHIERS_POSES` (`poses-du-plugin.mjs`, skill `tickets`) nomme 183 fichiers : 88 tests, 6 fichiers qui ne servent qu'aux tests, 5 fichiers JSON que le projet remplit, 84 scripts.
-2. **La durée.** Sur le dépôt d'essai, les tests prennent 2 157 s des 2 175 s de `qualite` (ticket 15 de la spec de la CI, mesure du 2026-12-29). Sur un dépôt d'essai sans code, `qualite` dure 28 min 42 s, presque tout pour `check:bancs` (mesure du 2026-12-30). Hors du premier lot de la spec du paquet, `scripts/chaine/` fait 2 011 s sur 2 115 s (somme de `scripts/bancs-durees.json`).
+2. **La durée.** Sur le dépôt d'essai, les tests prennent 2 157 s des 2 175 s de `qualite` (ticket 15 de la spec de la CI, mesure du 2026-12-29). Sur un dépôt d'essai sans code, `qualite` dure 28 min 42 s, presque tout pour `check:bancs` (mesure du 2026-12-30). Hors du premier lot de la spec du paquet, `scripts/chaine/` fait 3 022 s sur 3 134 s (somme de `scripts/bancs-durees.json`, remesuré avec la 10.14.1, dont les tests des lots sont plus longs).
 3. **Quand ils jouent.** Depuis la 10.11.0, `check:bancs` saute les tests si le diff ne touche rien de ce qu'ils lisent (`A-31` de la spec de la CI). Ils jouent encore sur un changement de `scripts/`, de `package.json` ou de `pnpm-lock.yaml`, vers `main` et `staging`, sur un `sujet/…`, et dans le doute (`deciderLesBancs`, `documentation-seule.mjs`).
 4. **Un `check:bancs` vide est vert.** `node --test` sur un motif sans fichier sort en 0 (essai sous Node 22.24).
 5. **La commande prend aussi les tests du projet.** `check:bancs` joue tout `*.test.mjs` de `scripts/{docs,verify,agent,chaine,ci}/`. Un test écrit par le projet dans ces dossiers y est joué. `scripts/github/` n'y est pas.
@@ -26,7 +26,7 @@ La seconde demande n'a pas besoin de la première. Cette spec a donc deux étape
 8. **Ce qui protège déjà un script copié.** Le gabarit de `cheminsSensibles` couvre `scripts/{agent,chaine,ci,github}/`, `scripts/docs/identifiants.mjs` et `.claude/`. Il ne couvre ni `scripts/verify/`, ni le reste de `scripts/docs/`. Tout changement de `scripts/` ou de `package.json` exige la revue (`revue-exigee.mjs`). Une session de relecture compare les copies au plugin (`copies_du_plugin`, `gestes.sh`), mais le gabarit suspend la relecture (`"mode": "suspendue"`).
 9. **Les copies modifiées existent.** Dans un projet, sept scripts du premier lot ne correspondent à aucune version du plugin (fait 9 de la spec du paquet).
 10. **Quatre tests lisent un vrai fichier du projet** : `fusionner.test.mjs` (`commitlint.config.mjs`), `sujet-clore.test.mjs` (`.husky/pre-push`), `actions-durcie.test.mjs` (`.github/workflows/`), `mutation-regles.test.mjs` (la configuration de Stryker).
-11. **Le plugin installé n'a pas son historique** : son clone, sur le poste vérifié, n'a qu'un commit. Dans ce dépôt, l'historique de `main` porte environ 1 130 versions des fichiers du fait 1, tests compris.
+11. **Le plugin installé n'a pas son historique** : son clone, sur le poste vérifié, n'a qu'un commit. Dans ce dépôt, l'historique de `main` porte 1 129 versions des fichiers du fait 1, tests compris, dont 1 107 hors des fichiers JSON.
 
 ## Étape 1 — Les tests quittent les projets
 
@@ -46,7 +46,7 @@ Un projet mis à niveau ne joue plus les tests du plugin, ni en CI ni avant un p
   - Le relevé est sous `.claude/`, donc déjà un chemin sensible (fait 8) : changer `scripts/verify/` et le relevé devient un changement sensible, ce qu'il n'est pas aujourd'hui.
   - Le gabarit ajoute `scripts/docs/poses-du-plugin.mjs` à `cheminsSensibles`. Raison : sinon une PR neutralise le contrôle sans toucher un chemin sensible.
   - Retirer la commande de `package.json` reste possible, comme pour tout contrôle ; la revue est exigée (fait 8).
-- **A-39 — Une copie adaptée se déclare dans le relevé.** Sous la clé `adaptes`, le projet écrit pour chaque script sa raison et la liste de ses tests, avec les fichiers dont ils ont besoin. Le relevé garde l'empreinte de l'original dont elle est partie : la repose suivante dit si l'original a changé. Le contrôle refuse une déclaration sans raison, sans test, qui nomme un fichier absent, ou dont le script est redevenu identique à l'original. L'écriture du relevé conserve cette clé. Raison : l'adaptation reste visible et testée. Un projet qui adapte le capitaine garde des tests longs (`fusionner.test.mjs` : 368 s dans `scripts/bancs-durees.json`) ; ce coût disparaît s'il propose son changement au plugin.
+- **A-39 — Une copie adaptée se déclare dans le relevé.** Sous la clé `adaptes`, le projet écrit pour chaque script sa raison et la liste de ses tests, avec les fichiers dont ils ont besoin. Le relevé garde l'empreinte de l'original dont elle est partie : la repose suivante dit si l'original a changé. Le contrôle refuse une déclaration sans raison, sans test, qui nomme un fichier absent, ou dont le script est redevenu identique à l'original. L'écriture du relevé conserve cette clé. Raison : l'adaptation reste visible et testée. Un projet qui adapte le capitaine garde des tests longs (`fusionner.test.mjs` : 470 s dans `scripts/bancs-durees.json`) ; ce coût disparaît s'il propose son changement au plugin.
 - **A-40 — `check:tests-du-projet` joue les tests qui restent, et les trouve seul.** Il cherche les `*.test.mjs` des six dossiers de `FICHIERS_POSES`, `scripts/github/` compris, les joue, et écrit leur nombre et leurs noms. Aucun : il le dit et sort en 0. Des chemins donnés en argument s'y ajoutent. Il joue sur tout diff qui n'est pas de documentation seule ; sa déclaration `lit` suit la fiche `documentation-seule.md`. Raison : les tests du plugin partis, tout test restant est au projet ou à une copie adaptée ; une liste à tenir en oublierait un.
 - **A-41 — Une seule comparaison avec les versions du plugin.** Elle est dans le plugin et couvre tous les fichiers du fait 1, tests compris. Elle remplace le ticket 5 de la spec du paquet (elle amende `A-33` de cette spec), dont elle reprend les deux empreintes, les trois réponses et le relevé tiré de l'historique de `main`. Le ticket 3 de la spec du paquet l'emploie avant de retirer les vingt-quatre scripts. Raison : les deux étapes doivent savoir si une copie vient du plugin avant de la supprimer. Les deux relevés ne se confondent pas : `empreintes.json`, dans le plugin, liste toutes les versions publiées et sert une fois, avant une suppression ; `scripts-poses.json`, dans le projet, donne la version posée et sert à chaque contrôle.
 - **A-42 — Trois vérifications disparaissent des projets, sans remplacement** : `commitlint.config.mjs` accepte les commits du capitaine, `.husky/pre-push` laisse passer la suppression d'une branche, la configuration de Stryker se charge. La quatrième du fait 10 reste, par `check:actions`. Raison : un défaut de ces trois fichiers se voit quand l'outil refuse ou échoue ; aucun ne laisse passer un code non vérifié. La note de version le dit.
@@ -64,8 +64,9 @@ Un projet mis à niveau ne joue plus les tests du plugin, ni en CI ni avant un p
 | Pre-push | aucun changement du hook : il joue `pnpm check`, qui n'a plus ces tests |
 | `scripts/bancs-lisent.json` (ce dépôt) | l'entrée de `jouer-les-bancs.test.mjs` part, celles des tests neufs entrent |
 | Skills `tickets`, `fusionner`, `sujet`, `documenter`, `revue-*`, `relecture`, `socle-*`, `documentation-seule` | les tables de pose, les commandes de vérification et la liste des cinq fichiers exigés par `tickets` |
+| Gabarits `.gitignore` et `.prettierignore` de `socle-monorepo` | le premier ignore `.claude/*` : il laisse passer `.claude/scripts-poses.json` ; le second exclut ce fichier de Prettier |
 | Spec de la CI | `A-31` et sa part des règles 5 et 7 sont à barrer ; le ticket 3 le fait, dans la PR qui change le code |
-| Spec du paquet | `A-24` perd son exception, `A-33` et le ticket 5 passent ici ; à écrire dès la validation |
+| Spec du paquet | `A-24` perd son exception, `A-33` et le ticket 5 passent ici ; écrit le 2026-12-31 |
 
 ### Un projet déjà équipé
 
@@ -85,8 +86,8 @@ Une PR ouverte avant cette mise à niveau et qui change un script copié échoue
 
 ### Les tickets prévus, dans l'ordre
 
-1. **La comparaison des copies** (`A-41`) : le ticket 5 de la spec du paquet, réécrit pour le plugin et pour tous les fichiers du fait 1. Il n'attend plus le ticket 2 de cette spec.
-2. **Le relevé et son contrôle** (`A-35` à `A-39`), dans une mineure. Il peut se faire en même temps que le ticket 1.
+1. **[La comparaison des copies](issues/1-la-comparaison-des-copies-avec-les-versions-du-plugin.issue.md)** (`A-41`) : le ticket 5 de la spec du paquet, réécrit pour le plugin et pour tous les fichiers du fait 1.
+2. **[Le relevé et son contrôle](issues/2-le-releve-des-scripts-poses-et-son-controle.issue.md)** (`A-35` à `A-39`, `A-43`), dans une mineure. Il peut se faire en même temps que le ticket 1.
 3. **Le retrait des tests** (`A-34`, `A-40`, `A-42`), dans la majeure, avec la commande de retrait et la section de repose du skill `tickets`. Il attend les tickets 1 et 2.
 4. **L'essai** : le dépôt d'essai suit la liste ci-dessus, avec un script adapté et un test du projet. On mesure `qualite` et on compare au fait 2. Il attend le ticket 3.
 
