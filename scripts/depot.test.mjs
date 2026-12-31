@@ -1899,6 +1899,9 @@ const DISENT_LE_RETRAIT = new Map([
       '  const attente = "GitHub a refusé la fusion : l\'approbation d\'un propriétaire (CODEOWNERS) manque. Le capitaine ne met plus cette PR à jour avant une nouvelle approbation.\\n\\n<!-- attente-revue-capitaine -->\\n";',
     ],
   ],
+  // Le relevé des versions publiées et son banc nomment les deux anciens fichiers (spec tests-des-scripts-copies, ticket 1, décision 4).
+  [`${SKILLS_CHAINE}/tickets/scripts/empreintes.json`, ['\n  "scripts/github/codeowners.mjs": {\n', '\n  "scripts/github/codeowners.test.mjs": {\n']],
+  ["scripts/empreintes-des-scripts.test.mjs", ["'scripts/github/codeowners.mjs', 'scripts/github/codeowners.test.mjs',"]],
 ]);
 const DE_CODEOWNERS = /code[\s_-]*owners?|\bproprietaires\b|attend(ent)? un propriétaire|approbation d['’]un propriétaire|revue des propriétaires|propriétaires? du code|chemin possédé|tenu par GitHub|attente-revue-capitaine|attend_humain/i;
 const deCodeowners = (ligne) => DE_CODEOWNERS.test(ligne);
@@ -2225,6 +2228,10 @@ test("le plugin ne porte plus preuves-cas ni sa grille, et aucun texte ne les no
     if (f.endsWith(".test.mjs")) continue;
     let texte = readFileSync(join(RACINE, f), "utf8");
     if (f === `${SKILLS_CHAINE}/tickets/SKILL.md`) texte = texte.replace(/### Reposer un projet déjà posé[\s\S]*?(?=^## )/m, "");
+    // Le relevé des versions publiées nomme ces deux anciens fichiers (spec tests-des-scripts-copies, ticket 1, décision 4) :
+    // leurs deux clés seules sont retirées, une fois chacune ; toute autre mention y reste refusée.
+    if (f === `${SKILLS_CHAINE}/tickets/scripts/empreintes.json`)
+      for (const cle of ["preuves-cas.mjs", "preuves-cas.test.mjs"]) texte = texte.replace(`\n  "scripts/verify/${cle}": {\n`, "\n");
     if (/preuves-cas\.mjs|preuves-cas\.test|reposer-grille/.test(texte)) fautes.push(f);
   }
   assert.deepEqual(fautes, []);
