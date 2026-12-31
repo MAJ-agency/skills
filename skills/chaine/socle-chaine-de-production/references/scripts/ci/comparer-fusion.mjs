@@ -11,10 +11,9 @@
 //   4. sur le commit de tête, chaque contrôle exigé et chaque job que ce push jouerait est en succès : sous GitHub
 //      Actions, les jobs des runs de ci.yml sur la PR, et ces runs ; sous CircleCI, les jobs du workflow `push`, sans
 //      `perimetre` ;
-//   5. si le périmètre a pu arrêter un job sur la PR (documentation seule, job lourd que le diff ne concerne pas), ou si
-//      les tests des scripts installés (`check:bancs`) ont pu y être sautés, le premier parent du commit porte en succès
-//      les jobs de la CI de son propre push. Sinon, un code que rien n'a vérifié dans la branche passerait sous la PR
-//      suivante. Une PR qui a tout joué n'en dépend pas.
+//   5. si le périmètre a pu arrêter un job sur la PR (documentation seule, job lourd que le diff ne concerne pas), le premier
+//      parent du commit porte en succès les jobs de la CI de son propre push. Sinon, un code que rien n'a vérifié dans la
+//      branche passerait sous la PR suivante. Une PR qui a tout joué n'en dépend pas.
 //
 // Quel passage compte. Seul `success` est vert. Le passage le plus récent de chaque contrôle est jugé. Pour les jobs de
 // la CI du projet, et eux seuls, un passage est d'abord écarté, quel que soit son résultat, s'il a commencé avant

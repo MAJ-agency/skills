@@ -12,8 +12,6 @@
 // décide, d'après les déclarations de scripts/chemins-documentation.json et le diff depuis $CHECK_BASE (sinon
 // origin/develop, sinon origin/main) ; une étape non déclarée, une liste illisible ou un module absent font tout jouer.
 // Une liste à l'ancienne forme (clé `etapes`, sans `controles`) garde son sens : seules ses étapes tournent.
-// L'étape `check:bancs`, si elle est posée, se lance comme les autres : sa commande, scripts/verify/jouer-les-bancs.mjs,
-// saute elle-même les tests des scripts installés quand le diff depuis $CHECK_BASE ne touche rien de ce qu'ils lisent.
 // Comment déclarer une étape : .claude/rules/documentation-seule.md.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";

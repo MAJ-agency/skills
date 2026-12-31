@@ -131,7 +131,6 @@
   "skills/chaine/tickets/references/scripts/verify/tickets-gate.test.mjs": 17,
   "skills/chaine/tickets/references/scripts/verify/tickets.test.mjs": 1,
   "skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.test.mjs": 2,
-  "skills/monorepo/documentation-seule/references/scripts/verify/jouer-les-bancs.test.mjs": 9,
   "skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.test.mjs": 1,
   "skills/monorepo/socle-monorepo/references/scripts/docs/identifiants.test.mjs": 1,
   "skills/monorepo/socle-monorepo/references/scripts/docs/next-id.test.mjs": 7,
