@@ -2340,3 +2340,9 @@ test("la liste de check:bancs : celle du skill tickets et celle de son test sont
     rmSync(d, { recursive: true, force: true });
   }
 });
+
+test("demarrage.mjs est livré avec les étapes d'une base locale désactivées", async () => {
+  const { planDemarrage } = await import(`../${SKILLS_CHAINE}/socle-chaine-de-production/references/agent/demarrage.mjs`);
+  const pret = { originDevelop: true, originHead: true, nodeModules: true, lockfileMtime: 1, installMtime: 2, hooksGit: null };
+  assert.deepEqual(planDemarrage({ ...pret, postgres: false, baseTest: false }), [], "le projet les active quand il a sa base");
+});

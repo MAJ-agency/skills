@@ -109,7 +109,10 @@ function principal(argv, dossier) {
     console.error(`${RELEVE} : rien n'est écrit`);
     return 1;
   }
-  for (const c of absents) console.log(`${c} : absent du projet, hors du relevé`);
+  for (const c of absents) {
+    const inscrit = Object.hasOwn(enPlace?.scripts ?? {}, c);
+    console.log(inscrit ? `${c} : inscrit au relevé mais absent du projet, il sort du relevé ; le reposer si ce n'est pas voulu` : `${c} : absent du projet, hors du relevé`);
+  }
   const chemin = join(racine, RELEVE);
   const texte = `${JSON.stringify(releve, null, 2)}\n`;
   const nombre = Object.keys(releve.scripts).length;

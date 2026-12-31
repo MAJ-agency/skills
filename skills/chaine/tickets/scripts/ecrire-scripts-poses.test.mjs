@@ -105,6 +105,23 @@ test('l’écriture : le relevé exact, vert au contrôle, un second passage ne 
   assert.equal(p.lire(RELEVE), texte.replaceAll('\n', '\r\n'), 'un relevé en CRLF ne change pas');
 });
 
+test('un script inscrit puis supprimé : l’écriture le dit une fois, et le retire du relevé', () => {
+  const p = projet({ scripts: SCRIPTS_SUIVIS.filter((s) => s !== UN) });
+  reussit(p.ecriture());
+  p.retirer(DEUX);
+  assert.equal(p.controle().status, 1, 'le contrôle refuse la suppression');
+  const lignes = () => {
+    const r = p.ecriture();
+    reussit(r);
+    return r.stdout.split('\n').filter((l) => l.includes('absent du projet'));
+  };
+  const jamais = `${UN} : absent du projet, hors du relevé`;
+  assert.deepEqual(lignes(), [jamais, `${DEUX} : inscrit au relevé mais absent du projet, il sort du relevé ; le reposer si ce n'est pas voulu`]);
+  assert.ok(!Object.hasOwn(p.releve().scripts, DEUX));
+  vert(p);
+  assert.deepEqual(lignes(), [jamais, `${DEUX} : absent du projet, hors du relevé`]);
+});
+
 test('l’écriture refuse : copie différente, dossier ou lien, déclaration fausse, script retiré, relevé ignoré par git', () => {
   for (const premiere of [true, false]) {
     const p = projet();
@@ -202,6 +219,24 @@ test('une adaptation est gardée : à la première écriture, avec cette seule c
   const texte = p.lire(RELEVE);
   reussit(p.ecriture());
   assert.equal(p.lire(RELEVE), texte);
+});
+
+test('les étapes d’une base locale activées dans demarrage.mjs : refusées sans déclaration, acceptées avec elle', () => {
+  const script = 'scripts/agent/demarrage.mjs';
+  const p = projet();
+  const agent = 'skills/chaine/socle-chaine-de-production/references/agent';
+  p.ecrire('scripts/agent/regles.test.mjs', readFileSync(join(RACINE, agent, 'regles.test.mjs'), 'utf8'));
+  const original = p.lire(script);
+  const active = original.replace("/* , 'postgres', 'base-test' */", ", 'postgres', 'base-test'");
+  assert.notEqual(active, original, 'les deux étapes sont activées');
+  p.ecrire(script, active);
+  sansEcrire(p, 1, `${script} : diffère de l'original du plugin`);
+  p.ecrire(RELEVE, JSON.stringify({ adaptes: { [script]: { raison: 'le projet a une base locale', tests: ['scripts/agent/regles.test.mjs'] } } }));
+  reussit(p.ecriture());
+  vert(p);
+  const plan = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=^planDemarrage', 'scripts/agent/regles.test.mjs'], { cwd: p.d, env: ENV, encoding: 'utf8' });
+  reussit(plan, 'le test déclaré reste vert avec les étapes activées');
+  assert.match(plan.stdout, /^# pass 1$/m);
 });
 
 /** Un projet dont `DEUX` est adapté depuis la version courante, et un plugin neuf où son original a changé. */

@@ -7,7 +7,9 @@
  * Étapes posées par le socle : `fetch-develop` (la couverture du diff et la revue comparent à
  * develop), `origin-head`, `install` (si le lockfile a changé), `hooks-git` (`pnpm exec husky` quand le dépôt versionne `.husky/` et que le dossier de hooks posé est absent, même avec un `node_modules` à jour), le certificat du proxy des sessions
  * cloud. Les étapes d'une base locale sont écrites, désactivées : les activer dans `ETAPES_ACTIVES`
- * quand le projet a sa base (ticket « couche base de données »), avec la commande `db:test:prepare`.
+ * quand le projet a sa base (ticket « couche base de données »), avec la commande `db:test:prepare`, et
+ * déclarer cette modification sous `adaptes` de `.claude/scripts-poses.json`, avec sa raison et le test
+ * `scripts/agent/regles.test.mjs`.
  *
  * Deux signalements, sans action : `CLAUDE.md` demande graphify (il porte `graphify update`) et la
  * commande ou `graphify-out/graph.json` manque ; le plugin des skills de la chaîne n'est pas installé
@@ -66,8 +68,8 @@ const mtime = (chemin) => {
 };
 const postgresRepond = () => ok('pg_isready', ['-h', PG.host, '-p', PG.port]);
 
-/** Étapes à lancer, dans l'ordre : seules celles dont l'état n'est pas prêt. */
-export function planDemarrage(etat) {
+/** Étapes à lancer, dans l'ordre : celles de `actives` dont l'état n'est pas prêt. */
+export function planDemarrage(etat, actives = ETAPES_ACTIVES) {
   const etapes = [];
   if (!etat.originDevelop) etapes.push('fetch-develop');
   if (!etat.originHead) etapes.push('origin-head');
@@ -76,7 +78,7 @@ export function planDemarrage(etat) {
   if (dossierDeHooksAbsent(etat.hooksGit)) etapes.push('hooks-git');
   if (etat.postgres === false) etapes.push('postgres');
   if (etat.baseTest === false) etapes.push('base-test');
-  return etapes.filter((e) => ETAPES_ACTIVES.has(e));
+  return etapes.filter((e) => actives.has(e));
 }
 
 /** Vrai si le texte de `installed_plugins.json` déclare le plugin ; absent, illisible ou sans la clé : faux. */

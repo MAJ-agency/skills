@@ -118,3 +118,7 @@ Mettre la branche à jour avec `main`, prendre la version mineure suivante, plac
   - **Les chemins d'une déclaration** : un test doit être un fichier ; `fichiers` admet un dossier. Un lien qui mène hors du projet est refusé.
   - **`changer-de-ci`** renvoie aussi au relevé, parce qu'il change les contrôles posés.
   - **Deux gardes de `scripts/depot.test.mjs`** refusaient de nommer `codeowners.mjs` et `preuves-cas.mjs` ; ils admettent la seule liste `FICHIERS_RETIRES`.
+- 2026-12-31 — Relevé par la contre-relecture, sans code dans ce ticket :
+  - **`tests` d'une déclaration accepte n'importe quel fichier**, même s'il n'est pas un test. À trancher avec la version majeure du ticket 3.
+  - **Une copie `.sh` en CRLF ou sans bit exécutable passe le contrôle** : c'est conforme à `A-35`, qui ne juge que le contenu, fins de ligne ramenées à LF.
+- 2026-12-31 — Choix de l'architecte : les étapes d'une base locale restent réglées dans `demarrage.mjs`, et leur activation se déclare sous `adaptes`. `planDemarrage` reçoit la liste des étapes en second paramètre, `ETAPES_ACTIVES` par défaut : `regles.test.mjs` ne dépend plus du réglage du projet. Un banc de `scripts/depot.test.mjs` vérifie que le plugin livre les deux étapes désactivées. Écarté : faire adapter ce test par chaque projet, à refaire à chaque repose.
