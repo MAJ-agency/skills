@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Le bloc `socle:poses-du-plugin` de `.prettierignore` : les fichiers que les skills du plugin posent sous `scripts/`,
-// un par ligne, et les données que ces scripts écrivent. Un script que le projet écrit dans les mêmes dossiers n'y est
-// pas : Prettier et ESLint le lisent.
+// un par ligne, les tests du plugin, qu'un projet garde pour un script adapté, et les données que ces scripts écrivent.
+// Un script que le projet écrit dans les mêmes dossiers n'y est pas : Prettier et ESLint le lisent.
 // Ces scripts sont du code vendu, que le projet ne modifie jamais (une repose les remplace). Prettier, lint-staged et
 // ESLint (`eslint.config.mjs` du socle lit ce bloc) les laissent de côté. Sans le bloc, un `prettier --write` ou le hook
 // lint-staged reformate les copies : elles ne sont plus identiques au plugin, et la relecture les relit en entier
@@ -16,7 +16,9 @@
 //                                                   `.claude/scripts-poses.json`
 // Le relevé porte l'empreinte de chaque script posé. Seul le plugin l'écrit (skill `tickets`, « Le relevé des scripts
 // posés ») : une commande du projet qui recalculerait les empreintes rendrait vert n'importe quel changement. Ce script
-// ne sait donc que le vérifier, et aucun de ses messages ne propose de le réécrire. Relevé absent : un avertissement.
+// ne sait donc que le vérifier, et aucun de ses messages ne propose de le réécrire. Un relevé absent est un écart.
+// Les tests du plugin ne sont pas posés : il refuse aussi un test du plugin, ou une de ses aides, resté dans le projet, sauf
+// nommé par la déclaration d'un script adapté.
 // Sorties : 0 fait (ou conforme) ; 1 écart (--check) ; 2 bloc mal formé, ou argument inconnu.
 // Le fichier garde ses fins de ligne (CRLF s'il en porte) ; un second passage ne change rien.
 import { createHash } from 'node:crypto';
@@ -24,85 +26,112 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync, writeFileS
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** La seule liste : les fichiers que les skills posent, par dossier de `scripts/`. Un banc du plugin la tient exacte. */
+/** Les fichiers que les skills posent, par dossier de `scripts/`. Un banc du plugin tient cette liste exacte. */
 export const FICHIERS_POSES = {
   'scripts/agent/': [
-    'apres-edition.mjs', 'apres-edition.test.mjs', 'demarrage.mjs', 'entree.mjs', 'fin-de-tour.mjs',
-    'fin-de-tour.test.mjs', 'garde-commandes.mjs', 'garde-commandes.test.mjs', 'garde-documentation-regles.mjs',
-    'garde-documentation.mjs', 'garde-documentation.test.mjs', 'garde-fichiers.mjs', 'garde-fichiers.test.mjs',
-    'garde-github.mjs', 'garde-github.test.mjs', 'garde-illisible.test.mjs', 'regles.mjs', 'regles.test.mjs',
+    'apres-edition.mjs', 'demarrage.mjs', 'entree.mjs', 'fin-de-tour.mjs', 'garde-commandes.mjs',
+    'garde-documentation-regles.mjs', 'garde-documentation.mjs', 'garde-fichiers.mjs', 'garde-github.mjs',
+    'regles.mjs',
   ],
   'scripts/chaine/': [
-    'boucle-outils.test.mjs', 'boucle.sh', 'checks-exiges-vides.test.mjs', 'chemins-sensibles.mjs',
-    'chemins-sensibles.test.mjs', 'circuit-des-brouillons.test.mjs', 'commits-a-relire.mjs',
-    'commits-a-relire.test.mjs', 'contexte-ticket.mjs', 'contexte-ticket.test.mjs', 'corrections-de-forme.mjs',
-    'corrections-de-forme.test.mjs', 'decision-relecteur.mjs', 'decision-relecteur.test.mjs', 'demande.mjs',
-    'demande.test.mjs', 'depot-jouet.mjs', 'diff-revue.sh', 'diff-revue.test.mjs', 'double-relecture.mjs',
-    'double-relecture.test.mjs', 'environnement-des-bancs.test.mjs', 'faux-gh.mjs', 'faux-gh.test.mjs', 'file.sh',
-    'fusionner.test.mjs', 'github.sh', 'github.test.mjs', 'identifiant.mjs', 'identifiant.test.mjs',
-    'integration-banc.test.mjs', 'integration.mjs', 'integration.sh', 'integration.test.mjs',
-    'livraisons-avant-sujets.test.mjs', 'lot.sh', 'lots.test.mjs', 'meme-contenu.sh', 'meme-contenu.test.mjs',
-    'messages-du-regime.test.mjs', 'migrations-ordre.mjs', 'migrations-ordre.test.mjs', 'passer.sh', 'pre-controle.sh',
-    'pre-controle.test.mjs', 'proprietaire.sh', 'refus.sh', 'relecture-suspendue.test.mjs', 'renvoyer.sh',
-    'revue-exigee.mjs', 'revue-exigee.test.mjs', 'sensibles-du-capitaine.test.mjs', 'suites-du-lot-5.test.mjs',
-    'sujet-carte.test.mjs', 'sujet-clore.test.mjs', 'sujet-fusionner.test.mjs', 'sujet-refs.test.mjs', 'sujet.sh',
-    'sujet.test.mjs', 'titre-court.mjs', 'titre-court.test.mjs', 'une-sous-pr-a-la-fois.test.mjs', 'veille.sh',
-    'veille.test.mjs', 'verdict-du-capitaine.test.mjs', 'verdict.mjs', 'verdict.test.mjs',
+    'boucle.sh', 'chemins-sensibles.mjs', 'commits-a-relire.mjs', 'contexte-ticket.mjs', 'corrections-de-forme.mjs',
+    'decision-relecteur.mjs', 'demande.mjs', 'diff-revue.sh', 'double-relecture.mjs', 'file.sh', 'github.sh',
+    'identifiant.mjs', 'integration.mjs', 'integration.sh', 'lot.sh', 'meme-contenu.sh', 'migrations-ordre.mjs',
+    'passer.sh', 'pre-controle.sh', 'proprietaire.sh', 'refus.sh', 'renvoyer.sh', 'revue-exigee.mjs', 'sujet.sh',
+    'titre-court.mjs', 'veille.sh', 'verdict.mjs',
   ],
   'scripts/ci/': [
-    'comparer-fusion.mjs', 'comparer-fusion.test.mjs', 'index-a-jour.sh', 'index-a-jour.test.mjs', 'jobs.json',
-    'perimetre.mjs', 'perimetre.test.mjs',
+    'comparer-fusion.mjs', 'index-a-jour.sh', 'jobs.json', 'perimetre.mjs',
   ],
   'scripts/docs/': [
-    'archiver-tickets.mjs', 'archiver-tickets.test.mjs', 'avancement-regles.mjs', 'avancement.mjs',
-    'avancement.test.mjs', 'couts-regles.mjs', 'couts.mjs', 'couts.test.mjs', 'depot-jouet.mjs',
-    'environnement-de-banc.mjs', 'environnement-de-banc.test.mjs', 'grande-liste.test.mjs', 'identifiants.mjs',
-    'identifiants.test.mjs', 'index-fusion.mjs', 'index-fusion.test.mjs', 'ligne-sujet.mjs', 'ligne-sujet.test.mjs',
-    'migrer-couts.mjs', 'migrer-couts.test.mjs', 'migrer-tickets.mjs', 'migrer-tickets.test.mjs',
-    'next-id-branches.mjs', 'next-id.mjs', 'next-id.test.mjs', 'paquet-des-skills.mjs', 'paquet-des-skills.test.mjs',
-    'poses-du-plugin.mjs', 'poses-du-plugin.test.mjs', 'pr-ouvertes.mjs', 'pr-ouvertes.test.mjs', 'renvois.mjs',
-    'renvois.test.mjs', 'ticket-libre.mjs', 'ticket-libre.test.mjs', 'vagues.mjs', 'vagues.test.mjs',
+    'archiver-tickets.mjs', 'avancement-regles.mjs', 'avancement.mjs', 'couts-regles.mjs', 'couts.mjs',
+    'identifiants.mjs', 'index-fusion.mjs', 'ligne-sujet.mjs', 'migrer-couts.mjs', 'migrer-tickets.mjs',
+    'next-id-branches.mjs', 'next-id.mjs', 'paquet-des-skills.mjs', 'poses-du-plugin.mjs', 'pr-ouvertes.mjs',
+    'renvois.mjs', 'ticket-libre.mjs', 'vagues.mjs',
   ],
   'scripts/github/': [
-    'develop.sh', 'pr-titre.mjs', 'pr-titre.test.mjs',
+    'develop.sh', 'pr-titre.mjs',
   ],
   'scripts/verify/': [
-    'actions-durcie.mjs', 'actions-durcie.test.mjs', 'anchorpost.mjs', 'budget-contexte.mjs',
-    'budget-contexte.test.mjs', 'cas-criticite.mjs', 'cas-criticite.test.mjs', 'ci.mjs', 'ci.test.mjs',
-    'circleci-durcie.mjs', 'circleci-durcie.test.mjs', 'circleci-valider.mjs', 'circleci-valider.test.mjs',
-    'coherence-doc.mjs', 'coherence-doc.test.mjs', 'coverage-diff-regles.mjs', 'coverage-diff-regles.test.mjs',
-    'coverage-diff.mjs', 'coverage-diff.test.mjs', 'criteres-diff.mjs', 'criteres-diff.test.mjs',
-    'documentation-regles.mjs', 'documentation-seule.mjs', 'documentation-seule.test.mjs', 'documentation.mjs',
-    'documentation.test.mjs', 'glossaire-dette.json', 'jouer-les-bancs-temoin.cjs', 'jouer-les-bancs.mjs',
-    'jouer-les-bancs.test.mjs', 'mutation-regles-synthese.mjs',
-    'mutation-regles-synthese.test.mjs', 'mutation-regles.mjs', 'mutation-regles.test.mjs', 'preuves.mjs',
-    'preuves.test.mjs', 'references-agent-dette.json', 'references-agent-integrees.json', 'references-agent-regles.mjs',
-    'references-agent.mjs', 'references-agent.test.mjs', 'settings-json-regles.mjs', 'settings-json.mjs',
-    'settings-json.test.mjs', 'tests-creux.mjs', 'tests-creux.test.mjs', 'tickets-dette.json', 'tickets-gate.test.mjs',
-    'tickets-regles.mjs', 'tickets.mjs', 'tickets.test.mjs',
+    'actions-durcie.mjs', 'anchorpost.mjs', 'budget-contexte.mjs', 'cas-criticite.mjs', 'ci.mjs',
+    'circleci-durcie.mjs', 'circleci-valider.mjs', 'coherence-doc.mjs', 'coverage-diff-regles.mjs',
+    'coverage-diff.mjs', 'criteres-diff.mjs', 'documentation-regles.mjs', 'documentation-seule.mjs',
+    'documentation.mjs', 'glossaire-dette.json', 'mutation-regles-synthese.mjs', 'mutation-regles.mjs', 'preuves.mjs',
+    'references-agent-dette.json', 'references-agent-integrees.json', 'references-agent-regles.mjs',
+    'references-agent.mjs', 'settings-json-regles.mjs', 'settings-json.mjs', 'tests-creux.mjs', 'tests-du-projet.mjs',
+    'tickets-dette.json', 'tickets-regles.mjs', 'tickets.mjs',
   ],
 };
 export const DOSSIERS_POSES = Object.keys(FICHIERS_POSES);
-const CHEMINS_POSES = DOSSIERS_POSES.flatMap((d) => FICHIERS_POSES[d].map((f) => `${d}${f}`));
-/** Les fichiers posés qui ne servent qu'aux tests : hors du relevé, comme les tests. */
+const chemins = (parDossier) => Object.entries(parDossier).flatMap(([dossier, noms]) => noms.map((nom) => `${dossier}${nom}`));
+const CHEMINS_POSES = chemins(FICHIERS_POSES);
+/** Les fichiers que le relevé suit : les fichiers posés, sauf les JSON que le projet remplit. */
+export const SCRIPTS_SUIVIS = CHEMINS_POSES.filter((c) => !c.endsWith('.json')).sort();
+/** Les fichiers dont les tests du plugin ont besoin, et eux seuls. */
 export const AIDES_DES_TESTS = [
-  'scripts/chaine/depot-jouet.mjs', 'scripts/chaine/faux-gh.mjs', 'scripts/docs/depot-jouet.mjs',
-  'scripts/docs/environnement-de-banc.mjs', 'scripts/verify/jouer-les-bancs-temoin.cjs', 'scripts/verify/jouer-les-bancs.mjs',
+  'scripts/chaine/depot-jouet.mjs', 'scripts/chaine/faux-gh.mjs', 'scripts/docs/depot-jouet.mjs', 'scripts/docs/environnement-de-banc.mjs',
 ];
-/** Parmi des fichiers posés, ceux que le relevé suit : ni JSON que le projet remplit, ni tests, ni leurs aides. */
-export const scriptsSuivis = (chemins) => chemins.filter((c) => !c.endsWith('.json') && !c.endsWith('.test.mjs') && !AIDES_DES_TESTS.includes(c)).sort();
-export const SCRIPTS_SUIVIS = scriptsSuivis(CHEMINS_POSES);
-/** Les scripts posés autrefois, que le plugin ne pose plus, tests exceptés. Un banc du plugin les tient égaux à l'historique. */
-export const FICHIERS_RETIRES = [
+/** Les tests du plugin et leurs aides, qui restent dans le plugin, par leur chemin de projet. Un banc tient cette liste exacte. */
+export const TESTS_DU_PLUGIN = chemins({
+  'scripts/agent/': [
+    'apres-edition.test.mjs', 'fin-de-tour.test.mjs', 'garde-commandes.test.mjs', 'garde-documentation.test.mjs',
+    'garde-fichiers.test.mjs', 'garde-github.test.mjs', 'garde-illisible.test.mjs', 'regles.test.mjs',
+  ],
+  'scripts/chaine/': [
+    'boucle-outils.test.mjs', 'checks-exiges-vides.test.mjs', 'chemins-sensibles.test.mjs',
+    'circuit-des-brouillons.test.mjs', 'commits-a-relire.test.mjs', 'contexte-ticket.test.mjs',
+    'corrections-de-forme.test.mjs', 'decision-relecteur.test.mjs', 'demande.test.mjs', 'depot-jouet.mjs',
+    'diff-revue.test.mjs', 'double-relecture.test.mjs', 'environnement-des-bancs.test.mjs', 'faux-gh.mjs',
+    'faux-gh.test.mjs', 'fusionner.test.mjs', 'github.test.mjs', 'identifiant.test.mjs', 'integration-banc.test.mjs',
+    'integration.test.mjs', 'livraisons-avant-sujets.test.mjs', 'lots.test.mjs', 'meme-contenu.test.mjs',
+    'messages-du-regime.test.mjs', 'migrations-ordre.test.mjs', 'pre-controle.test.mjs',
+    'relecture-suspendue.test.mjs', 'revue-exigee.test.mjs', 'sensibles-du-capitaine.test.mjs',
+    'suites-du-lot-5.test.mjs', 'sujet-carte.test.mjs', 'sujet-clore.test.mjs', 'sujet-fusionner.test.mjs',
+    'sujet-refs.test.mjs', 'sujet.test.mjs', 'titre-court.test.mjs', 'une-sous-pr-a-la-fois.test.mjs',
+    'veille.test.mjs', 'verdict-du-capitaine.test.mjs', 'verdict.test.mjs',
+  ],
+  'scripts/ci/': [
+    'comparer-fusion.test.mjs', 'index-a-jour.test.mjs', 'perimetre.test.mjs',
+  ],
+  'scripts/docs/': [
+    'archiver-tickets.test.mjs', 'avancement.test.mjs', 'couts.test.mjs', 'depot-jouet.mjs',
+    'environnement-de-banc.mjs', 'environnement-de-banc.test.mjs', 'grande-liste.test.mjs', 'identifiants.test.mjs',
+    'index-fusion.test.mjs', 'ligne-sujet.test.mjs', 'migrer-couts.test.mjs', 'migrer-tickets.test.mjs',
+    'next-id.test.mjs', 'paquet-des-skills.test.mjs', 'poses-du-plugin.test.mjs', 'pr-ouvertes.test.mjs',
+    'renvois.test.mjs', 'ticket-libre.test.mjs', 'vagues.test.mjs',
+  ],
+  'scripts/github/': [
+    'pr-titre.test.mjs',
+  ],
+  'scripts/verify/': [
+    'actions-durcie.test.mjs', 'budget-contexte.test.mjs', 'cas-criticite.test.mjs', 'ci.test.mjs',
+    'circleci-durcie.test.mjs', 'circleci-valider.test.mjs', 'coherence-doc.test.mjs',
+    'coverage-diff-regles.test.mjs', 'coverage-diff.test.mjs', 'criteres-diff.test.mjs',
+    'documentation-seule.test.mjs', 'documentation.test.mjs', 'mutation-regles-synthese.test.mjs',
+    'mutation-regles.test.mjs', 'preuves.test.mjs', 'references-agent.test.mjs', 'settings-json.test.mjs',
+    'tests-creux.test.mjs', 'tests-du-projet.test.mjs', 'tickets-gate.test.mjs', 'tickets.test.mjs',
+  ],
+});
+/** Ce qui jouait les tests du plugin dans un projet : rien ne le garde. */
+export const JOUER_LES_BANCS = ['scripts/verify/jouer-les-bancs-temoin.cjs', 'scripts/verify/jouer-les-bancs.mjs', 'scripts/verify/jouer-les-bancs.test.mjs'];
+/** Les scripts posés autrefois, que le plugin ne pose plus. */
+export const ANCIENS_SCRIPTS = [
   'scripts/chaine/plafonds.mjs', 'scripts/github/codeowners.mjs', 'scripts/verify/glossaire-regles.mjs', 'scripts/verify/glossaire.mjs',
   'scripts/verify/preuves-cas.mjs', 'scripts/verify/skills-recopies-regles.mjs', 'scripts/verify/skills-recopies.mjs',
 ];
+/** Les tests de scripts posés autrefois, partis avec eux. */
+const ANCIENS_TESTS = [
+  'scripts/chaine/plafonds.test.mjs', 'scripts/github/codeowners.test.mjs', 'scripts/github/develop.test.mjs', 'scripts/verify/glossaire.test.mjs',
+  'scripts/verify/preuves-cas.test.mjs', 'scripts/verify/preuves-grille.test.mjs', 'scripts/verify/skills-recopies.test.mjs',
+];
+/** Tout ce que le plugin a posé et ne pose plus. Un banc du plugin tient cette liste égale à l'historique. */
+export const FICHIERS_RETIRES = [...TESTS_DU_PLUGIN, ...JOUER_LES_BANCS, ...ANCIENS_SCRIPTS, ...ANCIENS_TESTS].sort();
 /** Le relevé des scripts posés, dans le projet. */
 export const RELEVE = '.claude/scripts-poses.json';
 /** Les données que les scripts posés et le plugin écrivent (`JSON.stringify`) : Prettier en replierait les listes. */
 export const DONNEES = ['scripts/docs/index-generes.json', 'scripts/verify/*-dette.json', 'scripts/verify/preuves-grille.json', RELEVE];
-/** Les lignes du bloc. */
-export const LIGNES = [...CHEMINS_POSES, ...DONNEES];
+/** Les lignes du bloc. Les tests du plugin y restent : un projet garde ceux d'un script qu'il a adapté, et Prettier les reformaterait. */
+export const LIGNES = [...[...CHEMINS_POSES, ...TESTS_DU_PLUGIN].sort(), ...DONNEES];
 export const DEBUT = '# socle:poses-du-plugin';
 export const FIN = '# /socle:poses-du-plugin';
 const ENTETE = [
@@ -251,6 +280,9 @@ function ecartDuChemin(racine, chemin, { fichier }) {
   return fichier && !statSync(reel).isFile() ? "n'est pas un fichier" : null;
 }
 
+/** Vrai si `check:tests-du-projet` joue ce chemin sans qu'on le lui donne : un `*.test.mjs` placé directement dans un dossier posé. */
+const estUnTestJoue = (chemin) => chemin.endsWith('.test.mjs') && DOSSIERS_POSES.includes(chemin.slice(0, chemin.lastIndexOf('/') + 1));
+
 /**
  * Les déclarations fausses de `adaptes`, une phrase chacune. `originaux(chemin)` rend les empreintes dont l'égalité dit
  * que la copie n'est plus adaptée ; un script retiré n'en a pas.
@@ -258,10 +290,11 @@ function ecartDuChemin(racine, chemin, { fichier }) {
 export function ecartsDesDeclarations(racine, adaptes, originaux) {
   return Object.entries(adaptes ?? {}).flatMap(([script, { raison, tests, fichiers = [] }]) => {
     const faute = (quoi) => `${script} : déclaré sous « adaptes », mais ${quoi}`;
-    if (!SCRIPTS_SUIVIS.includes(script) && !FICHIERS_RETIRES.includes(script)) return [faute("le plugin ne pose ni n'a posé ce script : corriger le chemin, ou retirer la déclaration")];
+    if (!SCRIPTS_SUIVIS.includes(script) && !ANCIENS_SCRIPTS.includes(script)) return [faute("le plugin ne pose ni n'a posé ce script : corriger le chemin, ou retirer la déclaration")];
     const fautes = [];
     if (raison.trim() === '') fautes.push(faute('sa raison est vide'));
     if (tests.length === 0) fautes.push(faute('elle ne nomme aucun test'));
+    else if (!tests.some(estUnTestJoue)) fautes.push(faute("aucun de ses tests n'est un « *.test.mjs » d'un dossier de scripts posés, donc check:tests-du-projet n'en joue aucun"));
     for (const [cle, chemins] of Object.entries({ tests, fichiers }))
       for (const c of chemins) {
         const e = ecartDuChemin(racine, c, { fichier: cle === 'tests' });
@@ -275,11 +308,25 @@ export function ecartsDesDeclarations(racine, adaptes, originaux) {
   });
 }
 
-/** Les scripts que le plugin ne pose plus, encore là et non déclarés : une phrase chacun. */
-export const ecartsDesRetires = (racine, adaptes = {}) =>
-  FICHIERS_RETIRES.filter((c) => !Object.hasOwn(adaptes, c) && nature(join(racine, c)) !== 'absent').map(
-    (c) => `${c} : le plugin ne pose plus ce script ; le supprimer, ou le déclarer sous « adaptes » de ${RELEVE} s'il est au projet`,
-  );
+/**
+ * Les scripts dont la déclaration garde dans le projet un fichier de `FICHIERS_RETIRES`, triés ; aucun : il doit partir. Un
+ * ancien script se déclare lui-même. Un test ou une aide se nomme par son chemin exact : un dossier nommé ne garde rien.
+ */
+export function declarants(chemin, adaptes = {}) {
+  if (JOUER_LES_BANCS.includes(chemin)) return [];
+  if (ANCIENS_SCRIPTS.includes(chemin)) return Object.hasOwn(adaptes, chemin) ? [chemin] : [];
+  return Object.keys(adaptes).filter((s) => [...adaptes[s].tests, ...(adaptes[s].fichiers ?? [])].includes(chemin)).sort();
+}
+
+/** Les fichiers que le plugin ne pose plus, encore là et que rien ne garde : une phrase chacun. */
+export function ecartsDesRetires(racine, adaptes = {}) {
+  const pourquoi = (c) => {
+    if (JOUER_LES_BANCS.includes(c)) return 'le plugin ne pose plus ce fichier ; le supprimer, et remplacer check:bancs par check:tests-du-projet (skill « tickets » du plugin, « Reposer un projet déjà posé »)';
+    if (ANCIENS_SCRIPTS.includes(c)) return `le plugin ne pose plus ce script ; le supprimer, ou le déclarer sous « adaptes » de ${RELEVE} s'il est au projet`;
+    return `test ou aide du plugin, que les projets ne gardent plus ; le supprimer, ou le nommer sous « tests » ou « fichiers » de la déclaration d'un script adapté, dans ${RELEVE}`;
+  };
+  return FICHIERS_RETIRES.filter((c) => declarants(c, adaptes).length === 0 && nature(join(racine, c)) !== 'absent').map((c) => `${c} : ${pourquoi(c)}`);
+}
 
 /** Ce qui sépare les scripts du projet de son relevé : une phrase par écart. */
 export function ecartsDuReleve(racine, { scripts, adaptes = {} }) {
@@ -299,14 +346,14 @@ export function ecartsDuReleve(racine, { scripts, adaptes = {} }) {
   return [...inscrits, ...horsDuReleve, ...ecartsDesRetires(racine, adaptes), ...declarations];
 }
 
-/** Le relevé jugé : `{ avertissement, ecarts, conformes }`. Absent, il avertit et rien d'autre n'est vérifié. */
+/** Le relevé jugé : `{ ecarts, conformes }`. Absent, c'est le seul écart : rien d'autre n'est vérifié. */
 function jugerLeReleve(racine) {
   try {
     const releve = lireReleve(racine);
-    if (releve === null) return { avertissement: `avertissement : ${RELEVE} est absent, le contenu des scripts posés n'est pas vérifié ; le plugin l'écrit à la prochaine repose`, ecarts: [], conformes: null };
-    return { avertissement: null, ecarts: ecartsDuReleve(racine, releve), conformes: Object.keys(releve.scripts).length };
+    if (releve === null) return { ecarts: [`${RELEVE} : absent ; la repose est à moitié faite, la terminer (skill « tickets » du plugin, « Reposer un projet déjà posé »)`], conformes: null };
+    return { ecarts: ecartsDuReleve(racine, releve), conformes: Object.keys(releve.scripts).length };
   } catch (e) {
-    if (e instanceof ReleveMalForme) return { avertissement: null, ecarts: [`${e.message} ; remettre la version commitée`], conformes: null };
+    if (e instanceof ReleveMalForme) return { ecarts: [`${e.message} ; remettre la version commitée`], conformes: null };
     throw e;
   }
 }
@@ -325,11 +372,10 @@ function principal(argv, racine) {
     if (option === '--check') {
       const bloc = ecarts(texte);
       const releve = jugerLeReleve(racine);
-      if (releve.avertissement !== null) console.error(releve.avertissement);
       const e = [...bloc, ...eslint, ...releve.ecarts];
       if (e.length === 0) {
         console.log('poses-du-plugin : bloc conforme');
-        if (releve.conformes !== null) console.log(`poses-du-plugin : relevé conforme, ${releve.conformes} script(s)`);
+        console.log(`poses-du-plugin : relevé conforme, ${releve.conformes} script(s)`);
         return 0;
       }
       for (const l of e) console.error(l);

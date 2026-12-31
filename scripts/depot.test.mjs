@@ -2244,7 +2244,7 @@ test("le plugin ne porte plus preuves-cas ni sa grille, et aucun texte ne les no
     let texte = readFileSync(join(RACINE, f), "utf8");
     if (f === `${SKILLS_CHAINE}/tickets/SKILL.md`) texte = texte.replace(/### Reposer un projet déjà posé[\s\S]*?(?=^## )/m, "");
     // La liste des scripts que le plugin ne pose plus le nomme pour le refuser dans un projet.
-    if (f === `${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`) texte = texte.replace(/^export const FICHIERS_RETIRES = \[[\s\S]*?^\];/m, "");
+    if (f === `${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`) texte = texte.replace(/^(export )?const ANCIENS_(SCRIPTS|TESTS) = \[[\s\S]*?^\];/gm, "");
     // Le relevé des versions publiées nomme ces deux anciens fichiers (spec tests-des-scripts-copies, ticket 1, décision 4) :
     // leurs deux clés seules sont retirées, une fois chacune ; toute autre mention y reste refusée.
     if (f === `${SKILLS_CHAINE}/tickets/scripts/empreintes.json`)

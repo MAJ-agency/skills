@@ -171,9 +171,6 @@ scripts/verify/documentation-seule.test.mjs
 scripts/verify/documentation.mjs
 scripts/verify/documentation.test.mjs
 scripts/verify/glossaire-dette.json
-scripts/verify/jouer-les-bancs-temoin.cjs
-scripts/verify/jouer-les-bancs.mjs
-scripts/verify/jouer-les-bancs.test.mjs
 scripts/verify/mutation-regles-synthese.mjs
 scripts/verify/mutation-regles-synthese.test.mjs
 scripts/verify/mutation-regles.mjs
@@ -190,6 +187,8 @@ scripts/verify/settings-json.mjs
 scripts/verify/settings-json.test.mjs
 scripts/verify/tests-creux.mjs
 scripts/verify/tests-creux.test.mjs
+scripts/verify/tests-du-projet.mjs
+scripts/verify/tests-du-projet.test.mjs
 scripts/verify/tickets-dette.json
 scripts/verify/tickets-gate.test.mjs
 scripts/verify/tickets-regles.mjs
