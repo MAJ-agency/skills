@@ -19,7 +19,7 @@ La session qui a écrit le code est la plus mal placée pour le relire. Un **sou
 
 Puis relire la liste : retirer `S3` en mono-tenant, `S13` sans second client ; ajouter sous « Critères du projet » un critère par ADR qui pose une règle de code. Un projet qui a déjà sa liste la garde.
 
-Après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien.
+Après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`) écrit ou met à jour le bloc `socle:poses-du-plugin` de `.prettierignore` : Prettier, lint-staged et ESLint ne reformatent jamais les scripts copiés, qui restent des copies conformes du plugin. Il ne touche rien hors du bloc, et un second passage ne change rien. Puis écrire le relevé (skill `tickets`, « Le relevé des scripts posés »).
 
 ## Quand
 

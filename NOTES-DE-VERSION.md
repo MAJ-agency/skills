@@ -2,6 +2,25 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.15.0 — 2026-12-31
+
+Spec `docs/issues/tests-des-scripts-copies/`, ticket 2 (`A-35` à `A-39`, `A-43`) : un projet vérifie que ses scripts copiés sont ceux du plugin.
+
+### Ce qui change
+
+- **Un relevé des scripts posés**, `.claude/scripts-poses.json`, porte la version du plugin et l'empreinte de chaque script. Seul le plugin l'écrit, par `ecrire-scripts-poses.mjs` (skill `tickets`, « Le relevé des scripts posés »). Il n'écrit rien si une copie diffère de l'original sans être déclarée.
+- **`check:tickets` vérifie les scripts posés** (`poses-du-plugin.mjs --check`). Il refuse un script changé, reformaté ou supprimé, une repose à moitié faite, et un ancien script du plugin encore là. Relevé absent : il avertit, sans refuser. Une version majeure à venir en fera un refus.
+- **Un script adapté se déclare** dans le relevé, sous `adaptes`, avec sa raison et ses tests.
+- **Les gabarits suivent** : `.gitignore` laisse passer le relevé, `.prettierignore` l'exclut de Prettier, et `scripts/docs/poses-du-plugin.mjs` est un chemin sensible.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer les scripts, sauf ceux que le projet a adaptés, puis jouer `node scripts/docs/poses-du-plugin.mjs`.
+- Ajouter `!.claude/scripts-poses.json` à `.gitignore`, après `.claude/*`.
+- Ajouter `scripts/docs/poses-du-plugin.mjs` à `cheminsSensibles` de `.claude/chaine.json`.
+- Déclarer les scripts adaptés, écrire le relevé et le commiter, dans la même PR.
+- Ensuite, réécrire le relevé à chaque repose de scripts : sinon `check:tickets` est rouge.
+
 ## 10.14.1 — 2026-12-30
 
 Spec `docs/issues/scripts-communs-a-tous/`, ticket 9 (`A-10`) : la reprise d'un lot vérifie tout son contenu.

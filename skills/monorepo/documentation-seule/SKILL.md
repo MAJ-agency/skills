@@ -45,7 +45,7 @@ Les trois marques `{{…}}` de la fiche se remplissent pour le dépôt. Pour un 
 
 `scripts/check.mjs` et `.husky/pre-push` restent dans `socle-monorepo`, qui les fait appeler le module. `package.json` reçoit `check:documentation-seule` (`node scripts/verify/documentation-seule.mjs --verifier`), et `scripts/check.mjs` l'étape du même nom.
 
-Après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`, s'il est là) met à jour le bloc `socle:poses-du-plugin` de `.prettierignore`.
+Après la copie, `node scripts/docs/poses-du-plugin.mjs` (posé par `tickets`, s'il est là) met à jour le bloc `socle:poses-du-plugin` de `.prettierignore`. Puis écrire le relevé (skill `tickets`, « Le relevé des scripts posés »).
 
 ## Reposer dans un dépôt existant
 

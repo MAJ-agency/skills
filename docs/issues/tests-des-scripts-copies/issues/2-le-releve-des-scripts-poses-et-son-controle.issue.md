@@ -112,3 +112,9 @@ Mettre la branche à jour avec `main`, prendre la version mineure suivante, plac
 ## Comments
 
 - 2026-12-31 — Relu seul avant le code, deux passages : six bloquants et un doute, tous corrigés dans le ticket — maj-skills:axe-de-relecture, Sonnet.
+- 2026-12-31 — Choix pris au code, à juger par l'architecte :
+  - **Fichiers hors de la liste** : `README.md` dit de passer un script abandonné à `FICHIERS_RETIRES` ; `socle-monorepo/references/CONTENU.md` ajoute le relevé aux fichiers que le gabarit `gitignore` laisse passer. Sans cela, les deux textes seraient incomplets.
+  - **Un script du relevé que le plugin ne pose pas** est refusé par le contrôle.
+  - **Les chemins d'une déclaration** : un test doit être un fichier ; `fichiers` admet un dossier. Un lien qui mène hors du projet est refusé.
+  - **`changer-de-ci`** renvoie aussi au relevé, parce qu'il change les contrôles posés.
+  - **Deux gardes de `scripts/depot.test.mjs`** refusaient de nommer `codeowners.mjs` et `preuves-cas.mjs` ; ils admettent la seule liste `FICHIERS_RETIRES`.
