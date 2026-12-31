@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
+import { environnementDeBanc } from "../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs";
 import { nomsDeProjets } from "./noms-de-projets.mjs";
 import { declarerLesBancs } from "./pose-du-socle.mjs";
 
@@ -354,6 +355,16 @@ test("le gabarit .gitignore laisse commiter les skills propres au projet", () =>
   const l = lignes(readFileSync(join(RACINE, GITIGNORE), "utf8"));
   assert.ok(l.includes("!.claude/skills/"), `${GITIGNORE} : !.claude/skills/ attendu`);
   assert.ok(l.indexOf("!.claude/skills/") > l.indexOf(".claude/*"), `${GITIGNORE} : !.claude/skills/ vient après .claude/*`);
+  // Le relevé des scripts posés : ignoré, il manquerait en CI. Jugé par git, sur le gabarit posé.
+  const dossier = mkdtempSync(join(tmpdir(), "gitignore-"));
+  try {
+    const git = (...args) => spawnSync("git", args, { cwd: dossier, env: environnementDeBanc(), encoding: "utf8" }).status;
+    assert.equal(git("init", "-q"), 0);
+    copyFileSync(join(RACINE, GITIGNORE), join(dossier, ".gitignore"));
+    assert.deepEqual([git("check-ignore", "-q", ".claude/scripts-poses.json"), git("check-ignore", "-q", ".claude/autre.json")], [1, 0], `${GITIGNORE} : laisse passer .claude/scripts-poses.json`);
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
 });
 
 // Les gardes de la chaîne passent par le régime sensible de la revue (`/security-review`) : le gabarit
@@ -371,6 +382,8 @@ test("le gabarit .claude/chaine.json range les gardes de la chaîne parmi les ch
     ".husky/pre-push",
     ".husky/pre-commit",
     "scripts/docs/identifiants.mjs",
+    "scripts/docs/poses-du-plugin.mjs",
+    ".claude/scripts-poses.json",
     ".claude/settings.json",
     ".github/workflows/ci.yml",
     ".github/actions/setup/action.yml",
@@ -1863,7 +1876,7 @@ test("architecte/SKILL.md, § 7 : dans un dépôt sans la chaîne, la PR s'ouvre
 // fichiers sensibles, le fichier CODEOWNERS disparaît). Plus rien ne le génère, ne le garde ni ne l'attend : il
 // n'est plus nommé que là où le plugin dit qu'il est retiré, et dans les bancs qui le prouvent. La liste est fermée :
 // quatre fichiers libres (`null` : l'ADR gardée pour mémoire, la marche à suivre qui le retire d'un projet déjà posé,
-// l'ADR de la relecture indépendante qui la remplace, ce banc) et cinq fichiers qui ne le nomment que par les passages donnés ici, mot pour mot, chacun une fois. Hors de
+// l'ADR de la relecture indépendante qui la remplace, ce banc) et six fichiers qui ne le nomment que par les passages donnés ici, mot pour mot, chacun une fois. Hors de
 // ces passages, une mention y est une faute, comme dans tout autre fichier.
 const SOCLE_CHAINE = `${SKILLS_CHAINE}/socle-chaine-de-production`;
 const FUSIONNER = `${SKILLS_CHAINE}/fusionner`;
@@ -1883,6 +1896,8 @@ const DISENT_LE_RETRAIT = new Map([
       "La protection des branches (dont « Block force pushes », « Restrict deletions » et aucune liste de contournement ; « Require review from Code Owners » ne se coche pas), la suppression automatique",
     ],
   ],
+  // La liste des scripts que le plugin ne pose plus : `--check` refuse le générateur resté dans un projet.
+  [`${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`, ["'scripts/github/codeowners.mjs',"]],
   [`${REF}/admin.md`, ["« Require a pull request before merging », **sans** « Require review from Code Owners » (le produit l'a retirée le 2026-11-18 : aucun `.github/CODEOWNERS` n'est posé, et GitHub ne bloque aucune PR sur les chemins sensibles) et avec **« Required approvals » à 0**"]],
   [
     `${REF}/agent/regles.test.mjs`,
@@ -2216,7 +2231,7 @@ test("tickets, reposer un projet déjà posé : l'accès, la PR du registre, pui
 });
 
 // Ticket 3 de paquet-des-skills : le calcul vit dans le paquet ; le plugin ne porte ni copie, ni commande de repose.
-test("le plugin ne porte plus preuves-cas ni sa grille, et aucun texte ne les nomme hors de la repose", () => {
+test("le plugin ne porte plus preuves-cas ni sa grille, et aucun texte ne les nomme hors de la repose et de la liste des scripts retirés", () => {
   for (const f of ["preuves-cas.mjs", "preuves-cas.test.mjs", "preuves-grille.json", "preuves-grille.test.mjs"])
     assert.equal(existsSync(join(RACINE, `${SKILLS_CHAINE}/tickets/references/scripts/verify/${f}`)), false, f);
   const suivis = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "skills", "scripts", "CONTEXT.md"], { cwd: RACINE, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter((f) => f && existsSync(join(RACINE, f)));
@@ -2225,6 +2240,8 @@ test("le plugin ne porte plus preuves-cas ni sa grille, et aucun texte ne les no
     if (f.endsWith(".test.mjs")) continue;
     let texte = readFileSync(join(RACINE, f), "utf8");
     if (f === `${SKILLS_CHAINE}/tickets/SKILL.md`) texte = texte.replace(/### Reposer un projet déjà posé[\s\S]*?(?=^## )/m, "");
+    // La liste des scripts que le plugin ne pose plus le nomme pour le refuser dans un projet.
+    if (f === `${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`) texte = texte.replace(/^export const FICHIERS_RETIRES = \[[\s\S]*?^\];/m, "");
     if (/preuves-cas\.mjs|preuves-cas\.test|reposer-grille/.test(texte)) fautes.push(f);
   }
   assert.deepEqual(fautes, []);

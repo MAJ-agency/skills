@@ -5,14 +5,16 @@
 // posé hors de la liste ferait rougir le lint de tout projet posé (14 erreurs au plugin 8.3.0), et chaque repose
 // rediffèrerait d'avec le plugin, reformatée au commit.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
 import { destinationDuDossier, RACINE, VOISINS_PAR_DOSSIER } from './pose-du-socle.mjs';
 
 const GABARIT = 'skills/monorepo/socle-monorepo/references/racine';
 const OUTIL = 'skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs';
-const { DOSSIERS_POSES, DONNEES, LIGNES, ecrireBloc } = await import(join(RACINE, OUTIL));
+const { AIDES_DES_TESTS, DOSSIERS_POSES, DONNEES, FICHIERS_RETIRES, LIGNES, RELEVE, ecrireBloc } = await import(join(RACINE, OUTIL));
 const { DOSSIERS_POSES: DES_GARDES } = await import(join(RACINE, 'skills/chaine/socle-chaine-de-production/references/agent/regles.mjs'));
 const lire = (chemin) => readFileSync(join(RACINE, chemin), 'utf8');
 // Les dossiers de `scripts/` qu'un skill pose sans qu'ils soient du code vendu, chacun avec sa raison.
@@ -83,6 +85,7 @@ test('la liste du bloc est celle des fichiers que les skills posent, ni plus ni 
   assert.deepEqual(liste.filter((f) => !attendus.includes(f)), [], `posés par aucun skill, à retirer de ${remede}`);
   assert.deepEqual([...new Set(attendus.map((f) => `${f.split('/').slice(0, 2).join('/')}/`))].sort(), DOSSIERS_POSES);
   assert.deepEqual(blocDuPlugin(lire(`${GABARIT}/.prettierignore`)), LIGNES, 'le bloc du gabarit');
+  assert.ok(LIGNES.includes(RELEVE), 'Prettier ne replie pas le relevé des scripts posés');
 });
 
 // Le ticket 7 de `scripts-communs-a-tous` : un script que le projet écrit dans un dossier posé est à lui.
@@ -147,8 +150,33 @@ test('chaque skill qui pose des scripts sous scripts/ joue poses-du-plugin.mjs �
   assert.ok(skills.size >= 9, [...skills].join(', '));
   const muets = [...skills].filter((s) => !lire(`${s}/SKILL.md`).includes('node scripts/docs/poses-du-plugin.mjs'));
   assert.deepEqual(muets, [], 'ces skills posent des scripts sans écrire le bloc socle:poses-du-plugin');
+  // Le relevé s'écrit après la copie : sur la même ligne, après la commande, chacun renvoie à la section du skill `tickets`.
+  const tickets = 'skills/chaine/tickets';
+  assert.match(lire(`${tickets}/SKILL.md`), /^### Le relevé des scripts posés$/m);
+  const renvoi = /node scripts\/docs\/poses-du-plugin\.mjs`.*« Le relevé des scripts posés »/;
+  assert.deepEqual([...skills].filter((s) => !renvoi.test(lire(`${s}/SKILL.md`))), [], 'ces skills posent des scripts sans renvoyer au relevé');
   assert.match(lire('skills/chaine/tickets/SKILL.md'), /node scripts\/verify\/tickets\.mjs && node scripts\/verify\/coherence-doc\.mjs && maj-preuves --controle && node scripts\/docs\/poses-du-plugin\.mjs --check`/, 'check:tickets vérifie le bloc');
   assert.doesNotMatch(lire('skills/chaine/socle-chaine-de-production/SKILL.md'), /un projet posé sans ce bloc l'ajoute/);
+});
+
+// Ticket 2 de `tests-des-scripts-copies` : le contrôle du projet refuse un script que le plugin ne pose plus et qui est resté.
+test('les scripts retirés sont ceux de l’historique : posés autrefois par un skill, posés par aucun aujourd’hui, tests exceptés', () => {
+  const git = (...args) => execFileSync('git', args, { cwd: RACINE, env: environnementDeBanc(), encoding: 'utf8', maxBuffer: 1 << 28 });
+  assert.equal(git('rev-parse', '--is-shallow-repository').trim(), 'false', 'historique incomplet, les scripts retirés ne se lisent pas : git fetch --unshallow');
+  // `chantier` a posé un script à plat, avant de n'en poser plus aucun.
+  const aPlat = new Map([...VOISINS_PAR_DOSSIER, ['skills/chaine/chantier/scripts', 'scripts/chaine']]);
+  const destination = (f) => {
+    const dossier = f.slice(0, f.lastIndexOf('/'));
+    const vers = aPlat.get(dossier) ?? destinationDuDossier(dossier);
+    return vers === null || Object.hasOwn(HORS_DE_LA_LISTE, vers) ? null : `${vers}/${f.slice(dossier.length + 1)}`;
+  };
+  // Chaque chemin qu'un commit a touché, ceux des fusions compris (`-m`) ; un renommage compte ses deux noms.
+  const touches = git('log', '-m', '--no-renames', '--name-only', '--format=', 'HEAD', '--', 'skills').split('\n').filter(Boolean);
+  const autrefois = new Set(touches.map(destination).filter((f) => f !== null && !/\.test\.mjs$|\.json$/.test(f)));
+  assert.ok(autrefois.has('scripts/docs/vagues.mjs'), 'l’historique se lit');
+  const poses = fichiersPoses();
+  const retires = [...autrefois].filter((f) => !poses.includes(f) && !AIDES_DES_TESTS.includes(f)).sort();
+  assert.deepEqual(FICHIERS_RETIRES, retires, `FICHIERS_RETIRES de ${OUTIL}`);
 });
 
 // Ticket 5 de `scripts-communs-a-tous` : un projet posé avant un fichier de la grammaire le reçoit d'un seul geste.
