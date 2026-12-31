@@ -2,7 +2,7 @@
 
 La sortie de `comparer-copies.mjs` (`SKILL.md`, « Comparer les copies d'un projet »). Une ligne par copie à lire.
 
-- **Aucune ligne** : la copie est celle d'une version du plugin, ou elle est absente. Elle peut être reposée. Un fichier que le plugin ne copie plus n'a pas de ligne non plus s'il est conforme : il ne se repose pas, il se supprime.
+- **Aucune ligne** : la copie est celle d'une version du plugin, ou elle est absente. Elle peut être reposée. Un fichier que le plugin ne copie plus n'a pas de ligne non plus s'il est conforme : il ne se repose pas, il se supprime. Un test ou une aide des tests est dans ce cas : la commande de retrait le supprime (`reposer-un-projet-equipe.md`, étape 6).
 - **`à vérifier : …`** : la mise en forme diffère et le code peut différer. La comparer par la commande ci-dessous.
 - **`différente : …, à comparer à …`** : aucune version du plugin n'a ce code, ou le fichier ne se lit pas. Comparer la copie à l'original nommé.
 - **`différente : …, plus posé par le plugin …`** : il n'y a plus d'original. La comparer par la commande ci-dessous.
