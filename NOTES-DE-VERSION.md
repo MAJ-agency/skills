@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 10.15.0 — 2026-12-31
+## 10.16.0 — 2026-12-31
 
 Spec `docs/issues/tests-des-scripts-copies/`, ticket 2 (`A-35` à `A-39`, `A-43`) : un projet vérifie que ses scripts copiés sont ceux du plugin.
 
@@ -16,11 +16,24 @@ Spec `docs/issues/tests-des-scripts-copies/`, ticket 2 (`A-35` à `A-39`, `A-43`
 
 ### Ce qu'un projet fait pour en profiter
 
-- Reposer les scripts, sauf ceux que le projet a adaptés, puis jouer `node scripts/docs/poses-du-plugin.mjs`.
+- Comparer les copies (skill `tickets`, « Comparer les copies d'un projet »), reposer les scripts, sauf ceux que le projet a adaptés, puis jouer `node scripts/docs/poses-du-plugin.mjs`.
 - Ajouter `!.claude/scripts-poses.json` à `.gitignore`, après `.claude/*`.
 - Ajouter `scripts/docs/poses-du-plugin.mjs` à `cheminsSensibles` de `.claude/chaine.json`, et vérifier que `.claude/**` y est : il couvre le relevé.
 - Déclarer les scripts adaptés, écrire le relevé et le commiter, dans la même PR. Un projet qui a activé `postgres` ou `base-test` dans `scripts/agent/demarrage.mjs` déclare ce script, avec sa raison et le test `scripts/agent/regles.test.mjs`.
 - Ensuite, réécrire le relevé à chaque repose de scripts : sinon `check:tickets` est rouge.
+
+## 10.15.0 — 2026-12-31
+
+Spec `docs/issues/tests-des-scripts-copies/`, ticket 1 (`A-41`) : une commande compare les copies d'un projet avec les versions du plugin.
+
+### Ce qui change
+
+- **`comparer-copies.mjs`, dans le skill `tickets`**, nomme les scripts copiés qu'un projet a modifiés. Elle les compare avec toutes les versions publiées par le plugin et ne modifie rien.
+- **La repose d'un projet commence par cette commande** (skill `tickets`, « Reposer un projet déjà posé »).
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : la commande reste dans le plugin. Mettre le plugin à jour, puis la lancer depuis le projet avant la prochaine repose (skill `tickets`, « Comparer les copies d'un projet »).
 
 ## 10.14.1 — 2026-12-30
 

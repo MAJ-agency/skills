@@ -46,7 +46,6 @@ Dans un dépôt dont la racine est posée (`pnpm-workspace.yaml` présent) et qu
 1. L'accès au registre : la case « Lire les paquets privés de l'organisation » de `docs/agents/chaine-admin.md`, posé par `socle-chaine-de-production` (gabarit `admin.md`).
 2. La ligne `@maj-agency:registry=https://npm.pkg.github.com` dans `.npmrc`, ajoutée au fichier s'il existe, sans toucher au reste, et pas deux fois.
 3. `pnpm add -D -w @maj-agency/skills@^0.1.0`. Dans un dépôt où les hooks d'agent sont posés, `.npmrc` et la CI entrent d'abord dans `develop` par une première PR, et `pnpm add` se joue dans une seconde, comme pour la CLI Anchorpost (skill `anchorpost`, étape 1, point 2). Une pose neuve, d'avant les hooks, fait tout d'un coup.
-
 4. À la place des points 2 et 3, dans un projet dont une machine installe les dépendances sans jeton (un hébergement, par exemple) : « Le paquet dans un dossier à part », plus bas.
 
 | Source                                    | Destination                                   |
@@ -98,9 +97,19 @@ Le paquet peut quitter les dépendances de la racine pour un dossier qui l'insta
 
 `tickets.mjs` et `contexte-ticket.mjs` lisent alors le paquet dans ce dossier seulement. `sujet.sh carte` et le capitaine l'ajoutent aux dépendances des dossiers temporaires où ils jouent le contrôle. Un réglage mal formé sort en 2.
 
+### Comparer les copies d'un projet
+
+Une repose remplace les scripts du projet sans dire lesquels il avait modifiés. La commande `node <dossier du skill>/scripts/comparer-copies.mjs` le dit avant, et ne modifie rien. Elle reste dans le plugin et se lance depuis le projet, sans argument. `<dossier du skill>` est le dossier de base donné au chargement de ce skill, à défaut `~/.claude/plugins/marketplaces/maj/skills/chaine/tickets`. Elle compare avec toutes les versions publiées les scripts copiés sous `scripts/agent/`, `scripts/chaine/`, `scripts/ci/`, `scripts/docs/`, `scripts/github/` et `scripts/verify/`, tests compris, et ceux que le plugin n'y copie plus.
+
+**Elle ne dit rien** des autres fichiers copiés : `scripts/github/labels.sh`, `scripts/db/demarrer-local.sh`, `scripts/check.mjs`, `apps/web/scripts/verify-debt-imports.mjs`, les hooks de `.husky/`, la CI et les fichiers JSON que le projet remplit. Les comparer à la main avant une repose.
+
+Chaque ligne écrite nomme une copie à lire avant la repose. [`references/comparer-les-copies.md`](references/comparer-les-copies.md) dit ce que veut dire chaque ligne, avec la commande qui retrouve le texte de la version nommée, et quoi faire d'un fichier que le plugin ne copie plus. L'architecte du projet décide pour chaque copie modifiée : proposer son changement au plugin, l'abandonner, ou le conserver.
+
 ### Reposer un projet déjà posé
 
-**D'abord la grammaire du socle.** Les scripts de ce skill importent `identifiants.mjs`, `pr-ouvertes.mjs` et `environnement-de-banc.mjs`, que pose `socle-monorepo`. Un projet posé avant l'un d'eux ne l'a pas : `ticket-libre.mjs` s'arrête sur `ERR_MODULE_NOT_FOUND`. Copier le seul fichier qui manque, avec son `.test.mjs`, depuis `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-monorepo/references/scripts/docs/` vers `scripts/docs/`, dans la même PR. Une repose entière de `socle-monorepo` n'est pas nécessaire.
+**En premier, comparer les copies** (section ci-dessus) et décider pour chaque copie nommée : la repose efface les changements du projet. Puis reposer les scripts. En dernier, déclarer les copies adaptées que le projet conserve, et écrire le relevé (« Le relevé des scripts posés », plus haut), dans la même PR, avant `pnpm check`.
+
+**Ensuite, la grammaire du socle.** Les scripts de ce skill importent `identifiants.mjs`, `pr-ouvertes.mjs` et `environnement-de-banc.mjs`, que pose `socle-monorepo`. Un projet posé avant l'un d'eux ne l'a pas : `ticket-libre.mjs` s'arrête sur `ERR_MODULE_NOT_FOUND`. Copier le seul fichier qui manque, avec son `.test.mjs`, depuis `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-monorepo/references/scripts/docs/` vers `scripts/docs/`, dans la même PR. Une repose entière de `socle-monorepo` n'est pas nécessaire.
 
 Un projet posé avant la 10.0.0 garde sa copie du calcul des preuves. Il passe au paquet dans cet ordre :
 

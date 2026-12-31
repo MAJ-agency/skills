@@ -1876,7 +1876,7 @@ test("architecte/SKILL.md, § 7 : dans un dépôt sans la chaîne, la PR s'ouvre
 // fichiers sensibles, le fichier CODEOWNERS disparaît). Plus rien ne le génère, ne le garde ni ne l'attend : il
 // n'est plus nommé que là où le plugin dit qu'il est retiré, et dans les bancs qui le prouvent. La liste est fermée :
 // quatre fichiers libres (`null` : l'ADR gardée pour mémoire, la marche à suivre qui le retire d'un projet déjà posé,
-// l'ADR de la relecture indépendante qui la remplace, ce banc) et six fichiers qui ne le nomment que par les passages donnés ici, mot pour mot, chacun une fois. Hors de
+// l'ADR de la relecture indépendante qui la remplace, ce banc) et ceux qui ne le nomment que par les passages donnés ici, mot pour mot, chacun une fois. Hors de
 // ces passages, une mention y est une faute, comme dans tout autre fichier.
 const SOCLE_CHAINE = `${SKILLS_CHAINE}/socle-chaine-de-production`;
 const FUSIONNER = `${SKILLS_CHAINE}/fusionner`;
@@ -1914,6 +1914,9 @@ const DISENT_LE_RETRAIT = new Map([
       '  const attente = "GitHub a refusé la fusion : l\'approbation d\'un propriétaire (CODEOWNERS) manque. Le capitaine ne met plus cette PR à jour avant une nouvelle approbation.\\n\\n<!-- attente-revue-capitaine -->\\n";',
     ],
   ],
+  // Le relevé des versions publiées et son banc nomment les deux anciens fichiers (spec tests-des-scripts-copies, ticket 1, décision 4).
+  [`${SKILLS_CHAINE}/tickets/scripts/empreintes.json`, ['\n  "scripts/github/codeowners.mjs": {\n', '\n  "scripts/github/codeowners.test.mjs": {\n']],
+  ["scripts/empreintes-des-scripts.test.mjs", ["'scripts/github/codeowners.mjs', 'scripts/github/codeowners.test.mjs',"]],
 ]);
 const DE_CODEOWNERS = /code[\s_-]*owners?|\bproprietaires\b|attend(ent)? un propriétaire|approbation d['’]un propriétaire|revue des propriétaires|propriétaires? du code|chemin possédé|tenu par GitHub|attente-revue-capitaine|attend_humain/i;
 const deCodeowners = (ligne) => DE_CODEOWNERS.test(ligne);
@@ -2242,6 +2245,10 @@ test("le plugin ne porte plus preuves-cas ni sa grille, et aucun texte ne les no
     if (f === `${SKILLS_CHAINE}/tickets/SKILL.md`) texte = texte.replace(/### Reposer un projet déjà posé[\s\S]*?(?=^## )/m, "");
     // La liste des scripts que le plugin ne pose plus le nomme pour le refuser dans un projet.
     if (f === `${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`) texte = texte.replace(/^export const FICHIERS_RETIRES = \[[\s\S]*?^\];/m, "");
+    // Le relevé des versions publiées nomme ces deux anciens fichiers (spec tests-des-scripts-copies, ticket 1, décision 4) :
+    // leurs deux clés seules sont retirées, une fois chacune ; toute autre mention y reste refusée.
+    if (f === `${SKILLS_CHAINE}/tickets/scripts/empreintes.json`)
+      for (const cle of ["preuves-cas.mjs", "preuves-cas.test.mjs"]) texte = texte.replace(`\n  "scripts/verify/${cle}": {\n`, "\n");
     if (/preuves-cas\.mjs|preuves-cas\.test|reposer-grille/.test(texte)) fautes.push(f);
   }
   assert.deepEqual(fautes, []);
