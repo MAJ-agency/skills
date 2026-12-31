@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { aDesLexemes, empreinteDesLexemes, empreinteDuContenu } from '../skills/chaine/tickets/scripts/comparer-copies.mjs';
+import { aDesLexemes, empreinteDesLexemes, empreinteDuContenu, objetGit } from '../skills/chaine/tickets/scripts/comparer-copies.mjs';
 import { DOSSIERS_POSES } from '../skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
 import { destinationDuDossier, RACINE, VOISINS_PAR_DOSSIER } from './pose-du-socle.mjs';
@@ -84,7 +84,7 @@ export function calculerLeReleve(racine = RACINE) {
     } catch (e) {
       throw new ReleveImpossible(`${chemin}, version ${plugin} : ${e.message}`);
     }
-    fichier.versions.set(empreinte, { contenu: empreinte, ...(lexemes && { lexemes }), plugin });
+    fichier.versions.set(empreinte, { contenu: empreinte, ...(lexemes && { lexemes }), objet: objetGit(contenu), plugin });
   };
   for (const p of publiees) ajouter(p.chemin, objets.get(p.objet), numero(objets.get(p.version)));
   const actuelle = numero(readFileSync(join(racine, PLUGIN)));

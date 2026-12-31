@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { FICHIERS_POSES } from '../skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs';
-import { empreinteDesLexemes, empreinteDuContenu } from '../skills/chaine/tickets/scripts/comparer-copies.mjs';
+import { empreinteDesLexemes, empreinteDuContenu, objetGit } from '../skills/chaine/tickets/scripts/comparer-copies.mjs';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
 import { calculerLeReleve, COMMANDE, ecrireLeReleve, RELEVE } from './empreintes-des-scripts.mjs';
 import { RACINE } from './pose-du-socle.mjs';
@@ -41,6 +41,31 @@ test('le relevé couvre les fichiers posés et les anciens', () => {
     if (original !== null) assert.ok(existsSync(join(RACINE, original)), `${chemin} : ${original} n'existe pas`);
     for (const v of versions) assert.equal('lexemes' in v, !chemin.endsWith('.sh'), chemin);
   }
+});
+
+test("l'objet de chaque version rend son contenu", () => {
+  const releve = JSON.parse(readFileSync(join(RACINE, RELEVE), 'utf8'));
+  const toutes = Object.entries(releve).flatMap(([chemin, f]) => f.versions.map((v) => ({ chemin, original: f.original, ...v })));
+  const sortie = execFileSync('git', ['cat-file', '--batch'], { cwd: RACINE, env: ENV, input: toutes.map((v) => v.objet).join('\n'), maxBuffer: 1024 ** 3 });
+  let i = 0;
+  for (const v of toutes) {
+    const fin = sortie.indexOf('\n', i);
+    const [objet, genre, taille] = sortie.toString('utf8', i, fin).split(' ');
+    assert.equal(objet, v.objet);
+    i = fin + 1;
+    // Un script changé et pas encore commité : git n'a pas son objet, le contenu se lit dans l'arbre de travail.
+    if (genre === 'missing') {
+      assert.equal(objetGit(readFileSync(join(RACINE, v.original))), v.objet, `${v.chemin}, version ${v.plugin} : objet introuvable`);
+      continue;
+    }
+    assert.equal(genre, 'blob');
+    assert.equal(empreinteDuContenu(sortie.subarray(i, i + Number(taille))), v.contenu, `${v.chemin}, version ${v.plugin}`);
+    i += Number(taille) + 1;
+  }
+  // Un numéro de version ne suffit pas : deux contenus publiés sous le même numéro ont chacun leur objet.
+  const memeNumero = releve['scripts/agent/regles.mjs'].versions.filter((v) => v.plugin === '3.9.0');
+  assert.equal(memeNumero.length, 2);
+  assert.equal(new Set(memeNumero.map((v) => v.objet)).size, 2);
 });
 
 // Les fichiers dont la commande a besoin, copiés dans chaque dépôt jouet.
@@ -100,8 +125,8 @@ test('ce que le relevé lit', () => {
   assert.deepEqual(Object.keys(r), ['scripts/chaine/p.mjs', 'scripts/docs/a.mjs', 'scripts/docs/environnement-de-banc.mjs', 'scripts/docs/poses-du-plugin.mjs', 'scripts/docs/s.sh'], 'ni JSON, ni sous-dossier, ni scripts/db, chemins triés');
 
   // La forme du fichier : une version par ligne, triées par contenu, sans lexèmes pour un script shell.
-  assert.ok(j.texte().includes(`  "scripts/docs/s.sh": {\n    "original": "${DOCS}/s.sh",\n    "versions": [\n      { "contenu": "${empreinteDuContenu('echo 1\n')}", "plugin": "1.0.0" }\n    ]\n  }`));
-  assert.ok(j.texte().includes(`      { "contenu": "${empreinteDuContenu('a(1);\n')}", "lexemes": "${empreinteDesLexemes('a(1);\n')}", "plugin": "1.0.0" }\n`));
+  assert.ok(j.texte().includes(`  "scripts/docs/s.sh": {\n    "original": "${DOCS}/s.sh",\n    "versions": [\n      { "contenu": "${empreinteDuContenu('echo 1\n')}", "objet": "${objetGit('echo 1\n')}", "plugin": "1.0.0" }\n    ]\n  }`));
+  assert.ok(j.texte().includes(`      { "contenu": "${empreinteDuContenu('a(1);\n')}", "lexemes": "${empreinteDesLexemes('a(1);\n')}", "objet": "${objetGit('a(1);\n')}", "plugin": "1.0.0" }\n`));
 
   // Un original changé sans commit, et un script neuf hors de l'index.
   j.ecrire({ ...plugin('1.1.0'), [`${DOCS}/a.mjs`]: 'a(2);\n', [`${DOCS}/neuf.mjs`]: 'n();\n' });

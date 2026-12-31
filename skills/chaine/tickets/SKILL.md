@@ -92,13 +92,11 @@ Le paquet peut quitter les dépendances de la racine pour un dossier qui l'insta
 
 ### Comparer les copies d'un projet
 
-Une repose remplace les scripts du projet sans dire lesquels il avait modifiés. La commande `node <dossier du skill>/scripts/comparer-copies.mjs` le dit avant, et ne modifie rien. Elle reste dans le plugin et se lance depuis le projet, sans argument. `<dossier du skill>` est le dossier de base donné au chargement de ce skill, à défaut `~/.claude/plugins/marketplaces/maj/skills/chaine/tickets`. Elle compare chaque copie, tests et anciens fichiers du plugin compris, avec toutes les versions publiées. Elle ne lit ni les fichiers JSON que le projet remplit, ni les scripts du projet.
+Une repose remplace les scripts du projet sans dire lesquels il avait modifiés. La commande `node <dossier du skill>/scripts/comparer-copies.mjs` le dit avant, et ne modifie rien. Elle reste dans le plugin et se lance depuis le projet, sans argument. `<dossier du skill>` est le dossier de base donné au chargement de ce skill, à défaut `~/.claude/plugins/marketplaces/maj/skills/chaine/tickets`. Elle compare avec toutes les versions publiées les scripts copiés sous `scripts/agent/`, `scripts/chaine/`, `scripts/ci/`, `scripts/docs/`, `scripts/github/` et `scripts/verify/`, tests compris, et ceux que le plugin n'y copie plus.
 
-- **Aucune ligne** : la copie est celle d'une version du plugin, ou elle est absente. Elle peut être reposée.
-- **`à vérifier : …`** : la mise en forme diffère et le code peut différer. Comparer la copie à la version nommée.
-- **`différente : …`** : aucune version du plugin n'a ce code, ou le fichier ne se lit pas. Comparer la copie à l'original nommé.
+**Elle ne dit rien** des autres fichiers copiés : `scripts/github/labels.sh`, `scripts/db/demarrer-local.sh`, `scripts/check.mjs`, `apps/web/scripts/verify-debt-imports.mjs`, les hooks de `.husky/`, la CI et les fichiers JSON que le projet remplit. Les comparer à la main avant une repose.
 
-La dernière ligne compte les copies par état. Sorties : 0, toutes conformes ou absentes ; 1, au moins une ligne ; 2, usage, dossier hors d'un dépôt git ou relevé illisible. L'architecte du projet décide pour chaque copie nommée : proposer son changement au plugin, l'abandonner, ou le conserver.
+Chaque ligne écrite nomme une copie à lire avant la repose. [`references/comparer-les-copies.md`](references/comparer-les-copies.md) dit ce que veut dire chaque ligne, avec la commande qui retrouve le texte de la version nommée, et quoi faire d'un fichier que le plugin ne copie plus. L'architecte du projet décide pour chaque copie modifiée : proposer son changement au plugin, l'abandonner, ou le conserver.
 
 ### Reposer un projet déjà posé
 

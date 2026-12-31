@@ -1863,7 +1863,7 @@ test("architecte/SKILL.md, § 7 : dans un dépôt sans la chaîne, la PR s'ouvre
 // fichiers sensibles, le fichier CODEOWNERS disparaît). Plus rien ne le génère, ne le garde ni ne l'attend : il
 // n'est plus nommé que là où le plugin dit qu'il est retiré, et dans les bancs qui le prouvent. La liste est fermée :
 // quatre fichiers libres (`null` : l'ADR gardée pour mémoire, la marche à suivre qui le retire d'un projet déjà posé,
-// l'ADR de la relecture indépendante qui la remplace, ce banc) et cinq fichiers qui ne le nomment que par les passages donnés ici, mot pour mot, chacun une fois. Hors de
+// l'ADR de la relecture indépendante qui la remplace, ce banc) et ceux qui ne le nomment que par les passages donnés ici, mot pour mot, chacun une fois. Hors de
 // ces passages, une mention y est une faute, comme dans tout autre fichier.
 const SOCLE_CHAINE = `${SKILLS_CHAINE}/socle-chaine-de-production`;
 const FUSIONNER = `${SKILLS_CHAINE}/fusionner`;

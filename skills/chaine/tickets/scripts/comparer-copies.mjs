@@ -9,8 +9,10 @@
 //   - à vérifier : le contenu diffère, la suite des lexèmes est celle d'une version. Des lexèmes égaux ne prouvent pas un
 //     même calcul (les parenthèses n'y sont pas) : ce n'est jamais « conforme » ;
 //   - différente : tout le reste, dont un dossier, un lien symbolique et un fichier que le lecteur ne sait pas lire.
-// Sorties : 0 tout est conforme ou absent ; 1 une copie à vérifier ou différente ; 2 argument, hors d'un dépôt git, ou
-// relevé absent ou illisible.
+// Le plugin installé n'a pas son historique : une ligne qui nomme une version donne aussi `objet`, l'identifiant git de
+// son contenu, à lire par l'API de GitHub (skill `tickets`, « Comparer les copies d'un projet »).
+// Sorties : 0 tout est conforme ou absent ; 1 une copie à vérifier ou différente ; 2 argument, hors d'un dépôt git, relevé
+// absent ou illisible, ou chemin que le système refuse de lire.
 // Ce script reste dans le plugin : il n'est pas copié dans les projets.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -32,6 +34,12 @@ const sha256 = (donnees) => createHash('sha256').update(donnees).digest('hex');
 export function empreinteDuContenu(contenu) {
   // `latin1` rend un caractère par octet : l'aller-retour ne change aucun octet, même hors de l'UTF-8.
   return sha256(Buffer.from(Buffer.from(contenu).toString('latin1').replaceAll('\r\n', '\n'), 'latin1'));
+}
+
+/** L'identifiant git d'un contenu, celui de `git hash-object` : il ne dépend que des octets, ni d'un commit ni d'une fusion. */
+export function objetGit(contenu) {
+  const octets = Buffer.from(contenu);
+  return createHash('sha1').update(`blob ${octets.length}\0`).update(octets).digest('hex');
 }
 
 /** Vrai si le fichier a des lexèmes : un module JavaScript. Un `.sh` n'en a pas. */
@@ -240,17 +248,24 @@ export function comparerLesVersions(a, b) {
   const [x, y] = [a, b].map((v) => v.split('.').map(Number));
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
-const laPlusHaute = (versions) => versions.map((v) => v.plugin).sort(comparerLesVersions).at(-1);
+/** L'état `etat`, avec la plus haute de `versions` et son objet. Deux contenus d'un même numéro : le dernier du relevé. */
+const selon = (etat, versions) => {
+  const { plugin, objet } = [...versions].sort((a, b) => comparerLesVersions(a.plugin, b.plugin)).at(-1);
+  return { etat, version: plugin, objet };
+};
+
+export class Panne extends Error {}
 
 function comparerUneCopie(fichier, chemin, versions) {
   let etat;
   try {
     etat = lstatSync(fichier);
   } catch (e) {
-    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return { etat: ABSENTE, version: null };
-    throw e;
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return { etat: ABSENTE, version: null, objet: null };
+    // Ni une copie lue, ni une copie absente : la commande ne sait pas quoi en dire.
+    throw new Panne(`${chemin} : illisible (${e.code ?? e.message})`);
   }
-  const differente = { etat: DIFFERENTE, version: laPlusHaute(versions) };
+  const differente = selon(DIFFERENTE, versions);
   if (!etat.isFile()) return differente;
   let contenu;
   try {
@@ -260,7 +275,7 @@ function comparerUneCopie(fichier, chemin, versions) {
   }
   const empreinte = empreinteDuContenu(contenu);
   const memes = versions.filter((v) => v.contenu === empreinte);
-  if (memes.length > 0) return { etat: CONFORME, version: laPlusHaute(memes) };
+  if (memes.length > 0) return selon(CONFORME, memes);
   if (!aDesLexemes(chemin)) return differente;
   let lexemes;
   try {
@@ -269,26 +284,25 @@ function comparerUneCopie(fichier, chemin, versions) {
     return differente;
   }
   const proches = versions.filter((v) => v.lexemes === lexemes);
-  return proches.length > 0 ? { etat: A_VERIFIER, version: laPlusHaute(proches) } : differente;
+  return proches.length > 0 ? selon(A_VERIFIER, proches) : differente;
 }
 
 /**
- * L'état de chaque fichier du relevé dans le projet `racine`, dans l'ordre du relevé : `[{ chemin, etat, version, original }]`.
+ * L'état de chaque fichier du relevé dans le projet `racine`, dans l'ordre du relevé : `[{ chemin, etat, version, objet, original }]`.
  * `original` est le chemin dans le plugin, `null` si le plugin ne pose plus ce fichier. `version` est la plus haute de
- * celles qui ont ce contenu (conforme), ces lexèmes (à vérifier), ou ce chemin (différente) ; `null` si la copie est absente.
+ * celles qui ont ce contenu (conforme), ces lexèmes (à vérifier), ou ce chemin (différente), et `objet` l'identifiant git de son contenu ;
+ * `null` si la copie est absente. Lève `Panne` si le système refuse de lire un chemin.
  */
 export function comparer(racine, releve) {
   return Object.entries(releve).map(([chemin, { original, versions }]) => ({ chemin, ...comparerUneCopie(join(racine, chemin), chemin, versions), original }));
 }
 
-function ligne({ chemin, etat, version, original }) {
+function ligne({ chemin, etat, version, objet, original }) {
   if (etat === A_VERIFIER)
-    return `à vérifier : ${chemin}, à comparer à la version ${version} du plugin : la mise en forme diffère et le code peut différer${original === null ? ' ; plus posé par le plugin' : ''}`;
-  if (original === null) return `différente : ${chemin}, plus posé par le plugin, dernière version connue ${version}`;
+    return `à vérifier : ${chemin}, à comparer à la version ${version} du plugin (objet ${objet}) : la mise en forme diffère et le code peut différer${original === null ? ' ; plus posé par le plugin' : ''}`;
+  if (original === null) return `différente : ${chemin}, plus posé par le plugin, dernière version connue ${version} (objet ${objet})`;
   return `différente : ${chemin}, à comparer à ${join(PLUGIN, original)}`;
 }
-
-class Panne extends Error {}
 
 /** La racine git du dossier courant, sans les variables `GIT_*` héritées : sous un hook, `GIT_DIR` vise un autre dépôt. */
 function racineDuProjet() {
@@ -314,7 +328,7 @@ function lireLeReleve() {
     throw new Panne(`relevé illisible : ${RELEVE} (${e.message})`);
   }
   const objet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-  const version = (v) => objet(v) && typeof v.contenu === 'string' && ['string', 'undefined'].includes(typeof v.lexemes) && /^\d+\.\d+\.\d+$/.test(v.plugin);
+  const version = (v) => objet(v) && typeof v.contenu === 'string' && /^[\da-f]{40}$/.test(v.objet) && ['string', 'undefined'].includes(typeof v.lexemes) && /^\d+\.\d+\.\d+$/.test(v.plugin);
   const fichier = (f) => objet(f) && (f.original === null || typeof f.original === 'string') && Array.isArray(f.versions) && f.versions.length > 0 && f.versions.every(version);
   if (!objet(releve) || Object.keys(releve).length === 0) throw new Panne(`relevé illisible : ${RELEVE} (aucun fichier)`);
   const faux = Object.keys(releve).find((chemin) => !fichier(releve[chemin]));

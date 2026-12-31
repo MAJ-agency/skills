@@ -48,7 +48,7 @@ Le gate : vocabulaire fermé de `Status:` et de `Type:`, `Règles:` (chaque lign
 
 La commande n'est pas copiée dans les projets. Un projet a adapté des scripts copiés ; une repose, ou la suppression des copies, efface ces changements sans le dire. La commande les nomme avant. Le relevé porte les empreintes de toutes les versions publiées, parce que le plugin installé n'a pas son historique git. Il est écrit dans le dépôt du plugin par `scripts/empreintes-des-scripts.mjs` (`README.md`).
 
-Chaque version a deux empreintes. Celle du contenu décide seule qu'une copie est conforme. Celle des lexèmes reconnaît une copie que Prettier a reformatée, pour la comparer à la bonne version ; elle ignore les parenthèses et les points-virgules, donc deux codes différents peuvent avoir la même. Une telle copie est « à vérifier », jamais conforme.
+Chaque version a deux empreintes. Celle du contenu décide seule qu'une copie est conforme. Celle des lexèmes reconnaît une copie que Prettier a reformatée, pour la comparer à la bonne version ; elle ignore les parenthèses et les points-virgules, donc deux codes différents peuvent avoir la même. Une telle copie est « à vérifier », jamais conforme. Chaque version porte aussi l'identifiant git de son contenu, `objet` : un numéro de version peut désigner deux contenus, et cet identifiant donne le bon sur GitHub. Il se calcule du contenu seul, donc une fusion ne périme pas le relevé.
 
 ## `agents/`, `gabarits/`
 

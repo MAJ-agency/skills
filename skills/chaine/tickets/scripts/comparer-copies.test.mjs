@@ -10,7 +10,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { environnementDeBanc } from '../../../monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
-import { comparer, comparerLesVersions, empreinteDesLexemes, empreinteDuContenu } from './comparer-copies.mjs';
+import { comparer, comparerLesVersions, empreinteDesLexemes, empreinteDuContenu, objetGit } from './comparer-copies.mjs';
 
 const PLUGIN = realpathSync(fileURLToPath(new URL('../../../..', import.meta.url)));
 const COMMANDE = join(PLUGIN, 'skills/chaine/tickets/scripts/comparer-copies.mjs');
@@ -65,6 +65,7 @@ const pluginJouet = (fichiers) => {
       versions: Object.entries(versions).map(([plugin, contenu]) => ({
         contenu: empreinteDuContenu(contenu),
         ...(chemin.endsWith('.sh') ? {} : { lexemes: empreinteDesLexemes(contenu) }),
+        objet: objetGit(contenu),
         plugin,
       })),
     };
@@ -100,7 +101,7 @@ test('une mise en forme changée est à vérifier', () => {
   for (const contenu of ['const a = f("x", 1);\n', "const a = f(\n  'x',\n  1,\n)\n", "// un commentaire\nconst a = f('x', 1);\n", "const a = f('x', 1);"])
     assert.deepEqual(
       jouer(projet({ [MJS]: contenu }), { commande }),
-      { code: 1, sortie: `à vérifier : ${MJS}, à comparer à la version 1.2.0 du plugin : la mise en forme diffère et le code peut différer\n${compte(0, 1, 0, 0)}`, erreur: '' },
+      { code: 1, sortie: `à vérifier : ${MJS}, à comparer à la version 1.2.0 du plugin (objet ${objetGit("const a = f('x', 1);\n")}) : la mise en forme diffère et le code peut différer\n${compte(0, 1, 0, 0)}`, erreur: '' },
       contenu,
     );
 });
@@ -122,9 +123,9 @@ test('les mêmes lexèmes ne sont jamais conformes', () => {
 test('la version la plus haute, numéro par numéro', () => {
   const versions = { '10.12.0': 'a(1);\n', '10.9.0': 'a(1)\n', '10.13.0': 'a(2);\n', '9.99.99': 'a( 1 );\n' };
   const { commande } = pluginJouet({ [MJS]: { original: ORIGINAL, versions } });
-  assert.match(jouer(projet({ [MJS]: 'a(\n1)\n' }), { commande }).sortie, /à comparer à la version 10\.12\.0 du plugin/);
+  assert.match(jouer(projet({ [MJS]: 'a(\n1)\n' }), { commande }).sortie, new RegExp(`à comparer à la version 10\\.12\\.0 du plugin \\(objet ${objetGit('a(1);\n')}\\)`));
   const ancien = pluginJouet({ [MJS]: { original: null, versions } });
-  assert.match(jouer(projet({ [MJS]: 'b();\n' }), ancien).sortie, /dernière version connue 10\.13\.0\n/);
+  assert.match(jouer(projet({ [MJS]: 'b();\n' }), ancien).sortie, /dernière version connue 10\.13\.0 \(objet /);
   assert.deepEqual(['2.0.10', '10.0.0', '2.0.9', '2.1.0'].sort(comparerLesVersions), ['2.0.9', '2.0.10', '2.1.0', '10.0.0']);
 });
 
@@ -191,12 +192,12 @@ test('un ancien fichier du plugin est reconnu', () => {
   assert.deepEqual(jouer(projet({ [MJS]: 'a(1);\n' }), { commande }), { code: 0, sortie: compte(1, 0, 0, 0), erreur: '' });
   assert.deepEqual(jouer(projet({ [MJS]: 'a(1)\n' }), { commande }), {
     code: 1,
-    sortie: `à vérifier : ${MJS}, à comparer à la version 1.4.0 du plugin : la mise en forme diffère et le code peut différer ; plus posé par le plugin\n${compte(0, 1, 0, 0)}`,
+    sortie: `à vérifier : ${MJS}, à comparer à la version 1.4.0 du plugin (objet ${objetGit('a(1);\n')}) : la mise en forme diffère et le code peut différer ; plus posé par le plugin\n${compte(0, 1, 0, 0)}`,
     erreur: '',
   });
   assert.deepEqual(jouer(projet({ [MJS]: 'a(3);\n' }), { commande }), {
     code: 1,
-    sortie: `différente : ${MJS}, plus posé par le plugin, dernière version connue 1.5.0\n${compte(0, 0, 1, 0)}`,
+    sortie: `différente : ${MJS}, plus posé par le plugin, dernière version connue 1.5.0 (objet ${objetGit('a(2);\n')})\n${compte(0, 0, 1, 0)}`,
     erreur: '',
   });
 });
@@ -230,9 +231,9 @@ test("les lignes suivent l'ordre du relevé", () => {
   assert.deepEqual(jouer(projet(COPIES), { commande }), {
     code: 1,
     sortie: [
-      'à vérifier : scripts/docs/z.mjs, à comparer à la version 1.0.0 du plugin : la mise en forme diffère et le code peut différer',
+      `à vérifier : scripts/docs/z.mjs, à comparer à la version 1.0.0 du plugin (objet ${objetGit('z(1);\n')}) : la mise en forme diffère et le code peut différer`,
       `différente : scripts/chaine/a.sh, à comparer à ${join(racine, 'skills/chaine/sujet/scripts/a.sh')}`,
-      'différente : scripts/docs/m.mjs, plus posé par le plugin, dernière version connue 1.0.0',
+      `différente : scripts/docs/m.mjs, plus posé par le plugin, dernière version connue 1.0.0 (objet ${objetGit('m(1);\n')})`,
       compte(1, 1, 2, 1),
     ].join('\n'),
     erreur: '',
@@ -250,11 +251,11 @@ test('le module exporte la comparaison', () => {
   // Une seule ligne : rien n'est joué à l'import.
   assert.equal(r.stdout.split('\n').length, 2, r.stdout);
   assert.deepEqual(JSON.parse(r.stdout), [
-    { chemin: 'scripts/docs/z.mjs', etat: 'à vérifier', version: '1.0.0', original: PLUSIEURS['scripts/docs/z.mjs'].original },
-    { chemin: 'scripts/chaine/a.sh', etat: 'différente', version: '1.0.0', original: PLUSIEURS['scripts/chaine/a.sh'].original },
-    { chemin: 'scripts/docs/m.mjs', etat: 'différente', version: '1.0.0', original: null },
-    { chemin: 'scripts/docs/b.mjs', etat: 'conforme', version: '1.0.0', original: PLUSIEURS['scripts/docs/b.mjs'].original },
-    { chemin: 'scripts/docs/n.mjs', etat: 'absente', version: null, original: null },
+    { chemin: 'scripts/docs/z.mjs', etat: 'à vérifier', version: '1.0.0', objet: objetGit('z(1);\n'), original: PLUSIEURS['scripts/docs/z.mjs'].original },
+    { chemin: 'scripts/chaine/a.sh', etat: 'différente', version: '1.0.0', objet: objetGit('echo a\n'), original: PLUSIEURS['scripts/chaine/a.sh'].original },
+    { chemin: 'scripts/docs/m.mjs', etat: 'différente', version: '1.0.0', objet: objetGit('m(1);\n'), original: null },
+    { chemin: 'scripts/docs/b.mjs', etat: 'conforme', version: '1.0.0', objet: objetGit('b(1);\n'), original: PLUSIEURS['scripts/docs/b.mjs'].original },
+    { chemin: 'scripts/docs/n.mjs', etat: 'absente', version: null, objet: null, original: null },
   ]);
 });
 
@@ -303,10 +304,14 @@ test("l'usage et les pannes sortent en 2", () => {
   refus(jouer(dossier()), /n'est pas dans l'arbre de travail d'un dépôt git/);
   const { commande, scripts } = pluginJouet({});
   const releve = join(scripts, 'empreintes.json');
-  for (const contenu of ['{', '[]', '{}', '{ "a.mjs": null }', '{ "a.mjs": { "original": null, "versions": [] } }', '{ "a.mjs": { "original": null, "versions": [{ "contenu": "x", "plugin": "1" }] } }']) {
+  for (const contenu of ['{', '[]', '{}', '{ "a.mjs": null }', '{ "a.mjs": { "original": null, "versions": [] } }', '{ "a.mjs": { "original": null, "versions": [{ "contenu": "x", "objet": "0123456789abcdef0123456789abcdef01234567", "plugin": "1" }] } }', '{ "a.mjs": { "original": null, "versions": [{ "contenu": "x", "plugin": "1.0.0" }] } }', '{ "a.mjs": { "original": null, "versions": [{ "contenu": "x", "objet": "0123", "plugin": "1.0.0" }] } }']) {
     writeFileSync(releve, contenu);
     refus(jouer(d, { commande }), /^comparer-copies : relevé illisible : .*empreintes\.json \(/);
   }
+  // Un dossier qui est un lien vers lui-même (ELOOP) : le chemin n'est ni lu, ni absent.
+  const boucle = projet({ 'scripts/x': '' });
+  symlinkSync('docs', join(boucle, 'scripts/docs'));
+  refus(jouer(boucle, pluginJouet({ [MJS]: { original: ORIGINAL, versions: { '1.0.0': 'a();\n' } } })), /^comparer-copies : scripts\/docs\/essai\.mjs : illisible \(ELOOP\)$/m);
   rmSync(releve);
   refus(jouer(d, { commande }), /^comparer-copies : relevé absent : .*empreintes\.json$/m);
 });
@@ -331,6 +336,7 @@ test('les empreintes', () => {
   assert.equal(empreinteDuContenu('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 'un SHA-256 en hexadécimal');
   assert.notEqual(empreinteDuContenu('a\rb'), empreinteDuContenu('a\nb'), 'un \\r seul compte');
   assert.notEqual(empreinteDuContenu(Buffer.from([0xff])), empreinteDuContenu(Buffer.from([0xfe])), "deux octets hors de l'UTF-8");
+  for (const contenu of ['abc', 'é\r\n', '']) assert.equal(objetGit(contenu), execFileSync('git', ['hash-object', '--stdin'], { input: contenu, env: ENV, encoding: 'utf8' }).trim());
   assert.match(empreinteDesLexemes('a'), /^[\da-f]{64}$/);
 
   const memes = {
