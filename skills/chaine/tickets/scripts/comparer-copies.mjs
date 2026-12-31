@@ -305,7 +305,7 @@ function ligne({ chemin, etat, version, objet, original }) {
 }
 
 /** La racine git du dossier courant, sans les variables `GIT_*` héritées : sous un hook, `GIT_DIR` vise un autre dépôt. */
-function racineDuProjet() {
+export function racineDuProjet() {
   const env = Object.fromEntries(Object.entries(process.env).filter(([cle]) => !cle.startsWith('GIT_')));
   try {
     return execFileSync('git', ['rev-parse', '--show-toplevel'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).replace(/\r?\n$/, '');
@@ -314,7 +314,8 @@ function racineDuProjet() {
   }
 }
 
-function lireLeReleve() {
+/** Le relevé `empreintes.json` du plugin ; lève `Panne` s'il manque ou n'a pas sa forme. */
+export function lireLeReleve() {
   let texte;
   try {
     texte = readFileSync(RELEVE, 'utf8');
