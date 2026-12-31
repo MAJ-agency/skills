@@ -13,11 +13,12 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
+import { TESTS_DU_PLUGIN } from '../skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs';
 import { rapport, titresEtiquetes } from '../paquet/preuves.mjs';
-import { bancsDesReferences, CONFIG_ACTIONS, CONFIG_CIRCLECI, destinationDuDossier, horsDeLaCi, inserer, jouerEnGroupe, poserLaChaineSeule, poserLaRacineSeule, RACINE, trancher } from './pose-du-socle.mjs';
+import { bancsDesReferences, CONFIG_ACTIONS, CONFIG_CIRCLECI, destinationDuDossier, inserer, jouerEnGroupe, poserLaChaineSeule, poserLaRacineSeule, RACINE, trancher, VOISINS_PAR_DOSSIER } from './pose-du-socle.mjs';
 
 // Les références que les gabarits posés en « chaîne seule » nomment vers une brique non posée, gelées à l'allumage. Par
 // fichier et par référence, sans numéro de ligne (il bouge à chaque retouche d'un gabarit). Une de plus, ou de moins,
@@ -581,18 +582,20 @@ test(`l'étape test:db posée sous ${ci} : sans apps/api/, elle le dit et sort e
   }
 });
 
-// Ticket 13 (A-32) : `maj-preuves` lit tout fichier de test du projet, bancs posés compris.
+// Ticket 13 (A-32) : `maj-preuves` lit tout fichier de test du projet, compris un test du plugin qu'une déclaration garde
+// (spec tests-des-scripts-copies, A-39).
 for (const ci of ['circleci', 'actions'])
-  test(`${ci} : aucun banc posé, ceux de socle-tests et d'Anchorpost compris, ne porte de titre étiqueté : une règle fictive RULE_ALL_SOC-1 n'est prouvée que par un test du projet`, async () => {
+  test(`${ci} : aucun banc posé, ni aucun test du plugin qu'un projet peut garder, ne porte de titre étiqueté : une règle fictive RULE_ALL_SOC-1 n'est prouvée que par un test du projet`, async () => {
     const racine = mkdtempSync(join(tmpdir(), 'socle-pose-preuves-'));
     try {
       const { poses } = poserLaChaineSeule(racine, { anchorpost: true, tests: true, ci });
-      const bancs = poses.filter((f) => f.endsWith('.test.mjs'));
-      for (const { banc, dossier } of bancsDesReferences()) {
-        const nom = banc.split('/').pop();
-        if (!horsDeLaCi(nom, ci)) assert.ok(bancs.includes(`${destinationDuDossier(dossier)}/${nom}`), `${banc} non posé : ses titres ne seraient pas lus`);
+      assert.deepEqual(poses.filter((f) => f.endsWith('.test.mjs')), [], 'la pose ne copie aucun test');
+      const dossiers = [...new Set(bancsDesReferences().map((b) => b.dossier))].map((d) => [d, destinationDuDossier(d)]).concat(VOISINS_PAR_DOSSIER);
+      for (const test of TESTS_DU_PLUGIN) {
+        const [dossier] = dossiers.find(([d, vers]) => dirname(test) === vers && existsSync(join(RACINE, d, basename(test)))) ?? [];
+        assert.ok(dossier, `${test} : introuvable dans le plugin, ses titres ne seraient pas lus`);
+        assert.deepEqual(titresEtiquetes(readFileSync(join(RACINE, dossier, basename(test)), 'utf8')).map((t) => t.titre), [], test);
       }
-      assert.deepEqual(bancs.flatMap((f) => titresEtiquetes(readFileSync(join(racine, f), 'utf8')).map((t) => `${f} : ${t.titre}`)), []);
 
       execFileSync('git', ['init', '-q'], { cwd: racine, env: { ...environnementDeBanc(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
       mkdirSync(join(racine, 'docs/metier/regles/all'), { recursive: true });

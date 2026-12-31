@@ -73,8 +73,8 @@ function jouer(projet, env = {}, cmd = [process.execPath, 'scripts/check.mjs'], 
   const log = join(projet, '..', 'appels.log');
   mkdirSync(bin, { recursive: true });
   for (const outil of ['turbo', 'eslint', 'pnpm']) {
-    // AVEC_BANCS : `pnpm run check` joue le vrai check.mjs, et `pnpm check:bancs` le vrai script sur un banc qui note son passage.
-    const vrais = outil === 'pnpm' ? `[ "$AVEC_BANCS" = 1 ] || exit 0\ncase "$*" in\n  "run check") exec node scripts/check.mjs ;;\n  check:bancs) exec node scripts/verify/jouer-les-bancs.mjs ${BANC_JOUET} ;;\nesac\n` : '';
+    // AVEC_TESTS : `pnpm run check` joue le vrai check.mjs, et `pnpm check:tests-du-projet` le vrai script.
+    const vrais = outil === 'pnpm' ? `[ "$AVEC_TESTS" = 1 ] || exit 0\ncase "$*" in\n  "run check") exec node scripts/check.mjs ;;\n  check:tests-du-projet) exec node scripts/verify/tests-du-projet.mjs ;;\nesac\n` : '';
     writeFileSync(join(bin, outil), `#!/bin/sh\nmarque=""\n[ "$CHECK_DOC_SEULE" = 1 ] && marque=" [doc]"\necho "${outil} $*$marque" >> ${JSON.stringify(log)}\n${vrais}`);
     chmodSync(join(bin, outil), 0o755);
   }
@@ -82,10 +82,9 @@ function jouer(projet, env = {}, cmd = [process.execPath, 'scripts/check.mjs'], 
   const r = spawnSync(cmd[0], cmd.slice(1), { cwd: projet, input: entree, env: { ...ENV, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, HOME: projet, APPELS: log, ...env }, encoding: 'utf8' });
   return { ...r, appels: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] };
 }
-/** Le banc que joue `check:bancs` avec AVEC_BANCS=1 : sa ligne dans les appels dit qu'il a tourné. */
-const BANC_JOUET = 'scripts/jouet.test.mjs';
-const PASSAGE = 'les bancs ont joué';
-const poserLeBancJouet = (projet) => ecrire(projet, BANC_JOUET, `import { appendFileSync } from 'node:fs';\nimport { test } from 'node:test';\ntest('passage', () => appendFileSync(process.env.APPELS, '${PASSAGE}\\n'));\n`);
+/** Un test que le projet a écrit pour ses scripts : sa ligne dans les appels dit qu'il a tourné. */
+const PASSAGE = 'le test du projet a joué';
+const poserLeTestDuProjet = (projet) => ecrire(projet, 'scripts/docs/projet.test.mjs', `import { appendFileSync } from 'node:fs';\nimport { test } from 'node:test';\ntest('passage', () => appendFileSync(process.env.APPELS, '${PASSAGE}\\n'));\n`);
 const sansMarque = (appels) => appels.map((a) => a.replace(/ \[doc\]$/, ''));
 
 const TOUTES = ['turbo run build', 'eslint .', 'pnpm check:contexte', 'pnpm check:documentation-seule', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates'];
@@ -217,21 +216,21 @@ for (const [ci, gate] of [['circleci', 'pnpm check:circleci'], ['actions', 'pnpm
     // P-79 : sous CircleCI, `check:actions` s'ajoute après `check:circleci` (le workflow de relance de CircleCI).
     const gates = ci === 'circleci' ? [gate, 'pnpm check:actions'] : [gate];
     const inserees = ['pnpm check:settings', 'pnpm check:index-fusion', ...gates, 'pnpm check:perimetre'];
-    for (const sautee of ['check:bancs', ...inserees.map((a) => a.replace('pnpm ', ''))])
+    for (const sautee of ['check:tests-du-projet', ...inserees.map((a) => a.replace('pnpm ', ''))])
       assert.match(doc.stdout, new RegExp(`sautée : ${sautee} — ne lit aucun fichier de documentation`), sautee);
     // `check:ci` lit les ADR que citent les écarts de la clé `ci` : un ticket seul le saute, une ADR le joue.
     assert.match(doc.stdout, /sautée : check:ci — le diff ne touche aucun des chemins qu'elle lit/);
     ecrire(projet, 'docs/adr/ADR_ALL_ARC-99-x.md', '# x\n');
     assert.deepEqual(sansMarque(jouer(projet, { CHECK_DOC_SEULE: '1' }).appels), ['pnpm check:tickets', 'pnpm check:contexte', 'pnpm check:ci']);
     rmSync(join(projet, 'docs/adr/ADR_ALL_ARC-99-x.md'));
-    // Une règle seule hors de docs/ (le glossaire) : check:tickets la lit, les bancs non.
+    // Une règle seule hors de docs/ (le glossaire) : check:tickets la lit, check:tests-du-projet non.
     rmSync(join(projet, 'docs/issues'), { recursive: true });
     ecrire(projet, 'GLOSSARY.md', 'glossaire\n');
     assert.deepEqual(sansMarque(jouer(projet, { CHECK_DOC_SEULE: '1' }).appels), ['pnpm check:tickets', 'pnpm check:contexte']);
     const controle = verifier(projet);
     assert.equal(controle.status, 0, controle.stdout + controle.stderr);
     const tout = jouer(projet);
-    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:bancs', 'pnpm check:contexte', 'pnpm check:documentation-seule', ...inserees, 'pnpm check:ci', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
+    assert.deepEqual(tout.appels, ['turbo run build', 'eslint .', 'pnpm check:tickets', 'pnpm check:tests-du-projet', 'pnpm check:contexte', 'pnpm check:documentation-seule', ...inserees, 'pnpm check:ci', 'turbo run typecheck', 'turbo run test', 'turbo run check:cycles', 'turbo run check:gates']);
   });
 
 test('dépôt posé avec la chaîne, socle-tests et Anchorpost : le pre-push d’un ticket seul ne lance pas la couverture du diff ; un diff de code lance tout', () => {
@@ -337,21 +336,19 @@ test('le pre-push lit `ci.prePush` : test-db n’y joue qu’à `qualite+test-db
   assert.deepEqual(pousser(avec, 'apps/web/p.tsx', { perimetre: false }), ['pnpm run check', TEST_DB], 'périmètre absent : test-db joue');
 });
 
-// Ticket 15 de strategie-de-ci (A-31) : `check:bancs` décide lui-même s'il joue, dans `pnpm check` comme au pre-push.
-test('`pnpm check` et les tests des scripts installés : un diff de code sans script les saute et joue toutes les autres étapes ; sur staging et sur une clé mal formée, un diff de documentation seule garde ses étapes', () => {
+// Spec tests-des-scripts-copies (A-40) : les tests du projet jouent sur tout diff de code, jamais sur de la documentation seule.
+test('`pnpm check` joue les tests du projet sur un diff de code et sans diff connu ; un diff de documentation seule les saute', () => {
   const projet = join(temporaire(), 'projet');
   poserLaChaineSeule(projet, { ci: 'actions' });
-  poserLeBancJouet(projet);
+  poserLeTestDuProjet(projet);
   const git = versionner(projet, { diff: { 'apps/api/a.ts': 'export {};\n' } });
-  const env = { AVEC_BANCS: '1', CHECK_BASE: 'origin/develop' };
-  const toutes = jouer(projet).appels;
-  const code = jouer(projet, env);
-  assert.equal(code.status, 0, code.stdout + code.stderr);
-  assert.deepEqual(code.appels, toutes, 'chaque étape est lancée, aucun banc ne joue');
-  assert.match(code.stdout, /check:bancs — tests des scripts installés sautés, base origin\/develop : aucun des 1 fichier/);
-  // Sans base, tout joue.
-  assert.ok(jouer(projet, { AVEC_BANCS: '1' }).appels.includes(PASSAGE));
-
+  const env = { AVEC_TESTS: '1', CHECK_BASE: 'origin/develop' };
+  for (const e of [env, { AVEC_TESTS: '1' }]) {
+    const code = jouer(projet, e);
+    assert.equal(code.status, 0, code.stdout + code.stderr);
+    assert.ok(code.appels.includes(PASSAGE), code.stdout);
+    assert.match(code.stdout, /check:tests-du-projet — 1 fichier\(s\) de test :\nscripts\/docs\/projet\.test\.mjs\n/);
+  }
   rmSync(join(projet, 'apps'), { recursive: true });
   Object.entries(TICKET).forEach(([f, texte]) => ecrire(projet, f, texte));
   const doc = { ...env, CHECK_DOC_SEULE: '1' };
@@ -359,24 +356,12 @@ test('`pnpm check` et les tests des scripts installés : un diff de code sans sc
   assert.deepEqual(sansMarque(jouer(projet, doc).appels), etapes);
   git('switch', '-q', '-c', 'staging');
   assert.deepEqual(sansMarque(jouer(projet, doc).appels), etapes, 'sur staging');
-  git('switch', '-q', 'claude/travail');
-
-  const liste = join(projet, 'scripts/chemins-documentation.json');
-  const lue = JSON.parse(readFileSync(liste, 'utf8'));
-  lue.controles.find((c) => c.nom === 'check:bancs').horsDocumentation = [];
-  writeFileSync(liste, JSON.stringify(lue));
-  git('add', '-A', 'scripts');
-  git('commit', '-q', '-m', 'clé vide');
-  git('push', '-q', 'origin', 'claude/travail:develop');
-  const vide = jouer(projet, doc);
-  assert.equal(vide.status, 0, vide.stdout + vide.stderr);
-  assert.deepEqual(sansMarque(vide.appels), ['pnpm check:tickets', 'pnpm check:bancs', PASSAGE, 'pnpm check:contexte']);
 });
 
-test('le vrai pre-push : un diff d’apps/ saute les tests des scripts installés et joue la couverture du diff ; un diff de scripts/, ou aucune base, les joue', () => {
+test('le vrai pre-push : un diff d’apps/, un diff de scripts/ et un push sans base jouent les tests du projet ; un ticket seul les saute', () => {
   const projet = join(temporaire(), 'projet');
   poserLaChaineSeule(projet, { ci: 'actions', tests: true });
-  poserLeBancJouet(projet);
+  poserLeTestDuProjet(projet);
   const git = versionner(projet);
   const COUVERTURE = 'pnpm run check:coverage --base-auto';
   const pousser = (fichier) => {
@@ -388,19 +373,18 @@ test('le vrai pre-push : un diff d’apps/ saute les tests des scripts installé
   };
   const hook = () => {
     const sha = git('rev-parse', 'HEAD').trim();
-    const r = jouer(projet, { AVEC_BANCS: '1' }, ['sh', '-e', join(projet, '.husky/pre-push'), 'origin'], `refs/heads/x ${sha} refs/heads/x ${'0'.repeat(40)}\n`);
+    const r = jouer(projet, { AVEC_TESTS: '1' }, ['sh', '-e', join(projet, '.husky/pre-push'), 'origin'], `refs/heads/x ${sha} refs/heads/x ${'0'.repeat(40)}\n`);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.ok(r.appels.includes('pnpm check:bancs'), 'l’étape est lancée');
     return r;
   };
-  const scripts = pousser('scripts/outil.mjs');
-  assert.ok(scripts.appels.includes(PASSAGE), scripts.stdout);
-  assert.match(scripts.stdout, /joués, base origin\/develop : le diff touche scripts\/outil\.mjs/);
+  assert.ok(pousser('scripts/outil.mjs').appels.includes(PASSAGE), 'un diff de scripts/');
+  const [ticket] = Object.keys(TICKET);
+  const doc = pousser(ticket);
+  assert.ok(!doc.appels.includes(PASSAGE), doc.stdout);
+  assert.match(doc.stdout, /sautée : check:tests-du-projet — ne lit aucun fichier de documentation/);
   const apps = pousser('apps/api/a.ts');
-  assert.ok(!apps.appels.includes(PASSAGE), apps.stdout);
+  assert.ok(apps.appels.includes(PASSAGE), apps.stdout);
   assert.ok(apps.appels.includes(COUVERTURE), 'la couverture du diff joue');
   git('remote', 'remove', 'origin');
-  const sansBase = hook();
-  assert.ok(sansBase.appels.includes(PASSAGE), sansBase.stdout);
-  assert.match(sansBase.stdout, /joués, base absente/);
+  assert.ok(hook().appels.includes(PASSAGE), 'sans base');
 });

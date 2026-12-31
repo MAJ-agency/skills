@@ -510,4 +510,5 @@ test('les listes : ce qui reste dans le plugin, ce qui est retiré, et le bloc',
   const lignes = LIGNES.filter((l) => !DONNEES.includes(l));
   assert.deepEqual(lignes, [...lignes].sort());
   assert.deepEqual(lignes.filter((l) => !l.endsWith('.json')), [...SCRIPTS_SUIVIS, ...TESTS_DU_PLUGIN].sort());
+  assert.equal(lignes.filter((l) => l.endsWith('.json')).length, 5, 'les cinq JSON que le projet remplit restent dans le bloc');
 });

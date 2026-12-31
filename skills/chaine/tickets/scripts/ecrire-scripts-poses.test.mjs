@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { destinationDuDossier, poserLaChaineSeule, RACINE, VOISINS_PAR_DOSSIER } from '../../../../scripts/pose-du-socle.mjs';
 import { environnementDeBanc } from '../../../monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
-import { AIDES_DES_TESTS, ANCIENS_SCRIPTS, empreinte, JOUER_LES_BANCS, RELEVE, SCRIPTS_SUIVIS } from '../references/scripts/docs/poses-du-plugin.mjs';
+import { AIDES_DES_TESTS, ANCIENS_SCRIPTS, empreinte, JOUER_LES_BANCS, RELEVE, SCRIPTS_SUIVIS, TESTS_DU_PLUGIN } from '../references/scripts/docs/poses-du-plugin.mjs';
 import { originalDe, SOURCES } from './ecrire-scripts-poses.mjs';
 
 const ECRITURE = 'skills/chaine/tickets/scripts/ecrire-scripts-poses.mjs';
@@ -330,14 +330,20 @@ test('chaque script suivi a son original, celui de la pose', () => {
   assert.deepEqual(SCRIPTS_SUIVIS.map((s) => [s, [originalDe(s)]]), SCRIPTS_SUIVIS.map((s) => [s, poses.get(s)]));
 });
 
-test('une pose neuve de la chaîne, relevé écrit : le contrôle est vert, sans avertissement', () => {
-  const d = temporaire('pose');
-  poserLaChaineSeule(d);
-  execFileSync('git', ['init', '-q', d], { env: ENV });
-  const jouer = (script, ...args) => spawnSync(process.execPath, [script, ...args], { cwd: d, env: ENV, encoding: 'utf8' });
-  assert.match(jouer(CONTROLE, '--check').stderr, /^avertissement : /, 'avant l’écriture');
-  reussit(jouer(join(RACINE, ECRITURE)));
-  const r = jouer(CONTROLE, '--check');
-  assert.deepEqual([r.status, r.stderr], [0, ''], r.stdout);
-  assert.equal(execFileSync('git', ['status', '--porcelain', '--', RELEVE], { cwd: d, env: ENV, encoding: 'utf8' }), `?? ${RELEVE}\n`, 'git voit le relevé');
-});
+for (const ci of ['circleci', 'actions'])
+  test(`une pose neuve de la chaîne sous ${ci}, relevé écrit : aucun test ni aide du plugin, et le contrôle est vert`, () => {
+    const d = temporaire('pose');
+    poserLaChaineSeule(d, { ci, tests: true, anchorpost: true });
+    execFileSync('git', ['init', '-q', d], { env: ENV });
+    const poses = readdirSync(join(d, 'scripts'), { recursive: true }).map((f) => `scripts/${f}`);
+    assert.ok(poses.includes('scripts/verify/tests-du-projet.mjs'), 'la pose se lit');
+    assert.deepEqual(poses.filter((f) => f.endsWith('.test.mjs') || TESTS_DU_PLUGIN.includes(f)), []);
+    const jouer = (script, ...args) => spawnSync(process.execPath, [script, ...args], { cwd: d, env: ENV, encoding: 'utf8' });
+    const avant = jouer(CONTROLE, '--check');
+    assert.equal(avant.status, 1, 'avant l’écriture');
+    assert.match(avant.stderr, /\.claude\/scripts-poses\.json : absent/);
+    reussit(jouer(join(RACINE, ECRITURE)));
+    const r = jouer(CONTROLE, '--check');
+    assert.deepEqual([r.status, r.stderr], [0, ''], r.stdout);
+    assert.equal(execFileSync('git', ['status', '--porcelain', '--', RELEVE], { cwd: d, env: ENV, encoding: 'utf8' }), `?? ${RELEVE}\n`, 'git voit le relevé');
+  });

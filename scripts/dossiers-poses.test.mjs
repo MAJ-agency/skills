@@ -10,11 +10,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
-import { destinationDuDossier, RACINE, VOISINS_PAR_DOSSIER } from './pose-du-socle.mjs';
+import { destinationDuDossier, RACINE, resteDansLePlugin, VOISINS_PAR_DOSSIER } from './pose-du-socle.mjs';
 
 const GABARIT = 'skills/monorepo/socle-monorepo/references/racine';
 const OUTIL = 'skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs';
-const { AIDES_DES_TESTS, DOSSIERS_POSES, DONNEES, FICHIERS_RETIRES, LIGNES, RELEVE, ecrireBloc } = await import(join(RACINE, OUTIL));
+const { DOSSIERS_POSES, DONNEES, FICHIERS_POSES, FICHIERS_RETIRES, LIGNES, RELEVE, TESTS_DU_PLUGIN, ecrireBloc } = await import(join(RACINE, OUTIL));
 const { DOSSIERS_POSES: DES_GARDES } = await import(join(RACINE, 'skills/chaine/socle-chaine-de-production/references/agent/regles.mjs'));
 const lire = (chemin) => readFileSync(join(RACINE, chemin), 'utf8');
 // Les dossiers de `scripts/` qu'un skill pose sans qu'ils soient du code vendu, chacun avec sa raison.
@@ -59,8 +59,8 @@ export function dossiersPoses() {
   return poses;
 }
 
-/** Les fichiers que les skills posent sous ces dossiers, hors de `scripts/db/` : chemins de projet, triés. */
-export function fichiersPoses() {
+/** Les fichiers des dossiers de pose, hors de `scripts/db/`, tests et aides du plugin compris : chemins de projet, triés. */
+export function fichiersDesDossiers() {
   const out = new Set();
   for (const [dossier, sources] of dossiersPoses())
     if (!Object.hasOwn(HORS_DE_LA_LISTE, dossier))
@@ -77,12 +77,16 @@ test('blocDuPlugin : la liste entre les deux marqueurs, sans commentaire ni barr
 test('la liste du bloc est celle des fichiers que les skills posent, ni plus ni moins, puis les données que ces scripts écrivent', () => {
   const poses = dossiersPoses();
   for (const d of Object.keys(HORS_DE_LA_LISTE)) assert.ok(poses.has(d), `${d} : hors de la liste, mais plus posé par aucun skill`);
-  const attendus = fichiersPoses();
-  assert.ok(attendus.length >= 100, `${attendus.length} fichiers posés lus`);
-  const liste = LIGNES.filter((l) => !DONNEES.includes(l));
-  const remede = `FICHIERS_POSES de ${OUTIL}, puis rejouer l'outil dans ${GABARIT}`;
-  assert.deepEqual(attendus.filter((f) => !liste.includes(f)), [], `posés par un skill, absents de ${remede}`);
-  assert.deepEqual(liste.filter((f) => !attendus.includes(f)), [], `posés par aucun skill, à retirer de ${remede}`);
+  const attendus = fichiersDesDossiers();
+  assert.ok(attendus.length >= 100, `${attendus.length} fichiers lus`);
+  // Les scripts, posés, et les tests et aides, qui restent dans le plugin : un fichier ajouté au plugin entre dans l'une des
+  // deux listes, sans quoi une copie faite par habitude passerait le contrôle d'un projet.
+  for (const [nom, liste, siens] of [['FICHIERS_POSES', Object.entries(FICHIERS_POSES).flatMap(([d, noms]) => noms.map((n) => `${d}${n}`)), attendus.filter((f) => !resteDansLePlugin(f))], ['TESTS_DU_PLUGIN', TESTS_DU_PLUGIN, attendus.filter(resteDansLePlugin)]]) {
+    const remede = `${nom} de ${OUTIL}, puis rejouer l'outil dans ${GABARIT}`;
+    assert.deepEqual(siens.filter((f) => !liste.includes(f)), [], `dans un dossier de pose, absents de ${remede}`);
+    assert.deepEqual(liste.filter((f) => !siens.includes(f)), [], `dans aucun dossier de pose, à retirer de ${remede}`);
+  }
+  assert.deepEqual(LIGNES.filter((l) => !DONNEES.includes(l)), attendus, 'le bloc : les deux listes, triées ensemble');
   assert.deepEqual([...new Set(attendus.map((f) => `${f.split('/').slice(0, 2).join('/')}/`))].sort(), DOSSIERS_POSES);
   assert.deepEqual(blocDuPlugin(lire(`${GABARIT}/.prettierignore`)), LIGNES, 'le bloc du gabarit');
   assert.ok(LIGNES.includes(RELEVE), 'Prettier ne replie pas le relevé des scripts posés');
@@ -95,7 +99,8 @@ test('Prettier et ESLint lisent un script du projet dans scripts/docs/, et ignor
   const eslint = new ESLint({ cwd: join(RACINE, GABARIT), overrideConfigFile: true, overrideConfig: [{ ignores: ignoresDEslint(lire(`${GABARIT}/.prettierignore`)) }] });
   const ignore = async (f) => [(await getFileInfo(join(RACINE, GABARIT, f), { ignorePath: join(RACINE, GABARIT, '.prettierignore') })).ignored, await eslint.isPathIgnored(f)];
   for (const f of ['scripts/docs/note-du-projet.mjs', 'scripts/verify/gate-du-projet.test.mjs']) assert.deepEqual([f, ...(await ignore(f))], [f, false, false]);
-  for (const f of ['scripts/docs/vagues.mjs', 'scripts/chaine/sujet.sh', 'scripts/agent/regles.mjs', 'scripts/verify/tickets-dette.json']) assert.deepEqual([f, ...(await ignore(f))], [f, true, true]);
+  // Un test du plugin que le projet garde pour un script adapté reste une copie : ni l'un ni l'autre ne le lit.
+  for (const f of ['scripts/docs/vagues.test.mjs', 'scripts/docs/depot-jouet.mjs', 'scripts/docs/vagues.mjs', 'scripts/chaine/sujet.sh', 'scripts/agent/regles.mjs', 'scripts/verify/tickets-dette.json']) assert.deepEqual([f, ...(await ignore(f))], [f, true, true]);
 });
 
 /** Ce qu'`eslint.config.mjs` du gabarit ignore pour ce `.prettierignore` : sa lecture du bloc, jouée telle qu'écrite. */
@@ -160,7 +165,7 @@ test('chaque skill qui pose des scripts sous scripts/ joue poses-du-plugin.mjs �
 });
 
 // Ticket 2 de `tests-des-scripts-copies` : le contrôle du projet refuse un script que le plugin ne pose plus et qui est resté.
-test('les scripts retirés sont ceux de l’historique : posés autrefois par un skill, posés par aucun aujourd’hui, tests exceptés', () => {
+test('les scripts retirés sont ceux de l’historique : les tests et les aides du plugin, et ce qu’un skill posait et ne pose plus', () => {
   const git = (...args) => execFileSync('git', args, { cwd: RACINE, env: environnementDeBanc(), encoding: 'utf8', maxBuffer: 1 << 28 });
   assert.equal(git('rev-parse', '--is-shallow-repository').trim(), 'false', 'historique incomplet, les scripts retirés ne se lisent pas : git fetch --unshallow');
   // `chantier` a posé un script à plat, avant de n'en poser plus aucun.
@@ -172,10 +177,10 @@ test('les scripts retirés sont ceux de l’historique : posés autrefois par un
   };
   // Chaque chemin qu'un commit a touché, ceux des fusions compris (`-m`) ; un renommage compte ses deux noms.
   const touches = git('log', '-m', '--no-renames', '--name-only', '--format=', 'HEAD', '--', 'skills').split('\n').filter(Boolean);
-  const autrefois = new Set(touches.map(destination).filter((f) => f !== null && !/\.test\.mjs$|\.json$/.test(f)));
+  const autrefois = new Set(touches.map(destination).filter((f) => f !== null && !f.endsWith('.json')));
   assert.ok(autrefois.has('scripts/docs/vagues.mjs'), 'l’historique se lit');
-  const poses = fichiersPoses();
-  const retires = [...autrefois].filter((f) => !poses.includes(f) && !AIDES_DES_TESTS.includes(f)).sort();
+  const presents = fichiersDesDossiers();
+  const retires = [...TESTS_DU_PLUGIN, ...[...autrefois].filter((f) => !presents.includes(f))].sort();
   assert.deepEqual(FICHIERS_RETIRES, retires, `FICHIERS_RETIRES de ${OUTIL}`);
 });
 
@@ -185,7 +190,7 @@ test('la repose du skill tickets nomme chaque fichier de socle-monorepo que ses 
   const socle = 'skills/monorepo/socle-monorepo/references/scripts/docs';
   const importes = new Set();
   for (const d of [docs, 'skills/chaine/tickets/references/scripts/verify'])
-    for (const f of readdirSync(join(RACINE, d)).filter((f) => f.endsWith('.mjs')))
+    for (const f of readdirSync(join(RACINE, d)).filter((f) => f.endsWith('.mjs') && !resteDansLePlugin(`scripts/${d.split('/').pop()}/${f}`)))
       for (const m of lire(`${d}/${f}`).matchAll(/(?:from|import\()\s*['"](?:\.\/|\.\.\/docs\/)([a-z-]+\.mjs)['"]/g))
         if (!existsSync(join(RACINE, docs, m[1])) && existsSync(join(RACINE, socle, m[1]))) importes.add(m[1]);
   assert.ok(importes.has('pr-ouvertes.mjs') && importes.has('identifiants.mjs'), [...importes].join(', '));

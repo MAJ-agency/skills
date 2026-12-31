@@ -1,6 +1,6 @@
 // Banc d'aller-retour de `changer-de-ci.mjs` (ticket 7 de socles-ci-circleci, P-4) : un dépôt jouet posé sous une CI,
 // changé vers l'autre par le script, est égal fichier pour fichier au même dépôt posé directement sous l'autre, dans les
-// deux sens. Deux poses : `poserLeSocle` (les bancs posés et `socle-tests`, config de CI insérée, workflow de mutation) et
+// deux sens. Deux poses : `poserLeSocle` (`socle-tests`, config de CI insérée, workflow de mutation) et
 // `poserLaChaineSeule` (sans `socle-tests`, avec `package.json` et `scripts/check.mjs`, placeholders substitués).
 // Les refus : les deux CI posées, aucune, la CI visée déjà posée ; rien n'est écrit. Banc du plugin, jamais posé : le
 // script se joue depuis le dossier du skill.
@@ -46,9 +46,9 @@ function egaux(obtenu, attendu, quoi) {
   assert.deepEqual(ecarts, [], `${quoi} : écarts`);
 }
 
-const socle = (ci) => {
+const socle = (ci, { tests = false } = {}) => {
   const d = dossier();
-  poserLeSocle(d, { regime: 8, ci });
+  poserLeSocle(d, { regime: 8, ci, tests });
   return d;
 };
 const chaineSeule = (ci) => {
@@ -83,6 +83,18 @@ for (const [depuis, vers] of [
     assert.equal(attendu['scripts/check.mjs'].includes('"check:circleci",'), vers === 'circleci');
   });
 }
+
+test('changer de CI ne pose aucun test du plugin, et retire ceux de l’ancienne CI qu’un projet garde encore', () => {
+  const DURCIE = 'scripts/verify/circleci-durcie.test.mjs';
+  const avant = socle('circleci', { tests: true });
+  assert.ok(DURCIE in arbre(avant), 'le projet garde le test de son ancienne CI');
+  assert.ok(changerDeCi(avant, 'actions').includes(`retiré ${DURCIE}`));
+  assert.ok(!Object.keys(arbre(avant)).some((f) => /(circleci-durcie|circleci-valider)/.test(f)));
+  const vers = socle('actions');
+  const lignes = changerDeCi(vers, 'circleci');
+  assert.ok(lignes.includes('posé scripts/verify/circleci-durcie.mjs'), lignes.join('\n'));
+  assert.deepEqual(Object.keys(arbre(vers)).filter((f) => f.endsWith('.test.mjs')), []);
+});
 
 test('le script en ligne de commande : sortie 0 et la liste des fichiers changés', () => {
   const projet = socle('circleci');

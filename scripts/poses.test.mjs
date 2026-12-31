@@ -1,5 +1,5 @@
-// Les bancs que les étapes `poser` copient à plat sous `scripts/chaine/` d'un projet tournent hors du
-// plugin : aucun ne lit l'arbre du plugin sans repli. Les sources se lisent dans les dossiers des
+// Les bancs des scripts que les étapes `poser` copient à plat sous `scripts/chaine/` d'un projet tournent hors du
+// plugin, dans un projet d'essai où ce garde les copie avec leurs scripts : aucun ne lit l'arbre du plugin sans repli. Les sources se lisent dans les dossiers des
 // skills posés, pas dans une liste recopiée : un script ajouté à l'un d'eux est posé ici aussi.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -9,9 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { sautesAttendus } from "./sautes-admis.mjs";
-import { CONFIG_CIRCLECI, declarerLesBancs, insererSocleTests, poserLaChaineSeule } from "./pose-du-socle.mjs";
-import * as documentationSeule from "../skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs";
-import { environnementAvecTemoin, lecturesNonDeclarees, lireLeReleve } from "../skills/monorepo/documentation-seule/references/scripts/verify/jouer-les-bancs.mjs";
+import { CONFIG_CIRCLECI, insererSocleTests, poserLaChaineSeule } from "./pose-du-socle.mjs";
 import { lierLePaquet } from "../skills/chaine/tickets/references/scripts/docs/depot-jouet.mjs";
 import { environnementDeBanc } from "../skills/chaine/sujet/scripts/depot-jouet.mjs";
 import { availableParallelism } from "node:os";
@@ -43,6 +41,7 @@ const FICHIERS_POSES = [
   [`${SOCLE_CI}/perimetre.mjs`, "scripts/ci/perimetre.mjs"],
   // Le classement que `perimetre.mjs` prend dans le module du skill `documentation-seule` (posé par `socle-monorepo`).
   ["skills/monorepo/documentation-seule/references/scripts/verify/documentation-seule.mjs", "scripts/verify/documentation-seule.mjs"],
+  ["skills/monorepo/documentation-seule/references/chemins-documentation.json", "scripts/chemins-documentation.json"],
   ["skills/chaine/socle-chaine-de-production/references/circleci/config.yml", ".circleci/config.yml"],
 ];
 // Fichiers de la racine du projet que les bancs posés lisent (socle-monorepo, TABLE-RACINE.md).
@@ -74,7 +73,6 @@ const PART = lirePart(process.env[VARIABLE_PART]);
 // marges les plus courtes) est rendu par `t.diagnostic`, en vert comme en rouge ; atteindre le plafond rougit.
 test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { timeout: PLAFOND + 60_000 }, async (t) => {
   const projet = mkdtempSync(join(tmpdir(), "poses-"));
-  const dossierDuReleve = mkdtempSync(join(tmpdir(), "poses-releve-"));
   try {
     const poses = new Map();
     const poser = (source, destination) => {
@@ -104,14 +102,7 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     // distincts, chacune par son processus, PARALLELE à la fois, les travaux les plus lourds d'abord ; la couverture prouve que
     // chaque test de premier niveau a tourné exactement une fois, ceux que la lecture des noms ne reconnaît pas compris
     // (tranche de reste). Un banc qui écrit des sous-tests se joue entier.
-    // Sous `scripts/`, comme tout ce que lit un processus de banc : le témoin refuserait un fichier de la racine.
     writeFileSync(join(projet, "scripts/rapporteur-tranches.mjs"), RAPPORTEUR);
-    // La liste posée pour `check:bancs`, et le témoin de `jouer-les-bancs.mjs` préchargé dans chaque tranche.
-    declarerLesBancs(projet);
-    const chemins = documentationSeule.lireChemins(projet);
-    assert.ok(documentationSeule.horsDocumentationDesBancs(chemins), "l'entrée check:bancs et sa clé horsDocumentation : sans elles, aucun témoin");
-    const releve = join(dossierDuReleve, "releve.jsonl");
-    const envAvecTemoin = environnementAvecTemoin(env(), { racine: projet, releve });
     const parBanc = bancs.flatMap((banc) => {
       const source = readFileSync(join(projet, banc), "utf8");
       return travaux(banc, nomsDesTests(source), TAILLE, { entier: aDesSousTests(source), source });
@@ -121,7 +112,7 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     const jouer = async (travail, i) => {
       const rapport = join(projet, `rapport-${i}.jsonl`);
       const args = ["--test", "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=./scripts/rapporteur-tranches.mjs", `--test-reporter-destination=${rapport}`, ...travail.args];
-      const promesse = lancer(args, { cwd: projet, env: envAvecTemoin, borne: travail.borne });
+      const promesse = lancer(args, { cwd: projet, env: env(), borne: travail.borne });
       enCours.add(promesse);
       const r = await promesse;
       enCours.delete(promesse);
@@ -162,10 +153,8 @@ test("les bancs posés à plat sous scripts/chaine/ tournent hors du plugin", { 
     if (PART) t.diagnostic(`part ${PART.i}/${PART.n} : ${liste.length} travaux sur ${parBanc.length}`);
     for (const ligne of diagnostics) t.diagnostic(ligne);
     assert.deepEqual(fautes, [], "les bancs posés tournent hors du plugin, chaque test exactement une fois");
-    assert.deepEqual(lecturesNonDeclarees(lireLeReleve(releve), chemins, documentationSeule), [], "la liste posée pour check:bancs couvre ce que lisent les bancs posés");
   } finally {
     rmSync(projet, { recursive: true, force: true });
-    rmSync(dossierDuReleve, { recursive: true, force: true });
   }
 });
 
@@ -182,14 +171,10 @@ for (const ci of ["circleci", "actions"])
         const r = spawnSync(process.execPath, ["scripts/verify/documentation-seule.mjs", "--verifier"], { cwd: projet, env: env(), encoding: "utf8" });
         assert.equal(r.status, 0, r.stdout + r.stderr);
         const declares = JSON.parse(readFileSync(join(projet, "scripts/chemins-documentation.json"), "utf8")).controles.map((c) => c.nom);
-        const attendus = ["check:tickets", "check:bancs", "check:settings", "check:index-fusion", "check:actions", "check:perimetre", ...(ci === "circleci" ? ["check:circleci"] : []), ...(options.tests ? ["check:tests-creux", "check:coverage", "check:preuves", "check:anchorpost"] : [])];
+        const attendus = ["check:tickets", "check:tests-du-projet", "check:settings", "check:index-fusion", "check:actions", "check:perimetre", ...(ci === "circleci" ? ["check:circleci"] : []), ...(options.tests ? ["check:tests-creux", "check:coverage", "check:preuves", "check:anchorpost"] : [])];
         for (const nom of attendus) assert.ok(declares.includes(nom), nom);
-        // Ticket 15 de strategie-de-ci : la commande de `check:bancs`, ses deux fichiers et sa liste.
-        const commande = JSON.parse(readFileSync(join(projet, "package.json"), "utf8")).scripts["check:bancs"];
-        assert.match(commande, /^node scripts\/verify\/jouer-les-bancs\.mjs scripts\/docs\/\*\.test\.mjs .*scripts\/ci\/\*\.test\.mjs$/);
-        for (const f of ["jouer-les-bancs.mjs", "jouer-les-bancs-temoin.cjs"]) assert.ok(existsSync(join(projet, "scripts/verify", f)), f);
-        const hors = documentationSeule.horsDocumentationDesBancs(documentationSeule.lireChemins(projet));
-        assert.ok(hors?.includes("scripts/"), "la liste horsDocumentation posée");
+        assert.equal(JSON.parse(readFileSync(join(projet, "package.json"), "utf8")).scripts["check:tests-du-projet"], "node scripts/verify/tests-du-projet.mjs");
+        assert.ok(existsSync(join(projet, "scripts/verify/tests-du-projet.mjs")), "le script de l'étape est posé");
       } finally {
         rmSync(join(projet, ".."), { recursive: true, force: true });
       }

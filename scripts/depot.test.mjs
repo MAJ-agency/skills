@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { environnementDeBanc } from "../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs";
 import { nomsDeProjets } from "./noms-de-projets.mjs";
-import { declarerLesBancs } from "./pose-du-socle.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const LIMITE = 200;
@@ -1896,8 +1895,8 @@ const DISENT_LE_RETRAIT = new Map([
       "La protection des branches (dont « Block force pushes », « Restrict deletions » et aucune liste de contournement ; « Require review from Code Owners » ne se coche pas), la suppression automatique",
     ],
   ],
-  // La liste des scripts que le plugin ne pose plus : `--check` refuse le générateur resté dans un projet.
-  [`${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`, ["'scripts/github/codeowners.mjs',"]],
+  // La liste des fichiers que le plugin ne pose plus : `--check` refuse le générateur ou son test resté dans un projet.
+  [`${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`, ["'scripts/github/codeowners.mjs',", "'scripts/github/codeowners.test.mjs',"]],
   [`${REF}/admin.md`, ["« Require a pull request before merging », **sans** « Require review from Code Owners » (le produit l'a retirée le 2026-11-18 : aucun `.github/CODEOWNERS` n'est posé, et GitHub ne bloque aucune PR sur les chemins sensibles) et avec **« Required approvals » à 0**"]],
   [
     `${REF}/agent/regles.test.mjs`,
@@ -2203,7 +2202,7 @@ test("le gabarit de ticket montre `Sensibles:` et `Relecture: double` dans son e
 test("tickets poser : la ligne du scope, puis le paquet à sa version minimale, avant la copie", () => {
   const skill = plat(readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8"));
   const etape = skill.slice(skill.indexOf("## Étape 1 — poser"), skill.indexOf("### Reposer un projet déjà posé"));
-  const rangs = ["« Lire les paquets privés de l'organisation »", "`@maj-agency:registry=https://npm.pkg.github.com` dans `.npmrc`", "`pnpm add -D -w @maj-agency/skills@^0.1.0`", "| `references/scripts/verify/*` | `scripts/verify/` |"].map((x) => etape.indexOf(x));
+  const rangs = ["« Lire les paquets privés de l'organisation »", "`@maj-agency:registry=https://npm.pkg.github.com` dans `.npmrc`", "`pnpm add -D -w @maj-agency/skills@^0.1.0`", "| `references/scripts/verify/*`, sans les `*.test.mjs` | `scripts/verify/` |"].map((x) => etape.indexOf(x));
   assert.ok(rangs.every((r, i) => r > (rangs[i - 1] ?? -1)), `l'accès, la ligne du scope, le paquet, puis la copie (${rangs})`);
   assert.ok(etape.includes("écrit `scripts/verify/preuves-grille.json`, avec la seule clé `cheminsDuProjet` (et `$comment`) ; les autres n'ont pas ce fichier."));
 });
@@ -2284,7 +2283,7 @@ test("les textes du niveau exigé : gabarit de ticket, consignes du découpage a
   );
 });
 
-// Ticket 15 de strategie-de-ci (A-31) : `check:bancs` ne joue que si le diff touche ce que ses tests lisent.
+// Spec tests-des-scripts-copies (A-40) : la base de la PR ne sert plus qu'au choix des étapes d'un diff de documentation seule.
 /** La commande `run:` qui joue `pnpm check` dans le gabarit, désindentée. */
 function commandeDeQualite(fichier) {
   const lignes = readFileSync(join(RACINE, fichier), "utf8").split("\n");
@@ -2301,7 +2300,7 @@ function commandeDeQualite(fichier) {
 }
 
 for (const fichier of ["ci/ci.yml", "circleci/config.yml"])
-  test(`${fichier}, la commande de qualite : CHECK_BASE sur une PR de code et sur une PR de documentation, jamais sur un push`, () => {
+  test(`${fichier}, la commande de qualite : CHECK_BASE sur une PR de documentation seule, jamais sur une PR de code ni sur un push`, () => {
     const d = mkdtempSync(join(tmpdir(), "qualite-"));
     try {
       const perimetre = join(d, "perimetre.json");
@@ -2316,7 +2315,7 @@ for (const fichier of ["ci/ci.yml", "circleci/config.yml"])
         assert.equal(r.status, 0, r.stderr);
         return r.stdout.split("\n").find((l) => /^(run )?check /.test(l));
       };
-      assert.match(jouer({ evenement: "pr", base: "develop", doc: false }), / doc=0 base=origin\/develop$/);
+      assert.match(jouer({ evenement: "pr", base: "develop", doc: false }), / doc=0 base=absente$/);
       assert.match(jouer({ evenement: "pr", base: "sujet/a", doc: true }), / doc=1 base=origin\/sujet\/a$/);
       for (const base of ["develop", "main", "staging"]) assert.match(jouer({ evenement: "push", base, doc: false }), / doc=0 base=absente$/);
     } finally {
@@ -2324,29 +2323,6 @@ for (const fichier of ["ci/ci.yml", "circleci/config.yml"])
     }
   });
 
-test("la fiche du périmètre et la note de version disent de poser CHECK_BASE dans un job à part", () => {
-  exiger(`${SKILLS_CHAINE}/socle-chaine-de-production/references/rules/perimetre-ci.md`, [
-    "Un projet qui joue `check:bancs` dans un job séparé y pose `CHECK_BASE` de la même façon. Sans elle, ce job joue tout.",
-  ]);
-  exiger("NOTES-DE-VERSION.md", [
-    "**Un projet qui joue `check:bancs` dans un job à part** pose `CHECK_BASE=origin/<base de la PR>` dans ce job, sur une PR et jamais sur un push. Sans elle, ce job joue tout.",
-  ]);
-});
-
-test("la liste de check:bancs : celle du skill tickets et celle de son test sont celle que la pose écrit", () => {
-  const d = mkdtempSync(join(tmpdir(), "liste-"));
-  try {
-    declarerLesBancs(d);
-    const posee = JSON.parse(readFileSync(join(d, "scripts/chemins-documentation.json"), "utf8")).controles.find((c) => c.nom === "check:bancs");
-    assert.deepEqual(posee.lit, []);
-    const skill = readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8").match(/"horsDocumentation": (\[[^\]]*\])/);
-    assert.deepEqual(JSON.parse(skill[1]), posee.horsDocumentation);
-    const banc = readFileSync(join(RACINE, "skills/monorepo/documentation-seule/references/scripts/verify/jouer-les-bancs.test.mjs"), "utf8").match(/^const HORS = (\[[^\]]*\]);/m);
-    assert.deepEqual(JSON.parse(banc[1].replaceAll("'", '"').replace(/,\s*\]$/, "]")), posee.horsDocumentation);
-  } finally {
-    rmSync(d, { recursive: true, force: true });
-  }
-});
 
 test("demarrage.mjs est livré avec les étapes d'une base locale désactivées", async () => {
   const { planDemarrage } = await import(`../${SKILLS_CHAINE}/socle-chaine-de-production/references/agent/demarrage.mjs`);
