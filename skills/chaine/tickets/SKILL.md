@@ -90,9 +90,21 @@ Le paquet peut quitter les dépendances de la racine pour un dossier qui l'insta
 
 `tickets.mjs` et `contexte-ticket.mjs` lisent alors le paquet dans ce dossier seulement. `sujet.sh carte` et le capitaine l'ajoutent aux dépendances des dossiers temporaires où ils jouent le contrôle. Un réglage mal formé sort en 2.
 
+### Comparer les copies d'un projet
+
+Une repose remplace les scripts du projet sans dire lesquels il avait modifiés. La commande `node <dossier du skill>/scripts/comparer-copies.mjs` le dit avant, et ne modifie rien. Elle reste dans le plugin et se lance depuis le projet, sans argument. `<dossier du skill>` est le dossier de base donné au chargement de ce skill, à défaut `~/.claude/plugins/marketplaces/maj/skills/chaine/tickets`. Elle compare chaque copie, tests et anciens fichiers du plugin compris, avec toutes les versions publiées. Elle ne lit ni les fichiers JSON que le projet remplit, ni les scripts du projet.
+
+- **Aucune ligne** : la copie est celle d'une version du plugin, ou elle est absente. Elle peut être reposée.
+- **`à vérifier : …`** : la mise en forme diffère et le code peut différer. Comparer la copie à la version nommée.
+- **`différente : …`** : aucune version du plugin n'a ce code, ou le fichier ne se lit pas. Comparer la copie à l'original nommé.
+
+La dernière ligne compte les copies par état. Sorties : 0, toutes conformes ou absentes ; 1, au moins une ligne ; 2, usage, dossier hors d'un dépôt git ou relevé illisible. L'architecte du projet décide pour chaque copie nommée : proposer son changement au plugin, l'abandonner, ou le conserver.
+
 ### Reposer un projet déjà posé
 
-**D'abord la grammaire du socle.** Les scripts de ce skill importent `identifiants.mjs`, `pr-ouvertes.mjs` et `environnement-de-banc.mjs`, que pose `socle-monorepo`. Un projet posé avant l'un d'eux ne l'a pas : `ticket-libre.mjs` s'arrête sur `ERR_MODULE_NOT_FOUND`. Copier le seul fichier qui manque, avec son `.test.mjs`, depuis `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-monorepo/references/scripts/docs/` vers `scripts/docs/`, dans la même PR. Une repose entière de `socle-monorepo` n'est pas nécessaire.
+**En premier, comparer les copies** (section ci-dessus) et décider pour chaque copie nommée : la repose efface les changements du projet.
+
+**Ensuite, la grammaire du socle.** Les scripts de ce skill importent `identifiants.mjs`, `pr-ouvertes.mjs` et `environnement-de-banc.mjs`, que pose `socle-monorepo`. Un projet posé avant l'un d'eux ne l'a pas : `ticket-libre.mjs` s'arrête sur `ERR_MODULE_NOT_FOUND`. Copier le seul fichier qui manque, avec son `.test.mjs`, depuis `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-monorepo/references/scripts/docs/` vers `scripts/docs/`, dans la même PR. Une repose entière de `socle-monorepo` n'est pas nécessaire.
 
 Un projet posé avant la 10.0.0 garde sa copie du calcul des preuves. Il passe au paquet dans cet ordre :
 

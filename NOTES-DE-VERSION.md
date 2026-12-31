@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 10.15.0 — 2026-12-31
+
+Spec `docs/issues/tests-des-scripts-copies/`, ticket 1 (`A-41`) : une commande compare les copies d'un projet avec les versions du plugin.
+
+### Ce qui change
+
+- **`comparer-copies.mjs`, dans le skill `tickets`**, nomme les scripts copiés qu'un projet a modifiés. Elle les compare avec toutes les versions publiées par le plugin et ne modifie rien.
+- **La repose d'un projet commence par cette commande** (skill `tickets`, « Reposer un projet déjà posé »).
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : la commande reste dans le plugin. Mettre le plugin à jour, puis la lancer depuis le projet avant la prochaine repose (skill `tickets`, « Comparer les copies d'un projet »).
+
 ## 10.14.1 — 2026-12-30
 
 Spec `docs/issues/scripts-communs-a-tous/`, ticket 9 (`A-10`) : la reprise d'un lot vérifie tout son contenu.
