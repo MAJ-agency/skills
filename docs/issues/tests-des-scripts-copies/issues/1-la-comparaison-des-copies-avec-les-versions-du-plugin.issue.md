@@ -1,6 +1,6 @@
 # La comparaison des copies avec les versions du plugin
 
-Status: ready-for-agent
+Status: Fait — PR #418
 Type: task
 Label: contre-revue
 Modèle: opus — un lecteur de lexèmes JavaScript et un relevé tiré de l'historique git : une erreur déclare conforme une copie modifiée, que le ticket 3 supprimera.
@@ -134,3 +134,10 @@ Mettre la branche à jour avec `main`, prendre la version mineure suivante, plac
 
 - 2026-12-31 — Tiré du ticket 5 de la spec du paquet. Essais rejoués sur tous les fichiers copiés.
 - 2026-12-31 — Relu seul avant le code, deux passages : dix bloquants et un doute, tous corrigés dans le ticket — maj-skills:axe-de-relecture, Sonnet.
+- 2026-12-31 — Deux bancs de `scripts/depot.test.mjs` refusaient un fichier qui nomme `preuves-cas.mjs` ou `codeowners.mjs`, ce que la décision 4 exige du relevé. Accord de l'architecte : ils retirent du relevé les seules clés de ces anciens scripts, une fois chacune, et jugent le reste comme avant.
+- 2026-12-31 — Choix pris en codant, non tranchés par le ticket :
+  - Un texte hors de l'UTF-8 ne se lit pas : la copie est différente.
+  - Les fins de ligne `\r\n` sont ramenées à `\n` avant de lire les lexèmes aussi.
+  - Un nombre entre guillemets en nom de propriété vaut le nombre nu.
+  - L'écriture du relevé sort aussi en 2, sans rien écrire, pour un argument, pour deux originaux au même chemin de pose, et pour un script que le lecteur ne lit pas.
+  - Le journal git lit `.claude-plugin/plugin.json` en plus de `skills/`, pour connaître la version de chaque commit.
