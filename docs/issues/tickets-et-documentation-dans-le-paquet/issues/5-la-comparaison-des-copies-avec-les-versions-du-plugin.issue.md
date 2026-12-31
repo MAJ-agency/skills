@@ -1,6 +1,6 @@
 # La comparaison des copies avec les versions du plugin
 
-Status: ready-for-agent
+Status: wontfix — A-41 (P-24), remplacé par [`tests-des-scripts-copies` 1](../../tests-des-scripts-copies/issues/1-la-comparaison-des-copies-avec-les-versions-du-plugin.issue.md)
 Type: task
 Label: contre-revue
 Modèle: opus — un lecteur de lexèmes JavaScript et un relevé tiré de l'historique git : une erreur y déclare conforme une copie modifiée, sans qu'aucun contrôle le voie ensuite.
@@ -106,3 +106,4 @@ Chaque décision est tranchée ; la session ne les rouvre pas. Un doute qui rest
 ## Comments
 
 - 2026-12-30 — Tiré du ticket 2 à sa coupe, avec ses essais. Il se lance sans attendre le compte rendu du premier projet (`P-23`), après le ticket 2.
+- 2026-12-31 — Clos sans être codé : le produit a validé la spec `tests-des-scripts-copies` (`P-24`), dont la décision `A-41` met la comparaison dans le plugin et l'étend à tous les fichiers copiés.
