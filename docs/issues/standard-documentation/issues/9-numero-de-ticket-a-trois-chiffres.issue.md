@@ -1,6 +1,6 @@
 # Un numéro de ticket peut avoir trois chiffres
 
-Status: ready-for-agent
+Status: needs-triage
 Type: défaut
 Modèle: opus — une grammaire lue par une quinzaine de scripts ; un lecteur oublié perd un ticket sans le dire.
 Blocked by: — (à ne pas mener en même temps que le ticket 3 de `tests-des-scripts-copies`, qui touche les mêmes fichiers)
@@ -51,9 +51,9 @@ La recherche est à rejouer avant le code : ces lignes sont celles de la 10.16.0
 2. **Écarté : garder la limite et corriger seulement le message.** Découper une spec pour son seul nombre de tickets sépare des décisions qui vont ensemble.
 3. **Le motif s'écrit une fois**, exporté par `identifiants.mjs`, et les autres scripts Node l'importent. Un script qui ne peut pas l'importer (`sujet.sh`, `garde-commandes.mjs`, `documentation-regles.mjs`) le recopie, et un banc compare les copies.
 4. **Une fonction rend la spec d'un ticket**, et remplace chaque `slice`. Raison : retirer trois caractères à `SPEC_ALL_SOC-1.100` donne `SPEC_ALL_SOC-1.`, une spec qui n'existe pas.
-5. **Tout tri de numéros de ticket compare des nombres** : ceux d'`avancement-regles.mjs` et de `vagues.mjs`, et les listes `Blocked by` de `migrer-tickets.mjs` (l. 159) et de `coherence-doc.mjs` (l. 397). Sinon `.100` passe avant `.11`. Seul l'index se compare en nombre : l'ordre des specs entre elles ne change pas.
+5. **Tout tri de numéros de ticket compare des nombres** : ceux d'`avancement-regles.mjs` et de `vagues.mjs`, et les listes `Blocked by` de `migrer-tickets.mjs` (l. 159) et de `coherence-doc.mjs` (l. 397), et les tickets restants d'`etat` dans `sujet.sh` (l. 1776). Sinon `.100` passe avant `.11`. Seul l'index se compare en nombre : l'ordre des specs entre elles ne change pas.
 6. **`next-id` rend `100` après `99`**, et garde son refus en sortie 2 au-delà de `999`. Cette décision remplace, sur ce seul point, la décision 5 du ticket 14 cité plus haut. Ce ticket est fini : il ne se récrit pas, la note de version le dit.
-7. **`migrer-tickets.mjs` accepte jusqu'à 999**, comme `next-id` : dans le nom d'un fichier et dans une ligne `Blocked by`. Au-delà, il refuse comme il refuse aujourd'hui au-delà de 99.
+7. **`migrer-tickets.mjs` accepte jusqu'à 999**, comme `next-id` : dans le nom d'un fichier, sous ses deux formes (`100-<slug>.issue.md` et `<TRI>-<n>-<slug>.100.issue.md`), et dans une ligne `Blocked by`. Un fichier au-delà de 999, sous l'une ou l'autre forme, fait sortir en 2 avec son nom ; un nombre au-delà de 999 dans une ligne `Blocked by` n'est pas un numéro et reste dans la phrase.
 8. **Les versions** : la mineure suivante du plugin, et celle du paquet, dont les copies doivent rester égales (`scripts/copies-du-paquet.test.mjs`).
 
 ## Surfaces
@@ -66,12 +66,13 @@ La recherche est à rejouer avant le code : ces lignes sont celles de la 10.16.0
 | Deux slugs pour un numéro de spec, l'un porté par un ticket `.100` : doublon vu | banc de `tickets-regles.mjs` |
 | `.11`, `.99`, `.100` sortent dans cet ordre | `avancement.test.mjs`, `vagues.test.mjs`, et pour les listes `Blocked by`, `migrer-tickets.test.mjs` et `coherence-doc.test.mjs` |
 | `SPEC_…-10` et `SPEC_…-2` gardent leur ordre d'aujourd'hui | `avancement.test.mjs` |
-| `migrer-tickets` convertit un fichier `100-…` et un `Blocked by` qui cite `100`, et refuse `1000` | `migrer-tickets.test.mjs` |
+| `migrer-tickets` convertit un fichier `100` de chaque forme et un `Blocked by` qui cite `100` ; un fichier `1000` de chaque forme sort en 2 ; `1000` dans `Blocked by` reste dans la phrase | `migrer-tickets.test.mjs`, un cas par forme |
+| `sujet.sh series`, `regrouper-series` et `etat` avec un ticket `.100` : regroupé avec sa spec, et `.11`, `.99`, `.100` dans cet ordre dans les tickets restants | un cas neuf par commande dans le banc `sujet*.test.mjs` qui la joue déjà |
 | `identifiantsCites` sur `SPEC_ALL_SOC-1.1000` rend la spec seule | `identifiants.test.mjs` |
 | `coherence-doc`, `renvois`, `documentation` lisent un ticket `.100` | un cas neuf dans le banc de chacun |
 | `sujet.sh demarrer`, `carte` et `livrer` avec un ticket `.100`, bloquant compris | `sujet.test.mjs` pour `livrer`, et un cas neuf par commande dans le banc `sujet*.test.mjs` qui la joue déjà |
 | La garde des dépendances lit le ticket d'une branche `…-1-100-…` | banc de `garde-commandes.mjs` |
-| Aucun lecteur ne garde l'ancien motif, et les copies sont égales | deux tests neufs dans `scripts/grammaire-des-tickets.test.mjs`. « les copies du motif d'un index sont celle d'identifiants.mjs » : la même série de numéros (`1`, `01`, `99`, `100`, `010`, `1000`) jugée par chaque copie. « aucun script posé ne lit un index de ticket à deux chiffres » : `\d{2}`, `\d{1,2}`, `[0-9]{2}`, `slice(0, -3)` et `slice(-2)` refusés dans les scripts de la table « Où », hors d'une liste d'exceptions qui donne la raison de chacune |
+| Aucun lecteur ne garde l'ancien motif, et les copies sont égales | deux tests neufs dans `scripts/grammaire-des-tickets.test.mjs`. « les copies du motif d'un index sont celle d'identifiants.mjs » : la même série de numéros (`1`, `01`, `99`, `100`, `010`, `1000`) jugée par chaque copie. « aucun script posé ne lit un index de ticket à deux chiffres » : `\d{2}`, `\d{1,2}`, `[0-9]{2}`, `[0-9][0-9]`, `slice(0, -3)` et `slice(-2)` refusés dans les scripts de la table « Où », hors d'une liste d'exceptions qui donne la raison de chacune |
 | Un dépôt à deux chiffres ne change pas | les tests actuels, inchangés hors celui de `next-id` |
 
 ## Vérification
@@ -84,3 +85,5 @@ Chaque test neuf échoue sur le code d'avant. Puis `pnpm test`, et `node scripts
 - Anchorpost. Sa lecture courante des noms de tickets admet déjà `\d+` (`apps/cli/src/read/tracking/locate.ts`) ; seules ses commandes de migration restent à deux chiffres (`apps/cli/src/migrate/identifiers/`).
 
 ## Comments
+
+- 2027-01-01 — Relu seul avant le code, deux passages par deux agents neufs : sept bloquants, puis cinq, tous corrigés dans le ticket. Il reste `needs-triage` jusqu'à une relecture sans bloquant — maj-skills:axe-de-relecture, Sonnet
