@@ -10,7 +10,8 @@
 #   --seuil                 le seuil réglé sur origin/develop, 0 si désactivée (sortie 0)
 #   reunir <n>…             les candidates « prête » vers develop, dans l'ordre de la file (boucle.sh les donne) :
 #     1. Étude (integration.mjs choisir) : écartées une PR rouge, en passage (marque `capitaine:passage` vivante : le
-#        retrait de `à-fusionner` ne l'arrête plus, cas vécu #770), sous-PR, livraison, de fourche, ou portant une
+#        retrait de `à-fusionner` ne l'arrête plus, cas vécu #770), sous-PR, livraison, de fourche, sans exactement une
+#        base commune avec develop (`base_avec_develop` : passer.sh la renvoie quand elle passe seule), ou portant une
 #        migration au numéro déjà pris par develop ou par une PR retenue avant elle.
 #     2. Construction : `capitaine/integration` part d'origin/develop ; chaque PR y entre par `git merge --no-ff`, son
 #        contenu jamais retouché. Conflit : index générés → pris puis régénérés ; chemin `additifs` → les deux côtés
@@ -168,6 +169,10 @@ migrations_develop='[]'
 [ -z "$dossier_migrations" ] ||
   migrations_develop=$(git ls-tree -r --name-only origin/develop -- "$dossier_migrations" | jq -Rsc 'split("\n") | map(select(. != ""))')
 
+# Tronquée, l'histoire donnerait de fausses bases communes.
+[ "$(git rev-parse --is-shallow-repository)" = false ] || git_masque fetch -q --unshallow origin ||
+  sortir 5 "origin illisible au rapatriement de l'histoire : reprise au tour suivant"
+
 # L'état de CI de chaque candidate, relu ici (file.sh, sur le sommet courant) : jamais celui que la boucle a vu.
 etats=$(bash "$INTEGRATION_OUTILS/file.sh" 2>/dev/null) || sortir 5 "file illisible"
 TETE=() SOMMET=() TITRE=() # tableaux indexés par numéro de PR (bash 3 de macOS : pas de tableau associatif)
@@ -181,6 +186,14 @@ for n in "$@"; do
   fi
   TETE[$n]=$tete SOMMET[$n]=$sha TITRE[$n]=$(jq -r .title <<<"$pr")
   git_masque fetch -q origin "+refs/heads/$tete:refs/remotes/origin/$tete" || sortir 5 "branche de #$n illisible"
+  if [ "$base" = develop ]; then
+    motif=$(base_avec_develop "$sha") && rc=0 || rc=$?
+    case $rc in
+      0) ;;
+      1) log "#$n écartée : $motif"; continue ;;
+      *) sortir 5 "bases communes de #$n avec develop illisibles sur cette machine (git en échec) : reprise" ;;
+    esac
+  fi
   passage=$(passage_de "$n") || sortir 5 "commentaires de #$n illisibles"
   mig='[]'
   [ -z "$dossier_migrations" ] ||

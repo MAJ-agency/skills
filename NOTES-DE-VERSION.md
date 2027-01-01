@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 11.0.1 — 2027-01-01
+
+Spec `docs/issues/scripts-communs-a-tous/`, ticket 11 : une PR qui n'a pas exactement une base commune avec develop n'entre pas.
+
+### Ce qui change
+
+- **Une PR dont la liste de fichiers pouvait être incomplète est refusée.** Quand develop a reçu un commit de la PR et que la PR a reçu un commit de develop, git trouve plusieurs bases communes. Un fichier que la PR annule pouvait alors entrer sans avoir été jugé, même sur un chemin sensible. `passer.sh` renvoie cette PR en sortie 4, et l'auteur l'apprend dès le pré-contrôle. Une PR sans base commune est refusée de même.
+- **Un lot ne prend pas cette PR**, et une PR d'intégration l'écarte. Un lot déjà ouvert qui en contient une est fermé, et ses PR repassent.
+- **Le verdict rendu sur un tel sommet ne vaut que pour lui.** L'auteur fusionne develop dans sa branche, puis redemande la relecture.
+- **`lot.sh` et `integration.sh` complètent un clone superficiel** avant de choisir les PR.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer ensemble, dans une même PR du projet, les cinq scripts `github.sh`, `passer.sh`, `lot.sh`, `integration.sh` et `meme-contenu.sh`, puis relancer le capitaine avec une copie neuve de ses outils. Les trois scripts `passer.sh`, `lot.sh` et `integration.sh` appellent une fonction neuve de `github.sh` : sans elle, ils sortent en 5 sur chaque PR.
+- Une PR renvoyée pour ce motif : son auteur fusionne develop dans sa branche, puis redemande la relecture.
+
 ## 11.0.0 — 2027-01-01
 
 Spec `docs/issues/tests-des-scripts-copies/`, ticket 3 (`A-34`, `A-37`, `A-40`, `A-42` à `A-44`) : un projet ne joue plus les tests du plugin.

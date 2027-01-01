@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
-const { depotJouet, dossierTemporaire, script } = await import(
+const { brancheOrpheline, brancheQuiAnnule, depotJouet, dossierTemporaire, script } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url)) ? "./depot-jouet.mjs" : "../../sujet/scripts/depot-jouet.mjs"
 );
 
@@ -1471,4 +1471,24 @@ test("un dépôt nu trouvé sans --git-dir : le calcul lit si, et seulement si, 
   limite(fautes, jouer({ cwd: nu, globale: SB("explicit"), env: { GIT_DIR: "." } }), "m8 b21 : explicit, GIT_DIR donné", [/^pas dans un dépôt git que git admet : fatal: cannot use bare repository/, /sans GIT_DIR, que ce calcul écarte/, /git admet avec GIT_DIR, ce refus est plus strict que git/]);
   void fichier;
   assert.deepEqual(fautes, []);
+});
+
+test("V sans exactement une base commune avec develop : différent, même après une fusion nue de develop ou des changements propres identiques ; git en panne : illisible", () => {
+  const d = depotJouet();
+  const { sha: V, recevoir } = brancheQuiAnnule(d, "feat/a", "apps/x.ts");
+  recevoir();
+  const T = miseAJour(d, "feat/a", "develop", rien);
+  estDifferent(juger(d, V, T), /^V .* a plusieurs bases communes avec origin\/develop/);
+  estMeme(juger(d, V, V), /^V est T$/);
+  fauxGit(d, `case "$*" in *"merge-base --all ${V}"*) exit 128 ;; esac`);
+  estIllisible(juger(d, V, T), /git merge-base --all en échec/);
+  // Une sortie vide là où une base est attendue ne prouve rien.
+  fauxGit(d, `case "$*" in *"merge-base --all ${V}"*) exit 0 ;; esac`);
+  estIllisible(juger(d, V, T), /bases communes de V .* illisibles/);
+
+  const o = depotJouet();
+  const W = brancheOrpheline(o, "feat/o");
+  o.git("switch", "-q", "-C", "feat/o", "origin/feat/o");
+  o.git("merge", "-q", "--no-edit", "--allow-unrelated-histories", "origin/develop");
+  estDifferent(juger(o, W, o.git("rev-parse", "HEAD")), /^V .* n'a aucune base commune avec origin\/develop/);
 });

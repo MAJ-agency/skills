@@ -3,8 +3,10 @@
 // le conflit additif ; puis sortir la fautive d'une intégration rouge. Aucun réseau.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-const { depotJouet, script: scriptDe } = await import(
+import { execFileSync } from "node:child_process";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const { brancheQuiAnnule, depotJouet, script: scriptDe } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url)) ? "./depot-jouet.mjs" : "../../sujet/scripts/depot-jouet.mjs"
 );
 
@@ -103,4 +105,29 @@ test("reunir : pas plus de seuil PR réunissables, sortie 7 sans rien écrire", 
 test("--seuil : la valeur réglée sur develop", () => {
   const d = monter([]);
   assert.equal(d.lancer(INTEGRATION, "--seuil").stdout.trim(), "3");
+});
+
+test("reunir : une candidate à deux bases communes avec develop est écartée avec le motif, les autres réunies ; git en panne à ce contrôle, sortie 5, aucune branche poussée", () => {
+  const d = monter([60, 61, 62, 63, 64].map((n) => ({ n, tete: `feat/f${n}`, fichiers: { [`docs/f${n}.md`]: "f\n" } })));
+  brancheQuiAnnule(d, "feat/f61", "src/config.ts").recevoir();
+  const candidates = ["60", "61", "62", "63", "64"];
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).trim();
+  const faux = join(d.racine, "bin", "git");
+  const sain = d.git("rev-parse", "origin/feat/f62");
+  writeFileSync(faux, `#!/bin/sh\ncase "$*" in "merge-base --all ${sain} origin/develop") exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+  const panne = d.lancer(INTEGRATION, "reunir", ...candidates);
+  rmSync(faux);
+  assert.equal(panne.status, 5, panne.stdout + panne.stderr);
+  assert.match(panne.stdout, /bases communes de #62 avec develop illisibles sur cette machine \(git en échec\)/);
+  assert.equal(d.git("ls-remote", "origin", "refs/heads/integration/*"), "");
+  assert.ok(!d.journal().some((e) => e.methode !== "GET"), "rien d'écrit");
+
+  const r = d.lancer(INTEGRATION, "reunir", ...candidates);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /#61 écartée : plusieurs bases communes avec develop/);
+  assert.match(r.stdout, /OUVERTE #\d+ \(integration\/.*\) : 60 62 63 64$/m);
+  const integ = d.etat().pulls.find((p) => p.head.startsWith("integration/"));
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.git("show", `origin/${integ.head}:src/config.ts`), "neuf");
+  assert.equal(d.etat().pulls.find((p) => p.number === 61).state ?? "open", "open");
 });

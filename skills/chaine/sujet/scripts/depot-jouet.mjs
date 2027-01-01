@@ -253,3 +253,62 @@ export function outilsDeMacos(d) {
   poser('awk', `v=0\nfor a in "$@"; do\n  if [ "$v" = 1 ] && [[ "$a" == *$'\\n'* ]]; then echo "awk: newline in string" >&2; exit 2; fi\n  [ "$a" = -v ] && v=1 || v=0\ndone\nexec ${JSON.stringify(vrai('awk'))} "$@"`);
   poser('tar', `t=$(mktemp) && cat >"$t"\nif [ -s "$t" ]; then ${JSON.stringify(vrai('tar'))} "$@" <"$t"; rc=$?; else rc=0; fi\nrm -f "$t"\nexit "$rc"`);
 }
+
+/**
+ * La branche `tete`, qui change `chemin`, fusionne un commit de develop, puis annule son changement. `recevoir(branche)`
+ * fusionne dans develop (ou pousse sur une autre branche) son seul premier commit : elle a alors deux bases communes avec
+ * develop, et celle que git retient, par les dates, tait `chemin`. Rend le sommet `sha`, `premier` et `recevoir`.
+ */
+export function brancheQuiAnnule(d, tete, chemin) {
+  const suivre = (ref) => d.git('switch', '-q', '--detach', ref);
+  const pousser = (branche) => {
+    d.git('push', '-q', '--force', 'origin', `HEAD:refs/heads/${branche}`);
+    d.git('fetch', '-q', 'origin', '+refs/heads/*:refs/remotes/origin/*');
+    return d.git('rev-parse', 'HEAD');
+  };
+  d.git('fetch', '-q', 'origin');
+  suivre('origin/develop');
+  d.ecrire(chemin, 'ancien\n');
+  d.commit(`feat: ${chemin}`);
+  const depart = pousser('develop');
+  d.ecrire(chemin, 'neuf\n');
+  d.commit('feat: premier commit');
+  const premier = d.git('rev-parse', 'HEAD');
+  suivre(depart);
+  d.ecrire('docs/develop.md', 'develop\n');
+  // Une minute après le premier commit de la branche : git retient ce commit de develop.
+  d.env.GIT_COMMITTER_DATE = `@${Number(d.git('log', '-1', '--format=%ct', premier)) + 60} +0000`;
+  d.commit('feat: develop avance');
+  delete d.env.GIT_COMMITTER_DATE;
+  const avance = pousser('develop');
+  suivre(premier);
+  d.git('merge', '-q', '--no-edit', avance);
+  d.ecrire(chemin, 'ancien\n');
+  d.ecrire('docs/a.md', 'a\n');
+  d.commit('feat: annule');
+  const sha = pousser(tete);
+  const recevoir = (branche = 'develop') => {
+    d.git('fetch', '-q', 'origin');
+    suivre('origin/develop');
+    d.git('merge', '-q', '--no-ff', '--no-edit', premier);
+    const recu = pousser(branche);
+    const bases = d.git('merge-base', '--all', sha, recu).split('\n');
+    const vus = d.git('diff', '--name-only', d.git('merge-base', sha, recu), sha);
+    if (bases.length !== 2 || vus !== 'docs/a.md') throw new Error(`brancheQuiAnnule : ${bases.length} base(s), diff « ${vus} »`);
+    suivre('origin/develop');
+    return recu;
+  };
+  suivre('origin/develop');
+  return { sha, premier, recevoir };
+}
+/** La branche `tete`, sans aucun commit commun avec develop ; rend son sommet. */
+export function brancheOrpheline(d, tete) {
+  d.git('switch', '-q', '--orphan', `orpheline-${tete}`);
+  d.ecrire('docs/a.md', 'a\n');
+  d.commit(`feat: ${tete}`);
+  d.git('push', '-q', '--force', 'origin', `HEAD:refs/heads/${tete}`);
+  d.git('fetch', '-q', 'origin');
+  const sha = d.git('rev-parse', 'HEAD');
+  d.git('switch', '-q', '--detach', 'origin/develop');
+  return sha;
+}

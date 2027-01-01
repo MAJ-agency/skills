@@ -57,3 +57,4 @@ Chaque fichier du projet a été comparé à la version du plugin la plus proche
 8. [Un lot attend sa CI sans borne](issues/8-un-lot-attend-sa-ci-sans-borne.issue.md)
 9. [La reprise d'un lot vérifie tout son contenu](issues/9-la-reprise-d-un-lot-verifie-tout-son-contenu.issue.md)
 10. [L'avertissement de git sur les greffes](issues/10-avertissement-de-git-sur-les-greffes.issue.md)
+11. [Une PR qui a plusieurs bases communes avec `develop` n'entre pas](issues/11-plusieurs-bases-communes-avec-develop.issue.md)

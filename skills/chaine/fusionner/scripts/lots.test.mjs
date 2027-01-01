@@ -10,7 +10,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-const { depotJouet, script: scriptDe } = await import(
+const { brancheOrpheline, brancheQuiAnnule, depotJouet, script: scriptDe } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url)) ? "./depot-jouet.mjs" : "../../sujet/scripts/depot-jouet.mjs"
 );
 const { ecrireDistribution } = await import(pathToFileURL(scriptDe("fusionner", "decision-relecteur.mjs")).href);
@@ -1178,8 +1178,9 @@ test("à la construction : une PR partie d'une autre PR du lot attend le lot sui
   assert.equal(d.developDistant("docs/a.md"), "a", "la PR 30 est entrée entière");
   assert.deepEqual(verrousVivants(d, 31), []);
 
-  const { d: e } = monter(trois);
-  surveillerGit(e, "merge-base --all");
+  const { d: e, shas: f } = monter(trois);
+  // Le seul appel de `sans_commit_du_lot` : la PR et le sommet du lot, encore celui de develop.
+  surveillerGit(e, `merge-base --all ${f[30]} ${e.git("rev-parse", "origin/develop")}`);
   const s = await lancerEnGroupe(e, [LOT, 30, 31, 32]);
   gitNormal(e);
   assert.equal(s.status, 5, sortie(s));
@@ -1338,4 +1339,122 @@ test("un lot sain n'est jamais fermé par le contrôle de ses commits, forme par
     const { d } = await lotOuvert(prs, options);
     await reprisEtFusionne(d, forme, await pendant(d));
   });
+});
+
+// ── Pas exactement une base commune avec develop : la liste des fichiers de la PR pourrait en taire ───────────────
+const PLUSIEURS = "plusieurs bases communes avec develop : fusionner develop dans la branche, puis redemander la relecture";
+const relue = (sha) => [
+  ecrireDistribution({ tour: 1, sommet: sha, sessions: ["session_rel1"], exiges: 1 }),
+  `${ecrireVerdict({ sommet: sha, tour: 1, verdict: "validé", bloquants: 0, session: "session_rel1", securite: "lancée" })}\n\n- constats`,
+];
+// La PR 30 annule son changement de `scripts/agent/x.mjs` ; `recevoir()` donne à develop son premier commit.
+const annulerUnSensible = (d) => {
+  const j = brancheQuiAnnule(d, "feat/a", "scripts/agent/x.mjs");
+  pousserEtat(d, 30, { commentaires: relue(j.sha) });
+  return j;
+};
+
+test("à la construction : une PR sans exactement une base commune avec develop passe seule si elle est première, attend sinon, et les autres entrent", async () => {
+  const formes = {
+    "deux bases": [(d) => annulerUnSensible(d).recevoir(), PLUSIEURS],
+    "aucune base": [(d) => pousserEtat(d, 30, { commentaires: relue(brancheOrpheline(d, "feat/a")) }), "aucune base commune avec develop"],
+  };
+  await parForme(formes, async (forme, [poser, motif]) => {
+    for (const ordre of [[30, 31, 32], [31, 30, 32]]) {
+      const { d } = monter(trois);
+      poser(d);
+      const r = await lancerEnGroupe(d, [LOT, ...ordre]);
+      if (ordre[0] === 30) {
+        assert.equal(r.status, 7, `${forme} : ${sortie(r)}`);
+        assert.ok(dernier(r).includes(`#30 n'entre pas dans un lot (${motif}`), dernier(r));
+        assert.match(dernier(r), /: classique #30$/);
+        assert.deepEqual(lots(d), []);
+      } else {
+        assert.equal(r.status, 0, `${forme} : ${sortie(r)}`);
+        assert.ok(r.stdout.includes(`#30 hors du lot : ${motif}`), r.stdout);
+        assert.match(r.stdout, /LOT #33 ouvert : .*PR 31 32,/);
+        if (forme === "deux bases") assert.equal(d.developDistant("scripts/agent/x.mjs"), "neuf", "le fichier sensible n'a pas changé");
+      }
+      assert.ok(!pull(d, 30).merged_at);
+      assert.deepEqual(verrousVivants(d, 30), []);
+      propre(d);
+    }
+  });
+});
+
+test("à la construction : git en panne au contrôle des bases communes d'une suivante : sortie 5, verrous terminés, aucune PR jugée", async () => {
+  const { d, shas } = monter(trois);
+  surveillerGit(d, `merge-base --all ${shas[31]} origin/develop`);
+  const r = await lancerEnGroupe(d, [LOT, 30, 31, 32]);
+  gitNormal(d);
+  assert.equal(r.status, 5, sortie(r));
+  assert.match(dernier(r), /bases communes de #31 avec develop illisibles sur cette machine \(git en échec\)/);
+  assert.doesNotMatch(sortie(r), /hors du lot|classique/);
+  for (const n of [30, 31, 32]) assert.deepEqual(verrousVivants(d, n), []);
+  assert.deepEqual(lots(d), []);
+  propre(d);
+});
+
+// Un lot ouvert qui attend sa CI à la reprise : `corps` (sh) se joue à sa première pause.
+const pendantSaCi = (d, corps) => {
+  d.github({ checks: { "*": { qualite: ["IN_PROGRESS", "IN_PROGRESS", "SUCCESS"] } }, lectures: {} });
+  d.oublierLesPauses();
+  d.aLaPause(1, corps);
+};
+
+test("un lot ouvert dont une PR a déjà fusionné develop, puis develop reçoit son premier commit : lot fermé à la reprise comme après la CI, sortie 5, rien n'entre", async () => {
+  const formes = {
+    "à la reprise": [(d, j) => j.recevoir(), /#30 n'est pas éligible à la reprise du lot \(sortie 4 : plusieurs bases communes avec develop/],
+    "après la CI": [
+      (d, j) => pendantSaCi(d, `${VRAI_GIT} --git-dir "${d.origine}" update-ref refs/heads/develop ${j.recevoir("ailleurs")}`),
+      /#30 n'est plus éligible juste avant la fusion du lot \(sortie 4 : plusieurs bases communes avec develop/,
+    ],
+  };
+  await parForme(formes, async (forme, [recevoir, motif]) => {
+    let j;
+    const { d } = await lotOuvert(trois, { avantLot: (d) => (j = annulerUnSensible(d)) });
+    assert.match(lots(d)[0].body, /\(#30\)/, "la PR est dans le lot");
+    recevoir(d, j);
+    const r = await reprendre(d);
+    assert.equal(r.status, 5, `${forme} : ${sortie(r)}`);
+    assert.match(dernier(r), motif, forme);
+    assert.equal(pull(d, 33).state, "closed", forme);
+    assert.deepEqual(fusions(d), [], forme);
+    d.git("fetch", "-q", "origin");
+    assert.equal(d.developDistant("scripts/agent/x.mjs"), "neuf", forme);
+    propre(d);
+  });
+});
+
+test("un lot ouvert, git en panne au seul contrôle des bases communes, à la reprise comme après la CI : sortie 5, lot ouvert, puis repris et fusionné", async () => {
+  const formes = {
+    "à la reprise": [(d, panne) => writeFileSync(panne, ""), /contrôle en panne \(sortie 5 : bases communes avec develop illisibles.*lot #33 laissé ouvert/],
+    "après la CI": [(d, panne) => pendantSaCi(d, `: > "${panne}"`), /à l'éligibilité de #30.*\(sortie 5 : bases communes avec develop illisibles.*lot #33 laissé ouvert/],
+  };
+  await parForme(formes, async (forme, [poser, motif]) => {
+    const { d, shas } = await lotOuvert();
+    const panne = join(d.racine, "panne");
+    d.outil("git", `case "$*" in "merge-base --all ${shas[30]} origin/develop") [ ! -f "${panne}" ] || exit 128 ;; esac\nexec ${VRAI_GIT} "$@"`);
+    poser(d, panne);
+    const r = await reprendre(d);
+    gitNormal(d);
+    d.aLaPause(0);
+    assert.equal(r.status, 5, `${forme} : ${sortie(r)}`);
+    assert.match(dernier(r), motif, forme);
+    ouvert(d, 33);
+    propre(d);
+    await reprisEtFusionne(d, forme);
+  });
+});
+
+test("à la construction sur un clone superficiel : l'histoire est complétée avant le choix, la PR à deux bases communes refusée, une PR saine prise", async () => {
+  const { d } = monter(trois);
+  annulerUnSensible(d).recevoir();
+  const cwd = join(d.racine, "court");
+  execFileSync("git", ["clone", "-q", "--depth", "1", "--no-single-branch", `file://${d.origine}`, cwd], { env: d.env });
+  const r = await lancerEnGroupe(d, [LOT, 31, 30, 32], { cwd });
+  assert.equal(r.status, 0, sortie(r));
+  assert.ok(r.stdout.includes(`#30 hors du lot : ${PLUSIEURS}`), r.stdout);
+  assert.match(r.stdout, /LOT #33 ouvert : .*PR 31 32,/);
+  assert.equal(execFileSync("git", ["rev-parse", "--is-shallow-repository"], { cwd, env: d.env, encoding: "utf8" }).trim(), "false");
 });

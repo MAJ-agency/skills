@@ -64,6 +64,10 @@
 # relancent plus la relecture quand la PR fait le même changement ; un conflit résolu autrement, un test modifié, une
 # ligne voisine changée par la cible, si. `illisible` ne passe jamais par lui.
 #
+# Pour la cible `develop`, V a exactement une base commune avec elle, sinon `différent`, et le second critère ne s'applique
+# pas : la liste des fichiers que le verdict a jugée partait d'une seule base et pouvait en taire, et fusionner develop
+# dans la branche suffirait à faire entrer la PR sur ce verdict. Une cible `sujet/<nom>` garde sa réponse d'avant.
+#
 # Sortie standard : une seule ligne, le verdict. Sortie d'erreur : une ligne, sa raison. Un argument refusé n'est
 # jamais recopié. Sorties : 0 `même` · 20 `différent` · 21 `illisible` (usage, dépôt, réf, liste, dossier
 # temporaire, git en échec ou lecture vide : jamais `même`) · 69 `illisible`, outil absent (git, jq, mktemp, rm) ou
@@ -272,6 +276,22 @@ different() {
   rendre 20 différent "$1"
 }
 p cat-file -e "$V^{commit}" 2>/dev/null || different "V introuvable dans ce dépôt (branche réécrite ?) : $(court "$V")"
+
+# Un verdict rendu sans exactement une base commune avec develop ne vaut que pour son sommet : `rendre`, jamais
+# `different`, qui essaierait le second critère.
+if [ "$B" = develop ]; then
+  sortie=$(p merge-base --all "$V" "$cible" 2>/dev/null) && rc=0 || rc=$?
+  decouper "$sortie"
+  case $rc in
+    0)
+      [ "${#LIGNES[@]}" -ge 1 ] || illisible "bases communes de V ($(court "$V")) avec origin/$B illisibles"
+      for l in "${LIGNES[@]}"; do [[ "$l" =~ $SHA ]] || illisible "bases communes de V ($(court "$V")) avec origin/$B illisibles"; done
+      [ "${#LIGNES[@]}" = 1 ] || rendre 20 différent "V ($(court "$V")) a plusieurs bases communes avec origin/$B : son verdict ne vaut que pour lui"
+      ;;
+    1) rendre 20 différent "V ($(court "$V")) n'a aucune base commune avec origin/$B : son verdict ne vaut que pour lui" ;;
+    *) illisible "git merge-base --all en échec ($rc) sur V ($(court "$V"))" ;;
+  esac
+fi
 
 # La ligne des premiers parents de T, du plus ancien au plus récent : le chemin est ce qui suit V.
 sortie=$(p rev-list --first-parent --reverse "$T" 2>/dev/null) || illisible "git rev-list --first-parent en échec"
