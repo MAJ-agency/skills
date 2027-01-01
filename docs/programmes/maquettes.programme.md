@@ -67,6 +67,7 @@ Tour 3, validé par le produit le 2027-01-01 (« Oui à tout »). P-8 à P-25 so
 - P-24 — Quatre états sont dessinés quand ils existent : normal, vide, refus ou erreur, chargé ; le mobile s'ajoute si le persona l'utilise.
 - P-25 — Chaque livraison joint une capture de l'écran réel, que l'agent de revue compare à la planche ; aucune comparaison au pixel près.
 - P-26 — 2027-01-01. La spec du chantier 1 est validée ; sa mise en œuvre se décide avec l'architecte qui crée le paquet des skills (`docs/programmes/preuves-sans-anchorpost.programme.md`). Écrit dans `docs/issues/maquette/maquette.spec.md` et dans `## Chantiers`.
+- P-27 — 2027-01-01. Le programme ouvre ses PR dans `MAJ-agency/skills`, d'abord celle de la spec et de la carte, puis une par ticket, et l'architecte en donne l'ordre de fusion une fois chacune relue. Écrit dans cette ligne seule.
 
 ## Fog
 
@@ -108,3 +109,4 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-01 — Tour 3 validé, grilling fini. Vérifié pour la spec : les 157 planches du projet pilote s'affichent dans un navigateur, réseau coupé, aucune vide. Spec du chantier 1 écrite, soumise au produit.
 - 2027-01-01 — Spec du chantier 1 validée par le produit. Question envoyée à l'architecte du paquet des skills ; aucun conducteur lancé.
 - 2027-01-01 — Réponse de l'architecte du paquet : ordre, versions et fichiers à éviter inscrits dans la spec (A-15 à A-20). Essai sur un canevas jetable joué par l'architecte, concluant pour les couleurs et pour la protection des retouches (fait 8). Le nombre de sessions du compte est au plafond ce soir.
+- 2027-01-01 — Accord du produit pour les PR du programme (P-27). PR de la spec et de la carte ouverte en brouillon, relue par un agent neuf avant l'ordre de fusion.
