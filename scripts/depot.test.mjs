@@ -2371,3 +2371,31 @@ test("la repose d'un projet équipé : neuf étapes dans l'ordre, des scripts qu
   const section = skill.slice(skill.indexOf("### Reposer un projet déjà posé"), skill.indexOf("## Étape 2 — au quotidien"));
   assert.ok(section.includes("](references/reposer-un-projet-equipe.md)"));
 });
+
+test("la note de la majeure : ce qui change, puis ce qu'un projet fait, dans l'ordre", () => {
+  const note = readFileSync(join(RACINE, "NOTES-DE-VERSION.md"), "utf8").split(/^## /m).find((n) => n.startsWith("11.0.0 "));
+  assert.ok(note, "NOTES-DE-VERSION.md : la note de la 11.0.0");
+  const texte = plat(note);
+  let position = -1;
+  for (const attendu of [
+    "### Ce qui change",
+    "Les tests du plugin quittent les projets.",
+    "Un relevé absent est refusé.",
+    "`check:tests-du-projet` remplace `check:bancs`.",
+    "`tests` d'une déclaration nomme au moins un `*.test.mjs`",
+    "Trois vérifications disparaissent des projets",
+    "`commitlint.config.mjs`",
+    "`.husky/pre-push`",
+    "Stryker",
+    "### Ce qu'un projet fait pour en profiter",
+    "`reposer-un-projet-equipe.md`",
+    "`Sensibles:`",
+    DECLARATION_DE_LA_BASE_LOCALE,
+    "`machines.qualite`",
+    "PR ouvertes",
+  ]) {
+    const i = texte.indexOf(attendu, position + 1);
+    assert.ok(i > position, `absent, ou hors de l'ordre : ${attendu}`);
+    position = i;
+  }
+});
