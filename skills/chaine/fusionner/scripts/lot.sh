@@ -10,8 +10,8 @@
 #      régime 8 et éligible (`passer.sh --eligibilite` : verdict validé pour son sommet, gardes des sensibles, migrations…),
 #      et ne touche ni un chemin sensible (`cheminsSensibles` de develop), ni le dossier des migrations (`migrations`), ni
 #      `.claude/`, ni un fichier d'outillage (`FICHIERS_JAMAIS_DOCUMENTAIRES` : manifestes, verrou, configuration), ni un
-#      fichier qu'une PR déjà prise touche (index générés exceptés), et a exactement une base commune avec develop
-#      (`base_avec_develop`), sans quoi la liste de ses fichiers peut en taire. La PREMIÈRE candidate non groupable : aucun lot,
+#      fichier qu'une PR déjà prise touche (index générés exceptés), et a une seule base commune avec develop, sur
+#      sa ligne principale (`base_avec_cible`), sans quoi la liste de ses fichiers peut en taire. La PREMIÈRE candidate non groupable : aucun lot,
 #      `classique #<n>`, sortie 7 (l'ordre de la file ne se perd jamais). Une suivante non groupable reste pour plus tard.
 #      Le verrou du passage (`prendre_passage`) est posé sur chaque PR prise, avant son éligibilité.
 #   2. Construction : `capitaine/lot-<n>` part d'origin/develop ; chaque PR prise y est FUSIONNÉE (commit de merge, jamais
@@ -280,7 +280,8 @@ sans_commit_du_lot() { # <sha> <réf>
   local communes b rc
   communes=$(git merge-base --all "$1" "$2" 2>/dev/null) && rc=0 || rc=$?
   [ "$rc" -le 1 ] || return 2
-  [ "$rc" = 0 ] || return 1
+  # Un objet manquant sort en 1 lui aussi : `git rev-list`, qui lit les mêmes commits, échoue alors (`base_avec_cible`).
+  if [ "$rc" = 1 ]; then git rev-list --count "$1" "$2" >/dev/null 2>&1 || return 2; return 1; fi
   for b in $communes; do
     git merge-base --is-ancestor "$b" origin/develop 2>/dev/null && rc=0 || rc=$?
     case $rc in 0) ;; 1) return 1 ;; *) return 2 ;; esac
@@ -655,7 +656,7 @@ for n in "${reserve[@]}"; do
     [ "$(git rev-parse "origin/$tete")" = "$sha" ] || motif="a reçu un push pendant le choix"
   fi
   if [ -z "$motif" ]; then
-    depart=$(base_avec_develop "$sha") && rc=0 || rc=$?
+    depart=$(base_avec_cible "$sha" develop) && rc=0 || rc=$?
     case $rc in
       0) ;;
       1) motif=$depart ;;

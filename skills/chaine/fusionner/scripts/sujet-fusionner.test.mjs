@@ -4,10 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
-const { depotJouet, script: scriptDe } = await import(
+const { brancheAuCommitRecu, depotJouet, script: scriptDe, sousPrQuiARecuDevelop } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url))
     ? "./depot-jouet.mjs"
     : "../../sujet/scripts/depot-jouet.mjs"
@@ -1780,4 +1781,136 @@ test("sujet.sh fusionner : une sous-PR figée sort en 5 sur « CI figée » sans
   }
   assert.equal(d.etat().pulls[0].merged_at ?? null, null);
   assert.deepEqual(ecritures(d), [], "ni fusion, ni renvoi");
+});
+
+// ── Une seule base commune entre la sous-PR et son sujet, sur la ligne principale du sujet ───────────────────────
+const { ecrireDistribution } = await import(pathToFileURL(scriptDe("fusionner", "decision-relecteur.mjs")).href);
+const { ecrireVerdict } = await import(pathToFileURL(scriptDe("fusionner", "verdict.mjs")).href);
+const PLUSIEURS = /^#80 : plusieurs bases communes avec sujet\/lot : fusionner sujet\/lot dans la branche, puis redemander la relecture$/;
+const HORS_LIGNE = /^#80 : la base commune avec sujet\/lot n'est pas sur sa ligne principale : fusionner sujet\/lot dans la branche, puis redemander la relecture$/;
+const fin = (r) => r.stdout.trim().split("\n").at(-1);
+const teteDe = (d, branche) => d.git("ls-remote", "origin", `refs/heads/${branche}`).split("\t")[0];
+const ouvrir80 = (d, { plus = {}, ...autres } = {}) =>
+  d.github({
+    exiges: ["qualite"],
+    checks: { "*": { qualite: "SUCCESS" } },
+    pulls: [{ number: 80, title: "docs(lot): sous", head: "feat/sous", base: "sujet/lot", labels: ["à-fusionner"], body: "## Revue de ticket\n\nRien de bloquant.\n", ...plus }],
+    ...autres,
+  });
+// Ni fusion, ni renvoi, ni push sur la sous-PR.
+const dehors = (d, sha) => {
+  assert.equal(teteDe(d, "feat/sous"), sha, "rien n'est poussé sur la sous-PR");
+  assert.deepEqual(ecritures(d), [], "ni fusion, ni étiquette, ni commentaire");
+};
+// Le contrat du régime 8 sur develop, avant toute branche ; un verdict validé au sommet `sommet`.
+const enRegime8 = (contrat = {}) => {
+  const d = depotJouet();
+  d.ecrire(".claude/chaine.json", JSON.stringify({ relecture: { depuis: "2026-11-17T09:00:00Z" }, ...contrat }));
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  return d;
+};
+const relue = (sommet) => [
+  ecrireDistribution({ tour: 1, sommet, sessions: ["session_rel1"], exiges: 1 }),
+  `${ecrireVerdict({ sommet, tour: 1, verdict: "validé", bloquants: 0, session: "session_rel1", securite: "lancée" })}\n\n- constats`,
+];
+const vraiGit = (d) => spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
+
+test("fusionner : la sous-PR a reçu un develop que son sujet n'a pas ; le sujet, rafraîchi, a des commits à lui : sortie 4, rien n'est poussé sur la sous-PR ; sans commit à lui, elle entre", () => {
+  const d = depotJouet();
+  const { sha, avance } = sousPrQuiARecuDevelop(d, "feat/sous", "docs/x.md", { annule: false });
+  ouvrir80(d);
+  const r = d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(r.stdout, /^sujet\/lot à jour avec develop/m);
+  assert.match(fin(r), PLUSIEURS);
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.git("merge-base", "--is-ancestor", avance, "origin/sujet/lot"), "", "le sujet est rafraîchi : le remède fonctionne");
+  dehors(d, sha);
+
+  const s = depotJouet();
+  sousPrQuiARecuDevelop(s, "feat/sous", "docs/x.md", { annule: false, propre: false });
+  ouvrir80(s);
+  const t = s.lancer(SUJET, "fusionner", "80");
+  assert.equal(t.status, 0, t.stdout + t.stderr);
+  assert.match(t.stdout, /#80 fusionnée dans sujet\/lot/);
+});
+
+test("fusionner : le sujet reçoit par un merge un commit de la sous-PR pendant la CI : sortie 4, rien n'est poussé sur la sous-PR", () => {
+  const d = depotJouet();
+  d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+  const { sha, recevoir } = brancheAuCommitRecu(d, "feat/sous", "docs/x.md", { cible: "sujet/lot" });
+  const vers = recevoir("ailleurs");
+  ouvrir80(d, { checks: { "*": { qualite: ["IN_PROGRESS", "SUCCESS"] } }, pendantCi: [{ lectures: 2, branche: "sujet/lot", vers }] });
+  const r = d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(fin(r), HORS_LIGNE);
+  assert.ok(d.etat().lectures[sha] >= 2, "la CI a été attendue");
+  assert.equal(teteDe(d, "sujet/lot"), vers);
+  dehors(d, sha);
+});
+
+test("fusionner : sous l'ascendance documentaire, qui dispense de la mise à jour, le sujet reçoit un commit de la sous-PR par un merge, pendant la CI ou pendant la relecture du verdict : sortie 4", () => {
+  for (const moment of ["pendant la CI", "pendant la relecture du verdict"]) {
+    const d = enRegime8({ ascendanceDocumentaire: REGLAGE_DOC });
+    d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+    const { sha, recevoir } = brancheAuCommitRecu(d, "feat/sous", "docs/x.md", { cible: "sujet/lot", annule: false });
+    d.branche("sujet/lot", "origin/sujet/lot", { [CARTE_DOC]: "# carte\n" });
+    const vers = recevoir("ailleurs");
+    d.git("switch", "-q", "--detach", "origin/develop");
+    ouvrir80(d, { plus: { commentaires: relue(sha) }, ...(moment === "pendant la CI" ? { pendantCi: [{ lectures: 1, branche: "sujet/lot", vers }] } : {}) });
+    if (moment !== "pendant la CI") {
+      // La revue relit les sujets par `fetch --prune` : au premier contrôle, puis juste avant la fusion.
+      const f = join(d.racine, "relectures");
+      const vrai = vraiGit(d);
+      writeFileSync(f, "");
+      writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "fetch -q --prune origin "*) echo x >> "${f}"; [ "$(wc -l < "${f}")" != 2 ] || ${vrai} --git-dir "${d.origine}" update-ref refs/heads/sujet/lot ${vers} ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+    }
+    const r = d.lancer(SUJET, "fusionner", "80");
+    rmSync(join(d.racine, "bin", "git"), { force: true });
+    assert.equal(r.status, 4, `${moment} : ${r.stdout}${r.stderr}`);
+    assert.match(fin(r), HORS_LIGNE);
+    assert.match(r.stdout, /^ASCENDANCE DOCUMENTAIRE : #80 en retard/m);
+    assert.equal(teteDe(d, "sujet/lot"), vers);
+    dehors(d, sha);
+  }
+});
+
+test("fusionner : deux bases communes avec le sujet, l'auteur fusionne le sujet dans sa branche : l'ancien verdict ne vaut plus (sortie 4) ; relue à ce sommet, la sous-PR entre", () => {
+  const d = enRegime8();
+  const { sha, recevoir } = sousPrQuiARecuDevelop(d, "feat/sous", "docs/x.md");
+  recevoir();
+  ouvrir80(d, { plus: { commentaires: relue(sha) } });
+  const refus = d.lancer(SUJET, "fusionner", "80");
+  assert.equal(refus.status, 4, refus.stdout + refus.stderr);
+  assert.match(fin(refus), PLUSIEURS);
+  d.git("switch", "-q", "--detach", sha);
+  d.git("merge", "-q", "--no-edit", "origin/sujet/lot");
+  const T = d.git("rev-parse", "HEAD");
+  d.git("push", "-q", "origin", `${T}:refs/heads/feat/sous`);
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const r = d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(fin(r), /aucun tour de relecture validé pour le contenu de ce sommet/);
+  dehors(d, T);
+  ouvrir80(d, { plus: { commentaires: relue(T) } });
+  const s = d.lancer(SUJET, "fusionner", "80");
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+  assert.match(s.stdout, /#80 fusionnée dans sujet\/lot/);
+});
+
+test("fusionner et relancer : git en panne au contrôle des bases communes, au jugement des fichiers puis avant la mise à jour : sortie 11, aucun renvoi", () => {
+  for (const [commande, k] of [["fusionner", 1], ["fusionner", 2], ["relancer", 1]]) {
+    const { d, ancien } = sousPrEnRetard({ "apps/a.ts": "export const a = 1;\n" });
+    const f = join(d.racine, "bases");
+    const vrai = vraiGit(d);
+    writeFileSync(f, "");
+    writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "merge-base --all "*" origin/sujet/lot") echo x >> "${f}"; [ "$(wc -l < "${f}")" -lt ${k} ] || exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+    const r = d.lancer(SUJET, commande, "80");
+    rmSync(join(d.racine, "bin", "git"));
+    assert.equal(r.status, 11, `${commande} ${k} : ${r.stdout}${r.stderr}`);
+    assert.match(fin(r), /^#80 : bases communes avec sujet\/lot illisibles sur cette machine \(git en échec\), côté capitaine : sous-PR laissée dans la file$/);
+    dehors(d, ancien);
+  }
 });

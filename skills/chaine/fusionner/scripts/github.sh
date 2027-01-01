@@ -873,19 +873,30 @@ revue_du_capitaine() {
   return "$rc"
 }
 
-# La base commune de <sha> avec origin/develop, d'où part la liste des fichiers d'une PR. Git peut en trouver plusieurs, quand
-# develop a reçu un commit de la PR et elle un commit de develop : le diff part de l'une, `git merge` les lit toutes, et ce que
-# la PR annule manque à la liste. Retours : 0, la base sur la sortie ; 1, pas exactement une, le motif du refus et son remède
-# sur la sortie ; 2, git en panne, rien n'est jugé. L'appelant a complété un clone superficiel : tronquée, l'histoire
-# donnerait de fausses bases.
-base_avec_develop() {
-  local bases rc
-  bases=$(git merge-base --all "$1" origin/develop 2>/dev/null) && rc=0 || rc=$?
+# La base commune de <sommet> avec origin/<cible>, d'où part la liste des fichiers d'une PR : `base_avec_cible <sommet> <cible>`.
+# Une seule, et sur la ligne des premiers parents de la cible : alors la fusion ne change dans la cible que ce que montre le diff
+# depuis cette base. À plusieurs, le diff part de l'une, `git merge` les lit toutes, et ce que la PR annule manque à la liste.
+# Hors de la ligne principale, un commit de la PR est entré dans la cible par un autre chemin : la base n'est plus celle du diff
+# relu. Le contrôle se rejoue donc chaque fois que la cible est relue, et avant toute mise à jour, qui efface la trace.
+# Retours : 0, la base sur la sortie ; 1, le motif du refus et son remède sur la sortie ; 2, git en panne, rien n'est jugé.
+# Un objet manquant fait sortir `git merge-base --all` en 1, comme l'absence de base (git 2.43.0) : `git rev-list --count`, qui
+# lit les mêmes commits, sort alors en échec, et c'est une panne. L'appelant a complété un clone superficiel : tronquée,
+# l'histoire donnerait de fausses bases.
+base_avec_cible() {
+  local sommet=$1 cible=$2 bases ligne rc
+  bases=$(git merge-base --all "$sommet" "origin/$cible" 2>/dev/null) && rc=0 || rc=$?
   case $rc:$bases in
     0:) return 2 ;;
-    0:*$'\n'*) echo "plusieurs bases communes avec develop : fusionner develop dans la branche, puis redemander la relecture"; return 1 ;;
-    0:*) printf '%s\n' "$bases" ;;
-    1:) echo "aucune base commune avec develop : fusionner develop dans la branche (git merge --allow-unrelated-histories), puis redemander la relecture"; return 1 ;;
+    0:*$'\n'*) echo "plusieurs bases communes avec $cible : fusionner $cible dans la branche, puis redemander la relecture"; return 1 ;;
+    0:*)
+      ligne=$(git rev-list --first-parent "origin/$cible" 2>/dev/null) && [ -n "$ligne" ] || return 2
+      [[ $'\n'"$ligne"$'\n' == *$'\n'"$bases"$'\n'* ]] ||
+        { echo "la base commune avec $cible n'est pas sur sa ligne principale : fusionner $cible dans la branche, puis redemander la relecture"; return 1; }
+      printf '%s\n' "$bases" ;;
+    1:)
+      git rev-list --count "$sommet" "origin/$cible" >/dev/null 2>&1 || return 2
+      echo "aucune base commune avec $cible : fusionner $cible dans la branche (git merge --allow-unrelated-histories), puis redemander la relecture"
+      return 1 ;;
     *) return 2 ;;
   esac
 }

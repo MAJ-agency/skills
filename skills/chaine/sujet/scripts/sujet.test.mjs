@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { GRAMMAIRE, depotJouet, outilsDeMacos, script } from "./depot-jouet.mjs";
+import { GRAMMAIRE, brancheAuCommitRecu, depotJouet, outilsDeMacos, script, sousPrQuiARecuDevelop } from "./depot-jouet.mjs";
 
 const SCRIPT = script("sujet", "sujet.sh");
 const { ecrireSegment, ecrireVerdict } = await import(
@@ -1518,4 +1518,110 @@ test("etat avec l'awk de macOS : une PR empilée sur l'une de plusieurs sous-PR 
   const r = d.lancer(SCRIPT, "etat");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^demo\t1\t0\t#5/m, r.stdout);
+});
+
+// ── Une seule base commune avec la cible, sur sa ligne principale (`base_avec_cible` de github.sh) ──────────────
+const motifDe = (cible) => ({
+  plusieurs: `plusieurs bases communes avec ${cible} : fusionner ${cible} dans la branche, puis redemander la relecture`,
+  horsLigne: `la base commune avec ${cible} n'est pas sur sa ligne principale : fusionner ${cible} dans la branche, puis redemander la relecture`,
+});
+const derniere = (r) => r.stdout.trim().split("\n").at(-1);
+const teteDistante = (d, branche) => d.git("ls-remote", "origin", `refs/heads/${branche}`).split("\t")[0];
+const avecSujet = () => {
+  const d = depotJouet();
+  d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+  return d;
+};
+
+test("a-juger : une sous-PR sans une seule base commune avec son sujet, sur sa ligne principale, sort en 4 avec le motif, même si elle n'annule rien ; tant que le sujet n'a pas reçu son develop, la liste", () => {
+  for (const annule of [true, false]) {
+    const d = depotJouet();
+    const { sha, recevoir } = sousPrQuiARecuDevelop(d, "feat/a", "docs/x.md", { annule });
+    const avant = d.lancer(SCRIPT, "a-juger", sha, "sujet/lot", "40");
+    assert.deepEqual([avant.status, avant.stdout], [0, annule ? "docs/a.md\n" : "docs/a.md\ndocs/x.md\n"], avant.stderr);
+    recevoir();
+    const r = d.lancer(SCRIPT, "a-juger", sha, "sujet/lot", "40");
+    assert.deepEqual([r.status, r.stdout], [4, `#40 : ${motifDe("sujet/lot").plusieurs}\n`], r.stderr);
+  }
+  const d = avecSujet();
+  const { sha, recevoir } = brancheAuCommitRecu(d, "feat/a", "docs/x.md", { cible: "sujet/lot" });
+  assert.equal(d.lancer(SCRIPT, "a-juger", sha, "sujet/lot", "40").stdout, "docs/a.md\n");
+  recevoir();
+  const r = d.lancer(SCRIPT, "a-juger", sha, "sujet/lot", "40");
+  assert.deepEqual([r.status, r.stdout], [4, `#40 : ${motifDe("sujet/lot").horsLigne}\n`], r.stderr);
+});
+
+test("relancer, avec et sans --brouillon, puis avec un conflit : la base commune hors de la ligne principale sort en 4 avant toute mise à jour et avant le conflit, rien n'est poussé", () => {
+  for (const brouillon of [false, true])
+    for (const conflit of [false, true])
+      for (const cible of brouillon ? ["sujet/lot", "develop"] : ["sujet/lot"]) {
+        const d = avecSujet();
+        const { sha, recevoir } = brancheAuCommitRecu(d, "feat/a", "docs/x.md", { cible, conflit });
+        recevoir();
+        d.github({ pulls: [{ number: 40, title: "docs: a", head: "feat/a", base: cible, labels: ["à-fusionner"], draft: brouillon }] });
+        const r = d.lancer(SCRIPT, "relancer", ...(brouillon ? ["--brouillon"] : []), "40");
+        const cas = `brouillon ${brouillon}, conflit ${conflit}, ${cible}`;
+        assert.equal(r.status, 4, `${cas} : ${r.stdout}${r.stderr}`);
+        assert.equal(derniere(r), `#40 : ${motifDe(cible).horsLigne}`, cas);
+        assert.equal(teteDistante(d, "feat/a"), sha, cas);
+      }
+});
+
+test("relancer --brouillon : une livraison de sujet, `sujet/<nom>` ou `livraison/<nom>-<date>` prouvée, n'est pas tenue à la règle : mise à jour faite ; un nom de livraison sans sujet, si", () => {
+  for (const tete of ["sujet/lot", "livraison/lot-20261117-1200", "livraison/fantome-20261117-1200"]) {
+    const d = depotJouet();
+    const { sha, recevoir } = brancheAuCommitRecu(d, tete, "docs/x.md");
+    if (tete.startsWith("livraison/lot")) d.git("push", "-q", "origin", `${sha}:refs/heads/sujet/lot`);
+    recevoir();
+    d.github({ pulls: [{ number: 40, title: "feat: lot", head: tete, base: "develop", labels: ["à-fusionner"], draft: true }] });
+    const r = d.lancer(SCRIPT, "relancer", "--brouillon", "40");
+    if (tete.includes("fantome")) {
+      assert.equal(r.status, 4, r.stdout + r.stderr);
+      assert.equal(derniere(r), `#40 : ${motifDe("develop").horsLigne}`);
+      assert.equal(teteDistante(d, tete), sha);
+    } else {
+      assert.equal(r.status, 0, `${tete} : ${r.stdout}${r.stderr}`);
+      assert.match(r.stdout, /#40 en retard sur develop : mise à jour poussée/);
+      assert.notEqual(teteDistante(d, tete), sha);
+    }
+  }
+});
+
+test("regrouper et ouvrir --specs : une PR partie d'un develop que le sujet a reçu par une fusion est reciblée, et son commentaire donne le motif et le remède ; sur un sujet neuf, rien à faire", () => {
+  // Le sujet a un commit à lui, puis reçoit le sommet de develop, d'où part la PR.
+  const monter = () => {
+    const d = avecSujet();
+    d.branche("develop", "origin/develop", { "docs/d.md": "d\n" });
+    d.branche("feat/a", "origin/develop", { "docs/a.md": "a\n" });
+    d.git("switch", "-q", "--detach", "origin/develop");
+    d.github({ pulls: [{ number: 40, title: "docs: a", head: "feat/a", base: "develop", labels: [] }] });
+    return d;
+  };
+  const commentaires = (d) => d.etat().pulls[0].commentaires ?? [];
+  const { horsLigne } = motifDe("sujet/lot");
+
+  const d = monter();
+  const r = d.lancer(SCRIPT, "regrouper", "lot", "40");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(d.etat().pulls[0].base, "sujet/lot");
+  assert.equal(commentaires(d).length, 1);
+  assert.ok(commentaires(d)[0].includes(horsLigne), commentaires(d)[0]);
+  assert.doesNotMatch(commentaires(d)[0], /Rien à faire côté session/);
+
+  const s = monter();
+  assert.equal(s.lancer(SCRIPT, "rafraichir", "lot").status, 0);
+  s.git("switch", "-q", "--detach", "origin/develop");
+  const o = s.lancer(SCRIPT, "ouvrir", "lot", "--specs", "40");
+  assert.equal(o.status, 0, o.stdout + o.stderr);
+  assert.equal(s.etat().pulls[0].base, "sujet/lot");
+  assert.equal(commentaires(s).length, 1);
+  assert.ok(commentaires(s)[0].includes(horsLigne), commentaires(s)[0]);
+
+  const neuf = monter();
+  assert.equal(neuf.lancer(SCRIPT, "regrouper", "neuf", "40").status, 0);
+  assert.match(commentaires(neuf)[0], /avec le reste du sujet\. Rien à faire côté session ; une suite/);
+  const specs = monter();
+  assert.equal(specs.lancer(SCRIPT, "ouvrir", "neuf", "--specs", "40").status, 0);
+  assert.equal(specs.etat().pulls[0].base, "sujet/neuf");
+  assert.deepEqual(commentaires(specs), [], "rien à dire : aucun commentaire");
 });

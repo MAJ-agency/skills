@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
-const { brancheOrpheline, brancheQuiAnnule, depotJouet, dossierTemporaire, script } = await import(
+const { brancheAuCommitRecu, brancheOrpheline, brancheQuiAnnule, depotJouet, dossierTemporaire, script, sousPrQuiARecuDevelop } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url)) ? "./depot-jouet.mjs" : "../../sujet/scripts/depot-jouet.mjs"
 );
 
@@ -186,7 +186,7 @@ function deuxBases(d) {
   };
   return { V, T0, rafraichir };
 }
-test("deux bases de fusion : la sous-PR a fusionné develop elle-même, différent avant comme après que le sujet l'a reçu (S2) ; mise à jour ensuite avec le sujet, ses changements propres redeviennent ceux de V : même", () => {
+test("deux bases de fusion : la sous-PR a fusionné develop elle-même, différent avant comme après que le sujet l'a reçu (S2) ; mise à jour ensuite avec le sujet, ses changements propres redeviennent ceux de V : même ; un verdict rendu à deux bases ne vaut que pour lui", () => {
   const d = depotJouet();
   const { V, T0, rafraichir } = deuxBases(d);
   const lateral = /second parent .* pas sur la ligne des premiers parents de origin\/sujet\/x/;
@@ -198,7 +198,7 @@ test("deux bases de fusion : la sous-PR a fusionné develop elle-même, différe
   const T1 = miseAJour(d, "travail", "sujet/x", rien);
   // Le chemin de V à T1 garde la fusion latérale, mais ce que la sous-PR change par rapport au sujet est ce que V changeait.
   estMeme(juger(d, V, T1, "sujet/x"), /^changements propres identiques de V à T \(git range-diff, base origin\/sujet\/x\) : la fusion .* second parent/);
-  estMeme(juger(d, T0, T1, "sujet/x"), /1 fusion\(s\) de origin\/sujet\/x/); // un verdict rendu sur T0 tient
+  estDifferent(juger(d, T0, T1, "sujet/x"), /^V .* a plusieurs bases communes avec origin\/sujet\/x/); // un verdict rendu sur T0
 });
 
 test("une sous-PR mise à jour avec son sujet, après que le sujet a reçu develop : même", () => {
@@ -649,11 +649,6 @@ test("une PR bâtie sur un sujet livré entre-temps : le conflit résolu au cont
   pousser(d, "sujet/s", { "docs/registre.md": `${lettres}ligneS\n` });
   const V = pousser(d, "feat/a", { "docs/registre.md": `ligneP\n${lettres}ligneS\n` }, "origin/sujet/s"); // PR vers develop, partie du sujet
   const DK = pousser(d, "develop", { "docs/registre.md": `ligneK\n${lettres}` });
-  d.git("switch", "-q", "-C", "develop", "origin/develop");
-  d.git("merge", "-q", "--no-ff", "--no-edit", "origin/sujet/s"); // le sujet est livré : la cible porte ligneS
-  d.git("push", "-q", "origin", "HEAD:refs/heads/develop");
-  d.git("fetch", "-q", "origin");
-  assert.match(d.git("show", "origin/develop:docs/registre.md"), /ligneS/);
   // DK a été le sommet de la cible et n'est pas un ancêtre de V : S2 l'admet. La fusion calculée est en conflit
   // sur le registre ; l'attaque y met celui de DK, qui n'a jamais porté ligneS.
   const calcule = spawnSync("git", ["merge-tree", "--write-tree", V, DK], { cwd: d.travail, env: d.env, encoding: "utf8" });
@@ -664,6 +659,13 @@ test("une PR bâtie sur un sujet livré entre-temps : le conflit résolu au cont
   d.git("read-tree", "HEAD");
   assert.doesNotMatch(d.git("show", `${T}:docs/registre.md`), /ligneS/, "le sommet a perdu la ligne du sujet");
   estDifferent(juger(d, V, T), /docs\/registre\.md, index sans commande ou déclaré par motif, se juge comme tout fichier/);
+  // Le sujet livré, la cible porte ligneS : la base de V est le sommet du sujet, entré par un second parent.
+  d.git("switch", "-q", "-C", "develop", "origin/develop");
+  d.git("merge", "-q", "--no-ff", "--no-edit", "origin/sujet/s");
+  d.git("push", "-q", "origin", "HEAD:refs/heads/develop");
+  d.git("fetch", "-q", "origin");
+  assert.match(d.git("show", "origin/develop:docs/registre.md"), /ligneS/);
+  estDifferent(juger(d, V, T), /^la base commune de V .* avec origin\/develop n'est pas sur sa ligne principale/);
 });
 
 test("un sous-module déplacé après V : différent, quoi que disent .gitmodules et diff.ignoreSubmodules", () => {
@@ -1491,4 +1493,40 @@ test("V sans exactement une base commune avec develop : différent, même après
   o.git("switch", "-q", "-C", "feat/o", "origin/feat/o");
   o.git("merge", "-q", "--no-edit", "--allow-unrelated-histories", "origin/develop");
   estDifferent(juger(o, W, o.git("rev-parse", "HEAD")), /^V .* n'a aucune base commune avec origin\/develop/);
+});
+
+test("V dont la base commune avec la cible est hors de sa ligne principale, ou multiple, cible develop puis sujet : différent, même après une mise à jour par la cible", () => {
+  for (const cible of ["develop", "sujet/lot"]) {
+    const d = depotJouet();
+    if (cible !== "develop") pousser(d, cible, { "docs/lot.md": "lot\n" });
+    const { sha: V, recevoir } = brancheAuCommitRecu(d, "feat/a", "apps/x.ts", { cible });
+    recevoir();
+    const T = miseAJour(d, "feat/a", cible, rien);
+    estDifferent(juger(d, V, T, cible), new RegExp(`^la base commune de V .* avec origin/${cible} n'est pas sur sa ligne principale`));
+    estMeme(juger(d, V, V, cible), /^V est T$/);
+  }
+  const d = depotJouet();
+  const { sha: V, recevoir } = sousPrQuiARecuDevelop(d, "feat/a", "apps/x.ts");
+  recevoir();
+  const T = miseAJour(d, "feat/a", "sujet/lot", rien);
+  estDifferent(juger(d, V, T, "sujet/lot"), /^V .* a plusieurs bases communes avec origin\/sujet\/lot/);
+  fauxGit(d, `case "$*" in *"merge-base --all ${V}"*) exit 128 ;; esac`);
+  estIllisible(juger(d, V, T, "sujet/lot"), /git merge-base --all en échec/);
+});
+
+test("un objet manquant, que git merge-base --all rend comme « aucune base commune » : illisible, jamais différent", () => {
+  const d = depotJouet();
+  const V = pousser(d, "feat/a", { "apps/a.ts": "a\n" });
+  const T = pousser(d, "feat/a", { "apps/a.ts": "a2\n" });
+  // develop reçoit une branche par un merge ; il manque le premier commit de cette branche, hors de sa ligne principale.
+  const manquant = d.branche("autre", "origin/develop", { "docs/o.md": "1\n" });
+  d.branche("autre", "origin/autre", { "docs/o.md": "2\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.git("merge", "-q", "--no-ff", "--no-edit", "origin/autre");
+  d.git("push", "-q", "origin", "HEAD:refs/heads/develop");
+  d.git("fetch", "-q", "origin");
+  rmSync(join(d.travail, ".git", "objects", manquant.slice(0, 2), manquant.slice(2)));
+  const brut = spawnSync("git", ["merge-base", "--all", V, "origin/develop"], { cwd: d.travail, env: d.env, encoding: "utf8" });
+  assert.deepEqual([brut.status, brut.stdout], [1, ""], "git sort comme pour « aucune base »");
+  estIllisible(juger(d, V, T), /^histoire de V .* illisible/);
 });

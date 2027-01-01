@@ -8,8 +8,9 @@
 #      régime 8 un tour de relecture validé pour le contenu de son sommet (le verdict, premier des deux contrôles,
 #      A-105) ; base = develop, ou branche d'une PR déjà fusionnée (pile) → reciblée sur develop
 #      juste avant le push (un renvoi garde la parente comme base ; en régime 8, une pile est renvoyée).
-#      Une seule base commune avec develop (`base_avec_develop`, github.sh), livraison de sujet exceptée : contrôlée ici, puis
-#      à chaque tour juste avant l'étape 2, develop pouvant recevoir un commit de la PR pendant la CI.
+#      Une seule base commune avec develop, sur sa ligne principale (`base_avec_cible`, github.sh), livraison de sujet
+#      exceptée : contrôlée ici, puis à chaque tour juste avant l'étape 2, develop pouvant recevoir un commit de la PR
+#      pendant la CI.
 #   2. Fusionne origin/develop DANS la branche, jamais de rebase : aucun push forcé
 #      sur la branche d'une autre session. Conflits résolus sans jugement : index
 #      générés (régénérés) ; fichier d'une pile dont un seul côté a changé la version
@@ -27,7 +28,8 @@
 #      Illisible : sortie 3. Le capitaine ne s'en remet pas au réglage « strict » de GitHub.
 #   5 ter. Régime 8 : second contrôle du verdict, sur le sommet fusionné, une fois l'ascendance `à-jour` (A-105) :
 #      la PR relue (sans `à-fusionner` : sautée), ses commentaires relus, un tour validé pour ce sommet exigé ; une
-#      mise à jour du capitaine (fusion de develop, index régénérés) garde le verdict (« même contenu propre »).
+#      mise à jour du capitaine (fusion de develop, index régénérés) garde le verdict (« même contenu propre »). Ce contrôle
+#      relit develop : s'il n'est plus contenu dans le sommet, sortie 5, rien n'entre.
 #   6. Squash lié au sommet testé (`sha`) — commit de merge pour une branche sujet/ ou une
 #      livraison intermédiaire `livraison/<nom>-<date>`, reconnue aussi après sa mise à jour
 #      avec develop (étape 4) : son arbre est celui d'un sommet du sujet fusionné avec develop —,
@@ -57,7 +59,7 @@
 #      commit vide ; boucle.sh la met de côté jusqu'à la fusion suivante, qui la poussera
 #   3  « réglage du dépôt » : une règle de checks exigés vide sur develop (RÉGLAGE DU DÉPÔT de checks_exiges, ticket 91) :
 #      la boucle s'arrête (ARRÊT), jamais une PR mise de côté « sans CI » → un admin règle develop, puis relancer
-#   4  refus que l'auteur peut corriger (pas exactement une base commune avec develop, à l'éligibilité ou à un tour
+#   4  refus que l'auteur peut corriger (base commune avec develop multiple, absente ou hors de sa ligne principale, à l'éligibilité ou à un tour
 #      suivant ; migration plus ancienne que la dernière de develop,
 #      titre trop long, sans section « Revue adversariale », titre de code sur un diff docs seul, lien
 #      symbolique sur un index généré, livraison de sujet qui porte un commit ni du sujet ni de l'outillage
@@ -242,17 +244,18 @@ if [ "$longueur" -gt 120 ]; then
 fi
 
 quitter_capitaine() { git switch -q --detach origin/develop; git branch -q -D "capitaine/$N" 2>/dev/null || true; }
-# Sans exactement une base commune avec develop, la liste des fichiers de la PR peut en taire : la PR n'entre pas. Écrit
-# BASE_DEVELOP. Une livraison de sujet, dispensée du verdict, l'est aussi de ce contrôle.
+# Sans une seule base commune avec develop, sur sa ligne principale, la liste des fichiers de la PR peut en taire : la PR
+# n'entre pas. Écrit BASE_DEVELOP. Une livraison de sujet, dispensée du verdict, l'est aussi de ce contrôle.
 BASE_DEVELOP=''
 tour=0
 exiger_une_base() { # <sommet>
   local rc=0
   [ "$livraison_sujet" = 0 ] || return 0
-  BASE_DEVELOP=$(base_avec_develop "$1") || rc=$?
+  BASE_DEVELOP=$(base_avec_cible "$1" develop) || rc=$?
   [ "$rc" != 0 ] || return 0
-  # Avant le premier tour, l'arbre est celui de qui lance (la session, au pré-contrôle) : rien n'y bouge.
-  [ "$tour" = 0 ] || quitter_capitaine
+  # Avant le premier tour, l'arbre est celui de qui lance (la session, au pré-contrôle) : rien n'y bouge. Un retour à
+  # l'état propre qui échoue (git en panne) ne change pas la sortie.
+  [ "$tour" = 0 ] || quitter_capitaine || true
   [ "$rc" = 1 ] || sortir 5 "bases communes avec develop illisibles sur cette machine (git en échec) : reprise au tour suivant"
   sortir 4 "$BASE_DEVELOP"
 }
@@ -500,6 +503,8 @@ while :; do
       log "develop a bougé pendant la CI : nouvelle mise à jour ($tour sur 2)"
       origine=$sommet ;;
     conflit)
+      # Un conflit et un refus ensemble : le refus passe d'abord, son remède règle les deux.
+      exiger_une_base "$sommet"
       git switch -q --detach origin/develop
       log "conflit avec develop hors index générés :"
       # Seuls les fichiers hors index générés : un index en conflit se régénère, la session n'a rien à y faire.
@@ -527,6 +532,12 @@ if [ "$regime" = 8 ]; then
     *) quitter_capitaine; sortir 7 "PR plus éligible juste avant la fusion ($raison) : sautée" ;;
   esac
   revue=$(git -c core.quotePath=false diff --no-renames --name-only "$(git merge-base "$sommet" origin/develop)" "$sommet" | revue_du_capitaine "$pr_relu" "$sommet" develop) && statut=0 || statut=$?
+  # Cette revue vient de relire develop : avancé depuis l'étape 5 bis, il peut avoir reçu un commit de la PR, et le sommet
+  # n'a pas été testé sur lui. Le tour suivant rejoue les contrôles et dit le motif d'un refus.
+  if [ "$statut" != 5 ] && ! git merge-base --is-ancestor origin/develop "$sommet" 2>/dev/null; then
+    quitter_capitaine || true
+    sortir 5 "develop a bougé pendant la relecture du verdict, ou ne se lit plus sur cette machine : rien n'entre, relancer"
+  fi
   case $statut in
     0) log "verdict relu juste avant la fusion : $(head -n 1 <<<"$revue")" ;;
     1) quitter_capitaine; sortir 4 "$(tail -n 1 <<<"$revue") (contrôle juste avant la fusion)" ;;

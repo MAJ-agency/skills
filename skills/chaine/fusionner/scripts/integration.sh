@@ -10,8 +10,8 @@
 #   --seuil                 le seuil réglé sur origin/develop, 0 si désactivée (sortie 0)
 #   reunir <n>…             les candidates « prête » vers develop, dans l'ordre de la file (boucle.sh les donne) :
 #     1. Étude (integration.mjs choisir) : écartées une PR rouge, en passage (marque `capitaine:passage` vivante : le
-#        retrait de `à-fusionner` ne l'arrête plus, cas vécu #770), sous-PR, livraison, de fourche, sans exactement une
-#        base commune avec develop (`base_avec_develop` : passer.sh la renvoie quand elle passe seule), ou portant une
+#        retrait de `à-fusionner` ne l'arrête plus, cas vécu #770), sous-PR, livraison, de fourche, sans une seule
+#        base commune avec develop, sur sa ligne principale (`base_avec_cible` : passer.sh la renvoie quand elle passe seule), ou portant une
 #        migration au numéro déjà pris par develop ou par une PR retenue avant elle.
 #     2. Construction : `capitaine/integration` part d'origin/develop ; chaque PR y entre par `git merge --no-ff`, son
 #        contenu jamais retouché. Conflit : index générés → pris puis régénérés ; chemin `additifs` → les deux côtés
@@ -28,7 +28,7 @@
 #                           intégration sans la fautive, ou les passe seules), rouvre #n et la renvoie (renvoyer.sh).
 #
 # Sorties : 0 fait · 7 pas d'intégration (désactivée, pas assez de PR réunissables : la boucle continue comme avant)
-#   8 fautive indéterminée · 5 GitHub ou origin illisible, reprise · 3 push ou PR refusés · 6 worktree pas propre
+#   8 fautive indéterminée · 5 GitHub ou origin illisible, ou git en panne au contrôle des bases communes, reprise · 3 push ou PR refusés · 6 worktree pas propre
 #   64 usage ou CAPITAINE_ID
 # =============================================================================
 set -euo pipefail
@@ -187,7 +187,7 @@ for n in "$@"; do
   TETE[$n]=$tete SOMMET[$n]=$sha TITRE[$n]=$(jq -r .title <<<"$pr")
   git_masque fetch -q origin "+refs/heads/$tete:refs/remotes/origin/$tete" || sortir 5 "branche de #$n illisible"
   if [ "$base" = develop ]; then
-    motif=$(base_avec_develop "$sha") && rc=0 || rc=$?
+    motif=$(base_avec_cible "$sha" develop) && rc=0 || rc=$?
     case $rc in
       0) ;;
       1) log "#$n écartée : $motif"; continue ;;

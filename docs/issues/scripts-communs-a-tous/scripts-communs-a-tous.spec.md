@@ -58,3 +58,4 @@ Chaque fichier du projet a été comparé à la version du plugin la plus proche
 9. [La reprise d'un lot vérifie tout son contenu](issues/9-la-reprise-d-un-lot-verifie-tout-son-contenu.issue.md)
 10. [L'avertissement de git sur les greffes](issues/10-avertissement-de-git-sur-les-greffes.issue.md)
 11. [Une PR qui a plusieurs bases communes avec `develop` n'entre pas](issues/11-plusieurs-bases-communes-avec-develop.issue.md)
+12. [Une PR n'entre que si son diff part de la ligne principale de sa cible](issues/12-la-base-sur-la-ligne-principale.issue.md)

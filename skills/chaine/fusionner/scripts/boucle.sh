@@ -550,7 +550,7 @@ fourche_sautee() { # <n> <fichier de la sortie>
 # `brouillon_a_jour <n> <base>` : sortie 0, le brouillon peut sortir (à jour, mis à jour à l'instant, ou base qui n'exige
 # pas une branche à jour) ; 1, il ne sort pas à ce tour. La base décide par `exige_branche_a_jour` (github.sh) ; règle
 # illisible : mise à jour. Le geste est `sujet.sh relancer --brouillon` : index régénérés, push en avance rapide. Un
-# conflit hors index (2) renvoie la PR, qui reste en brouillon ; tout autre échec la laisse en brouillon et dans la file,
+# conflit hors index (2) ou un refus que l'auteur corrige (4, `refus.sh`) renvoie la PR, qui reste en brouillon ; tout autre échec la laisse en brouillon et dans la file,
 # dit sur une ligne BROUILLON NON MIS À JOUR, repris au tour suivant, sans renvoi. L'échéance se relit avant la mise à
 # jour, qui rejoue le pre-push. `exige_lue` (traiter_sujets) garde la réponse pour develop, lue une fois par tour.
 brouillon_a_jour() {
@@ -572,6 +572,7 @@ brouillon_a_jour() {
     2)
       fichiers=$(fichiers_en_conflit "$base" "$sortie")
       bash "$outils/renvoyer.sh" "$n" "conflit avec $base hors index générés : ${fichiers:-voir la sortie de sujet.sh relancer}. Fusionner $base dans la branche et le résoudre ; la PR reste en brouillon" ;;
+    4) bash "$outils/refus.sh" "$n" "$sortie" ;; # que l'auteur corrige (base commune, tête gardée) : renvoyée avec le motif
     *)
       fin=$({ grep . "$sortie" || true; } | tail -n 1 | tr -d '\r')
       echo "[#$n] BROUILLON NON MIS À JOUR (sortie $rc) : ${fin:-aucun motif écrit} ; laissée en brouillon et dans la file, reprise au tour suivant (aucun renvoi)" ;;

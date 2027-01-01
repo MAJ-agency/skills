@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
-const { depotJouet, script: scriptDe } = await import(
+const { brancheAuCommitRecu, depotJouet, script: scriptDe } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url))
     ? "./depot-jouet.mjs"
     : "../../sujet/scripts/depot-jouet.mjs"
@@ -198,6 +198,18 @@ for (const base of ["develop", "sujet/lot"])
     assert.equal(distant(d, "feat/pr-50"), sommet);
     assert.equal(pr50(d).draft, true);
     assert.deepEqual(pr50(d).labels, ["fusion-bloquée"]);
+  });
+
+for (const base of ["develop", "sujet/lot"])
+  test(`un brouillon dont ${base} a reçu un commit par un merge est renvoyé avec le motif, et reste en brouillon ; rien n'est poussé, rien n'est annoncé`, () => {
+    const { d } = unBrouillon({ base });
+    const { sha, recevoir } = brancheAuCommitRecu(d, "feat/pr-50", "docs/x.md", { cible: base });
+    recevoir();
+    const r = tour(d);
+    assert.ok(r.stdout.includes(`[#50] RENVOI : #50 : la base commune avec ${base} n'est pas sur sa ligne principale : fusionner ${base} dans la branche, puis redemander la relecture`), r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /À SORTIR DU BROUILLON|BROUILLON NON MIS À JOUR/);
+    assert.equal(distant(d, "feat/pr-50"), sha);
+    assert.deepEqual([pr50(d).draft, pr50(d).labels], [true, ["fusion-bloquée"]]);
   });
 
 test("une base qui n'exige pas une branche à jour : le brouillon en retard est annoncé sans mise à jour", () => {
