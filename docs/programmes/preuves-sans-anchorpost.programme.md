@@ -6,11 +6,11 @@ Un projet au pivot 3 sans Anchorpost sait, pour chaque cas d'une règle, quel te
 
 Phase: suivi — chantier 1 livré le 2026-12-17 (PR #300, plugin 9.54.0) ; chantier 2 : contrôle en place dans le projet client, en avertissement ; chantier 4, le paquet des skills, livré le 2026-12-23 (plugin 10.0.0) ; chantier 3 livré le 2026-12-26 (paquet des skills 0.1.1, CLI Anchorpost 2.0.5) ; chantier 5 : spec validée le 2026-12-27, tickets 1 et 2 faits le 2026-12-30 (paquet 0.2.0), ticket 5 repris par le chantier 6, tickets 3 et 4 après le compte rendu du premier projet, l'installation y étant en cours ; chantier 6, le retrait des tests des scripts copiés : spec validée le 2026-12-31 (P-24), tickets 1 et 2 faits le 2026-12-31 (MAJ-agency/skills#418, MAJ-agency/skills#417) ; tickets 3 et 4 écrits
 Responsable: le responsable du produit
-Architecte: architecte preuves-sans-anchorpost du 2026-12-30 (mode « Auto » ; `skills` et `anchorpost` en écriture) ; précédents : architecte preuves-sans-anchorpost du 2026-12-28, arrêté par le produit le 2026-12-29 (mode « Auto », autre compte ; dépôts `skills`, `anchorpost`, et les deux projets en lecture), et architecte preuves-sans-anchorpost du 2026-12-15, arrêté par le produit le 2026-12-28
+Architecte: architecte preuves-sans-anchorpost du 2027-01-01 (mode « Auto », autre compte ; tient aussi le programme de la spec `strategie-de-ci`) ; précédents : architecte preuves-sans-anchorpost du 2026-12-30, arrêté par le produit le 2026-12-31 (mode « Auto » ; `skills` et `anchorpost` en écriture), architecte preuves-sans-anchorpost du 2026-12-28, arrêté par le produit le 2026-12-29 (mode « Auto », autre compte ; dépôts `skills`, `anchorpost`, et les deux projets en lecture), et architecte preuves-sans-anchorpost du 2026-12-15, arrêté par le produit le 2026-12-28
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
 Dépôts: `MAJ-agency/skills` (chantier 1) ; le projet client sans Anchorpost (chantier 2, attaché à son tour) ; le projet suivi par Anchorpost (repose facultative) ; `MAJ-agency/anchorpost` (lu au chantier 1, écrit au chantier 3 seulement).
 Source: le prompt de lancement du produit (2026-12-15), résumé dans `## Source` — entrée brute, ni spec ni décision.
-Capitaines: `skills` : capitaine skills du 2026-12-30, lancé par l'architecte de `strategie-de-ci` pour tous les programmes ; `anchorpost` : aucun de ce programme depuis le 2026-12-28
+Capitaines: `skills` : capitaine skills du 2027-01-01, pour tous les programmes ; précédent, archivé : capitaine skills du 2026-12-30 ; `anchorpost` : aucun de ce programme depuis le 2026-12-28
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -120,6 +120,11 @@ Décisions de l'architecte :
 | ticket    | — | report de l'attente d'un lot dans un premier projet, du 2026-12-30 | Opus | 347 k | 31,36 |
 | ticket    | `tests-des-scripts-copies` 1 | ticket tests-des-scripts-copies 1 du 2026-12-31 | Opus | 361 k | 7,83 |
 | ticket    | `tests-des-scripts-copies` 2 | ticket tests-des-scripts-copies 2 du 2026-12-31 | Opus | 247 k | 9,70 |
+| ticket    | `tests-des-scripts-copies` 3 | ticket tests-des-scripts-copies 3 du 2026-12-31 | Opus | 222 k | 10,35 (relevé d'étape, avant la fin de son dernier tour) |
+| capitaine | — | capitaine skills du 2026-12-30 | Sonnet | 348 k | 10,29 |
+| architecte | — | architecte preuves-sans-anchorpost du 2026-12-30 | — | 349 k | 106,26 |
+| ticket    | `tests-des-scripts-copies` 3 | ticket tests-des-scripts-copies 3 du 2027-01-01 | Opus | à relever | à relever |
+| capitaine | — | capitaine skills du 2027-01-01 | Sonnet | à relever | à relever |
 
 ## Passation
 
@@ -127,7 +132,7 @@ Le 2026-12-31, le produit demande la passation à un nouvel architecte, sur un a
 
 - **Chantier 6** : le ticket 3 est en cours sur la branche `feat/retrait-des-tests-copies` ; son état est sous ses `## Comments`, sur cette branche. Il est `Label: contre-revue` : l'architecte relit la PR, écrit le verdict, puis l'ordre. Le ticket 4 suit.
 - **Attend le produit** : un moment pour le second essai de l'installation (ticket 5 de `strategie-de-ci`). Après le ticket 4 : `Q-1` et `Q-2` de la spec du retrait.
-- **Sessions** : toutes ont reçu l'ordre de s'arrêter. Le capitaine de `skills` est à relancer en premier.
+- **Sessions** : toutes ont reçu l'ordre de s'arrêter ; le capitaine de `skills` et la session du ticket 3 sont relancés le 2027-01-01.
 - **Tickets à écrire** : le pré-contrôle ne voit pas les discussions de revue ouvertes ; un numéro de ticket à trois chiffres est refusé par `identifiants.mjs` ; `sujet.sh` fait afficher à git un avertissement sur `GIT_GRAFT_FILE` ; `lots.test.mjs` est à couper ; `socle-pose-passe-son-gate.test.mjs` échoue quand la commande `circleci` est installée.
 - **Avant le ticket 3 du chantier 5** : une PR ne doit pas fournir elle-même la grille qui la juge.
 
@@ -193,3 +198,5 @@ Le 2026-12-31, le produit demande la passation à un nouvel architecte, sur un a
 - 2026-12-31 — Spec `tests-des-scripts-copies` validée (P-24) : chantier 6 ouvert, tickets 1 et 2 écrits, ticket 5 du chantier 5 clos sans être codé.
 - 2026-12-31 — MAJ-agency/skills#418 (ticket 1 du chantier 6, plugin 10.15.0) et MAJ-agency/skills#417 (ticket 2, plugin 10.16.0) fusionnées. Tickets 3 et 4 écrits, puis relus seuls par un agent neuf : deux bloquants, corrigés.
 - 2026-12-31 — Passation à un nouvel architecte, autre compte, demandée par le produit : le quota hebdomadaire du compte est épuisé, la session du ticket 3 du chantier 6 s'est arrêtée en cours de travail.
+- 2027-01-01 — Un nouvel architecte reprend le programme, et celui de `strategie-de-ci`. Capitaine de `skills` et session du ticket 3 du chantier 6 lancés. MAJ-agency/skills#419 (tickets 3 et 4 du chantier 6) fusionnée.
+- 2027-01-01 — CI de `skills`, du 2026-12-19 au 2027-01-01 : attente médiane de 597 s, 1,65 CI complète par PR, aucun seuil dépassé. CI d'`anchorpost` : attente médiane de 2 548 s, au-dessus du seuil, déjà analysée le 2026-12-30.
