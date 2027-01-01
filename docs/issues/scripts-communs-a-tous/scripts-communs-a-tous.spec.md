@@ -56,3 +56,4 @@ Chaque fichier du projet a été comparé à la version du plugin la plus proche
 7. [Le bloc des scripts posés liste des fichiers](issues/7-bloc-des-fichiers-poses.issue.md)
 8. [Un lot attend sa CI sans borne](issues/8-un-lot-attend-sa-ci-sans-borne.issue.md)
 9. [La reprise d'un lot vérifie tout son contenu](issues/9-la-reprise-d-un-lot-verifie-tout-son-contenu.issue.md)
+10. [L'avertissement de git sur les greffes](issues/10-avertissement-de-git-sur-les-greffes.issue.md)
