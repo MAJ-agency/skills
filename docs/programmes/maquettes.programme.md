@@ -4,7 +4,7 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: grilling — tour 1 posé au produit le 2027-01-01, réponses attendues
+Phase: grilling — tour 1 validé le 2027-01-01, tour 2 posé au produit le même jour, réponses attendues
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
@@ -19,10 +19,14 @@ Demande du produit, 2027-01-01 : améliorer nettement la recette des application
 
 ## Chantiers
 
-Le découpage est une question du grilling (`## Fog`).
+L'ordre est celui de P-8.
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
+| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | — | — | — | grilling |
+| 2   | La repasse du projet pilote, module par module | projet pilote | — | — | — | après le 1 |
+| 3   | L'affichage d'un écran dans Anchorpost | `anchorpost` | — | — | — | après le 2 |
+| 4   | La revue d'ergonomie par persona | `skills` | — | — | — | après le 3 |
 
 ## Decisions-so-far
 
@@ -36,14 +40,27 @@ Décisions du produit, avant le premier tour (2027-01-01), toutes à porter dans
 - P-6 — Le design system et les maquettes sont dans le même artefact.
 - P-7 — Dans un projet à plusieurs contextes, les maquettes se tiennent par contexte.
 
+Tour 1, validé par le produit le 2027-01-01 (« Oui à tout »), à porter dans la spec :
+
+- P-8 — Les quatre chantiers se font dans l'ordre du tableau `## Chantiers` ; le premier porte une courte grille d'ergonomie en attendant le quatrième.
+- P-9 — Le canevas fait foi pendant la discussion, la copie du dépôt dès la validation.
+- P-10 — Une personne nommée par projet valide, avec sa date sur chaque écran ; un lot délégué à un agent est marqué comme tel et reste à revoir.
+- P-11 — Une nouvelle validation est demandée quand change ce que l'utilisateur voit, comprend ou peut faire ; une correction de texte ou de chiffre met la planche à jour sans elle.
+- P-12 — Le lien se fait avec l'écran, qui garde son identité ; ses planches en sont les dessins, un par état ou par appareil `[terme]`. Écrit dans `CONTEXT.md`.
+- P-13 — L'écran commun est dessiné une fois ; un contexte n'a sa variante que s'il change l'organisation de l'écran ou ses étapes `[terme]`. Écrit dans `CONTEXT.md`.
+
 ## Fog
 
-- Ce que couvre le premier chantier, et l'ordre des suivants.
-- Qui valide une maquette, et ce qui rend une validation caduque.
-- Qui fait foi entre le canevas et le dépôt quand ils diffèrent.
-- À partir de quand une modification d'écran demande une maquette.
-- Comment une variante de contexte se rattache à l'écran commun.
-- Jusqu'où va la repasse globale sur un projet en cours.
+- _(tranché, P-8)_ Ce que couvre le premier chantier, et l'ordre des suivants.
+- _(tranché, P-10 et P-11)_ Qui valide une maquette, et ce qui rend une validation caduque.
+- _(tranché, P-9)_ Qui fait foi entre le canevas et le dépôt quand ils diffèrent.
+- _(tranché, P-11)_ À partir de quand une modification d'écran demande une maquette.
+- _(tranché, P-13)_ Comment une variante de contexte se rattache à l'écran commun.
+- Jusqu'où va la repasse globale sur un projet en cours, et par quel module du projet pilote elle commence.
+- L'identifiant d'un écran dans la nomenclature.
+- Ce qui arrête un ticket à écran sans planche validée, et ce qu'il advient des tickets déjà écrits.
+- Le moment du grilling où l'on dessine, et le nombre de propositions.
+- Ce que devient une planche validée quand le design system change.
 
 ## Coût
 
@@ -58,5 +75,6 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 ## Journal
 
 - 2027-01-01 — Carte créée. Plugin chargé en 10.16.0, marketplace en 11.0.1 : le fichier du marketplace est suivi ; aucune différence sur le rôle de l'architecte, hors une précision sur un banc.
-- 2027-01-01 — CI (`analyse-ci`, lecture) : `skills`, 83 PR, attente 591 s, 1,63 CI complète par PR, échecs au plus 0,7 % ; `anchorpost`, 61 PR, attente 2 548 s (seuil de 15 min dépassé, analyse complète à lancer), 1,26 CI complète par PR, échecs au plus 3,8 % (`qualite`). Les deux autres dépôts : relevé en cours (357 et 1 264 PR fusionnées à lire).
+- 2027-01-01 — CI (`analyse-ci`, lecture) : `skills`, 83 PR, attente 591 s, 1,63 CI complète par PR, échecs au plus 0,7 % ; `anchorpost`, 61 PR, attente 2 548 s (seuil de 15 min dépassé, analyse complète à lancer), 1,26 CI complète par PR, échecs au plus 3,8 % (`qualite`). Projet pilote, échantillon : 283 PR sur 357 : attente 1 939 s et échecs de `e2e` à 10,8 %, deux seuils dépassés, 1,51 CI complète par PR. Projet à plusieurs contextes, échantillon : 126 PR sur 1 264 : les trois indicateurs inconnus (commits de trois PR non lus), 33 runs refusés sans démarrer.
 - 2027-01-01 — Relevé des écrans, par un sous-agent, avant le tour 1. Projet pilote : 824 tickets, 211 avec une ligne `Maquette:`, aucune ne désigne un fichier absent ; 48 tickets à écran sur 96 n'en ont pas ; 157 planches, dont 14 qu'aucun ticket ne cite et 28 absentes de la table du README ; 9 tickets nomment 10 planches jamais recopiées ; 17 liens de canevas distincts ; la validation est notée à quatre endroits, sans date ni statut par planche ; trois écrans ont changé après validation sans que leur planche suive, ou l'inverse. Projet à plusieurs contextes : 315 specs et 4 538 tickets sur sept contextes et le commun, 662 lignes `Maquette:` dont 42 citent une planche ou un prototype ; un même écran change de champs, d'étapes et de moyens de paiement selon le contexte, par configuration. Le gabarit de spec n'a aucune place pour un écran ou un parcours.
+- 2027-01-01 — Tour 1 validé. Relevé pour le tour 2, projet pilote : le module des contrats est le plus avancé (53 tickets faits sur 56, un seul en cours ou prêt) ; planning et paie ont 34 et 27 tickets en cours ou prêts.

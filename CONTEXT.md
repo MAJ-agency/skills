@@ -212,6 +212,24 @@ _Avoid_: mode strict, sufficiency (le réglage de l'index)
 Le commentaire marqué `<!-- capitaine:passage <id> <epoch> -->` qu'un capitaine pose sur une PR au début de son passage et termine à sa sortie ; tant qu'il vit, un autre capitaine saute la PR. Il évite le travail en double ; la sûreté est celle de la règle d'ascendance. En code : `prendre_passage`, `rafraichir_passage`, `finir_passage` (`github.sh`), signés par `CAPITAINE_ID`.
 _Avoid_: verrou de la boucle (le `flock`, local à un clone)
 
+### Maquettes
+
+**Écran**:
+Ce qu'une personne a devant elle pour faire une tâche dans l'application, reconnu sous la même identité d'un bout à l'autre de la vie du produit, qu'il soit dessiné ou codé.
+_Avoid_: page (une adresse de l'application), maquette, vue
+
+**Planche**:
+Un dessin d'un écran, dans un état et pour un appareil donnés. Un écran a plusieurs planches.
+_Avoid_: maquette, artboard, écran
+
+**Canevas**:
+Le document en ligne où les planches d'un projet et son design system se dessinent et se discutent.
+_Avoid_: artefact (plus large : un cahier de recette en est un aussi), proto
+
+**Variante de contexte**:
+L'écran propre à un contexte, rattaché à l'écran commun dont il change l'organisation ou les étapes.
+_Avoid_: copie, déclinaison
+
 ### Recette
 
 **Campagne de recette**:
