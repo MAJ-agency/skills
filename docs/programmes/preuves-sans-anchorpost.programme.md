@@ -31,7 +31,7 @@ Dans l'ordre où ils se font.
 | 4   | Le paquet des skills, d'abord le calcul des preuves                            | `skills`               | [`paquet-des-skills.spec.md`](../issues/paquet-des-skills/paquet-des-skills.spec.md)                                                                   | —                            | l'architecte                        | spec validée le 2026-12-18 (P-8) ; ticket 1 fait, `0.0.1` publiée sur GitHub Packages (P-10, P-11) ; ticket 2 fait, `0.1.0` publiée avec le calcul des preuves (P-12) ; livré le 2026-12-23 : ticket 3 fait, le plugin 10.0.0 utilise le paquet (MAJ-agency/skills#362, MAJ-agency/skills#364) ; tickets 4 et 5 faits (MAJ-agency/skills#390, MAJ-agency/skills#391)                                    |
 | 3   | La CLI Anchorpost sur la grille commune du paquet des skills (P-15)            | `skills`, `anchorpost` | [`cli-sur-la-grille-commune.spec.md`](../issues/cli-sur-la-grille-commune/cli-sur-la-grille-commune.spec.md)                                           | sans carte de chantier       | l'architecte                        | premier pas avant le ticket 3 du chantier 4 (P-13) : `SPEC_ALL_ANC-4.62`, la CLI telle qu'elle est sur GitHub Packages, fait le 2026-12-23, `2.0.4` publiée (anchorpost#517) ; spec validée le 2026-12-26 (P-16) ; livré le 2026-12-26 : ticket 1 fait, `0.1.1` publiée (MAJ-agency/skills#370, MAJ-agency/skills#372) ; ticket prévu 2 fait, `SPEC_ALL_ANC-4.63`, CLI `2.0.5` publiée (anchorpost#521) |
 | 5   | Les scripts des tickets et de la documentation dans le paquet des skills (P-5) | `skills`               | [`tickets-et-documentation-dans-le-paquet.spec.md`](../issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md) | —                            | l'architecte                        | spec validée le 2026-12-27 (P-18) ; ticket 1 fait le 2026-12-30 (P-20, MAJ-agency/skills#403) ; ticket 2 fait le 2026-12-30 (P-23, MAJ-agency/skills#414), `0.2.0` publiée ; ticket 5 repris par le chantier 6 (P-24) ; tickets 3 et 4 après le compte rendu du premier projet (P-17)                                                                                                                                                                                                                                                                                      |
-| 6   | Les tests des scripts copiés quittent les projets, puis les scripts passent dans le paquet (P-24) | `skills` | [`tests-des-scripts-copies.spec.md`](../issues/tests-des-scripts-copies/tests-des-scripts-copies.spec.md) | — | l'architecte | spec validée le 2026-12-31 (P-24), ses questions Q-1 et Q-2 ouvertes ; tickets 1 et 2 faits le 2026-12-31 (MAJ-agency/skills#418, MAJ-agency/skills#417) ; tickets 3 et 4 écrits |
+| 6   | Les tests des scripts copiés quittent les projets, puis les scripts passent dans le paquet (P-24) | `skills` | [`tests-des-scripts-copies.spec.md`](../issues/tests-des-scripts-copies/tests-des-scripts-copies.spec.md) | — | l'architecte | spec validée le 2026-12-31 (P-24), ses questions Q-1 et Q-2 ouvertes ; tickets 1 et 2 faits le 2026-12-31 (MAJ-agency/skills#418, MAJ-agency/skills#417) ; ticket 3 fait le 2027-01-01 (MAJ-agency/skills#420, plugin 11.0.0) ; ticket 4, l'essai, prêt |
 
 ## Decisions-so-far
 
@@ -123,16 +123,17 @@ Décisions de l'architecte :
 | ticket    | `tests-des-scripts-copies` 3 | ticket tests-des-scripts-copies 3 du 2026-12-31 | Opus | 222 k | 10,35 (relevé d'étape, avant la fin de son dernier tour) |
 | capitaine | — | capitaine skills du 2026-12-30 | Sonnet | 348 k | 10,29 |
 | architecte | — | architecte preuves-sans-anchorpost du 2026-12-30 | — | 349 k | 106,26 |
-| ticket    | `tests-des-scripts-copies` 3 | ticket tests-des-scripts-copies 3 du 2027-01-01 | Opus | à relever | à relever |
+| ticket    | `tests-des-scripts-copies` 3 | ticket tests-des-scripts-copies 3 du 2027-01-01 | Opus | 400 k | 12,92 |
+| ticket    | `scripts-communs-a-tous` 11 | ticket scripts-communs-a-tous 11 du 2027-01-01 | Opus | 442 k | 7,60 |
 | capitaine | — | capitaine skills du 2027-01-01 | Sonnet | à relever | à relever |
 
 ## Passation
 
 Le 2026-12-31, le produit demande la passation à un nouvel architecte, sur un autre compte, le quota hebdomadaire du compte étant épuisé. L'architecte sortant tenait aussi le programme de la spec [`strategie-de-ci`](../issues/strategie-de-ci/strategie-de-ci.spec.md), que le successeur reprend.
 
-- **Chantier 6** : le ticket 3 est en cours sur la branche `feat/retrait-des-tests-copies` ; son état est sous ses `## Comments`, sur cette branche. Il est `Label: contre-revue` : l'architecte relit la PR, écrit le verdict, puis l'ordre. Le ticket 4 suit.
+- **Chantier 6** : le ticket 3 est fait. Le ticket 4 attend que le produit fusionne, dans le dépôt d'essai, la PR qui y inscrit son ticket.
 - **Attend le produit** : un moment pour le second essai de l'installation (ticket 5 de `strategie-de-ci`). Après le ticket 4 : `Q-1` et `Q-2` de la spec du retrait.
-- **Sessions** : toutes ont reçu l'ordre de s'arrêter ; le capitaine de `skills` et la session du ticket 3 sont relancés le 2027-01-01.
+- **Sessions** : celles du 2026-12-31 sont arrêtées ; le capitaine de `skills` du 2027-01-01 est en vie. Le nombre de sessions ouvertes en même temps est plafonné pour tout le compte : un départ se demande à l'architecte du premier projet, qui en lance le plus.
 - **Avant le ticket 3 du chantier 5** : une PR ne doit pas fournir elle-même la grille qui la juge.
 
 ## Journal
@@ -199,3 +200,6 @@ Le 2026-12-31, le produit demande la passation à un nouvel architecte, sur un a
 - 2026-12-31 — Passation à un nouvel architecte, autre compte, demandée par le produit : le quota hebdomadaire du compte est épuisé, la session du ticket 3 du chantier 6 s'est arrêtée en cours de travail.
 - 2027-01-01 — Un nouvel architecte reprend le programme, et celui de `strategie-de-ci`. Capitaine de `skills` et session du ticket 3 du chantier 6 lancés. MAJ-agency/skills#419 (tickets 3 et 4 du chantier 6) fusionnée.
 - 2027-01-01 — CI de `skills`, du 2026-12-19 au 2027-01-01 : attente médiane de 597 s, 1,65 CI complète par PR, aucun seuil dépassé. CI d'`anchorpost` : attente médiane de 2 548 s, au-dessus du seuil, déjà analysée le 2026-12-30.
+- 2027-01-01 — MAJ-agency/skills#420 (ticket 3 du chantier 6, plugin 11.0.0) contre-relue conforme et fusionnée. MAJ-agency/skills#421 (cinq tickets de défauts relevés) fusionnée.
+- 2027-01-01 — Un défaut de la file de fusion, reproduit par l'architecte, devient le ticket 11 de `scripts-communs-a-tous` ; MAJ-agency/skills#422 (plugin 11.0.1) contre-relue conforme et fusionnée. Sessions des deux tickets archivées.
+- 2027-01-01 — Le plafond de sessions du compte retarde deux départs, puis le capitaine, de vingt minutes à une demi-heure. Trois constats de l'architecte du premier projet deviennent le ticket 1 de `conduite-des-sessions`.
