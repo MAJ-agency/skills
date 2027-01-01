@@ -59,7 +59,7 @@ Un écran se cite par son identifiant, comme une règle ou une spec. Aucun scrip
 
 ## Hors périmètre
 
-- La fiche d'écran, son contrôle, l'index inverse et l'image d'une planche : ticket 2.
+- La fiche d'écran, son contrôle et l'index inverse : ticket 2. L'image d'une planche : ticket 3.
 - La ligne `Maquette:` et le gate `tickets`.
 - `SKILL.md` de `tickets`, `socle-chaine-de-production` et `socle-monorepo`.
 

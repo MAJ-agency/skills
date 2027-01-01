@@ -76,6 +76,7 @@ Après le grilling :
 
 ## Fog
 
+- Attend le produit, posé le 2027-01-01 : les ajouts à la spec postérieurs à sa validation (spec, ligne « État »). Aucun ticket ne se lance avant sa réponse.
 - Le chantier 2 attend que le paquet des skills soit installé dans le projet pilote (A-16 de la spec) ; aucun projet n'a encore rendu compte de cette installation.
 - _(tranché le 2027-01-01, A-15 à A-20 de la spec)_ La mise en œuvre du chantier 1 à côté du paquet des skills : où naissent les scripts, quand changent le type `SCR` et le gate `tickets`, dans quelle version. Demandé à l'architecte du paquet le 2027-01-01.
 - _(tranché le 2027-01-01, P-8)_ Ce que couvre le premier chantier, et l'ordre des suivants.
