@@ -4,7 +4,7 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: spec — grilling fini en trois tours le 2027-01-01 ; la spec du chantier 1 attend la validation du produit
+Phase: spec — spec du chantier 1 validée le 2027-01-01 (P-26) ; sa mise en œuvre se règle avec l'architecte du programme preuves-sans-anchorpost avant tout lancement
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
@@ -23,7 +23,7 @@ L'ordre est celui de P-8.
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | — | spec à valider |
+| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | — | spec validée le 2027-01-01 (P-26), pas lancé |
 | 2   | La repasse du projet pilote, module par module | projet pilote | — | — | — | après le 1 |
 | 3   | L'affichage d'un écran dans Anchorpost | `anchorpost` | — | — | — | après le 2 |
 | 4   | La revue d'ergonomie par persona | `skills` | — | — | — | après le 3 |
@@ -66,9 +66,11 @@ Tour 3, validé par le produit le 2027-01-01 (« Oui à tout »). P-8 à P-25 so
 - P-23 — Un second agent, étranger au dessin, passe la grille avant le produit, qui ne reçoit que les vrais choix.
 - P-24 — Quatre états sont dessinés quand ils existent : normal, vide, refus ou erreur, chargé ; le mobile s'ajoute si le persona l'utilise.
 - P-25 — Chaque livraison joint une capture de l'écran réel, que l'agent de revue compare à la planche ; aucune comparaison au pixel près.
+- P-26 — 2027-01-01. La spec du chantier 1 est validée ; sa mise en œuvre se décide avec l'architecte qui crée le paquet des skills (`docs/programmes/preuves-sans-anchorpost.programme.md`). Écrit dans `docs/issues/maquette/maquette.spec.md` et dans `## Chantiers`.
 
 ## Fog
 
+- La mise en œuvre du chantier 1 à côté du paquet des skills : où naissent les scripts, quand changent le type `SCR` et le gate `tickets`, dans quelle version. Demandé à l'architecte du paquet le 2027-01-01.
 - _(tranché, P-8)_ Ce que couvre le premier chantier, et l'ordre des suivants.
 - _(tranché, P-10 et P-11)_ Qui valide une maquette, et ce qui rend une validation caduque.
 - _(tranché, P-9)_ Qui fait foi entre le canevas et le dépôt quand ils diffèrent.
@@ -103,3 +105,4 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-01 — Tour 2 validé. `pnpm test` : 25 échecs dans ce conteneur, dus aux dépendances absentes et à l'historique git tronqué ; les deux complétés, les bancs en échec sont rejoués un à un.
 - 2027-01-01 — Relevé pour le tour 3. Projet pilote : aucun persona écrit, sauf un responsable de secteur décrit dans un audit du planning ; 56 parcours dans sept cahiers de recette. Projet à plusieurs contextes : cinq personas dans un document, deux dans un autre. Dans Anchorpost, la notion de parcours a été retirée « pour le moment » par le produit le 2026-11-14.
 - 2027-01-01 — Tour 3 validé, grilling fini. Vérifié pour la spec : les 157 planches du projet pilote s'affichent dans un navigateur, réseau coupé, aucune vide. Spec du chantier 1 écrite, soumise au produit.
+- 2027-01-01 — Spec du chantier 1 validée par le produit. Question envoyée à l'architecte du paquet des skills ; aucun conducteur lancé.
