@@ -34,7 +34,7 @@ Toutes du 2027-01-01. Sauf mention, « spec » est `docs/issues/maquette/maquett
 
 Avant le premier tour :
 
-- P-1 — Le projet pilote est le projet web et mobile qui a déjà ses planches dans son dépôt. Écrit dans `## Chantiers`.
+- P-1 — Le projet pilote est le projet web et mobile qui a déjà ses planches dans son dépôt. Écrit dans cette ligne seule.
 - P-2 — D'Impeccable, seul le détecteur est repris. Écrit dans la spec, « Hors périmètre » : il revient au chantier 4.
 - P-3 — Un écran est lié à sa feature, à ses tickets et à leur nomenclature, pour l'afficher en un clic dans Anchorpost et pour une recette de meilleure qualité. Écrit dans la spec, « La fiche d'écran ».
 - P-4 — Design et ergonomie se valident avant le développement, dès le grilling et à chaque règle, spec ou ticket qui change. Écrit dans la spec, « Le déroulé ordinaire ».
