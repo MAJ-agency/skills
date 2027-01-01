@@ -107,9 +107,9 @@ Chaque ligne écrite nomme une copie à lire avant la repose. [`references/compa
 
 ### Reposer un projet déjà posé
 
-Les neuf étapes sont dans [`references/reposer-un-projet-equipe.md`](references/reposer-un-projet-equipe.md), avec leurs commandes. Les suivre dans l'ordre.
+Les neuf étapes sont dans [`references/reposer-un-projet-equipe.md`](references/reposer-un-projet-equipe.md), avec leurs commandes. Les suivre dans l'ordre. Un projet posé avant la 10.0.0 commence par le passage au paquet, plus bas : l'accès, puis la PR A. Sa PR B et les neuf étapes sont ensuite une seule PR, parce que les nouveaux scripts refusent un relevé absent : l'étape 1 avant toute copie, tout ce que demande la PR B avant l'étape 6, et `pnpm check` à l'étape 8.
 
-**Ensuite, la grammaire du socle.** Les scripts de ce skill importent `identifiants.mjs` et `pr-ouvertes.mjs`, que pose `socle-monorepo`. Un projet posé avant l'un des deux ne l'a pas : `ticket-libre.mjs` s'arrête sur `ERR_MODULE_NOT_FOUND`. Copier le seul fichier qui manque, sans son test, depuis `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-monorepo/references/scripts/docs/` vers `scripts/docs/`, dans la même PR. Une repose entière de `socle-monorepo` n'est pas nécessaire.
+**La grammaire du socle, avant les neuf étapes.** Les scripts de ce skill importent `identifiants.mjs` et `pr-ouvertes.mjs`, que pose `socle-monorepo`. Un projet posé avant l'un des deux ne l'a pas : `ticket-libre.mjs` s'arrête sur `ERR_MODULE_NOT_FOUND`. Copier le seul fichier qui manque, sans son test, depuis `~/.claude/plugins/marketplaces/maj/skills/monorepo/socle-monorepo/references/scripts/docs/` vers `scripts/docs/`, dans la même PR. Une repose entière de `socle-monorepo` n'est pas nécessaire.
 
 Un projet posé avant la 10.0.0 garde sa copie du calcul des preuves. Il passe au paquet dans cet ordre :
 

@@ -8,6 +8,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
 import { environnementDeBanc } from "../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs";
+import { FICHIERS_POSES } from "../skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs";
 import { nomsDeProjets } from "./noms-de-projets.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
@@ -2365,11 +2366,26 @@ test("la repose d'un projet équipé : neuf étapes dans l'ordre, des scripts qu
   const liens = [...texte.matchAll(/\]\(([^)]+)\)/g)].map((m) => `references/${m[1]}`);
   for (const f of [...duPlugin, ...duProjet, ...liens]) assert.ok(existsSync(join(RACINE, `${SKILLS_CHAINE}/tickets`, f)), `${f} : cité, absent`);
   const cinq = plat(etape(5));
+  // Chaque JSON que le projet remplit, dans un dossier posé ou à côté, y est nommé pour être gardé.
+  const poses = Object.entries(FICHIERS_POSES).flatMap(([d, noms]) => noms.filter((n) => n.endsWith(".json")).map((n) => d + n));
+  const duProjetSeul = ["scripts/chemins-documentation.json", "scripts/docs/index-generes.json", "scripts/verify/preuves-grille.json"];
+  assert.deepEqual([...cinq.matchAll(/`(scripts\/[\w/-]+\.json)`/g)].map((m) => m[1]), [...poses, ...duProjetSeul].sort());
+  assert.ok(cinq.includes("Le faire avant l'étape 8"), "une adaptation suit l'original avant la première écriture");
+  assert.ok(plat(etape(6)).includes("Elle supprime de même les anciens scripts que le plugin ne pose plus."));
+  // La commande de l'étape 7 lit les jobs des deux gabarits de CI.
+  const jobs = /^ *(jobs\(\) \{.*\})$/m.exec(etape(7))?.[1];
+  assert.ok(jobs, "étape 7 : la fonction qui liste les jobs");
+  for (const [ci, attendus] of [["ci/ci.yml", ["qualite:", "test-db:"]], ["circleci/config.yml", ["perimetre:", "pr-titre:", "qualite:", "test-db:"]]]) {
+    const sortie = execFileSync("bash", ["-c", `${jobs}; jobs < "$1"`, "-", join(RACINE, REF, ci)], { encoding: "utf8" });
+    assert.deepEqual(sortie.trim().split("\n"), attendus, ci);
+  }
   for (const phrase of ["Aucun test n'est reposé, sauf les tests déclarés et leurs aides. Ceux-là prennent la version du plugin en même temps que les scripts.", "Toute repose suivante fait de même."]) assert.ok(cinq.includes(phrase), phrase);
   assert.ok(etape(3).includes(DECLARATION_DE_LA_BASE_LOCALE));
   const skill = readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8");
   const section = skill.slice(skill.indexOf("### Reposer un projet déjà posé"), skill.indexOf("## Étape 2 — au quotidien"));
   assert.ok(section.includes("](references/reposer-un-projet-equipe.md)"));
+  const ordre = ["l'accès, puis la PR A", "Sa PR B et les neuf étapes sont ensuite une seule PR", "avant l'étape 6"].map((x) => section.indexOf(x));
+  assert.ok(ordre.every((r, i) => r > (ordre[i - 1] ?? -1)), `avant la 10.0.0, le paquet d'abord (${ordre})`);
 });
 
 test("la note de la majeure : ce qui change, puis ce qu'un projet fait, dans l'ordre", () => {
