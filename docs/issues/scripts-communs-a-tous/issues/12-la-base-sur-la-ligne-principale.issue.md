@@ -1,6 +1,6 @@
 # Une PR n'entre que si son diff part de la ligne principale de sa cible
 
-Status: ready-for-agent
+Status: Fait — PR #423
 Type: fix
 Label: contre-revue
 Modèle: opus — une erreur laisse entrer un changement que personne n'a jugé, ou renvoie des PR saines.
@@ -97,3 +97,13 @@ Les bancs des lignes 1 et 2 échouent sur le code d'avant. Aucun banc existant n
 ## Comments
 
 - 2027-01-01 : relecture du ticket seul, avant le code. Deux passages sur une première règle, abandonnée (décision 14) ; un sur celle-ci, deux bloquants, traités : lignes 8 et 9, décisions 5 et 13.
+- 2027-01-01 — Rejoué sur le code d'avant : le cas A et le cas B montrent tous deux le défaut. Dans le cas B, `passer.sh` sort en 0 sur le verdict gardé, et le fichier est annulé dans `develop`.
+- 2027-01-01 — Choix pris en codant :
+  - **Ligne 9.** Une PR dont le point de départ est sur la ligne principale du sujet (partie de `develop` avant son ouverture, ou à son ouverture) entre : c'est la règle. Le refus vient quand le sujet a reçu ce point de départ par une fusion.
+  - **Décision 5, ascendance documentaire.** Le contrôle se rejoue encore après la relecture du verdict, qui relit le sujet : sans lui, un banc montre que la sous-PR entrait.
+  - **Décision 7.** La sortie 4 de `relancer --brouillon` est aussi celle d'une tête gardée : elle est renvoyée de même.
+  - **Décision 8.** `passer.sh` voit aussi un conflit après la CI (étape 5 bis) : le contrôle s'y joue avant la sortie 2.
+  - **Décision 10.** La vérification passe avant la lecture du verdict rendu : `develop` ayant avancé, un refus vu à cet instant se redit au passage suivant, avec son vrai motif.
+  - **Décision 13.** `ouvrir --specs` ne posait aucun commentaire : il en pose un seulement quand la PR de specs ne tient pas la règle. Bases illisibles après un reciblage : `regrouper` ne dit plus « Rien à faire », il renvoie au pré-contrôle.
+  - **Deux bancs de `meme-contenu.test.mjs` changés**, écrits à l'architecte avant. « Deux bases de fusion » : un verdict rendu à deux bases avec le sujet vaut `différent` (décision 9). « Une PR bâtie sur un sujet livré entre-temps » : son assertion se joue avant la livraison du sujet, et une seconde, après, attend le refus de la règle.
+  - **Fichiers de plus.** `skills/chaine/relecture/SKILL.md` et `skills/chaine/sujet/references/CONTENU.md` disent la sortie 4 de `a-juger`, et la spec liste ce ticket.
