@@ -61,6 +61,7 @@ Un projet en régime 8 a vu trois écarts entre ce que le capitaine fait et ce q
 1. [Un index généré en Markdown n'exige pas de revue](issues/1-index-genere-markdown-sans-revue.issue.md) — Fait, PR #341
 2. [Un contrôle exigé figé en attente se dit, borné](issues/2-controle-exige-fige-en-attente.issue.md) — Fait, PR #341
 3. [Le pré-contrôle joue les scripts de la base](issues/3-pre-controle-joue-les-scripts-de-la-base.issue.md) — Fait, PR #341
+4. [Le pré-contrôle lit les discussions de revue ouvertes](issues/4-discussions-de-revue-ouvertes.issue.md)
 
 ## Hors périmètre
 
