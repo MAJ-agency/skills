@@ -458,7 +458,7 @@ test('K3 sans index : le paquet est lu dans le dossier que nomme `paquet.dossier
   assert.match(sans.stderr, /^tickets : scripts\/docs\/paquet-des-skills\.mjs introuvable/m);
 });
 
-// Ticket 15 de strategie-de-ci : `check:bancs` refuse un banc qui liste la racine du projet.
+// Un gate qui liste la racine de son projet dépendrait de tout fichier qui s’y trouve.
 test('la commande d’installation du paquet ne se cherche que s’il manque : présent, le gate ne liste pas la racine de son projet ; absent, la même commande qu’avant', () => {
   const listees = (gate) => {
     const d = join(gate, '../../..');

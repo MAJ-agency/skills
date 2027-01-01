@@ -2,8 +2,8 @@
 // Change la CI d'un projet déjà posé (entrée `changer-de-ci` du skill, P-4) :
 //   node changer-de-ci.mjs --vers <circleci|actions> --projet <chemin> [--valeur CLE=valeur]…
 // Joué depuis le dossier du skill, dans le plugin. Il fait, et seulement cela, ce que l'étape 6 du skill et l'étape CI de
-// `socle-tests` posent pour une CI et pas pour l'autre : les fichiers de la CI, ses gates et leurs bancs
-// (`scripts/verify/`), son script de `package.json`, son étape de `scripts/check.mjs` et sa déclaration dans
+// `socle-tests` posent pour une CI et pas pour l'autre : les fichiers de la CI, ses gates
+// (`scripts/verify/`), sans leurs tests, qu'il retire encore quand le projet garde ceux de l'ancienne, son script de `package.json`, son étape de `scripts/check.mjs` et sa déclaration dans
 // `scripts/chemins-documentation.json`, les fragments de `socle-tests`
 // et le workflow de mutation sous GitHub Actions. La clé `ci` de `.claude/chaine.json` et ses écarts ne changent pas ;
 // un job que `machines` met sur plusieurs machines
@@ -28,7 +28,7 @@ const CLES = ['PROJET', 'SCOPE', 'PROJET_SNAKE'];
 
 export class Refus extends Error {}
 
-/** Les fichiers propres à une CI que le plugin pose : ses fichiers, ses gates et leurs bancs, le workflow de mutation sous Actions. */
+/** Les gates propres à une CI, et leurs tests, que le plugin ne pose plus. */
 const gatesDuPlugin = (ci) => readdirSync(join(RACINE, GATES)).sort().filter((nom) => horsDeLaCi(nom, ci === 'circleci' ? 'actions' : 'circleci'));
 
 /** Ceux de ces fichiers que le projet porte : la liste nommée, jamais un motif (un fichier du projet au même préfixe reste). */
@@ -123,8 +123,8 @@ export function planDeChangement(projet, vers, { valeurs: donnees = {} } = {}) {
     ecrire.set(destination, destination === CONFIG[vers] ? configDuPlugin(vers) : substituer(readFileSync(join(RACINE, source), 'utf8'), valeurs));
   }
   if (vers === 'actions' && socleTests && api) ecrire.set(MUTATION_ACTIONS[1], substituer(readFileSync(join(RACINE, MUTATION_ACTIONS[0]), 'utf8'), valeurs));
-  // Ses gates et leurs bancs, tels quels (un script se pose sans substitution).
-  for (const nom of gatesDuPlugin(vers)) ecrire.set(`scripts/verify/${nom}`, { copie: `${GATES}/${nom}` });
+  // Ses gates, tels quels (un script se pose sans substitution), sans leurs tests.
+  for (const nom of gatesDuPlugin(vers)) if (!nom.endsWith('.test.mjs')) ecrire.set(`scripts/verify/${nom}`, { copie: `${GATES}/${nom}` });
 
   // `package.json` et `scripts/check.mjs` : le script et l'étape de la CI, juste avant ceux de `check:actions`, posés
   // pour les deux CI ; sans `check:actions`, l'étape 6 n'y est pas posée et le fichier reste tel quel.

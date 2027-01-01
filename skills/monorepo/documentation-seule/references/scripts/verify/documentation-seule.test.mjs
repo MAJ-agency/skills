@@ -14,7 +14,6 @@ import {
   controlesDuPrePush,
   correspond,
   decider,
-  deciderLesBancs,
   etapesDeCheck,
   lireDiff,
   valider,
@@ -155,6 +154,11 @@ test("verifier : un contrôle sans déclaration et une déclaration orpheline so
   assert.equal(fautes.length, 2);
   assert.match(fautes[0], /^check:nouveau : contrôle sans déclaration .*\.claude\/rules\/documentation-seule\.md/);
   assert.match(fautes[1], /^check:adr : déclaration orpheline .*\.claude\/rules\/documentation-seule\.md/);
+  // `check:bancs`, retiré de check.mjs et resté dans la liste, avec la clé que son entrée portait.
+  const reste = { ...CHEMINS, controles: [...CHEMINS.controles, { nom: "check:bancs", lit: [], horsDocumentation: ["scripts/"] }] };
+  const orphelines = verifier({ etapes: ["build", "check:contexte", "check:tickets", "check:adr"], chemins: reste });
+  assert.equal(orphelines.length, 1);
+  assert.match(orphelines[0], /^check:bancs : déclaration orpheline .*\.claude\/rules\/documentation-seule\.md/);
   assert.match(verifier({ etapes: [], chemins: null })[0], /absent ou illisible/);
   assert.match(verifier({ etapes: [], chemins: { etapes: [] } })[0], /pas de clé « controles »/);
 });
@@ -164,61 +168,6 @@ test("branchesPoussees : les branches distantes visées, sans les suppressions",
   const sha = "a".repeat(40);
   assert.deepEqual(branchesPoussees(`refs/heads/x ${sha} refs/heads/sujet/demo ${zero}\n(delete) ${zero} refs/heads/vieille ${sha}\n`), ["sujet/demo"]);
   assert.deepEqual(branchesPoussees(undefined), []);
-});
-
-const avecBancs = (bancs) => ({ ...CHEMINS, controles: [...CHEMINS.controles, { nom: "check:bancs", lit: ["docs/lu/"], horsDocumentation: ["scripts/", "*/package.json"], ...bancs }] });
-const bancs = (cas) => deciderLesBancs({ base: "origin/develop", branche: "claude/x", fichiers: ["apps/api/src/a.ts"], chemins: avecBancs(), ...cas });
-
-test("deciderLesBancs : un diff hors des chemins déclarés les saute ; un chemin de `horsDocumentation` ou de `lit`, dans un diff mêlé, les joue et se nomme", () => {
-  assert.equal(bancs({}).joue, false);
-  assert.equal(bancs({ fichiers: ["docs/a.md", "apps/api/src/a.ts"] }).joue, false);
-  for (const f of ["docs/lu/a.md", "scripts/x.mjs", "outils/package.json"]) {
-    const d = bancs({ fichiers: ["apps/api/src/a.ts", f] });
-    assert.deepEqual([d.joue, d.fichier], [true, f]);
-    assert.ok(d.raison.includes(f), d.raison);
-  }
-});
-
-for (const branche of ["develop", "main", "staging", "sujet/x", "livraison/x"])
-  test(`deciderLesBancs : sur ${branche}, ils jouent`, () => {
-    const d = bancs({ branche: ["claude/x", branche] });
-    assert.equal(d.joue, true);
-    assert.equal(d.raison, `branche ${branche}`);
-  });
-
-test("deciderLesBancs : vers main ou staging, seul un diff de documentation seule les saute ; un nom proche d'une branche protégée ne compte pas", () => {
-  for (const base of ["origin/main", "origin/staging"]) {
-    assert.equal(bancs({ base }).joue, true, base);
-    assert.equal(bancs({ base, fichiers: ["docs/a.md"] }).joue, false, base);
-  }
-  assert.equal(bancs({ branche: ["maintenance", "staging-2", "claude/sujet/x"], base: "origin/sujet/main" }).joue, false);
-  assert.equal(bancs({ branche: undefined }).joue, false, "sans nom de branche");
-});
-
-test("staging ne protège que les tests des scripts installés ; une clé `horsDocumentation` mal formée les fait jouer, sans rien changer aux autres étapes", () => {
-  const cas = { branche: "staging", fichiers: ["docs/adr/a.md"] };
-  assert.deepEqual(joue(decider({ ...cas, chemins: avecBancs() })), ["check:contexte", "check:adr"]);
-  for (const horsDocumentation of [[], "scripts/", null, [""], [3]]) {
-    const chemins = avecBancs({ horsDocumentation });
-    assert.ok(valider(chemins), "la liste reste lisible");
-    assert.deepEqual(joue(decider({ ...cas, chemins })), ["check:contexte", "check:adr", "check:bancs"]);
-    assert.equal(bancs({ chemins }).joue, true, JSON.stringify(horsDocumentation));
-  }
-});
-
-test("verifier : `horsDocumentation` refusée sur une autre entrée, vide ou mal formée, et l'entrée est nommée", () => {
-  const etapes = ["build", "check:contexte", "check:tickets", "check:adr", "check:bancs"];
-  assert.deepEqual(verifier({ etapes, chemins: avecBancs() }), []);
-  for (const horsDocumentation of [[], "scripts/", null, [""]]) {
-    const fautes = verifier({ etapes, chemins: avecBancs({ horsDocumentation }) });
-    assert.equal(fautes.length, 1, JSON.stringify(horsDocumentation));
-    assert.match(fautes[0], /^check:bancs : « horsDocumentation » vide ou mal formée/);
-  }
-  const ailleurs = avecBancs();
-  ailleurs.controles[0] = { ...ailleurs.controles[0], horsDocumentation: ["apps/"] };
-  const fautes = verifier({ etapes, chemins: ailleurs });
-  assert.equal(fautes.length, 1);
-  assert.match(fautes[0], /^build : « horsDocumentation » refusée .*seul check:bancs peut la porter/);
 });
 
 /** Un dépôt jouet : `origin` nu, une branche `develop` poussée, puis une branche de travail. */

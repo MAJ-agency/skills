@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpat
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
-import { FICHIERS_POSES } from '../skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs';
+import { FICHIERS_POSES, FICHIERS_RETIRES, JOUER_LES_BANCS } from '../skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs';
 import { empreinteDesLexemes, empreinteDuContenu, objetGit } from '../skills/chaine/tickets/scripts/comparer-copies.mjs';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
 import { calculerLeReleve, COMMANDE, ecrireLeReleve, RELEVE } from './empreintes-des-scripts.mjs';
@@ -22,6 +22,7 @@ const ANCIENS = [
   'scripts/github/develop.test.mjs', 'scripts/verify/glossaire-regles.mjs', 'scripts/verify/glossaire.mjs', 'scripts/verify/glossaire.test.mjs',
   'scripts/verify/preuves-cas.mjs', 'scripts/verify/preuves-cas.test.mjs', 'scripts/verify/preuves-grille.test.mjs',
   'scripts/verify/skills-recopies-regles.mjs', 'scripts/verify/skills-recopies.mjs', 'scripts/verify/skills-recopies.test.mjs',
+  ...JOUER_LES_BANCS,
 ];
 
 test('le relevé est à jour', () => {
@@ -34,7 +35,8 @@ test('le relevé couvre les fichiers posés et les anciens', () => {
   const poses = Object.entries(FICHIERS_POSES).flatMap(([d, noms]) => noms.map((n) => d + n)).filter((c) => !c.endsWith('.json'));
   assert.ok(poses.length > 0);
   const chemins = Object.keys(releve);
-  assert.deepEqual([...poses, ...ANCIENS].filter((c) => !chemins.includes(c)), [], 'fichiers absents du relevé');
+  assert.equal(ANCIENS.length, 17);
+  assert.deepEqual([...poses, ...FICHIERS_RETIRES, ...ANCIENS].filter((c) => !chemins.includes(c)), [], 'fichiers absents du relevé');
   assert.deepEqual(chemins.filter((c) => releve[c].original === null), [...ANCIENS].sort(), 'fichiers que le plugin ne pose plus');
   assert.deepEqual(chemins.filter((c) => c.endsWith('.json')), []);
   for (const [chemin, { original, versions }] of Object.entries(releve)) {

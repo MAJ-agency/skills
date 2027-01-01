@@ -29,22 +29,9 @@ Une session qui ajoute un contrôle écrit sa déclaration dans le même commit.
 
 Un contrôle propre à une PR, qui juge son corps, ses commits ou sa base (commitlint, le titre de la PR), ne se déclare pas : il joue sur toute PR.
 
-## Les tests des scripts installés : `horsDocumentation`
-
-`check:bancs` joue les tests des scripts que les skills installent dans le dépôt. Son entrée porte une seconde liste, `horsDocumentation` : les fichiers, hors documentation, que ces tests lisent. Sa forme est celle de `lit`. Aucune autre entrée ne la porte.
-
-`scripts/verify/jouer-les-bancs.mjs`, la commande de `check:bancs`, compare le diff depuis `CHECK_BASE` à ces deux listes. Si le diff n'en touche aucun chemin, il saute les tests et sort en succès. Dans le doute, il les joue : l'en-tête du module `documentation-seule.mjs` donne les cas. Son journal dit la base, la raison et le fichier qui fait jouer les tests.
-
-Quand les tests jouent, le script note chaque fichier du dépôt que Node lit et chaque dossier qu'il liste. Il refuse une lecture que l'entrée ne déclare pas, même si tous les tests sont verts. Son message nomme le chemin, le script qui le lit et la clé à compléter :
-
-1. **Un fichier manque à la liste** : ajouter le chemin à `horsDocumentation`, ou à `lit` si c'est de la documentation.
-2. **Un dossier listé** se déclare avec son `/` final. Déclarer un fichier qu'il contient ne suffit pas.
-3. **La racine du dépôt est listée** : aucune déclaration ne la couvre. Changer le test ou le script pour qu'il n'ouvre que les fichiers dont il a besoin.
-4. **La lecture vient de git ou d'un script shell** : le script ne la voit pas. La session qui écrit le test la relève dans le code et la déclare.
-
 ## Ce qui vérifie
 
-- **Le contrôle** `check:documentation-seule` de la commande de contrôle refuse une étape de la commande de contrôle ou un contrôle du pre-push sans déclaration. Il refuse aussi une déclaration dont le nom ne correspond à aucun contrôle. Il refuse enfin `horsDocumentation` sur une autre entrée que `check:bancs`, vide ou mal formée. Son message nomme le contrôle et renvoie ici.
+- **Le contrôle** `check:documentation-seule` de la commande de contrôle refuse une étape de la commande de contrôle ou un contrôle du pre-push sans déclaration. Il refuse aussi une déclaration dont le nom ne correspond à aucun contrôle. Son message nomme le contrôle et renvoie ici.
 - **Le repli** : une étape non déclarée joue toujours. Un oubli ne fait donc perdre aucun contrôle à l'exécution, mais le contrôle le refuse avant le push.
 
 ## Cas propres au dépôt

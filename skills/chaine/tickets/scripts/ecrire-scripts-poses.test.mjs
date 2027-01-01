@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { destinationDuDossier, poserLaChaineSeule, RACINE, VOISINS_PAR_DOSSIER } from '../../../../scripts/pose-du-socle.mjs';
 import { environnementDeBanc } from '../../../monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
-import { empreinte, FICHIERS_RETIRES, RELEVE, SCRIPTS_SUIVIS } from '../references/scripts/docs/poses-du-plugin.mjs';
+import { AIDES_DES_TESTS, ANCIENS_SCRIPTS, empreinte, JOUER_LES_BANCS, RELEVE, SCRIPTS_SUIVIS, TESTS_DU_PLUGIN } from '../references/scripts/docs/poses-du-plugin.mjs';
 import { originalDe, SOURCES } from './ecrire-scripts-poses.mjs';
 
 const ECRITURE = 'skills/chaine/tickets/scripts/ecrire-scripts-poses.mjs';
@@ -87,7 +87,7 @@ const empreinteDe = (plugin, script) => empreinte(readFileSync(join(plugin, orig
 test('l’écriture : le relevé exact, vert au contrôle, un second passage ne change rien, les absents nommés', () => {
   const absents = [UN, DEUX];
   const p = projet({ scripts: SCRIPTS_SUIVIS.filter((s) => !absents.includes(s)) });
-  p.ecrire(FICHIERS_RETIRES[0].replace('.mjs', '-a-moi.mjs'), 'un script du projet');
+  p.ecrire(ANCIENS_SCRIPTS[0].replace('.mjs', '-a-moi.mjs'), 'un script du projet');
   p.ecrire(SCRIPTS_SUIVIS[2], p.lire(SCRIPTS_SUIVIS[2]).replaceAll('\n', '\r\n'));
   const r = p.ecriture();
   reussit(r);
@@ -122,7 +122,7 @@ test('un script inscrit puis supprimé : l’écriture le dit une fois, et le re
   assert.deepEqual(lignes(), [jamais, `${DEUX} : absent du projet, hors du relevé`]);
 });
 
-test('l’écriture refuse : copie différente, dossier ou lien, déclaration fausse, script retiré, relevé ignoré par git', () => {
+test('l’écriture refuse : copie différente, dossier ou lien, déclaration fausse, script retiré, test resté, relevé ignoré par git', () => {
   for (const premiere of [true, false]) {
     const p = projet();
     if (!premiere) reussit(p.ecriture());
@@ -142,9 +142,14 @@ test('l’écriture refuse : copie différente, dossier ou lien, déclaration fa
     symlinkSync(join(RACINE, originalDe(DEUX)), join(p.d, DEUX));
     sansEcrire(p, 1, `${DEUX} : n'est pas un fichier ordinaire`);
     p.poser(DEUX);
-    p.ecrire(FICHIERS_RETIRES[1], '');
-    sansEcrire(p, 1, `${FICHIERS_RETIRES[1]} : le plugin ne pose plus ce script`);
-    p.retirer(FICHIERS_RETIRES[1]);
+    p.ecrire(ANCIENS_SCRIPTS[1], '');
+    sansEcrire(p, 1, `${ANCIENS_SCRIPTS[1]} : le plugin ne pose plus ce script`);
+    p.retirer(ANCIENS_SCRIPTS[1]);
+    for (const [reste, attendu] of [['scripts/docs/vagues.test.mjs', 'test ou aide du plugin'], [AIDES_DES_TESTS[0], 'test ou aide du plugin'], [JOUER_LES_BANCS[1], 'le plugin ne pose plus ce fichier']]) {
+      p.ecrire(reste, 'du plugin');
+      sansEcrire(p, 1, `${reste} : ${attendu}`);
+      p.retirer(reste);
+    }
     for (const ignore of ['.claude/*', '.claude/', 'scripts-poses.json']) {
       p.ecrire('.gitignore', `${ignore}\n`);
       sansEcrire(p, 1, `${RELEVE} : ignoré par git ; ajouter la ligne « !${RELEVE} » au .gitignore`);
@@ -157,16 +162,17 @@ test('l’écriture refuse : copie différente, dossier ou lien, déclaration fa
 
 test('l’écriture refuse chaque déclaration fausse, comme le contrôle', () => {
   const p = projet();
-  p.ecrire('tests/a.test.mjs', '');
+  p.ecrire('scripts/docs/a-moi.test.mjs', '');
   p.ecrire(DEUX, 'adapté\n');
-  const juste = { raison: 'r', tests: ['tests/a.test.mjs'] };
+  const juste = { raison: 'r', tests: ['scripts/docs/a-moi.test.mjs'] };
   const cas = [
     [DEUX, { ...juste, raison: ' ' }, 'sa raison est vide'],
     [DEUX, { ...juste, tests: [] }, 'elle ne nomme aucun test'],
-    [DEUX, { ...juste, tests: ['tests/b.test.mjs'] }, '« tests/b.test.mjs » (tests) est absent'],
+    [DEUX, { ...juste, tests: ['scripts/docs/b.test.mjs'] }, '« scripts/docs/b.test.mjs » (tests) est absent'],
+    [DEUX, { ...juste, tests: ['scripts/docs/vagues.mjs'] }, "aucun de ses tests n'est un « *.test.mjs »"],
     [DEUX, { ...juste, fichiers: ['..'] }, "« .. » (fichiers) n'est pas un chemin du projet"],
     ['scripts/docs/a-moi.mjs', juste, "le plugin ne pose ni n'a posé ce script"],
-    [FICHIERS_RETIRES[0], juste, 'le script est absent'],
+    [ANCIENS_SCRIPTS[0], juste, 'le script est absent'],
     [UN, juste, 'la copie est celle du plugin'],
   ];
   for (const [script, declaration, attendu] of cas) {
@@ -201,11 +207,11 @@ test('l’usage et les pannes sortent en 2, le relevé inchangé', () => {
 
 test('une adaptation est gardée : à la première écriture, avec cette seule clé, puis à chaque passage', () => {
   const p = projet();
-  const [retire] = FICHIERS_RETIRES;
-  p.ecrire('tests/a.test.mjs', '');
+  const [retire] = ANCIENS_SCRIPTS;
+  p.ecrire('scripts/docs/a-moi.test.mjs', '');
   p.ecrire(DEUX, 'adapté\n');
   p.ecrire(retire, 'du projet\n');
-  const adaptes = { [retire]: { raison: 'un script du projet', tests: ['tests/a.test.mjs'] }, [DEUX]: { tests: ['tests/a.test.mjs'], fichiers: ['tests'], raison: 'le besoin du projet' } };
+  const adaptes = { [retire]: { raison: 'un script du projet', tests: ['scripts/docs/a-moi.test.mjs'] }, [DEUX]: { tests: ['scripts/docs/a-moi.test.mjs'], fichiers: ['scripts/docs'], raison: 'le besoin du projet' } };
   p.ecrire(RELEVE, JSON.stringify({ adaptes }));
   assert.equal(p.controle().status, 1, 'le contrôle refuse un relevé incomplet');
   const premier = p.ecriture();
@@ -242,9 +248,9 @@ test('les étapes d’une base locale activées dans demarrage.mjs : refusées s
 /** Un projet dont `DEUX` est adapté depuis la version courante, et un plugin neuf où son original a changé. */
 function adapteDepassee() {
   const p = projet();
-  p.ecrire('tests/a.test.mjs', '');
+  p.ecrire('scripts/docs/a-moi.test.mjs', '');
   p.ecrire(DEUX, 'adapté\n');
-  p.ecrire(RELEVE, JSON.stringify({ adaptes: { [DEUX]: { raison: 'r', tests: ['tests/a.test.mjs'] } } }));
+  p.ecrire(RELEVE, JSON.stringify({ adaptes: { [DEUX]: { raison: 'r', tests: ['scripts/docs/a-moi.test.mjs'] } } }));
   reussit(p.ecriture());
   const plugin = pluginNeuf();
   appendFileSync(join(plugin, originalDe(DEUX)), '// version neuve\n');
@@ -324,14 +330,20 @@ test('chaque script suivi a son original, celui de la pose', () => {
   assert.deepEqual(SCRIPTS_SUIVIS.map((s) => [s, [originalDe(s)]]), SCRIPTS_SUIVIS.map((s) => [s, poses.get(s)]));
 });
 
-test('une pose neuve de la chaîne, relevé écrit : le contrôle est vert, sans avertissement', () => {
-  const d = temporaire('pose');
-  poserLaChaineSeule(d);
-  execFileSync('git', ['init', '-q', d], { env: ENV });
-  const jouer = (script, ...args) => spawnSync(process.execPath, [script, ...args], { cwd: d, env: ENV, encoding: 'utf8' });
-  assert.match(jouer(CONTROLE, '--check').stderr, /^avertissement : /, 'avant l’écriture');
-  reussit(jouer(join(RACINE, ECRITURE)));
-  const r = jouer(CONTROLE, '--check');
-  assert.deepEqual([r.status, r.stderr], [0, ''], r.stdout);
-  assert.equal(execFileSync('git', ['status', '--porcelain', '--', RELEVE], { cwd: d, env: ENV, encoding: 'utf8' }), `?? ${RELEVE}\n`, 'git voit le relevé');
-});
+for (const ci of ['circleci', 'actions'])
+  test(`une pose neuve de la chaîne sous ${ci}, relevé écrit : aucun test ni aide du plugin, et le contrôle est vert`, () => {
+    const d = temporaire('pose');
+    poserLaChaineSeule(d, { ci, tests: true, anchorpost: true });
+    execFileSync('git', ['init', '-q', d], { env: ENV });
+    const poses = readdirSync(join(d, 'scripts'), { recursive: true }).map((f) => `scripts/${f}`);
+    assert.ok(poses.includes('scripts/verify/tests-du-projet.mjs'), 'la pose se lit');
+    assert.deepEqual(poses.filter((f) => f.endsWith('.test.mjs') || TESTS_DU_PLUGIN.includes(f)), []);
+    const jouer = (script, ...args) => spawnSync(process.execPath, [script, ...args], { cwd: d, env: ENV, encoding: 'utf8' });
+    const avant = jouer(CONTROLE, '--check');
+    assert.equal(avant.status, 1, 'avant l’écriture');
+    assert.match(avant.stderr, /\.claude\/scripts-poses\.json : absent/);
+    reussit(jouer(join(RACINE, ECRITURE)));
+    const r = jouer(CONTROLE, '--check');
+    assert.deepEqual([r.status, r.stderr], [0, ''], r.stdout);
+    assert.equal(execFileSync('git', ['status', '--porcelain', '--', RELEVE], { cwd: d, env: ENV, encoding: 'utf8' }), `?? ${RELEVE}\n`, 'git voit le relevé');
+  });

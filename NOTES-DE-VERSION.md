@@ -2,6 +2,28 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 11.0.0 — 2027-01-01
+
+Spec `docs/issues/tests-des-scripts-copies/`, ticket 3 (`A-34`, `A-37`, `A-40`, `A-42` à `A-44`) : un projet ne joue plus les tests du plugin.
+
+### Ce qui change
+
+- **Les tests du plugin quittent les projets.** Les skills ne copient plus ni ces tests ni leurs aides : ce dépôt les joue déjà. Le contrôle des scripts posés (`poses-du-plugin.mjs --check`) refuse ceux qui restent, sauf ceux que nomme la déclaration d'un script adapté. Une commande les retire : `retirer-les-tests.mjs`, dans le skill `tickets`.
+- **Un relevé absent est refusé.** Depuis la 10.16.0, `check:tickets` avertissait seulement quand `.claude/scripts-poses.json` manquait.
+- **`check:tests-du-projet` remplace `check:bancs`.** Elle joue les tests que le projet écrit dans les six dossiers de scripts posés, `scripts/github/` compris, et ceux de ses scripts adaptés. Elle écrit leur nombre et leurs noms. Les trois fichiers `jouer-les-bancs*` et la clé `horsDocumentation` disparaissent.
+- **`tests` d'une déclaration nomme au moins un `*.test.mjs`** placé directement dans l'un des six dossiers de scripts posés. Sinon, `check:tests-du-projet` n'en jouerait aucun.
+- **Trois vérifications disparaissent des projets**, sans remplacement :
+  - `commitlint.config.mjs` accepte les commits du capitaine ;
+  - `.husky/pre-push` laisse passer la suppression d'une branche ;
+  - la configuration de Stryker se charge.
+
+### Ce qu'un projet fait pour en profiter
+
+- Suivre les neuf étapes de `reposer-un-projet-equipe.md` (skill `tickets`), dans une seule PR, sur un ticket dont la ligne `Sensibles:` est accordée. Commencer par la comparaison : une repose efface les changements du projet.
+- Un projet qui a activé sa base locale écrit cette déclaration sous `adaptes` du relevé, avant le retrait : `"scripts/agent/demarrage.mjs": { "raison": "La base locale est activée.", "tests": ["scripts/agent/regles.test.mjs"] }`.
+- Ramener `machines.qualite` à 1 dans `.claude/chaine.json`, s'il avait été augmenté pour ces tests, et retirer le découpage correspondant du fichier de CI.
+- Prévenir les auteurs des PR ouvertes qui changent un script copié : le contrôle les refuse une fois à jour avec `develop`. Ils déclarent le changement ou le retirent.
+
 ## 10.16.0 — 2026-12-31
 
 Spec `docs/issues/tests-des-scripts-copies/`, ticket 2 (`A-35` à `A-39`, `A-43`) : un projet vérifie que ses scripts copiés sont ceux du plugin.

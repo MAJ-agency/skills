@@ -10,14 +10,18 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { environnementDeBanc } from '../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs';
+import { AIDES_DES_TESTS } from '../skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs';
 
 export const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const CONTRAT = 'skills/chaine/socle-chaine-de-production/references/chaine.json';
 const INDEX = 'skills/chaine/socle-chaine-de-production/references/index-generes.json';
 
-// Sous `references/` d'un skill, un banc est posé : `agent/` va sous `scripts/agent/` (socle de la chaîne, étape 2.4),
-// `scripts/<d>/` sous `scripts/<d>/` (les étapes `poser` de `socle-monorepo`, `tickets`, `socle-tests` et du socle de la
-// chaîne), avec tous les fichiers de son dossier. Un banc rangé ailleurs sous `references/` n'a pas de place connue.
+/** Un test ou une aide du plugin, au chemin de projet `chemin` : aucune pose ne le copie (spec tests-des-scripts-copies, A-34). */
+export const resteDansLePlugin = (chemin) => /^scripts\/.*\.test\.mjs$/.test(chemin) || AIDES_DES_TESTS.includes(chemin);
+
+// La place de projet d'un dossier de scripts rangé sous `references/` d'un skill : `agent/` va sous `scripts/agent/` (socle
+// de la chaîne, étape 2.4), `scripts/<d>/` sous `scripts/<d>/` (les étapes `poser` de `socle-monorepo`, `tickets`,
+// `socle-tests` et du socle de la chaîne). Un banc rangé ailleurs sous `references/` n'a pas de place connue.
 export function destinationDuDossier(dossier) {
   const m = /^skills\/[^/]+\/[^/]+\/references\/(agent|scripts\/[^/]+)$/.exec(dossier);
   if (!m) return null;
@@ -38,7 +42,7 @@ export function bancsDesReferences() {
   return out.sort((a, b) => a.banc.localeCompare(b.banc));
 }
 
-// Ce que les bancs posés appellent à côté d'eux, posé comme un projet le pose : les scripts du capitaine, des sujets
+// Ce que ces bancs appellent à côté d'eux, posé comme un projet le pose : les scripts du capitaine, des sujets
 // et de la revue (`scripts/chaine/`, que le check `PR titre` appelle), les gabarits Stryker sous `apps/api/` (étape 5 de
 // `socle-tests`), et trois fichiers de la racine (`socle-monorepo`).
 export const VOISINS_PAR_DOSSIER = [
@@ -77,7 +81,7 @@ const FRAGMENTS_SOCLE_TESTS_ACTIONS = 'skills/monorepo/socle-tests/references/ac
 
 /**
  * La CI choisie à la pose (socle de la chaîne, étape 6) : ses fichiers, ceux du socle de la chaîne et le workflow de
- * mutation de `socle-tests` sous Actions, et les gates (avec leurs bancs) qui ne valent que pour elle. Un projet n'en
+ * mutation de `socle-tests` sous Actions, et les gates qui ne valent que pour elle. Un projet n'en
  * porte qu'une : `circleci-durcie.test.mjs`, `actions-durcie.test.mjs` et `pr-titre.test.mjs` lisent la config posée.
  * Sous CircleCI, le workflow `relancer-circleci.yml` (P-79) n'est pas une CI : il relance CircleCI à la sortie du
  * brouillon. `actions-durcie` le lit : ce gate est posé avec les deux CI.
@@ -164,10 +168,12 @@ export function insererSocleTestsActions(workflow, { lireFragment = (f) => readF
 }
 
 /**
- * Pose le projet jouet sous `projet` (un dossier vide) au régime `regime` (8 ou 7). Rend `{ bancs, fautes }` : les bancs
- * posés (chemins du projet) et les fautes de la pose (banc sans place connue, fichier posé deux fois).
+ * Pose le projet d'essai sous `projet` (un dossier vide) au régime `regime` (8 ou 7) : ce qu'un projet reçoit, puis, sauf
+ * `tests: false`, les tests rangés sous `references/` qui valent pour la CI choisie et les aides de `AIDES_DES_TESTS`, à leur
+ * chemin de projet. Rend `{ bancs, fautes }` : les tests copiés (chemins du projet) et les fautes de la pose (banc sans place
+ * connue, fichier posé deux fois).
  */
-export function poserLeSocle(projet, { regime, ci = 'circleci' }) {
+export function poserLeSocle(projet, { regime, ci = 'circleci', tests = true }) {
   if (!CI[ci]) throw new Error(`CI ${ci} : circleci ou actions`);
   const fautes = [];
   const poses = new Map();
@@ -180,9 +186,10 @@ export function poserLeSocle(projet, { regime, ci = 'circleci' }) {
   };
   const poserLeDossier = (dossier, vers) => {
     for (const nom of readdirSync(join(RACINE, dossier)).sort())
-      if (statSync(join(RACINE, dossier, nom)).isFile() && !horsDeLaCi(nom, ci)) poser(`${dossier}/${nom}`, `${vers}/${nom}`);
+      if (statSync(join(RACINE, dossier, nom)).isFile() && !horsDeLaCi(nom, ci) && !resteDansLePlugin(`${vers}/${nom}`)) poser(`${dossier}/${nom}`, `${vers}/${nom}`);
   };
   const bancs = [];
+  const sources = [];
   const dossiers = new Map();
   for (const { banc, dossier } of bancsDesReferences()) {
     const vers = destinationDuDossier(dossier);
@@ -191,7 +198,10 @@ export function poserLeSocle(projet, { regime, ci = 'circleci' }) {
       continue;
     }
     dossiers.set(dossier, vers);
-    if (!horsDeLaCi(banc.split('/').pop(), ci)) bancs.push(`${vers}/${banc.split('/').pop()}`);
+    if (tests && !horsDeLaCi(banc.split('/').pop(), ci)) {
+      bancs.push(`${vers}/${banc.split('/').pop()}`);
+      sources.push(banc);
+    }
   }
   for (const [dossier, vers] of dossiers) poserLeDossier(dossier, vers);
   for (const [dossier, vers] of VOISINS_PAR_DOSSIER) poserLeDossier(dossier, vers);
@@ -204,7 +214,11 @@ export function poserLeSocle(projet, { regime, ci = 'circleci' }) {
     poser(`${FRAGMENTS_SOCLE_TESTS_ACTIONS}/mutation.yml`, '.github/workflows/mutation.yml');
   }
 
-  declarerLesBancs(projet);
+  if (tests) {
+    sources.forEach((source, i) => poser(source, bancs[i]));
+    for (const [dossier, vers] of [...dossiers, ...VOISINS_PAR_DOSSIER])
+      for (const nom of readdirSync(join(RACINE, dossier)).sort()) if (AIDES_DES_TESTS.includes(`${vers}/${nom}`)) poser(`${dossier}/${nom}`, `${vers}/${nom}`);
+  }
 
   const contrat = JSON.parse(readFileSync(join(RACINE, CONTRAT), 'utf8'));
   if (regime === 8) contrat.relecture.depuis = '2026-11-22T00:00:00Z';
@@ -336,15 +350,11 @@ export function ajouterAuPrePush(texte, noms) {
   const selon = (nom) => `if [ "$CONTROLES" = '*' ] || printf '%s\\n' "$CONTROLES" | grep -qx '${nom}'; then\n  pnpm run ${nom} --base-auto\nfi\n`;
   return `${t.replace(/\n*$/, '\n')}${noms.map(selon).join('')}`;
 }
-/** `controles` réécrits dans le texte de `chemins-documentation.json`, une déclaration par ligne, `horsDocumentation` dépliée (Prettier). */
+/** `controles` réécrits dans le texte de `chemins-documentation.json`, une déclaration par ligne (Prettier). */
 const RE_CONTROLES = /^ {2}"controles": \[\n[\s\S]*?\n {2}\]/m;
 function ecrireControles(texte, controles) {
   const liste = (v) => `[${v.map((x) => JSON.stringify(x)).join(', ')}]`;
-  const depliee = (v) => (!Array.isArray(v) ? JSON.stringify(v) : v.length ? `[\n${v.map((x) => `        ${JSON.stringify(x)}`).join(',\n')}\n      ]` : '[]');
-  const ligne = ({ nom, lit, horsDocumentation }) =>
-    horsDocumentation !== undefined
-      ? `    {\n      "nom": ${JSON.stringify(nom)},\n      "lit": ${liste(lit)},\n      "horsDocumentation": ${depliee(horsDocumentation)}\n    }`
-      : `    { "nom": ${JSON.stringify(nom)}, "lit": ${liste(lit)} }`;
+  const ligne = ({ nom, lit }) => `    { "nom": ${JSON.stringify(nom)}, "lit": ${liste(lit)} }`;
   return texte.replace(RE_CONTROLES, () => `  "controles": [\n${controles.map(ligne).join(',\n')}\n  ]`);
 }
 /**
@@ -367,23 +377,6 @@ export function declarerDans(texte, declarations, retires = [], { avant } = {}) 
   return ecrireControles(t, controles);
 }
 
-/**
- * L'entrée `check:bancs` de `scripts/chemins-documentation.json` sous `projet` : aucune documentation lue, et la liste
- * `horsDocumentation` des chemins que lisent les tests des scripts installés (skill `documentation-seule`), écrite ici et
- * nulle part ailleurs dans le code. Le gabarit de la liste est copié d'abord s'il manque.
- */
-export function declarerLesBancs(projet) {
-  const f = join(projet, 'scripts/chemins-documentation.json');
-  if (!existsSync(f)) {
-    mkdirSync(dirname(f), { recursive: true });
-    copyFileSync(join(RACINE, 'skills/monorepo/documentation-seule/references/chemins-documentation.json'), f);
-  }
-  const horsDocumentation = ['scripts/', '.github/', '.circleci/', '.husky/', '.claude/chaine.json', '.gitattributes', 'commitlint.config.mjs', 'package.json', 'pnpm-lock.yaml', '*/package.json', '*/pnpm-lock.yaml', '.nvmrc', 'apps/api/stryker.config.mjs', 'apps/api/stryker.regles.config.mjs'];
-  const texte = declarerDans(readFileSync(f, 'utf8'), [['check:bancs', []]]);
-  const controles = JSON.parse(texte).controles.map((c) => (c.nom === 'check:bancs' ? { ...c, horsDocumentation } : c));
-  writeFileSync(f, ecrireControles(texte, controles));
-}
-
 const DATE = '2026-11-23';
 const ADR = { REGISTRE: 5, CHAINE: 6, SUJET: 7, RECETTE: 8, RELECTURE: 9, CI: 10, ANCHORPOST: 11 };
 
@@ -400,6 +393,8 @@ function outilsDePose(projet, { roles = 'A' } = {}) {
     texte.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k === 'N' && n !== undefined ? String(n) : VALEURS[k] ?? m));
   const binaire = (f) => /\.(png|jpg|woff2?)$/.test(f);
   function poser(source, destination, { n } = {}) {
+    // Aucune pose ne copie un test ni une aide du plugin.
+    if (resteDansLePlugin(relative('.', destination))) return;
     const d = join(projet, destination);
     mkdirSync(dirname(d), { recursive: true });
     // Les scripts et les gabarits de tickets se posent tels quels (leurs placeholders sont des données), hors de la liste
@@ -547,7 +542,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
   }
   // 2.3 à 2.11.
   poser(join(C, 'index-generes.json'), 'scripts/docs/index-generes.json');
-  // 2.3 bis : le pilote de fusion des index générés, son banc, `.gitattributes` (`ecrire`) et le hook post-merge.
+  // 2.3 bis : le pilote de fusion des index générés, `.gitattributes` (`ecrire`) et le hook post-merge.
   poserDossier(join(C, 'scripts/docs'), 'scripts/docs');
   poser(join(C, 'husky/post-merge'), '.husky/post-merge');
   {
@@ -566,7 +561,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     writeFileSync(join(projet, '.claude/settings.json'), `${JSON.stringify(settings, null, 2)}\n`);
   }
   poserDossier(join(C, 'scripts/verify'), 'scripts/verify', (nom) => !horsDeLaCi(nom, ci));
-  for (const f of ['pr-titre.mjs', 'pr-titre.test.mjs', 'develop.sh']) poser(join(C, 'scripts/github', f), `scripts/github/${f}`);
+  for (const f of ['pr-titre.mjs', 'develop.sh']) poser(join(C, 'scripts/github', f), `scripts/github/${f}`);
   poser(join(C, 'labels.sh'), 'scripts/github/labels.sh');
   poserDossier(join(C, 'scripts/ci'), 'scripts/ci');
   // Étape 6 : la seule CI choisie, et la fiche du périmètre.
@@ -585,21 +580,21 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     inserer(projet, 'README.md', '<!-- socle:prerequis -->', fragments, 'readme-prerequis.md', substituer);
   }
   poser(join(C, 'admin.md'), 'docs/agents/chaine-admin.md');
-  // package.json : check:tickets et check:bancs (tickets ; check:bancs avec scripts/ci/ de l'étape 6), check:migrations-ordre (fusionner),
+  // package.json : check:tickets et check:tests-du-projet (tickets), check:migrations-ordre (fusionner),
   // check:settings (étape 2.4 bis), check:circleci sous CircleCI, check:actions sous les deux (le workflow de relance de
   // CircleCI, P-79), check:perimetre et check:ci (étape 6) ;
-  // scripts/check.mjs : check:tickets puis check:bancs après lint, check:settings après check:contexte, puis le gate de la CI,
+  // scripts/check.mjs : check:tickets puis check:tests-du-projet après lint, check:settings après check:contexte, puis le gate de la CI,
   // check:perimetre et check:ci.
   {
     const p = join(projet, 'package.json');
     const pkg = JSON.parse(readFileSync(p, 'utf8'));
-    // `tickets` (son étape 1) : le gate des tickets d'un côté, les bancs des scripts de l'autre (A-6 de la spec
-    // `documentation-seule`) ; l'étape 6 du socle ajoute `scripts/ci/*.test.mjs` aux bancs.
+    // `tickets` (son étape 1) : le gate des tickets d'un côté, les tests du projet de l'autre (A-40 de la spec
+    // `tests-des-scripts-copies`).
     // Avant la copie : la ligne du scope et le paquet du calcul des preuves, que `node_modules` du dépôt porte déjà.
     pkg.devDependencies = { ...pkg.devDependencies, '@maj-agency/skills': '^0.1.0' };
     writeFileSync(join(projet, '.npmrc'), '@maj-agency:registry=https://npm.pkg.github.com\n');
     pkg.scripts['check:tickets'] = 'node scripts/verify/tickets.mjs && node scripts/verify/coherence-doc.mjs && maj-preuves --controle && node scripts/docs/poses-du-plugin.mjs --check';
-    pkg.scripts['check:bancs'] = 'node scripts/verify/jouer-les-bancs.mjs scripts/docs/*.test.mjs scripts/verify/*.test.mjs scripts/agent/*.test.mjs scripts/chaine/*.test.mjs scripts/ci/*.test.mjs';
+    pkg.scripts['check:tests-du-projet'] = 'node scripts/verify/tests-du-projet.mjs';
     pkg.scripts['check:migrations-ordre'] = 'node scripts/chaine/migrations-ordre.mjs origin/develop HEAD';
     pkg.scripts['check:settings'] = 'node scripts/verify/settings-json.mjs';
     pkg.scripts['check:index-fusion'] = 'node scripts/docs/index-fusion.mjs --check';
@@ -614,7 +609,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     let t = readFileSync(k, 'utf8');
     const etapes = [
       [['check:tickets', 'pnpm check:tickets', 'un ticket, une carte, une spec ou une règle est incohérent : le message nomme le fichier.'], 'check:contexte'],
-      [['check:bancs', 'pnpm check:bancs', 'un banc des scripts de la chaîne est rouge : le message nomme le test.'], 'check:contexte'],
+      [['check:tests-du-projet', 'pnpm check:tests-du-projet', "un test du projet, ou d'un script qu'il a adapté, est rouge : le message nomme le test."], 'check:contexte'],
       [['check:settings', 'pnpm check:settings', '.claude/settings.json ne tient pas le contrat des hooks : le message dit la ligne.'], 'typecheck'],
       [['check:index-fusion', 'pnpm check:index-fusion', '.gitattributes ne déclare pas le pilote de fusion de chaque index à commande : node scripts/docs/index-fusion.mjs ecrire.'], 'typecheck'],
       ...(CI[ci].check ? [[[CI[ci].check.nom, `pnpm ${CI[ci].check.nom}`, CI[ci].check.message], 'typecheck']] : []),
@@ -631,6 +626,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     // les ADR des écarts. Les autres ne lisent que des scripts ou de la configuration.
     declarer(
       ['check:tickets', ['docs/', '**/*.issue.md', 'GLOSSARY.md', 'CONTEXT.md']],
+      ['check:tests-du-projet', []],
       ['check:settings', []],
       ['check:index-fusion', []],
       ...(CI[ci].check ? [[CI[ci].check.nom, []]] : []),
@@ -638,7 +634,6 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
       ['check:perimetre', []],
       ['check:ci', ['docs/adr/']],
     );
-    declarerLesBancs(projet);
   }
   if (tests) {
     // socle-tests, étape 3 : les gates sous scripts/verify/, leurs scripts, l'étape check:tests-creux après lint, la
@@ -687,7 +682,7 @@ export function poserLaChaineSeule(projet, { anchorpost = false, tests = false, 
     contrat.gatesRapides.push('scripts/verify/anchorpost.mjs');
     contrat.cheminsSensibles.push('anchorpost/manifest.json');
     writeFileSync(contratChemin, `${JSON.stringify(contrat, null, 2)}\n`);
-    // Étape 4, point 3 : l'étape check:anchorpost après check:tickets et les bancs, son script, et sa déclaration :
+    // Étape 4, point 3 : l'étape check:anchorpost après check:tickets et check:tests-du-projet, son script, et sa déclaration :
     // les racines conventionnelles des sources (docs/, GLOSSARY.md), les chemins que déclare le manifeste (`documents`,
     // `rules` d'un contexte), et le manifeste.
     const pkgChemin = join(projet, 'package.json');

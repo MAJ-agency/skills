@@ -9,12 +9,18 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  AIDES_DES_TESTS, BlocMalForme, DEBUT, DONNEES, ecarts, ecrireBloc, empreinte, FICHIERS_RETIRES, FIN, LIGNES, lireBloc, RELEVE, SCRIPTS_SUIVIS,
-  scriptsSuivis,
+  AIDES_DES_TESTS, ANCIENS_SCRIPTS, BlocMalForme, DEBUT, DONNEES, ecarts, ecrireBloc, empreinte, FICHIERS_POSES, FICHIERS_RETIRES, FIN, JOUER_LES_BANCS, LIGNES,
+  lireBloc, RELEVE, SCRIPTS_SUIVIS, TESTS_DU_PLUGIN,
 } from './poses-du-plugin.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./poses-du-plugin.mjs', import.meta.url));
 const LISTE = LIGNES;
+const SANS_RELEVE = `${RELEVE} : absent ; la repose est à moitié faite, la terminer (skill « tickets » du plugin, « Reposer un projet déjà posé »)`;
+/** Un relevé qui ne suit rien, pour les tests qui ne jugent que le bloc. */
+const releveVide = (d) => {
+  mkdirSync(join(d, '.claude'));
+  writeFileSync(join(d, RELEVE), JSON.stringify({ plugin: '1.0.0', scripts: {} }));
+};
 
 test('ecrireBloc : écrit le bloc dans un fichier absent ou vide, puis ne change plus rien', () => {
   for (const depart of [null, '']) {
@@ -62,6 +68,7 @@ test('la ligne de commande : écrire, --check, et leurs sorties', () => {
   const d = mkdtempSync(join(tmpdir(), 'poses-du-plugin-'));
   try {
     const jouer = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: d, encoding: 'utf8' });
+    releveVide(d);
     const absent = jouer('--check');
     assert.equal(absent.status, 1);
     assert.match(absent.stderr, /le bloc « # socle:poses-du-plugin » manque \(pas de fichier\)/);
@@ -72,7 +79,7 @@ test('la ligne de commande : écrire, --check, et leurs sorties', () => {
     const encore = jouer();
     assert.deepEqual([encore.status, encore.stdout], [0, 'poses-du-plugin : bloc déjà à jour\n']);
     assert.equal(readFileSync(join(d, '.prettierignore'), 'utf8'), premier);
-    assert.deepEqual([jouer('--check').status, jouer('--check').stdout], [0, 'poses-du-plugin : bloc conforme\n']);
+    assert.deepEqual([jouer('--check').status, jouer('--check').stdout], [0, 'poses-du-plugin : bloc conforme\nposes-du-plugin : relevé conforme, 0 script(s)\n']);
     writeFileSync(join(d, '.prettierignore'), `${DEBUT}\n`);
     const mal = jouer();
     assert.equal(mal.status, 2);
@@ -99,6 +106,7 @@ test('une eslint.config.mjs qui lit le bloc comme des dossiers est refusée par 
   const d = mkdtempSync(join(tmpdir(), 'poses-du-plugin-'));
   try {
     const jouer = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: d, encoding: 'utf8' });
+    releveVide(d);
     const config = (lecture) => writeFileSync(join(d, 'eslint.config.mjs'), `// # socle:poses-du-plugin\nconst posesDuPlugin = lignes\n  .map(${lecture});\n`);
     for (const lecture of ['(dossier) => `${dossier.replace(/\\/$/, "")}/**`', "(dossier) => `${dossier.replace(/\\/$/, '')}/**`"]) {
       config(lecture);
@@ -178,16 +186,16 @@ test('l’empreinte : le SHA-256 des octets, CRLF ramené à LF, un octet hors U
   assert.notEqual(empreinte(Buffer.from([0xe9])), empreinte(Buffer.from([0xe8])));
 });
 
-test('un relevé absent avertit : le code reste celui du bloc, et rien d’autre n’est vérifié', () => {
+test('un relevé absent est refusé, et rien d’autre n’en est vérifié ; le bloc reste jugé', () => {
   avecProjet((p) => {
     p.retirer(RELEVE);
     p.ecrire(UN, 'changé');
     p.ecrire(FICHIERS_RETIRES[0], 'retiré');
-    const averti = `avertissement : ${RELEVE} est absent, le contenu des scripts posés n'est pas vérifié ; le plugin l'écrit à la prochaine repose`;
-    assert.deepEqual(p.check(), [0, [averti]]);
+    assert.deepEqual(p.check(), [1, [SANS_RELEVE]], 'bloc conforme');
     p.ecrire('.prettierignore', 'dist\n');
     const [code, lignes] = p.check();
-    assert.deepEqual([code, lignes[0], lignes[1]], [1, averti, `.prettierignore : le bloc « ${DEBUT} » manque`]);
+    assert.deepEqual([code, lignes.slice(0, 2)], [1, [`.prettierignore : le bloc « ${DEBUT} » manque`, SANS_RELEVE]]);
+    assert.equal(lignes.length, 3, 'puis le remède du bloc');
   });
 });
 
@@ -267,11 +275,11 @@ test('une repose à moitié est refusée : un script suivi présent hors du rele
 
 test('un script que le plugin ne pose plus est refusé tant qu’il est là, sauf déclaré', () => {
   avecProjet((p) => {
-    for (const s of FICHIERS_RETIRES) {
+    for (const s of ANCIENS_SCRIPTS) {
       p.ecrire(s, 'du projet\n');
       assert.equal(refuse(p, `${s} : le plugin ne pose plus ce script`).length, 1);
-      p.ecrire('tests/a-moi.test.mjs', '');
-      p.ecrireReleve(p.releve({ adaptes: { [s]: { raison: 'un script du projet', tests: ['tests/a-moi.test.mjs'] } } }));
+      p.ecrire('scripts/docs/a-moi.test.mjs', '');
+      p.ecrireReleve(p.releve({ adaptes: { [s]: { raison: 'un script du projet', tests: ['scripts/docs/a-moi.test.mjs'] } } }));
       accepte(p, `${s} déclaré`);
       p.retirer(s);
       assert.equal(refuse(p, `${s} : déclaré sous « adaptes », mais le script est absent`).length, 1);
@@ -281,21 +289,114 @@ test('un script que le plugin ne pose plus est refusé tant qu’il est là, sau
   });
 });
 
-test('ce que le relevé ne couvre pas : un test, une aide ou un JSON changé ou absent, un script du projet à côté', () => {
+/** Un script adapté, déclaré avec `tests` et `fichiers`. */
+const declare = (p, { tests = ['scripts/docs/a-moi.test.mjs'], fichiers = [], script = DEUX } = {}) => p.releve({ adaptes: { [script]: { raison: 'r', tests, fichiers } } });
+const avecAdaptation = (corps) =>
+  avecProjet((p) => {
+    p.ecrire(DEUX, 'adapté\n');
+    p.ecrire('scripts/docs/a-moi.test.mjs', '');
+    p.ecrireReleve(declare(p));
+    accepte(p, 'l’adaptation déclarée');
+    corps(p);
+  });
+const resteDuPlugin = (c) => `${c} : test ou aide du plugin, que les projets ne gardent plus ; le supprimer, ou le nommer sous « tests » ou « fichiers » de la déclaration d'un script adapté, dans ${RELEVE}`;
+const ANCIENS_TESTS = FICHIERS_RETIRES.filter((c) => ![...TESTS_DU_PLUGIN, ...JOUER_LES_BANCS, ...ANCIENS_SCRIPTS].includes(c));
+
+test('un test du plugin resté dans un projet est refusé : test, aide, ancien test, tous nommés', () => {
+  avecProjet((p) => {
+    const restes = [...TESTS_DU_PLUGIN, ...ANCIENS_TESTS].sort();
+    assert.equal(restes.length, 99);
+    assert.ok(restes.includes('scripts/docs/depot-jouet.mjs') && restes.includes('scripts/github/develop.test.mjs'));
+    for (const c of restes) p.ecrire(c, 'du plugin\n');
+    assert.deepEqual(p.check(), [1, restes.map(resteDuPlugin)]);
+    for (const c of restes) p.retirer(c);
+    mkdirSync(join(p.d, restes[0]));
+    assert.deepEqual(p.check(), [1, [resteDuPlugin(restes[0])]], 'un dossier à ce nom');
+    p.retirer(restes[0]);
+    accepte(p, 'tous retirés');
+  });
+});
+
+test('une déclaration garde ses tests et ses aides, par leur chemin exact ; leur dossier nommé ne garde rien', () => {
+  avecAdaptation((p) => {
+    for (const c of ['scripts/docs/vagues.test.mjs', 'scripts/docs/depot-jouet.mjs', 'scripts/github/develop.test.mjs']) {
+      p.ecrire(c, 'du plugin, changé ou non\n');
+      assert.deepEqual(p.check(), [1, [resteDuPlugin(c)]]);
+      p.ecrireReleve(declare(p, { tests: ['scripts/docs/a-moi.test.mjs', c] }));
+      accepte(p, `${c} sous tests`);
+      p.ecrireReleve(declare(p, { fichiers: [c] }));
+      accepte(p, `${c} sous fichiers`);
+      for (const autre of [c.slice(0, c.lastIndexOf('/')), `./${c}`, 'scripts']) {
+        p.ecrireReleve(declare(p, { fichiers: [autre] }));
+        assert.deepEqual(p.check(), [1, [resteDuPlugin(c)]], autre);
+      }
+      p.retirer(c);
+      p.ecrireReleve(declare(p));
+    }
+  });
+});
+
+test('rien ne garde jouer-les-bancs : ses trois fichiers sont refusés, même nommés par une déclaration', () => {
+  avecAdaptation((p) => {
+    assert.equal(JOUER_LES_BANCS.length, 3);
+    for (const c of JOUER_LES_BANCS) {
+      p.ecrire(c, '');
+      const ligne = `${c} : le plugin ne pose plus ce fichier ; le supprimer, et remplacer check:bancs par check:tests-du-projet (skill « tickets » du plugin, « Reposer un projet déjà posé »)`;
+      for (const releve of [declare(p), declare(p, { tests: ['scripts/docs/a-moi.test.mjs', c] }), declare(p, { fichiers: [c] })]) {
+        p.ecrireReleve(releve);
+        assert.deepEqual(p.check(), [1, [ligne]]);
+      }
+      p.ecrireReleve(declare(p, { script: c }));
+      p.ecrire(DEUX, contenu(DEUX));
+      assert.deepEqual(p.check(), [1, [ligne, `${c} : déclaré sous « adaptes », mais le plugin ne pose ni n'a posé ce script : corriger le chemin, ou retirer la déclaration`]]);
+      p.ecrire(DEUX, 'adapté\n');
+      p.retirer(c);
+    }
+  });
+});
+
+test('une adaptation porte sur un script : un test ou une aide en clé de adaptes ne garde rien', () => {
+  avecProjet((p) => {
+    p.ecrire('scripts/docs/a-moi.test.mjs', '');
+    for (const c of ['scripts/docs/vagues.test.mjs', ...AIDES_DES_TESTS, ANCIENS_TESTS[0]]) {
+      p.ecrire(c, 'changé\n');
+      p.ecrireReleve(declare(p, { script: c }));
+      assert.deepEqual(p.check(), [1, [resteDuPlugin(c), `${c} : déclaré sous « adaptes », mais le plugin ne pose ni n'a posé ce script : corriger le chemin, ou retirer la déclaration`]]);
+      p.retirer(c);
+    }
+  });
+});
+
+test('une déclaration nomme un test que la commande joue : un *.test.mjs placé directement dans un dossier posé', () => {
+  avecAdaptation((p) => {
+    const attendu = `${DEUX} : déclaré sous « adaptes », mais aucun de ses tests n'est un « *.test.mjs » d'un dossier de scripts posés, donc check:tests-du-projet n'en joue aucun`;
+    const faux = ['scripts/docs/essai.sh', 'tests/ailleurs.test.mjs', 'scripts/docs/sous/dedans.test.mjs'];
+    for (const f of faux) {
+      p.ecrire(f, '');
+      p.ecrireReleve(declare(p, { tests: [f] }));
+      assert.deepEqual(p.check(), [1, [attendu]], f);
+    }
+    p.ecrireReleve(declare(p, { tests: [...faux, 'scripts/docs/a-moi.test.mjs'] }));
+    accepte(p, 'un seul suffit, les autres entrées sont libres');
+  });
+});
+
+test('ce que le relevé ne couvre pas : un JSON changé ou absent, un script et un test du projet à côté', () => {
   avecProjet((p) => {
     accepte(p, 'tous absents');
-    const hors = LIGNES.filter((l) => !DONNEES.includes(l) && !SCRIPTS_SUIVIS.includes(l));
-    for (const f of [...hors, 'scripts/docs/a-moi.mjs', 'scripts/verify/a-moi.test.mjs']) p.ecrire(f, 'changé');
+    const json = LIGNES.filter((l) => l.endsWith('.json') && !DONNEES.includes(l));
+    assert.equal(json.length, 5);
+    for (const f of [...json, 'scripts/docs/a-moi.mjs', 'scripts/verify/a-moi.test.mjs']) p.ecrire(f, 'changé');
     accepte(p, 'tous changés');
   });
 });
 
 test('une copie adaptée : une déclaration juste passe, chaque déclaration fausse est refusée', () => {
   avecProjet((p) => {
-    p.ecrire('tests/adapte.test.mjs', '');
+    p.ecrire('scripts/docs/adapte.test.mjs', '');
     p.ecrire('tests/aide/a.json', '{}');
     p.ecrire(DEUX, 'adapté\n');
-    const juste = { raison: 'le besoin du projet', tests: ['tests/adapte.test.mjs'], fichiers: ['tests/aide'] };
+    const juste = { raison: 'le besoin du projet', tests: ['scripts/docs/adapte.test.mjs'], fichiers: ['tests/aide'] };
     const declarer = (change, script = DEUX) => p.ecrireReleve(p.releve({ adaptes: { [script]: { ...juste, ...change } } }));
     declarer({});
     accepte(p, 'avec fichiers');
@@ -306,17 +407,17 @@ test('une copie adaptée : une déclaration juste passe, chaque déclaration fau
       [{ raison: '' }, 'sa raison est vide'],
       [{ raison: ' \n' }, 'sa raison est vide'],
       [{ tests: [] }, 'elle ne nomme aucun test'],
-      [{ tests: ['tests/absent.test.mjs'] }, '« tests/absent.test.mjs » (tests) est absent'],
-      [{ tests: ['tests'] }, "« tests » (tests) n'est pas un fichier"],
+      [{ tests: ['scripts/docs/absent.test.mjs'] }, '« scripts/docs/absent.test.mjs » (tests) est absent'],
+      [{ tests: [...juste.tests, 'tests'] }, "« tests » (tests) n'est pas un fichier"],
       [{ fichiers: ['tests/absent'] }, '« tests/absent » (fichiers) est absent'],
       ...['../ailleurs', '', '.', p.d, 'sortie'].map((c) => [{ fichiers: [c] }, `« ${c} » (fichiers) n'est pas un chemin du projet`]),
-      [{ tests: ['../ailleurs.test.mjs'] }, "« ../ailleurs.test.mjs » (tests) n'est pas un chemin du projet"],
+      [{ tests: [...juste.tests, '../ailleurs.test.mjs'] }, "« ../ailleurs.test.mjs » (tests) n'est pas un chemin du projet"],
     ];
     for (const [change, attendu] of faux) {
       declarer(change);
       assert.equal(refuse(p, `${DEUX} : déclaré sous « adaptes », mais ${attendu}`).length, 1);
     }
-    for (const inconnu of ['scripts/docs/a-moi.mjs', 'scripts/docs/poses-du-plugin.test.mjs', AIDES_DES_TESTS[0], `./${UN}`]) {
+    for (const inconnu of ['scripts/docs/a-moi.mjs', 'scripts/docs/poses-du-plugin.test.mjs', `./${UN}`]) {
       p.ecrire(DEUX, contenu(DEUX));
       declarer({}, inconnu);
       assert.equal(refuse(p, `${inconnu} : déclaré sous « adaptes », mais le plugin ne pose ni n'a posé ce script`).length, 1);
@@ -339,7 +440,7 @@ test('une copie adaptée : une déclaration juste passe, chaque déclaration fau
 
 test('tous les écarts sortent, un par ligne ; un bloc mal formé sort en 2 avant le relevé', () => {
   avecProjet((p) => {
-    const [retire] = FICHIERS_RETIRES;
+    const [retire] = ANCIENS_SCRIPTS;
     p.ecrire('.prettierignore', ecrireBloc(null).replace(`${UN}\n`, ''));
     p.ecrire(UN, 'changé');
     p.retirer(DEUX);
@@ -369,12 +470,59 @@ test('les messages donnent l’issue et ne nomment pas l’écriture', () => {
   assert.deepEqual(code.filter((l) => DEMI_TOUR.test(l)), []);
 });
 
-test('le retrait des tests ne change pas les scripts suivis', () => {
-  const poses = LIGNES.filter((l) => !DONNEES.includes(l));
-  assert.equal(SCRIPTS_SUIVIS.length, 84);
-  assert.equal(new Set(AIDES_DES_TESTS).size, 6);
-  assert.deepEqual(AIDES_DES_TESTS.filter((a) => !poses.includes(a)), [], 'chaque aide est posée');
-  assert.deepEqual(scriptsSuivis(poses.filter((f) => !f.endsWith('.test.mjs') && !AIDES_DES_TESTS.includes(f))), SCRIPTS_SUIVIS);
-  assert.deepEqual(SCRIPTS_SUIVIS, [...SCRIPTS_SUIVIS].sort());
-  assert.deepEqual(FICHIERS_RETIRES.filter((f) => poses.includes(f)), [], 'un script retiré n’est plus posé');
+// Les scripts suivis avant que les tests quittent les projets (10.16.0).
+const SUIVIS_AVANT = [
+  'scripts/agent/apres-edition.mjs', 'scripts/agent/demarrage.mjs', 'scripts/agent/entree.mjs', 'scripts/agent/fin-de-tour.mjs',
+  'scripts/agent/garde-commandes.mjs', 'scripts/agent/garde-documentation-regles.mjs', 'scripts/agent/garde-documentation.mjs',
+  'scripts/agent/garde-fichiers.mjs', 'scripts/agent/garde-github.mjs', 'scripts/agent/regles.mjs', 'scripts/chaine/boucle.sh',
+  'scripts/chaine/chemins-sensibles.mjs', 'scripts/chaine/commits-a-relire.mjs', 'scripts/chaine/contexte-ticket.mjs',
+  'scripts/chaine/corrections-de-forme.mjs', 'scripts/chaine/decision-relecteur.mjs', 'scripts/chaine/demande.mjs', 'scripts/chaine/diff-revue.sh',
+  'scripts/chaine/double-relecture.mjs', 'scripts/chaine/file.sh', 'scripts/chaine/github.sh', 'scripts/chaine/identifiant.mjs',
+  'scripts/chaine/integration.mjs', 'scripts/chaine/integration.sh', 'scripts/chaine/lot.sh', 'scripts/chaine/meme-contenu.sh',
+  'scripts/chaine/migrations-ordre.mjs', 'scripts/chaine/passer.sh', 'scripts/chaine/pre-controle.sh', 'scripts/chaine/proprietaire.sh',
+  'scripts/chaine/refus.sh', 'scripts/chaine/renvoyer.sh', 'scripts/chaine/revue-exigee.mjs', 'scripts/chaine/sujet.sh',
+  'scripts/chaine/titre-court.mjs', 'scripts/chaine/veille.sh', 'scripts/chaine/verdict.mjs', 'scripts/ci/comparer-fusion.mjs',
+  'scripts/ci/index-a-jour.sh', 'scripts/ci/perimetre.mjs', 'scripts/docs/archiver-tickets.mjs', 'scripts/docs/avancement-regles.mjs',
+  'scripts/docs/avancement.mjs', 'scripts/docs/couts-regles.mjs', 'scripts/docs/couts.mjs', 'scripts/docs/identifiants.mjs',
+  'scripts/docs/index-fusion.mjs', 'scripts/docs/ligne-sujet.mjs', 'scripts/docs/migrer-couts.mjs', 'scripts/docs/migrer-tickets.mjs',
+  'scripts/docs/next-id-branches.mjs', 'scripts/docs/next-id.mjs', 'scripts/docs/paquet-des-skills.mjs', 'scripts/docs/poses-du-plugin.mjs',
+  'scripts/docs/pr-ouvertes.mjs', 'scripts/docs/renvois.mjs', 'scripts/docs/ticket-libre.mjs', 'scripts/docs/vagues.mjs', 'scripts/github/develop.sh',
+  'scripts/github/pr-titre.mjs', 'scripts/verify/actions-durcie.mjs', 'scripts/verify/anchorpost.mjs', 'scripts/verify/budget-contexte.mjs',
+  'scripts/verify/cas-criticite.mjs', 'scripts/verify/ci.mjs', 'scripts/verify/circleci-durcie.mjs', 'scripts/verify/circleci-valider.mjs',
+  'scripts/verify/coherence-doc.mjs', 'scripts/verify/coverage-diff-regles.mjs', 'scripts/verify/coverage-diff.mjs',
+  'scripts/verify/criteres-diff.mjs', 'scripts/verify/documentation-regles.mjs', 'scripts/verify/documentation-seule.mjs',
+  'scripts/verify/documentation.mjs', 'scripts/verify/mutation-regles-synthese.mjs', 'scripts/verify/mutation-regles.mjs',
+  'scripts/verify/preuves.mjs', 'scripts/verify/references-agent-regles.mjs', 'scripts/verify/references-agent.mjs',
+  'scripts/verify/settings-json-regles.mjs', 'scripts/verify/settings-json.mjs', 'scripts/verify/tests-creux.mjs',
+  'scripts/verify/tickets-regles.mjs', 'scripts/verify/tickets.mjs',
+];
+
+test('le retrait des tests ne change pas les scripts suivis : les 84 d’avant, et tests-du-projet.mjs', () => {
+  assert.equal(SUIVIS_AVANT.length, 84);
+  assert.deepEqual(SCRIPTS_SUIVIS, [...SUIVIS_AVANT, 'scripts/verify/tests-du-projet.mjs'].sort());
+});
+
+test('les listes : ce qui reste dans le plugin, ce qui est retiré, et le bloc', () => {
+  assert.deepEqual([TESTS_DU_PLUGIN.length, FICHIERS_RETIRES.length, ANCIENS_TESTS.length, ANCIENS_SCRIPTS.length], [92, 109, 7, 7]);
+  assert.equal(new Set(FICHIERS_RETIRES).size, FICHIERS_RETIRES.length);
+  assert.deepEqual(TESTS_DU_PLUGIN.filter((c) => !c.endsWith('.test.mjs')).sort(), [...AIDES_DES_TESTS].sort());
+  assert.deepEqual(FICHIERS_RETIRES.filter((c) => SCRIPTS_SUIVIS.includes(c)), [], 'un fichier retiré n’est plus posé');
+  const lignes = LIGNES.filter((l) => !DONNEES.includes(l));
+  assert.deepEqual(lignes, [...lignes].sort());
+  assert.deepEqual(lignes.filter((l) => !l.endsWith('.json')), [...SCRIPTS_SUIVIS, ...TESTS_DU_PLUGIN].sort());
+  assert.equal(lignes.filter((l) => l.endsWith('.json')).length, 5, 'les cinq JSON que le projet remplit restent dans le bloc');
+});
+
+test('le bloc de .prettierignore garde les cinq JSON de FICHIERS_POSES : Prettier récrirait ceux que le plugin livre', () => {
+  const cinq = [
+    'scripts/ci/jobs.json', 'scripts/verify/glossaire-dette.json', 'scripts/verify/references-agent-dette.json',
+    'scripts/verify/references-agent-integrees.json', 'scripts/verify/tickets-dette.json',
+  ];
+  assert.deepEqual(Object.entries(FICHIERS_POSES).flatMap(([d, noms]) => noms.filter((n) => n.endsWith('.json')).map((n) => d + n)).sort(), cinq);
+  for (const depart of [null, 'dist\n', `${DEBUT}\n${LISTE.filter((l) => !cinq.includes(l)).join('\n')}\n${FIN}\n`]) {
+    const bloc = lireBloc(ecrireBloc(depart));
+    assert.deepEqual(bloc.filter((l) => cinq.includes(l)), cinq, 'chacun par son chemin, une seule fois');
+  }
+  const sans = `${DEBUT}\n${LISTE.filter((l) => !cinq.includes(l)).join('\n')}\n${FIN}\n`;
+  assert.deepEqual(ecarts(sans), cinq.map((c) => `.prettierignore : ${c} manque au bloc « ${DEBUT} »`));
 });

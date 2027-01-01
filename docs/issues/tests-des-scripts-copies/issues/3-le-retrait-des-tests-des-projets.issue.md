@@ -1,6 +1,6 @@
 # Le retrait des tests des projets
 
-Status: ready-for-agent
+Status: Fait — PR #420
 Type: task
 Label: contre-revue
 Modèle: opus — une commande qui supprime des fichiers dans les projets, et la fin d'un contrôle : une erreur efface un test adapté, ou laisse un projet sans vérification.
@@ -52,7 +52,7 @@ Chaque décision est tranchée. Un doute qui reste est une question à l'archite
    - Une clé de `adaptes` reste un script suivi ou un des sept anciens scripts, jamais un test ni une aide. Raison : une adaptation porte sur un script.
 5. **`tests` d'une déclaration nomme au moins un `*.test.mjs` placé directement dans un des six dossiers posés.** Les autres entrées restent libres. Raison : `check:tests-du-projet` cherche là ; sans cela, une déclaration verte ne ferait jouer aucun test. Écarté : exiger que toutes les entrées soient des `*.test.mjs`, ce qui refuserait un test d'un autre outil nommé en plus.
 6. **Un relevé absent est refusé** (`A-43`), code 1, sans autre vérification du relevé. Le bloc et `eslint.config.mjs` restent jugés.
-7. **Le bloc de `.prettierignore` garde les lignes de `TESTS_DU_PLUGIN`** et perd celles des trois `jouer-les-bancs*`. Le bloc est donc `FICHIERS_POSES` sans les JSON et `TESTS_DU_PLUGIN`, triés ensemble comme aujourd'hui, puis `DONNEES`. Raison : le fait 4 ; un test gardé serait sinon rouge à `format:check`. Écarté : un bloc calculé d'après `adaptes`, que le projet devrait récrire à chaque déclaration. L'en-tête du bloc ne change pas.
+7. **Le bloc de `.prettierignore` garde les lignes de `TESTS_DU_PLUGIN`** et perd celles des trois `jouer-les-bancs*`. Le bloc est donc `FICHIERS_POSES` et `TESTS_DU_PLUGIN`, triés ensemble comme aujourd'hui, puis `DONNEES`. Raison : le fait 4 ; un test gardé serait sinon rouge à `format:check`. Écarté : un bloc calculé d'après `adaptes`, que le projet devrait récrire à chaque déclaration. L'en-tête du bloc ne change pas.
 8. **Les messages exacts**, une ligne par écart. `ecrire-scripts-poses.mjs` emploie les mêmes fonctions, donc les mêmes refus et les mêmes textes ; il ne change pas.
    - relevé absent : `.claude/scripts-poses.json : absent ; la repose est à moitié faite, la terminer (skill « tickets » du plugin, « Reposer un projet déjà posé »)`
    - test ou aide : `<chemin> : test ou aide du plugin, que les projets ne gardent plus ; le supprimer, ou le nommer sous « tests » ou « fichiers » de la déclaration d'un script adapté, dans .claude/scripts-poses.json`
@@ -203,3 +203,21 @@ Chaque décision est tranchée. Un doute qui reste est une question à l'archite
 ## Comments
 
 - 2026-12-31 — Relu seul par un agent neuf avant le code : un bloquant (un test gardé restait à son ancienne version) et huit doutes, corrigés dans les décisions 11, 12, 13, 15, 25 et 27 et dans les surfaces.
+- 2026-12-31 — Décision 7 corrigée avec l'accord de l'architecte : le bloc conserve les cinq JSON de `FICHIERS_POSES`. Prettier refuserait sinon `references-agent-integrees.json`.
+- 2026-12-31 — Choix faits pendant le code :
+  - `retirer-les-tests.mjs` compte un fichier refusé parmi les fichiers qui restent : les aides dont il a besoin sont nommées dans le même passage. Un nom plus long (`mon-depot-jouet.mjs`) n'est pas une citation. La commande vérifie le droit d'écriture des dossiers avant la première suppression.
+  - `tests-du-projet.mjs` échappe les caractères de motif dans les chemins donnés à `node --test`.
+  - Une déclaration dont `tests` est vide ne reçoit que le refus « elle ne nomme aucun test ».
+  - `poserLeSocle` a l'option `tests: false`, pour que `changer-de-ci.test.mjs` compare ce qu'un projet reçoit.
+  - La fiche `tests.md` du gabarit désigne aussi `scripts/check.mjs`. Sans cela, un projet neuf sans aucun test échouait à `check:contexte` : aucun fichier ne répondait aux `paths:` de la fiche.
+- 2026-12-31 — Arrêt demandé par le produit, le travail change de session. Les étapes 1 à 5 sont finies. L'étape 6 est commencée : les textes des skills et `reposer-un-projet-equipe.md` sont écrits. Il reste :
+  1. **Étape 6** : relire `skills/chaine/sujet/references/CONTENU.md` et `skills/monorepo/socle-monorepo/references/CONTENU.md` (ce qu'ils disent des tests et de leurs aides) ; `README.md` (décision 29) ; les trois specs (décision 24) ; les tests « check:bancs a quitté les skills » et « la repose d'un projet équipé » dans `scripts/depot.test.mjs`.
+  2. **Étape 7** : la version 11.0.0, la note (décision 34), le test « la note de la majeure », puis la décision 35.
+  3. **La vérification** : `pnpm test` n'a pas été joué en entier. `references-posees`, `poses` et `socle-pose-passe-son-gate` (sans `circleci` dans le PATH) sont verts, joués avant les derniers textes pour les deux premiers.
+  4. **La PR de documentation qui ajoute ce ticket** (branche `docs/tickets-3-et-4-du-retrait`) n'est pas dans `main`. Ce fichier en est une copie : après sa fusion, fusionner `main` ici et conserver cette version du fichier.
+- 2027-01-01 — Reprise et fin : les quatre points ci-dessus sont faits. `main` est fusionnée, avec la version de ce fichier de la branche. Le résultat de `pnpm test` est dans la PR.
+  - Deux tests en plus des surfaces, demandés par l'architecte : le bloc garde les cinq JSON de `FICHIERS_POSES` ; un dossier où l'on ne peut pas écrire arrête la commande avant la première suppression. Le second prouve le refus sous `root` aussi : il y lance la commande sous un autre utilisateur, à qui le projet jouet est donné.
+  - Trois fichiers changés hors des « Fichiers chauds » : `skills/chaine/architecte/SKILL.md` et `skills/chaine/revue-adversariale/references/CONTENU.md` disaient encore qu'un test est posé dans un projet ; `scripts/documenter.test.mjs` citait les lignes changées de `TABLE-RACINE.md`. Le `SKILL.md` d'`anchorpost` ne change pas : il ne copie aucun test.
+  - La note de version répète la déclaration de `demarrage.mjs` et l'avis aux PR ouvertes, comme le demandent les décisions 15 et 34.
+  - Revue de ticket : deux zones de code et une de textes, aucun bloquant. Aucun essai sur un dépôt réel : c'est le ticket 4.
+- 2027-01-01 — Contre-relecture de l'architecte : le code est accepté, huit corrections de texte sont faites. Trois d'entre elles précisent la décision 27 : seuls les motifs hors des six dossiers, qui trouvent encore un fichier, deviennent des arguments ; l'étape 5 garde les huit fichiers JSON que le projet remplit ; l'étape 7 repose la CI sans perdre ce que le projet y a mis. Choix fait en corrigeant : pour un projet d'avant la 10.0.0, la PR B du passage au paquet et les neuf étapes sont une seule PR. Séparée, la PR B serait rouge : elle copie le nouveau contrôle, qui refuse un relevé absent.

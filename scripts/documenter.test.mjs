@@ -239,8 +239,8 @@ test("branchements : socle-monorepo pose la fiche, le hook dans settings.json et
   assert.doesNotMatch(pkg.scripts["check:contexte"], /glossaire/);
   exiger("skills/monorepo/socle-monorepo/references/TABLE-RACINE.md", [
     "tirée du gabarit du skill `documenter` (`skills/chaine/documenter/references/documentation.md`)",
-    "| `skills/chaine/documenter/references/scripts/verify/*` (du plugin) | `scripts/verify/`",
-    "| `skills/chaine/documenter/references/scripts/agent/*` (du plugin) | `scripts/agent/`",
+    "| `skills/chaine/documenter/references/scripts/verify/*` (du plugin), sans le `*.test.mjs` | `scripts/verify/`",
+    "| `skills/chaine/documenter/references/scripts/agent/*` (du plugin), sans le `*.test.mjs` | `scripts/agent/`",
   ]);
   exiger("skills/monorepo/socle-monorepo/SKILL.md", ["`node scripts/verify/documentation.mjs --geler`"]);
   for (const f of ["glossaire.mjs", "glossaire-regles.mjs", "glossaire.test.mjs", "glossaire-dette.json"])

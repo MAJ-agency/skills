@@ -8,8 +8,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
 import { environnementDeBanc } from "../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs";
+import { FICHIERS_POSES } from "../skills/chaine/tickets/references/scripts/docs/poses-du-plugin.mjs";
 import { nomsDeProjets } from "./noms-de-projets.mjs";
-import { declarerLesBancs } from "./pose-du-socle.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const LIMITE = 200;
@@ -1896,8 +1896,8 @@ const DISENT_LE_RETRAIT = new Map([
       "La protection des branches (dont « Block force pushes », « Restrict deletions » et aucune liste de contournement ; « Require review from Code Owners » ne se coche pas), la suppression automatique",
     ],
   ],
-  // La liste des scripts que le plugin ne pose plus : `--check` refuse le générateur resté dans un projet.
-  [`${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`, ["'scripts/github/codeowners.mjs',"]],
+  // La liste des fichiers que le plugin ne pose plus : `--check` refuse le générateur ou son test resté dans un projet.
+  [`${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`, ["'scripts/github/codeowners.mjs',", "'scripts/github/codeowners.test.mjs',"]],
   [`${REF}/admin.md`, ["« Require a pull request before merging », **sans** « Require review from Code Owners » (le produit l'a retirée le 2026-11-18 : aucun `.github/CODEOWNERS` n'est posé, et GitHub ne bloque aucune PR sur les chemins sensibles) et avec **« Required approvals » à 0**"]],
   [
     `${REF}/agent/regles.test.mjs`,
@@ -2203,7 +2203,7 @@ test("le gabarit de ticket montre `Sensibles:` et `Relecture: double` dans son e
 test("tickets poser : la ligne du scope, puis le paquet à sa version minimale, avant la copie", () => {
   const skill = plat(readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8"));
   const etape = skill.slice(skill.indexOf("## Étape 1 — poser"), skill.indexOf("### Reposer un projet déjà posé"));
-  const rangs = ["« Lire les paquets privés de l'organisation »", "`@maj-agency:registry=https://npm.pkg.github.com` dans `.npmrc`", "`pnpm add -D -w @maj-agency/skills@^0.1.0`", "| `references/scripts/verify/*` | `scripts/verify/` |"].map((x) => etape.indexOf(x));
+  const rangs = ["« Lire les paquets privés de l'organisation »", "`@maj-agency:registry=https://npm.pkg.github.com` dans `.npmrc`", "`pnpm add -D -w @maj-agency/skills@^0.1.0`", "| `references/scripts/verify/*`, sans les `*.test.mjs` | `scripts/verify/` |"].map((x) => etape.indexOf(x));
   assert.ok(rangs.every((r, i) => r > (rangs[i - 1] ?? -1)), `l'accès, la ligne du scope, le paquet, puis la copie (${rangs})`);
   assert.ok(etape.includes("écrit `scripts/verify/preuves-grille.json`, avec la seule clé `cheminsDuProjet` (et `$comment`) ; les autres n'ont pas ce fichier."));
 });
@@ -2244,7 +2244,7 @@ test("le plugin ne porte plus preuves-cas ni sa grille, et aucun texte ne les no
     let texte = readFileSync(join(RACINE, f), "utf8");
     if (f === `${SKILLS_CHAINE}/tickets/SKILL.md`) texte = texte.replace(/### Reposer un projet déjà posé[\s\S]*?(?=^## )/m, "");
     // La liste des scripts que le plugin ne pose plus le nomme pour le refuser dans un projet.
-    if (f === `${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`) texte = texte.replace(/^export const FICHIERS_RETIRES = \[[\s\S]*?^\];/m, "");
+    if (f === `${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`) texte = texte.replace(/^(export )?const ANCIENS_(SCRIPTS|TESTS) = \[[\s\S]*?^\];/gm, "");
     // Le relevé des versions publiées nomme ces deux anciens fichiers (spec tests-des-scripts-copies, ticket 1, décision 4) :
     // leurs deux clés seules sont retirées, une fois chacune ; toute autre mention y reste refusée.
     if (f === `${SKILLS_CHAINE}/tickets/scripts/empreintes.json`)
@@ -2284,7 +2284,7 @@ test("les textes du niveau exigé : gabarit de ticket, consignes du découpage a
   );
 });
 
-// Ticket 15 de strategie-de-ci (A-31) : `check:bancs` ne joue que si le diff touche ce que ses tests lisent.
+// Spec tests-des-scripts-copies (A-40) : la base de la PR ne sert plus qu'au choix des étapes d'un diff de documentation seule.
 /** La commande `run:` qui joue `pnpm check` dans le gabarit, désindentée. */
 function commandeDeQualite(fichier) {
   const lignes = readFileSync(join(RACINE, fichier), "utf8").split("\n");
@@ -2301,7 +2301,7 @@ function commandeDeQualite(fichier) {
 }
 
 for (const fichier of ["ci/ci.yml", "circleci/config.yml"])
-  test(`${fichier}, la commande de qualite : CHECK_BASE sur une PR de code et sur une PR de documentation, jamais sur un push`, () => {
+  test(`${fichier}, la commande de qualite : CHECK_BASE sur une PR de documentation seule, jamais sur une PR de code ni sur un push`, () => {
     const d = mkdtempSync(join(tmpdir(), "qualite-"));
     try {
       const perimetre = join(d, "perimetre.json");
@@ -2316,7 +2316,7 @@ for (const fichier of ["ci/ci.yml", "circleci/config.yml"])
         assert.equal(r.status, 0, r.stderr);
         return r.stdout.split("\n").find((l) => /^(run )?check /.test(l));
       };
-      assert.match(jouer({ evenement: "pr", base: "develop", doc: false }), / doc=0 base=origin\/develop$/);
+      assert.match(jouer({ evenement: "pr", base: "develop", doc: false }), / doc=0 base=absente$/);
       assert.match(jouer({ evenement: "pr", base: "sujet/a", doc: true }), / doc=1 base=origin\/sujet\/a$/);
       for (const base of ["develop", "main", "staging"]) assert.match(jouer({ evenement: "push", base, doc: false }), / doc=0 base=absente$/);
     } finally {
@@ -2324,32 +2324,94 @@ for (const fichier of ["ci/ci.yml", "circleci/config.yml"])
     }
   });
 
-test("la fiche du périmètre et la note de version disent de poser CHECK_BASE dans un job à part", () => {
-  exiger(`${SKILLS_CHAINE}/socle-chaine-de-production/references/rules/perimetre-ci.md`, [
-    "Un projet qui joue `check:bancs` dans un job séparé y pose `CHECK_BASE` de la même façon. Sans elle, ce job joue tout.",
-  ]);
-  exiger("NOTES-DE-VERSION.md", [
-    "**Un projet qui joue `check:bancs` dans un job à part** pose `CHECK_BASE=origin/<base de la PR>` dans ce job, sur une PR et jamais sur un push. Sans elle, ce job joue tout.",
-  ]);
-});
-
-test("la liste de check:bancs : celle du skill tickets et celle de son test sont celle que la pose écrit", () => {
-  const d = mkdtempSync(join(tmpdir(), "liste-"));
-  try {
-    declarerLesBancs(d);
-    const posee = JSON.parse(readFileSync(join(d, "scripts/chemins-documentation.json"), "utf8")).controles.find((c) => c.nom === "check:bancs");
-    assert.deepEqual(posee.lit, []);
-    const skill = readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8").match(/"horsDocumentation": (\[[^\]]*\])/);
-    assert.deepEqual(JSON.parse(skill[1]), posee.horsDocumentation);
-    const banc = readFileSync(join(RACINE, "skills/monorepo/documentation-seule/references/scripts/verify/jouer-les-bancs.test.mjs"), "utf8").match(/^const HORS = (\[[^\]]*\]);/m);
-    assert.deepEqual(JSON.parse(banc[1].replaceAll("'", '"').replace(/,\s*\]$/, "]")), posee.horsDocumentation);
-  } finally {
-    rmSync(d, { recursive: true, force: true });
-  }
-});
 
 test("demarrage.mjs est livré avec les étapes d'une base locale désactivées", async () => {
   const { planDemarrage } = await import(`../${SKILLS_CHAINE}/socle-chaine-de-production/references/agent/demarrage.mjs`);
   const pret = { originDevelop: true, originHead: true, nodeModules: true, lockfileMtime: 1, installMtime: 2, hooksGit: null };
   assert.deepEqual(planDemarrage({ ...pret, postgres: false, baseTest: false }), [], "le projet les active quand il a sa base");
+});
+
+// Ticket 3 de tests-des-scripts-copies : les tests du plugin quittent les projets.
+const SUR_LA_REPOSE = `${SKILLS_CHAINE}/tickets/references/reposer-un-projet-equipe.md`;
+const DECLARATION_DE_LA_BASE_LOCALE = '"scripts/agent/demarrage.mjs": { "raison": "La base locale est activée.", "tests": ["scripts/agent/regles.test.mjs"] }';
+
+test("check:bancs a quitté les skills : aucun texte ni script ne le dit, ni ce qui l'accompagnait, hors de ce qui le retire d'un projet", () => {
+  // `--check` refuse les fichiers restés, le relevé des versions publiées les porte, la repose dit de les retirer.
+  const admis = [`${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`, `${SKILLS_CHAINE}/tickets/scripts/empreintes.json`, SUR_LA_REPOSE];
+  const ancien = /check:bancs|jouer-les-bancs|horsDocumentation|BANCS_SI_TOUCHES/;
+  const suivis = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "skills", "scripts"], { cwd: RACINE, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter((f) => f && existsSync(join(RACINE, f)));
+  const disent = suivis.filter((f) => !f.endsWith(".test.mjs") && ancien.test(readFileSync(join(RACINE, f), "utf8")));
+  assert.deepEqual(disent.sort(), admis.sort());
+});
+
+test("la repose d'un projet équipé : neuf étapes dans l'ordre, des scripts qui existent, les tests déclarés repris avec les scripts, et SKILL.md y renvoie", () => {
+  const texte = readFileSync(join(RACINE, SUR_LA_REPOSE), "utf8");
+  const etapes = [...texte.matchAll(/^(\d+)\. \*\*(.+?)\*\*/gm)].map(([, n, titre]) => [Number(n), titre]);
+  assert.deepEqual(etapes, [
+    [1, "Comparer, avant toute copie."],
+    [2, "Relever les tests du projet."],
+    [3, "Trancher chaque copie différente"],
+    [4, "Vérifier le contrat."],
+    [5, "Reposer les scripts"],
+    [6, "Retirer les tests et leurs aides"],
+    [7, "Changer les commandes."],
+    [8, "Écrire le relevé"],
+    [9, "Comparer deux listes"],
+  ]);
+  const etape = (n) => texte.slice(texte.indexOf(`\n${n}. **`), n === 9 ? texte.indexOf("\n## Les PR déjà ouvertes") : texte.indexOf(`\n${n + 1}. **`));
+  const duPlugin = [...texte.matchAll(/<skill>\/(scripts\/[\w-]+\.mjs)/g)].map((m) => m[1]);
+  assert.deepEqual(duPlugin, ["scripts/comparer-copies.mjs", "scripts/retirer-les-tests.mjs", "scripts/ecrire-scripts-poses.mjs"]);
+  const duProjet = [...texte.matchAll(/node (scripts\/[\w/-]+\.mjs)/g)].map((m) => `references/${m[1]}`);
+  assert.deepEqual(duProjet, ["references/scripts/docs/poses-du-plugin.mjs"]);
+  const liens = [...texte.matchAll(/\]\(([^)]+)\)/g)].map((m) => `references/${m[1]}`);
+  for (const f of [...duPlugin, ...duProjet, ...liens]) assert.ok(existsSync(join(RACINE, `${SKILLS_CHAINE}/tickets`, f)), `${f} : cité, absent`);
+  const cinq = plat(etape(5));
+  // Chaque JSON que le projet remplit, dans un dossier posé ou à côté, y est nommé pour être gardé.
+  const poses = Object.entries(FICHIERS_POSES).flatMap(([d, noms]) => noms.filter((n) => n.endsWith(".json")).map((n) => d + n));
+  const duProjetSeul = ["scripts/chemins-documentation.json", "scripts/docs/index-generes.json", "scripts/verify/preuves-grille.json"];
+  assert.deepEqual([...cinq.matchAll(/`(scripts\/[\w/-]+\.json)`/g)].map((m) => m[1]), [...poses, ...duProjetSeul].sort());
+  assert.ok(cinq.includes("Le faire avant l'étape 8"), "une adaptation suit l'original avant la première écriture");
+  assert.ok(plat(etape(6)).includes("Elle supprime de même les anciens scripts que le plugin ne pose plus."));
+  // La commande de l'étape 7 lit les jobs des deux gabarits de CI.
+  const jobs = /^ *(jobs\(\) \{.*\})$/m.exec(etape(7))?.[1];
+  assert.ok(jobs, "étape 7 : la fonction qui liste les jobs");
+  for (const [ci, attendus] of [["ci/ci.yml", ["qualite:", "test-db:"]], ["circleci/config.yml", ["perimetre:", "pr-titre:", "qualite:", "test-db:"]]]) {
+    const sortie = execFileSync("bash", ["-c", `${jobs}; jobs < "$1"`, "-", join(RACINE, REF, ci)], { encoding: "utf8" });
+    assert.deepEqual(sortie.trim().split("\n"), attendus, ci);
+  }
+  for (const phrase of ["Aucun test n'est reposé, sauf les tests déclarés et leurs aides. Ceux-là prennent la version du plugin en même temps que les scripts.", "Toute repose suivante fait de même."]) assert.ok(cinq.includes(phrase), phrase);
+  assert.ok(etape(3).includes(DECLARATION_DE_LA_BASE_LOCALE));
+  const skill = readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8");
+  const section = skill.slice(skill.indexOf("### Reposer un projet déjà posé"), skill.indexOf("## Étape 2 — au quotidien"));
+  assert.ok(section.includes("](references/reposer-un-projet-equipe.md)"));
+  const ordre = ["l'accès, puis la PR A", "Sa PR B et les neuf étapes sont ensuite une seule PR", "avant l'étape 6"].map((x) => section.indexOf(x));
+  assert.ok(ordre.every((r, i) => r > (ordre[i - 1] ?? -1)), `avant la 10.0.0, le paquet d'abord (${ordre})`);
+});
+
+test("la note de la majeure : ce qui change, puis ce qu'un projet fait, dans l'ordre", () => {
+  const note = readFileSync(join(RACINE, "NOTES-DE-VERSION.md"), "utf8").split(/^## /m).find((n) => n.startsWith("11.0.0 "));
+  assert.ok(note, "NOTES-DE-VERSION.md : la note de la 11.0.0");
+  const texte = plat(note);
+  let position = -1;
+  for (const attendu of [
+    "### Ce qui change",
+    "Les tests du plugin quittent les projets.",
+    "Un relevé absent est refusé.",
+    "`check:tests-du-projet` remplace `check:bancs`.",
+    "`tests` d'une déclaration nomme au moins un `*.test.mjs`",
+    "Trois vérifications disparaissent des projets",
+    "`commitlint.config.mjs`",
+    "`.husky/pre-push`",
+    "Stryker",
+    "### Ce qu'un projet fait pour en profiter",
+    "`reposer-un-projet-equipe.md`",
+    "`Sensibles:`",
+    DECLARATION_DE_LA_BASE_LOCALE,
+    "`machines.qualite`",
+    "PR ouvertes",
+  ]) {
+    const i = texte.indexOf(attendu, position + 1);
+    assert.ok(i > position, `absent, ou hors de l'ordre : ${attendu}`);
+    position = i;
+  }
 });

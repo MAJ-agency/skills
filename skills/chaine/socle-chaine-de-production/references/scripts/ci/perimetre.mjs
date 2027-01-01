@@ -40,7 +40,7 @@
 //             d'après le classement de scripts/chemins-documentation.json, lu par `classer` du module
 //             scripts/verify/documentation-seule.mjs (skill documentation-seule) : une seule définition pour le pre-push,
 //             check.mjs et la CI. Module absent (dépôt non reposé) : aucun diff n'est de la documentation seule ;
-//   - evenement, base : `pr`, le job qui joue `check:bancs` pose CHECK_BASE=origin/<base> ; `push`, jamais, et tout joue ;
+//   - evenement, base : `pr`, avec `doc`, le job `qualite` pose CHECK_BASE=origin/<base> ; sinon, jamais ;
 //   - titre : une PR lue vers develop ou un sujet (job `pr-titre`).
 // S'y ajoute un drapeau par job lourd de scripts/ci/jobs.json (`api` pour `test-db` dans le gabarit) : un job lourd
 // ne tourne que si le diff touche un de ses chemins (`jobsLourds`), sauf vers main ou staging, où tout joue. Ce fichier est de la donnée propre au projet ; la
@@ -75,14 +75,6 @@ const MODULE_DOCUMENTATION_SEULE = [
 ].find((c) => existsSync(c));
 const documentationSeule = MODULE_DOCUMENTATION_SEULE ? await import(pathToFileURL(MODULE_DOCUMENTATION_SEULE).href).catch(() => null) : null;
 const classer = typeof documentationSeule?.classer === 'function' ? documentationSeule.classer : null;
-
-/**
- * Lue comme du texte par ce même module : elle annonce que `jobArrete` compte les tests des scripts installés
- * (`check:bancs`) que la PR a pu sauter. Sans cette ligne, `scripts/verify/jouer-les-bancs.mjs` les joue toujours.
- */
-export const BANCS_SI_TOUCHES = true;
-/** La décision de `check:bancs` ; module absent ou d'avant cette règle : ces tests jouent toujours, rien n'est sauté. */
-const bancsSautes = (cas) => typeof documentationSeule?.deciderLesBancs === 'function' && !documentationSeule.deciderLesBancs(cas).joue;
 
 /** Les réglages de la clé `ci` de .claude/chaine.json, avec leurs valeurs par défaut. */
 export const REGLAGES_CI = Object.freeze({ prePush: 'qualite', brouillon: Object.freeze([]), testDb: 'si-concerne', apresFusionDevelop: 'comparer' });
@@ -349,16 +341,15 @@ function lireChemins() {
 }
 
 /**
- * Le périmètre a-t-il pu arrêter un job sur la PR fusionnée dans `branche`, ou `check:bancs` y sauter les tests des scripts
- * installés (A-31 de la spec strategie-de-ci) ? Recalculé sur `fichiers`, le diff du premier
- * parent au commit poussé. À code identique, ce diff est contenu dans celui de la PR : l'erreur ne va que vers « oui ».
+ * Le périmètre a-t-il pu arrêter un job sur la PR fusionnée dans `branche` ? Recalculé sur `fichiers`, le diff du premier parent au
+ * commit poussé. À code identique, ce diff est contenu dans celui de la PR : l'erreur ne va que vers « oui ».
  * Un diff vide lève : le contenu de la PR était déjà dans la branche, et ce diff ne dit plus rien de celui de la PR.
  */
 export function jobArrete(fichiers, { branche, chemins, jobs, ci }) {
   if (fichiers.length === 0) throw new Error('le commit ne change rien au code de son premier parent');
   const d = decider(fichiers, chemins);
   const { drapeaux } = jobsLourds(fichiers, d, { jobs, chemins, tout: PROMOTION.includes(branche), testDb: reglagesCi(ci).testDb });
-  return Object.values(drapeaux).some((v) => !v) || bancsSautes({ base: `origin/${branche}`, fichiers, chemins });
+  return Object.values(drapeaux).some((v) => !v);
 }
 
 /**

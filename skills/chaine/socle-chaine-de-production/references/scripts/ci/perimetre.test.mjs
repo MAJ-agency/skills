@@ -15,7 +15,6 @@ import {
   ATTENTE_MS,
   NOTE_SANS_PR,
   REGLAGES_CI,
-  BANCS_SI_TOUCHES,
   baseVerifiee,
   brancheDuCapitaine,
   decider,
@@ -540,21 +539,17 @@ for (const [nom, jouer] of Object.entries(CI_JOUEES)) {
   });
 }
 
-// Ticket 15 de strategie-de-ci (A-31) : la PR a pu sauter les tests des scripts installés (`check:bancs`).
-const AVEC_BANCS = { ...chemins, controles: [{ nom: 'check:bancs', lit: [], horsDocumentation: ['scripts/', 'package.json'] }] };
-
-test('le périmètre porte, comme du texte, la ligne qui annonce qu’il compte les tests des scripts installés', () => {
-  assert.equal(BANCS_SI_TOUCHES, true);
-  assert.match(readFileSync(new URL('./perimetre.mjs', import.meta.url), 'utf8'), /^export const BANCS_SI_TOUCHES = true;$/m);
-});
-
-test('jobArrete : vrai aussi quand la PR a sauté les tests des scripts installés ; vers main et staging, seulement en documentation seule', () => {
-  const arrete = (branche, fichiers, liste = AVEC_BANCS) => jobArrete(fichiers, { branche, chemins: liste, jobs });
-  assert.equal(arrete('develop', API), true, 'test-db a joué, les tests des scripts non');
-  assert.equal(arrete('develop', [...API, 'scripts/chaine/passer.sh']), false, 'tout a joué');
-  assert.equal(arrete('develop', API, chemins), false, 'sans `horsDocumentation`, ces tests jouent toujours');
-  for (const branche of ['main', 'staging']) assert.equal(arrete(branche, API), false, branche);
-  for (const branche of ['develop', 'main', 'staging']) assert.equal(arrete(branche, DOC), true, `${branche}, documentation seule`);
+test('jobArrete ne dépend que des jobs : un script du plugin changé avec de l’API ne compte pas ; vers main et staging, seulement la documentation seule', () => {
+  // Une liste qui porte encore l'entrée d'avant la 11.0.0.
+  const ancienne = { ...chemins, controles: [{ nom: 'check:bancs', lit: [], horsDocumentation: ['scripts/', 'package.json'] }] };
+  for (const liste of [chemins, ancienne]) {
+    const arrete = (branche, fichiers) => jobArrete(fichiers, { branche, chemins: liste, jobs });
+    assert.equal(arrete('develop', API), false, 'test-db a joué');
+    assert.equal(arrete('develop', [...API, 'scripts/chaine/passer.sh']), false);
+    assert.equal(arrete('develop', WEB), true, 'test-db arrêté');
+    for (const branche of ['main', 'staging']) assert.equal(arrete(branche, WEB), false, branche);
+    for (const branche of ['develop', 'main', 'staging']) assert.equal(arrete(branche, DOC), true, `${branche}, documentation seule`);
+  }
 });
 
 /** L'API GitHub d'une PR fusionnée, verte, au commit `sha` ; la CI du commit précédent rend `parentVert`. Pour `comparerFusion`. */
@@ -592,7 +587,7 @@ function apiDUneFusion(sousActions, { sha, parent, branche, parentVert }) {
 }
 
 for (const [nom, jouer] of Object.entries(CI_JOUEES))
-  test(`${nom}, après la fusion d’une PR d’API qui a sauté les tests des scripts installés : commit précédent rouge, contrôle complet ; vert, arrêt ; décision en erreur, contrôle complet même vert`, async () => {
+  test(`${nom}, après la fusion d’une PR qui a sauté test-db : commit précédent rouge, contrôle complet ; vert, arrêt ; décision en erreur, contrôle complet même vert`, async () => {
     const { comparerFusion } = await import('./comparer-fusion.mjs');
     const sousActions = nom === 'GitHub Actions';
     // Les sha du faux git ne sont pas hexadécimaux : la comparaison les refuserait.
@@ -603,15 +598,15 @@ for (const [nom, jouer] of Object.entries(CI_JOUEES))
         lire: apiDUneFusion(sousActions, { ...cas, ...vrais, parentVert }),
         config: () => 'workflows:\n  push:\n    jobs:\n      - perimetre\n      - qualite\n      - test-db\n',
       });
-    const pret = async (cas) => (await jouer({ push: 'develop', fichiers: API, liste: AVEC_BANCS, ...cas })).resultat;
+    const pret = async (cas) => (await jouer({ push: 'develop', fichiers: WEB, ...cas })).resultat;
     const rouge = await pret({ comparer: comparer(false) });
     assert.equal(rouge.pret, true, rouge.notes[1]);
     assert.match(rouge.notes[1], /^Contrôle complet : .*rouge.*commit précédent de develop/);
     const vert = await pret({ comparer: comparer(true) });
     assert.equal(vert.pret, false, vert.notes[1]);
     // Une PR qui a tout joué n'a pas besoin du commit précédent.
-    assert.equal((await pret({ fichiers: [...API, 'scripts/x.mjs'], comparer: comparer(false) })).pret, false);
-    const enErreur = { ...chemins, get controles() { throw new Error('liste cassée'); } };
+    assert.equal((await pret({ fichiers: API, comparer: comparer(false) })).pret, false);
+    const enErreur = { ...chemins, get prefixes() { throw new Error('liste cassée'); } };
     const erreur = await pret({ liste: enErreur, comparer: comparer(true) });
     assert.equal(erreur.pret, true);
     assert.match(erreur.notes[1], /^Contrôle complet : .*liste cassée/);

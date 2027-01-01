@@ -28,7 +28,6 @@ Le skill ne pose aucun script dans le projet : `gestes.sh` se lance depuis le do
 | `revue-adversariale/scripts/diff-revue.sh` | `scripts/chaine/diff-revue.sh` (exécutable) |
 | `revue-adversariale/scripts/chemins-sensibles.mjs` | `scripts/chaine/chemins-sensibles.mjs` |
 | `revue-de-ticket/scripts/contexte-ticket.mjs` | `scripts/chaine/contexte-ticket.mjs` |
-| `revue-adversariale/scripts/*.test.mjs`, `revue-de-ticket/scripts/*.test.mjs` | `scripts/chaine/` |
 | `revue-adversariale/references/criteres-socle.md` | le fichier que `.claude/chaine.json` nomme (`criteresRevue`, défaut `docs/agents/criteres-revue.md`), **s'il n'existe pas** |
 
 Ce sont les fichiers et les destinations de l'étape 0 de ces deux skills : un dépôt qui les a posés n'a rien à copier, et un projet qui a déjà sa liste de critères la garde. `poser` vérifie ensuite ce que la relecture appelle chez ses voisins : `test -f scripts/chaine/verdict.mjs` (posé par `fusionner`, plugin 7.23.0 ou plus) et `grep -q 'a-juger)' scripts/chaine/sujet.sh` (posé par `sujet`, plugin 7.28.0 ou plus). L'un des deux manque : rejouer l'étape 0 des skills `fusionner` et `sujet`, dans la même PR.

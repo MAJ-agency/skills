@@ -173,7 +173,7 @@ jobs:
 
   # Les messages de commit, puis le miroir du hook pre-push : `pnpm check` (scripts/check.mjs). Diff de documentation seule : les étapes
   # que le diff peut faire échouer, d'après leurs déclarations (CHECK_DOC_SEULE=1 ; .claude/rules/documentation-seule.md).
-  # Sur toute PR, CHECK_BASE=origin/<base>, lue dans le périmètre, jamais interpolée : `check:bancs` ne joue que si le diff touche ce que ses tests lisent ; sur un push, elle manque et tout joue. Puis, sur une PR, les critères vérifiés par la machine ; vers develop, l'ordre des migrations.
+  # Sur une PR de documentation seule, et là seulement, CHECK_BASE=origin/<base>, lue dans le périmètre, jamais interpolée. Puis, sur une PR, les critères vérifiés par la machine ; vers develop, l'ordre des migrations.
   qualite:
     executor:
       name: node
@@ -211,7 +211,7 @@ jobs:
             f=/tmp/espace/ci/perimetre.json
             CHECK_DOC_SEULE=$([ "$(jq -r .doc "$f")" = true ] && echo 1 || echo 0)
             export CHECK_DOC_SEULE
-            if [ "$(jq -r .evenement "$f")" = pr ]; then
+            if [ "$(jq -r .evenement "$f")" = pr ] && [ "$(jq -r .doc "$f")" = true ]; then
               BASE=$(jq -r .base "$f")
               export CHECK_BASE="origin/$BASE"
             fi

@@ -39,17 +39,9 @@ Le `$comment` de `.claude/chaine.json` décrit chaque réglage et ses valeurs. Q
 
 Un réglage différent du gabarit demande une ADR, citée dans `ci.ecarts`. `pnpm check:ci` refuse un écart sans ADR, et une CI ou un hook qui ne font pas ce que dit la clé.
 
-## Les tests des scripts installés — `check:bancs`
-
-Sur une PR, `check:bancs` ne joue ces tests que si le diff touche ce qu'ils lisent. La fiche `.claude/rules/documentation-seule.md` décrit la liste et la commande.
-
-- **La base.** Le job `qualite` pose `CHECK_BASE=origin/<base de la PR>` sur toute PR, quand `evenement` vaut `pr` dans le périmètre. Sur un push, ou dans un pipeline lancé à la main sur `develop`, `main` ou `staging`, il ne la pose pas : tous ces tests jouent.
-- **Un job à part.** Un projet qui joue `check:bancs` dans un job séparé y pose `CHECK_BASE` de la même façon. Sans elle, ce job joue tout.
-- **Vers `main` ou `staging`**, seule une PR de documentation seule les saute.
-
 ## Après une fusion
 
-Un push sur `develop`, `main` ou `staging` lance toujours la CI. `scripts/ci/comparer-fusion.mjs` compare alors le commit poussé à la PR fusionnée. Son en-tête donne les conditions. Quand la PR a pu sauter un job lourd ou les tests des scripts installés, la CI du commit précédent doit aussi être verte. Si les conditions sont toutes remplies, chaque job s'arrête vert. Sinon, ou dans le doute, tout joue. Un pipeline CircleCI lancé à la main joue tout.
+Un push sur `develop`, `main` ou `staging` lance toujours la CI. `scripts/ci/comparer-fusion.mjs` compare alors le commit poussé à la PR fusionnée. Son en-tête donne les conditions. Quand la PR a pu sauter un job lourd, la CI du commit précédent doit aussi être verte. Si les conditions sont toutes remplies, chaque job s'arrête vert. Sinon, ou dans le doute, tout joue. Un pipeline CircleCI lancé à la main joue tout.
 
 Le journal de l'étape « Périmètre des changements » dit le résultat et sa raison, par exemple « Contrôle complet : aucune PR associée à ce commit ». Les autres workflows (mutation, déploiement, workflow du projet) ne sont pas concernés : ils tournent comme avant.
 

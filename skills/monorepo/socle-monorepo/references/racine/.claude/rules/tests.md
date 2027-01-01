@@ -3,6 +3,7 @@ paths:
   - "**/*.spec.ts"
   - "**/*.test.ts"
   - "**/*.test.mjs"
+  - "scripts/check.mjs"
   - "**/vitest*.config.ts"
   - "tests/**"
 ---
@@ -64,7 +65,7 @@ Un test désactivé porte son ticket sur la ligne au-dessus, dans la directive q
 
 ## Couverture
 
-- Tout fichier de code touché par un diff a au moins un test qui l'exécute. Le périmètre est le code des apps et des paquets (hors specs, routes, migrations, types générés, ui vendored) ; les scripts de `scripts/` sont tenus par leurs bancs `*.test.mjs`, joués par `check:bancs`. Une exemption se nomme dans les dix premières lignes du fichier : `// coverage-diff: ignore — <raison>`.
+- Tout fichier de code touché par un diff a au moins un test qui l'exécute. Le périmètre est le code des apps et des paquets (hors specs, routes, migrations, types générés, ui vendored) ; les tests que le projet écrit pour ses scripts (`*.test.mjs`) jouent par `check:tests-du-projet`, et les scripts copiés du plugin sont vérifiés par leur relevé, dans `check:tickets`. Une exemption se nomme dans les dix premières lignes du fichier : `// coverage-diff: ignore — <raison>`.
 - Le gate `coverage-diff` (`pnpm check:coverage`, pre-push et CI : job `test-db`, ou `qualite` pour une PR vers `develop` qui saute `test-db`) refuse tout fichier de code du diff qu'aucun test n'exécute, ou sous 80 % de lignes / 70 % de branches (90 % de lignes pour un fichier nouveau) ; les suites sur base comptent quand `DATABASE_URL` est définie. Posé par le skill `socle-tests`. Un plancher daté se relève quand la mesure progresse, jamais ne baisse.
 
 <!-- ══ TENANT-B ══ -->
