@@ -22,7 +22,7 @@ Le ticket 11 refuse une PR vers `develop` qui a plusieurs bases communes avec el
 
 **Une PR n'entre que si elle a une seule base commune avec sa cible, et que cette base est sur la ligne des premiers parents de la cible.**
 
-Raison : avec une seule base, la fusion ne change dans la cible que ce que montre le diff depuis cette base. Et si cette base change pour un même sommet, c'est qu'un de ses commits est entré par un autre chemin : la nouvelle base sort de la ligne principale, et le contrôle rejoué refuse la PR. Le diff relu reste donc celui qui entre, à condition de rejouer le contrôle chaque fois que la cible est relue.
+Raison : avec une seule base, la fusion ne change dans la cible que ce que montre le diff depuis cette base. Et si cette base change pour un même sommet, c'est qu'un de ses commits est entré par un autre chemin : la nouvelle base sort de la ligne principale, et le contrôle rejoué refuse la PR. Le diff relu reste donc celui qui entre, à deux conditions : rejouer le contrôle chaque fois que la cible est relue, et que la cible n'avance jamais par avance rapide sur un commit venu d'ailleurs, qui entrerait sur sa ligne principale. Un sujet reçoit donc `develop` par une fusion, même sans commit à lui (décision 17).
 
 Essayée avec git 2.43.0 :
 
@@ -35,7 +35,7 @@ Essayée avec git 2.43.0 :
 | 5 | PR partie d'une autre, entrée ensuite par un merge | refus, même si rien n'est annulé |
 | 6 | Une ligne « refus », la cible fusionnée ensuite dans la branche | entre |
 | 7 | PR ordinaire ; la cible a avancé, merges compris ; elle change les mêmes fichiers | entre |
-| 8 | La sous-PR a reçu un `develop` que son sujet n'a pas | entre tant que le sujet ne l'a pas ; refus ensuite (ligne 4), sauf si le sujet n'a aucun commit à lui |
+| 8 | La sous-PR a reçu un `develop` que son sujet n'a pas | entre tant que le sujet ne l'a pas ; refus ensuite, que le sujet ait ou non des commits à lui (décision 17) |
 | 9 | PR partie de `develop`, reciblée sur un sujet qui a déjà ses commits | refus si son point de départ est entré dans le sujet par une fusion ; entre s'il est sur la ligne principale du sujet |
 
 Les refus sans danger des lignes 4, 5, 8 et 9 sont voulus. Accepter une base de la ligne de `develop` vers un sujet rouvrirait le défaut : le verdict a pu être rendu sur une base plus ancienne, où l'annulation ne se voit pas. Mesure sur les mises à jour passées des PR de deux dépôts : aucun refus sur 492 dans celui-ci ; dans un projet, 3,5 % des 3 119 mises à jour depuis `develop`, et 1,7 % des 2 190 mises à jour depuis un sujet.
@@ -58,6 +58,10 @@ Les refus sans danger des lignes 4, 5, 8 et 9 sont voulus. Accepter une base de 
 14. **Écarté : comparer les fichiers, puis les lignes, que la fusion change à ceux du diff relu.** Essayé : des changements cachés passent encore, et des PR saines sont refusées quand même.
 15. **Les restes du ticket 11** : un banc du clone superficiel d'`integration.sh` ; le commentaire de `baseEnPanne` qui cite une fonction absente ; l'en-tête « Sorties » d'`integration.sh` ; dans `integration.md`, une PR d'intégration refusée en sortie 4 se défait par `integration.sh sortir` ; dans la décision 4 du ticket 11, la phrase « Après le dernier tour, l'étape 5 bis garantit que `develop` n'a pas bougé », que la décision 10 remplace ; dans sa décision 8 et dans l'en-tête de `meme-contenu.sh`, ce qui est dit d'une cible `sujet/<nom>`, que la décision 9 remplace.
 16. **La version** : la corrective suivante de `main`, avec sa note, qui demande de reposer ensemble les scripts changés.
+17. **`rafraichir` fait recevoir `develop` au sujet par `git merge --no-ff`**, et lui seul. En avance rapide, un sujet sans commit à lui prenait ce `develop` pour ligne principale : une sous-PR qui l'avait fusionné puis annulé y trouvait sa base, et entrait sur un verdict rendu depuis l'ancienne. Une PR de mise à jour avance aussi le sujet par avance rapide, sans danger : sa fusion a le sommet du sujet pour premier parent, et ses retouches sont jugées une à une. `clore` compare le dernier `develop` reçu quand le sujet livré n'a de plus que des fusions de `develop` à l'arbre même de celui-ci.
+18. **`sujet.sh fusionner`, après le second contrôle du verdict**, qui relit le sujet : le sujet n'est plus contenu dans le sommet, sortie 5, rien n'entre. Sous l'ascendance documentaire, les bases communes se contrôlent encore, puis ce que le sujet apporte se rejuge : autre chose que de la documentation, sortie 5.
+19. **`integration.sh` ne réunit pas une PR qui partage avec une PR déjà réunie des commits absents de `develop`** : ce qu'elle en annule disparaîtrait, sans que son diff contre `develop` le montre. `sans_commit_du_lot` passe dans `github.sh`, et se joue avant chaque fusion de la construction. La PR est écartée avec son motif et passera seule ; git en panne : sortie 5.
+20. **Le sujet que nomme une livraison, illisible, n'est pas un sujet absent** (`rapatrier_sujet` de `github.sh`) : sortie 5 de `passer.sh`, 11 de `relancer`.
 
 ## Surfaces
 
@@ -77,7 +81,12 @@ Tests neufs, dates des commits fixées. Les lignes sont celles du tableau de la 
 | Ligne 1, puis le remède, sans relecture neuve, puis avec | `sujet-fusionner.test.mjs` : verdict manquant, puis la sous-PR entre |
 | Panne au contrôle dans `sujet.sh` | `sujet-fusionner.test.mjs` : sortie 11, aucun renvoi |
 | `relancer`, avec et sans `--brouillon`, puis avec un conflit ; une livraison `sujet/…`, puis `livraison/…` | `sujet.test.mjs` : sortie 4, rien n'est poussé ; mise à jour faite |
-| Ligne 8 par `fusionner`, le sujet avec, puis sans commit à lui | `sujet-fusionner.test.mjs` : sortie 4, sujet rafraîchi ; la sous-PR entre |
+| Ligne 8 par `fusionner`, le sujet avec, puis sans commit à lui ; au passage suivant ; après le remède | `sujet-fusionner.test.mjs` : sujet rafraîchi par une fusion, sortie 4 ; de même ; le fichier annulé est dans la liste, la sous-PR entre |
+| Le sujet avance pendant la relecture du verdict, sous-PR à jour, puis sous l'ascendance documentaire | `sujet-fusionner.test.mjs` : sortie 5, rien n'entre |
+| Un sujet livré, rafraîchi depuis, puis avec un contenu à lui | `sujet-clore.test.mjs` : supprimé ; sortie 4 |
+| PR d'intégration : une PR partie d'une autre et qui l'annule, puis une panne | `integration-banc.test.mjs` : écartée avec le motif, l'autre garde son changement ; sortie 5, aucune branche poussée |
+| Origin en panne à la lecture du sujet d'une livraison | `fusionner.test.mjs`, `sujet.test.mjs` : sortie 5 ; sortie 11 |
+| Une sous-PR refusée pour sa base commune, lue par le Relecteur | `relecteur.test.mjs` : l'intitulé dit « base commune », la ligne va à l'auteur |
 | Ligne 9 par `regrouper`, puis par `ouvrir --specs` ; une PR reciblée sur un sujet neuf ; une PR partie de la ligne principale du sujet | `sujet.test.mjs` : reciblée, le commentaire donne le remède ; « Rien à faire côté session » ; de même, et elle entre |
 | Un brouillon refusé par `relancer` | `circuit-des-brouillons.test.mjs` : renvoyé avec le motif |
 | V qui ne tient pas la règle, cible `develop`, puis sujet ; panne | `meme-contenu.test.mjs` : `différent` ; `illisible` |
@@ -107,3 +116,5 @@ Les bancs des lignes 1 et 2 échouent sur le code d'avant. Aucun banc existant n
   - **Décision 13.** Bases illisibles après un reciblage : `regrouper` ne dit plus « Rien à faire », il renvoie au pré-contrôle.
   - **Deux bancs de `meme-contenu.test.mjs` changés**, écrits à l'architecte avant, avec son accord. « Deux bases de fusion » : un verdict rendu à deux bases avec le sujet vaut `différent` (décision 9). « Une PR bâtie sur un sujet livré entre-temps » : son assertion se joue avant la livraison du sujet, et une seconde, après, attend le refus de la règle.
   - **Fichiers de plus.** `skills/chaine/relecture/SKILL.md` et `skills/chaine/sujet/references/CONTENU.md` disent la sortie 4 de `a-juger`, et la spec liste ce ticket.
+- 2027-01-01 — Contre-relecture de l'architecte, trois bloquants, corrigés : décisions 17, 18 et 19, et la ligne 8. La décision 20 et les textes des sorties 4 viennent du même passage. Choix pris en les codant :
+  - **Décision 17.** L'âge d'un sujet, dans `etat`, ne compte plus les fusions : un sujet vide, rafraîchi pendant des jours, se dirait « VIEUX » dès sa première sous-PR. Un banc existant de `sujet.test.mjs` change (« etat : un sujet sans commit propre ni PR… ») : il attendait un sujet au commit même de `develop` ; il attend son arbre, et `develop` en second parent.

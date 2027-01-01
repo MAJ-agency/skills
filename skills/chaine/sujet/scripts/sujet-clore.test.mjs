@@ -428,3 +428,29 @@ test("une URL d'origin qui ne donne pas owner/repo (un seul segment après l'hô
     assert.equal(sommetDistant(d), avant, `${url} : rien supprimé`);
   }
 });
+
+test("clore supprime un sujet livré que le capitaine a rafraîchi depuis : ses fusions de develop n'apportent rien ; une fusion qui porte autre chose refuse (4)", () => {
+  for (const etranger of [false, true]) {
+    const d = sujetLivre({ phase: "5-livraison" });
+    for (const n of [1, 2]) {
+      d.branche("develop", "origin/develop", { "docs/y.md": `${n}\n` });
+      d.git("switch", "-q", "--detach", "origin/develop");
+      const r = d.lancer(SCRIPT, "rafraichir", "demo");
+      assert.equal(r.status, 0, sortie(r));
+      d.git("switch", "-q", "--detach", "origin/develop");
+    }
+    if (etranger) {
+      d.git("fetch", "-q", "origin");
+      d.git("switch", "-q", "--detach", "origin/sujet/demo");
+      d.ecrire("docs/z.md", "z\n");
+      d.git("add", "-A");
+      d.git("commit", "-q", "--amend", "--no-edit");
+      d.git("push", "-q", "--force", "origin", "HEAD:refs/heads/sujet/demo");
+    }
+    d.branche("develop", "origin/develop", { [CARTE]: carte("6-nettoyage") });
+    d.git("switch", "-q", "--detach", "origin/develop");
+    const r = clore(d, "demo");
+    assert.equal(r.status, etranger ? 4 : 0, sortie(r));
+    assert.equal(brancheLa(d), etranger);
+  }
+});

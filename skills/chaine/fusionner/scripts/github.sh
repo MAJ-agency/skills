@@ -416,7 +416,7 @@ mentions_de_fusion() {
   [ -z "$trouvees" ] || printf '%s' "$trouvees" | awk '!vu[$0]++'
   return 0
 }
-# Fusionne <réf> dans HEAD comme `git merge -q --no-edit <réf>`, avec les mentions de `mentions_de_fusion` : le
+# Fusionne <réf> dans HEAD comme `git merge -q --no-edit <réf>` (suivi de ses options de plus, `--no-ff`), avec les mentions de `mentions_de_fusion` : le
 # message par défaut de git (`Merge remote-tracking branch '<réf>' into <branche>`, que commitlint ignore), puis une
 # mention par paragraphe. Rend le code et les sorties de `git merge`, sans rien en changer : le chemin de chaque
 # appelant (refus de hook, conflits, avance rapide) reste le sien ; en conflit, le message est dans MERGE_MSG, que
@@ -427,13 +427,13 @@ fusionner_avec() {
   local -a messages
   if { true >&3; } 2>/dev/null; then mentions=$(mentions_de_fusion "$ref" 2>&3); else mentions=$(mentions_de_fusion "$ref"); fi
   if [ -z "$mentions" ]; then
-    git merge -q --no-edit "$ref"
+    git merge -q --no-edit "${@:2}" "$ref"
     return
   fi
   branche=$(git symbolic-ref -q --short HEAD) || branche=HEAD
   messages=(-m "Merge remote-tracking branch '$ref' into $branche")
   while IFS= read -r m; do messages+=(-m "$m"); done <<<"$mentions"
-  git merge -q --no-edit "${messages[@]}" "$ref"
+  git merge -q --no-edit "${@:2}" "${messages[@]}" "$ref"
 }
 
 # Ceux qui ont une `commande`, de même : régénérés, donc écrasés à chaque mise à jour. Un index sans
@@ -877,7 +877,8 @@ revue_du_capitaine() {
 # Une seule, et sur la ligne des premiers parents de la cible : alors la fusion ne change dans la cible que ce que montre le diff
 # depuis cette base. À plusieurs, le diff part de l'une, `git merge` les lit toutes, et ce que la PR annule manque à la liste.
 # Hors de la ligne principale, un commit de la PR est entré dans la cible par un autre chemin : la base n'est plus celle du diff
-# relu. Le contrôle se rejoue donc chaque fois que la cible est relue, et avant toute mise à jour, qui efface la trace.
+# relu. La cible ne doit donc jamais avancer par avance rapide sur un commit venu d'ailleurs, qui entrerait sur sa ligne : un
+# sujet reçoit develop par `--no-ff` (`rafraichir` de sujet.sh). Le contrôle se rejoue donc chaque fois que la cible est relue, et avant toute mise à jour, qui efface la trace.
 # Retours : 0, la base sur la sortie ; 1, le motif du refus et son remède sur la sortie ; 2, git en panne, rien n'est jugé.
 # Un objet manquant fait sortir `git merge-base --all` en 1, comme l'absence de base (git 2.43.0) : `git rev-list --count`, qui
 # lit les mêmes commits, sort alors en échec, et c'est une panne. L'appelant a complété un clone superficiel : tronquée,
@@ -899,6 +900,31 @@ base_avec_cible() {
       return 1 ;;
     *) return 2 ;;
   esac
+}
+
+# <sha> n'a-t-il de commun avec <réf> que des commits de develop ? <réf> : un lot (lot.sh) ou une intégration (integration.sh) en
+# construction. Les commits d'une PR déjà prise serviraient de base à sa fusion : ce qu'il en annule disparaîtrait, sans que
+# son diff contre develop le montre. Retours : 0 oui ; 1 non ; 2 git en panne, rien n'est jugé.
+sans_commit_du_lot() { # <sha> <réf>
+  local communes b rc
+  communes=$(git merge-base --all "$1" "$2" 2>/dev/null) && rc=0 || rc=$?
+  [ "$rc" -le 1 ] || return 2
+  # Un objet manquant sort en 1 lui aussi : `git rev-list`, qui lit les mêmes commits, échoue alors (`base_avec_cible`).
+  if [ "$rc" = 1 ]; then git rev-list --count "$1" "$2" >/dev/null 2>&1 || return 2; return 1; fi
+  for b in $communes; do
+    git merge-base --is-ancestor "$b" origin/develop 2>/dev/null && rc=0 || rc=$?
+    case $rc in 0) ;; 1) return 1 ;; *) return 2 ;; esac
+  done
+}
+
+# Rapatrie la branche `sujet/<nom>` par refspec explicite (un clone `--single-branch` ne met à jour aucune
+# `origin/sujet/<nom>` sur un fetch nu) : `rapatrier_sujet <nom>`. Retours : 0 rapatriée ; 1 absente d'origin ; 2 origin en
+# panne, jamais lu comme une absence.
+rapatrier_sujet() {
+  local rc=0
+  git ls-remote --exit-code origin "refs/heads/sujet/$1" >/dev/null 2>&1 || rc=$?
+  case $rc in 0) ;; 2) return 1 ;; *) return 2 ;; esac
+  git_masque fetch -q origin "+refs/heads/sujet/$1:refs/remotes/origin/sujet/$1" || return 2
 }
 
 # Tête de PR gardée : `develop`, `main`, ou la branche par défaut du dépôt (2e argument, lu dans le

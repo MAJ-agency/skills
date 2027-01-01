@@ -274,19 +274,6 @@ meme_fusion() { # <p1> <p2> <commit>
   hors_regeneres "$ecart" && rc=0 || rc=$?
   case $rc in 0) return 1 ;; 1) return 0 ;; *) return 2 ;; esac
 }
-# <sha> n'a-t-il de commun avec <réf> que des commits de develop ? Ceux d'une PR du lot serviraient de base à sa fusion : ce
-# qu'il en annule disparaîtrait, sans que son diff contre develop le montre. Retours : 0 oui ; 1 non ; 2 git en panne.
-sans_commit_du_lot() { # <sha> <réf>
-  local communes b rc
-  communes=$(git merge-base --all "$1" "$2" 2>/dev/null) && rc=0 || rc=$?
-  [ "$rc" -le 1 ] || return 2
-  # Un objet manquant sort en 1 lui aussi : `git rev-list`, qui lit les mêmes commits, échoue alors (`base_avec_cible`).
-  if [ "$rc" = 1 ]; then git rev-list --count "$1" "$2" >/dev/null 2>&1 || return 2; return 1; fi
-  for b in $communes; do
-    git merge-base --is-ancestor "$b" origin/develop 2>/dev/null && rc=0 || rc=$?
-    case $rc in 0) ;; 1) return 1 ;; *) return 2 ;; esac
-  done
-}
 # Le lot ne contient-il QUE ses PR ? Le corps de sa PR, d'où viennent la liste et le sommet, se modifie avec l'écriture sur
 # le dépôt : chaque commit de la ligne des premiers parents de <sommet> au-dessus de develop doit être l'un de ceux que le
 # capitaine écrit. La fusion d'une PR de la liste, une seule fois, ou d'un commit de develop, à l'arbre recalculé ; un

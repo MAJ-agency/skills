@@ -45,7 +45,7 @@
 #                         index, et, en régime 7, les retouches d'une PR de mise à jour ; puis sortie 0, sans verrou ni
 #                         écriture ; mêmes codes et mêmes motifs que `fusionner`. `CAPITAINE_ID` n'est pas exigé
 #   rafraichir <nom> [--abandon-si-conflit]
-#                         fusionne develop dans sujet/<nom> (jamais de rebase), index régénérés ;
+#                         fusionne develop dans sujet/<nom> (jamais de rebase, jamais d'avance rapide), index régénérés ;
 #                         `--abandon-si-conflit` (capitaine) annule la fusion au lieu de la laisser en cours
 #   livrer <nom> <titre>  ouvre la PR sujet/<nom> → develop, SANS `à-fusionner` (la session qui livre le pose après la
 #                         relecture de la PR) ; sans `gh` utilisable, écrit le titre et le corps dans un fichier et sort
@@ -1006,8 +1006,12 @@ juger_revue() {
 # jour. Les étiquettes y sont lues, ce que `fusionner` ne fait nulle part ailleurs : sans `à-fusionner` (le Relecteur l'a
 # retirée), sautée (7) ; un push, reprise (5) ; puis les commentaires relus, un tour validé exigé pour ce sommet, sinon
 # renvoi (4). Une mise à jour du capitaine garde le verdict (« même contenu propre », A-106). Aucune CI de plus.
+# La revue relit le sujet : s'il a avancé, ses nouveaux commits ne sont pas dans le sommet testé, et le sujet a pu recevoir
+# un commit de la sous-PR. Sortie 5, rien n'entre, le passage suivant rejoue les contrôles. Sous l'ascendance documentaire
+# (`<documentaire>`, cinquième argument, 1), le sujet peut être en avance : ses bases communes se contrôlent ici, et
+# l'appelant rejuge ce qu'il apporte.
 verdict_avant_fusion() {
-  local n=$1 sommet=$2 fichiers=$3 base=$4 relu raison revu statut
+  local n=$1 sommet=$2 fichiers=$3 base=$4 documentaire=${5:-0} relu raison revu statut
   relu=$(pr_json "$n") || sortir 5 "#$n : GitHub illisible à la relecture de la PR avant la fusion (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
   raison=$(jq -r --arg s "$sommet" '[.labels[].name] as $l
     | if .state != "open" then "non ouverte" elif .draft != false then "en brouillon"
@@ -1020,6 +1024,12 @@ verdict_avant_fusion() {
     *) sortir 7 "#$n : PR plus éligible juste avant la fusion ($raison) : sautée" ;;
   esac
   revu=$(printf '%s\n' "$fichiers" | revue_du_capitaine "$relu" "$sommet" "$base") && statut=0 || statut=$?
+  if [ "$statut" != 5 ]; then
+    if [ "$documentaire" = 1 ]; then exiger_une_base_avec "$n" "$sommet" "$base"
+    elif ! git merge-base --is-ancestor "origin/$base" "$sommet" 2>/dev/null; then
+      sortir 5 "#$n : $base a bougé pendant la relecture du verdict, ou ne se lit plus sur cette machine : rien n'entre, reprise au tour suivant, aucun renvoi"
+    fi
+  fi
   [ "$statut" != 1 ] || revu="$revu (contrôle juste avant la fusion)"
   juger_revue "$n" "$statut" "$revu"
   echo "#$n : verdict relu juste avant la fusion ($(head -n 1 <<<"$revu"))"
@@ -1210,9 +1220,9 @@ fusionner() {
   [ -z "$(git status --porcelain)" ] || sortir 6 "arbre de travail pas propre : committer ou ranger d'abord, puis relancer (rien à corriger côté PR)"
   git_masque fetch -q origin develop "$base" "$tete"
   # La sous-PR contient du develop plus récent que son sujet (capitaine passé dessus, branche
-  # repartie du sommet de develop) : le squash l'embarquerait. Le sujet est d'abord rafraîchi. S'il a des commits à lui,
-  # il reçoit ce develop par une fusion, et `controler` refuse alors la sous-PR (deux bases communes) : voulu, et le
-  # remède du motif, fusionner le sujet dans la branche, ne vaut qu'une fois le sujet rafraîchi.
+  # repartie du sommet de develop) : le squash l'embarquerait. Le sujet est d'abord rafraîchi : il reçoit
+  # ce develop par une fusion, et `controler` refuse alors la sous-PR (sa base avec lui n'est plus la bonne) : voulu, et
+  # le remède du motif, fusionner le sujet dans la branche, ne vaut qu'une fois le sujet rafraîchi.
   if ! git merge-base --is-ancestor "$(git merge-base "$sommet" origin/develop)" "origin/$base"; then
     rafraichir "${base#sujet/}" --abandon-si-conflit
     git_masque fetch -q origin "$base"
@@ -1300,9 +1310,10 @@ fusionner() {
   done
 
   # Régime 8 : le second contrôle du verdict, sur le sommet fusionné, une fois l'ascendance « à-jour » (A-105).
-  [ "$REGIME" != 8 ] || verdict_avant_fusion "$n" "$sommet" "$(git -c core.quotePath=false diff --no-renames --name-only "$(git merge-base "$sommet" "origin/$base")" "$sommet")" "$base"
-  # Le second contrôle du verdict relit le sujet : sans mise à jour, sa base commune se contrôle encore avant la fusion.
-  [ "$documentaire" = 0 ] || exiger_une_base_avec "$n" "$sommet" "$base"
+  [ "$REGIME" != 8 ] || verdict_avant_fusion "$n" "$sommet" "$(git -c core.quotePath=false diff --no-renames --name-only "$(git merge-base "$sommet" "origin/$base")" "$sommet")" "$base" "$documentaire"
+  # Ce contrôle a relu le sujet : il a pu recevoir autre chose que de la documentation.
+  [ "$REGIME" != 8 ] || [ "$documentaire" = 0 ] || essayer_documentaire ||
+    sortir 5 "#$n : $base a reçu autre chose que de la documentation pendant la relecture du verdict : rien n'entre, reprise au tour suivant, aucun renvoi"
   local squash refus
   refus=$(mktemp)
   # Le refus de GitHub, relayé, passe par masquer_url (Décision 10).
@@ -1367,7 +1378,10 @@ rafraichir() {
     sortir 3 "$1 : fusion de develop dans $branche annulée, à corriger par une session sur le sujet"
   }
   local sortie statut
-  if ! sortie=$(fusionner_avec origin/develop 3>&2 2>&1); then
+  # Jamais d'avance rapide, même quand le sujet n'a aucun commit à lui : develop entrerait sur la ligne principale du sujet, et
+  # une sous-PR qui a annulé ce develop y trouverait sa base (`base_avec_cible` de github.sh). Aucun autre geste ne l'avance sur
+  # develop : une PR de mise à jour apporte une fusion dont le premier parent est le sommet du sujet (`verifier_mise_a_jour`).
+  if ! sortie=$(fusionner_avec origin/develop --no-ff 3>&2 2>&1); then
     local conflits autres
     conflits=$(git diff --name-only --diff-filter=U)
     if [ -z "$conflits" ]; then # aucun fichier en conflit : un refus (hook commit-msg, fichier non suivi écrasé)
@@ -1564,13 +1578,14 @@ EOT
 }
 
 # La tête <tête> d'une PR vers develop est-elle une livraison de sujet, au sens de passer.sh : `sujet/<nom>`, ou
-# `livraison/<nom>-<AAAAMMJJ-HHMM>` prouvée (`livraison_intermediaire`, sur origin/sujet/<nom> rapatrié ici) ? Sortie 0 ou 1.
+# `livraison/<nom>-<AAAAMMJJ-HHMM>` prouvée (`livraison_intermediaire`, sur origin/sujet/<nom> rapatrié ici) ? Sortie 0 oui, 1
+# non, 2 origin en panne.
 tete_de_livraison() {
   local nom
   [[ "$1" != sujet/* ]] || return 0
   [[ "$1" =~ ^livraison/(.+)-[0-9]{8}-[0-9]{4}$ ]] || return 1
   nom=${BASH_REMATCH[1]}
-  git fetch -q origin "+refs/heads/sujet/$nom:refs/remotes/origin/sujet/$nom" 2>/dev/null || return 1
+  rapatrier_sujet "$nom" || return $?
   livraison_intermediaire "$nom" "$2"
 }
 
@@ -1625,8 +1640,14 @@ relancer() {
   # mise à jour d'un sujet, qui a ses propres contrôles, et une livraison de sujet, que passer.sh reconnaît de même.
   if [[ "$base" == sujet/* ]]; then
     est_mise_a_jour "$sommet" "$base" || exiger_une_base_avec "$n" "$sommet" "$base"
-  elif ! tete_de_livraison "$tete" "$sommet"; then
-    exiger_une_base_avec "$n" "$sommet" "$base"
+  else
+    local livraison=0
+    tete_de_livraison "$tete" "$sommet" || livraison=$?
+    case $livraison in
+      0) ;;
+      1) exiger_une_base_avec "$n" "$sommet" "$base" ;;
+      *) sortir 11 "#$n : origin illisible à la lecture du sujet que nomme la livraison $tete (cause ci-dessus), côté capitaine : PR laissée dans la file" ;;
+    esac
   fi
   # Règle d'ascendance avant toute fusion (skill `fusionner`) : GitHub ne lance pas la CI d'une sous-PR en conflit avec
   # son sujet. Conflit limité aux index générés : mise à jour comme par `fusionner` ; tout autre conflit : sortie 2.
@@ -1861,7 +1882,7 @@ etat() {
         grep -qiE 'resolved|fait|done|wontfix' || restants="$restants$t "
     done
     # Âge depuis le premier commit propre ; un sujet sans commit (sous-PR pas encore fusionnées) a 0 jour.
-    debut=$(git log --first-parent --format=%ct "origin/develop..$b" | tail -1)
+    debut=$(git log --first-parent --no-merges --format=%ct "origin/develop..$b" | tail -1)
     age=$(( ( $(date +%s) - ${debut:-$(date +%s)} ) / 86400 ))
     vieux=''
     [ "$age" -le 5 ] || vieux=' VIEUX'
@@ -1980,6 +2001,25 @@ commit_carte_livree() {
     done < <(git log --first-parent --reverse --format=%H refs/remotes/origin/develop -- "$f")
   done < <(git ls-tree -r --name-only refs/remotes/origin/develop -- docs | grep -E '\.map\.md$' | grep -v '/gabarits/' || true)
 }
+# Le sommet <sommet> d'un sujet n'a-t-il de plus que <develop> que des fusions de develop (`rafraichir`, jamais en avance
+# rapide), chacune à l'arbre même du develop reçu ? Écrit alors ce qu'il a reçu en dernier, un commit de <develop> (ou
+# <sommet>, s'il y est déjà) ; sinon, ou git en panne, sortie 1, rien d'écrit.
+develop_recu() {
+  local c=$1 develop=$2 recu='' p1 p2 reste rc lu
+  while :; do
+    rc=0
+    git merge-base --is-ancestor "$c" "$develop" || rc=$?
+    case $rc in 0) break ;; 1) ;; *) return 1 ;; esac
+    lu=$(git rev-list --parents -n 1 "$c") || return 1
+    read -r _ p1 p2 reste <<<"$lu"
+    [ -n "${p2:-}" ] && [ -z "${reste:-}" ] && git merge-base --is-ancestor "$p2" "$develop" &&
+      [ "$(git rev-parse "$c^{tree}")" = "$(git rev-parse "$p2^{tree}")" ] || return 1
+    recu=${recu:-$p2}
+    c=$p1
+  done
+  [ -z "$recu" ] || git merge-base --is-ancestor "$c" "$recu" || return 1
+  printf '%s\n' "${recu:-$c}"
+}
 # `clore <nom>` : voir l'en-tête. Le seul geste de suppression d'une branche de sujet : la garde d'agent
 # refuse `git push --delete` et `:sujet/…` à une session (elle ne voit pas ce script). Aucune écriture avant
 # que tous les refus aient été levés, et jamais d'option de force : la suppression est un `git push` simple,
@@ -1988,7 +2028,7 @@ commit_carte_livree() {
 # greffes ne sont lus, l'URL de push doit être celle de lecture, et `gh` vise le dépôt de `origin` posé
 # explicitement par `GH_REPO` (jamais un `upstream` ni le dépôt par défaut de `gh`).
 clore() {
-  local nom=${1-} branche sommet relu ouvertes statut ecart livree url chemin depot develop=refs/remotes/origin/develop
+  local nom=${1-} branche sommet atteint relu ouvertes statut ecart livree url chemin depot develop=refs/remotes/origin/develop
   shift || true
   [ $# -eq 0 ] || sortir 4 "clore ne prend que le nom du sujet ($*) : jamais d'option, jamais de push forcé"
   [[ "$nom" != sujet/* ]] || sortir 4 "nom de sujet illisible : « $nom » : le nom se donne sans le préfixe sujet/ (clore ${nom#sujet/})"
@@ -2015,8 +2055,11 @@ clore() {
     sortir 11 "fetch de develop et de $branche en échec : rien n'est supprimé"
   sommet=$(git rev-parse --verify "refs/remotes/origin/$branche^{commit}") ||
     sortir 11 "refs/remotes/origin/$branche illisible : rien n'est supprimé"
+  # Un sujet livré que le capitaine a rafraîchi depuis porte des fusions de develop que develop n'a pas : elles n'apportent
+  # rien, et c'est le develop qu'elles ont reçu qui se compare.
+  atteint=$(develop_recu "$sommet" "$develop") || atteint=$sommet
   statut=0
-  git merge-base --is-ancestor "$sommet" "$develop" || statut=$?
+  git merge-base --is-ancestor "$atteint" "$develop" || statut=$?
   case $statut in
     0) ;;
     1) ecart=$(git rev-list --count "$develop..$sommet")
@@ -2026,7 +2069,7 @@ clore() {
   sujet_livre "$nom" ||
     sortir 4 "la carte de $nom, lue sur develop, ne le dit pas livré (Phase: 6-nettoyage ou fini) : rien n'est supprimé"
   livree=$(commit_carte_livree "$nom")
-  { [ -n "$livree" ] && git merge-base --is-ancestor "$sommet" "$livree"; } ||
+  { [ -n "$livree" ] && git merge-base --is-ancestor "$atteint" "$livree"; } ||
     sortir 4 "le sommet de $branche est postérieur au passage de sa carte en 6-nettoyage ou fini (un sujet rouvert sous le même nom ?) : rien n'est supprimé, vérifier d'abord"
   # Les PR ouvertes se lisent au plus près de la suppression, juste avant la relecture du sommet. Le dépôt est
   # celui d'origin, posé explicitement : gh résoudrait sinon `{owner}/{repo}` sur GH_REPO, un remote `upstream`

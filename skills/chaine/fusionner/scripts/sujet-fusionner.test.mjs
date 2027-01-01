@@ -1817,24 +1817,34 @@ const relue = (sommet) => [
 ];
 const vraiGit = (d) => spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
 
-test("fusionner : la sous-PR a reçu un develop que son sujet n'a pas ; le sujet, rafraîchi, a des commits à lui : sortie 4, rien n'est poussé sur la sous-PR ; sans commit à lui, elle entre", () => {
-  const d = depotJouet();
-  const { sha, avance } = sousPrQuiARecuDevelop(d, "feat/sous", "docs/x.md", { annule: false });
-  ouvrir80(d);
-  const r = d.lancer(SUJET, "fusionner", "80");
-  assert.equal(r.status, 4, r.stdout + r.stderr);
-  assert.match(r.stdout, /^sujet\/lot à jour avec develop/m);
-  assert.match(fin(r), PLUSIEURS);
-  d.git("fetch", "-q", "origin");
-  assert.equal(d.git("merge-base", "--is-ancestor", avance, "origin/sujet/lot"), "", "le sujet est rafraîchi : le remède fonctionne");
-  dehors(d, sha);
-
-  const s = depotJouet();
-  sousPrQuiARecuDevelop(s, "feat/sous", "docs/x.md", { annule: false, propre: false });
-  ouvrir80(s);
-  const t = s.lancer(SUJET, "fusionner", "80");
-  assert.equal(t.status, 0, t.stdout + t.stderr);
-  assert.match(t.stdout, /#80 fusionnée dans sujet\/lot/);
+test("fusionner : la sous-PR a reçu un develop que son sujet n'a pas : le sujet est rafraîchi, puis elle est refusée (sortie 4), que le sujet ait ou non des commits à lui ; de même au passage suivant", () => {
+  for (const [propre, motif] of [[true, PLUSIEURS], [false, HORS_LIGNE]]) {
+    const d = depotJouet();
+    const { sha, avance } = sousPrQuiARecuDevelop(d, "feat/sous", "docs/x.md", { propre });
+    const avant = teteDe(d, "sujet/lot");
+    ouvrir80(d);
+    const r = d.lancer(SUJET, "fusionner", "80");
+    assert.equal(r.status, 4, `propre ${propre} : ${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /^sujet\/lot à jour avec develop/m);
+    assert.match(fin(r), motif);
+    d.git("fetch", "-q", "origin");
+    assert.deepEqual(d.git("rev-list", "--parents", "-1", "origin/sujet/lot").split(" ").slice(1), [avant, avance], "le sujet reçoit develop par une fusion, jamais en avance rapide");
+    dehors(d, sha);
+    const suivant = d.lancer(SUJET, "fusionner", "80");
+    assert.equal(suivant.status, 4, `propre ${propre} : ${suivant.stdout}${suivant.stderr}`);
+    assert.match(fin(suivant), motif);
+    dehors(d, sha);
+    // Le remède : le sujet fusionné dans la branche. Ce qu'elle annule est alors dans la liste jugée.
+    d.git("switch", "-q", "--detach", sha);
+    d.git("merge", "-q", "--no-edit", "origin/sujet/lot");
+    const T = d.git("rev-parse", "HEAD");
+    d.git("push", "-q", "origin", `${T}:refs/heads/feat/sous`);
+    d.git("switch", "-q", "--detach", "origin/develop");
+    assert.equal(d.lancer(SUJET, "a-juger", T, "sujet/lot", "80").stdout, "docs/a.md\ndocs/x.md\n");
+    const entree = d.lancer(SUJET, "fusionner", "80");
+    assert.equal(entree.status, 0, `propre ${propre} : ${entree.stdout}${entree.stderr}`);
+    assert.match(entree.stdout, /#80 fusionnée dans sujet\/lot/);
+  }
 });
 
 test("fusionner : le sujet reçoit par un merge un commit de la sous-PR pendant la CI : sortie 4, rien n'est poussé sur la sous-PR", () => {
@@ -1860,13 +1870,7 @@ test("fusionner : sous l'ascendance documentaire, qui dispense de la mise à jou
     const vers = recevoir("ailleurs");
     d.git("switch", "-q", "--detach", "origin/develop");
     ouvrir80(d, { plus: { commentaires: relue(sha) }, ...(moment === "pendant la CI" ? { pendantCi: [{ lectures: 1, branche: "sujet/lot", vers }] } : {}) });
-    if (moment !== "pendant la CI") {
-      // La revue relit les sujets par `fetch --prune` : au premier contrôle, puis juste avant la fusion.
-      const f = join(d.racine, "relectures");
-      const vrai = vraiGit(d);
-      writeFileSync(f, "");
-      writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "fetch -q --prune origin "*) echo x >> "${f}"; [ "$(wc -l < "${f}")" != 2 ] || ${vrai} --git-dir "${d.origine}" update-ref refs/heads/sujet/lot ${vers} ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
-    }
+    if (moment !== "pendant la CI") avancerALaRelecture(d, vers);
     const r = d.lancer(SUJET, "fusionner", "80");
     rmSync(join(d.racine, "bin", "git"), { force: true });
     assert.equal(r.status, 4, `${moment} : ${r.stdout}${r.stderr}`);
@@ -1913,4 +1917,49 @@ test("fusionner et relancer : git en panne au contrôle des bases communes, au j
     assert.match(fin(r), /^#80 : bases communes avec sujet\/lot illisibles sur cette machine \(git en échec\), côté capitaine : sous-PR laissée dans la file$/);
     dehors(d, ancien);
   }
+});
+
+// `vers` arrive sur sujet/lot juste avant la relecture des sujets par le second contrôle du verdict (`fetch --prune` : au
+// premier contrôle, puis juste avant la fusion).
+function avancerALaRelecture(d, vers) {
+  const f = join(d.racine, "relectures");
+  const vrai = vraiGit(d);
+  writeFileSync(f, "");
+  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "fetch -q --prune origin "*) echo x >> "${f}"; [ "$(wc -l < "${f}")" != 2 ] || ${vrai} --git-dir "${d.origine}" update-ref refs/heads/sujet/lot ${vers} ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+}
+
+test("fusionner : le sujet avance pendant la relecture du verdict d'une sous-PR à jour : sortie 5, rien n'entre ; elle entre au passage suivant", () => {
+  const d = enRegime8();
+  d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+  const sha = d.branche("feat/sous", "origin/sujet/lot", { "docs/a.md": "a\n" });
+  const vers = d.branche("ailleurs", "origin/sujet/lot", { "docs/z.md": "z\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  ouvrir80(d, { plus: { commentaires: relue(sha) } });
+  avancerALaRelecture(d, vers);
+  const r = d.lancer(SUJET, "fusionner", "80");
+  rmSync(join(d.racine, "bin", "git"));
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(fin(r), /^#80 : sujet\/lot a bougé pendant la relecture du verdict/);
+  assert.equal(teteDe(d, "sujet/lot"), vers);
+  dehors(d, sha);
+  const s = d.lancer(SUJET, "fusionner", "80");
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+});
+
+test("fusionner : sous l'ascendance documentaire, le sujet reçoit du code pendant la relecture du verdict : sortie 5, rien n'entre", () => {
+  const d = enRegime8({ ascendanceDocumentaire: REGLAGE_DOC });
+  d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+  const sha = d.branche("feat/sous", "origin/sujet/lot", { "docs/a.md": "a\n" });
+  d.branche("sujet/lot", "origin/sujet/lot", { [CARTE_DOC]: "# carte\n" });
+  const vers = d.branche("ailleurs", "origin/sujet/lot", { "apps/z.ts": "export const z = 1;\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  ouvrir80(d, { plus: { commentaires: relue(sha) } });
+  avancerALaRelecture(d, vers);
+  const r = d.lancer(SUJET, "fusionner", "80");
+  rmSync(join(d.racine, "bin", "git"));
+  assert.match(r.stdout, /^ASCENDANCE DOCUMENTAIRE : #80 en retard/m);
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(fin(r), /^#80 : sujet\/lot a reçu autre chose que de la documentation pendant la relecture du verdict/);
+  assert.equal(teteDe(d, "sujet/lot"), vers);
+  dehors(d, sha);
 });

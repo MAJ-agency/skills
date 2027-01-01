@@ -14,7 +14,8 @@
 #        base commune avec develop, sur sa ligne principale (`base_avec_cible` : passer.sh la renvoie quand elle passe seule), ou portant une
 #        migration au numéro déjà pris par develop ou par une PR retenue avant elle.
 #     2. Construction : `capitaine/integration` part d'origin/develop ; chaque PR y entre par `git merge --no-ff`, son
-#        contenu jamais retouché. Conflit : index générés → pris puis régénérés ; chemin `additifs` → les deux côtés
+#        contenu jamais retouché. Une PR qui partage avec une PR déjà réunie des commits absents de develop
+#        (`sans_commit_du_lot` de github.sh) est écartée, elle reste dans la file et passera seule. Conflit : index générés → pris puis régénérés ; chemin `additifs` → les deux côtés
 #        gardés s'il est additif (integration.mjs resoudre) ; tout autre conflit, ou non additif → la PR est écartée
 #        (merge annulé), elle reste dans la file et passera seule.
 #     3. Plus de `seuil` PR entrées : push `integration/<AAAAMMJJ-HHMM>`, PR → develop avec la section « Revue
@@ -28,7 +29,7 @@
 #                           intégration sans la fautive, ou les passe seules), rouvre #n et la renvoie (renvoyer.sh).
 #
 # Sorties : 0 fait · 7 pas d'intégration (désactivée, pas assez de PR réunissables : la boucle continue comme avant)
-#   8 fautive indéterminée · 5 GitHub ou origin illisible, ou git en panne au contrôle des bases communes, reprise · 3 push ou PR refusés · 6 worktree pas propre
+#   8 fautive indéterminée · 5 GitHub ou origin illisible, ou git en panne au contrôle des bases communes ou des commits partagés, reprise · 3 push ou PR refusés · 6 worktree pas propre
 #   64 usage ou CAPITAINE_ID
 # =============================================================================
 set -euo pipefail
@@ -214,7 +215,15 @@ while IFS= read -r n; do retenues+=("$n"); done < <(jq -r '.reunies[]' <<<"$etud
 GENERES=$(index_generes_regex)
 git switch -q -C capitaine/integration origin/develop
 entrees=()
+nettoyer() { git switch -q --detach origin/develop; git branch -q -D capitaine/integration 2>/dev/null || true; }
 for n in "${retenues[@]}"; do
+  # Une PR partie d'une autre, déjà réunie, en annulerait une part sans que son diff contre develop le montre.
+  sans_commit_du_lot "origin/${TETE[$n]}" HEAD && rc=0 || rc=$?
+  case $rc in
+    0) ;;
+    1) log "#$n écartée : partage avec une PR déjà réunie des commits absents de develop (elle reste dans la file et passera seule)"; continue ;;
+    *) nettoyer || true; sortir 5 "commits communs de #$n et de l'intégration illisibles sur cette machine (git en échec) : reprise" ;;
+  esac
   if git -c merge.conflictStyle=diff3 merge -q --no-ff --no-edit "origin/${TETE[$n]}" >/dev/null 2>&1; then
     entrees+=("$n"); log "#$n entrée"; continue
   fi
@@ -238,7 +247,6 @@ for n in "${retenues[@]}"; do
     entrees+=("$n"); log "#$n entrée (conflit additif résolu : $(tr '\n' ' ' <<<"$conflits"))"
   fi
 done
-nettoyer() { git switch -q --detach origin/develop; git branch -q -D capitaine/integration 2>/dev/null || true; }
 if [ "${#entrees[@]}" -le "$SEUIL" ]; then nettoyer; sortir 7 "${#entrees[@]} PR entrées, seuil $SEUIL : pas d'intégration"; fi
 regenerer_index || { nettoyer; sortir 3 "régénération des index en échec"; }
 git diff --cached --quiet || jouer_ou_dire "git commit -q -m 'chore: régénère les index de l'\''intégration'" ||

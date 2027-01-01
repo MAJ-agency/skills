@@ -1437,7 +1437,8 @@ test("etat : un sujet sans commit propre ni PR, en retard et pas livré, est lis
   const r = d.lancer(SCRIPT, "rafraichir", "demo", "--abandon-si-conflit");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   d.git("fetch", "-q", "origin");
-  assert.equal(d.git("rev-parse", "origin/sujet/demo"), d.git("rev-parse", "origin/develop"), "develop reporté dans le sujet");
+  assert.equal(d.git("rev-parse", "origin/sujet/demo^2"), d.git("rev-parse", "origin/develop"), "develop reporté dans le sujet par une fusion, jamais en avance rapide");
+  assert.equal(d.git("rev-parse", "origin/sujet/demo^{tree}"), d.git("rev-parse", "origin/develop^{tree}"));
   assert.doesNotMatch(d.lancer(SCRIPT, "etat").stdout, /^demo\t/m, "à jour : plus rien à reporter");
   const livre = monter("6-nettoyage");
   livre.branche("develop", "origin/develop", { "docs/y.md": "y\n" });
@@ -1641,4 +1642,19 @@ test("regrouper : une PR partie de develop à l'ouverture du sujet, qui a depuis
   const f = d.lancer(SCRIPT, "fusionner", "40");
   assert.equal(f.status, 0, f.stdout + f.stderr);
   assert.match(f.stdout, /#40 fusionnée dans sujet\/lot/);
+});
+
+test("relancer --brouillon : origin en panne à la lecture du sujet que nomme une livraison n'est pas « pas une livraison » : sortie 11, aucun renvoi", () => {
+  const d = depotJouet();
+  const tete = "livraison/lot-20261117-1200";
+  const { sha, recevoir } = brancheAuCommitRecu(d, tete, "docs/x.md");
+  d.git("push", "-q", "origin", `${sha}:refs/heads/sujet/lot`);
+  recevoir();
+  d.github({ pulls: [{ number: 40, title: "feat: lot", head: tete, base: "develop", labels: ["à-fusionner"], draft: true }] });
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).trim();
+  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in *refs/heads/sujet/lot*) exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+  const r = d.lancer(SCRIPT, "relancer", "--brouillon", "40");
+  assert.equal(r.status, 11, r.stdout + r.stderr);
+  assert.match(derniere(r), /^#40 : origin illisible à la lecture du sujet que nomme la livraison livraison\/lot-20261117-1200/);
+  assert.equal(teteDistante(d, tete), sha);
 });

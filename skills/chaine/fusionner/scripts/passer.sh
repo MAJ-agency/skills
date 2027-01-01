@@ -208,8 +208,10 @@ if [[ "$tete" == sujet/* ]]; then
   nom_sujet=${tete#sujet/}
 elif [[ "$tete" =~ ^livraison/(.+)-[0-9]{8}-[0-9]{4}$ ]]; then
   nom_sujet=${BASH_REMATCH[1]}
-  # Refspec explicite : un clone `--single-branch` ne met à jour aucune `origin/sujet/<nom>` sur un fetch nu.
-  if git fetch -q origin "+refs/heads/sujet/$nom_sujet:refs/remotes/origin/sujet/$nom_sujet" 2>/dev/null; then
+  # Le sujet absent d'origin : pas une livraison. Origin en panne : rien n'est jugé.
+  rapatrier_sujet "$nom_sujet" && statut=0 || statut=$?
+  [ "$statut" != 2 ] || sortir 5 "origin illisible à la lecture de sujet/$nom_sujet, que nomme la livraison : pause, puis reprise"
+  if [ "$statut" = 0 ]; then
     # Décision du produit : une livraison ne contient que des commits déjà relus, ceux du sujet et ceux que l'outillage
     # produit (fusion de develop, index générés) ; un commit poussé à la main sur la branche de livraison n'est passé par
     # aucune relecture (cas vécu sur un projet : une valeur de test fausse, entrée dans develop par une livraison).

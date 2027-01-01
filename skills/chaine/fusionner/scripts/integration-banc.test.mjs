@@ -148,3 +148,36 @@ test("reunir : une candidate dont develop a reçu un commit par un merge est éc
   d.git("fetch", "-q", "origin");
   assert.equal(d.git("show", `origin/${integ.head}:src/config.ts`), "neuf");
 });
+
+test("reunir : une PR partie d'une autre, qui annule ce qu'elle change, est écartée après elle et passera seule ; l'autre garde son changement ; git en panne à ce contrôle, sortie 5, aucune branche poussée", () => {
+  // #60 porte un commit qui change src/config.ts ; #61 part de ce commit et l'annule : son diff contre develop le tait.
+  const d = monter([60, 61, 62, 63, 64].map((n) => ({ n, tete: `feat/f${n}`, fichiers: n === 60 ? { "src/config.ts": "x = 2\n" } : { [`docs/f${n}.md`]: "f\n" } })));
+  d.git("switch", "-q", "--detach", "origin/feat/f60");
+  d.ecrire("src/config.ts", "x = 1\n");
+  d.ecrire("docs/f61.md", "f\n");
+  d.commit("feat: annule");
+  d.git("push", "-q", "--force", "origin", "HEAD:refs/heads/feat/f61");
+  d.git("fetch", "-q", "origin", "+refs/heads/*:refs/remotes/origin/*");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  assert.equal(d.git("diff", "--name-only", "origin/develop...origin/feat/f61"), "docs/f61.md");
+  const candidates = ["60", "61", "62", "63", "64"];
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).trim();
+  const faux = join(d.racine, "bin", "git");
+  writeFileSync(faux, `#!/bin/sh\ncase "$*" in "merge-base --all origin/feat/f62 HEAD") exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+  const panne = d.lancer(INTEGRATION, "reunir", ...candidates);
+  rmSync(faux);
+  assert.equal(panne.status, 5, panne.stdout + panne.stderr);
+  assert.match(panne.stdout, /commits communs de #62 et de l'intégration illisibles sur cette machine \(git en échec\)/);
+  assert.doesNotMatch(panne.stdout, /#62 écartée/);
+  assert.equal(d.git("ls-remote", "origin", "refs/heads/integration/*"), "");
+  assert.ok(!d.journal().some((e) => e.methode !== "GET"), "rien d'écrit");
+
+  const r = d.lancer(INTEGRATION, "reunir", ...candidates);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /#61 écartée : partage avec une PR déjà réunie des commits absents de develop \(elle reste dans la file et passera seule\)/);
+  assert.match(r.stdout, /OUVERTE #\d+ \(integration\/.*\) : 60 62 63 64$/m);
+  const integ = d.etat().pulls.find((p) => p.head.startsWith("integration/"));
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.git("show", `origin/${integ.head}:src/config.ts`), "x = 2");
+  assert.deepEqual(d.etat().pulls.find((p) => p.number === 61).labels, ["à-fusionner"]);
+});

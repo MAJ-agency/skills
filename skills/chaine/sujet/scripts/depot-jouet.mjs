@@ -364,7 +364,8 @@ export function brancheAuCommitRecu(d, tete, chemin, { cible = 'develop', annule
 /**
  * La sous-PR `tete` du sujet `sujet`, qui fusionne elle-même un develop que son sujet n'a pas encore, puis annule ce que ce
  * develop change dans `chemin` (`annule: false` : rien n'est annulé). `recevoir()` fusionne ce develop dans le sujet : deux
- * bases communes, et celle que git retient, par les dates, tait `chemin`. `propre: false` : le sujet n'a aucun commit à lui.
+ * bases communes, et celle que git retient, par les dates, tait `chemin`. `propre: false` : le sujet n'a aucun commit à lui,
+ * et la seule base commune devient alors ce develop, hors de la ligne principale du sujet.
  */
 export function sousPrQuiARecuDevelop(d, tete, chemin, { sujet = 'sujet/lot', annule = true, propre = true } = {}) {
   d.git('fetch', '-q', 'origin');
@@ -392,7 +393,7 @@ export function sousPrQuiARecuDevelop(d, tete, chemin, { sujet = 'sujet/lot', an
   const sha = pousserSur(d, tete);
   const recevoir = () => {
     suivreRef(d, avant);
-    d.git('merge', '-q', '--no-edit', avance);
+    d.git('merge', '-q', '--no-ff', '--no-edit', avance); // comme `rafraichir` : jamais d'avance rapide
     const recu = pousserSur(d, sujet);
     const vus = d.git('diff', '--name-only', d.git('merge-base', sha, recu), sha);
     if (propre && (d.git('merge-base', '--all', sha, recu).split('\n').length !== 2 || (annule && vus !== 'docs/a.md')))

@@ -3149,3 +3149,17 @@ test("base_avec_cible : un objet manquant, que `git merge-base --all` rend comme
   const panne = jouer(sha, "develop");
   assert.deepEqual([panne.status, panne.stdout], [2, ""]);
 });
+
+test("passer.sh : origin en panne à la lecture du sujet que nomme une livraison n'est pas « pas une livraison » : sortie 5, rien d'écrit", () => {
+  const d = depotJouet();
+  const { sha, recevoir } = brancheAuCommitRecu(d, LIVRAISON, "docs/x.md");
+  d.git("push", "-q", "origin", `${sha}:refs/heads/sujet/lot`);
+  recevoir();
+  ouvrir(d, sha, { tete: LIVRAISON });
+  const vrai = spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
+  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in *refs/heads/sujet/lot*) exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), /origin illisible à la lecture de sujet\/lot, que nomme la livraison/);
+  assert.deepEqual(d.journal(), []);
+});

@@ -12,7 +12,10 @@ Spec `docs/issues/scripts-communs-a-tous/`, ticket 12 : une PR n'entre que si so
 - **Le contrôle se rejoue avant chaque mise à jour de la branche**, et passe avant un conflit. Un brouillon refusé est renvoyé à sa session, au lieu de rester en brouillon sans un mot.
 - **Un verdict rendu sur un sommet qui ne tient pas la règle ne vaut que pour lui**, pour un sujet comme pour develop.
 - **`passer.sh` n'appelle plus la fusion quand develop a avancé pendant la relecture du verdict** : sortie 5, reprise au tour suivant.
-- **Un objet git manquant est une panne**, plus jamais « aucune base commune ».
+- **Un sujet reçoit develop par une fusion, jamais en avance rapide**, même sans commit à lui. `clore` sait qu'un sujet livré porte alors des fusions qui n'apportent rien.
+- **`sujet.sh fusionner` n'appelle plus la fusion quand le sujet a avancé pendant la relecture du verdict** : sortie 5, de même.
+- **Une PR d'intégration ne réunit plus une PR partie d'une autre** déjà réunie : elle pouvait en annuler une part sans le montrer.
+- **Un objet git manquant est une panne**, plus jamais « aucune base commune » ; origin en panne à la lecture du sujet d'une livraison aussi.
 - **`regrouper` et `ouvrir --specs`** disent dans un commentaire quoi faire, quand la PR reciblée ne tient pas la règle vers son sujet.
 
 ### Ce qu'un projet fait pour en profiter
