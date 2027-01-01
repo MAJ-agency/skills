@@ -10,8 +10,8 @@
 #      régime 8 et éligible (`passer.sh --eligibilite` : verdict validé pour son sommet, gardes des sensibles, migrations…),
 #      et ne touche ni un chemin sensible (`cheminsSensibles` de develop), ni le dossier des migrations (`migrations`), ni
 #      `.claude/`, ni un fichier d'outillage (`FICHIERS_JAMAIS_DOCUMENTAIRES` : manifestes, verrou, configuration), ni un
-#      fichier qu'une PR déjà prise touche (index générés exceptés), et a exactement une base commune avec develop
-#      (`base_avec_develop`), sans quoi la liste de ses fichiers peut en taire. La PREMIÈRE candidate non groupable : aucun lot,
+#      fichier qu'une PR déjà prise touche (index générés exceptés), et a une seule base commune avec develop, sur
+#      sa ligne principale (`base_avec_cible`), sans quoi la liste de ses fichiers peut en taire. La PREMIÈRE candidate non groupable : aucun lot,
 #      `classique #<n>`, sortie 7 (l'ordre de la file ne se perd jamais). Une suivante non groupable reste pour plus tard.
 #      Le verrou du passage (`prendre_passage`) est posé sur chaque PR prise, avant son éligibilité.
 #   2. Construction : `capitaine/lot-<n>` part d'origin/develop ; chaque PR prise y est FUSIONNÉE (commit de merge, jamais
@@ -273,18 +273,6 @@ meme_fusion() { # <p1> <p2> <commit>
   ecart=$(chemins_changes "${arbre%%$'\n'*}" "$3^{tree}") || return 2
   hors_regeneres "$ecart" && rc=0 || rc=$?
   case $rc in 0) return 1 ;; 1) return 0 ;; *) return 2 ;; esac
-}
-# <sha> n'a-t-il de commun avec <réf> que des commits de develop ? Ceux d'une PR du lot serviraient de base à sa fusion : ce
-# qu'il en annule disparaîtrait, sans que son diff contre develop le montre. Retours : 0 oui ; 1 non ; 2 git en panne.
-sans_commit_du_lot() { # <sha> <réf>
-  local communes b rc
-  communes=$(git merge-base --all "$1" "$2" 2>/dev/null) && rc=0 || rc=$?
-  [ "$rc" -le 1 ] || return 2
-  [ "$rc" = 0 ] || return 1
-  for b in $communes; do
-    git merge-base --is-ancestor "$b" origin/develop 2>/dev/null && rc=0 || rc=$?
-    case $rc in 0) ;; 1) return 1 ;; *) return 2 ;; esac
-  done
 }
 # Le lot ne contient-il QUE ses PR ? Le corps de sa PR, d'où viennent la liste et le sommet, se modifie avec l'écriture sur
 # le dépôt : chaque commit de la ligne des premiers parents de <sommet> au-dessus de develop doit être l'un de ceux que le
@@ -655,7 +643,7 @@ for n in "${reserve[@]}"; do
     [ "$(git rev-parse "origin/$tete")" = "$sha" ] || motif="a reçu un push pendant le choix"
   fi
   if [ -z "$motif" ]; then
-    depart=$(base_avec_develop "$sha") && rc=0 || rc=$?
+    depart=$(base_avec_cible "$sha" develop) && rc=0 || rc=$?
     case $rc in
       0) ;;
       1) motif=$depart ;;

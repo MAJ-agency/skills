@@ -64,9 +64,10 @@
 # relancent plus la relecture quand la PR fait le même changement ; un conflit résolu autrement, un test modifié, une
 # ligne voisine changée par la cible, si. `illisible` ne passe jamais par lui.
 #
-# Pour la cible `develop`, V a exactement une base commune avec elle, sinon `différent`, et le second critère ne s'applique
-# pas : la liste des fichiers que le verdict a jugée partait d'une seule base et pouvait en taire, et fusionner develop
-# dans la branche suffirait à faire entrer la PR sur ce verdict. Une cible `sujet/<nom>` garde sa réponse d'avant.
+# V a une seule base commune avec la cible du moment, et elle est sur la ligne des premiers parents de origin/<B>, sinon
+# `différent`, et le second critère ne s'applique pas : la liste des fichiers que le verdict a jugée pouvait en taire, ou ne
+# dit plus ce que la fusion change, et fusionner la cible dans la branche suffirait à faire entrer la PR sur ce verdict. La
+# même règle que `base_avec_cible` (github.sh), pour `develop` comme pour `sujet/<nom>`, calculée ici sans le sourcer (S1).
 #
 # Sortie standard : une seule ligne, le verdict. Sortie d'erreur : une ligne, sa raison. Un argument refusé n'est
 # jamais recopié. Sorties : 0 `même` · 20 `différent` · 21 `illisible` (usage, dépôt, réf, liste, dossier
@@ -277,26 +278,36 @@ different() {
 }
 p cat-file -e "$V^{commit}" 2>/dev/null || different "V introuvable dans ce dépôt (branche réécrite ?) : $(court "$V")"
 
-# Un verdict rendu sans exactement une base commune avec develop ne vaut que pour son sommet : `rendre`, jamais
-# `different`, qui essaierait le second critère.
-if [ "$B" = develop ]; then
-  sortie=$(p merge-base --all "$V" "$cible" 2>/dev/null) && rc=0 || rc=$?
-  decouper "$sortie"
-  case $rc in
-    0)
-      [ "${#LIGNES[@]}" -ge 1 ] || illisible "bases communes de V ($(court "$V")) avec origin/$B illisibles"
-      for l in "${LIGNES[@]}"; do [[ "$l" =~ $SHA ]] || illisible "bases communes de V ($(court "$V")) avec origin/$B illisibles"; done
-      [ "${#LIGNES[@]}" = 1 ] || rendre 20 différent "V ($(court "$V")) a plusieurs bases communes avec origin/$B : son verdict ne vaut que pour lui"
-      ;;
-    1) rendre 20 différent "V ($(court "$V")) n'a aucune base commune avec origin/$B : son verdict ne vaut que pour lui" ;;
-    *) illisible "git merge-base --all en échec ($rc) sur V ($(court "$V"))" ;;
-  esac
-fi
-
-# La ligne des premiers parents de T, du plus ancien au plus récent : le chemin est ce qui suit V.
-sortie=$(p rev-list --first-parent --reverse "$T" 2>/dev/null) || illisible "git rev-list --first-parent en échec"
-decouper "$sortie"
+# La ligne des premiers parents de T, du plus ancien au plus récent.
+ligne_t=$(p rev-list --first-parent --reverse "$T" 2>/dev/null) || illisible "git rev-list --first-parent en échec"
+decouper "$ligne_t"
 [ "${#LIGNES[@]}" -ge 1 ] && [ "${LIGNES[${#LIGNES[@]} - 1]}" = "$T" ] || illisible "ligne des premiers parents de T illisible"
+# S2 : la ligne des premiers parents de la cible, entre deux sauts de ligne pour y chercher un sha entier.
+sortie=$(p rev-list --first-parent "$cible" 2>/dev/null) && [[ "$sortie" == "$cible"* ]] || illisible "ligne des premiers parents de origin/$B illisible"
+LIGNE_CIBLE=$'\n'$sortie$'\n'
+
+# Un verdict rendu sans une seule base commune avec la cible, sur sa ligne principale, ne vaut que pour son sommet :
+# `rendre`, jamais `different`, qui essaierait le second critère. Sortie 1 : aucune base, ou, selon la version de git, un objet manquant, que
+# `git rev-list` dit alors par un échec.
+sortie=$(p merge-base --all "$V" "$cible" 2>/dev/null) && rc=0 || rc=$?
+decouper "$sortie"
+case $rc in
+  0)
+    [ "${#LIGNES[@]}" -ge 1 ] || illisible "bases communes de V ($(court "$V")) avec origin/$B illisibles"
+    for l in "${LIGNES[@]}"; do [[ "$l" =~ $SHA ]] || illisible "bases communes de V ($(court "$V")) avec origin/$B illisibles"; done
+    [ "${#LIGNES[@]}" = 1 ] || rendre 20 différent "V ($(court "$V")) a plusieurs bases communes avec origin/$B : son verdict ne vaut que pour lui"
+    [[ "$LIGNE_CIBLE" == *$'\n'"${LIGNES[0]}"$'\n'* ]] ||
+      rendre 20 différent "la base commune de V ($(court "$V")) avec origin/$B n'est pas sur sa ligne principale : son verdict ne vaut que pour lui"
+    ;;
+  1)
+    p rev-list --count "$V" "$cible" >/dev/null 2>&1 || illisible "histoire de V ($(court "$V")) ou de origin/$B illisible (objet manquant ?)"
+    rendre 20 différent "V ($(court "$V")) n'a aucune base commune avec origin/$B : son verdict ne vaut que pour lui"
+    ;;
+  *) illisible "git merge-base --all en échec ($rc) sur V ($(court "$V"))" ;;
+esac
+
+# Le chemin est ce qui suit V.
+decouper "$ligne_t"
 chemin=()
 vu=0
 for c in "${LIGNES[@]}"; do
@@ -307,9 +318,6 @@ done
 # S3 : le nombre de commits à examiner, compté par une autre commande.
 attendu=$(p rev-list --count --first-parent "$V..$T" 2>/dev/null) && [[ "$attendu" =~ $NOMBRE ]] && [ "$attendu" -ge 1 ] && [ "$attendu" = "${#chemin[@]}" ] ||
   illisible "compte des commits de V à T incohérent"
-# S2 : la ligne des premiers parents de la cible, entre deux sauts de ligne pour y chercher un sha entier.
-sortie=$(p rev-list --first-parent "$cible" 2>/dev/null) && [[ "$sortie" == "$cible"* ]] || illisible "ligne des premiers parents de origin/$B illisible"
-LIGNE_CIBLE=$'\n'$sortie$'\n'
 
 # La liste des index, sur la cible. Trois expressions régulières (ERE) : tous, ceux à `commande`, ceux à
 # `commande` déclarés par motif. `*` vaut `[^/]+` ; tout autre caractère est pris à la lettre.

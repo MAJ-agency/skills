@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSyn
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { depotJouet, script } from '../../sujet/scripts/depot-jouet.mjs';
+import { depotJouet, script, sousPrQuiARecuDevelop } from '../../sujet/scripts/depot-jouet.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const RELECTEUR = join(ICI, 'relecteur.mjs');
@@ -813,6 +813,14 @@ test('X15 — les causes d’illisible, une à une : forme refusée par `a-juger
   assert.doesNotMatch(d.etat().pulls[0].commentaires.at(-1).body, /: sortie \d+$/, 'le motif de `sujet.sh`, qu’il écrit sur sa sortie standard, pas un code');
   assert.deepEqual(g.lignes.map((l) => [l.a, l.session]), [['auteur', 'session_auteur']]);
   assert.deepEqual(d.json(d.lancer('jouer', '12')).map((x) => [x.geste, x.raison]), [['rien', 'illisible-signale']], 'signalée : rien');
+  // Une sous-PR sans une seule base commune avec son sujet : l'intitulé ne parle pas d'une forme, la ligne va à l'auteur.
+  const b = monter();
+  const { sha: tete, recevoir } = sousPrQuiARecuDevelop(b, 'feat/sous', 'docs/x.md', { sujet: 'sujet/demo', annule: false });
+  recevoir();
+  b.github({ pulls: [{ number: 12, title: 'docs: sous', base: 'sujet/demo', head: 'feat/sous', labels: ['à-relire'], created_at: minute(0), commentaires: [{ body: DEMANDE(tete), created_at: minute(1) }] }], maintenant: minute(30) });
+  const commune = b.json(b.lancer('jouer', '12'))[0];
+  assert.match(b.etat().pulls[0].commentaires.at(-1).body, /^Lecture illisible — base commune refusée par `sujet\.sh a-juger` : #12 : plusieurs bases communes avec sujet\/demo : /);
+  assert.deepEqual(commune.lignes.map((l) => l.a), ['auteur']);
   const f = monter();
   pr(f);
   f.github({ pulls: [{ ...f.etat().pulls[0], fourche: 'autre/jouet' }] });

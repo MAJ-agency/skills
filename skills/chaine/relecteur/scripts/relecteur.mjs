@@ -31,7 +31,7 @@
 //     `sujet.sh a-juger` (sa seconde liste pour une PR de mise à jour). Quand il ne se lit pas, aucune règle ne joue :
 //     le geste `illisible`, sa cause nommée — PR de fourche, tête introuvable (après une seconde lecture d'origin : un
 //     push tombé entre la préparation et la lecture de la PR n'en est pas une), dépendances de develop (une installation
-//     en échec), forme refusée par `a-juger` (la ligne va à l'auteur, la seule cause qui soit à lui), `a-juger` ou le
+//     en échec), forme ou base commune refusée par `a-juger` (la ligne va à l'auteur, la seule cause qui soit à lui), `a-juger` ou le
 //     diff en échec — et rien tant que cette trace est la plus récente et date de `relecture.delai` au plus (A-116) ;
 //   - le périmètre (programme « périmètre figé », ticket 2), dans la clé `perimetre` : `documentation`, le diff propre
 //     n'exige pas la revue (`exigeRevue` de `revue-exigee.mjs`, sur le contrat lu par `lireBase('origin/<base>')`) ;
@@ -247,7 +247,7 @@ function contrat(base) {
 }
 
 // Le diff propre de la PR : `{ fichiers }`, un chemin par élément, ou `{ cause, a }` quand il ne se lit pas, `a` étant
-// le destinataire de la ligne (`auteur` pour une forme refusée, seule cause qui soit à lui ; `architecte` sinon).
+// le destinataire de la ligne (`auteur` pour un refus d'`a-juger`, seule cause qui soit à lui ; `architecte` sinon).
 // La dernière ligne qu'une commande a écrite, sur sa sortie d'erreur ou sinon sur sa sortie standard (`sujet.sh` écrit
 // son motif sur la seconde) ; jamais vide : une trace vide ne se reconnaîtrait plus (`corpsLu` retire les blancs).
 const derniere = (r) => `${r.stderr ?? ''}\n${r.stdout ?? ''}`.split('\n').map((l) => l.trim()).filter(Boolean).at(-1) ?? `sortie ${r.status}`;
@@ -266,7 +266,8 @@ function liste(pr, json) {
   }
   const a = jouer('bash', [join(CHAINE, 'sujet.sh'), 'a-juger', tete, base, String(n)]);
   if (a.status !== 0 && !DEPENDANCES) return { cause: 'dépendances de develop : pnpm install en échec, `sujet.sh a-juger` ne juge pas les retouches ; retentée au prochain lockfile de develop, ou par un Relecteur neuf', a: 'architecte' };
-  if (a.status === 4) return { cause: `forme refusée par \`sujet.sh a-juger\` : ${derniere(a)}`, a: 'auteur' };
+  // La sortie 4 dit une forme de PR de mise à jour refusée, ou la règle des bases communes (`base_avec_cible` de github.sh).
+  if (a.status === 4) return { cause: `${/bases? communes? avec /.test(derniere(a)) ? 'base commune' : 'forme'} refusée par \`sujet.sh a-juger\` : ${derniere(a)}`, a: 'auteur' };
   if (a.status !== 0) return { cause: `\`sujet.sh a-juger\` en échec (sortie ${a.status}) : ${derniere(a)}`, a: 'architecte' };
   const [premiere, seconde] = a.stdout.replace(/\n$/, '').split(/\n\n/);
   return { fichiers: (seconde ?? premiere ?? '').split('\n').filter(Boolean) };

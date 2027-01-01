@@ -30,7 +30,8 @@
 #   ranger '<brouillons>'         l'arbre à part retiré
 #
 # Sorties : 0 fait ; 1 un écart que la sous-commande mesure (non lus, vérification de C4, verdict hors forme) ;
-# 2 ticket introuvable (contexte) ; 4 forme d'une PR de mise à jour refusée (C2) ; 11 refs absentes (a-juger) ;
+# 2 ticket introuvable (contexte) ; 4 forme d'une PR de mise à jour refusée, ou sous-PR sans une seule base commune avec son
+# sujet, sur sa ligne principale (C2) ; 11 refs absentes (a-juger) ;
 # 12 non exécuté, la cause écrite ; 13 liste des index illisible (C1) ; 14 l'empreinte ou un état a changé, ou une
 # consigne est sur le disque : aucun axe ; 15 une commande d'index ou un contrôle en échec (C1, à juger) ; 16 relecture
 # suspendue sur la base (`relecture.mode`, étape 2) : aucun tour. La dernière

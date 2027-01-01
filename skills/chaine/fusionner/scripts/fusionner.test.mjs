@@ -4,11 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
-const { brancheOrpheline, brancheQuiAnnule, depotJouet, outilsDeMacos, script: scriptDe, GRAMMAIRE } = await import(
+const { brancheAuCommitRecu, brancheOrpheline, brancheQuiAnnule, depotJouet, outilsDeMacos, script: scriptDe, GRAMMAIRE } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url))
     ? "./depot-jouet.mjs"
     : "../../sujet/scripts/depot-jouet.mjs"
@@ -2890,12 +2890,13 @@ function enRegime8() {
 const ouvrir = (d, sha, { tete = "feat/a", plus = {}, pulls = [], ...autres } = {}) =>
   d.github({ exiges: ["qualite"], checks: { "*": { qualite: "SUCCESS" } }, pulls: [pr(40, tete, { commentaires: relue(sha), ...plus }), ...pulls], ...autres });
 const developDe = (d) => d.git("ls-remote", "origin", "refs/heads/develop").split("\t")[0];
-// `git merge-base --all <sommet> origin/develop` échoue à partir de son `k`-ième appel ; `reparer()` rend le vrai git.
-function baseEnPanne(d, k = 1) {
+// `git merge-base --all <sommet> origin/develop` échoue à partir de son `k`-ième appel ; avec `toutes`, `git switch` aussi
+// dès cette panne.
+function baseEnPanne(d, k = 1, toutes = false) {
   const vrai = spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
   const f = join(d.racine, "bases");
   writeFileSync(f, "");
-  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "merge-base --all "*" origin/develop") echo x >> "${f}"; [ "$(wc -l < "${f}")" -lt ${k} ] || exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "merge-base --all "*" origin/develop") echo x >> "${f}"; [ "$(wc -l < "${f}")" -lt ${k} ] || exit 128 ;; switch\\ *) [ ${toutes ? 1 : 0} = 0 ] || [ "$(wc -l < "${f}")" -lt ${k} ] || exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
 }
 
 test("passer.sh : une PR à deux bases communes avec develop, dont le diff tait un fichier qu'elle annule, sensible ou ordinaire : sortie 4 au passage, à l'éligibilité et au pré-contrôle, aucune CI lue, rien d'écrit", () => {
@@ -3011,4 +3012,161 @@ test("passer.sh : une livraison de sujet à deux bases communes avec develop n'e
   const r = d.lancer(script("passer.sh"), "40");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /FUSIONNÉE/);
+});
+
+// ── La base commune hors de la ligne principale de develop : un commit de la PR y est entré par un autre chemin ───
+const HORS_LIGNE = /la base commune avec develop n'est pas sur sa ligne principale : fusionner develop dans la branche, puis redemander la relecture$/;
+const teteDe = (d, branche = "feat/a") => d.git("ls-remote", "origin", `refs/heads/${branche}`).split("\t")[0];
+
+test("passer.sh : develop a reçu par un merge un commit de la PR, annulé ou non depuis : sortie 4 au passage, à l'éligibilité et au pré-contrôle, rien n'est poussé", () => {
+  for (const annule of [true, false]) {
+    const d = enRegime8();
+    const { sha, recevoir } = brancheAuCommitRecu(d, "feat/a", "docs/x.md", { annule });
+    const develop = recevoir();
+    ouvrir(d, sha);
+    for (const options of [["--pre-controle"], ["--eligibilite"], []]) {
+      const r = d.lancer(script("passer.sh"), ...options, "40");
+      assert.equal(r.status, 4, `annule ${annule} ${options} : ${r.stdout}${r.stderr}`);
+      assert.match(derniereLigne(r), HORS_LIGNE);
+    }
+    assert.deepEqual([developDe(d), teteDe(d)], [develop, sha], "ni develop ni la branche n'ont bougé");
+    assert.deepEqual(d.journal(), [], "rien d'écrit");
+  }
+});
+
+test("passer.sh : develop reçoit par un merge un commit de la PR pendant la CI, avec ou sans conflit : sortie 4, rien n'est poussé", () => {
+  for (const conflit of [false, true]) {
+    const d = enRegime8();
+    const { sha, recevoir } = brancheAuCommitRecu(d, "feat/a", "docs/x.md", { conflit });
+    const vers = recevoir("ailleurs");
+    ouvrir(d, sha, { checks: { "*": { qualite: ["IN_PROGRESS", "SUCCESS"] } }, pendantCi: [{ lectures: 2, branche: "develop", vers }] });
+    const r = d.lancer(script("passer.sh"), "40");
+    assert.equal(r.status, 4, `conflit ${conflit} : ${r.stdout}${r.stderr}`);
+    assert.match(derniereLigne(r), HORS_LIGNE);
+    assert.ok(d.etat().lectures[sha] >= 2, "la CI a été attendue avant le refus");
+    assert.deepEqual([developDe(d), teteDe(d)], [vers, sha]);
+    assert.deepEqual(ecritures(d), []);
+    assert.deepEqual(verrousVivants(d, 40), []);
+    assert.equal(d.git("branch", "--list", "capitaine/*"), "", "aucune branche du capitaine laissée");
+  }
+});
+
+test("passer.sh : un conflit et une base commune hors de la ligne principale ensemble : le refus (sortie 4), pas le conflit", () => {
+  const d = enRegime8();
+  const { sha, recevoir } = brancheAuCommitRecu(d, "feat/a", "docs/x.md", { conflit: true });
+  recevoir();
+  ouvrir(d, sha);
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), HORS_LIGNE);
+});
+
+test("passer.sh : base hors de la ligne principale, l'auteur fusionne develop : l'ancien verdict ne vaut plus (sortie 4) ; relue à ce sommet, la PR entre", () => {
+  const d = enRegime8();
+  const { sha, recevoir } = brancheAuCommitRecu(d, "feat/a", "docs/x.md");
+  recevoir();
+  d.git("switch", "-q", "--detach", sha);
+  d.git("merge", "-q", "--no-edit", "origin/develop");
+  const T = d.git("rev-parse", "HEAD");
+  d.git("push", "-q", "origin", `${T}:refs/heads/feat/a`);
+  d.git("switch", "-q", "--detach", "origin/develop");
+  ouvrir(d, sha);
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), /aucun tour de relecture validé pour le contenu de ce sommet/);
+  assert.deepEqual(d.journal(), []);
+  ouvrir(d, T);
+  const s = d.lancer(script("passer.sh"), "40");
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+  assert.match(s.stdout, /FUSIONNÉE/);
+});
+
+test("passer.sh : une PR ordinaire entre quand develop a avancé par un merge, dans le fichier qu'elle change aussi", () => {
+  const d = enRegime8();
+  const lignes = (premiere, derniere) => `${premiere}\n${"-\n".repeat(8)}${derniere}\n`;
+  d.branche("develop", "origin/develop", { "docs/x.md": lignes("1", "9") });
+  const sha = d.branche("feat/a", "origin/develop", { "docs/x.md": lignes("1", "neuf") });
+  d.branche("feat/autre", "origin/develop", { "docs/x.md": lignes("un", "9") });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.git("merge", "-q", "--no-ff", "--no-edit", "origin/feat/autre");
+  d.git("push", "-q", "origin", "HEAD:refs/heads/develop");
+  d.git("fetch", "-q", "origin");
+  ouvrir(d, sha);
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /FUSIONNÉE/);
+  d.git("fetch", "-q", "origin");
+  assert.equal(d.developDistant("docs/x.md") + "\n", lignes("un", "neuf"));
+});
+
+test("passer.sh : git en panne au contrôle d'un second tour, jusqu'au retour à l'état propre : sortie 5, aucun renvoi", () => {
+  const { d } = cibleQuiBouge(1);
+  baseEnPanne(d, 3, true);
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), /bases communes avec develop illisibles sur cette machine/);
+  assert.deepEqual(ecritures(d), []);
+});
+
+test("passer.sh : develop avance pendant la relecture du verdict d'avant la fusion : sortie 5, rien n'entre", () => {
+  const d = enRegime8();
+  const sha = d.branche("feat/a", "origin/develop", { "docs/a.md": "a\n" });
+  const vers = d.branche("ailleurs", "origin/develop", { "docs/z.md": "z\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  ouvrir(d, sha);
+  // La revue relit develop par `fetch --prune` : à l'éligibilité, puis juste avant la fusion, où develop vient d'avancer.
+  const vrai = spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
+  const f = join(d.racine, "relectures");
+  writeFileSync(f, "");
+  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "fetch -q --prune origin "*) echo x >> "${f}"; [ "$(wc -l < "${f}")" != 2 ] || ${vrai} --git-dir "${d.origine}" update-ref refs/heads/develop ${vers} ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+  const r = d.lancer(script("passer.sh"), "40");
+  rmSync(join(d.racine, "bin", "git"));
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), /develop a bougé pendant la relecture du verdict/);
+  assert.equal(developDe(d), vers);
+  assert.deepEqual(ecritures(d), [], "aucune fusion, aucun renvoi");
+  assert.deepEqual(verrousVivants(d, 40), []);
+  // Au passage suivant, la PR est mise à jour, retestée, et entre.
+  const s = d.lancer(script("passer.sh"), "40");
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+});
+
+test("base_avec_cible : un objet manquant, que `git merge-base --all` rend selon sa version comme « aucune base » ou par un autre code, est une panne ; aucune base commune, objets présents : refus", () => {
+  const d = depotJouet();
+  const jouer = (sommet, cible) => spawnSync("bash", ["-c", `. "$1"; base_avec_cible "$2" "$3"`, "x", script("github.sh"), sommet, cible], { cwd: d.travail, env: d.env, encoding: "utf8" });
+  const orpheline = brancheOrpheline(d, "feat/o");
+  const refus = jouer(orpheline, "develop");
+  assert.equal(refus.status, 1, refus.stderr);
+  assert.match(refus.stdout.trim(), AUCUNE);
+  const depart = d.git("rev-parse", "origin/develop");
+  const manquant = d.branche("develop", "origin/develop", { "docs/m.md": "1\n" });
+  d.branche("develop", "origin/develop", { "docs/m.md": "2\n" });
+  const sha = d.branche("feat/a", depart, { "docs/a.md": "a\n" });
+  assert.deepEqual([jouer(sha, "develop").status, jouer(sha, "develop").stdout.trim()], [0, depart]);
+  rmSync(join(d.travail, ".git", "objects", manquant.slice(0, 2), manquant.slice(2)));
+  const brut = spawnSync("git", ["merge-base", "--all", sha, "origin/develop"], { cwd: d.travail, env: d.env, encoding: "utf8" });
+  assert.equal(brut.stdout, "", "git ne rend aucune base");
+  const panne = jouer(sha, "develop");
+  assert.deepEqual([panne.status, panne.stdout], [2, ""]);
+  // Les deux comportements de git, joués quelle que soit la version installée.
+  const vrai = spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
+  for (const code of [1, 128]) {
+    writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "merge-base --all "*) exit ${code} ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+    const r = jouer(sha, "develop");
+    assert.deepEqual([r.status, r.stdout], [2, ""], `git merge-base sort en ${code}`);
+  }
+});
+
+test("passer.sh : origin en panne à la lecture du sujet que nomme une livraison n'est pas « pas une livraison » : sortie 5, rien d'écrit", () => {
+  const d = depotJouet();
+  const { sha, recevoir } = brancheAuCommitRecu(d, LIVRAISON, "docs/x.md");
+  d.git("push", "-q", "origin", `${sha}:refs/heads/sujet/lot`);
+  recevoir();
+  ouvrir(d, sha, { tete: LIVRAISON });
+  const vrai = spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
+  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in *refs/heads/sujet/lot*) exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), /origin illisible à la lecture de sujet\/lot, que nomme la livraison/);
+  assert.deepEqual(d.journal(), []);
 });

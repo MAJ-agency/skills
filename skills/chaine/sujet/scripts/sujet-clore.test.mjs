@@ -428,3 +428,44 @@ test("une URL d'origin qui ne donne pas owner/repo (un seul segment après l'hô
     assert.equal(sommetDistant(d), avant, `${url} : rien supprimé`);
   }
 });
+
+test("clore supprime un sujet livré que le capitaine a rafraîchi depuis : ses fusions de develop n'apportent rien ; une fusion qui porte autre chose refuse (4)", () => {
+  for (const etranger of [false, true]) {
+    const d = sujetLivre({ phase: "5-livraison" });
+    for (const n of [1, 2]) {
+      d.branche("develop", "origin/develop", { "docs/y.md": `${n}\n` });
+      d.git("switch", "-q", "--detach", "origin/develop");
+      const r = d.lancer(SCRIPT, "rafraichir", "demo");
+      assert.equal(r.status, 0, sortie(r));
+      d.git("switch", "-q", "--detach", "origin/develop");
+    }
+    if (etranger) {
+      d.git("fetch", "-q", "origin");
+      d.git("switch", "-q", "--detach", "origin/sujet/demo");
+      d.ecrire("docs/z.md", "z\n");
+      d.git("add", "-A");
+      d.git("commit", "-q", "--amend", "--no-edit");
+      d.git("push", "-q", "--force", "origin", "HEAD:refs/heads/sujet/demo");
+    }
+    d.branche("develop", "origin/develop", { [CARTE]: carte("6-nettoyage") });
+    d.git("switch", "-q", "--detach", "origin/develop");
+    const r = clore(d, "demo");
+    assert.equal(r.status, etranger ? 4 : 0, sortie(r));
+    assert.equal(brancheLa(d), etranger);
+  }
+});
+
+test("clore refuse (4) un sujet livré dont un rafraîchissement a régénéré un index, et dit cette cause", () => {
+  const d = sujetLivre({ phase: "5-livraison" });
+  // develop reçoit une ADR sans régénérer l'index : le rafraîchissement ajoute un commit d'index au sujet.
+  d.branche("develop", "origin/develop", { "docs/adr/ADR_ALL_ARC-1-a.md": "# 1\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  assert.equal(d.lancer(SCRIPT, "rafraichir", "demo").status, 0);
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.branche("develop", "origin/develop", { [CARTE]: carte("6-nettoyage") });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const r = clore(d, "demo");
+  assert.equal(r.status, 4, sortie(r));
+  assert.match(r.stdout, /porte 2 commit\(s\) absent\(s\) de develop : hors fusions, rien que des commits d'index régénérés/);
+  assert.equal(brancheLa(d), true);
+});
