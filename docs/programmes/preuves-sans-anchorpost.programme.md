@@ -4,7 +4,7 @@ Un projet au pivot 3 sans Anchorpost sait, pour chaque cas d'une règle, quel te
 
 ## Fiche
 
-Phase: suivi — chantier 1 livré le 2026-12-17 (PR #300, plugin 9.54.0) ; chantier 2 : contrôle en place dans le projet client, en avertissement ; chantier 4, le paquet des skills, livré le 2026-12-23 (plugin 10.0.0) ; chantier 3 livré le 2026-12-26 (paquet des skills 0.1.1, CLI Anchorpost 2.0.5) ; chantier 5 : spec validée le 2026-12-27, tickets 1 et 2 faits le 2026-12-30 (paquet 0.2.0), ticket 5 repris par le chantier 6, tickets 3 et 4 après le compte rendu du premier projet, l'installation y étant en cours ; chantier 6, le retrait des tests des scripts copiés : spec validée le 2026-12-31 (P-24), tickets 1 et 2 écrits
+Phase: suivi — chantier 1 livré le 2026-12-17 (PR #300, plugin 9.54.0) ; chantier 2 : contrôle en place dans le projet client, en avertissement ; chantier 4, le paquet des skills, livré le 2026-12-23 (plugin 10.0.0) ; chantier 3 livré le 2026-12-26 (paquet des skills 0.1.1, CLI Anchorpost 2.0.5) ; chantier 5 : spec validée le 2026-12-27, tickets 1 et 2 faits le 2026-12-30 (paquet 0.2.0), ticket 5 repris par le chantier 6, tickets 3 et 4 après le compte rendu du premier projet, l'installation y étant en cours ; chantier 6, le retrait des tests des scripts copiés : spec validée le 2026-12-31 (P-24), tickets 1 et 2 faits le 2026-12-31 (MAJ-agency/skills#418, MAJ-agency/skills#417) ; tickets 3 et 4 écrits
 Responsable: le responsable du produit
 Architecte: architecte preuves-sans-anchorpost du 2026-12-30 (mode « Auto » ; `skills` et `anchorpost` en écriture) ; précédents : architecte preuves-sans-anchorpost du 2026-12-28, arrêté par le produit le 2026-12-29 (mode « Auto », autre compte ; dépôts `skills`, `anchorpost`, et les deux projets en lecture), et architecte preuves-sans-anchorpost du 2026-12-15, arrêté par le produit le 2026-12-28
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
@@ -31,7 +31,7 @@ Dans l'ordre où ils se font.
 | 4   | Le paquet des skills, d'abord le calcul des preuves                            | `skills`               | [`paquet-des-skills.spec.md`](../issues/paquet-des-skills/paquet-des-skills.spec.md)                                                                   | —                            | l'architecte                        | spec validée le 2026-12-18 (P-8) ; ticket 1 fait, `0.0.1` publiée sur GitHub Packages (P-10, P-11) ; ticket 2 fait, `0.1.0` publiée avec le calcul des preuves (P-12) ; livré le 2026-12-23 : ticket 3 fait, le plugin 10.0.0 utilise le paquet (MAJ-agency/skills#362, MAJ-agency/skills#364) ; tickets 4 et 5 faits (MAJ-agency/skills#390, MAJ-agency/skills#391)                                    |
 | 3   | La CLI Anchorpost sur la grille commune du paquet des skills (P-15)            | `skills`, `anchorpost` | [`cli-sur-la-grille-commune.spec.md`](../issues/cli-sur-la-grille-commune/cli-sur-la-grille-commune.spec.md)                                           | sans carte de chantier       | l'architecte                        | premier pas avant le ticket 3 du chantier 4 (P-13) : `SPEC_ALL_ANC-4.62`, la CLI telle qu'elle est sur GitHub Packages, fait le 2026-12-23, `2.0.4` publiée (anchorpost#517) ; spec validée le 2026-12-26 (P-16) ; livré le 2026-12-26 : ticket 1 fait, `0.1.1` publiée (MAJ-agency/skills#370, MAJ-agency/skills#372) ; ticket prévu 2 fait, `SPEC_ALL_ANC-4.63`, CLI `2.0.5` publiée (anchorpost#521) |
 | 5   | Les scripts des tickets et de la documentation dans le paquet des skills (P-5) | `skills`               | [`tickets-et-documentation-dans-le-paquet.spec.md`](../issues/tickets-et-documentation-dans-le-paquet/tickets-et-documentation-dans-le-paquet.spec.md) | —                            | l'architecte                        | spec validée le 2026-12-27 (P-18) ; ticket 1 fait le 2026-12-30 (P-20, MAJ-agency/skills#403) ; ticket 2 fait le 2026-12-30 (P-23, MAJ-agency/skills#414), `0.2.0` publiée ; ticket 5 repris par le chantier 6 (P-24) ; tickets 3 et 4 après le compte rendu du premier projet (P-17)                                                                                                                                                                                                                                                                                      |
-| 6   | Les tests des scripts copiés quittent les projets, puis les scripts passent dans le paquet (P-24) | `skills` | [`tests-des-scripts-copies.spec.md`](../issues/tests-des-scripts-copies/tests-des-scripts-copies.spec.md) | — | l'architecte | spec validée le 2026-12-31 (P-24), ses questions Q-1 et Q-2 ouvertes ; tickets 1 et 2 écrits ; tickets 3 et 4 à écrire |
+| 6   | Les tests des scripts copiés quittent les projets, puis les scripts passent dans le paquet (P-24) | `skills` | [`tests-des-scripts-copies.spec.md`](../issues/tests-des-scripts-copies/tests-des-scripts-copies.spec.md) | — | l'architecte | spec validée le 2026-12-31 (P-24), ses questions Q-1 et Q-2 ouvertes ; tickets 1 et 2 faits le 2026-12-31 (MAJ-agency/skills#418, MAJ-agency/skills#417) ; tickets 3 et 4 écrits |
 
 ## Decisions-so-far
 
@@ -115,10 +115,21 @@ Décisions de l'architecte :
 | architecte | —                             | architecte preuves-sans-anchorpost du 2026-12-28 | —      | 234 k        | 14,29  |
 | ticket    | `tickets-et-documentation-dans-le-paquet` 1 | ticket tickets-et-documentation-dans-le-paquet 1 du 2026-12-30 | Sonnet | 211 k | 1,94 |
 | ticket    | `scripts-communs-a-tous` 9 | ticket scripts-communs-a-tous 9 du 2026-12-30 | Opus | 264 k | 11,03 |
+| ticket    | `tickets-et-documentation-dans-le-paquet` 2 | ticket tickets-et-documentation-dans-le-paquet 2 du 2026-12-30 | Sonnet | 291 k | 2,80 |
+| ticket    | `scripts-communs-a-tous` 8 | ticket scripts-communs-a-tous 8 du 2026-12-30 | Opus | 349 k | 12,08 |
+| ticket    | — | report de l'attente d'un lot dans un premier projet, du 2026-12-30 | Opus | 347 k | 31,36 |
+| ticket    | `tests-des-scripts-copies` 1 | ticket tests-des-scripts-copies 1 du 2026-12-31 | Opus | 361 k | 7,83 |
+| ticket    | `tests-des-scripts-copies` 2 | ticket tests-des-scripts-copies 2 du 2026-12-31 | Opus | 247 k | 9,70 |
 
 ## Passation
 
-Aucune en cours. Celle du 2026-12-29 est reprise le 2026-12-30 par l'architecte de la fiche.
+Le 2026-12-31, le produit demande la passation à un nouvel architecte, sur un autre compte, le quota hebdomadaire du compte étant épuisé. L'architecte sortant tenait aussi le programme de la spec [`strategie-de-ci`](../issues/strategie-de-ci/strategie-de-ci.spec.md), que le successeur reprend.
+
+- **Chantier 6** : le ticket 3 est en cours sur la branche `feat/retrait-des-tests-copies` ; son état est sous ses `## Comments`, sur cette branche. Il est `Label: contre-revue` : l'architecte relit la PR, écrit le verdict, puis l'ordre. Le ticket 4 suit.
+- **Attend le produit** : un moment pour le second essai de l'installation (ticket 5 de `strategie-de-ci`). Après le ticket 4 : `Q-1` et `Q-2` de la spec du retrait.
+- **Sessions** : toutes ont reçu l'ordre de s'arrêter. Le capitaine de `skills` est à relancer en premier.
+- **Tickets à écrire** : le pré-contrôle ne voit pas les discussions de revue ouvertes ; un numéro de ticket à trois chiffres est refusé par `identifiants.mjs` ; `sujet.sh` fait afficher à git un avertissement sur `GIT_GRAFT_FILE` ; `lots.test.mjs` est à couper ; `socle-pose-passe-son-gate.test.mjs` échoue quand la commande `circleci` est installée.
+- **Avant le ticket 3 du chantier 5** : une PR ne doit pas fournir elle-même la grille qui la juge.
 
 ## Journal
 
@@ -180,3 +191,5 @@ Aucune en cours. Celle du 2026-12-29 est reprise le 2026-12-30 par l'architecte 
 - 2026-12-30 — MAJ-agency/skills#414 (ticket 2 du chantier 5) fusionnée ; paquet `0.2.0` publié.
 - 2026-12-30 — MAJ-agency/skills#415 (ticket 9 de `scripts-communs-a-tous`, plugin 10.14.1) fusionnée.
 - 2026-12-31 — Spec `tests-des-scripts-copies` validée (P-24) : chantier 6 ouvert, tickets 1 et 2 écrits, ticket 5 du chantier 5 clos sans être codé.
+- 2026-12-31 — MAJ-agency/skills#418 (ticket 1 du chantier 6, plugin 10.15.0) et MAJ-agency/skills#417 (ticket 2, plugin 10.16.0) fusionnées. Tickets 3 et 4 écrits, puis relus seuls par un agent neuf : deux bloquants, corrigés.
+- 2026-12-31 — Passation à un nouvel architecte, autre compte, demandée par le produit : le quota hebdomadaire du compte est épuisé, la session du ticket 3 du chantier 6 s'est arrêtée en cours de travail.
