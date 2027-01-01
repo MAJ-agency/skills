@@ -1625,3 +1625,20 @@ test("regrouper et ouvrir --specs : une PR partie d'un develop que le sujet a re
   assert.equal(specs.etat().pulls[0].base, "sujet/neuf");
   assert.deepEqual(commentaires(specs), [], "rien à dire : aucun commentaire");
 });
+
+test("regrouper : une PR partie de develop à l'ouverture du sujet, qui a depuis ses commits et un develop plus récent, n'a rien à faire, et entre", () => {
+  const d = avecSujet();
+  const sha = d.branche("feat/a", "origin/develop", { "docs/a.md": "a\n" });
+  d.branche("develop", "origin/develop", { "docs/d.md": "d\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ exiges: ["qualite"], checks: { "*": { qualite: "SUCCESS" } }, pulls: [{ number: 40, title: "docs: a", head: "feat/a", base: "develop", labels: ["à-fusionner"], body: "" }] });
+  const r = d.lancer(SCRIPT, "regrouper", "lot", "40");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^sujet\/lot à jour avec develop/m, "le sujet a reçu develop par une fusion");
+  assert.match(d.etat().pulls[0].commentaires[0], /Rien à faire côté session/);
+  assert.equal(d.git("merge-base", "--is-ancestor", d.git("merge-base", sha, "origin/develop"), "origin/sujet/lot"), "", "le sujet contient le point de départ de la PR");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const f = d.lancer(SCRIPT, "fusionner", "40");
+  assert.equal(f.status, 0, f.stdout + f.stderr);
+  assert.match(f.stdout, /#40 fusionnée dans sujet\/lot/);
+});

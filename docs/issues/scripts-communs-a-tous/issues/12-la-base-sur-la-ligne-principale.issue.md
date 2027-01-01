@@ -36,7 +36,7 @@ Essayée avec git 2.43.0 :
 | 6 | Une ligne « refus », la cible fusionnée ensuite dans la branche | entre |
 | 7 | PR ordinaire ; la cible a avancé, merges compris ; elle change les mêmes fichiers | entre |
 | 8 | La sous-PR a reçu un `develop` que son sujet n'a pas | entre tant que le sujet ne l'a pas ; refus ensuite (ligne 4), sauf si le sujet n'a aucun commit à lui |
-| 9 | PR partie de `develop`, reciblée sur un sujet qui a déjà ses commits | refus dès que le sujet contient son point de départ |
+| 9 | PR partie de `develop`, reciblée sur un sujet qui a déjà ses commits | refus si son point de départ est entré dans le sujet par une fusion ; entre s'il est sur la ligne principale du sujet |
 
 Les refus sans danger des lignes 4, 5, 8 et 9 sont voulus. Accepter une base de la ligne de `develop` vers un sujet rouvrirait le défaut : le verdict a pu être rendu sur une base plus ancienne, où l'annulation ne se voit pas. Mesure sur les mises à jour passées des PR de deux dépôts : aucun refus sur 492 dans celui-ci ; dans un projet, 3,5 % des 3 119 mises à jour depuis `develop`, et 1,7 % des 2 190 mises à jour depuis un sujet.
 
@@ -54,7 +54,7 @@ Les refus sans danger des lignes 4, 5, 8 et 9 sont voulus. Accepter une base de 
 10. **Étape 5 ter de `passer.sh`** : `revue_du_capitaine` relit `develop`. Après elle, `passer.sh` vérifie que `develop` est encore contenu dans le sommet. Sinon sortie 5, rien n'entre.
 11. **Une panne n'est pas un refus.** Quand un objet manque, `git merge-base --all` de git 2.43.0 sort en 1, comme pour « aucune base ». Sur une sortie 1, le code joue donc `git rev-list --count <a> <b>`, qui sort alors en 128 : un échec est une panne. Cela vaut dans la fonction de la décision 1, dans `meme-contenu.sh` et dans `sans_commit_du_lot`. Aucun texte d'erreur n'est lu.
 12. **`exiger_une_base`** sort en 5 même si le retour à l'état propre échoue, quand git est en panne.
-13. **`regrouper` et `ouvrir --specs`** reciblent comme aujourd'hui. Quand la PR reciblée ne tient pas la règle vers son sujet, leur commentaire donne le motif et le remède, à la place de « Rien à faire côté session ».
+13. **`regrouper` et `ouvrir --specs`** reciblent comme aujourd'hui. Quand la PR reciblée ne tient pas la règle vers son sujet, un commentaire donne le motif et le remède : celui de `regrouper`, à la place de « Rien à faire côté session » ; `ouvrir --specs`, qui n'en pose aucun sinon, en pose un.
 14. **Écarté : comparer les fichiers, puis les lignes, que la fusion change à ceux du diff relu.** Essayé : des changements cachés passent encore, et des PR saines sont refusées quand même.
 15. **Les restes du ticket 11** : un banc du clone superficiel d'`integration.sh` ; le commentaire de `baseEnPanne` qui cite une fonction absente ; l'en-tête « Sorties » d'`integration.sh` ; dans `integration.md`, une PR d'intégration refusée en sortie 4 se défait par `integration.sh sortir` ; dans la décision 4 du ticket 11, la phrase « Après le dernier tour, l'étape 5 bis garantit que `develop` n'a pas bougé », que la décision 10 remplace ; dans sa décision 8 et dans l'en-tête de `meme-contenu.sh`, ce qui est dit d'une cible `sujet/<nom>`, que la décision 9 remplace.
 16. **La version** : la corrective suivante de `main`, avec sa note, qui demande de reposer ensemble les scripts changés.
@@ -78,7 +78,7 @@ Tests neufs, dates des commits fixées. Les lignes sont celles du tableau de la 
 | Panne au contrôle dans `sujet.sh` | `sujet-fusionner.test.mjs` : sortie 11, aucun renvoi |
 | `relancer`, avec et sans `--brouillon`, puis avec un conflit ; une livraison `sujet/…`, puis `livraison/…` | `sujet.test.mjs` : sortie 4, rien n'est poussé ; mise à jour faite |
 | Ligne 8 par `fusionner`, le sujet avec, puis sans commit à lui | `sujet-fusionner.test.mjs` : sortie 4, sujet rafraîchi ; la sous-PR entre |
-| Ligne 9 par `regrouper`, puis par `ouvrir --specs` ; une PR reciblée sur un sujet neuf | `sujet.test.mjs` : reciblée, le commentaire donne le remède ; « Rien à faire côté session » |
+| Ligne 9 par `regrouper`, puis par `ouvrir --specs` ; une PR reciblée sur un sujet neuf ; une PR partie de la ligne principale du sujet | `sujet.test.mjs` : reciblée, le commentaire donne le remède ; « Rien à faire côté session » ; de même, et elle entre |
 | Un brouillon refusé par `relancer` | `circuit-des-brouillons.test.mjs` : renvoyé avec le motif |
 | V qui ne tient pas la règle, cible `develop`, puis sujet ; panne | `meme-contenu.test.mjs` : `différent` ; `illisible` |
 | Ligne 2 dans un lot, première puis suivante ; lot ouvert, à la reprise puis après la CI | `lots.test.mjs` : mêmes suites qu'au ticket 11 |
@@ -99,11 +99,11 @@ Les bancs des lignes 1 et 2 échouent sur le code d'avant. Aucun banc existant n
 - 2027-01-01 : relecture du ticket seul, avant le code. Deux passages sur une première règle, abandonnée (décision 14) ; un sur celle-ci, deux bloquants, traités : lignes 8 et 9, décisions 5 et 13.
 - 2027-01-01 — Rejoué sur le code d'avant : le cas A et le cas B montrent tous deux le défaut. Dans le cas B, `passer.sh` sort en 0 sur le verdict gardé, et le fichier est annulé dans `develop`.
 - 2027-01-01 — Choix pris en codant :
-  - **Ligne 9.** Une PR dont le point de départ est sur la ligne principale du sujet (partie de `develop` avant son ouverture, ou à son ouverture) entre : c'est la règle. Le refus vient quand le sujet a reçu ce point de départ par une fusion.
+  - **Ligne 9 et décision 13 corrigées**, avec l'accord de l'architecte : la ligne 9 refusait dès que le sujet contenait le point de départ, plus que la règle ; la décision 13 supposait un commentaire de `ouvrir --specs` qui n'existait pas.
   - **Décision 5, ascendance documentaire.** Le contrôle se rejoue encore après la relecture du verdict, qui relit le sujet : sans lui, un banc montre que la sous-PR entrait.
   - **Décision 7.** La sortie 4 de `relancer --brouillon` est aussi celle d'une tête gardée : elle est renvoyée de même.
   - **Décision 8.** `passer.sh` voit aussi un conflit après la CI (étape 5 bis) : le contrôle s'y joue avant la sortie 2.
   - **Décision 10.** La vérification passe avant la lecture du verdict rendu : `develop` ayant avancé, un refus vu à cet instant se redit au passage suivant, avec son vrai motif.
-  - **Décision 13.** `ouvrir --specs` ne posait aucun commentaire : il en pose un seulement quand la PR de specs ne tient pas la règle. Bases illisibles après un reciblage : `regrouper` ne dit plus « Rien à faire », il renvoie au pré-contrôle.
-  - **Deux bancs de `meme-contenu.test.mjs` changés**, écrits à l'architecte avant. « Deux bases de fusion » : un verdict rendu à deux bases avec le sujet vaut `différent` (décision 9). « Une PR bâtie sur un sujet livré entre-temps » : son assertion se joue avant la livraison du sujet, et une seconde, après, attend le refus de la règle.
+  - **Décision 13.** Bases illisibles après un reciblage : `regrouper` ne dit plus « Rien à faire », il renvoie au pré-contrôle.
+  - **Deux bancs de `meme-contenu.test.mjs` changés**, écrits à l'architecte avant, avec son accord. « Deux bases de fusion » : un verdict rendu à deux bases avec le sujet vaut `différent` (décision 9). « Une PR bâtie sur un sujet livré entre-temps » : son assertion se joue avant la livraison du sujet, et une seconde, après, attend le refus de la règle.
   - **Fichiers de plus.** `skills/chaine/relecture/SKILL.md` et `skills/chaine/sujet/references/CONTENU.md` disent la sortie 4 de `a-juger`, et la spec liste ce ticket.
