@@ -4,7 +4,7 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: spec — spec du chantier 1 validée le 2027-01-01 (P-26) ; sa mise en œuvre se règle avec l'architecte du programme preuves-sans-anchorpost avant tout lancement
+Phase: spec — spec du chantier 1 validée le 2027-01-01 (P-26) ; ordre de mise en œuvre réglé avec l'architecte du programme preuves-sans-anchorpost, conducteur à lancer
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
@@ -70,7 +70,8 @@ Tour 3, validé par le produit le 2027-01-01 (« Oui à tout »). P-8 à P-25 so
 
 ## Fog
 
-- La mise en œuvre du chantier 1 à côté du paquet des skills : où naissent les scripts, quand changent le type `SCR` et le gate `tickets`, dans quelle version. Demandé à l'architecte du paquet le 2027-01-01.
+- Le chantier 2 attend que le paquet des skills soit installé dans le projet pilote (A-16 de la spec) ; aucun projet n'a encore rendu compte de cette installation.
+- _(tranché le 2027-01-01, A-15 à A-20 de la spec)_ La mise en œuvre du chantier 1 à côté du paquet des skills : où naissent les scripts, quand changent le type `SCR` et le gate `tickets`, dans quelle version. Demandé à l'architecte du paquet le 2027-01-01.
 - _(tranché, P-8)_ Ce que couvre le premier chantier, et l'ordre des suivants.
 - _(tranché, P-10 et P-11)_ Qui valide une maquette, et ce qui rend une validation caduque.
 - _(tranché, P-9)_ Qui fait foi entre le canevas et le dépôt quand ils diffèrent.
@@ -106,3 +107,4 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-01 — Relevé pour le tour 3. Projet pilote : aucun persona écrit, sauf un responsable de secteur décrit dans un audit du planning ; 56 parcours dans sept cahiers de recette. Projet à plusieurs contextes : cinq personas dans un document, deux dans un autre. Dans Anchorpost, la notion de parcours a été retirée « pour le moment » par le produit le 2026-11-14.
 - 2027-01-01 — Tour 3 validé, grilling fini. Vérifié pour la spec : les 157 planches du projet pilote s'affichent dans un navigateur, réseau coupé, aucune vide. Spec du chantier 1 écrite, soumise au produit.
 - 2027-01-01 — Spec du chantier 1 validée par le produit. Question envoyée à l'architecte du paquet des skills ; aucun conducteur lancé.
+- 2027-01-01 — Réponse de l'architecte du paquet : ordre, versions et fichiers à éviter inscrits dans la spec (A-15 à A-20). Essai sur un canevas jetable joué par l'architecte, concluant pour les couleurs et pour la protection des retouches (fait 8). Le nombre de sessions du compte est au plafond ce soir.
