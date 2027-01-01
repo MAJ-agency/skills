@@ -1514,7 +1514,7 @@ test("V dont la base commune avec la cible est hors de sa ligne principale, ou m
   estIllisible(juger(d, V, T, "sujet/lot"), /git merge-base --all en échec/);
 });
 
-test("un objet manquant, que git merge-base --all rend comme « aucune base commune » : illisible, jamais différent", () => {
+test("un objet manquant, que git merge-base --all rend selon sa version comme « aucune base commune » ou par un autre code : illisible, jamais différent", () => {
   const d = depotJouet();
   const V = pousser(d, "feat/a", { "apps/a.ts": "a\n" });
   const T = pousser(d, "feat/a", { "apps/a.ts": "a2\n" });
@@ -1527,6 +1527,15 @@ test("un objet manquant, que git merge-base --all rend comme « aucune base comm
   d.git("fetch", "-q", "origin");
   rmSync(join(d.travail, ".git", "objects", manquant.slice(0, 2), manquant.slice(2)));
   const brut = spawnSync("git", ["merge-base", "--all", V, "origin/develop"], { cwd: d.travail, env: d.env, encoding: "utf8" });
-  assert.deepEqual([brut.status, brut.stdout], [1, ""], "git sort comme pour « aucune base »");
-  estIllisible(juger(d, V, T), /^histoire de V .* illisible/);
+  assert.notEqual(brut.status, 0);
+  assert.equal(brut.stdout, "", "git ne rend aucune base");
+  const v = V.slice(0, 9);
+  const histoire = `histoire de V \\(${v}\\) ou de origin/develop illisible \\(objet manquant \\?\\)`;
+  const echec = (code) => `git merge-base --all en échec \\(${code}\\) sur V \\(${v}\\)`;
+  estIllisible(juger(d, V, T), new RegExp(`^(${histoire}|${echec("[0-9]+")})$`));
+  // Les deux comportements de git, joués quelle que soit la version installée.
+  for (const [code, motif] of [[1, histoire], [128, echec(128)]]) {
+    fauxGit(d, `case "$*" in *"merge-base --all ${V}"*) exit ${code} ;; esac`);
+    estIllisible(juger(d, V, T), new RegExp(`^${motif}$`));
+  }
 });

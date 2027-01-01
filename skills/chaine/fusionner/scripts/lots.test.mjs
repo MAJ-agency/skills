@@ -1467,7 +1467,7 @@ test("à la construction sur un clone superficiel : l'histoire est complétée a
   assert.equal(execFileSync("git", ["rev-parse", "--is-shallow-repository"], { cwd, env: d.env, encoding: "utf8" }).trim(), "false");
 });
 
-test("à la construction : aucun commit commun entre une PR et le lot ; un objet manquant, que git rend de même, est une panne (sortie 5) ; sinon la PR attend le lot suivant", async () => {
+test("à la construction : aucun commit commun entre une PR et le lot ; un objet manquant, que git rend de même selon sa version, est une panne (sortie 5) ; sinon la PR attend le lot suivant", async () => {
   const formes = { "objet manquant": "exit 128", "objets présents": ":" };
   await parForme(formes, async (forme, suite) => {
     const { d, shas } = monter(trois);

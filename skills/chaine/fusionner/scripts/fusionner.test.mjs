@@ -3131,7 +3131,7 @@ test("passer.sh : develop avance pendant la relecture du verdict d'avant la fusi
   assert.equal(s.status, 0, s.stdout + s.stderr);
 });
 
-test("base_avec_cible : un objet manquant, que `git merge-base --all` rend comme « aucune base », est une panne ; aucune base commune, objets présents : refus", () => {
+test("base_avec_cible : un objet manquant, que `git merge-base --all` rend selon sa version comme « aucune base » ou par un autre code, est une panne ; aucune base commune, objets présents : refus", () => {
   const d = depotJouet();
   const jouer = (sommet, cible) => spawnSync("bash", ["-c", `. "$1"; base_avec_cible "$2" "$3"`, "x", script("github.sh"), sommet, cible], { cwd: d.travail, env: d.env, encoding: "utf8" });
   const orpheline = brancheOrpheline(d, "feat/o");
@@ -3148,6 +3148,13 @@ test("base_avec_cible : un objet manquant, que `git merge-base --all` rend comme
   assert.equal(brut.stdout, "", "git ne rend aucune base");
   const panne = jouer(sha, "develop");
   assert.deepEqual([panne.status, panne.stdout], [2, ""]);
+  // Les deux comportements de git, joués quelle que soit la version installée.
+  const vrai = spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
+  for (const code of [1, 128]) {
+    writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "merge-base --all "*) exit ${code} ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+    const r = jouer(sha, "develop");
+    assert.deepEqual([r.status, r.stdout], [2, ""], `git merge-base sort en ${code}`);
+  }
 });
 
 test("passer.sh : origin en panne à la lecture du sujet que nomme une livraison n'est pas « pas une livraison » : sortie 5, rien d'écrit", () => {

@@ -287,7 +287,7 @@ sortie=$(p rev-list --first-parent "$cible" 2>/dev/null) && [[ "$sortie" == "$ci
 LIGNE_CIBLE=$'\n'$sortie$'\n'
 
 # Un verdict rendu sans une seule base commune avec la cible, sur sa ligne principale, ne vaut que pour son sommet :
-# `rendre`, jamais `different`, qui essaierait le second critère. Sortie 1 : aucune base, ou un objet manquant, que
+# `rendre`, jamais `different`, qui essaierait le second critère. Sortie 1 : aucune base, ou, selon la version de git, un objet manquant, que
 # `git rev-list` dit alors par un échec.
 sortie=$(p merge-base --all "$V" "$cible" 2>/dev/null) && rc=0 || rc=$?
 decouper "$sortie"

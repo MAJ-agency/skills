@@ -880,8 +880,9 @@ revue_du_capitaine() {
 # relu. La cible ne doit donc jamais avancer par avance rapide sur un commit venu d'ailleurs, qui entrerait sur sa ligne : un
 # sujet reçoit develop par `--no-ff` (`rafraichir` de sujet.sh). Le contrôle se rejoue donc chaque fois que la cible est relue, et avant toute mise à jour, qui efface la trace.
 # Retours : 0, la base sur la sortie ; 1, le motif du refus et son remède sur la sortie ; 2, git en panne, rien n'est jugé.
-# Un objet manquant fait sortir `git merge-base --all` en 1, comme l'absence de base (git 2.43.0) : `git rev-list --count`, qui
-# lit les mêmes commits, sort alors en échec, et c'est une panne. L'appelant a complété un clone superficiel : tronquée,
+# Un objet manquant fait sortir `git merge-base --all`, selon la version de git, en 1 comme l'absence de base (2.43.0), ou par
+# un autre code (255 en 2.56.1), qui est une panne. Sur une sortie 1, `git rev-list --count`, qui lit les mêmes commits, les
+# sépare : en échec, c'est une panne. L'appelant a complété un clone superficiel : tronquée,
 # l'histoire donnerait de fausses bases.
 base_avec_cible() {
   local sommet=$1 cible=$2 bases ligne rc
@@ -909,7 +910,7 @@ sans_commit_du_lot() { # <sha> <réf>
   local communes b rc
   communes=$(git merge-base --all "$1" "$2" 2>/dev/null) && rc=0 || rc=$?
   [ "$rc" -le 1 ] || return 2
-  # Un objet manquant sort en 1 lui aussi : `git rev-list`, qui lit les mêmes commits, échoue alors (`base_avec_cible`).
+  # Un objet manquant sort en 1 lui aussi, selon la version de git : `git rev-list`, qui lit les mêmes commits, échoue alors (`base_avec_cible`).
   if [ "$rc" = 1 ]; then git rev-list --count "$1" "$2" >/dev/null 2>&1 || return 2; return 1; fi
   for b in $communes; do
     git merge-base --is-ancestor "$b" origin/develop 2>/dev/null && rc=0 || rc=$?
