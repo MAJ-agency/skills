@@ -133,7 +133,6 @@ Le 2026-12-31, le produit demande la passation à un nouvel architecte, sur un a
 - **Chantier 6** : le ticket 3 est en cours sur la branche `feat/retrait-des-tests-copies` ; son état est sous ses `## Comments`, sur cette branche. Il est `Label: contre-revue` : l'architecte relit la PR, écrit le verdict, puis l'ordre. Le ticket 4 suit.
 - **Attend le produit** : un moment pour le second essai de l'installation (ticket 5 de `strategie-de-ci`). Après le ticket 4 : `Q-1` et `Q-2` de la spec du retrait.
 - **Sessions** : toutes ont reçu l'ordre de s'arrêter ; le capitaine de `skills` et la session du ticket 3 sont relancés le 2027-01-01.
-- **Tickets à écrire** : le pré-contrôle ne voit pas les discussions de revue ouvertes ; un numéro de ticket à trois chiffres est refusé par `identifiants.mjs` ; `sujet.sh` fait afficher à git un avertissement sur `GIT_GRAFT_FILE` ; `lots.test.mjs` est à couper ; `socle-pose-passe-son-gate.test.mjs` échoue quand la commande `circleci` est installée.
 - **Avant le ticket 3 du chantier 5** : une PR ne doit pas fournir elle-même la grille qui la juge.
 
 ## Journal

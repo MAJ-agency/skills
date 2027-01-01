@@ -136,6 +136,7 @@ Décidées par le responsable du produit, sauf mention contraire.
 | [15](issues/15-bancs-joues-si-le-diff-les-touche.issue.md) | Les tests des scripts installés ne jouent que si le diff les touche | — | opus |
 | [16](issues/16-analyse-ci-plafonne-ses-appels.issue.md) | `analyse-ci` plafonne ses appels à GitHub, et voit d'abord si le workflow a des runs | — | sonnet |
 | [17](issues/17-formulaire-de-ci-sans-api.issue.md) | Le formulaire de CI d'un projet sans API, et la repose quand l'API arrive | 13 | sonnet |
+| [18](issues/18-couper-les-bancs-des-lots.issue.md) | Les tests des lots coupés en plusieurs fichiers | ticket 3 de `tests-des-scripts-copies` | sonnet |
 
 ## Questions au produit
 
