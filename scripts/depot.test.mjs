@@ -2329,3 +2329,45 @@ test("demarrage.mjs est livré avec les étapes d'une base locale désactivées"
   const pret = { originDevelop: true, originHead: true, nodeModules: true, lockfileMtime: 1, installMtime: 2, hooksGit: null };
   assert.deepEqual(planDemarrage({ ...pret, postgres: false, baseTest: false }), [], "le projet les active quand il a sa base");
 });
+
+// Ticket 3 de tests-des-scripts-copies : les tests du plugin quittent les projets.
+const SUR_LA_REPOSE = `${SKILLS_CHAINE}/tickets/references/reposer-un-projet-equipe.md`;
+const DECLARATION_DE_LA_BASE_LOCALE = '"scripts/agent/demarrage.mjs": { "raison": "La base locale est activée.", "tests": ["scripts/agent/regles.test.mjs"] }';
+
+test("check:bancs a quitté les skills : aucun texte ni script ne le dit, ni ce qui l'accompagnait, hors de ce qui le retire d'un projet", () => {
+  // `--check` refuse les fichiers restés, le relevé des versions publiées les porte, la repose dit de les retirer.
+  const admis = [`${SKILLS_CHAINE}/tickets/references/scripts/docs/poses-du-plugin.mjs`, `${SKILLS_CHAINE}/tickets/scripts/empreintes.json`, SUR_LA_REPOSE];
+  const ancien = /check:bancs|jouer-les-bancs|horsDocumentation|BANCS_SI_TOUCHES/;
+  const suivis = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "skills", "scripts"], { cwd: RACINE, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter((f) => f && existsSync(join(RACINE, f)));
+  const disent = suivis.filter((f) => !f.endsWith(".test.mjs") && ancien.test(readFileSync(join(RACINE, f), "utf8")));
+  assert.deepEqual(disent.sort(), admis.sort());
+});
+
+test("la repose d'un projet équipé : neuf étapes dans l'ordre, des scripts qui existent, les tests déclarés repris avec les scripts, et SKILL.md y renvoie", () => {
+  const texte = readFileSync(join(RACINE, SUR_LA_REPOSE), "utf8");
+  const etapes = [...texte.matchAll(/^(\d+)\. \*\*(.+?)\*\*/gm)].map(([, n, titre]) => [Number(n), titre]);
+  assert.deepEqual(etapes, [
+    [1, "Comparer, avant toute copie."],
+    [2, "Relever les tests du projet."],
+    [3, "Trancher chaque copie différente"],
+    [4, "Vérifier le contrat."],
+    [5, "Reposer les scripts"],
+    [6, "Retirer les tests et leurs aides"],
+    [7, "Changer les commandes."],
+    [8, "Écrire le relevé"],
+    [9, "Comparer deux listes"],
+  ]);
+  const etape = (n) => texte.slice(texte.indexOf(`\n${n}. **`), n === 9 ? texte.indexOf("\n## Les PR déjà ouvertes") : texte.indexOf(`\n${n + 1}. **`));
+  const duPlugin = [...texte.matchAll(/<skill>\/(scripts\/[\w-]+\.mjs)/g)].map((m) => m[1]);
+  assert.deepEqual(duPlugin, ["scripts/comparer-copies.mjs", "scripts/retirer-les-tests.mjs", "scripts/ecrire-scripts-poses.mjs"]);
+  const duProjet = [...texte.matchAll(/node (scripts\/[\w/-]+\.mjs)/g)].map((m) => `references/${m[1]}`);
+  assert.deepEqual(duProjet, ["references/scripts/docs/poses-du-plugin.mjs"]);
+  const liens = [...texte.matchAll(/\]\(([^)]+)\)/g)].map((m) => `references/${m[1]}`);
+  for (const f of [...duPlugin, ...duProjet, ...liens]) assert.ok(existsSync(join(RACINE, `${SKILLS_CHAINE}/tickets`, f)), `${f} : cité, absent`);
+  const cinq = plat(etape(5));
+  for (const phrase of ["Aucun test n'est reposé, sauf les tests déclarés et leurs aides. Ceux-là prennent la version du plugin en même temps que les scripts.", "Toute repose suivante fait de même."]) assert.ok(cinq.includes(phrase), phrase);
+  assert.ok(etape(3).includes(DECLARATION_DE_LA_BASE_LOCALE));
+  const skill = readFileSync(join(RACINE, `${SKILLS_CHAINE}/tickets/SKILL.md`), "utf8");
+  const section = skill.slice(skill.indexOf("### Reposer un projet déjà posé"), skill.indexOf("## Étape 2 — au quotidien"));
+  assert.ok(section.includes("](references/reposer-un-projet-equipe.md)"));
+});

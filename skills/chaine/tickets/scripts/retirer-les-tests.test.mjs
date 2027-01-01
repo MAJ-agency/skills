@@ -2,7 +2,7 @@
 // d'aujourd'hui et ceux de versions anciennes lues dans l'historique de ce dépôt.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -282,6 +282,38 @@ test('l’usage et les pannes sortent en 2, et rien n’est supprimé', () => {
   }
   copyFileSync(join(PLUGIN, 'skills/chaine/tickets/scripts/empreintes.json'), join(plugin, 'skills/chaine/tickets/scripts/empreintes.json'));
   retire(p, [vagues], [], { commande });
+});
+
+test('un dossier où l’on ne peut pas écrire arrête tout avant la première suppression', () => {
+  // `root` passe outre les droits : sous ce compte, la commande et son dépôt sont donnés à un autre utilisateur.
+  const autre = process.getuid() === 0 ? { uid: 65534, gid: 65534 } : {};
+  const [premier, refuse] = ['scripts/ci/perimetre.test.mjs', 'scripts/docs/vagues.test.mjs'];
+  const p = projet([premier, refuse]);
+  // Une copie du plugin, que cet utilisateur peut lire où que soit ce dépôt.
+  const plugin = join(tmp, 'plugin-lisible');
+  for (const s of ['skills/chaine/tickets/scripts', 'skills/chaine/tickets/references/scripts/docs']) cpSync(join(PLUGIN, s), join(plugin, s), { recursive: true });
+  if (autre.uid !== undefined) {
+    chmodSync(tmp, 0o755);
+    execFileSync('chmod', ['-R', 'a+rX', plugin]);
+    execFileSync('chown', ['-R', `${autre.uid}:${autre.gid}`, p.d]);
+  }
+  const jouer = () => spawnSync(process.execPath, [join(plugin, 'skills/chaine/tickets/scripts/retirer-les-tests.mjs')], { cwd: p.d, env: ENV, encoding: 'utf8', ...autre });
+  const dossier = join(p.d, dirname(refuse));
+  const avant = p.arbre();
+  chmodSync(dossier, 0o555);
+  try {
+    const essai = spawnSync(process.execPath, ['-e', `require('node:fs').unlinkSync(${JSON.stringify(join(p.d, refuse))})`], { cwd: p.d, env: ENV, encoding: 'utf8', ...autre });
+    assert.match(essai.stderr, /EACCES/, 'le système refuse vraiment la suppression');
+    const r = jouer();
+    assert.deepEqual([r.status, r.stdout], [2, ''], r.stderr);
+    assert.ok(r.stderr.startsWith('retirer-les-tests : EACCES') && r.stderr.includes(dossier), r.stderr);
+    assert.deepEqual(p.arbre(), avant, 'le fichier du dossier ouvert, premier dans l’ordre, est resté');
+  } finally {
+    chmodSync(dossier, 0o755);
+  }
+  const r = jouer();
+  assert.deepEqual([r.status, r.stderr], [0, '']);
+  assert.equal(r.stdout, `supprimé : ${premier}\nsupprimé : ${refuse}\nretirer-les-tests : 2 supprimé(s), 0 gardé(s)\n`);
 });
 
 test('la racine est celle du dossier courant : d’un sous-dossier, avec un GIT_DIR hérité, par un lien symbolique', () => {

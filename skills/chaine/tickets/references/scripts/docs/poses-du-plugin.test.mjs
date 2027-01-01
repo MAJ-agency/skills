@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  AIDES_DES_TESTS, ANCIENS_SCRIPTS, BlocMalForme, DEBUT, DONNEES, ecarts, ecrireBloc, empreinte, FICHIERS_RETIRES, FIN, JOUER_LES_BANCS, LIGNES,
+  AIDES_DES_TESTS, ANCIENS_SCRIPTS, BlocMalForme, DEBUT, DONNEES, ecarts, ecrireBloc, empreinte, FICHIERS_POSES, FICHIERS_RETIRES, FIN, JOUER_LES_BANCS, LIGNES,
   lireBloc, RELEVE, SCRIPTS_SUIVIS, TESTS_DU_PLUGIN,
 } from './poses-du-plugin.mjs';
 
@@ -511,4 +511,18 @@ test('les listes : ce qui reste dans le plugin, ce qui est retiré, et le bloc',
   assert.deepEqual(lignes, [...lignes].sort());
   assert.deepEqual(lignes.filter((l) => !l.endsWith('.json')), [...SCRIPTS_SUIVIS, ...TESTS_DU_PLUGIN].sort());
   assert.equal(lignes.filter((l) => l.endsWith('.json')).length, 5, 'les cinq JSON que le projet remplit restent dans le bloc');
+});
+
+test('le bloc de .prettierignore garde les cinq JSON de FICHIERS_POSES : Prettier récrirait ceux que le plugin livre', () => {
+  const cinq = [
+    'scripts/ci/jobs.json', 'scripts/verify/glossaire-dette.json', 'scripts/verify/references-agent-dette.json',
+    'scripts/verify/references-agent-integrees.json', 'scripts/verify/tickets-dette.json',
+  ];
+  assert.deepEqual(Object.entries(FICHIERS_POSES).flatMap(([d, noms]) => noms.filter((n) => n.endsWith('.json')).map((n) => d + n)).sort(), cinq);
+  for (const depart of [null, 'dist\n', `${DEBUT}\n${LISTE.filter((l) => !cinq.includes(l)).join('\n')}\n${FIN}\n`]) {
+    const bloc = lireBloc(ecrireBloc(depart));
+    assert.deepEqual(bloc.filter((l) => cinq.includes(l)), cinq, 'chacun par son chemin, une seule fois');
+  }
+  const sans = `${DEBUT}\n${LISTE.filter((l) => !cinq.includes(l)).join('\n')}\n${FIN}\n`;
+  assert.deepEqual(ecarts(sans), cinq.map((c) => `.prettierignore : ${c} manque au bloc « ${DEBUT} »`));
 });

@@ -66,31 +66,19 @@ Un projet mis à niveau ne joue plus les tests du plugin, ni en CI ni avant un p
 | `scripts/bancs-lisent.json` (ce dépôt) | l'entrée de `jouer-les-bancs.test.mjs` part, celles des tests neufs entrent |
 | Skills `tickets`, `fusionner`, `sujet`, `documenter`, `revue-*`, `relecture`, `socle-*`, `documentation-seule` | les tables de pose, les commandes de vérification et la liste des cinq fichiers exigés par `tickets` |
 | Gabarits `.gitignore` et `.prettierignore` de `socle-monorepo` | le premier ignore `.claude/*` : il laisse passer `.claude/scripts-poses.json` ; le second exclut ce fichier de Prettier |
-| Spec de la CI | `A-31` et sa part des règles 5 et 7 sont à barrer ; le ticket 3 le fait, dans la PR qui change le code |
+| Spec de la CI | `A-31` est barrée, et les règles 5 et 7 et `A-29` perdent leur part sur ces tests ; écrit par le ticket 3 |
 | Spec du paquet | `A-24` perd son exception, `A-33` et le ticket 5 passent ici ; écrit le 2026-12-31 |
 
 ### Un projet déjà équipé
 
-L'architecte du projet mène une PR, sur un ticket dont la ligne `Sensibles:` est accordée. Dans l'ordre :
-
-1. **Comparer, avant toute copie.** La commande de `A-41` range chaque fichier : conforme à une version du plugin, à vérifier, différent. Elle n'écrit rien. Raison de l'ordre : une repose efface une adaptation sans le dire.
-2. **Relever les tests du projet.** Noter les tests que `check:bancs` joue et que le plugin n'a jamais posés, et tout motif que le projet a ajouté à la commande.
-3. **Trancher chaque script différent** : proposer le changement au plugin, l'abandonner, ou le garder et le déclarer (`A-39`). Un test du plugin où le projet a ajouté un cas suit le même choix ; gardé sans script adapté, il prend un autre nom.
-4. **Vérifier le contrat.** `cheminsSensibles` couvre `.claude/**` et reçoit `scripts/docs/poses-du-plugin.mjs`.
-5. **Reposer les scripts**, sauf ceux qui sont déclarés.
-6. **Retirer les tests et leurs aides** par la commande du plugin. Elle ne supprime qu'un fichier conforme à l'octet à une version publiée. Elle garde et nomme tout autre fichier.
-7. **Changer les commandes** : `check:bancs` sort de `package.json`, de `scripts/check.mjs` et de `chemins-documentation.json` ; `check:tests-du-projet` y entre, avec les motifs de l'étape 2 ; la CI est reposée.
-8. **Écrire le relevé** (`A-36`), puis jouer `pnpm check`.
-9. **Comparer deux listes** : les tests que `check:tests-du-projet` annonce, et ceux des étapes 2 et 3. Un nom manquant arrête la PR.
-
-Une PR ouverte avant cette mise à niveau et qui change un script copié échoue au contrôle, une fois à jour avec `develop`. Son auteur déclare le changement ou le retire.
+Les étapes, et le sort des PR déjà ouvertes, sont dans [`reposer-un-projet-equipe.md`](../../../skills/chaine/tickets/references/reposer-un-projet-equipe.md) du skill `tickets`.
 
 ### Les tickets prévus, dans l'ordre
 
 1. **[La comparaison des copies](issues/1-la-comparaison-des-copies-avec-les-versions-du-plugin.issue.md)** (`A-41`) : le ticket 5 de la spec du paquet, réécrit pour le plugin et pour tous les fichiers du fait 1.
 2. **[Le relevé et son contrôle](issues/2-le-releve-des-scripts-poses-et-son-controle.issue.md)** (`A-35` à `A-39`, `A-43`), dans une mineure. Il peut se faire en même temps que le ticket 1.
 3. **[Le retrait des tests](issues/3-le-retrait-des-tests-des-projets.issue.md)** (`A-34`, `A-40`, `A-42` à `A-44`), dans la majeure, avec la commande de retrait et la section de repose du skill `tickets`. Il attend les tickets 1 et 2.
-4. **[L'essai](issues/4-l-essai-sur-le-depot-d-essai.issue.md)** : le dépôt d'essai suit la liste ci-dessus, avec un script adapté et un test du projet. On mesure `qualite` et on compare au fait 2. Il attend le ticket 3.
+4. **[L'essai](issues/4-l-essai-sur-le-depot-d-essai.issue.md)** : le dépôt d'essai suit ces étapes, avec un script adapté et un test du projet. On mesure `qualite` et on compare au fait 2. Il attend le ticket 3.
 
 Chaque projet passe ensuite par son architecte (`Q-1`).
 
