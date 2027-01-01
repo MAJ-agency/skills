@@ -260,12 +260,8 @@ export function outilsDeMacos(d) {
  * develop, et celle que git retient, par les dates, tait `chemin`. Rend le sommet `sha`, `premier` et `recevoir`.
  */
 export function brancheQuiAnnule(d, tete, chemin) {
-  const suivre = (ref) => d.git('switch', '-q', '--detach', ref);
-  const pousser = (branche) => {
-    d.git('push', '-q', '--force', 'origin', `HEAD:refs/heads/${branche}`);
-    d.git('fetch', '-q', 'origin', '+refs/heads/*:refs/remotes/origin/*');
-    return d.git('rev-parse', 'HEAD');
-  };
+  const suivre = (ref) => suivreRef(d, ref);
+  const pousser = (branche) => pousserSur(d, branche);
   d.git('fetch', '-q', 'origin');
   suivre('origin/develop');
   d.ecrire(chemin, 'ancien\n');
@@ -311,4 +307,100 @@ export function brancheOrpheline(d, tete) {
   const sha = d.git('rev-parse', 'HEAD');
   d.git('switch', '-q', '--detach', 'origin/develop');
   return sha;
+}
+
+// Un commit à la date `t` (secondes depuis l'époque Unix) : git choisit entre deux bases communes par les dates.
+const aLaDate = (d, t, faire) => {
+  d.env.GIT_COMMITTER_DATE = `@${t} +0000`;
+  try {
+    faire();
+  } finally {
+    delete d.env.GIT_COMMITTER_DATE;
+  }
+  return d.git('rev-parse', 'HEAD');
+};
+const suivreRef = (d, ref) => d.git('switch', '-q', '--detach', ref);
+const pousserSur = (d, branche) => {
+  d.git('push', '-q', '--force', 'origin', `HEAD:refs/heads/${branche}`);
+  d.git('fetch', '-q', 'origin', '+refs/heads/*:refs/remotes/origin/*');
+  return d.git('rev-parse', 'HEAD');
+};
+/**
+ * La branche `tete`, partie de `cible` : un premier commit change `chemin`, un second l'annule (`annule: false` : il ajoute
+ * seulement `docs/a.md`). `recevoir(branche)` fusionne le premier dans la cible, ou pousse cette fusion sur une autre branche :
+ * la seule base commune devient ce commit, hors de la ligne principale de la cible. `conflit: true` : la cible reçoit aussi un
+ * autre `docs/a.md`. Rend le sommet `sha`, `premier` et `recevoir`.
+ */
+export function brancheAuCommitRecu(d, tete, chemin, { cible = 'develop', annule = true, conflit = false } = {}) {
+  d.git('fetch', '-q', 'origin');
+  suivreRef(d, `origin/${cible}`);
+  d.ecrire(chemin, 'ancien\n');
+  d.commit(`feat: ${chemin}`);
+  const depart = pousserSur(d, cible);
+  d.ecrire(chemin, 'neuf\n');
+  d.commit('feat: premier commit');
+  const premier = d.git('rev-parse', 'HEAD');
+  if (annule) d.ecrire(chemin, 'ancien\n');
+  d.ecrire('docs/a.md', 'a\n');
+  d.commit('feat: second commit');
+  const sha = pousserSur(d, tete);
+  if (annule && d.git('diff', '--name-only', depart, sha) !== 'docs/a.md') throw new Error('brancheAuCommitRecu : le diff relu montre le fichier annulé');
+  const recevoir = (branche = cible) => {
+    d.git('fetch', '-q', 'origin');
+    suivreRef(d, `origin/${cible}`);
+    d.git('merge', '-q', '--no-ff', '--no-edit', premier);
+    if (conflit) {
+      d.ecrire('docs/a.md', 'autre\n');
+      d.commit('feat: la cible change le même fichier');
+    }
+    const recu = pousserSur(d, branche);
+    if (d.git('merge-base', '--all', sha, recu) !== premier) throw new Error('brancheAuCommitRecu : la base commune attendue est le premier commit');
+    suivreRef(d, 'origin/develop');
+    return recu;
+  };
+  suivreRef(d, 'origin/develop');
+  return { sha, premier, recevoir };
+}
+/**
+ * La sous-PR `tete` du sujet `sujet`, qui fusionne elle-même un develop que son sujet n'a pas encore, puis annule ce que ce
+ * develop change dans `chemin` (`annule: false` : rien n'est annulé). `recevoir()` fusionne ce develop dans le sujet : deux
+ * bases communes, et celle que git retient, par les dates, tait `chemin`. `propre: false` : le sujet n'a aucun commit à lui,
+ * et la seule base commune devient alors ce develop, hors de la ligne principale du sujet.
+ */
+export function sousPrQuiARecuDevelop(d, tete, chemin, { sujet = 'sujet/lot', annule = true, propre = true } = {}) {
+  d.git('fetch', '-q', 'origin');
+  suivreRef(d, 'origin/develop');
+  const t = Number(d.git('log', '-1', '--format=%ct')) + 60;
+  d.ecrire(chemin, 'ancien\n');
+  const depart = aLaDate(d, t, () => d.commit(`feat: ${chemin}`));
+  pousserSur(d, 'develop');
+  d.ecrire(chemin, 'neuf\n');
+  const avance = aLaDate(d, t + 60, () => d.commit('feat: develop avance'));
+  pousserSur(d, 'develop');
+  suivreRef(d, depart);
+  if (propre) {
+    d.ecrire('docs/sujet.md', 'sujet\n');
+    aLaDate(d, t + 120, () => d.commit('feat: le sujet'));
+  }
+  const avant = pousserSur(d, sujet);
+  d.ecrire('docs/a.md', 'a\n');
+  d.commit('feat: premier commit');
+  d.git('merge', '-q', '--no-edit', avance);
+  if (annule) {
+    d.ecrire(chemin, 'ancien\n');
+    d.commit('feat: annule');
+  }
+  const sha = pousserSur(d, tete);
+  const recevoir = () => {
+    suivreRef(d, avant);
+    d.git('merge', '-q', '--no-ff', '--no-edit', avance); // comme `rafraichir` : jamais d'avance rapide
+    const recu = pousserSur(d, sujet);
+    const vus = d.git('diff', '--name-only', d.git('merge-base', sha, recu), sha);
+    if (propre && (d.git('merge-base', '--all', sha, recu).split('\n').length !== 2 || (annule && vus !== 'docs/a.md')))
+      throw new Error(`sousPrQuiARecuDevelop : diff « ${vus} »`);
+    suivreRef(d, 'origin/develop');
+    return recu;
+  };
+  suivreRef(d, 'origin/develop');
+  return { sha, avance, recevoir };
 }

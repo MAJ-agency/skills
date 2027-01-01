@@ -11,10 +11,12 @@
 #                         `Blocked by:` n'y est pas fait (Status resolved/Fait/done) ; une branche
 #                         qui a déjà des commits partis de develop reste intacte et reçoit la suite
 #                         qui les reprend sur une branche neuve partie du sujet (cherry-pick, jamais
-#                         de rebase ni de push forcé)
+#                         de rebase ni de push forcé) ; une branche partie du sujet qui ne tient plus la règle des bases
+#                         communes (`base_avec_cible` de github.sh) : 4, fusionner le sujet dans la branche ; git en panne : 11
 #   ouvrir <nom> [--specs <pr>]
 #                         crée sujet/<nom> depuis develop, sans protection de branche ;
-#                         `--specs` recible sur le sujet la PR de specs du lot
+#                         `--specs` recible sur le sujet la PR de specs du lot ; si elle ne tient pas la règle des
+#                         bases communes vers lui (ci-dessous), un commentaire lui dit le motif et le remède
 #   fusionner <pr>        squash d'une sous-PR dans son sujet : titre qui passe commitlint, revue exigée selon le régime
 #                         (A-97 ; en régime 8, un tour de relecture validé pour le contenu de son sommet, contrôlé deux
 #                         fois : avant le premier contrôle d'ascendance, puis juste avant la fusion, A-105), puis la
@@ -26,6 +28,8 @@
 #                         puis, trois tours au plus : CI exigée attendue sur le sommet
 #                         (`attendre_ci`), sujet relu, contrôle refait, squash sur `à-jour` seulement, et arbre du squash
 #                         comparé à l'arbre testé (lancé par le capitaine pour une sous-PR étiquetée `à-fusionner`) ;
+#                         une seule base commune avec le sujet, sur sa ligne principale (`base_avec_cible` de github.sh),
+#                         contrôlée avant la revue, puis avant chaque mise à jour et avant la fusion : sinon 4 ;
 #                         PR de mise à jour (la fusion de develop dans le sujet, conflit résolu, puis des
 #                         retouches) : entre par avance rapide, sans squash, si elle a cette forme (voir « PR de
 #                         mise à jour » plus bas), sinon sortie 4
@@ -42,7 +46,7 @@
 #                         index, et, en régime 7, les retouches d'une PR de mise à jour ; puis sortie 0, sans verrou ni
 #                         écriture ; mêmes codes et mêmes motifs que `fusionner`. `CAPITAINE_ID` n'est pas exigé
 #   rafraichir <nom> [--abandon-si-conflit]
-#                         fusionne develop dans sujet/<nom> (jamais de rebase), index régénérés ;
+#                         fusionne develop dans sujet/<nom> (jamais de rebase, jamais d'avance rapide), index régénérés ;
 #                         `--abandon-si-conflit` (capitaine) annule la fusion au lieu de la laisser en cours
 #   livrer <nom> <titre>  ouvre la PR sujet/<nom> → develop, SANS `à-fusionner` (la session qui livre le pose après la
 #                         relecture de la PR) ; sans `gh` utilisable, écrit le titre et le corps dans un fichier et sort
@@ -70,6 +74,8 @@
 #                         comme par `fusionner` (index régénérés, commit, push), ce qui lance sa CI (jamais de rebase
 #                         ni de force) ; conflit hors index : sortie 2, la ligne `conflit avec <base> hors index
 #                         générés :` puis chaque fichier hors index générés, indenté de deux espaces, branche intacte ;
+#                         avant tout cela, sans une seule base commune avec sa base, sur sa ligne principale : 4, rien
+#                         n'est poussé (ni une PR de mise à jour, ni une livraison de sujet n'y est tenue) ;
 #                         déjà à jour : 3 ; mise à jour refusée par le pre-push : 3, dernière ligne `mise à jour de #<n>
 #                         refusée par le hook pre-push…` ; sous-PR qui a bougé depuis sa lecture : 5
 #   relancer --brouillon <pr>
@@ -87,7 +93,8 @@
 #                         `--dry-run` affiche les regroupements sans rien écrire
 #   regrouper <nom> <pr>… ouvre sujet/<nom> au besoin, le met à jour avec develop, puis recible
 #                         chaque PR vers develop listée sur le sujet (sans toucher à ses commits :
-#                         le sujet contient le sommet de develop) et la commente ; une PR de fourche n'est
+#                         le sujet contient le sommet de develop) et la commente, avec le motif et le remède quand elle ne
+#                         tient pas la règle des bases communes vers lui ; une PR de fourche n'est
 #                         jamais reciblée (dite, sortie 7 après les autres ; que des fourches : ni ouvert ni rafraîchi)
 #   carte <nom>           (session qui tient la carte) pousse sur origin/sujet/<nom> les commits locaux de la branche
 #                         courante qui n'y sont pas : geste d'écriture d'une session sur un sujet, avec geler/degeler
@@ -107,7 +114,8 @@
 #                         lecture (check `pr-titre` du socle), sans appel GitHub ni réseau : les fichiers que `fusionner`
 #                         juge avant les checks, un par ligne (le diff depuis le départ du sujet, ou la résolution d'une PR
 #                         de mise à jour) ; pour une PR de mise à jour, une ligne vide puis ceux qu'il juge après (résolution
-#                         et retouches) ; refus de forme d'une PR de mise à jour : 4 et son motif ; refs absentes ou clone
+#                         et retouches) ; refus de forme d'une PR de mise à jour, ou sous-PR sans une seule base commune avec
+#                         son sujet, sur sa ligne principale : 4 et son motif ; refs absentes, git en panne ou clone
 #                         superficiel : 11
 #   est-livraison <tête> <sommet>
 #                         lecture (check `pr-titre`), sans appel GitHub ni réseau : 0 livraison de sujet prouvée (tête
@@ -149,7 +157,8 @@
 # Sorties : 0 fait · 2 conflit · 3 checks rouges, ou fusion, commit ou push refusé par un hook git
 # (sa sortie sur stderr : la lire, corriger, jamais en sautant le hook ; le pre-push contrôle l'arbre de travail) · 4 refus corrigeable par l'auteur (sa
 # dernière ligne est le motif, `fusionner` : titre, commitlint, revue (en régime 8 : aucun tour validé pour le sommet),
-# lien symbolique sur un index généré, base ; `fusionner` et `relancer` : tête gardée, develop, main, la branche par défaut ou un sujet) · 6 arbre de travail pas
+# lien symbolique sur un index généré, base ; `fusionner` et `relancer` : tête gardée, develop, main, la branche par défaut ou un
+# sujet, ou base commune avec la cible multiple, absente ou hors de sa ligne principale) · 6 arbre de travail pas
 # propre (`fusionner`, `rafraichir`, `regrouper`, `relancer`, `livrer` : à nettoyer par qui lance, jamais un renvoi de la PR,
 # comme la sortie 6 de passer.sh) · 7 `fusionner` d'une PR fermée, en brouillon ou d'un sujet gelé (rien à
 # corriger : sautée), et en régime 8 d'une sous-PR dont la lecture est illisible (A-113) ou qui a perdu `à-fusionner`
@@ -172,7 +181,8 @@
 # `rafraichir`, `relancer`, `livrer`, `ouvrir`, `geler`, `degeler` ; la trace de husky 9 seule fait un refus du hook,
 # sortie 3), ou outil du capitaine en échec : aucun renvoi · 11 `clore` : origin ou GitHub illisible, ou suppression
 # non confirmée · 11 `fusionner`, `relancer` : verrou du passage non posé (écriture refusée), aucun renvoi ; ses
-# commentaires illisibles à la relecture sortent en 5 · 11 `relancer` : contrôle d'ascendance illisible, côté capitaine, aucun renvoi · 11 `fusionner` : réglage du dépôt (une règle de checks exigés vide sur develop, ticket 91), aucun renvoi · `clore` : 3 suppression refusée par
+# commentaires illisibles à la relecture sortent en 5 · 11 `fusionner`, `relancer`, `a-juger` : bases communes illisibles (git en
+# panne), aucun renvoi · 11 `relancer` : contrôle d'ascendance illisible, côté capitaine, aucun renvoi · 11 `fusionner` : réglage du dépôt (une règle de checks exigés vide sur develop, ticket 91), aucun renvoi · `clore` : 3 suppression refusée par
 # un hook ou par le distant, 4 refus (pas livré, PR ouverte, carte, nom ou option), 5 le sommet a bougé · 69 jq absent du poste
 # Tout passe par l'API REST (`gh api`) : GraphQL est refusé depuis les sessions cloud. Depuis la
 # racine du dépôt ; sans argument, affiche cette aide.
@@ -549,13 +559,22 @@ ou dans sa spec (ligne « Sujet: sujet/<nom> »), puis relancer."
   [ "$courante" != HEAD ] || sortir 4 "HEAD détachée : se placer sur la branche de travail d'abord"
   [[ "$courante" != sujet/* && "$courante" != develop && "$courante" != main ]] ||
     sortir 4 "on ne travaille pas sur $courante : se placer sur une branche de travail"
-  # Déjà partie du sujet, même d'un sommet antérieur : elle n'apporte aucun commit de develop
-  # absent du sujet (son point de départ sur develop est contenu dans son départ du sujet).
-  if git merge-base --is-ancestor "$(git merge-base HEAD origin/develop)" "$(git merge-base HEAD "origin/$branche")"; then
+  # Trois cas. Sans commit propre, la branche repart du sommet du sujet (les modifications non commitées suivent) : partie
+  # d'un develop que le sujet a reçu par une fusion, ou recevra, elle serait refusée. Avec des commits, elle reste telle
+  # quelle si elle tient la règle des bases communes (`base_avec_cible` de github.sh) et n'apporte aucun commit de develop
+  # absent du sujet (son point de départ sur develop est contenu dans son départ du sujet). Sinon, partie du sujet, elle le
+  # fusionne ; partie de develop, ses commits passent sur une branche neuve.
+  local motif tenue=0 b du_sujet=''
+  motif=$(base_avec_cible HEAD "$branche") || tenue=$?
+  if [ -z "$(git rev-list -1 HEAD ^origin/develop "^origin/$branche")" ]; then
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$branche")" ] || git switch -q -C "$courante" "origin/$branche"
+  elif [ "$tenue" = 2 ]; then
+    sortir 11 "bases communes de $courante avec $branche illisibles sur cette machine (git en échec) : relancer"
+  elif [ "$tenue" = 0 ] && git merge-base --is-ancestor "$(git merge-base HEAD origin/develop)" "$(git merge-base HEAD "origin/$branche")"; then
     :
-  elif [ -z "$(git rev-list -1 origin/develop..HEAD)" ] || git merge-base --is-ancestor HEAD "origin/$branche"; then
-    # Aucun commit propre : la branche repart du sujet (les modifications non commitées suivent).
-    git switch -q -C "$courante" "origin/$branche"
+  elif [ "$tenue" = 1 ] && for b in $(git merge-base --all HEAD "origin/$branche"); do git merge-base --is-ancestor "$b" origin/develop || du_sujet=1; done && [ -n "$du_sujet" ]; then
+    echo "$courante est partie de $branche, mais une PR vers lui serait refusée : $motif"
+    sortir 4 "fusionner le sujet dans la branche (git merge origin/$branche), puis relancer demarrer"
   else
     # Jamais de rebase ni de push forcé : les commits passent sur une branche neuve, l'ancienne reste.
     local neuve="$courante-sur-sujet"
@@ -606,11 +625,33 @@ ouvrir() {
   [ -z "$specs" ] || recibler_specs "${specs#\#}" "$branche"
 }
 
+# Une PR qui vient d'être reciblée tient-elle la règle des bases communes vers son sujet (`base_avec_cible` de github.sh) ?
+# `base_apres_reciblage <sujet/nom> <tête>`, le sujet et la tête rapatriés ici. Retours : 0 oui (ou PR de mise à jour, qui a
+# ses propres contrôles) ; 1 non, le motif et le remède sur la sortie ; 2 illisible (origin ou git en panne).
+base_apres_reciblage() {
+  git_masque fetch -q origin "+refs/heads/develop:refs/remotes/origin/develop" "+refs/heads/$1:refs/remotes/origin/$1" \
+    "+refs/heads/$2:refs/remotes/origin/$2" || return 2
+  ! est_mise_a_jour "origin/$2" "$1" || return 0
+  base_avec_cible "origin/$2" "$1"
+}
+
 # La PR de specs d'un lot vise son sujet dès l'ouverture : ses tickets partent du sujet une fois
-# les specs fusionnées dedans, jamais de la branche de specs.
+# les specs fusionnées dedans, jamais de la branche de specs. Reciblée sans tenir la règle des bases communes vers lui, elle
+# reçoit un commentaire, le motif et le remède.
 recibler_specs() {
+  local tete motif rc=0
   if gh api -X PATCH "$DEPOT/pulls/$1" -f base="$2" >/dev/null 2>&1; then
     echo "PR de specs #$1 reciblée sur $2 : les tickets partent de $2 une fois les specs fusionnées dedans"
+    tete=$(pr_json "$1" | jq -r '.head.ref // ""') || tete=''
+    if [ -n "$tete" ]; then motif=$(base_apres_reciblage "$2" "$tete") || rc=$?; else rc=2; fi
+    case $rc in
+      0) ;;
+      1)
+        echo "PR de specs #$1 : $motif"
+        commenter "$1" "$(printf 'Reciblée sur `%s`, où elle n'"'"'entre pas encore. À faire côté session : %s.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_' "$2" "$motif")" ||
+          echo "PR de specs #$1 : commentaire NON posé (gh refusé) : transmettre ce motif à sa session" ;;
+      *) echo "PR de specs #$1 : bases communes avec $2 illisibles (cause ci-dessus, ou git en échec) : son pré-contrôle les dira" ;;
+    esac
   else
     echo "PR de specs #$1 NON reciblée (gh indisponible ou refusé) : rejouer une fois l'appel REST ci-dessous, puis l'outil GitHub MCP s'il est chargé, sinon écrire l'échec à qui a lancé la session"
     echo "  gh api -X PATCH \"$DEPOT/pulls/$1\" -f base=\"$2\""
@@ -696,8 +737,9 @@ refuser_tete_gardee() {
 #                                            refspecs explicites : un clone `--single-branch` (tout clone superficiel)
 #                                            ne crée ni ne met à jour origin/sujet/<nom> sur un simple `git fetch origin develop sujet/<nom>`
 #   git switch -c maj/<nom> origin/sujet/<nom>
-#   bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop'
-#                                            `git merge origin/develop`, avec la mention de `fusionsSansEffet` quand
+#   bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop --no-ff'
+#                                            `git merge --no-ff origin/develop` (sans commit à lui, le sujet
+#                                            avancerait sinon sans fusion, et la PR ne serait pas reconnue), avec la mention de `fusionsSansEffet` quand
 #                                            elle s'applique (le hook qui a refusé `rafraichir` refuserait la fusion nue) ;
 #                                            sans conflit, git committe la fusion ; sinon conflit résolu, puis
 #                                            `git add <fichiers résolus>` ; un index généré n'est jamais en
@@ -751,7 +793,7 @@ est_mise_a_jour() {
 # develop, jamais l'inverse ; une branche neuve, la PR fautive fermée (le hook refuse tout push forcé).
 recette_reception() {
   local base=$1
-  printf '%s' "Refaire la réception depuis le sujet à jour (develop fusionné DANS le sujet, jamais le sujet dans develop), en une seule fusion : git fetch origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/$base:refs/remotes/origin/$base' ; git switch -c maj/${base#sujet/}-2 origin/$base ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop' (conflits résolus dans cette fusion) ; retouches en commits après elle ; nouvelle PR vers $base, puis fermer celle-ci (skill sujet, « Recevoir develop dans un sujet »)"
+  printf '%s' "Refaire la réception depuis le sujet à jour (develop fusionné DANS le sujet, jamais le sujet dans develop), en une seule fusion : git fetch origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/$base:refs/remotes/origin/$base' ; git switch -c maj/${base#sujet/}-2 origin/$base ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop --no-ff' (conflits résolus dans cette fusion) ; retouches en commits après elle ; nouvelle PR vers $base, puis fermer celle-ci (skill sujet, « Recevoir develop dans un sujet »)"
 }
 
 verifier_mise_a_jour() {
@@ -853,10 +895,23 @@ avancer_sujet() {
   echo "#$n fusionnée dans $base par avance rapide (mise à jour avec develop, $(git rev-parse --short "$sommet"))"
 }
 
+# Sans une seule base commune entre le sommet et sa cible, sur la ligne principale de celle-ci, la sous-PR n'entre pas et n'est
+# pas mise à jour (`base_avec_cible` de github.sh) : `exiger_une_base_avec <n> <sommet> <cible>`. Refus : 4, le motif et le
+# remède ; git en panne : 11, aucun renvoi.
+exiger_une_base_avec() {
+  local motif rc=0
+  motif=$(base_avec_cible "$2" "$3") || rc=$?
+  case $rc in
+    0) ;;
+    1) sortir 4 "#$1 : $motif" ;;
+    *) sortir 11 "#$1 : bases communes avec $3 illisibles sur cette machine (git en échec), côté capitaine : sous-PR laissée dans la file" ;;
+  esac
+}
+
 # Les fichiers que la revue exigée juge, avant les checks, pour la sous-PR <n> au sommet <sommet> vers <base> (sujet/<nom>,
 # refs origin/<base> et origin/develop déjà là) : PR de mise à jour (`est_mise_a_jour`), sa résolution (`A_JUGER`, après
 # `verifier_mise_a_jour`, qui sort en 4 sur une autre forme et pose aussi `MAJ_APRES`) ; sinon le diff depuis le point de
-# départ de la sous-PR sur le sujet. Pose `FICHIERS_JUGES`, et `MAJ` (1 pour une PR de mise à jour, vide sinon). Une
+# départ de la sous-PR sur le sujet, sa seule base commune avec lui (`exiger_une_base_avec` : 4 ou 11). Pose `FICHIERS_JUGES`, et `MAJ` (1 pour une PR de mise à jour, vide sinon). Une
 # seule lecture pour `fusionner` et `a-juger` (le check `pr-titre` du socle, ticket 16).
 fichiers_a_juger() {
   local n=$1 sommet=$2 base=$3
@@ -866,6 +921,7 @@ fichiers_a_juger() {
     MAJ=1
     FICHIERS_JUGES=$A_JUGER
   else
+    exiger_une_base_avec "$n" "$sommet" "$base"
     FICHIERS_JUGES=$(git -c core.quotePath=false diff --no-renames --name-only "$(git merge-base "$sommet" "origin/$base")" "$sommet")
   fi
 }
@@ -875,7 +931,8 @@ fichiers_a_juger() {
 # jour, sa résolution (`A_JUGER`) ; pour une PR de mise à jour seulement, une ligne vide puis la liste qu'il juge après
 # les checks, l'union de la résolution et des retouches (`A_JUGER` et `MAJ_APRES`, `juger_retouches`). git n'écrit jamais
 # un chemin vide : la ligne vide ne sépare que les deux listes. Refus de forme d'une PR de mise à jour : sortie 4, motif
-# de `verifier_mise_a_jour`. Refs absentes : 11.
+# de `verifier_mise_a_jour` ; sous-PR sans une seule base commune avec son sujet, sur sa ligne principale : 4, motif de
+# `exiger_une_base_avec`. Refs absentes, ou git en panne : 11.
 a_juger() {
   local sommet=${1:?sommet de la PR} base=${2:?base de la PR (sujet/<nom>)} n=${3:-?}
   [[ "$base" == sujet/* ]] || sortir 4 "a-juger : $base n'est pas une branche sujet/ (une PR vers develop se lit par git diff depuis le merge-base)"
@@ -960,8 +1017,12 @@ juger_revue() {
 # jour. Les étiquettes y sont lues, ce que `fusionner` ne fait nulle part ailleurs : sans `à-fusionner` (le Relecteur l'a
 # retirée), sautée (7) ; un push, reprise (5) ; puis les commentaires relus, un tour validé exigé pour ce sommet, sinon
 # renvoi (4). Une mise à jour du capitaine garde le verdict (« même contenu propre », A-106). Aucune CI de plus.
+# La revue relit le sujet : s'il a avancé, ses nouveaux commits ne sont pas dans le sommet testé, et le sujet a pu recevoir
+# un commit de la sous-PR. Sortie 5, rien n'entre, le passage suivant rejoue les contrôles. Sous l'ascendance documentaire
+# (`<documentaire>`, cinquième argument, 1), le sujet peut être en avance : ses bases communes se contrôlent ici, et
+# l'appelant rejuge ce qu'il apporte.
 verdict_avant_fusion() {
-  local n=$1 sommet=$2 fichiers=$3 base=$4 relu raison revu statut
+  local n=$1 sommet=$2 fichiers=$3 base=$4 documentaire=${5:-0} relu raison revu statut
   relu=$(pr_json "$n") || sortir 5 "#$n : GitHub illisible à la relecture de la PR avant la fusion (cause ci-dessus) : reprise au tour suivant, aucun renvoi"
   raison=$(jq -r --arg s "$sommet" '[.labels[].name] as $l
     | if .state != "open" then "non ouverte" elif .draft != false then "en brouillon"
@@ -974,6 +1035,12 @@ verdict_avant_fusion() {
     *) sortir 7 "#$n : PR plus éligible juste avant la fusion ($raison) : sautée" ;;
   esac
   revu=$(printf '%s\n' "$fichiers" | revue_du_capitaine "$relu" "$sommet" "$base") && statut=0 || statut=$?
+  if [ "$statut" != 5 ]; then
+    if [ "$documentaire" = 1 ]; then exiger_une_base_avec "$n" "$sommet" "$base"
+    elif ! git merge-base --is-ancestor "origin/$base" "$sommet" 2>/dev/null; then
+      sortir 5 "#$n : $base a bougé pendant la relecture du verdict, ou ne se lit plus sur cette machine : rien n'entre, reprise au tour suivant, aucun renvoi"
+    fi
+  fi
   [ "$statut" != 1 ] || revu="$revu (contrôle juste avant la fusion)"
   juger_revue "$n" "$statut" "$revu"
   echo "#$n : verdict relu juste avant la fusion ($(head -n 1 <<<"$revu"))"
@@ -1164,7 +1231,9 @@ fusionner() {
   [ -z "$(git status --porcelain)" ] || sortir 6 "arbre de travail pas propre : committer ou ranger d'abord, puis relancer (rien à corriger côté PR)"
   git_masque fetch -q origin develop "$base" "$tete"
   # La sous-PR contient du develop plus récent que son sujet (capitaine passé dessus, branche
-  # repartie du sommet de develop) : le squash l'embarquerait. Le sujet est d'abord rafraîchi.
+  # repartie du sommet de develop) : le squash l'embarquerait. Le sujet est d'abord rafraîchi : il reçoit
+  # ce develop par une fusion, et `controler` refuse alors la sous-PR (sa base avec lui n'est plus la bonne) : voulu, et
+  # le remède du motif, fusionner le sujet dans la branche, ne vaut qu'une fois le sujet rafraîchi.
   if ! git merge-base --is-ancestor "$(git merge-base "$sommet" origin/develop)" "origin/$base"; then
     rafraichir "${base#sujet/}" --abandon-si-conflit
     git_masque fetch -q origin "$base"
@@ -1174,7 +1243,10 @@ fusionner() {
   # sans attendre la CI ; une sous-PR en retard est mise à jour et poussée, et c'est la CI du nouveau sommet qui compte.
   # Puis trois tours au plus : attendre la CI du sommet, relire le sujet, contrôler ; squash sur `à-jour` seulement.
   local verdict pousse=0 tour rouges statut
+  # Les bases communes d'abord, sur le sujet relu, avant toute mise à jour et avant la fusion d'une sous-PR que l'ascendance
+  # documentaire en dispense ; un conflit et un refus ensemble : le refus, dont le remède règle les deux.
   controler() {
+    exiger_une_base_avec "$n" "$sommet" "$base"
     verdict=$(ascendance "$sommet" "origin/$base") ||
       sortir 11 "#$n : contrôle d'ascendance illisible (ascendance de github.sh, cause ci-dessus), côté capitaine : sous-PR laissée dans la file"
     case ${verdict%%$'\n'*} in
@@ -1249,7 +1321,10 @@ fusionner() {
   done
 
   # Régime 8 : le second contrôle du verdict, sur le sommet fusionné, une fois l'ascendance « à-jour » (A-105).
-  [ "$REGIME" != 8 ] || verdict_avant_fusion "$n" "$sommet" "$(git -c core.quotePath=false diff --no-renames --name-only "$(git merge-base "$sommet" "origin/$base")" "$sommet")" "$base"
+  [ "$REGIME" != 8 ] || verdict_avant_fusion "$n" "$sommet" "$(git -c core.quotePath=false diff --no-renames --name-only "$(git merge-base "$sommet" "origin/$base")" "$sommet")" "$base" "$documentaire"
+  # Ce contrôle a relu le sujet : il a pu recevoir autre chose que de la documentation.
+  [ "$REGIME" != 8 ] || [ "$documentaire" = 0 ] || essayer_documentaire ||
+    sortir 5 "#$n : $base a avancé pendant la relecture du verdict, et l'ascendance documentaire ne tient plus (cause ci-dessus) : rien n'entre, reprise au tour suivant, aucun renvoi"
   local squash refus
   refus=$(mktemp)
   # Le refus de GitHub, relayé, passe par masquer_url (Décision 10).
@@ -1314,7 +1389,10 @@ rafraichir() {
     sortir 3 "$1 : fusion de develop dans $branche annulée, à corriger par une session sur le sujet"
   }
   local sortie statut
-  if ! sortie=$(fusionner_avec origin/develop 3>&2 2>&1); then
+  # Jamais d'avance rapide, même quand le sujet n'a aucun commit à lui : develop entrerait sur la ligne principale du sujet, et
+  # une sous-PR qui a annulé ce develop y trouverait sa base (`base_avec_cible` de github.sh). Aucun autre geste ne l'avance sur
+  # develop : une PR de mise à jour apporte une fusion dont le premier parent est le sommet du sujet (`verifier_mise_a_jour`).
+  if ! sortie=$(fusionner_avec origin/develop --no-ff 3>&2 2>&1); then
     local conflits autres
     conflits=$(git diff --name-only --diff-filter=U)
     if [ -z "$conflits" ]; then # aucun fichier en conflit : un refus (hook commit-msg, fichier non suivi écrasé)
@@ -1510,6 +1588,18 @@ EOT
   exit 14
 }
 
+# La tête <tête> d'une PR vers develop est-elle une livraison de sujet, au sens de passer.sh : `sujet/<nom>`, ou
+# `livraison/<nom>-<AAAAMMJJ-HHMM>` prouvée (`livraison_intermediaire`, sur origin/sujet/<nom> rapatrié ici) ? Sortie 0 oui, 1
+# non, 2 origin en panne.
+tete_de_livraison() {
+  local nom
+  [[ "$1" != sujet/* ]] || return 0
+  [[ "$1" =~ ^livraison/(.+)-[0-9]{8}-[0-9]{4}$ ]] || return 1
+  nom=${BASH_REMATCH[1]}
+  rapatrier_sujet "$nom" || return $?
+  livraison_intermediaire "$nom" "$2"
+}
+
 relancer() {
   local brouillon=false
   [ "${1:-}" != --brouillon ] || { brouillon=true; shift; }
@@ -1556,6 +1646,19 @@ relancer() {
   if [ "$brouillon" = true ] && [ "$base" != develop ] && est_mise_a_jour "$sommet" "$base"; then
     echo "#$n : PR de mise à jour de $base, jamais une seconde fusion : laissée telle quelle"
     return 0
+  fi
+  # Les bases communes, avant la mise à jour, qui effacerait la trace, et avant le verdict `conflit` ; dispensées, une PR de
+  # mise à jour d'un sujet, qui a ses propres contrôles, et une livraison de sujet, que passer.sh reconnaît de même.
+  if [[ "$base" == sujet/* ]]; then
+    est_mise_a_jour "$sommet" "$base" || exiger_une_base_avec "$n" "$sommet" "$base"
+  else
+    local livraison=0
+    tete_de_livraison "$tete" "$sommet" || livraison=$?
+    case $livraison in
+      0) ;;
+      1) exiger_une_base_avec "$n" "$sommet" "$base" ;;
+      *) sortir 11 "#$n : origin illisible à la lecture du sujet que nomme la livraison $tete (cause ci-dessus), côté capitaine : PR laissée dans la file" ;;
+    esac
   fi
   # Règle d'ascendance avant toute fusion (skill `fusionner`) : GitHub ne lance pas la CI d'une sous-PR en conflit avec
   # son sujet. Conflit limité aux index générés : mise à jour comme par `fusionner` ; tout autre conflit : sortie 2.
@@ -1621,8 +1724,8 @@ series() {
 }
 
 regrouper() {
-  local nom=${1:?nom du sujet} n base
-  local -A base_de=()
+  local nom=${1:?nom du sujet} n base motif suite rc
+  local -A base_de=() tete_de=()
   shift
   [ "$#" -gt 0 ] || sortir 4 "au moins une PR à regrouper"
   nom=${nom#sujet/}
@@ -1639,13 +1742,15 @@ regrouper() {
     else
       gardees+=("$n")
       base_de[$n]=$(jq -r '.base.ref' <<<"$pr")
+      tete_de[$n]=$(jq -r '.head.ref' <<<"$pr")
     fi
   done
   [ "${#gardees[@]}" -gt 0 ] || exit 7
   set -- "${gardees[@]}"
   gh api "$DEPOT/branches/$(uri "sujet/$nom")" >/dev/null 2>&1 || ouvrir "$nom"
   # Le sujet contient le sommet de develop : toute PR partie de develop s'y fusionne avec ses
-  # seuls changements (fusion à trois points sur son départ), sans réécrire sa branche.
+  # seuls changements (fusion à trois points sur son départ), sans réécrire sa branche. Partie d'un commit de develop que
+  # le sujet a reçu par une fusion, elle ne tient pas la règle des bases communes : le commentaire dit alors quoi faire.
   rafraichir "$nom" --abandon-si-conflit
   for n in "$@"; do
     n=${n#\#}
@@ -1655,8 +1760,15 @@ regrouper() {
         gh api -X PATCH "$DEPOT/pulls/$n" -f base="sujet/$nom" >/dev/null
         # Série regroupée : le sujet est fini quand ses PR sont entrées (livraison automatique).
         poser_label "$n" sujet-auto
-        commenter "$n" "$(printf 'Regroupée dans \`sujet/%s\` par le capitaine de fusion : elle y sera fusionnée en squash dès que sa CI légère est verte, puis entrera dans develop avec le reste du sujet. Rien à faire côté session ; une suite de ce travail part de \`sujet/%s\`.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_' "$nom" "$nom")"
-        echo "#$n reciblée sur sujet/$nom" ;;
+        motif=$(base_apres_reciblage "sujet/$nom" "${tete_de[$n]}") && rc=0 || rc=$?
+        case $rc in
+          0) suite="Rien à faire côté session" ;;
+          1) suite="À faire côté session, sans quoi elle n'y entre pas : $motif" ;;
+          *) suite="Ses bases communes avec le sujet n'ont pas pu être lues : son pré-contrôle (\`pre-controle.sh $n\`) dira s'il y a quelque chose à faire" ;;
+        esac
+        commenter "$n" "$(printf 'Regroupée dans \`sujet/%s\` par le capitaine de fusion : elle y sera fusionnée en squash dès que sa CI légère est verte, puis entrera dans develop avec le reste du sujet. %s ; une suite de ce travail part de \`sujet/%s\`.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_' "$nom" "$suite" "$nom")"
+        echo "#$n reciblée sur sujet/$nom"
+        [ "$rc" != 1 ] || echo "#$n : $motif" ;;
       sujet/*) echo "#$n déjà dans $base" ;;
       *) echo "#$n empilée sur $base : elle suivra sa parente dans le sujet" ;;
     esac
@@ -1781,7 +1893,7 @@ etat() {
         grep -qiE 'resolved|fait|done|wontfix' || restants="$restants$t "
     done
     # Âge depuis le premier commit propre ; un sujet sans commit (sous-PR pas encore fusionnées) a 0 jour.
-    debut=$(git log --first-parent --format=%ct "origin/develop..$b" | tail -1)
+    debut=$(git log --first-parent --no-merges --format=%ct "origin/develop..$b" | tail -1)
     age=$(( ( $(date +%s) - ${debut:-$(date +%s)} ) / 86400 ))
     vieux=''
     [ "$age" -le 5 ] || vieux=' VIEUX'
@@ -1900,6 +2012,27 @@ commit_carte_livree() {
     done < <(git log --first-parent --reverse --format=%H refs/remotes/origin/develop -- "$f")
   done < <(git ls-tree -r --name-only refs/remotes/origin/develop -- docs | grep -E '\.map\.md$' | grep -v '/gabarits/' || true)
 }
+# Le sommet <sommet> d'un sujet n'a-t-il de plus que <develop> que des fusions de develop (`rafraichir`, jamais en avance
+# rapide), chacune à l'arbre même du develop reçu ? Écrit alors ce qu'il a reçu en dernier, un commit de <develop> (ou
+# <sommet>, s'il y est déjà) ; sinon, ou git en panne, sortie 1, rien d'écrit.
+develop_recu() {
+  local c=$1 develop=$2 recu='' p1 p2 reste rc lu
+  while :; do
+    rc=0
+    git merge-base --is-ancestor "$c" "$develop" || rc=$?
+    case $rc in 0) break ;; 1) ;; *) return 1 ;; esac
+    lu=$(git rev-list --parents -n 1 "$c") || return 1
+    read -r _ p1 p2 reste <<<"$lu"
+    [ -n "${p2:-}" ] && [ -z "${reste:-}" ] && git merge-base --is-ancestor "$p2" "$develop" &&
+      [ "$(git rev-parse "$c^{tree}")" = "$(git rev-parse "$p2^{tree}")" ] || return 1
+    recu=${recu:-$p2}
+    c=$p1
+  done
+  [ -z "$recu" ] || git merge-base --is-ancestor "$c" "$recu" || return 1
+  printf '%s\n' "${recu:-$c}"
+}
+# Le message du commit d'index que `rafraichir` et l'avance du sujet écrivent, que `clore` reconnaît.
+COMMIT_INDEX='docs: régénère les index après mise à jour avec develop'
 # `clore <nom>` : voir l'en-tête. Le seul geste de suppression d'une branche de sujet : la garde d'agent
 # refuse `git push --delete` et `:sujet/…` à une session (elle ne voit pas ce script). Aucune écriture avant
 # que tous les refus aient été levés, et jamais d'option de force : la suppression est un `git push` simple,
@@ -1908,7 +2041,7 @@ commit_carte_livree() {
 # greffes ne sont lus, l'URL de push doit être celle de lecture, et `gh` vise le dépôt de `origin` posé
 # explicitement par `GH_REPO` (jamais un `upstream` ni le dépôt par défaut de `gh`).
 clore() {
-  local nom=${1-} branche sommet relu ouvertes statut ecart livree url chemin depot develop=refs/remotes/origin/develop
+  local nom=${1-} branche sommet atteint autres cause relu ouvertes statut ecart livree url chemin depot develop=refs/remotes/origin/develop
   shift || true
   [ $# -eq 0 ] || sortir 4 "clore ne prend que le nom du sujet ($*) : jamais d'option, jamais de push forcé"
   [[ "$nom" != sujet/* ]] || sortir 4 "nom de sujet illisible : « $nom » : le nom se donne sans le préfixe sujet/ (clore ${nom#sujet/})"
@@ -1935,18 +2068,26 @@ clore() {
     sortir 11 "fetch de develop et de $branche en échec : rien n'est supprimé"
   sommet=$(git rev-parse --verify "refs/remotes/origin/$branche^{commit}") ||
     sortir 11 "refs/remotes/origin/$branche illisible : rien n'est supprimé"
+  # Un sujet livré que le capitaine a rafraîchi depuis porte des fusions de develop que develop n'a pas : elles n'apportent
+  # rien, et c'est le develop qu'elles ont reçu qui se compare.
+  atteint=$(develop_recu "$sommet" "$develop") || atteint=$sommet
   statut=0
-  git merge-base --is-ancestor "$sommet" "$develop" || statut=$?
+  git merge-base --is-ancestor "$atteint" "$develop" || statut=$?
   case $statut in
     0) ;;
     1) ecart=$(git rev-list --count "$develop..$sommet")
-       sortir 4 "$branche porte $ecart commit(s) absent(s) de develop : pas livré, rien n'est supprimé" ;;
+       # Un rafraîchissement d'après la livraison a pu ajouter un commit d'index : la cause se dit, le refus reste.
+       autres=$(git log --no-merges --format=%s "$develop..$sommet") || autres='?'
+       cause='pas livré'
+       [ -z "$autres" ] || [ -n "$(grep -vxF "$COMMIT_INDEX" <<<"$autres" || true)" ] ||
+         cause="hors fusions, rien que des commits d'index régénérés (« $COMMIT_INDEX »), ajoutés par un rafraîchissement du capitaine : si le sujet est livré, la branche se supprime à la main, par une personne"
+       sortir 4 "$branche porte $ecart commit(s) absent(s) de develop : $cause, rien n'est supprimé" ;;
     *) sortir 11 "git merge-base en échec sur $branche et origin/develop : rien n'est supprimé" ;;
   esac
   sujet_livre "$nom" ||
     sortir 4 "la carte de $nom, lue sur develop, ne le dit pas livré (Phase: 6-nettoyage ou fini) : rien n'est supprimé"
   livree=$(commit_carte_livree "$nom")
-  { [ -n "$livree" ] && git merge-base --is-ancestor "$sommet" "$livree"; } ||
+  { [ -n "$livree" ] && git merge-base --is-ancestor "$atteint" "$livree"; } ||
     sortir 4 "le sommet de $branche est postérieur au passage de sa carte en 6-nettoyage ou fini (un sujet rouvert sous le même nom ?) : rien n'est supprimé, vérifier d'abord"
   # Les PR ouvertes se lisent au plus près de la suppression, juste avant la relecture du sommet. Le dépôt est
   # celui d'origin, posé explicitement : gh résoudrait sinon `{owner}/{repo}` sur GH_REPO, un remote `upstream`

@@ -2,6 +2,29 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 11.0.2 — 2027-01-01
+
+Spec `docs/issues/scripts-communs-a-tous/`, ticket 12 : une PR n'entre que si son diff part de la ligne principale de sa cible.
+
+### Ce qui change
+
+- **La règle de la 11.0.1 s'étend aux sous-PR d'un sujet, et à la place de la base.** Une PR a une seule base commune avec sa cible, develop ou son sujet, et cette base est sur la ligne des premiers parents de la cible. Sans cela, ce qu'une PR annule pouvait entrer sans que la relecture l'ait vu : quand une sous-PR et son sujet ont reçu develop chacun de son côté, ou quand la cible a reçu par un merge un commit de la PR. `passer.sh` et `sujet.sh` la renvoient en sortie 4, avec le motif et le remède. Le refus tombe aussi quand la PR n'annule rien.
+- **Le contrôle se rejoue avant chaque mise à jour de la branche**, et passe avant un conflit. Un brouillon refusé est renvoyé à sa session, au lieu de rester en brouillon sans un mot.
+- **Un verdict rendu sur un sommet qui ne tient pas la règle ne vaut que pour lui**, pour un sujet comme pour develop.
+- **`passer.sh` n'appelle plus la fusion quand develop a avancé pendant la relecture du verdict** : sortie 5, reprise au tour suivant.
+- **Un sujet reçoit develop par une fusion, jamais en avance rapide**, même sans commit à lui. `clore` sait qu'un sujet livré porte alors des fusions qui n'apportent rien.
+- **`sujet.sh fusionner` n'appelle plus la fusion quand le sujet a avancé pendant la relecture du verdict** : sortie 5, de même.
+- **Une PR d'intégration ne réunit plus une PR partie d'une autre** déjà réunie : elle pouvait en annuler une part sans le montrer.
+- **Un objet git manquant est une panne**, plus jamais « aucune base commune » ; origin en panne à la lecture du sujet d'une livraison aussi.
+- **`demarrer`** replace sur le sujet une branche sans commit partie d'un develop que le sujet a reçu par une fusion : sa PR serait refusée.
+- **`regrouper` et `ouvrir --specs`** disent dans un commentaire quoi faire, quand la PR reciblée ne tient pas la règle vers son sujet.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer ensemble, dans une même PR du projet, les sept scripts `github.sh`, `passer.sh`, `lot.sh`, `integration.sh`, `boucle.sh`, `meme-contenu.sh` et `sujet.sh`, puis relancer le capitaine avec une copie neuve de ses outils. Une fonction de `github.sh` a changé de nom : un script reposé sans les autres sort en 5 ou en 11 sur chaque PR, ou garde l'ancienne règle.
+- Une PR renvoyée pour ce motif : son auteur fusionne la cible que le motif nomme dans sa branche, puis redemande la relecture. Une PR partie d'une autre, et une sous-PR qui a fusionné develop elle-même, sont les cas ordinaires.
+- À la mise à niveau, une sous-PR ouverte qui a fusionné develop elle-même, et dont le verdict est antérieur, se fait relire une fois de plus.
+
 ## 11.0.1 — 2027-01-01
 
 Spec `docs/issues/scripts-communs-a-tous/`, ticket 11 : une PR qui n'a pas exactement une base commune avec develop n'entre pas.

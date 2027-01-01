@@ -232,7 +232,7 @@ test("PR de mise à jour fusionnée dans le mauvais sens (depuis develop, le suj
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(dernier(r), /#81, PR de mise à jour : le premier parent n'est pas le sommet de sujet\/lot \(le sujet a avancé, ou develop est le premier parent\) : la refaire depuis origin\/sujet\/lot/);
   assert.match(dernier(r), /dans une branche neuve, jamais par un push forcé/);
-  assert.ok(dernier(r).includes("git switch -c maj/lot-2 origin/sujet/lot ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop'"), dernier(r));
+  assert.ok(dernier(r).includes("git switch -c maj/lot-2 origin/sujet/lot ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop --no-ff'"), dernier(r));
   aucuneEcriture(d);
   // Le même motif au passage du capitaine.
   d.github({ pulls: d.etat().pulls.map((p) => ({ ...p, labels: ["à-fusionner"] })) });
