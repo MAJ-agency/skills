@@ -173,6 +173,7 @@ skills/
       references/      contrat, index générés, hooks d'agent, labels, CI, méthode, cinq ADR, fragments, liste admin, formulaire des réglages de CI et gabarit d'ADR d'écart
     tickets/
       SKILL.md         la convention, poser, au quotidien, migrer
+      scripts/         comparer-copies.mjs, ecrire-scripts-poses.mjs et retirer-les-tests.mjs, lancés depuis le projet et jamais copiés, leurs bancs, empreintes.json (les versions publiées des scripts posés)
       references/      scripts (docs/, verify/) et leurs tests, tracker, labels de triage, gabarits
     anchorpost/
       SKILL.md         exiger le socle, la CLI, la structure, le manifeste, l'index et son gate, la fiche d'écriture, la recette, l'ADR, le pivot 3

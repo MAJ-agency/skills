@@ -1,6 +1,6 @@
 # Le retrait des tests des projets
 
-Status: en cours — feat/retrait-des-tests-copies
+Status: Fait — PR #420
 Type: task
 Label: contre-revue
 Modèle: opus — une commande qui supprime des fichiers dans les projets, et la fin d'un contrôle : une erreur efface un test adapté, ou laisse un projet sans vérification.
@@ -205,7 +205,7 @@ Chaque décision est tranchée. Un doute qui reste est une question à l'archite
 - 2026-12-31 — Relu seul par un agent neuf avant le code : un bloquant (un test gardé restait à son ancienne version) et huit doutes, corrigés dans les décisions 11, 12, 13, 15, 25 et 27 et dans les surfaces.
 - 2026-12-31 — Décision 7 corrigée avec l'accord de l'architecte : le bloc conserve les cinq JSON de `FICHIERS_POSES`. Prettier refuserait sinon `references-agent-integrees.json`.
 - 2026-12-31 — Choix faits pendant le code :
-  - `retirer-les-tests.mjs` compte un fichier refusé parmi les fichiers qui restent : les aides dont il a besoin sont nommées dans le même passage. Un nom plus long (`mon-depot-jouet.mjs`) n'est pas une citation. La commande vérifie le droit d'écriture des dossiers avant la première suppression ; aucun test ne le prouve.
+  - `retirer-les-tests.mjs` compte un fichier refusé parmi les fichiers qui restent : les aides dont il a besoin sont nommées dans le même passage. Un nom plus long (`mon-depot-jouet.mjs`) n'est pas une citation. La commande vérifie le droit d'écriture des dossiers avant la première suppression.
   - `tests-du-projet.mjs` échappe les caractères de motif dans les chemins donnés à `node --test`.
   - Une déclaration dont `tests` est vide ne reçoit que le refus « elle ne nomme aucun test ».
   - `poserLeSocle` a l'option `tests: false`, pour que `changer-de-ci.test.mjs` compare ce qu'un projet reçoit.
@@ -215,3 +215,8 @@ Chaque décision est tranchée. Un doute qui reste est une question à l'archite
   2. **Étape 7** : la version 11.0.0, la note (décision 34), le test « la note de la majeure », puis la décision 35.
   3. **La vérification** : `pnpm test` n'a pas été joué en entier. `references-posees`, `poses` et `socle-pose-passe-son-gate` (sans `circleci` dans le PATH) sont verts, joués avant les derniers textes pour les deux premiers.
   4. **La PR de documentation qui ajoute ce ticket** (branche `docs/tickets-3-et-4-du-retrait`) n'est pas dans `main`. Ce fichier en est une copie : après sa fusion, fusionner `main` ici et conserver cette version du fichier.
+- 2027-01-01 — Reprise et fin : les quatre points ci-dessus sont faits. `main` est fusionnée, avec la version de ce fichier de la branche. Le résultat de `pnpm test` est dans la PR.
+  - Deux tests en plus des surfaces, demandés par l'architecte : le bloc garde les cinq JSON de `FICHIERS_POSES` ; un dossier où l'on ne peut pas écrire arrête la commande avant la première suppression. Le second prouve le refus sous `root` aussi : il y lance la commande sous un autre utilisateur, à qui le projet jouet est donné.
+  - Trois fichiers changés hors des « Fichiers chauds » : `skills/chaine/architecte/SKILL.md` et `skills/chaine/revue-adversariale/references/CONTENU.md` disaient encore qu'un test est posé dans un projet ; `scripts/documenter.test.mjs` citait les lignes changées de `TABLE-RACINE.md`. Le `SKILL.md` d'`anchorpost` ne change pas : il ne copie aucun test.
+  - La note de version répète la déclaration de `demarrage.mjs` et l'avis aux PR ouvertes, comme le demandent les décisions 15 et 34.
+  - Revue de ticket : deux zones de code et une de textes, aucun bloquant. Aucun essai sur un dépôt réel : c'est le ticket 4.

@@ -216,6 +216,7 @@ test('aidesCitees : le dossier écrit, sinon celui du fichier, sinon toutes cell
     ["new URL('depot-jouet.mjs', DOCS)", 'scripts/agent/a.test.mjs', [CHAINE, DOCS]],
     ['// environnement-de-banc.mjs', 'scripts/chaine/a.test.mjs', [ENVIRONNEMENT]],
     ['depot-jouet.mjs', 'scripts/docs/sous/a.test.mjs', [CHAINE, DOCS]],
+    ["import './depot-jouet.mjs'\r\n// faux-gh.mjs\r\n", 'scripts/docs/a.test.mjs', [FAUX_GH, DOCS]],
     ['mon-depot-jouet.mjs, depot-jouet.mjsx, faux-gh', 'scripts/docs/a.test.mjs', []],
   ];
   for (const [texte, chemin, attendues] of cas) assert.deepEqual(aidesCitees(texte, chemin).sort(), attendues, `${texte} (${chemin})`);
