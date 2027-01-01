@@ -922,7 +922,7 @@ sans_commit_du_lot() { # <sha> <réf>
 # panne, jamais lu comme une absence.
 rapatrier_sujet() {
   local rc=0
-  git ls-remote --exit-code origin "refs/heads/sujet/$1" >/dev/null 2>&1 || rc=$?
+  git_masque ls-remote --exit-code origin "refs/heads/sujet/$1" >/dev/null || rc=$?
   case $rc in 0) ;; 2) return 1 ;; *) return 2 ;; esac
   git_masque fetch -q origin "+refs/heads/sujet/$1:refs/remotes/origin/sujet/$1" || return 2
 }

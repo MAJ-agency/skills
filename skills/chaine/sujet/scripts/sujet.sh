@@ -11,7 +11,8 @@
 #                         `Blocked by:` n'y est pas fait (Status resolved/Fait/done) ; une branche
 #                         qui a déjà des commits partis de develop reste intacte et reçoit la suite
 #                         qui les reprend sur une branche neuve partie du sujet (cherry-pick, jamais
-#                         de rebase ni de push forcé)
+#                         de rebase ni de push forcé) ; une branche partie du sujet qui ne tient plus la règle des bases
+#                         communes (`base_avec_cible` de github.sh) : 4, fusionner le sujet dans la branche ; git en panne : 11
 #   ouvrir <nom> [--specs <pr>]
 #                         crée sujet/<nom> depuis develop, sans protection de branche ;
 #                         `--specs` recible sur le sujet la PR de specs du lot ; si elle ne tient pas la règle des
@@ -558,13 +559,22 @@ ou dans sa spec (ligne « Sujet: sujet/<nom> »), puis relancer."
   [ "$courante" != HEAD ] || sortir 4 "HEAD détachée : se placer sur la branche de travail d'abord"
   [[ "$courante" != sujet/* && "$courante" != develop && "$courante" != main ]] ||
     sortir 4 "on ne travaille pas sur $courante : se placer sur une branche de travail"
-  # Déjà partie du sujet, même d'un sommet antérieur : elle n'apporte aucun commit de develop
-  # absent du sujet (son point de départ sur develop est contenu dans son départ du sujet).
-  if git merge-base --is-ancestor "$(git merge-base HEAD origin/develop)" "$(git merge-base HEAD "origin/$branche")"; then
+  # Trois cas. Sans commit propre, la branche repart du sommet du sujet (les modifications non commitées suivent) : partie
+  # d'un develop que le sujet a reçu par une fusion, ou recevra, elle serait refusée. Avec des commits, elle reste telle
+  # quelle si elle tient la règle des bases communes (`base_avec_cible` de github.sh) et n'apporte aucun commit de develop
+  # absent du sujet (son point de départ sur develop est contenu dans son départ du sujet). Sinon, partie du sujet, elle le
+  # fusionne ; partie de develop, ses commits passent sur une branche neuve.
+  local motif tenue=0 b du_sujet=''
+  motif=$(base_avec_cible HEAD "$branche") || tenue=$?
+  if [ -z "$(git rev-list -1 HEAD ^origin/develop "^origin/$branche")" ]; then
+    [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$branche")" ] || git switch -q -C "$courante" "origin/$branche"
+  elif [ "$tenue" = 2 ]; then
+    sortir 11 "bases communes de $courante avec $branche illisibles sur cette machine (git en échec) : relancer"
+  elif [ "$tenue" = 0 ] && git merge-base --is-ancestor "$(git merge-base HEAD origin/develop)" "$(git merge-base HEAD "origin/$branche")"; then
     :
-  elif [ -z "$(git rev-list -1 origin/develop..HEAD)" ] || git merge-base --is-ancestor HEAD "origin/$branche"; then
-    # Aucun commit propre : la branche repart du sujet (les modifications non commitées suivent).
-    git switch -q -C "$courante" "origin/$branche"
+  elif [ "$tenue" = 1 ] && for b in $(git merge-base --all HEAD "origin/$branche"); do git merge-base --is-ancestor "$b" origin/develop || du_sujet=1; done && [ -n "$du_sujet" ]; then
+    echo "$courante est partie de $branche, mais une PR vers lui serait refusée : $motif"
+    sortir 4 "fusionner le sujet dans la branche (git merge origin/$branche), puis relancer demarrer"
   else
     # Jamais de rebase ni de push forcé : les commits passent sur une branche neuve, l'ancienne reste.
     local neuve="$courante-sur-sujet"
@@ -727,8 +737,9 @@ refuser_tete_gardee() {
 #                                            refspecs explicites : un clone `--single-branch` (tout clone superficiel)
 #                                            ne crée ni ne met à jour origin/sujet/<nom> sur un simple `git fetch origin develop sujet/<nom>`
 #   git switch -c maj/<nom> origin/sujet/<nom>
-#   bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop'
-#                                            `git merge origin/develop`, avec la mention de `fusionsSansEffet` quand
+#   bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop --no-ff'
+#                                            `git merge --no-ff origin/develop` (sans commit à lui, le sujet
+#                                            avancerait sinon sans fusion, et la PR ne serait pas reconnue), avec la mention de `fusionsSansEffet` quand
 #                                            elle s'applique (le hook qui a refusé `rafraichir` refuserait la fusion nue) ;
 #                                            sans conflit, git committe la fusion ; sinon conflit résolu, puis
 #                                            `git add <fichiers résolus>` ; un index généré n'est jamais en
@@ -782,7 +793,7 @@ est_mise_a_jour() {
 # develop, jamais l'inverse ; une branche neuve, la PR fautive fermée (le hook refuse tout push forcé).
 recette_reception() {
   local base=$1
-  printf '%s' "Refaire la réception depuis le sujet à jour (develop fusionné DANS le sujet, jamais le sujet dans develop), en une seule fusion : git fetch origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/$base:refs/remotes/origin/$base' ; git switch -c maj/${base#sujet/}-2 origin/$base ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop' (conflits résolus dans cette fusion) ; retouches en commits après elle ; nouvelle PR vers $base, puis fermer celle-ci (skill sujet, « Recevoir develop dans un sujet »)"
+  printf '%s' "Refaire la réception depuis le sujet à jour (develop fusionné DANS le sujet, jamais le sujet dans develop), en une seule fusion : git fetch origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/$base:refs/remotes/origin/$base' ; git switch -c maj/${base#sujet/}-2 origin/$base ; bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop --no-ff' (conflits résolus dans cette fusion) ; retouches en commits après elle ; nouvelle PR vers $base, puis fermer celle-ci (skill sujet, « Recevoir develop dans un sujet »)"
 }
 
 verifier_mise_a_jour() {
@@ -1313,7 +1324,7 @@ fusionner() {
   [ "$REGIME" != 8 ] || verdict_avant_fusion "$n" "$sommet" "$(git -c core.quotePath=false diff --no-renames --name-only "$(git merge-base "$sommet" "origin/$base")" "$sommet")" "$base" "$documentaire"
   # Ce contrôle a relu le sujet : il a pu recevoir autre chose que de la documentation.
   [ "$REGIME" != 8 ] || [ "$documentaire" = 0 ] || essayer_documentaire ||
-    sortir 5 "#$n : $base a reçu autre chose que de la documentation pendant la relecture du verdict : rien n'entre, reprise au tour suivant, aucun renvoi"
+    sortir 5 "#$n : $base a avancé pendant la relecture du verdict, et l'ascendance documentaire ne tient plus (cause ci-dessus) : rien n'entre, reprise au tour suivant, aucun renvoi"
   local squash refus
   refus=$(mktemp)
   # Le refus de GitHub, relayé, passe par masquer_url (Décision 10).
@@ -2020,6 +2031,8 @@ develop_recu() {
   [ -z "$recu" ] || git merge-base --is-ancestor "$c" "$recu" || return 1
   printf '%s\n' "${recu:-$c}"
 }
+# Le message du commit d'index que `rafraichir` et l'avance du sujet écrivent, que `clore` reconnaît.
+COMMIT_INDEX='docs: régénère les index après mise à jour avec develop'
 # `clore <nom>` : voir l'en-tête. Le seul geste de suppression d'une branche de sujet : la garde d'agent
 # refuse `git push --delete` et `:sujet/…` à une session (elle ne voit pas ce script). Aucune écriture avant
 # que tous les refus aient été levés, et jamais d'option de force : la suppression est un `git push` simple,
@@ -2028,7 +2041,7 @@ develop_recu() {
 # greffes ne sont lus, l'URL de push doit être celle de lecture, et `gh` vise le dépôt de `origin` posé
 # explicitement par `GH_REPO` (jamais un `upstream` ni le dépôt par défaut de `gh`).
 clore() {
-  local nom=${1-} branche sommet atteint relu ouvertes statut ecart livree url chemin depot develop=refs/remotes/origin/develop
+  local nom=${1-} branche sommet atteint autres cause relu ouvertes statut ecart livree url chemin depot develop=refs/remotes/origin/develop
   shift || true
   [ $# -eq 0 ] || sortir 4 "clore ne prend que le nom du sujet ($*) : jamais d'option, jamais de push forcé"
   [[ "$nom" != sujet/* ]] || sortir 4 "nom de sujet illisible : « $nom » : le nom se donne sans le préfixe sujet/ (clore ${nom#sujet/})"
@@ -2063,7 +2076,12 @@ clore() {
   case $statut in
     0) ;;
     1) ecart=$(git rev-list --count "$develop..$sommet")
-       sortir 4 "$branche porte $ecart commit(s) absent(s) de develop : pas livré, rien n'est supprimé" ;;
+       # Un rafraîchissement d'après la livraison a pu ajouter un commit d'index : la cause se dit, le refus reste.
+       autres=$(git log --no-merges --format=%s "$develop..$sommet") || autres='?'
+       cause='pas livré'
+       [ -z "$autres" ] || [ -n "$(grep -vxF "$COMMIT_INDEX" <<<"$autres" || true)" ] ||
+         cause="hors fusions, rien que des commits d'index régénérés (« $COMMIT_INDEX »), ajoutés par un rafraîchissement du capitaine : si le sujet est livré, la branche se supprime à la main, par une personne"
+       sortir 4 "$branche porte $ecart commit(s) absent(s) de develop : $cause, rien n'est supprimé" ;;
     *) sortir 11 "git merge-base en échec sur $branche et origin/develop : rien n'est supprimé" ;;
   esac
   sujet_livre "$nom" ||

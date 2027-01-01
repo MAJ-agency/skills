@@ -1458,7 +1458,7 @@ test("PR de mise à jour d'un sujet : la fusion de develop par une session, jou�
   d.git("switch", "-q", "-c", "maj/lot", "origin/sujet/lot");
   commitMsgPrisma(d);
   // La commande de la recette (skill sujet, « Recevoir develop dans un sujet », et en-tête de sujet.sh).
-  const r = spawnSync("bash", ["-c", ". scripts/chaine/github.sh && fusionner_avec origin/develop"], { cwd: d.travail, env: d.env, encoding: "utf8" });
+  const r = spawnSync("bash", ["-c", ". scripts/chaine/github.sh && fusionner_avec origin/develop --no-ff"], { cwd: d.travail, env: d.env, encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.equal(d.git("log", "-1", "--format=%B"), `Merge remote-tracking branch 'origin/develop' into maj/lot\n\n${MENTION}`);
 });
@@ -1817,10 +1817,11 @@ const relue = (sommet) => [
 ];
 const vraiGit = (d) => spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
 
-test("fusionner : la sous-PR a reçu un develop que son sujet n'a pas : le sujet est rafraîchi, puis elle est refusée (sortie 4), que le sujet ait ou non des commits à lui ; de même au passage suivant", () => {
-  for (const [propre, motif] of [[true, PLUSIEURS], [false, HORS_LIGNE]]) {
+test("fusionner : la sous-PR a reçu un develop que son sujet n'a pas : le sujet est rafraîchi, puis elle est refusée (sortie 4), que le sujet ait ou non des commits à lui, qu'elle annule ou non ce develop ; de même au passage suivant", () => {
+  for (const [propre, annule] of [[true, true], [true, false], [false, true], [false, false]]) {
+    const motif = propre ? PLUSIEURS : HORS_LIGNE;
     const d = depotJouet();
-    const { sha, avance } = sousPrQuiARecuDevelop(d, "feat/sous", "docs/x.md", { propre });
+    const { sha, avance } = sousPrQuiARecuDevelop(d, "feat/sous", "docs/x.md", { propre, annule });
     const avant = teteDe(d, "sujet/lot");
     ouvrir80(d);
     const r = d.lancer(SUJET, "fusionner", "80");
@@ -1840,7 +1841,7 @@ test("fusionner : la sous-PR a reçu un develop que son sujet n'a pas : le sujet
     const T = d.git("rev-parse", "HEAD");
     d.git("push", "-q", "origin", `${T}:refs/heads/feat/sous`);
     d.git("switch", "-q", "--detach", "origin/develop");
-    assert.equal(d.lancer(SUJET, "a-juger", T, "sujet/lot", "80").stdout, "docs/a.md\ndocs/x.md\n");
+    assert.equal(d.lancer(SUJET, "a-juger", T, "sujet/lot", "80").stdout, annule ? "docs/a.md\ndocs/x.md\n" : "docs/a.md\n");
     const entree = d.lancer(SUJET, "fusionner", "80");
     assert.equal(entree.status, 0, `propre ${propre} : ${entree.stdout}${entree.stderr}`);
     assert.match(entree.stdout, /#80 fusionnée dans sujet\/lot/);
@@ -1959,7 +1960,27 @@ test("fusionner : sous l'ascendance documentaire, le sujet reçoit du code penda
   rmSync(join(d.racine, "bin", "git"));
   assert.match(r.stdout, /^ASCENDANCE DOCUMENTAIRE : #80 en retard/m);
   assert.equal(r.status, 5, r.stdout + r.stderr);
-  assert.match(fin(r), /^#80 : sujet\/lot a reçu autre chose que de la documentation pendant la relecture du verdict/);
+  assert.match(fin(r), /^#80 : sujet\/lot a avancé pendant la relecture du verdict, et l'ascendance documentaire ne tient plus \(cause ci-dessus\)/);
   assert.equal(teteDe(d, "sujet/lot"), vers);
   dehors(d, sha);
+});
+
+test("fusionner : la PR de mise à jour d'un sujet sans commit à lui, faite par la recette, est reconnue et entre", () => {
+  const d = depotJouet();
+  d.publierChaine();
+  d.git("push", "-q", "origin", "origin/develop:refs/heads/sujet/lot");
+  const develop = d.branche("develop", "origin/develop", { "docs/z.md": "z\n" });
+  d.git("switch", "-q", "-c", "maj/lot", "origin/sujet/lot");
+  const avant = d.git("rev-parse", "HEAD");
+  const r = spawnSync("bash", ["-c", ". scripts/chaine/github.sh && fusionner_avec origin/develop --no-ff"], { cwd: d.travail, env: d.env, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const sommet = d.git("rev-parse", "HEAD");
+  assert.deepEqual(d.git("rev-list", "--parents", "-1", sommet).split(" ").slice(1), [avant, develop]);
+  d.git("push", "-q", "origin", "HEAD:refs/heads/maj/lot");
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ exiges: ["qualite"], checks: { "*": { qualite: "SUCCESS" } }, pulls: [{ number: 81, title: "chore(sujet): met lot à jour avec develop", head: "maj/lot", base: "sujet/lot", labels: ["à-fusionner"], body: "" }] });
+  const f = d.lancer(SUJET, "fusionner", "81");
+  assert.equal(f.status, 0, f.stdout + f.stderr);
+  assert.match(f.stdout, /#81 fusionnée dans sujet\/lot par avance rapide/);
+  assert.equal(teteDe(d, "sujet/lot"), sommet);
 });

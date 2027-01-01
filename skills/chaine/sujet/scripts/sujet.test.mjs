@@ -1658,3 +1658,57 @@ test("relancer --brouillon : origin en panne à la lecture du sujet que nomme un
   assert.match(derniere(r), /^#40 : origin illisible à la lecture du sujet que nomme la livraison livraison\/lot-20261117-1200/);
   assert.equal(teteDistante(d, tete), sha);
 });
+
+test("demarrer sur un sujet rafraîchi : au sommet de develop sans commit, la branche est replacée sur le sujet ; avec un commit, refus 4 et la consigne ; partie d'un sommet antérieur du sujet, rien ne change ; partie du sujet puis mêlée à ce develop, fusionner le sujet ; git en panne, 11", () => {
+  const BRANCHE = "feat/spec-all-dem-1-02-travail";
+  // Le sujet a un commit à lui, `ancien`, puis reçoit le sommet de develop par une fusion.
+  const monter = () => {
+    const d = sujetAvecTickets("—");
+    const ancien = d.branche("sujet/demo", "origin/sujet/demo", { "s.txt": "s\n" });
+    d.branche("develop", "origin/develop", { "d.txt": "d\n" });
+    d.git("switch", "-q", "--detach", "origin/develop");
+    assert.equal(d.lancer(SCRIPT, "rafraichir", "demo").status, 0);
+    d.git("fetch", "-q", "origin");
+    return { d, ancien };
+  };
+  const partir = (d, depuis, commit) => {
+    d.git("switch", "-q", "-C", BRANCHE, depuis);
+    if (commit) {
+      d.ecrire("a.txt", "a\n");
+      d.commit("feat: a");
+    }
+    return d.git("rev-parse", "HEAD");
+  };
+  const { d, ancien } = monter();
+  partir(d, "origin/develop", false);
+  const replacee = demarrer(d, "SPEC_ALL_DEM-1.02");
+  assert.equal(replacee.status, 0, replacee.stdout + replacee.stderr);
+  assert.equal(d.git("rev-parse", "HEAD"), d.git("rev-parse", "origin/sujet/demo"));
+
+  const surDevelop = partir(d, "origin/develop", true);
+  const refusee = demarrer(d, "SPEC_ALL_DEM-1.02");
+  assert.equal(refusee.status, 4, refusee.stdout + refusee.stderr);
+  assert.match(refusee.stdout, /^ {2}git cherry-pick --no-merges origin\/develop\.\.feat\/spec-all-dem-1-02-travail$/m);
+  assert.equal(d.git("rev-parse", "HEAD"), surDevelop);
+
+  const duSujet = partir(d, ancien, true);
+  const gardee = demarrer(d, "SPEC_ALL_DEM-1.02");
+  assert.equal(gardee.status, 0, gardee.stdout + gardee.stderr);
+  assert.equal(d.git("rev-parse", "HEAD"), duSujet);
+
+  const vrai = execFileSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).trim();
+  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "merge-base --all HEAD origin/sujet/demo") exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+  const panne = demarrer(d, "SPEC_ALL_DEM-1.02");
+  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+  assert.equal(panne.status, 11, panne.stdout + panne.stderr);
+
+  d.git("merge", "-q", "--no-edit", "origin/develop");
+  const melee = d.git("rev-parse", "HEAD");
+  const aFusionner = demarrer(d, "SPEC_ALL_DEM-1.02");
+  assert.equal(aFusionner.status, 4, aFusionner.stdout + aFusionner.stderr);
+  assert.match(aFusionner.stdout, /plusieurs bases communes avec sujet\/demo/);
+  assert.match(derniere(aFusionner), /^fusionner le sujet dans la branche \(git merge origin\/sujet\/demo\), puis relancer demarrer$/);
+  assert.equal(d.git("rev-parse", "HEAD"), melee);
+  d.git("merge", "-q", "--no-edit", "origin/sujet/demo");
+  assert.equal(demarrer(d, "SPEC_ALL_DEM-1.02").status, 0, "le remède suffit");
+});

@@ -16,12 +16,14 @@ Spec `docs/issues/scripts-communs-a-tous/`, ticket 12 : une PR n'entre que si so
 - **`sujet.sh fusionner` n'appelle plus la fusion quand le sujet a avancé pendant la relecture du verdict** : sortie 5, de même.
 - **Une PR d'intégration ne réunit plus une PR partie d'une autre** déjà réunie : elle pouvait en annuler une part sans le montrer.
 - **Un objet git manquant est une panne**, plus jamais « aucune base commune » ; origin en panne à la lecture du sujet d'une livraison aussi.
+- **`demarrer`** replace sur le sujet une branche sans commit partie d'un develop que le sujet a reçu par une fusion : sa PR serait refusée.
 - **`regrouper` et `ouvrir --specs`** disent dans un commentaire quoi faire, quand la PR reciblée ne tient pas la règle vers son sujet.
 
 ### Ce qu'un projet fait pour en profiter
 
 - Reposer ensemble, dans une même PR du projet, les sept scripts `github.sh`, `passer.sh`, `lot.sh`, `integration.sh`, `boucle.sh`, `meme-contenu.sh` et `sujet.sh`, puis relancer le capitaine avec une copie neuve de ses outils. Une fonction de `github.sh` a changé de nom : un script reposé sans les autres sort en 5 ou en 11 sur chaque PR, ou garde l'ancienne règle.
 - Une PR renvoyée pour ce motif : son auteur fusionne la cible que le motif nomme dans sa branche, puis redemande la relecture. Une PR partie d'une autre, et une sous-PR qui a fusionné develop elle-même, sont les cas ordinaires.
+- À la mise à niveau, une sous-PR ouverte qui a fusionné develop elle-même, et dont le verdict est antérieur, se fait relire une fois de plus.
 
 ## 11.0.1 — 2027-01-01
 

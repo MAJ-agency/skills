@@ -454,3 +454,18 @@ test("clore supprime un sujet livré que le capitaine a rafraîchi depuis : ses 
     assert.equal(brancheLa(d), etranger);
   }
 });
+
+test("clore refuse (4) un sujet livré dont un rafraîchissement a régénéré un index, et dit cette cause", () => {
+  const d = sujetLivre({ phase: "5-livraison" });
+  // develop reçoit une ADR sans régénérer l'index : le rafraîchissement ajoute un commit d'index au sujet.
+  d.branche("develop", "origin/develop", { "docs/adr/ADR_ALL_ARC-1-a.md": "# 1\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  assert.equal(d.lancer(SCRIPT, "rafraichir", "demo").status, 0);
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.branche("develop", "origin/develop", { [CARTE]: carte("6-nettoyage") });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  const r = clore(d, "demo");
+  assert.equal(r.status, 4, sortie(r));
+  assert.match(r.stdout, /porte 2 commit\(s\) absent\(s\) de develop : hors fusions, rien que des commits d'index régénérés/);
+  assert.equal(brancheLa(d), true);
+});

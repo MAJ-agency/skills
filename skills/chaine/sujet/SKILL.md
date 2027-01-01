@@ -48,8 +48,8 @@ git fetch origin '+refs/heads/develop:refs/remotes/origin/develop' '+refs/heads/
                                   # refspecs explicites : un clone `--single-branch` (clone superficiel, session cloud)
                                   # ne crée ni ne met à jour origin/sujet/<nom> sur un simple `git fetch origin develop sujet/<nom>`
 git switch -c maj/<nom> origin/sujet/<nom>
-bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop'
-                                  # `git merge origin/develop` avec la mention de `fusionsSansEffet` quand elle
+bash -c '. scripts/chaine/github.sh && fusionner_avec origin/develop --no-ff'
+                                  # `git merge --no-ff origin/develop` avec la mention de `fusionsSansEffet` quand elle
                                   # s'applique (skill fusionner, « Fusion sans effet ») : sans elle, le hook du projet
                                   # qui a refusé `rafraichir` refuse aussi cette fusion ;
                                   # conflit résolu, puis `git add <fichiers résolus>` ; un index généré n'est
