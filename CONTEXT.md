@@ -243,7 +243,7 @@ La suite d'écrans par laquelle un persona atteint un but. Un cahier de recette 
 _Avoid_: feature, module, tunnel (une forme d'écran)
 
 **Repasse**:
-La reprise des écrans d'un projet déjà codé, module par module, pour leur donner une planche et refaire ceux qui le demandent.
+La reprise des écrans d'un projet déjà codé, module par module, pour leur donner une planche et désigner ceux qui sont à refaire.
 _Avoid_: refonte (ce qui suit la repasse, pour une partie des écrans), audit
 
 ### Recette
