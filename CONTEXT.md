@@ -230,6 +230,22 @@ _Avoid_: artefact (plus large : un cahier de recette en est un aussi), proto
 L'écran propre à un contexte, rattaché à l'écran commun dont il change l'organisation ou les étapes.
 _Avoid_: copie, déclinaison
 
+**Fiche d'écran**:
+Le fichier du dépôt qui tient l'identité d'un écran, ses planches et sa validation.
+_Avoid_: spec d'écran, maquette
+
+**Persona**:
+Le portrait court d'une façon d'utiliser l'application : qui, à quelle fréquence, avec quelle aisance, sur quel appareil et pour quoi faire.
+_Avoid_: rôle (un droit dans l'application ; deux personas partagent parfois un rôle), utilisateur type
+
+**Parcours**:
+La suite d'écrans par laquelle un persona atteint un but. Un cahier de recette reprend le mot pour un groupe de cas.
+_Avoid_: feature, module, tunnel (une forme d'écran)
+
+**Repasse**:
+La reprise des écrans d'un projet déjà codé, module par module, pour leur donner une planche et refaire ceux qui le demandent.
+_Avoid_: refonte (ce qui suit la repasse, pour une partie des écrans), audit
+
 ### Recette
 
 **Campagne de recette**:

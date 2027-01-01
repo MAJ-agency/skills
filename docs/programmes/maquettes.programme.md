@@ -4,7 +4,7 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: grilling — tours 1 et 2 validés le 2027-01-01, tour 3 posé au produit le même jour, réponses attendues
+Phase: spec — grilling fini en trois tours le 2027-01-01 ; la spec du chantier 1 attend la validation du produit
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
@@ -23,7 +23,7 @@ L'ordre est celui de P-8.
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | — | — | — | grilling |
+| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | — | spec à valider |
 | 2   | La repasse du projet pilote, module par module | projet pilote | — | — | — | après le 1 |
 | 3   | L'affichage d'un écran dans Anchorpost | `anchorpost` | — | — | — | après le 2 |
 | 4   | La revue d'ergonomie par persona | `skills` | — | — | — | après le 3 |
@@ -58,6 +58,15 @@ Tour 2, validé par le produit le 2027-01-01 (« Oui à tout »), à porter dans
 - P-18 — Un changement du design system se valide une fois, sur sa page du canevas ; les planches suivent sans nouvelle validation.
 - P-19 — La repasse du projet pilote commence par les contrats ; chaque écran part d'une capture du réel et se classe « à garder », « à retoucher » ou « à refaire », et le produit valide ce tri avant tout dessin.
 
+Tour 3, validé par le produit le 2027-01-01 (« Oui à tout »). P-8 à P-25 sont portées par `docs/issues/maquette/maquette.spec.md` :
+
+- P-20 — Aucun écran ne se dessine pour un persona que le produit n'a pas validé ; cinq personas au plus par projet ou par contexte `[terme]`.
+- P-21 — Les parcours reviennent comme une liste dans le dépôt, hors d'Anchorpost `[terme]` ; la décision du 2026-11-14 qui les en retire tient.
+- P-22 — La grille d'ergonomie a sept questions, les mêmes pour tous les projets ; un projet y ajoute ses principes.
+- P-23 — Un second agent, étranger au dessin, passe la grille avant le produit, qui ne reçoit que les vrais choix.
+- P-24 — Quatre états sont dessinés quand ils existent : normal, vide, refus ou erreur, chargé ; le mobile s'ajoute si le persona l'utilise.
+- P-25 — Chaque livraison joint une capture de l'écran réel, que l'agent de revue compare à la planche ; aucune comparaison au pixel près.
+
 ## Fog
 
 - _(tranché, P-8)_ Ce que couvre le premier chantier, et l'ordre des suivants.
@@ -70,10 +79,10 @@ Tour 2, validé par le produit le 2027-01-01 (« Oui à tout »), à porter dans
 - _(tranché, P-15)_ Ce qui arrête un ticket à écran sans planche validée, et ce qu'il advient des tickets déjà écrits.
 - _(tranché, P-16 et P-17)_ Le moment du grilling où l'on dessine, et le nombre de propositions.
 - _(tranché, P-18)_ Ce que devient une planche validée quand le design system change.
-- Les personas et les parcours : ce qu'il en faut avant de dessiner, et où ils vivent.
-- La grille d'ergonomie du premier chantier, et qui la passe avant le produit.
-- Les états qu'un écran a toujours en planche.
-- La comparaison de l'écran codé à sa planche.
+- _(tranché, P-20 et P-21)_ Les personas et les parcours : ce qu'il en faut avant de dessiner, et où ils vivent.
+- _(tranché, P-22 et P-23)_ La grille d'ergonomie du premier chantier, et qui la passe avant le produit.
+- _(tranché, P-24)_ Les états qu'un écran a toujours en planche.
+- _(tranché, P-25)_ La comparaison de l'écran codé à sa planche.
 
 ## Coût
 
@@ -93,3 +102,4 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-01 — Tour 1 validé. Relevé pour le tour 2, projet pilote : le module des contrats est le plus avancé (53 tickets faits sur 56, un seul en cours ou prêt) ; planning et paie ont 34 et 27 tickets en cours ou prêts.
 - 2027-01-01 — Tour 2 validé. `pnpm test` : 25 échecs dans ce conteneur, dus aux dépendances absentes et à l'historique git tronqué ; les deux complétés, les bancs en échec sont rejoués un à un.
 - 2027-01-01 — Relevé pour le tour 3. Projet pilote : aucun persona écrit, sauf un responsable de secteur décrit dans un audit du planning ; 56 parcours dans sept cahiers de recette. Projet à plusieurs contextes : cinq personas dans un document, deux dans un autre. Dans Anchorpost, la notion de parcours a été retirée « pour le moment » par le produit le 2026-11-14.
+- 2027-01-01 — Tour 3 validé, grilling fini. Vérifié pour la spec : les 157 planches du projet pilote s'affichent dans un navigateur, réseau coupé, aucune vide. Spec du chantier 1 écrite, soumise au produit.
