@@ -1,6 +1,6 @@
 # Une PR qui a plusieurs bases communes avec `develop` n'entre pas
 
-Status: ready-for-agent
+Status: Fait — PR #422
 Type: fix
 Label: contre-revue
 Modèle: opus — une erreur laisse entrer un changement que personne n'a jugé, ou renvoie une PR saine.
