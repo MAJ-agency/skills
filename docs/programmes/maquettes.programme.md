@@ -4,7 +4,7 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: grilling — tour 1 validé le 2027-01-01, tour 2 posé au produit le même jour, réponses attendues
+Phase: grilling — tours 1 et 2 validés le 2027-01-01, tour 3 posé au produit le même jour, réponses attendues
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
@@ -49,6 +49,15 @@ Tour 1, validé par le produit le 2027-01-01 (« Oui à tout »), à porter dans
 - P-12 — Le lien se fait avec l'écran, qui garde son identité ; ses planches en sont les dessins, un par état ou par appareil `[terme]`. Écrit dans `CONTEXT.md`.
 - P-13 — L'écran commun est dessiné une fois ; un contexte n'a sa variante que s'il change l'organisation de l'écran ou ses étapes `[terme]`. Écrit dans `CONTEXT.md`.
 
+Tour 2, validé par le produit le 2027-01-01 (« Oui à tout »), à porter dans la spec :
+
+- P-14 — Un écran a son propre type dans la nomenclature, `SCR`, sur le modèle des autres (`SCR_ALL_LIC-3`) ; les planches déjà nommées gardent leur nom de fichier.
+- P-15 — Un contrôle arrête avant le développement un ticket qui touche un écran sans planche validée ; il ne vaut que pour les tickets écrits après la pose, et une exception porte sa raison et une planche à faire.
+- P-16 — On dessine dès que les règles de l'écran sont tranchées, avant d'écrire la spec ; la spec et ses écrans se valident ensemble ; une question qui porte sur l'écran arrive avec son dessin.
+- P-17 — Une seule proposition par écran ; deux ou trois seulement pour un vrai choix d'organisation.
+- P-18 — Un changement du design system se valide une fois, sur sa page du canevas ; les planches suivent sans nouvelle validation.
+- P-19 — La repasse du projet pilote commence par les contrats ; chaque écran part d'une capture du réel et se classe « à garder », « à retoucher » ou « à refaire », et le produit valide ce tri avant tout dessin.
+
 ## Fog
 
 - _(tranché, P-8)_ Ce que couvre le premier chantier, et l'ordre des suivants.
@@ -56,11 +65,15 @@ Tour 1, validé par le produit le 2027-01-01 (« Oui à tout »), à porter dans
 - _(tranché, P-9)_ Qui fait foi entre le canevas et le dépôt quand ils diffèrent.
 - _(tranché, P-11)_ À partir de quand une modification d'écran demande une maquette.
 - _(tranché, P-13)_ Comment une variante de contexte se rattache à l'écran commun.
-- Jusqu'où va la repasse globale sur un projet en cours, et par quel module du projet pilote elle commence.
-- L'identifiant d'un écran dans la nomenclature.
-- Ce qui arrête un ticket à écran sans planche validée, et ce qu'il advient des tickets déjà écrits.
-- Le moment du grilling où l'on dessine, et le nombre de propositions.
-- Ce que devient une planche validée quand le design system change.
+- _(tranché, P-19)_ Jusqu'où va la repasse globale sur un projet en cours, et par quel module du projet pilote elle commence.
+- _(tranché, P-14)_ L'identifiant d'un écran dans la nomenclature.
+- _(tranché, P-15)_ Ce qui arrête un ticket à écran sans planche validée, et ce qu'il advient des tickets déjà écrits.
+- _(tranché, P-16 et P-17)_ Le moment du grilling où l'on dessine, et le nombre de propositions.
+- _(tranché, P-18)_ Ce que devient une planche validée quand le design system change.
+- Les personas et les parcours : ce qu'il en faut avant de dessiner, et où ils vivent.
+- La grille d'ergonomie du premier chantier, et qui la passe avant le produit.
+- Les états qu'un écran a toujours en planche.
+- La comparaison de l'écran codé à sa planche.
 
 ## Coût
 
@@ -78,3 +91,5 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-01 — CI (`analyse-ci`, lecture) : `skills`, 83 PR, attente 591 s, 1,63 CI complète par PR, échecs au plus 0,7 % ; `anchorpost`, 61 PR, attente 2 548 s (seuil de 15 min dépassé, analyse complète à lancer), 1,26 CI complète par PR, échecs au plus 3,8 % (`qualite`). Projet pilote, échantillon : 283 PR sur 357 : attente 1 939 s et échecs de `e2e` à 10,8 %, deux seuils dépassés, 1,51 CI complète par PR. Projet à plusieurs contextes, échantillon : 126 PR sur 1 264 : les trois indicateurs inconnus (commits de trois PR non lus), 33 runs refusés sans démarrer.
 - 2027-01-01 — Relevé des écrans, par un sous-agent, avant le tour 1. Projet pilote : 824 tickets, 211 avec une ligne `Maquette:`, aucune ne désigne un fichier absent ; 48 tickets à écran sur 96 n'en ont pas ; 157 planches, dont 14 qu'aucun ticket ne cite et 28 absentes de la table du README ; 9 tickets nomment 10 planches jamais recopiées ; 17 liens de canevas distincts ; la validation est notée à quatre endroits, sans date ni statut par planche ; trois écrans ont changé après validation sans que leur planche suive, ou l'inverse. Projet à plusieurs contextes : 315 specs et 4 538 tickets sur sept contextes et le commun, 662 lignes `Maquette:` dont 42 citent une planche ou un prototype ; un même écran change de champs, d'étapes et de moyens de paiement selon le contexte, par configuration. Le gabarit de spec n'a aucune place pour un écran ou un parcours.
 - 2027-01-01 — Tour 1 validé. Relevé pour le tour 2, projet pilote : le module des contrats est le plus avancé (53 tickets faits sur 56, un seul en cours ou prêt) ; planning et paie ont 34 et 27 tickets en cours ou prêts.
+- 2027-01-01 — Tour 2 validé. `pnpm test` : 25 échecs dans ce conteneur, dus aux dépendances absentes et à l'historique git tronqué ; les deux complétés, les bancs en échec sont rejoués un à un.
+- 2027-01-01 — Relevé pour le tour 3. Projet pilote : aucun persona écrit, sauf un responsable de secteur décrit dans un audit du planning ; 56 parcours dans sept cahiers de recette. Projet à plusieurs contextes : cinq personas dans un document, deux dans un autre. Dans Anchorpost, la notion de parcours a été retirée « pour le moment » par le produit le 2026-11-14.
