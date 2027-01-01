@@ -8,6 +8,8 @@
 #      régime 8 un tour de relecture validé pour le contenu de son sommet (le verdict, premier des deux contrôles,
 #      A-105) ; base = develop, ou branche d'une PR déjà fusionnée (pile) → reciblée sur develop
 #      juste avant le push (un renvoi garde la parente comme base ; en régime 8, une pile est renvoyée).
+#      Une seule base commune avec develop (`base_avec_develop`, github.sh), livraison de sujet exceptée : contrôlée ici, puis
+#      à chaque tour juste avant l'étape 2, develop pouvant recevoir un commit de la PR pendant la CI.
 #   2. Fusionne origin/develop DANS la branche, jamais de rebase : aucun push forcé
 #      sur la branche d'une autre session. Conflits résolus sans jugement : index
 #      générés (régénérés) ; fichier d'une pile dont un seul côté a changé la version
@@ -55,7 +57,8 @@
 #      commit vide ; boucle.sh la met de côté jusqu'à la fusion suivante, qui la poussera
 #   3  « réglage du dépôt » : une règle de checks exigés vide sur develop (RÉGLAGE DU DÉPÔT de checks_exiges, ticket 91) :
 #      la boucle s'arrête (ARRÊT), jamais une PR mise de côté « sans CI » → un admin règle develop, puis relancer
-#   4  refus que l'auteur peut corriger (migration plus ancienne que la dernière de develop,
+#   4  refus que l'auteur peut corriger (pas exactement une base commune avec develop, à l'éligibilité ou à un tour
+#      suivant ; migration plus ancienne que la dernière de develop,
 #      titre trop long, sans section « Revue adversariale », titre de code sur un diff docs seul, lien
 #      symbolique sur un index généré, livraison de sujet qui porte un commit ni du sujet ni de l'outillage
 #      (`commits_hors_sujet` de github.sh : la fermer, corriger par une sous-PR vers le sujet, relivrer) ; en régime 8, aucun tour de relecture validé pour le contenu du sommet, à
@@ -82,6 +85,7 @@
 #   3  contrôle d'ascendance illisible (réf absente, git en échec) : la boucle s'arrête → lire la cause, relancer
 #   3  commits d'une livraison de sujet illisibles (`commits_hors_sujet` : réf absente, git en échec) : la boucle
 #      s'arrête → lire la cause, relancer
+#   5  bases communes avec develop illisibles (git en panne) : rien n'est jugé → relancer
 #   5  develop a bougé trois fois pendant la CI (deux reprises de la mise à jour déjà jouées) → relancer
 #   5  develop ou la PR a bougé en route → relancer. develop a bougé sans le capitaine :
 #      retrouver qui a fusionné (`gh api 'repos/{owner}/{repo}/pulls?state=closed&sort=updated&direction=desc'`,
@@ -237,14 +241,32 @@ if [ "$longueur" -gt 120 ]; then
   fi
 fi
 
+quitter_capitaine() { git switch -q --detach origin/develop; git branch -q -D "capitaine/$N" 2>/dev/null || true; }
+# Sans exactement une base commune avec develop, la liste des fichiers de la PR peut en taire : la PR n'entre pas. Écrit
+# BASE_DEVELOP. Une livraison de sujet, dispensée du verdict, l'est aussi de ce contrôle.
+BASE_DEVELOP=''
+tour=0
+exiger_une_base() { # <sommet>
+  local rc=0
+  [ "$livraison_sujet" = 0 ] || return 0
+  BASE_DEVELOP=$(base_avec_develop "$1") || rc=$?
+  [ "$rc" != 0 ] || return 0
+  # Avant le premier tour, l'arbre est celui de qui lance (la session, au pré-contrôle) : rien n'y bouge.
+  [ "$tour" = 0 ] || quitter_capitaine
+  [ "$rc" = 1 ] || sortir 5 "bases communes avec develop illisibles sur cette machine (git en échec) : reprise au tour suivant"
+  sortir 4 "$BASE_DEVELOP"
+}
+
 # Point de départ des commits propres à la PR (corps du squash).
 if [ "$base" = develop ]; then
-  depart=$(git merge-base "$origine" origin/develop)
+  exiger_une_base "$origine"
+  depart=${BASE_DEVELOP:-$(git merge-base "$origine" origin/develop)}
 else
   json_parente=$(lire_github "$DEPOT/pulls?state=all&per_page=1&head={owner}:$(uri "$base")") ||
     sortir 5 "GitHub illisible à la lecture de la parente $base (cause ci-dessus) : pause, puis reprise"
   read -r parente etat_parente sommet_parente <<<"$(jq -r '.[0] | "\(.number) \(if .merged_at then "MERGED" else .state end) \(.head.sha)"' <<<"$json_parente")"
   [ "$etat_parente" = MERGED ] || sortir 7 "empilée sur #$parente, pas encore fusionnée"
+  exiger_une_base "$origine"
   git_masque fetch -q origin "$base" || true
   depart=$sommet_parente
   git cat-file -e "$depart^{commit}" 2>/dev/null || depart=$(git merge-base "$origine" origin/develop)
@@ -343,10 +365,11 @@ raison=$(jq -r --arg s "$(champ .head.sha)" '[.labels[].name] as $l
 # n'entre que testée sur l'état de develop où elle entre, jamais sur la foi du réglage « strict » de GitHub. Develop
 # qui a bougé pendant la CI (retard, ou conflit sur les seuls index générés) : nouveau tour, deux reprises au plus,
 # puis sortie 5. Aucune exception pour la documentation.
-tour=0
 while :; do
   tour=$((tour + 1))
   rafraichir_passage
+  # La fusion avec develop ne laisserait qu'une base commune : le contrôle se rejoue avant elle, sur le develop relu.
+  exiger_une_base "$origine"
   # ── 2. Mise à jour avec develop ───────────────────────────────────────────
   git switch -q -C "capitaine/$N" "$origine"
   fusion_en_cours=0
@@ -491,7 +514,6 @@ done
 # étiquettes), puis ses commentaires. Ce que rien ne relisait depuis le premier contrôle : un `refusé` tombé pendant la
 # CI, une règle montée à haute, une étiquette que le Relecteur a changée. Une mise à jour du capitaine (fusion de
 # develop, index régénérés) garde le verdict : « même contenu propre » (A-106). Nulle part ailleurs.
-quitter_capitaine() { git switch -q --detach origin/develop; git branch -q -D "capitaine/$N" 2>/dev/null || true; }
 if [ "$regime" = 8 ]; then
   pr_relu=$(pr_json "$N") || sortir 5 "GitHub illisible à la relecture de la PR avant la fusion (cause ci-dessus) : pause, puis reprise"
   raison=$(jq -r --arg s "$sommet" '[.labels[].name] as $l

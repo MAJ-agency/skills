@@ -10,7 +10,8 @@
 #      régime 8 et éligible (`passer.sh --eligibilite` : verdict validé pour son sommet, gardes des sensibles, migrations…),
 #      et ne touche ni un chemin sensible (`cheminsSensibles` de develop), ni le dossier des migrations (`migrations`), ni
 #      `.claude/`, ni un fichier d'outillage (`FICHIERS_JAMAIS_DOCUMENTAIRES` : manifestes, verrou, configuration), ni un
-#      fichier qu'une PR déjà prise touche (index générés exceptés). La PREMIÈRE candidate non groupable : aucun lot,
+#      fichier qu'une PR déjà prise touche (index générés exceptés), et a exactement une base commune avec develop
+#      (`base_avec_develop`), sans quoi la liste de ses fichiers peut en taire. La PREMIÈRE candidate non groupable : aucun lot,
 #      `classique #<n>`, sortie 7 (l'ordre de la file ne se perd jamais). Une suivante non groupable reste pour plus tard.
 #      Le verrou du passage (`prendre_passage`) est posé sur chaque PR prise, avant son éligibilité.
 #   2. Construction : `capitaine/lot-<n>` part d'origin/develop ; chaque PR prise y est FUSIONNÉE (commit de merge, jamais
@@ -621,6 +622,9 @@ ouvertes=$(lire_github "$DEPOT/pulls?state=open&per_page=100" --paginate) || sor
 bases_ouvertes=" $(jq -rs '[.[][] | .base.ref] | unique | join(" ")' <<<"$ouvertes") "
 
 # ── 1 et 2. Choix et construction ───────────────────────────────────────────────────────────────────────────────
+# Tronquée, l'histoire donnerait de fausses bases communes au choix des PR.
+[ "$(git rev-parse --is-shallow-repository)" = false ] || git_masque fetch -q --unshallow origin ||
+  sortir_ferme 5 "origin illisible au rapatriement de l'histoire : reprise au tour suivant"
 LOCALE="capitaine/lot-${reserve[0]}"
 git switch -q -C "$LOCALE" origin/develop
 fichiers_lot=''
@@ -651,7 +655,15 @@ for n in "${reserve[@]}"; do
     [ "$(git rev-parse "origin/$tete")" = "$sha" ] || motif="a reçu un push pendant le choix"
   fi
   if [ -z "$motif" ]; then
-    touches=$(git -c core.quotePath=false diff --no-renames --name-only "$(git merge-base "$sha" origin/develop)" "$sha")
+    depart=$(base_avec_develop "$sha") && rc=0 || rc=$?
+    case $rc in
+      0) ;;
+      1) motif=$depart ;;
+      *) sortir_ferme 5 "bases communes de #$n avec develop illisibles sur cette machine (git en échec) : reprise" ;;
+    esac
+  fi
+  if [ -z "$motif" ]; then
+    touches=$(git -c core.quotePath=false diff --no-renames --name-only "$depart" "$sha")
     sensible=$(exclu <<<"$touches")
     if [ -n "$sensible" ]; then motif="touche $sensible (chemin sensible, migration ou outillage)"
     else
@@ -676,8 +688,7 @@ for n in "${reserve[@]}"; do
     6) sortir_ferme 6 "worktree du capitaine pas propre à l'éligibilité de #$n" ;;
     *) motif="éligibilité, sortie $rc : ${fin#\[#$n\] }" ;;
   esac
-  # Une PR partie d'une autre PR du lot en annulerait une part sans que son diff contre develop le montre. Après
-  # l'éligibilité, qui complète un clone superficiel.
+  # Une PR partie d'une autre PR du lot en annulerait une part sans que son diff contre develop le montre.
   avant=$(git rev-parse HEAD)
   if [ -z "$motif" ]; then
     sans_commit_du_lot "$sha" "$avant" && rc=0 || rc=$?

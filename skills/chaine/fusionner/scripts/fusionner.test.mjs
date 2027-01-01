@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 // Posé dans un projet, depot-jouet.mjs est à côté (scripts/chaine/) ; dans le plugin, il est dans le skill sujet.
-const { depotJouet, outilsDeMacos, script: scriptDe, GRAMMAIRE } = await import(
+const { brancheOrpheline, brancheQuiAnnule, depotJouet, outilsDeMacos, script: scriptDe, GRAMMAIRE } = await import(
   existsSync(new URL("./depot-jouet.mjs", import.meta.url))
     ? "./depot-jouet.mjs"
     : "../../sujet/scripts/depot-jouet.mjs"
@@ -2867,4 +2867,148 @@ test("boucle.sh : une PR que passer.sh rend en 7 (en passage chez un autre capit
   assert.doesNotMatch(r.stdout, /RENVOI|ARRÊT/);
   const pr40 = d.etat().pulls.find((p) => p.number === 40);
   assert.deepEqual([pr40.labels, pr40.merged_at ?? null, sommet()], [["à-fusionner"], null, avant], "#40 garde son label, n'est ni fusionnée ni poussée");
+});
+
+// ── Pas exactement une base commune avec develop : la liste des fichiers de la PR pourrait en taire ───────────────
+const { ecrireDistribution } = await import(pathToFileURL(script("decision-relecteur.mjs")).href);
+const { ecrireVerdict } = await import(pathToFileURL(script("verdict.mjs")).href);
+const PLUSIEURS = /plusieurs bases communes avec develop : fusionner develop dans la branche, puis redemander la relecture$/;
+const AUCUNE = /aucune base commune avec develop : fusionner develop dans la branche .*, puis redemander la relecture$/;
+const relue = (sommet) => [
+  ecrireDistribution({ tour: 1, sommet, sessions: ["session_rel1"], exiges: 1 }),
+  `${ecrireVerdict({ sommet, tour: 1, verdict: "validé", bloquants: 0, session: "session_rel1", securite: "lancée" })}\n\n- constats`,
+];
+// Le jouet en régime 8, `scripts/agent/` sensible.
+function enRegime8() {
+  const d = depotJouet();
+  d.ecrire(".claude/chaine.json", JSON.stringify({ cheminsSensibles: ["scripts/agent/**"], relecture: { depuis: "2026-11-17T09:00:00Z" } }));
+  d.commit("chore: contrat");
+  d.git("push", "-q", "origin", "HEAD:develop");
+  d.git("fetch", "-q", "origin");
+  return d;
+}
+const ouvrir = (d, sha, { tete = "feat/a", plus = {}, pulls = [], ...autres } = {}) =>
+  d.github({ exiges: ["qualite"], checks: { "*": { qualite: "SUCCESS" } }, pulls: [pr(40, tete, { commentaires: relue(sha), ...plus }), ...pulls], ...autres });
+const developDe = (d) => d.git("ls-remote", "origin", "refs/heads/develop").split("\t")[0];
+// `git merge-base --all <sommet> origin/develop` échoue à partir de son `k`-ième appel ; `reparer()` rend le vrai git.
+function baseEnPanne(d, k = 1) {
+  const vrai = spawnSync("sh", ["-c", "command -v git"], { env: d.env, encoding: "utf8" }).stdout.trim();
+  const f = join(d.racine, "bases");
+  writeFileSync(f, "");
+  writeFileSync(join(d.racine, "bin", "git"), `#!/bin/sh\ncase "$*" in "merge-base --all "*" origin/develop") echo x >> "${f}"; [ "$(wc -l < "${f}")" -lt ${k} ] || exit 128 ;; esac\nexec ${vrai} "$@"\n`, { mode: 0o755 });
+}
+
+test("passer.sh : une PR à deux bases communes avec develop, dont le diff tait un fichier qu'elle annule, sensible ou ordinaire : sortie 4 au passage, à l'éligibilité et au pré-contrôle, aucune CI lue, rien d'écrit", () => {
+  for (const chemin of ["scripts/agent/x.mjs", "docs/x.md"]) {
+    const d = enRegime8();
+    const { sha, recevoir } = brancheQuiAnnule(d, "feat/a", chemin);
+    const develop = recevoir();
+    ouvrir(d, sha);
+    for (const options of [["--pre-controle"], ["--eligibilite"], []]) {
+      const r = d.lancer(script("passer.sh"), ...options, "40");
+      assert.equal(r.status, 4, `${chemin} ${options} : ${r.stdout}${r.stderr}`);
+      assert.match(derniereLigne(r), PLUSIEURS);
+    }
+    assert.equal(developDe(d), develop, "develop inchangé");
+    assert.equal(d.etat().lectures, undefined, "aucune CI lue");
+    assert.deepEqual(d.journal(), [], "rien d'écrit");
+  }
+});
+
+test("passer.sh : une PR sans base commune avec develop est refusée (sortie 4), le motif le dit", () => {
+  const d = depotJouet();
+  ouvrir(d, brancheOrpheline(d, "feat/a"));
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), AUCUNE);
+  assert.deepEqual(d.journal(), []);
+});
+
+test("passer.sh : git en panne au contrôle des bases communes, avant le verrou puis à un second tour : sortie 5, rien n'entre, aucun renvoi", () => {
+  const avant = prSimple();
+  baseEnPanne(avant);
+  const r = avant.lancer(script("passer.sh"), "33");
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), /bases communes avec develop illisibles sur cette machine \(git en échec\)/);
+  assert.deepEqual(avant.journal(), []);
+
+  // Un appel à l'éligibilité, un au premier tour : le troisième est celui du second tour.
+  const { d } = cibleQuiBouge(1);
+  baseEnPanne(d, 3);
+  const s = d.lancer(script("passer.sh"), "40");
+  assert.equal(s.status, 5, s.stdout + s.stderr);
+  assert.match(s.stdout, /nouvelle mise à jour \(1 sur 2\)/);
+  assert.match(derniereLigne(s), /bases communes avec develop illisibles sur cette machine/);
+  assert.deepEqual(ecritures(d), [], "ni fusion ni étiquette");
+  assert.deepEqual(verrousVivants(d, 40), []);
+  assert.equal(d.git("branch", "--list", "capitaine/*"), "", "aucune branche du capitaine laissée");
+});
+
+test("passer.sh : develop reçoit un commit de la PR pendant la CI, la PR ayant déjà fusionné develop : sortie 4 au tour suivant, rien n'entre", () => {
+  const d = enRegime8();
+  const { sha, recevoir } = brancheQuiAnnule(d, "feat/a", "docs/x.md");
+  const vers = recevoir("ailleurs");
+  ouvrir(d, sha, { checks: { "*": { qualite: ["IN_PROGRESS", "SUCCESS"] } }, pendantCi: [{ lectures: 2, branche: "develop", vers }] });
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(r.stdout, /nouvelle mise à jour \(1 sur 2\)/);
+  assert.match(derniereLigne(r), PLUSIEURS);
+  assert.equal(developDe(d), vers);
+  assert.equal(d.git("ls-remote", "origin", "refs/heads/feat/a").split("\t")[0], sha, "branche de la PR intacte");
+  assert.deepEqual(ecritures(d), []);
+  assert.deepEqual(verrousVivants(d, 40), []);
+});
+
+test("passer.sh : après le refus, l'auteur fusionne develop : l'ancien verdict ne vaut plus (sortie 4) ; relue à ce sommet, la PR entre", () => {
+  const d = enRegime8();
+  const { sha, recevoir } = brancheQuiAnnule(d, "feat/a", "docs/x.md");
+  recevoir();
+  d.git("switch", "-q", "--detach", sha);
+  d.git("merge", "-q", "--no-edit", "origin/develop");
+  const T = d.git("rev-parse", "HEAD");
+  d.git("push", "-q", "origin", `${T}:refs/heads/feat/a`);
+  d.git("switch", "-q", "--detach", "origin/develop");
+  ouvrir(d, sha);
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), /aucun tour de relecture validé pour le contenu de ce sommet/);
+  assert.deepEqual(d.journal(), []);
+  ouvrir(d, T);
+  const s = d.lancer(script("passer.sh"), "40");
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+  assert.match(s.stdout, /FUSIONNÉE/);
+});
+
+test("passer.sh : une PR saine qui a déjà fusionné develop entre, develop ayant encore avancé", () => {
+  const d = enRegime8();
+  const { sha } = brancheQuiAnnule(d, "feat/a", "docs/x.md");
+  d.branche("develop", "origin/develop", { "docs/z.md": "z\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  ouvrir(d, sha);
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /mise à jour poussée/);
+  assert.match(r.stdout, /FUSIONNÉE/);
+});
+
+test("passer.sh : une PR empilée à deux bases communes avec develop, sa parente fusionnée, est refusée (sortie 4) sans être reciblée", () => {
+  const d = depotJouet();
+  const { sha, premier, recevoir } = brancheQuiAnnule(d, "feat/a", "docs/x.md");
+  d.git("push", "-q", "origin", `${premier}:refs/heads/docs/parente`);
+  recevoir();
+  ouvrir(d, sha, { plus: { base: "docs/parente" }, pulls: [pr(39, "docs/parente", { state: "closed", merged_at: "2026-10-19T00:00:00Z", labels: [], sha: premier })] });
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(derniereLigne(r), PLUSIEURS);
+  assert.deepEqual(d.journal(), []);
+});
+
+test("passer.sh : une livraison de sujet à deux bases communes avec develop n'est pas refusée pour ce motif", () => {
+  const d = depotJouet();
+  const { sha, recevoir } = brancheQuiAnnule(d, "sujet/lot", "docs/x.md");
+  recevoir();
+  ouvrir(d, sha, { tete: "sujet/lot" });
+  const r = d.lancer(script("passer.sh"), "40");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /FUSIONNÉE/);
 });

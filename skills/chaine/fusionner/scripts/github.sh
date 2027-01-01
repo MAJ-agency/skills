@@ -873,6 +873,23 @@ revue_du_capitaine() {
   return "$rc"
 }
 
+# La base commune de <sha> avec origin/develop, d'où part la liste des fichiers d'une PR. Git peut en trouver plusieurs, quand
+# develop a reçu un commit de la PR et elle un commit de develop : le diff part de l'une, `git merge` les lit toutes, et ce que
+# la PR annule manque à la liste. Retours : 0, la base sur la sortie ; 1, pas exactement une, le motif du refus et son remède
+# sur la sortie ; 2, git en panne, rien n'est jugé. L'appelant a complété un clone superficiel : tronquée, l'histoire
+# donnerait de fausses bases.
+base_avec_develop() {
+  local bases rc
+  bases=$(git merge-base --all "$1" origin/develop 2>/dev/null) && rc=0 || rc=$?
+  case $rc:$bases in
+    0:) return 2 ;;
+    0:*$'\n'*) echo "plusieurs bases communes avec develop : fusionner develop dans la branche, puis redemander la relecture"; return 1 ;;
+    0:*) printf '%s\n' "$bases" ;;
+    1:) echo "aucune base commune avec develop : fusionner develop dans la branche (git merge --allow-unrelated-histories), puis redemander la relecture"; return 1 ;;
+    *) return 2 ;;
+  esac
+}
+
 # Tête de PR gardée : `develop`, `main`, ou la branche par défaut du dépôt (2e argument, lu dans le
 # JSON de la PR : `base.repo.default_branch`). Le capitaine pousse la mise à jour d'une PR sur sa tête :
 # jamais sur celles-ci (« jamais de push sur la branche par défaut »). La livraison d'un sujet
