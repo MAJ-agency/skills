@@ -500,3 +500,63 @@ for (const [nom, ancien] of [["le github.sh corrigé", false], ["l'ancien github
     aucuneEcriture(d);
   });
 }
+
+// ——— Ticket 4 de defauts-capitaine-precontrole : les discussions de revue ouvertes ————————————————————————————
+const DISCUSSIONS = "pulls/30/ccr/review_threads";
+// La PR #30, de documentation, ses discussions, et ce qu'exige develop (par défaut : toute discussion résolue).
+function avecDiscussions(discussions, { exigee = true } = {}) {
+  const d = monter();
+  ouvrir(d, { fichiers: { "docs/a.md": "a\n" }, titre: "docs(demo): a" });
+  d.github({
+    pulls: d.etat().pulls.map((p) => ({ ...p, discussions })),
+    resolutionExigee: exigee ? ["develop"] : [],
+    protections: { develop: null },
+  });
+  return d;
+}
+const lues = (d) => d.lectures().filter((l) => l.chemin.includes("review_threads") || l.chemin === "graphql");
+
+test("discussions : une ouverte sur une base qui les exige résolues est à corriger ; `fichier:ligne` nommé, le geste dit, le texte du commentaire jamais recopié", () => {
+  const d = avecDiscussions([{ path: "docs/a.md", line: 12, body: "TEXTE DU RELECTEUR" }, { path: "docs/b.md", line: 3, resolved: true }]);
+  const r = pre(d);
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(dernier(r), /^pré-contrôle #30 : le capitaine la renverrait : 1 discussion\(s\) de revue non résolue\(s\) \(docs\/a\.md:12\) ; develop les exige résolues avant la fusion : répondre ou corriger, puis marquer chaque discussion comme résolue/);
+  assert.doesNotMatch(r.stdout + r.stderr, /TEXTE DU RELECTEUR/);
+  aucuneEcriture(d);
+});
+
+test("discussions : deux ouvertes, le motif nomme les deux ; sans ligne, le fichier seul ; `outdated` non résolue, refusée", () => {
+  const deux = pre(avecDiscussions([{ path: "docs/a.md", line: 12 }, { path: "apps/b.ts", line: 3 }]));
+  assert.equal(deux.status, 4, deux.stdout + deux.stderr);
+  assert.match(dernier(deux), / 2 discussion\(s\) de revue non résolue\(s\) \(docs\/a\.md:12, apps\/b\.ts:3\) /);
+  const sansLigne = pre(avecDiscussions([{ path: "docs/a.md" }]));
+  assert.equal(sansLigne.status, 4, sansLigne.stdout + sansLigne.stderr);
+  assert.match(dernier(sansLigne), / \(docs\/a\.md\) /);
+  const ancienne = pre(avecDiscussions([{ path: "docs/a.md", line: 7, outdated: true }]));
+  assert.equal(ancienne.status, 4, ancienne.stdout + ancienne.stderr);
+  assert.match(dernier(ancienne), / \(docs\/a\.md:7\) /);
+});
+
+test("discussions : 100 toutes résolues par la route de la session cloud : à corriger, la liste peut-être tronquée ; 99, vert", () => {
+  const resolues = (n) => Array.from({ length: n }, (_, i) => ({ path: "docs/a.md", line: i + 1, resolved: true }));
+  const r = pre(avecDiscussions(resolues(100)));
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(dernier(r), /100 discussions de revue lues, toutes résolues, mais la liste est peut-être tronquée .* une personne vérifie/);
+  const v = pre(avecDiscussions(resolues(99)));
+  assert.equal(v.status, 0, v.stdout + v.stderr);
+});
+
+test("discussions : toutes résolues, vert", () => {
+  const d = avecDiscussions([{ path: "docs/a.md", line: 12, resolved: true }]);
+  const r = pre(d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(dernier(r), /^pré-contrôle #30 : vert/);
+  assert.equal(lues(d).length, 1, "lues, puisque la base l'exige");
+});
+
+test("discussions : la base ne l'exige pas, une ouverte ne change rien, et aucune discussion n'est lue", () => {
+  const d = avecDiscussions([{ path: "docs/a.md", line: 12 }], { exigee: false });
+  const r = pre(d);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(lues(d), []);
+});

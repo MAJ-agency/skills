@@ -194,8 +194,8 @@ export function depotJouet() {
   const etat = () => JSON.parse(readFileSync(fichierEtat, 'utf8'));
   // État du faux GitHub, fusionné dans l'existant : { pulls, checks, exiges, runs }.
   const github = (partiel) => writeFileSync(fichierEtat, JSON.stringify({ ...etat(), ...partiel }));
-  const journal = () => {
-    const f = join(faux, 'journal.jsonl');
+  const lignesDe = (nom) => {
+    const f = join(faux, nom);
     return existsSync(f)
       ? readFileSync(f, 'utf8')
           .trim()
@@ -204,6 +204,9 @@ export function depotJouet() {
           .map((l) => JSON.parse(l))
       : [];
   };
+  const journal = () => lignesDe('journal.jsonl');
+  // Les lectures de GitHub, { chemin, champs }, dans l'ordre, en panne comprises.
+  const lectures = () => lignesDe('lectures.jsonl');
   const lancer = (script, ...args) =>
     spawnSync('bash', [script, ...args], { cwd: travail, env, encoding: 'utf8' });
   // Publie les vrais scripts de la chaîne sur le develop du jouet (`scripts/chaine/`) : `boucle.sh`
@@ -236,6 +239,7 @@ export function depotJouet() {
     etat,
     github,
     journal,
+    lectures,
     lancer,
     developDistant,
     publierChaine,

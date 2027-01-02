@@ -982,3 +982,91 @@ test("regime_de_la_pr rend `illisible` sur une clé `relecture` mal formée", ()
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, "illisible\n");
 });
+
+// ——— Ticket 4 de defauts-capitaine-precontrole : `discussions_ouvertes` ————————————————————————————————————————
+const OUVERTE = [{ path: "docs/a.md", line: 12 }];
+const discussions = (etat, liste = OUVERTE) => {
+  const d = avecPr();
+  d.github({ pulls: [{ ...d.etat().pulls[0], discussions: liste }], ...etat });
+  const r = fonction(d, 'discussions_ouvertes "$1" "$2"', "1", "develop");
+  const lues = d.lectures().filter((l) => l.chemin.includes("review_threads") || l.chemin === "graphql");
+  return { ...r, lues, routes: lues.map((l) => l.chemin) };
+};
+const ROUTE_CCR = "pulls/1/ccr/review_threads";
+const REGLES = "^rules/branches/develop";
+const PROTECTION = "^branches/develop/protection$";
+const par = (enabled) => ({ required_conversation_resolution: { enabled } });
+const EXIGEE = { resolutionExigee: ["develop"], protections: { develop: null } };
+for (const [cas, etat, attendu] of [
+  ["exigée par un ruleset", EXIGEE, "oui"],
+  ["exigée par l'ancienne protection", { protections: { develop: par(true) } }, "oui"],
+  ["aucune des deux sources ne l'exige", { protections: { develop: par(false) } }, "non"],
+  ["une protection qui n'en parle pas", { protections: { develop: { url: "x" } } }, "non"],
+  ["« Branch not protected »", { protections: { develop: null } }, "non"],
+  ["un autre 404 de la protection", { pannes: [{ route: PROTECTION, erreur: "gh: Not Found (HTTP 404)" }] }, "illisible"],
+  ["le ruleset n'exige pas, la protection illisible (403)", {}, "illisible"],
+  ["la protection n'exige pas, le ruleset illisible", { protections: { develop: null }, pannes: [{ route: REGLES }] }, "illisible"],
+  ["le ruleset d'une forme inattendue", { protections: { develop: null }, pannes: [{ route: REGLES, sortie: '[{"type":"pull_request","parameters":{}}]', erreur: "", code: 0 }] }, "illisible"],
+  ["le ruleset exige, la protection illisible", { resolutionExigee: ["develop"] }, "oui"],
+  ["la protection exige, le ruleset illisible", { protections: { develop: par(true) }, pannes: [{ route: REGLES }] }, "oui"],
+])
+  test(`discussions_ouvertes, la règle : ${cas} → ${attendu}`, () => {
+    const r = discussions(etat);
+    if (attendu === "non") return assert.deepEqual([r.status, r.stdout, r.routes], [0, "", []], r.stderr);
+    assert.equal(r.status, 4, r.stderr);
+    assert.match(r.stdout, attendu === "oui" ? /\(docs\/a\.md:12\) ; develop les exige résolues avant la fusion : / : /\(docs\/a\.md:12\) ; la règle de develop sur les discussions n'a pas pu être lue, et compte comme exigée : /);
+    assert.equal(r.stdout.trim().split("\n").length, 1, "une seule ligne de motif");
+  });
+
+test("discussions_ouvertes : la route de la session cloud se lit en un seul appel, sans page", () => {
+  const r = discussions(EXIGEE, Array.from({ length: 150 }, () => ({ path: "docs/a.md", resolved: true })));
+  assert.equal(r.status, 4, r.stderr);
+  assert.deepEqual(r.routes, [ROUTE_CCR]);
+});
+
+test("discussions_ouvertes : la route de la session cloud absente (404), GraphQL prend le relais, sur deux pages ; il ne tronque rien", () => {
+  const resolues = Array.from({ length: 100 }, () => ({ path: "docs/a.md", line: 1, resolved: true }));
+  const r = discussions({ ...EXIGEE, sansRouteCcr: true }, [...resolues, { path: "docs/b.md", line: 8 }]);
+  assert.equal(r.status, 4, r.stderr);
+  assert.match(r.stdout, /^1 discussion\(s\) de revue non résolue\(s\) \(docs\/b\.md:8\) /);
+  assert.deepEqual(r.routes, [ROUTE_CCR, "graphql", "graphql"]);
+  assert.deepEqual(r.lues.slice(1).map((l) => l.champs.curseur), ["null", "100"]);
+  const vert = discussions({ ...EXIGEE, sansRouteCcr: true }, [...resolues, { path: "docs/b.md", resolved: true }]);
+  assert.deepEqual([vert.status, vert.stdout], [0, ""], vert.stderr);
+});
+
+test("discussions_ouvertes : cette route en erreur autre que 404, ou d'une forme inattendue : sortie 5, GraphQL n'est pas appelé", () => {
+  for (const reponse of [
+    { erreur: "gh: Resource not accessible by integration (HTTP 403)" },
+    { erreur: "gh: Bad Gateway (HTTP 502)" },
+    { sortie: '{"threads":[]}', erreur: "", code: 0 },
+    { sortie: '[{"path":"docs/a.md"}]', erreur: "", code: 0 },
+  ]) {
+    const r = discussions({ ...EXIGEE, pannes: [{ route: "review_threads$", ...reponse }] });
+    assert.deepEqual([r.status, r.stdout], [5, ""], JSON.stringify(reponse));
+    assert.match(r.stderr, /GitHub illisible \(/);
+    assert.deepEqual(r.routes, [ROUTE_CCR]);
+  }
+});
+
+test("discussions_ouvertes : route absente, puis GraphQL en panne, en erreur dans son corps, ou au curseur qui n'avance pas : sortie 5, aucun motif", () => {
+  const fils = (pageInfo) => JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { nodes: [], pageInfo } } } } });
+  for (const reponse of [
+    {},
+    { erreur: "gh: GitHub GraphQL is not available (HTTP 403)" },
+    { sortie: '{"data":{"repository":{"pullRequest":null}},"errors":[{"message":"x"}]}', erreur: "", code: 0 },
+    { sortie: fils({ hasNextPage: true, endCursor: null }), erreur: "", code: 0 },
+    { sortie: fils({ hasNextPage: true, endCursor: "A" }), erreur: "", code: 0, fois: 9 },
+  ]) {
+    const r = discussions({ ...EXIGEE, sansRouteCcr: true, pannes: [{ route: "^graphql$", ...reponse }] });
+    assert.deepEqual([r.status, r.stdout], [5, ""], JSON.stringify(reponse));
+    assert.match(r.stderr, /GitHub illisible \(graphql\)/);
+  }
+});
+
+test("lire_github : un champ de requête n'est permis que sur la route graphql ; ailleurs il ferait une écriture", () => {
+  const d = avecPr();
+  const r = fonction(d, 'lire_github "$1" -f state=closed', PR1);
+  assert.deepEqual([r.status, r.stdout], [64, ""]);
+  assert.deepEqual(d.lectures(), [], "aucun appel");
+});
