@@ -4,7 +4,7 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: suivi — chantier 1 : spec validée (P-26, P-28), ticket 1 à lancer dès qu'une place de session est libre
+Phase: suivi — chantier 1 : spec validée (P-26, P-28), ticket 1 en cours
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
@@ -23,7 +23,7 @@ L'ordre est celui de P-8.
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), ticket 1 écrit, pas lancé |
+| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), ticket 1 en cours |
 | 2   | La repasse du projet pilote, module par module | projet pilote | — | — | — | après le 1 |
 | 3   | L'affichage d'un écran dans Anchorpost | `anchorpost` | — | — | — | après le 2 |
 | 4   | La revue d'ergonomie par persona | `skills` | — | — | — | après le 3 |
@@ -100,6 +100,7 @@ Après le grilling :
 | Rôle       | Ticket | Session                              | Modèle | Contexte max | Coût $    |
 | ---------- | ------ | ------------------------------------ | ------ | ------------ | --------- |
 | architecte | —      | architecte maquettes du 2027-01-01   | —      | à relever    | à relever |
+| ticket | 1 | skills maquette 1 du 2027-01-02 | Sonnet | à relever | à relever |
 
 ## Passation
 
@@ -119,3 +120,4 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-01 — Accord du produit pour les PR du programme (P-27). PR de la spec et de la carte ouverte en brouillon, relue par un agent neuf avant l'ordre de fusion.
 - 2027-01-01 — Relecture de la PR par un agent neuf : aucun bloquant, huit corrections et neuf doutes, tous traités. Le contenu de P-9 à P-25 est écrit dans la spec, A-21 à A-25 ajoutées, découpage en sept tickets, ticket 1 écrit.
 - 2027-01-02 — MAJ-agency/skills#426 (spec, carte, ticket 1) fusionnée à 7 h 40 UTC, contenu égal au sommet relu. Incident : CI verte la veille au soir, mais le réveil du capitaine de 19 h 20 UTC perdu, la limite de machines de l'organisation étant atteinte ; veille relancée par un message le lendemain, douze heures perdues. Suite : lire l'état du capitaine dès qu'une PR verte ne bouge plus.
+- 2027-01-02 — Session du ticket 1 lancée. L'architecte du paquet n'a aucune PR sur ces fichiers et attend que celle-ci soit entrée ; la place de session est donnée par l'architecte d'un autre programme. Le compte est en alerte d'usage hebdomadaire jusqu'au 8 janvier, 2 h UTC : une session à la fois.
