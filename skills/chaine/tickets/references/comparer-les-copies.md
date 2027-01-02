@@ -18,3 +18,19 @@ o=$(mktemp) && gh api repos/MAJ-agency/skills/git/blobs/<objet> --jq .content | 
 ```
 
 Aucun écart : la copie est seulement remise en forme, elle peut être reposée, ou supprimée si le plugin ne la copie plus. Sinon, lire l'écart. S'il ne porte que sur des commentaires, la copie peut venir d'une version plus ancienne, dont le code est le même. Pour un `.sh`, comparer sans Prettier.
+
+### Sans accès `gh` au dépôt du plugin
+
+Le dépôt du plugin est public. Le cloner en entier dans un dossier temporaire, hors du projet. `<clone>` est ce dossier :
+
+```bash
+c=$(mktemp -d) && git clone --bare https://github.com/MAJ-agency/skills "$c" && echo "$c"
+```
+
+Puis, à la place de l'appel `gh api`, lire l'objet dans ce clone :
+
+```bash
+o=$(mktemp) && git -C <clone> cat-file blob <objet> > "$o" && pnpm exec prettier --stdin-filepath <chemin> --ignore-path /dev/null < "$o" | diff - <chemin>
+```
+
+Le clone installé du plugin ne suffit pas : il est superficiel, il n'a pas les anciennes versions. N'ajouter à la commande ni `--filter` ni `--depth` : un clone partiel ou superficiel ne contient pas tous les textes. Si le clone est refusé aussi, demander le texte à l'architecte. Ne pas trancher le fichier sans l'avoir lu.

@@ -1284,7 +1284,7 @@ test("les noms de tests montrés par le plugin sont en français, comme le veut 
     "- **Le nom dit le comportement, en français** (c'est de la prose, `ADR_ALL_ARC-4`) : `describe('<Sujet>')` puis `it('<comportement> quand <condition>')`, au présent de l'indicatif : `it('refuse une seconde licence quand la saison en a déjà une')`.",
     "`it('[RULE_ALL_LIC-2] refuse une seconde licence quand la saison en a déjà une')`",
   ]);
-  exiger("skills/monorepo/socle-monorepo/references/adr/ADR_ALL_ARC-4-langue-des-identifiants-de-code.md", ["noms de tests (qui citent les règles du registre, `<TRI>-<N>`)"]);
+  exiger("skills/monorepo/socle-monorepo/references/adr/ADR_ALL_ARC-4-langue-des-identifiants-de-code.md", ["noms de tests (qui citent les règles du registre, `RULE_<CTX>_<TRI>-<n>`)"]);
   const fautes = [];
   const parcourir = (dossier) => {
     for (const e of readdirSync(join(RACINE, dossier), { withFileTypes: true })) {
