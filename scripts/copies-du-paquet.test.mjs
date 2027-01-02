@@ -26,7 +26,7 @@ const COPIES = {
 };
 // Sans original. `paquet-des-skills.mjs` diffère à dessein de celui du skill tickets (spec tickets-et-documentation-dans-le-paquet, A-32), et
 // `paquet-et-plugin.test.mjs` le juge ; les fiches d'écran sont nées dans le paquet (spec maquette, A-15).
-const PROPRES_AU_PAQUET = ["docs/paquet-des-skills.mjs", "docs/ecrans-regles.mjs", "docs/index-ecrans.mjs", "verify/ecrans.mjs"];
+const PROPRES_AU_PAQUET = ["docs/paquet-des-skills.mjs", "docs/ecrans-regles.mjs", "docs/index-ecrans.mjs", "docs/planches-regles.mjs", "docs/image-planche.mjs", "docs/planche-capture.mjs", "verify/ecrans.mjs"];
 
 test("paquet/scripts/ porte exactement les vingt-quatre copies et les fichiers propres au paquet", () => {
   const presents = readdirSync(join(RACINE, "paquet/scripts"), { recursive: true, withFileTypes: true })

@@ -35,9 +35,9 @@ Si c'est facile à défaire, on le défera. Si ce n'est pas surprenant, personne
 Format retenu : MADR simplifié. Le minimum viable d'une ADR est un paragraphe ; les sections ci-dessous ne se remplissent que quand elles apportent vraiment quelque chose.
 
 ```md
-# <TRI>-<N> — <titre court de la décision>
+# ADR_<CTX>_<TRI>-<n> — <titre court de la décision>
 
-- Statut : proposé | accepté | déprécié | remplacé par `<TRI>-<N>`
+- Statut : proposé | accepté | déprécié | remplacé par `ADR_<CTX>_<TRI>-<n>`
 - Date : AAAA-MM-JJ
 - Décideurs : <qui a tranché>
 - Portée : <ce que ça engage>

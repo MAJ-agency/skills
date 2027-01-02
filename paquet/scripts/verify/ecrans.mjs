@@ -30,21 +30,26 @@ function depotDe(racine) {
 const SANS_CLE = `pas de clé \`maquettes\` dans ${CONTRAT} : la poser, avec \`ecrans\`, \`valideurs\` et \`contextes\``;
 
 /**
- * La trame commune aux deux commandes : les arguments, le réglage, le projet sans la clé. `jouer` reçoit
- * `{ racine, depot, reglage, verifier }` (`verifier` : `--verify` est donné) et rend le code de sortie.
+ * La trame commune aux commandes des écrans : les arguments, le réglage, le projet sans la clé. `admis` est la liste
+ * des arguments admis, ou une fonction qui rend le refus d'une liste d'arguments (`null` : admise). `jouer` reçoit
+ * `{ racine, depot, reglage, args, verifier }` (`verifier` : `--verify` est donné) et rend le code de sortie.
  */
 export function commande(nom, admis, jouer) {
   const args = process.argv.slice(2);
-  const inconnu = args.find((a) => !admis.includes(a));
-  if (inconnu !== undefined) {
-    console.error(`${nom} : argument inconnu « ${inconnu} »`);
+  const juger = typeof admis === 'function' ? admis : (liste) => {
+    const inconnu = liste.find((a) => !admis.includes(a));
+    return inconnu === undefined ? null : `argument inconnu « ${inconnu} »`;
+  };
+  const refus = juger(args);
+  if (refus !== null) {
+    console.error(`${nom} : ${refus}`);
     return 2;
   }
   try {
     const racine = resolve(process.env.PROJET_RACINE || execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).replace(/\n$/, ''));
     const depot = depotDe(racine);
     const reglage = lireReglage(depot);
-    if (reglage) return jouer({ racine, depot, reglage, verifier: args.includes('--verify') });
+    if (reglage) return jouer({ racine, depot, reglage, args, verifier: args.includes('--verify') });
     const fiches = fichesSansReglage(depot);
     if (fiches.length === 0) {
       console.log(`${nom} : pas de clé \`maquettes\` : rien à contrôler`);

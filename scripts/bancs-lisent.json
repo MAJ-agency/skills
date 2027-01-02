@@ -4,6 +4,7 @@
     { "nom": "paquet/ecrans.test.mjs", "lit": [] },
     { "nom": "paquet/index.test.mjs", "lit": [] },
     { "nom": "paquet/maj-scripts.test.mjs", "lit": [] },
+    { "nom": "paquet/planches.test.mjs", "lit": [] },
     { "nom": "paquet/preuves-grille.test.mjs", "lit": [] },
     { "nom": "paquet/preuves.test.mjs", "lit": [] },
     { "nom": "scripts/agent/garde-documentation.test.mjs", "lit": [] },
