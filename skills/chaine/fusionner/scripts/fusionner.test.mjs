@@ -3170,3 +3170,54 @@ test("passer.sh : origin en panne à la lecture du sujet que nomme une livraison
   assert.match(derniereLigne(r), /origin illisible à la lecture de sujet\/lot, que nomme la livraison/);
   assert.deepEqual(d.journal(), []);
 });
+
+// ——— Ticket 4 de defauts-capitaine-precontrole : une discussion de revue ouverte ——————————————————————————————
+const DISCUSSION = [{ path: "docs/seize.md", line: 4 }];
+const DISCUSSIONS_EXIGEES = { exiges: ["qualite"], checks: { "*": { qualite: "SUCCESS" } }, resolutionExigee: ["develop"], protections: { develop: null } };
+const fusionsVues = (d) => ecritures(d).filter((e) => /^PUT .*\/merge$/.test(e));
+
+test("passer.sh, régime 7 : une discussion ouverte pendant la CI, sur une base qui les exige résolues : sortie 4, aucun appel de fusion ; lue illisible à ce moment : sortie 5, aucun renvoi", () => {
+  for (const [plus, statut, motif] of [
+    [{ pendantCi: [{ lectures: 1, pr: 16, discussions: DISCUSSION }] }, 4, /^\[#16\] 1 discussion\(s\) de revue non résolue\(s\) \(docs\/seize\.md:4\) .*\(contrôle juste avant la fusion\)$/],
+    // Une discussion d'une forme inattendue, arrivée à la pose du verrou : la première lecture était bonne.
+    [{ apresCommentaire: { discussions: [{ path: null }] } }, 5, /^\[#16\] GitHub illisible à la lecture des discussions de revue/],
+  ]) {
+    const d = depotJouet();
+    d.branche("feat/seize", "origin/develop", { "docs/seize.md": "16\n" });
+    d.git("switch", "-q", "--detach", "origin/develop");
+    d.github({ ...DISCUSSIONS_EXIGEES, pulls: [pr(16, "feat/seize")], ...plus });
+    const r = d.lancer(script("passer.sh"), "16");
+    assert.equal(r.status, statut, r.stdout + r.stderr);
+    assert.match(r.stdout.trim().split("\n").at(-1), motif);
+    assert.deepEqual(fusionsVues(d), []);
+    assert.equal(d.git("branch", "--list", "capitaine/16"), "", "l'arbre du capitaine est rendu propre");
+  }
+});
+
+test("passer.sh : une discussion déjà ouverte renvoie la PR avant le verrou, la mise à jour et la CI", () => {
+  const d = depotJouet();
+  const sha = d.branche("feat/seize", "origin/develop", { "docs/seize.md": "16\n" });
+  d.branche("develop", "origin/develop", { "docs/z.md": "z\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ ...DISCUSSIONS_EXIGEES, pulls: [pr(16, "feat/seize", { discussions: DISCUSSION })] });
+  const r = d.lancer(script("passer.sh"), "16");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.deepEqual(d.journal(), [], "ni verrou ni écriture");
+  assert.equal(d.git("ls-remote", "origin", "refs/heads/feat/seize").split("\t")[0], sha, "aucune mise à jour");
+});
+
+test("boucle.sh : une discussion ouverte pendant la CI renvoie sa PR, et la boucle continue jusqu'à la suivante", () => {
+  const d = depotJouet();
+  d.publierChaine();
+  for (const nom of ["seize", "dix-sept"]) d.branche(`feat/${nom}`, "origin/develop", { [`docs/${nom}.md`]: `${nom}\n` });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  d.github({ ...DISCUSSIONS_EXIGEES, pulls: [pr(16, "feat/seize"), pr(17, "feat/dix-sept")] });
+  // Ouverte à la pose du verrou, après l'éligibilité : seul le second contrôle la voit.
+  d.github({ apresCommentaire: { discussions: DISCUSSION } });
+  const r = d.lancer(script("boucle.sh"));
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /\(docs\/seize\.md:4\).*\(contrôle juste avant la fusion\)/);
+  assert.match(r.stdout, /FILE VIDE/);
+  assert.deepEqual(fusionsVues(d), ["PUT pulls/17/merge"]);
+  assert.ok(d.etat().pulls.find((p) => p.number === 16).labels.includes("fusion-bloquée"), "renvoyée à sa session");
+});

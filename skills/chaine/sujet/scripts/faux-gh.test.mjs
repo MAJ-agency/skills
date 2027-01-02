@@ -384,3 +384,28 @@ test('faux gh, pages : une PR sans commentaire rend une page vide, comme GitHub'
   d.github({ pulls: [{ number: 1, title: 't', head: 'x', base: 'develop', labels: [], commentaires: [] }] });
   assert.equal(gh(d, 'repos/{owner}/{repo}/issues/1/comments?per_page=100&page=1').stdout, '[]\n');
 });
+
+test('faux gh : les discussions de revue par la route des sessions cloud ou par GraphQL, jamais les deux, et la règle qui les exige résolues', () => {
+  const d = depotJouet();
+  const appel = (...args) => spawnSync('gh', ['api', ...args], { cwd: d.travail, env: d.env, encoding: 'utf8' });
+  const DEPOT = 'repos/{owner}/{repo}';
+  const ROUTE = `${DEPOT}/pulls/1/ccr/review_threads`;
+  const REQUETE = ['graphql', '-f', 'query=query($n: Int!) { reviewThreads }', '-F', 'n=1', '-F', 'curseur=null'];
+  d.github({
+    pulls: [{ number: 1, title: 't', head: 'feat/x', base: 'develop', discussions: [{ path: 'a.md', line: 2, body: 'texte' }] }],
+    resolutionExigee: ['sujet/lot'],
+    protections: { develop: null },
+  });
+  assert.deepEqual(JSON.parse(appel(ROUTE).stdout), [{ resolved: false, outdated: false, path: 'a.md', line: 2, comment_ids: [1] }]);
+  assert.match(appel(...REQUETE).stderr, /HTTP 403/);
+  const exige = (b) => JSON.parse(appel(`${DEPOT}/rules/branches/${b}`).stdout).map((r) => r.parameters.required_review_thread_resolution);
+  assert.deepEqual([exige('sujet%2Flot'), exige('develop')], [[true], []]);
+  assert.match(appel(`${DEPOT}/branches/develop/protection`).stderr, /Branch not protected \(HTTP 404\)/);
+  assert.match(appel(`${DEPOT}/branches/sujet%2Flot/protection`).stderr, /HTTP 403/);
+  d.github({ sansRouteCcr: true });
+  assert.match(appel(ROUTE).stderr, /HTTP 404/);
+  const { nodes, pageInfo } = JSON.parse(appel(...REQUETE).stdout).data.repository.pullRequest.reviewThreads;
+  assert.deepEqual([nodes, pageInfo], [[{ isResolved: false, path: 'a.md', line: 2 }], { hasNextPage: false, endCursor: '1' }]);
+  assert.deepEqual(d.lectures().map((l) => l.chemin).slice(0, 2), ['pulls/1/ccr/review_threads', 'graphql']);
+  assert.deepEqual(d.journal(), [], 'une lecture n’entre pas au journal des écritures');
+});

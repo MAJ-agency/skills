@@ -1488,3 +1488,26 @@ test("à la construction : aucun commit commun entre une PR et le lot ; un objet
     propre(d);
   });
 });
+
+// Ticket 4 de defauts-capitaine-precontrole : une discussion de revue ouverte, develop exigeant qu'elles soient résolues.
+const DISCUSSION = [{ path: "docs/b.md", line: 2 }];
+const DISCUSSIONS_EXIGEES = { resolutionExigee: ["develop"], protections: { develop: null } };
+
+test("une PR à discussion de revue ouverte n'entre pas dans un lot ; les autres y entrent", () => {
+  const prs = [trois[0], { ...trois[1], plus: { discussions: DISCUSSION } }, trois[2]];
+  const { d } = monter(prs, CONTRAT, DISCUSSIONS_EXIGEES);
+  const r = lot(d, 30, 31, 32);
+  assert.equal(r.status, 0, sortie(r));
+  assert.match(r.stdout, /#31 .*éligibilité, sortie 4 : 1 discussion\(s\) de revue non résolue\(s\) \(docs\/b\.md:2\)/);
+  assert.match(r.stdout, /LOT #33 ouvert : \S+, PR 30 32/);
+  assert.equal(pull(d, 31).merged_at, undefined);
+});
+
+test("une discussion ouverte sur une PR du lot pendant sa CI : lot dissous (sortie 5), rien n'entre", () => {
+  const { d } = monter(trois.slice(0, 2), CONTRAT, { ...DISCUSSIONS_EXIGEES, pendantCi: [{ lectures: 1, pr: 31, discussions: DISCUSSION }] });
+  const r = lot(d, 30, 31);
+  assert.equal(r.status, 5, sortie(r));
+  assert.match(dernier(r), /#31 n'est plus éligible juste avant la fusion du lot \(sortie 4 : 1 discussion\(s\) de revue non résolue\(s\) \(docs\/b\.md:2\)/);
+  assert.equal(pull(d, 32).state, "closed");
+  assert.deepEqual(fusions(d), []);
+});
