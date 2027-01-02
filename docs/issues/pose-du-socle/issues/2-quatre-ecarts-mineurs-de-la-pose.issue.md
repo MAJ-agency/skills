@@ -1,6 +1,6 @@
 # Quatre écarts mineurs d'une pose complète
 
-Status: ready-for-agent
+Status: Fait — PR #442
 Type: task
 Modèle: sonnet — deux fragments, deux réglages et leurs tests ; les décisions sont prises ici.
 Blocked by: aucun
