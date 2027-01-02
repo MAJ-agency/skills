@@ -1,6 +1,6 @@
 # L'image d'une planche, la planche d'une capture et le refus d'une ressource externe
 
-Status: ready-for-agent
+Status: Fait — PR #436
 Type: task
 Modèle: sonnet — les formes, les refus et les sorties sont fixés ci-dessous.
 Blocked by: 2
