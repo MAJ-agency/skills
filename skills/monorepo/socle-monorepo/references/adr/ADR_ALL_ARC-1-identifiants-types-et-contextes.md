@@ -2,7 +2,7 @@
 
 - Statut : **accepté**
 - Date : {{DATE}}
-- Portée : tout ce qui se cite dans le dépôt — règles métier, specs et tickets, ADR, design, guides, demandes
+- Portée : tout ce qui se cite dans le dépôt — règles métier, specs et tickets, ADR, design, écrans, guides, demandes
 
 ## Contexte
 
@@ -12,7 +12,7 @@ Deux autres besoins sont venus d'Anchorpost. Une règle appartient à un **conte
 
 ## Décision
 
-**Tout identifiant s'écrit `<TYPE>_<CTX>_<TRI>-<n>`** : le type (`RULE`, `SPEC`, `ADR`, `DSG`, `DOC`, `REQ`), le contexte (`ALL` toujours écrit pour ce qui vaut partout), le trigramme du sujet, le numéro. Un ticket porte l'identifiant de sa spec suivi de `.NN`.
+**Tout identifiant s'écrit `<TYPE>_<CTX>_<TRI>-<n>`** : le type (`RULE`, `SPEC`, `ADR`, `DSG`, `SCR`, `DOC`, `REQ`), le contexte (`ALL` toujours écrit pour ce qui vaut partout), le trigramme du sujet, le numéro. Un ticket porte l'identifiant de sa spec suivi de `.NN`.
 
 - Le type dit **ce que c'est** : `RULE_ALL_XYZ-1` et `SPEC_ALL_XYZ-1` coexistent sans se confondre, et aucun trigramme n'a dû être renommé.
 - Le contexte dit **pour qui** : `RULE_NORD_LIC-05` et `RULE_SUD_LIC-05` sont deux règles. `ALL` s'écrit toujours, même dans un projet à un seul contexte.

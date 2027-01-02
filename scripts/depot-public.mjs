@@ -137,7 +137,7 @@ export function reglesDeLigne(ligne) {
   const responsable = valeurResponsable(ligne);
   if (responsable !== null && responsable !== RESPONSABLE) ajouter(REGLES.responsable, responsable);
   for (const m of ligne.matchAll(/\bclaude-[a-z]+-[A-Za-z0-9-]+\//g)) ajouter(REGLES.branche, m[0]);
-  for (const m of ligne.matchAll(/\b(?:RULE|SPEC|ADR|DSG|DOC|REQ)_([A-Z][A-Z0-9]*)_/g))
+  for (const m of ligne.matchAll(/\b(?:RULE|SPEC|ADR|DSG|SCR|DOC|REQ)_([A-Z][A-Z0-9]*)_/g))
     if (!CONTEXTES.includes(m[1])) ajouter(REGLES.contexte, m[0]);
   // Le contexte en chemin : une lettre minuscule puis ce qui suit jusqu'à une limite de mot ; un gabarit `<ctx>`
   // n'est pas pris (`<` n'est pas une lettre).

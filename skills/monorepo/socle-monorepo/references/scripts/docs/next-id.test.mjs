@@ -127,6 +127,12 @@ test('le numéro est unique par type, contexte et trigramme ; 05 se compte comme
   assert.equal(prochain(d, 'spec', 'all', 'soc'), '2', 'la casse des arguments est indifférente');
 });
 
+test('SCR ALL LIC rend 1 sans écran, puis 4 après la fiche SCR_ALL_LIC-3', () => {
+  assert.equal(prochain(depotJouet({ fichiers: FICHIERS }), 'SCR', 'ALL', 'LIC'), '1');
+  const d = depotJouet({ fichiers: { ...FICHIERS, 'docs/design/ecrans/all/SCR_ALL_LIC-3-contrat.md': '# SCR_ALL_LIC-3\n' } });
+  assert.equal(prochain(d, 'SCR', 'ALL', 'LIC'), '4');
+});
+
 test('un dépôt sans docs/ commence à 1', () => {
   assert.equal(prochain(depotJouet(), 'SPEC', 'ALL', 'SOC'), '1');
 });

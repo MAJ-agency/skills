@@ -50,7 +50,7 @@
  * numéros de PR, les commandes, les sections) ; un renvoi sur une ligne que le diff ne touche pas ; un
  * chemin ambigu dont une des cibles est assez longue, ou dont une cible porte le nom cité ; une ligne
  * qui porte un sha, comptée seulement en non vérifiés ; un `.NN` hors des accents graves, ou d'un texte
- * hors grammaire ; un ADR, un DSG ou un DOC à plusieurs candidats, un ticket ou une spec à plusieurs
+ * hors grammaire ; un ADR, un DSG, un SCR ou un DOC à plusieurs candidats, un ticket ou une spec à plusieurs
  * fichiers hors archive ; un identifiant contenu dans un chemin, qui ne se vérifie que par lui ; un
  * identifiant ou un chemin qu'une annonce couvre à tort, parce qu'il partage la fin du chemin annoncé ;
  * un fichier absent que seuls la spec du texte ou un autre ticket de cette spec annoncent, que `K4` ne

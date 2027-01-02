@@ -24,12 +24,16 @@ import {
   ticketsCites,
 } from './identifiants.mjs';
 
-test('chacun des six types se lit : type, contexte, trigramme, numéro', () => {
-  assert.deepEqual(TYPES, ['RULE', 'SPEC', 'ADR', 'DSG', 'DOC', 'REQ']);
+test('chacun des sept types se lit : type, contexte, trigramme, numéro', () => {
+  assert.deepEqual(TYPES, ['RULE', 'SPEC', 'ADR', 'DSG', 'SCR', 'DOC', 'REQ']);
   assert.deepEqual(lireIdentifiant('RULE_ALL_LIC-3'), { type: 'RULE', contexte: 'ALL', trigramme: 'LIC', n: 3 });
   assert.deepEqual(lireIdentifiant('SPEC_NORD_PAY-3'), { type: 'SPEC', contexte: 'NORD', trigramme: 'PAY', n: 3 });
   assert.deepEqual(lireIdentifiant('ADR_ALL_ARC-11'), { type: 'ADR', contexte: 'ALL', trigramme: 'ARC', n: 11 });
   assert.deepEqual(lireIdentifiant('DSG_ALL_DES-1'), { type: 'DSG', contexte: 'ALL', trigramme: 'DES', n: 1 });
+  assert.deepEqual(lireIdentifiant('SCR_ALL_LIC-3'), { type: 'SCR', contexte: 'ALL', trigramme: 'LIC', n: 3 });
+  assert.deepEqual(lireIdentifiant('SCR_NORD_LIC-05'), { type: 'SCR', contexte: 'NORD', trigramme: 'LIC', n: 5 });
+  assert.equal(lireIdentifiant('SCR_ALL_LIC-3.02'), null, 'un écran n’a pas d’index');
+  assert.equal(lireIdentifiant('SCR_LIC-3'), null);
   assert.deepEqual(lireIdentifiant('DOC_ALL_API-2'), { type: 'DOC', contexte: 'ALL', trigramme: 'API', n: 2 });
   assert.deepEqual(lireIdentifiant('REQ_ALL_LIC-7'), { type: 'REQ', contexte: 'ALL', trigramme: 'LIC', n: 7 });
   assert.deepEqual(lireIdentifiant('rule_u13_li-3'), { type: 'RULE', contexte: 'U13', trigramme: 'LI', n: 3 }, 'casse, contexte à chiffres, trigramme de deux lettres');
@@ -87,6 +91,7 @@ test("l'identifiant en tête d'un fichier, tous types : c'est ce que lit next-id
   assert.equal(identifiantDuFichier('SPEC_ALL_LIC-12-licences.map.md'), 'SPEC_ALL_LIC-12');
   assert.equal(identifiantDuFichier('SPEC_ALL_LIC-12-licences.03.issue.md'), 'SPEC_ALL_LIC-12');
   assert.equal(identifiantDuFichier('DSG_ALL_DES-1-charte.md'), 'DSG_ALL_DES-1');
+  assert.equal(identifiantDuFichier('SCR_ALL_LIC-3-contrat.md'), 'SCR_ALL_LIC-3');
   assert.equal(identifiantDuFichier('ARC-1-nomenclature.md'), null);
   assert.equal(identifiantDuFichier('RULE_ALL_LIC-3x.md'), null);
   assert.equal(identifiantDuFichier('notes.md'), null);
@@ -135,6 +140,7 @@ test('les identifiants cités dans un texte libre, et le ticket d’une PR', () 
     'SPEC_ALL_SOC-1.06',
     'RULE_NORD_LIC-05',
   ]);
+  assert.deepEqual(identifiantsCites('La fiche SCR_ALL_LIC-3 montre le contrat.'), ['SCR_ALL_LIC-3']);
   assert.equal(ticketDeLaPr('feat(api): couche base (SPEC_ALL_SOC-1.03)', 'feat/autre'), 'SPEC_ALL_SOC-1.03');
   assert.equal(ticketDeLaPr('feat(api): couche base', 'feat/spec-all-soc-1-04-couche'), 'SPEC_ALL_SOC-1.04');
   assert.equal(ticketDeLaPr('feat(api): couche base (SOC-1.03)', 'feat/soc-1-03-couche'), null);

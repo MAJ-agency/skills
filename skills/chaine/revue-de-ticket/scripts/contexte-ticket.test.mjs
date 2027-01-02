@@ -142,9 +142,11 @@ test("une ADR, une spec, une demande et un identifiant absent : trouvés ou intr
   const r = lancer(
     depot({
       [TICKET]:
-        "# Couche\n\nStatus: ready-for-agent\nType: task\n\nSelon ADR_ALL_ARC-2, suite de SPEC_ALL_PAY-2, née de REQ_ALL_LIC-7, maquette DSG_ALL_UI-1, guide DOC_ALL_GUI-1.\n",
+        "# Couche\n\nStatus: ready-for-agent\nType: task\n\nSelon ADR_ALL_ARC-2, suite de SPEC_ALL_PAY-2, née de REQ_ALL_LIC-7, maquette DSG_ALL_UI-1, guide DOC_ALL_GUI-1, écran SCR_ALL_LIC-3.\n",
       "docs/adr/ADR_ALL_ARC-2-transactions.md": "# ADR_ALL_ARC-2 — Transactions\n",
       "docs/adr/ADR_ALL_ARC-20-autre.md": "# ADR_ALL_ARC-20 — Autre\n",
+      "docs/design/ecrans/all/SCR_ALL_LIC-3-contrat.md": "# SCR_ALL_LIC-3 — Contrat\n",
+      "docs/design/planches/SCR_ALL_LIC-3.normal.html": "<h1>planche</h1>\n",
       "docs/features/paiement/all/SPEC_ALL_PAY-2-paiement.spec.md":
         "# SPEC_ALL_PAY-2 — Paiement\n",
       "docs/demandes/all/REQ_ALL_LIC-7-licence-famille.md":
@@ -171,6 +173,11 @@ test("une ADR, une spec, une demande et un identifiant absent : trouvés ou intr
   assert.match(
     section(o, "DSG_ALL_UI-1"),
     /### DSG_ALL_UI-1 \(design\)\n- introuvable : docs\/\*\*\/DSG_ALL_UI-1-\*/,
+  );
+  assert.match(
+    section(o, "SCR_ALL_LIC-3"),
+    /### SCR_ALL_LIC-3 \(écran\)\n- trouvé : docs\/design\/ecrans\/all\/SCR_ALL_LIC-3-contrat\.md — SCR_ALL_LIC-3 — Contrat\n*$/,
+    "la planche n'est pas un candidat",
   );
   assert.match(
     section(o, "DOC_ALL_GUI-1"),

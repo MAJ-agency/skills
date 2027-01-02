@@ -6,7 +6,7 @@
  *   <TYPE>_<CTX>_<TRI>-<n>         RULE_ALL_LIC-3 · SPEC_NORD_PAY-3 · ADR_ALL_ARC-11
  *   <TYPE>_<CTX>_<TRI>-<n>.<NN>    SPEC_NORD_PAY-3.02   (un ticket : sa spec, puis l'index)
  *
- *   TYPE  l'un des six : RULE, SPEC, ADR, DSG, DOC, REQ
+ *   TYPE  l'un des sept : RULE, SPEC, ADR, DSG, SCR, DOC, REQ
  *   CTX   le contexte, `ALL` toujours écrit : [A-Z][A-Z0-9]*
  *   TRI   le sujet, 2 à 4 lettres majuscules
  *   n     la séquence, unique par type, contexte et trigramme ; un identifiant existant garde ses
@@ -14,15 +14,15 @@
  *   NN    l'index d'un ticket dans sa spec, deux chiffres
  *
  *   fichiers  RULE_<CTX>_<TRI>-<n>.md (sans slug) · SPEC_…-<slug>.spec.md, .map.md ·
- *             issues/SPEC_…-<slug>.<NN>.issue.md · ADR_…-<slug>.md, DSG_…, DOC_…, REQ_…
+ *             issues/SPEC_…-<slug>.<NN>.issue.md · ADR_…-<slug>.md, DSG_…, SCR_…, DOC_…, REQ_…
  *   branche   l'identifiant en minuscules, tirets bas et point devenus tirets : `spec-all-soc-1-03`
  *
  * L'ancienne forme (`SOC-1`, `ALL-FOF-12.03`) n'est lue nulle part ici : `migrer-tickets.mjs` seul
  * la connaît, pour la convertir.
  */
 
-/** Les six types de la nomenclature. */
-export const TYPES = ['RULE', 'SPEC', 'ADR', 'DSG', 'DOC', 'REQ'];
+/** Les sept types de la nomenclature. */
+export const TYPES = ['RULE', 'SPEC', 'ADR', 'DSG', 'SCR', 'DOC', 'REQ'];
 /** Contexte : `ALL`, `NORD`. */
 export const CONTEXTE = '[A-Z][A-Z0-9]*';
 /** Trigramme du sujet : `LIC`, `ARC`, `PLA`. */
