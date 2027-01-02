@@ -1,6 +1,6 @@
 # Le skill `maquette`, son exemple et la pose de la clé `maquettes`
 
-Status: ready-for-agent
+Status: Fait — PR #446
 Type: task
 Modèle: opus — le texte d'un skill que d'autres sessions suivront à la lettre ; peu de code.
 Blocked by: 2, 3
@@ -157,3 +157,12 @@ Dans `scripts/maquette.test.mjs`, à créer, sauf mention. Le dépôt jouet reç
 - 2027-01-02 — Ticket écrit par l'architecte, le ticket 3 livré.
 - 2027-01-02 — Relu seul avant le code : six bloquants, puis deux au second tour sur les corrections, tous corrigés ; les doutes aussi, sauf un relevé sans suite, le commit modèle que l'agent ne peut pas lire — maj-skills:axe-de-relecture, Sonnet.
 - 2027-01-02 — Contre-relecture de la PR : quatre bloquants et six doutes, corrigés — maj-skills:axe-de-relecture, Sonnet.
+- 2027-01-02 — Codé. Choix pris pendant l'écriture, sous la décision 17 :
+  - La pose met aussi à jour `.gitattributes` (`index-fusion.mjs ecrire`) et la déclaration du contrôle dans `scripts/chemins-documentation.json`, quand le projet a ces fichiers. Sans cela, les contrôles du socle refusent l'entrée que la pose ajoute.
+  - À l'enregistrement, la spec et le ticket citent l'écran avant que l'index soit refait, parce que l'index lit ces citations.
+  - Quand plusieurs propositions se montrent, celle que le skill recommande est dans la fiche. Les autres sont dans le canevas seul, sous le nom `proposition-b.<nom de la planche>`. Raison : le contrôle `ecrans` refuse une planche `SCR_…` que la fiche ne liste pas.
+  - Ce qui vaut validation d'un écran vaut aussi pour un persona, le tri d'une repasse et la page « Design system ».
+  - `dessin.md` montre les clés facultatives de la fiche, que l'exemple ne porte pas : aucune commande ne les énumère.
+  - Une image non commitée, prise pour montrer un écart, se refait au lieu d'être rendue par git.
+- 2027-01-02 — Instructions des types « Design » et « Design System » lues le même jour par l'outil qui décrit un type. Le premier demande un moteur dans chaque planche, une première planche nommée `Main.dc.html`, des polices envoyées à part et un artefact « Design System » : `canevas.md` dit ce qui l'emporte. L'entrée des jetons dans l'index y suppose l'adresse d'un second artefact ; la spec (fait 8) s'en passe, la forme exacte de cette entrée reste à vérifier au premier essai.
+- 2027-01-02 — Exemple joué hors du dépôt avec le Playwright et le Chromium du conteneur : image faite et regardée, index écrit, `ecrans` sans écart. Aucun canevas créé.

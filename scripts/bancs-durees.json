@@ -22,6 +22,7 @@
   "scripts/dossiers-poses.test.mjs": 1,
   "scripts/frontieres-entre-modules.test.mjs": 19,
   "scripts/lecture-du-registre.test.mjs": 1,
+  "scripts/maquette.test.mjs": 1,
   "scripts/mobile-en-ci.test.mjs": 1,
   "scripts/nettoyage-des-bancs.test.mjs": 8,
   "scripts/noms-de-projets.test.mjs": 1,

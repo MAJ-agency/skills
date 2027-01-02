@@ -1,0 +1,38 @@
+{
+  "name": "Exemple",
+  "version": 1,
+  "color": {
+    "themes": [{ "id": "light", "name": "Clair" }],
+    "tokens": [
+      { "name": "fond", "value": { "light": "#f8fafc" }, "usage": "Fond de la page." },
+      { "name": "surface", "value": { "light": "#ffffff" }, "usage": "Fond d'une carte et du bandeau." },
+      { "name": "encre", "value": { "light": "#1f2937" }, "usage": "Texte courant et titres." },
+      { "name": "encre-douce", "value": { "light": "#4b5563" }, "usage": "Libellé à côté d'une valeur." },
+      { "name": "trait", "value": { "light": "#d1d5db" }, "usage": "Séparation entre deux lignes." },
+      { "name": "accent", "value": { "light": "#1d4ed8" }, "usage": "Action principale et liens." },
+      { "name": "succes", "value": { "light": "#166534" }, "usage": "Confirmation d'un geste réussi." }
+    ]
+  },
+  "type": {
+    "families": { "sans": "Inter, sans-serif" },
+    "groups": [
+      {
+        "name": "Textes",
+        "family": "sans",
+        "styles": [
+          { "name": "titre", "fontSize": "28px", "lineHeight": "36px", "fontWeight": 600 },
+          { "name": "corps", "fontSize": "15px", "lineHeight": "22px", "fontWeight": 400 }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "tokens": [
+      { "name": "espace-4", "value": "16px", "usage": "Marge d'une carte." },
+      { "name": "espace-8", "value": "32px", "usage": "Espace entre deux blocs." }
+    ]
+  },
+  "radius": {
+    "tokens": [{ "name": "rayon-moyen", "value": "8px", "usage": "Boutons et cartes." }]
+  }
+}

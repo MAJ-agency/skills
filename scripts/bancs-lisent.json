@@ -26,6 +26,7 @@
     { "nom": "scripts/empreintes-des-scripts.test.mjs", "lit": [] },
     { "nom": "scripts/frontieres-entre-modules.test.mjs", "lit": [] },
     { "nom": "scripts/lecture-du-registre.test.mjs", "lit": ["README.md", "skills/*/*/SKILL.md"] },
+    { "nom": "scripts/maquette.test.mjs", "lit": ["docs/issues/maquette/maquette.spec.md", "skills/chaine/maquette/SKILL.md"] },
     { "nom": "scripts/mobile-en-ci.test.mjs", "lit": [] },
     { "nom": "scripts/nettoyage-des-bancs.test.mjs", "lit": [] },
     { "nom": "scripts/noms-de-projets.test.mjs", "lit": [] },
