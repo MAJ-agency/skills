@@ -4,13 +4,13 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: suivi — chantier 1 : spec validée (P-26, P-28), tickets 1 et 2 livrés, ticket 3 écrit
+Phase: suivi — chantier 1 : spec validée (P-26, P-28), tickets 1 et 2 livrés, ticket 3 en cours
 Responsable: le responsable du produit
-Architecte: à reprendre (`## Passation`) ; avant, architecte maquettes du 2027-01-01
+Architecte: architecte maquettes du 2027-01-02 ; avant, architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
 Dépôts: `MAJ-agency/skills` (le skill et ce qu'il pose) ; `MAJ-agency/anchorpost` (l'affichage d'un écran) ; le projet pilote et un projet à plusieurs contextes, lus pour l'instant sans écriture
 Source: la conversation du produit avec cette session (2027-01-01), résumée dans `## Source` — entrée brute, ni spec ni décision
-Capitaines: `skills` : capitaine skills du 2027-01-01, pour tous les programmes ; `anchorpost` : idem
+Capitaines: `skills` : capitaine skills du 2027-01-02, lancé par l'architecte de `preuves-sans-anchorpost`, pour tous les programmes ; `anchorpost` : aucun suivi par ce programme avant le chantier 3
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -23,7 +23,7 @@ L'ordre est celui de P-8.
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), tickets 1 et 2 livrés, ticket 3 écrit |
+| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), tickets 1 et 2 livrés, ticket 3 en cours |
 | 2   | La repasse du projet pilote, module par module | projet pilote | — | — | — | après le 1 |
 | 3   | L'affichage d'un écran dans Anchorpost | `anchorpost` | — | — | — | après le 2 |
 | 4   | La revue d'ergonomie par persona | `skills` | — | — | — | après le 3 |
@@ -99,21 +99,18 @@ Après le grilling :
 
 | Rôle       | Ticket | Session                              | Modèle | Contexte max | Coût $    |
 | ---------- | ------ | ------------------------------------ | ------ | ------------ | --------- |
-| architecte | —      | architecte maquettes du 2027-01-01   | —      | à relever    | à relever |
+| architecte | —      | architecte maquettes du 2027-01-01   | —      | 259 000      | 60,85     |
+| architecte | —      | architecte maquettes du 2027-01-02   | —      | à relever    | à relever |
 | ticket | 1 | skills maquette 1 du 2027-01-02 | Sonnet | 270 000 | 4,39 |
 | ticket | 2 | skills maquette 2 du 2027-01-02 | Sonnet | 319 000 | 5,41 |
+| ticket | 3 | skills maquette 3 du 2027-01-02 | Sonnet | à relever | à relever |
 
 ## Passation
 
-Écrite le 2027-01-02 : le produit change d'architecte, la session de suite s'ouvre depuis un autre compte.
+Reprise faite le 2027-01-02 (`## Journal`). Ce qui reste dû :
 
-- **Chantier 1.** Tickets 1 et 2 dans `main`. Le ticket 3 est prêt et n'est pas commencé (`## Journal`, 2027-01-02) ; aucune branche n'existe pour lui. Les tickets 4 à 7 restent à écrire, chacun quand son tour vient.
-- **Chantiers 2 à 4.** Pas commencés.
-- **Ce qui attend le produit.** Rien. Aucune question posée n'est sans réponse.
-- **Sessions en vie.** Aucune du programme. Le capitaine de `skills` sert tous les programmes et reste sur l'ancien compte : il lit les ordres sur les PR, pas l'auteur.
-- **Accords.** L'architecte du programme `preuves-sans-anchorpost` laisse passer le ticket 3 avant ses tickets `strategie-de-ci` 18 et `standard-documentation` 9, et prévient avant d'en lancer un. Les annonces qui lui sont dues avant les tickets 5 et 6 : spec, « Ordre de la mise en œuvre ».
-- **À part.** L'analyse complète de la CI du projet pilote, due depuis le relevé du 2027-01-01, n'est pas faite.
-- **L'environnement de la suite.** Les quatre dépôts de la fiche, avec le droit de pousser sur `skills`. Le canevas d'essai appartient à l'ancien compte ; il ne sert plus, son résultat est dans la spec (fait 8).
+- **Accords.** Trois tickets de l'architecte de `preuves-sans-anchorpost` attendent que le ticket 3 soit dans `main` : `strategie-de-ci` 18, `standard-documentation` 9 et `lecture-blocked-by` 1. Le prévenir à ce moment-là. Les annonces qui lui sont dues avant les tickets 5 et 6 : spec, « Ordre de la mise en œuvre ».
+- **À part.** L'analyse complète de la CI du projet pilote, due depuis le relevé du 2027-01-01.
 
 ## Journal
 
@@ -135,3 +132,5 @@ Après le grilling :
 - 2027-01-02 — Ticket 2 livré : MAJ-agency/skills#429 ; paquet 0.4.0. Quatre tours de contre-relecture, suite complète verte. Un premier ordre de fusion retiré : l'analyse de sécurité de GitHub était rouge sur le sommet et n'avait pas été lue ; un ordre ne se donne plus sans avoir lu tous les contrôles du sommet, brouillon compris. Deux cas de banc et une précision de retrait passent au ticket 3, écrit, relu seul avant le code : cinq bloquants et quatre doutes corrigés.
 - 2027-01-02 — MAJ-agency/skills#430 (ticket 3, carte) fusionnée, `a3cd7818`. Session du ticket 3 créée à 12 h 53 UTC, jamais démarrée : limite de sessions du compte, encore atteinte après la libération de trois places. Archivée pour qu'elle ne parte pas en double.
 - 2027-01-02 — Passation à un nouvel architecte, autre compte, décidée par le produit.
+- 2027-01-02 — Reprise par un nouvel architecte, autre compte. Plugin 11.1.0, à jour. Écart avec la passation : le capitaine de l'ancien compte s'est arrêté ; l'architecte de `preuves-sans-anchorpost`, repris lui aussi, en a relancé un pour tous les programmes, et aucun second n'est lancé. Le coût de l'architecte sortant est son dernier relevé avant l'arrêt.
+- 2027-01-02 — Session du ticket 3 lancée à 15 h 57 UTC, aucun fichier commun avec le ticket en cours de l'autre programme. Son architecte est prévenu.
