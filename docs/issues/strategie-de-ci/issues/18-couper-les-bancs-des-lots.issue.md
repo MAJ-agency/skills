@@ -1,6 +1,6 @@
 # `lots.test.mjs` est coupé en trois fichiers
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#445
 Type: task
 Modèle: sonnet — un déplacement de tests sans changement ; la preuve est mécanique.
 Blocked by: ticket 3 de `tests-des-scripts-copies` (PR MAJ-agency/skills#420), qui change les listes où un test se déclare
