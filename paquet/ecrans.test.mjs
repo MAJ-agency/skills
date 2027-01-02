@@ -321,12 +321,13 @@ test("les planches d'une fiche", () => {
   const orpheline = `${PLANCHES}/${planche("SCR_ALL_LIC-5")}`;
   const mauvaise = `${PLANCHES}/SCR_brouillon.html`;
   const nonListee = `${PLANCHES}/${planche(L1, "vide")}`;
-  refuse(
+  const stderr = refuse(
     depot({ ...ecran(L1), [orpheline]: "x\n", [mauvaise]: "x\n", [nonListee]: "x\n", [`${PLANCHES}/libre.html`]: "x\n", [`${PLANCHES}/${L1}.png`]: "x" }),
     [orpheline, /sans fiche/],
     [mauvaise, /sans fiche/],
     [nonListee, /ne liste pas/],
   );
+  assert.doesNotMatch(stderr, /libre\.html|\.png/);
   passe(depot({ ...ecran(L1, { retired: { date: "2027-01-03", reason: "x" } }), [nonListee]: "x\n" }));
 
   // Un ancien nom, qui sert deux états.
@@ -363,6 +364,73 @@ test("l'état d'un écran", () => {
   assert.equal(etatEcrit({ ...ecran(L1, { retired }), [chemin]: "autre\n" }), "retiré");
   assert.equal(etatEcrit(ecran(L1, { retired, validation: undefined })), "retiré");
   assert.equal(etatEcrit({ [F1]: texteDeFiche(entete(L1, { validation: undefined })) }), "brouillon");
+});
+
+test("ce que le contrôle accepte", () => {
+  const e = entete(L1);
+  passe(depot(ecran(L1, { validation: undefined })));
+  passe(depot(ecran(L1, { validation: { ...e.validation, delegated: true } })));
+  // Un écran retiré est jugé sur son en-tête seul : ni ses planches ni leurs empreintes.
+  const retire = { [F1]: texteDeFiche(entete(L1, { retired: { date: "2027-01-03", reason: "x" } })) };
+  const racine = depot(retire);
+  passe(racine);
+  ecrire(racine, `${PLANCHES}/${e.boards[0].file}`, "modifiée\n");
+  passe(racine);
+});
+
+test("des planches aux contenus échangés", () => {
+  const e = entete(L1);
+  const [a, b] = [e.boards[0].file, planche(L1, "vide")];
+  const deux = entete(L1, {
+    boards: [e.boards[0], { file: b, state: "vide", device: "ordinateur" }],
+    notApplicable: e.notApplicable.filter((x) => x.state !== "vide"),
+    validation: { ...e.validation, boards: [a, b].map((file) => ({ file, sha256: empreinte(contenu(file)) })) },
+  });
+  passe(depot({ [F1]: texteDeFiche(deux), [`${PLANCHES}/${a}`]: contenu(a), [`${PLANCHES}/${b}`]: contenu(b) }));
+  refuse(depot({ [F1]: texteDeFiche(deux), [`${PLANCHES}/${a}`]: contenu(b), [`${PLANCHES}/${b}`]: contenu(a) }), [F1, /à revalider/]);
+});
+
+test("les zéros d'un numéro ne font pas un autre écran", () => {
+  const double = "SCR_ALL_LIC-01";
+  const autre = cheminDeFiche(double);
+  refuse(depot({ ...ecran(L1), ...ecran(double) }), [F1, /déjà porté par/]);
+  const racine = depot({ ...ecran(L1), [SPEC]: "## Écrans\n\nSCR_ALL_LIC-01\n" });
+  passe(racine);
+  assert.equal(index(racine).status, 0);
+  assert.match(readFileSync(join(racine, INDEX), "utf8"), /\| \[SPEC_ALL_LIC-1\]/);
+  assert.equal(existsSync(join(racine, autre)), false);
+});
+
+test("un bloc de code ouvert sur la ligne d'une puce", () => {
+  const puce = "- ```\n  SCR_ALL_LIC-9\n  ```\n\nSCR_ALL_LIC-1\n";
+  const jamaisFerme = "1. ~~~\n   SCR_ALL_LIC-9\n\nSCR_ALL_LIC-2\n";
+  for (const fin of ["\n", "\r\n"]) {
+    const racine = depot({
+      [SPEC]: `## Écrans\n\n${puce}\n${jamaisFerme}`.replaceAll("\n", fin),
+      [PARCOURS]: "# Parcours\n\n- ```\n  exemple\n  ```\n- **Voir** : SCR_ALL_LIC-3".replaceAll("\n", fin),
+    });
+    const stderr = refuse(racine, [SPEC, /cite SCR_ALL_LIC-1,/], [SPEC, /cite SCR_ALL_LIC-2,/], [PARCOURS, /cite SCR_ALL_LIC-3,/]);
+    assert.doesNotMatch(stderr, /SCR_ALL_LIC-9|sans nom/);
+  }
+});
+
+test("la racine donnée par PROJET_RACINE, et des noms accentués à espace", () => {
+  const nom = "liste des adhérents.html";
+  const e = entete(L1);
+  const racine = depot({
+    ...ecran(L1, {
+      boards: [{ file: nom, state: "normal", device: "ordinateur" }],
+      validation: { ...e.validation, boards: [{ file: nom, sha256: empreinte(contenu(nom)) }] },
+    }),
+    "docs/mes écrans # 100% | ?.spec.md": "## Écrans\n\nSCR_ALL_LIC-1\n",
+  });
+  const ailleurs = depot({}, false);
+  for (const args of [["ecrans"], ["index-ecrans"]]) {
+    const r = spawnSync(process.execPath, [COMMANDE, ...args], { cwd: ailleurs, env: { ...ENV, PROJET_RACINE: racine }, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+  }
+  assert.equal(existsSync(join(ailleurs, INDEX)), false);
+  assert.ok(readFileSync(join(racine, INDEX), "utf8").includes("[mes écrans # 100% \\| ?](../../mes%20écrans%20%23%20100%25%20%7C%20%3F.spec.md)"));
 });
 
 test("une planche changée après la validation", () => {

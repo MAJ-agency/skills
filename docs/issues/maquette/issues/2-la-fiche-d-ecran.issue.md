@@ -166,3 +166,6 @@ Toutes dans `paquet/ecrans.test.mjs`, à créer, sur un dépôt jouet, par la co
   - Les deux commandes refusent en code 2 un argument qu'elles ne connaissent pas.
   - Un fichier nommé par `charte`, `personas` ou `parcours` et ignoré par git compte comme absent (décision 12).
   - `ecartsRegles` n'est pas appelée : ses messages parlent d'un ticket et d'une ligne `Règles:`. Les deux cas qu'elle dit sont réécrits pour une fiche.
+- 2027-01-02 — Tranché par l'architecte à la contre-relecture :
+  - `SCR_ALL_LIC-1` et `SCR_ALL_LIC-01` sont le même écran, comme le lit `identifiants.mjs` : deux fiches sont un doublon.
+  - Un bloc de code ouvert sur la ligne d'une puce se ferme comme un autre, et au plus tard avec l'élément : les citations qui suivent se lisent.

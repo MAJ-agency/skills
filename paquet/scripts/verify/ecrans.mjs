@@ -31,7 +31,7 @@ const SANS_CLE = `pas de clé \`maquettes\` dans ${CONTRAT} : la poser, avec \`e
 
 /**
  * La trame commune aux deux commandes : les arguments, le réglage, le projet sans la clé. `jouer` reçoit
- * `{ racine, depot, reglage }` et rend le code de sortie.
+ * `{ racine, depot, reglage, verifier }` (`verifier` : `--verify` est donné) et rend le code de sortie.
  */
 export function commande(nom, admis, jouer) {
   const args = process.argv.slice(2);

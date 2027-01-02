@@ -24,7 +24,7 @@ const COPIES = {
     [DOCUMENTER]: ["documentation", "documentation-regles"],
   },
 };
-// Sans original. `paquet-des-skills.mjs` diffère à dessein de celui du skill tickets (spec paquet-des-skills, A-32), et
+// Sans original. `paquet-des-skills.mjs` diffère à dessein de celui du skill tickets (spec tickets-et-documentation-dans-le-paquet, A-32), et
 // `paquet-et-plugin.test.mjs` le juge ; les fiches d'écran sont nées dans le paquet (spec maquette, A-15).
 const PROPRES_AU_PAQUET = ["docs/paquet-des-skills.mjs", "docs/ecrans-regles.mjs", "docs/index-ecrans.mjs", "verify/ecrans.mjs"];
 

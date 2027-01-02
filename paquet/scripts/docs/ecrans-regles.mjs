@@ -23,6 +23,12 @@ const DEBUT_DE_PLANCHE = new RegExp(`^(${SCR})(?![A-Za-z0-9_])`);
 const SCR_CITE = new RegExp(`(?<![A-Za-z0-9_])${SCR}(?![A-Za-z0-9_])`, 'g');
 const REGLE_SEULE = new RegExp(`^${REGLE}$`);
 
+/** Le même écran quels que soient les zéros de son numéro : `SCR_ALL_LIC-01` est `SCR_ALL_LIC-1` (`identifiants.mjs`). */
+const canonique = (id) => {
+  const { contexte, trigramme, n } = lireIdentifiant(id);
+  return `SCR_${contexte}_${trigramme}-${n}`;
+};
+
 const comparer = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !('nu' in v);
 const estTexte = (v) => typeof v === 'string' && v.trim() !== '';
@@ -255,14 +261,22 @@ export function etatDeLEcran(e, empreinteDe) {
 /** Les lignes d'un document, celles d'un bloc de code (délimité, ou en retrait hors d'une liste) vidées. */
 export function lignesHorsCode(texte) {
   let cloture = null; // la marque qui a ouvert le bloc délimité
+  let retraitDuBloc = 0; // ouvert sur la ligne d'une puce : le retrait du texte de l'élément, où le bloc finit aussi
   let enRetrait = false;
   let dansUneListe = false;
   let apresVide = true;
   return texte.split(/\r?\n/).map((ligne) => {
-    const marque = /^\s*(`{3,}|~{3,})(.*)$/.exec(ligne);
+    // `puce` : ce qui précède la marque quand le bloc s'ouvre sur la ligne d'un élément de liste.
+    const marque = /^\s*((?:(?:[-*+]|\d+[.)])[ \t]+)?)(`{3,}|~{3,})(.*)$/.exec(ligne);
+    const [, puce, signes, suite] = marque ?? [];
     if (cloture) {
-      if (marque && marque[1][0] === cloture[0] && marque[1].length >= cloture.length && marque[2].trim() === '') cloture = null;
-      return '';
+      // Un bloc ouvert dans un élément de liste, et jamais fermé, finit avec l'élément.
+      const sorti = ligne.trim() !== '' && ligne.length - ligne.trimStart().length < retraitDuBloc;
+      if (!sorti) {
+        if (marque && !puce && signes[0] === cloture[0] && signes.length >= cloture.length && suite.trim() === '') cloture = null;
+        return '';
+      }
+      cloture = null;
     }
     if (ligne.trim() === '') {
       apresVide = true;
@@ -276,9 +290,12 @@ export function lignesHorsCode(texte) {
     }
     enRetrait = false;
     apresVide = false;
-    if (marque && !(marque[1][0] === '`' && marque[2].includes('`'))) {
-      cloture = marque[1];
-      return '';
+    if (marque && !(signes[0] === '`' && suite.includes('`'))) {
+      cloture = signes;
+      retraitDuBloc = puce ? ligne.indexOf(signes) : 0;
+      if (puce) dansUneListe = true;
+      // La puce reste : l'élément commence là.
+      return ligne.slice(0, ligne.indexOf(signes));
     }
     if (/^ {0,3}(?:[-*+]|\d+[.)])\s/.test(ligne)) dansUneListe = true;
     else if (!/^\s/.test(ligne)) dansUneListe = false;
@@ -286,7 +303,7 @@ export function lignesHorsCode(texte) {
   });
 }
 
-const ecransDe = (texte) => [...new Set(texte.match(SCR_CITE) ?? [])];
+const ecransDe = (texte) => [...new Set((texte.match(SCR_CITE) ?? []).map(canonique))];
 
 /** Les écrans qu'une spec cite dans sa section `## Écrans`. */
 export function citationsDeSpec(texte) {
@@ -426,7 +443,7 @@ export function ecartsDuProjet(projet, reglage) {
   // Les fiches d'un identifiant : celui de l'en-tête, ou celui du nom quand l'en-tête ne se lit pas.
   const parId = new Map();
   for (const f of fiches) {
-    const id = f.entete?.id ?? f.idDuNom;
+    const id = canonique(f.entete?.id ?? f.idDuNom);
     parId.set(id, [...(parId.get(id) ?? []), f]);
   }
   for (const [id, memes] of parId) {
@@ -438,7 +455,7 @@ export function ecartsDuProjet(projet, reglage) {
     const e = f.entete;
     if (!e) continue;
     const { contexte } = lireIdentifiant(e.id);
-    if (e.id !== f.idDuNom) dire(f.chemin, `identifiant ${e.id} différent de celui du nom du fichier (${f.idDuNom})`);
+    if (canonique(e.id) !== canonique(f.idDuNom)) dire(f.chemin, `identifiant ${e.id} différent de celui du nom du fichier (${f.idDuNom})`);
     if (f.dossier !== dossierDuContexte(contexte)) dire(f.chemin, `${e.id} se range dans ${DOSSIER}/${dossierDuContexte(contexte)}/`);
 
     for (const regle of e.rules) {
@@ -448,7 +465,7 @@ export function ecartsDuProjet(projet, reglage) {
     }
 
     if (e.commonScreen) {
-      const communs = parId.get(e.commonScreen);
+      const communs = parId.get(canonique(e.commonScreen));
       if (contexte === 'ALL') dire(f.chemin, 'un écran de ALL ne porte pas de `commonScreen`');
       if (lireIdentifiant(e.commonScreen).contexte !== 'ALL') dire(f.chemin, `commonScreen ${e.commonScreen} : l'écran commun est du contexte ALL`);
       if (!communs) dire(f.chemin, `commonScreen ${e.commonScreen} : aucune fiche`);
@@ -473,7 +490,7 @@ export function ecartsDuProjet(projet, reglage) {
     const nom = posix.basename(chemin);
     if (!nom.startsWith('SCR_') || !nom.endsWith('.html')) continue;
     const id = DEBUT_DE_PLANCHE.exec(nom)?.[1];
-    const siennes = parId.get(id);
+    const siennes = id && parId.get(canonique(id));
     if (!siennes) dire(chemin, 'planche sans fiche d\'écran');
     else if (siennes.some((f) => !f.entete || f.etat === 'retiré')) continue;
     else if (!siennes.some((f) => f.entete.boards.some((b) => chemin === `${PLANCHES}/${b.file}`))) dire(chemin, `planche que la fiche ${siennes[0].chemin} ne liste pas`);
@@ -491,7 +508,7 @@ export function ecartsDuProjet(projet, reglage) {
 // ── L'index ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const echapper = (texte) => texte.replaceAll('\\', '\\\\').replaceAll('|', '\\|');
-const adresse = (chemin) => posix.relative(DOSSIER, chemin).replace(/[ ()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const adresse = (chemin) => posix.relative(DOSSIER, chemin).replace(/[ ()#?%|]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const lien = (nom, chemin) => `[${echapper(nom).replace(/[[\]]/g, '\\$&')}](${adresse(chemin)})`;
 const cellule = (entrees) => [...new Set(entrees)].join(', ') || '—';
 // L'ordre des noms, leurs nombres lus comme des nombres : `SPEC_ALL_LIC-9` avant `SPEC_ALL_LIC-10`.
@@ -532,7 +549,7 @@ export function indexEnMarkdown({ fiches, regles, specs, tickets, parcours }) {
       module = e.module;
       out.push('', `## ${module}`, '', '| Écran | Titre | État | Règles | Specs | Tickets | Parcours |', '| --- | --- | --- | --- | --- | --- | --- |');
     }
-    const liens = (documents) => cellule(citant(documents, e.id).sort(parNom).map((d) => lien(d.nom, d.chemin)));
+    const liens = (documents) => cellule(citant(documents, canonique(e.id)).sort(parNom).map((d) => lien(d.nom, d.chemin)));
     out.push(
       `| ${[
         lien(e.id, f.chemin),
@@ -542,7 +559,7 @@ export function indexEnMarkdown({ fiches, regles, specs, tickets, parcours }) {
         liens(specs),
         liens(tickets),
         // L'ordre des parcours : celui des contextes, puis de leur document.
-        cellule(citant(parcours, e.id).filter((p) => p.nom !== null).map((p) => lien(p.nom, p.chemin))),
+        cellule(citant(parcours, canonique(e.id)).filter((p) => p.nom !== null).map((p) => lien(p.nom, p.chemin))),
       ].join(' | ')} |`,
     );
   }
