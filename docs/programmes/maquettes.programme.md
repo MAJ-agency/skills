@@ -73,7 +73,7 @@ Après le grilling :
 
 - P-26 — La spec du chantier 1 est validée ; sa mise en œuvre se décide avec l'architecte qui crée le paquet des skills (`docs/programmes/preuves-sans-anchorpost.programme.md`). Écrit dans la spec, A-15 à A-20, et dans `## Chantiers`.
 - P-27 — Le programme ouvre ses PR dans `MAJ-agency/skills`, d'abord celle de la spec et de la carte, puis une par ticket, et l'architecte en donne l'ordre de fusion une fois chacune relue. Écrit dans cette ligne seule.
-- P-28 — Le 2027-01-02 : le découpage en sept tickets, les trois ajouts à la spec et le lancement du ticket 1 dans une session neuve. Écrit dans la spec, « Ordre de la mise en œuvre », « Qui valide, et quand », A-23 et A-25.
+- P-28 — Le 2027-01-02, le découpage en sept tickets, les trois ajouts à la spec et le lancement du ticket 1 dans une session neuve sont validés. Écrit dans la spec, « Ordre de la mise en œuvre », « Qui valide, et quand », A-23 et A-25.
 
 ## Fog
 
