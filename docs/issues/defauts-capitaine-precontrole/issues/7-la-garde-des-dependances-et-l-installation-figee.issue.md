@@ -1,6 +1,6 @@
 # La garde des dépendances laisse passer une installation figée, même enchaînée
 
-Status: needs-triage
+Status: needs-info
 Type: défaut
 Blocked by: —
 
@@ -16,3 +16,5 @@ Relevé dans un projet, pas rejoué ici. Le hook d'agent qui garde les dépendan
 - La forme exacte de la commande refusée, à demander au projet.
 
 ## Comments
+
+- 2027-01-01 — Le projet précise : la commande est refusée enchaînée par `&&`, et passe seule. Rejoué sur `decisionCommande` en 11.0.2, elle passe partout : seule, avant ou après `&&`, redirigée, ou suivie d'un tube. Le refus vient donc d'une copie plus ancienne ou d'une autre partie de la ligne. Attend la ligne exacte refusée et la version de la copie ; sans elles après la prochaine repose du projet, `wontfix`.
