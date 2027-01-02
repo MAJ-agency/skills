@@ -2,6 +2,21 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 11.1.1 — 2027-01-02
+
+Spec `docs/issues/tests-des-scripts-copies/`, ticket 5 : le mode d'emploi de la repose, corrigé après l'essai.
+
+### Ce qui change
+
+- **`reposer-un-projet-equipe.md`** (skill `tickets`) complète les étapes 4, 5, 7 et 8, et dit quoi donner aux relecteurs d'une repose.
+- **`comparer-les-copies.md`** dit comment lire le texte d'une version sans accès `gh` au dépôt du plugin.
+- **Trois gabarits du socle** (`decisions.md`, le `README.md` des sources, l'ADR sur la langue) écrivent les identifiants sous la forme de la nomenclature actuelle.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien à reposer : les deux modes d'emploi se lisent dans le plugin, à la prochaine repose.
+- Les trois documents déjà posés sont au projet : il y corrige la forme des identifiants à la main.
+
 ## 11.1.0 — 2027-01-02
 
 Spec `docs/issues/maquette/`, ticket 1 : le type `SCR`, un écran, entre dans la nomenclature. Paquet des skills : `0.3.0`.
