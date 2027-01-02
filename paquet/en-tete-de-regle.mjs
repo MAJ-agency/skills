@@ -1,6 +1,6 @@
 // La lecture de l'en-tête d'une règle, sans bibliothèque YAML : `enTeteDeRegle` et `casDeRegle`, et la lecture des règles
-// de l'index : `reglesDeLIndex`.
-// Copie de celles de `double-relecture.mjs` (skill fusionner du plugin), avec tout ce qu'elles appellent, corps
+// de l'index : `reglesDeLIndex`. `enTeteEnObjet`, née dans le paquet, lit l'en-tête entier d'une fiche d'écran.
+// Les trois premières sont des copies de celles de `double-relecture.mjs` (skill fusionner du plugin), avec tout ce qu'elles appellent, corps
 // inchangés. Les deux copies se corrigent ensemble : `scripts/paquet-et-plugin.test.mjs` garde la parité, tant que la
 // famille du capitaine n'est pas entrée dans le paquet (spec paquet-des-skills, A-7).
 const NIVEAUX = ['low', 'medium', 'high'];
@@ -404,6 +404,26 @@ export function casDeRegle(contenu) {
   const lus = extensions instanceof Map ? extensions.get('casNonRetenus') : undefined;
   const casNonRetenus = lus === undefined ? [] : Array.isArray(lus) ? lus.map((e) => (e instanceof Map ? { id: texteDe(e.get('id')), reason: texteDe(e.get('reason')) } : { id: null, reason: null })) : null;
   return { cas, genres, casNonRetenus };
+}
+
+/** Une valeur de l'arbre en objets et listes ordinaires. */
+function enObjet(v) {
+  if (v instanceof Map) return Object.fromEntries([...v].map(([cle, x]) => [cle, enObjet(x)]));
+  if (Array.isArray(v)) return v.map(enObjet);
+  if (v === null || !v.nu) return v === null ? null : v.texte;
+  if (v.texte === 'true' || v.texte === 'false') return v.texte === 'true';
+  return PAS_UN_TEXTE.test(v.texte) ? { nu: v.texte } : v.texte;
+}
+
+/**
+ * L'en-tête entier en objets et listes ordinaires. Un scalaire entre guillemets ou un texte nu : un texte ; `true` et
+ * `false` nus : des booléens ; une clé sans valeur : `null` ; toute autre valeur nue que YAML ne lit pas comme un
+ * texte (nombre, `null`) : `{ nu }`. Mêmes refus que `enTeteDeRegle` (`Illisible`).
+ */
+export function enTeteEnObjet(contenu) {
+  const m = EN_TETE.exec(contenu);
+  if (!m) illisible("ligne 1 : pas d'en-tête YAML (`---` en première ligne, sans rien devant, refermé par une ligne `---`)");
+  return enObjet(arbreDeLEnTete(m[1].split(/\r?\n/))[0]);
 }
 
 // ── L'index Anchorpost ────────────────────────────────────────────────────────────────────────────────────────────
