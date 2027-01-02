@@ -1,6 +1,6 @@
 # La fiche d'écran : son contrôle, l'index inverse et la clé `maquettes`
 
-Status: ready-for-agent
+Status: Fait — PR #429
 Type: task
 Modèle: sonnet — le format, les refus et les sorties sont fixés ci-dessous ; deux commandes neuves, sans copie à tenir égale.
 Blocked by: 1
