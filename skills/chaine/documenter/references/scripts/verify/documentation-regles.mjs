@@ -39,7 +39,7 @@ export function lireSousRacine(racine, relatif) {
 /** Nombre de mots consécutifs à partir duquel une suite commune est une redite. */
 export const SEUIL = 12;
 /** Les types d'identifiant de la nomenclature du socle (`docs/methode/nomenclature.md`). */
-export const TYPES = ['RULE', 'SPEC', 'ADR', 'DSG', 'DOC', 'REQ'];
+export const TYPES = ['RULE', 'SPEC', 'ADR', 'DSG', 'SCR', 'DOC', 'REQ'];
 
 // ── La fiche ──
 

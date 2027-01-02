@@ -18,15 +18,15 @@
  *      acceptés, preuves et leur niveau, `prouve`, `manque`) ; avec un index au pivot 3, les écarts de la
  *      comparaison, pour information ; sans le paquet, une ligne « absent » ;
  *   5. « Identifiants cités » : le reste du corps et la ligne de spec (règles, ADR, specs, tickets,
- *      design, guides, demandes).
+ *      design, écrans, guides, demandes).
  * Chaque identifiant est marqué trouvé ou introuvable, avec le chemin cherché.
  *
  * Où chaque type se cherche (`docs/methode/nomenclature.md`) :
  *   RULE           docs/metier/regles/<ctx>/<ID>.md, le contexte en minuscules, sans slug
  *   SPEC           docs/**\/<ID>-<slug>.spec.md, où qu'elle soit rangée (le nom porte l'identité)
  *   ticket         docs/**\/issues/<SPEC>-<slug>.<NN>.issue.md, archive comprise
- *   ADR, DSG, DOC  le fichier de docs/** dont le nom commence par `<ID>-` ; deux candidats ou plus
- *                  sont tous listés, aucun n'est choisi
+ *   ADR, DSG,      le fichier de docs/** dont le nom commence par `<ID>-` ; deux candidats ou plus
+ *   SCR, DOC       sont tous listés, aucun n'est choisi
  *   REQ            docs/demandes/<ctx>/<ID>-<slug>.md
  * Une règle d'un autre contexte que celui du ticket et `ALL` est rendue, avec une ligne qui le
  * signale : c'est le gate des tickets qui la refuse, pas la revue.
@@ -216,7 +216,7 @@ function document(code, lu) {
       ),
     };
   }
-  // ADR, DSG, DOC : le nom commence par l'identifiant suivi d'un tiret.
+  // ADR, DSG, SCR, DOC : le nom commence par l'identifiant suivi d'un tiret.
   return {
     cherche: `docs/**/${code}-*`,
     fichiers: docs.filter((p) => basename(p).startsWith(`${code}-`)),
@@ -226,6 +226,7 @@ function document(code, lu) {
 const NATURE = {
   ADR: "ADR",
   DSG: "design",
+  SCR: "écran",
   DOC: "guide",
   REQ: "demande",
   SPEC: "spec",

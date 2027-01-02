@@ -139,7 +139,11 @@ test("branche à initiales : refusée ; `claude/<mot>-<mot>-<hachage>` admise", 
 test("contexte d'identifiant : seuls ALL, NORD, SUD, EST, DEMO et X", () => {
   assert.deepEqual(regles("voir " + "RULE_" + "ZZQ" + "_PAY-1"), [REGLES.contexte]);
   assert.deepEqual(regles("SPEC_" + "NORDX" + "_SOC-1"), [REGLES.contexte], "variante voisine d'un contexte admis");
-  for (const id of ["RULE_ALL_PAY-1", "SPEC_NORD_SOC-1", "ADR_SUD_X-1", "DSG_EST_A-1", "DOC_DEMO_B-1", "REQ_X_C-1"]) assert.deepEqual(regles(id), [], id);
+  assert.deepEqual(regles("SCR_" + "ZZQ" + "_LIC-1"), [REGLES.contexte], "un écran aussi");
+  assert.deepEqual(regles("XSCR_" + "ZZQ" + "_LIC-1"), [], "variante voisine du type : SCR n'est pas lu au milieu d'un mot");
+  const ecran = "SCR_" + "ZZQ" + "_LIC-1";
+  assert.deepEqual(trouvaillesCouche1("a.md", `${ecran}\r\nx\r\n${ecran}`).map((t) => t.ligne), [1, 3], "CRLF et dernière ligne sans fin de ligne");
+  for (const id of ["RULE_ALL_PAY-1", "SPEC_NORD_SOC-1", "ADR_SUD_X-1", "DSG_EST_A-1", "DOC_DEMO_B-1", "REQ_X_C-1", "SCR_NORD_LIC-1"]) assert.deepEqual(regles(id), [], id);
   assert.deepEqual(regles("XRULE_" + "ZZQ" + "_PAY-1"), [], "pas en début de mot");
 });
 

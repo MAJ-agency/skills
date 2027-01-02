@@ -2,6 +2,22 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 11.1.0 — 2027-01-02
+
+Spec `docs/issues/maquette/`, ticket 1 : le type `SCR`, un écran, entre dans la nomenclature. Paquet des skills : `0.3.0`.
+
+### Ce qui change
+
+- **Un septième type, `SCR`,** placé après `DSG` : `SCR_ALL_LIC-3` désigne un écran. Il se numérote par `next-id.mjs`, se cherche comme une ADR et un contrôle le juge comme les autres identifiants. Seule une spec porte un index : `SCR_ALL_LIC-3.02` n'est pas un identifiant.
+- **La nomenclature** range les fiches d'écran sous `docs/design/ecrans/<ctx>/`. Le type `DSG` garde la charte et les jetons.
+- **Le dossier d'un ticket** (`contexte-ticket.mjs`) rend un écran cité sous le libellé « écran ».
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien ne change tant qu'il ne repose rien.
+- Pour citer des écrans : reposer ensemble, dans une même PR du projet, `identifiants.mjs`, `documentation-regles.mjs`, `renvois.mjs` et `contexte-ticket.mjs`, avec leurs tests dans un projet qui les a encore. L'ancien test d'`identifiants.mjs` fige la liste des types, et l'ancien `contexte-ticket.mjs` n'a pas de libellé pour un écran.
+- La nomenclature et l'ADR des identifiants posées dans un projet sont à lui : il y ajoute le type à la main.
+
 ## 11.0.2 — 2027-01-01
 
 Spec `docs/issues/scripts-communs-a-tous/`, ticket 12 : une PR n'entre que si son diff part de la ligne principale de sa cible.
