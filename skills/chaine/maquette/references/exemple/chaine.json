@@ -1,0 +1,14 @@
+{
+  "maquettes": {
+    "ecrans": ["apps/web/src/app/", "apps/web/src/features/**/components/**"],
+    "valideurs": ["Prénom Nom"],
+    "canevas": "https://exemple.invalid/canevas",
+    "jetons": "pnpm jetons",
+    "contextes": {
+      "ALL": {
+        "personas": "docs/produit/DOC_ALL_PRD-1-personas.md",
+        "parcours": "docs/produit/DOC_ALL_PRD-2-parcours.md"
+      }
+    }
+  }
+}

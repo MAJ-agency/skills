@@ -2,6 +2,24 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 11.3.0 — 2027-01-02
+
+Spec `docs/issues/maquette/`, ticket 4 : le skill `maquette`, qui dessine les écrans d'un projet et les fait valider avant qu'on les code.
+
+### Ce qui change
+
+- **Un skill de plus, `maquette`.** Il cadre le persona, dessine les planches dans un canevas en ligne, les fait relire par un agent neuf, puis s'arrête pour la validation. Il enregistre ensuite les planches, leurs images et la fiche d'écran dans le dépôt.
+- **Trois entrées** : `/maj-skills:maquette poser`, une fois par projet ; `/maj-skills:maquette <ce qu'il faut dessiner>` ; `/maj-skills:maquette repasse <module>`, pour les écrans déjà codés.
+- **Une clé facultative du contrat, `maquettes`**, que `poser` écrit dans `.claude/chaine.json`. Le gabarit du contrat ne la porte pas.
+- **Un projet qui ne pose pas le skill ne change pas.**
+
+### Ce qu'un projet fait pour en profiter
+
+- Installer le paquet `@maj-agency/skills` en 0.5.0 ou plus, comme le décrit le skill `tickets`, avec `"@maj-agency/skills@>=0.5.0"`, guillemets compris.
+- Avoir Playwright et son navigateur : ils font l'image des planches.
+- Ouvrir une session qui a les outils d'artefact, sous le compte qui dessinera ensuite, et y lancer `/maj-skills:maquette poser`.
+- La PR de la pose change `.claude/chaine.json` : elle suit la règle du projet pour les chemins sensibles.
+
 ## 11.2.1 — 2027-01-02
 
 Spec `docs/issues/tests-des-scripts-copies/`, ticket 5 : le mode d'emploi de la repose, corrigé après l'essai.

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La confirmation d'un renouvellement</title>
+<style>
+body { margin: 0; background: #f8fafc; color: #1f2937; font: 400 15px/22px Inter, sans-serif; }
+header { display: flex; align-items: center; gap: 32px; padding: 16px 32px; background: #ffffff; border-bottom: 1px solid #d1d5db; }
+header strong { font-weight: 600; }
+nav { display: flex; gap: 16px; }
+a { color: #1d4ed8; }
+nav a[aria-current] { color: #1f2937; font-weight: 600; text-decoration: none; }
+main { max-width: 640px; margin: 0 auto; padding: 64px 32px; }
+h1 { margin: 0 0 8px; font-size: 28px; line-height: 36px; font-weight: 600; }
+.succes { margin: 0 0 32px; color: #166534; font-weight: 600; }
+dl { margin: 0 0 32px; padding: 0 16px; background: #ffffff; border-radius: 8px; }
+dl div { display: flex; justify-content: space-between; gap: 32px; padding: 16px 0; }
+dl div + div { border-top: 1px solid #d1d5db; }
+dt { color: #4b5563; }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.actions { display: flex; align-items: center; gap: 32px; }
+button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #1d4ed8; color: #ffffff; font: inherit; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+<strong>Club de démonstration</strong>
+<nav aria-label="Navigation principale">
+<a href="#licences" aria-current="page">Licences</a>
+<a href="#adherents">Adhérents</a>
+<a href="#paiements">Paiements</a>
+</nav>
+</header>
+<main>
+<h1>Licence de Camille Exemple</h1>
+<p class="succes">Le renouvellement est enregistré.</p>
+<dl>
+<div><dt>Numéro de licence</dt><dd>000 123</dd></div>
+<div><dt>Valable jusqu'au</dt><dd>31 août 2028</dd></div>
+<div><dt>Montant réglé</dt><dd>45,00 €</dd></div>
+</dl>
+<div class="actions">
+<button type="button">Renouveler une autre licence</button>
+<a href="#attestation">Télécharger l'attestation</a>
+</div>
+</main>
+</body>
+</html>
