@@ -1,6 +1,6 @@
 # Le skill `maquette`, son exemple et la pose de la clé `maquettes`
 
-Status: en cours
+Status: Fait — PR #446
 Type: task
 Modèle: opus — le texte d'un skill que d'autres sessions suivront à la lettre ; peu de code.
 Blocked by: 2, 3
