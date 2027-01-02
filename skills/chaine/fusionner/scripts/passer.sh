@@ -30,6 +30,8 @@
 #      la PR relue (sans `à-fusionner` : sautée), ses commentaires relus, un tour validé pour ce sommet exigé ; une
 #      mise à jour du capitaine (fusion de develop, index régénérés) garde le verdict (« même contenu propre »). Ce contrôle
 #      relit develop : s'il n'est plus contenu dans le sommet, sortie 5, rien n'entre.
+#      Puis, dans les deux régimes, les discussions de revue, déjà lues à l'étape 1 (`discussions_ouvertes`, github.sh) :
+#      sur une base qui les exige résolues, une seule ouverte sort en 4.
 #   6. Squash lié au sommet testé (`sha`) — commit de merge pour une branche sujet/ ou une
 #      livraison intermédiaire `livraison/<nom>-<date>`, reconnue aussi après sa mise à jour
 #      avec develop (étape 4) : son arbre est celui d'un sommet du sujet fusionné avec develop —,
@@ -65,7 +67,8 @@
 #      symbolique sur un index généré, livraison de sujet qui porte un commit ni du sujet ni de l'outillage
 #      (`commits_hors_sujet` de github.sh : la fermer, corriger par une sous-PR vers le sujet, relivrer) ; en régime 8, aucun tour de relecture validé pour le contenu du sommet, à
 #      l'éligibilité ou juste avant la fusion, une PR empilée, un chemin sensible hors de la ligne `Sensibles:` de son
-#      ticket ou une PR sans ticket qui en touche un) : la dernière ligne dit pourquoi ; boucle.sh renvoie
+#      ticket ou une PR sans ticket qui en touche un ; une discussion de revue ouverte que develop exige résolue, à
+#      l'éligibilité ou juste avant la fusion) : la dernière ligne dit pourquoi ; boucle.sh renvoie
 #      la PR (refus.sh) avec ce motif, jamais de saut silencieux
 #   7  pas éligible, rien à corriger côté auteur (non ouverte, brouillon, sans `à-fusionner`,
 #      déjà `fusion-bloquée`, PR de fourche, empilée sur une parente pas encore fusionnée) : la boucle la saute sans renvoi et la
@@ -77,7 +80,7 @@
 #      (clé `relecture` mal formée, commentaires, marque presque à la forme, « double relecture exigée » ou « même
 #      contenu propre » illisibles : A-113, son auteur n'y peut rien) ; ou qui a perdu `à-fusionner` juste avant la fusion
 #   5  GitHub illisible (lire_github : réponse vide, non JSON, corps d'erreur ou code non nul), à la lecture de la PR,
-#      de sa parente ou pendant l'attente de la CI : la boucle se met en pause (PAUSE) puis reprend, jamais un arrêt
+#      de sa parente, de ses discussions de revue ou pendant l'attente de la CI : la boucle se met en pause (PAUSE) puis reprend, jamais un arrêt
 #   3  fusion refusée par GitHub pour une autre raison qu'une branche qui a bougé (droit du compte, règle du dépôt,
 #      revue exigée, méthode de fusion interdite : un refus durable) : la boucle s'arrête (ARRÊT) → lire le message, traiter.
 #      Avant, develop relu et la règle d'ascendance rejouée (décision A-51) : si develop n'est plus ancêtre du sommet
@@ -332,6 +335,18 @@ motif=$(liens_sur_index "$origine" origin/develop) || sortir 4 "$motif"
 # pour une PR directe ; les sous-PR vers un sujet passent par sujet.sh, hors de ce contrôle.
 motif=$(node "$PASSER_OUTILS/migrations-ordre.mjs" origin/develop "$origine") || sortir 4 "$motif"
 
+# Discussions de revue : sur une base qui exige qu'elles soient résolues, une seule ouverte fait refuser la fusion par GitHub
+# (`discussions_ouvertes` de github.sh). Renvoyée ici, avant la mise à jour et la CI ; relu juste avant la fusion.
+exiger_discussions_resolues() { # [<précision du moment>]
+  local motif rc=0
+  motif=$(discussions_ouvertes "$N" develop) || rc=$?
+  [ "$rc" != 0 ] || return 0
+  [ "$tour" = 0 ] || quitter_capitaine || true
+  [ "$rc" = 4 ] || sortir 5 "GitHub illisible à la lecture des discussions de revue (cause ci-dessus) : pause, puis reprise"
+  sortir 4 "$motif${1:-}"
+}
+exiger_discussions_resolues
+
 # Éligibilité avant la CI : tout ce qui précède le verrou est joué ; rien n'est écrit (ni verrou, ni commentaire, ni label,
 # ni push).
 [ "$PRE_CONTROLE" = 0 ] || sortir 0 "pré-contrôle : régime $regime, éligible au sommet $origine$([ "$regime" != 8 ] || echo ', verdict non lu')"
@@ -548,6 +563,9 @@ if [ "$regime" = 8 ]; then
     *) quitter_capitaine; sortir 3 "revue du capitaine en échec avant la fusion (sortie $statut) : $(tail -n 1 <<<"$revue")" ;;
   esac
 fi
+
+# Dans les deux régimes, les discussions de revue : une a pu s'ouvrir pendant la CI.
+exiger_discussions_resolues " (contrôle juste avant la fusion)"
 
 # ── 6. Squash ───────────────────────────────────────────────────────────────
 sujet="$titre (#$N)"

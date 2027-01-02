@@ -2,7 +2,8 @@
 # =============================================================================
 # Appels GitHub du capitaine de fusion (skill /fusionner), sourcé par les autres scripts.
 #
-# Tout passe par l'API REST (`gh api`), jamais par `gh pr …` : ces commandes passent par
+# Tout passe par l'API REST (`gh api`), une lecture exceptée (skill /fusionner, « Appels GitHub : REST seulement »),
+# jamais par `gh pr …` : ces commandes passent par
 # GraphQL, que GitHub refuse depuis les sessions Claude Code dans le cloud (403). En REST,
 # la même skill tourne en local comme dans le cloud. `{owner}/{repo}` est résolu par `gh`
 # depuis le remote `origin`.
@@ -626,15 +627,20 @@ uri() { jq -rn --arg s "$1" '$s | @uri'; }
 # plus 50 pages : une 50e page pleine est un refus (`plus de 50 pages`), jamais une lecture tronquée.
 # `--absent <défaut>` : un refus dont la sortie d'erreur porte `HTTP 404` rend `<défaut>`, code 0 (protection absente) ;
 # avec `--paginate`, sur la page 1 seulement.
+# `-f <nom=valeur>` et `-F <nom=valeur>`, sur la route `graphql` seulement : les champs d'une requête de lecture, passés à
+# `gh api` tels quels. Ailleurs, un champ ferait de la lecture une écriture (POST) : refusé, sortie 64.
 # Rend la réponse brute ; le filtre jq reste chez l'appelant. Chaque appelant teste le code et sort en 5 lui-même :
 # jamais `set -e`, perdu sous `||`, dans un `if` ou une substitution.
 lire_github() {
-  local route=${1:?route} paginer=0 absent='' avec_absent=0 page=1 par_page longueur lue lues=''
+  local route=${1:?route} paginer=0 absent='' avec_absent=0 page=1 par_page longueur lue lues='' champs=()
   shift
   while [ $# -gt 0 ]; do
     case $1 in
       --paginate) paginer=1 ;;
       --absent) avec_absent=1; absent=${2-}; shift ;;
+      -f | -F)
+        [ "$route" = graphql ] || { echo "lire_github : $1 refusé hors de la route graphql" >&2; return 64; }
+        champs+=("$1" "${2-}"); shift ;;
       *) echo "lire_github : option inconnue $1" >&2; return 64 ;;
     esac
     shift
@@ -642,7 +648,7 @@ lire_github() {
   # `return $?`, pas `return` : jouée depuis une trappe (la sortie d'un passage arrêté par un signal), bash rend avec
   # `return` seul le code d'avant la trappe, et la lecture réussie passe pour une panne.
   if [ "$paginer" = 0 ]; then
-    _lire_github_page "$route" "$route" "$avec_absent" "$absent"
+    _lire_github_page "$route" "$route" "$avec_absent" "$absent" ${champs[@]+"${champs[@]}"}
     return $?
   fi
   par_page=$(sed -nE 's/^[^?]*\?(.*&)?per_page=([0-9]+)(&.*)?$/\2/p' <<<"$route")
@@ -674,11 +680,12 @@ lire_github() {
     page=$((page + 1))
   done
 }
-# Une lecture d'une page (ou d'une route sans pagination) pour `lire_github` : `<url> <route du motif> <avec_absent> <défaut>`.
+# Une lecture d'une page (ou d'une route sans pagination) pour `lire_github` : `<url> <route du motif> <avec_absent> <défaut> [champs…]`.
 _lire_github_page() {
   local url=$1 motif=$2 avec_absent=$3 absent=$4 sortie erreur rc=0 cause=''
+  shift 4
   erreur=$(mktemp)
-  sortie=$(gh api "$url" 2>"$erreur" </dev/null) || rc=$?
+  sortie=$(gh api "$url" "$@" 2>"$erreur" </dev/null) || rc=$?
   if [ "$rc" != 0 ]; then
     # `gh: <message> (HTTP 404)`, ou `gh: HTTP 404` quand le corps n'a pas de message (cli/cli, pkg/cmd/api/api.go).
     if [ "$avec_absent" = 1 ] && grep -qE 'HTTP 404([^0-9]|$)' "$erreur"; then
@@ -1079,17 +1086,24 @@ checks_exiges() {
 # n'a pas pu être lue : illisible, que l'appelant traite comme oui. Un 404 « Branch not protected » de l'ancienne
 # protection est une réponse (aucune exigence) ; tout autre 404 est une lecture qui a échoué.
 exige_branche_a_jour() {
-  local base=$1 route lu ruleset=illisible classique=illisible erreur causes=''
-  case $base in
+  case $1 in
     sujet/*) echo oui; return 0 ;;
     main | staging) echo non; return 0 ;;
   esac
+  _exigence_de_la_base "$1" 'select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy' \
+    '.required_status_checks | if . == null then false else .strict end'
+}
+# Ce que les deux sources disent d'une exigence de `<base>`, cumulées : « oui », « non » ou « illisible » (voir ci-dessus).
+# `<filtre des règles>` rend un booléen par règle qui porte l'exigence ; `<filtre de la protection>`, un booléen. Toute
+# autre valeur est une forme inattendue.
+_exigence_de_la_base() { # <base> <filtre des règles> <filtre de la protection>
+  local base=$1 route lu ruleset=illisible classique=illisible erreur causes=''
   erreur=$(mktemp)
   route="$DEPOT/rules/branches/$(uri "$base")"
   if lu=$(lire_github "$route?per_page=100" --paginate 2>"$erreur"); then
     ruleset=$(jq -rs 'if all(.[]; type == "array") then [.[][]] else error("forme") end
       | if all(.[]; type == "object" and (.type | type) == "string") then . else error("forme") end
-      | [.[] | select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy]
+      | [.[] | '"$2"']
       | if all(.[]; type == "boolean") then (if any then "oui" else "non" end) else error("forme") end' <<<"$lu" 2>/dev/null) ||
       { ruleset=illisible; causes="GitHub illisible ($route) : règles d'une forme inattendue"$'\n'; }
   else
@@ -1097,9 +1111,8 @@ exige_branche_a_jour() {
   fi
   route="$DEPOT/branches/$(uri "$base")/protection"
   if lu=$(lire_github "$route" 2>"$erreur"); then
-    classique=$(jq -r 'if type != "object" then error("forme") else .required_status_checks end
-      | if . == null then "non" elif type == "object" and (.strict | type) == "boolean" then (if .strict then "oui" else "non" end)
-        else error("forme") end' <<<"$lu" 2>/dev/null) ||
+    classique=$(jq -r 'if type != "object" then error("forme") else '"$3"' end
+      | if type == "boolean" then (if . then "oui" else "non" end) else error("forme") end' <<<"$lu" 2>/dev/null) ||
       { classique=illisible; causes+="GitHub illisible ($route) : protection d'une forme inattendue"$'\n'; }
   elif grep -qE 'Branch not protected \(HTTP 404\)' "$erreur"; then
     classique=non
@@ -1112,6 +1125,65 @@ exige_branche_a_jour() {
     'non non') echo non ;;
     *) printf '%s' "$causes" >&2; echo illisible ;;
   esac
+}
+
+# Les discussions de revue ouvertes de la PR `<n>`, quand `<base>` exige qu'elles soient toutes résolues avant une fusion
+# (ticket 4 de defauts-capitaine-precontrole). Retours : 0, aucune n'empêche la fusion ; 4, le motif du renvoi sur la sortie
+# standard, une ligne ; 5, GitHub illisible, la cause sur la sortie d'erreur. La règle d'abord (rulesets et ancienne
+# protection, `_exigence_de_la_base`) : non exigée, aucune discussion n'est lue ; illisible, elle compte comme exigée.
+# Toute discussion non résolue compte, `outdated` comprise. Le texte d'un commentaire n'est ni lu ni recopié.
+# L'API REST de GitHub ne dit pas si une discussion est résolue. La route des sessions cloud (`ccr/review_threads`) se lit
+# d'abord, en un seul appel, sans page : elle ignore `page` et rendrait la même liste sans fin. Absente (404), et dans ce
+# seul cas, GraphQL prend le relais, page par page : une lecture, la seule des scripts qui ne soit pas en REST.
+discussions_ouvertes() { # <n> <base>
+  local exige regle threads route="$DEPOT/pulls/$1/ccr/review_threads" lues total nombre ouvertes
+  exige=$(_exigence_de_la_base "$2" 'select(.type == "pull_request") | .parameters.required_review_thread_resolution' \
+    '.required_conversation_resolution | if . == null then false else .enabled end' 2>/dev/null)
+  case $exige in
+    non) return 0 ;;
+    oui) regle="$2 les exige résolues avant la fusion" ;;
+    *) regle="la règle de $2 sur les discussions n'a pas pu être lue, et compte comme exigée" ;;
+  esac
+  threads=$(lire_github "$route" --absent '"absente"') || return 5
+  if [ "$threads" = '"absente"' ]; then
+    route=graphql
+    threads=$(_discussions_par_graphql "$1") || return 5
+  fi
+  # Une ligne de motif : un caractère de contrôle dans un nom de fichier n'en fait pas deux.
+  lues=$(jq -r 'if type == "array" and all(.[]; type == "object" and (.resolved | type) == "boolean" and (.path | type) == "string") then . else error("forme") end
+    | length, ([.[] | select(.resolved | not)] | length, (map((.path | gsub("[[:cntrl:]]"; "?")) + (if (.line | type) == "number" then ":\(.line)" else "" end)) | join(", ")))' <<<"$threads" 2>/dev/null) ||
+    { echo "GitHub illisible ($route) : discussions de revue d'une forme inattendue" >&2; return 5; }
+  { read -r total; read -r nombre; IFS= read -r ouvertes || :; } <<<"$lues"
+  if [ "$nombre" != 0 ]; then
+    printf '%s\n' "$nombre discussion(s) de revue non résolue(s) ($ouvertes) ; $regle : répondre ou corriger, puis marquer chaque discussion comme résolue ; le capitaine n'en résout jamais une"
+    return 4
+  fi
+  [ "$route" != graphql ] && [ "$total" -ge 100 ] || return 0
+  echo "$total discussions de revue lues, toutes résolues, mais la liste est peut-être tronquée ; $regle : une personne vérifie sur la PR qu'aucune ne reste ouverte"
+  return 4
+}
+# Les discussions de la PR `<n>` par GraphQL, à la forme de la route des sessions cloud (`resolved`, `path`, `line`), en un
+# tableau. Un curseur absent ou répété, ou plus de 50 pages : illisible (5), jamais une liste incomplète.
+_discussions_par_graphql() { # <n>
+  local page lue lues='' curseur='' suivant type=-F valeur=curseur=null
+  local requete='query($owner: String!, $repo: String!, $n: Int!, $curseur: String) { repository(owner: $owner, name: $repo) { pullRequest(number: $n) { reviewThreads(first: 100, after: $curseur) { nodes { isResolved path line } pageInfo { hasNextPage endCursor } } } } }'
+  for ((page = 1; page <= 50; page++)); do
+    lue=$(lire_github graphql -f query="$requete" -F owner='{owner}' -F repo='{repo}' -F n="$1" "$type" "$valeur") || return 5
+    suivant=$(jq -r 'if (.errors // []) != [] then error("erreurs") else .data.repository.pullRequest.reviewThreads end
+      | if (.nodes | type) == "array" and (.pageInfo.hasNextPage | type) == "boolean" then .pageInfo else error("forme") end
+      | if .hasNextPage then (.endCursor | if type == "string" and . != "" then . else error("curseur") end) else "" end' <<<"$lue" 2>/dev/null) &&
+      { [ -z "$suivant" ] || [ "$suivant" != "$curseur" ]; } ||
+      { echo "GitHub illisible (graphql) : discussions de revue d'une forme inattendue" >&2; return 5; }
+    lues+="$lue"$'\n'
+    if [ -z "$suivant" ]; then
+      jq -s '[.[].data.repository.pullRequest.reviewThreads.nodes[] | {resolved: .isResolved, path, line}]' <<<"$lues" 2>/dev/null ||
+        { echo "GitHub illisible (graphql) : discussions de revue d'une forme inattendue" >&2; return 5; }
+      return 0
+    fi
+    curseur=$suivant type=-f valeur="curseur=$suivant"
+  done
+  echo "GitHub illisible (graphql) : plus de 50 pages de discussions de revue" >&2
+  return 5
 }
 
 # Durée de l'attente de la CI d'un passage (une PR seule, jamais un lot, que lot.sh attend sans borne), en minutes : `attenteCi` de .claude/chaine.json, un entier de 60 à
