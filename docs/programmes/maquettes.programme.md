@@ -101,7 +101,7 @@ Après le grilling :
 | ---------- | ------ | ------------------------------------ | ------ | ------------ | --------- |
 | architecte | —      | architecte maquettes du 2027-01-01   | —      | à relever    | à relever |
 | ticket | 1 | skills maquette 1 du 2027-01-02 | Sonnet | 270 000 | 4,39 |
-| ticket | 2 | skills maquette 2 du 2027-01-02 | Sonnet | 313 000 | 5,17 |
+| ticket | 2 | skills maquette 2 du 2027-01-02 | Sonnet | 319 000 | 5,41 |
 
 ## Passation
 
@@ -124,4 +124,4 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-02 — Session du ticket 1 lancée. L'architecte du paquet n'a aucune PR sur ces fichiers et attend que celle-ci soit entrée ; la place de session est donnée par l'architecte d'un autre programme. Le compte est en alerte d'usage hebdomadaire jusqu'au 8 janvier, 2 h UTC : une session à la fois.
 - 2027-01-02 — Ticket 1 livré : MAJ-agency/skills#427, fusionnée, `581719af` ; plugin 11.1.0, paquet 0.3.0. Contre-relecture : trois corrections demandées et faites ; la suite complète a ensuite trouvé un tableau mal aligné, corrigé avant l'ordre. Ticket 2 écrit, relu seul avant le code : cinq bloquants et cinq doutes corrigés.
 - 2027-01-02 — MAJ-agency/skills#428 (ticket 2, carte) fusionnée, `3419ae2f`. Session du ticket 2 lancée à 9 h 41 UTC ; l'architecte du paquet garde deux de ses tickets après cette PR, à prévenir quand elle est entrée.
-- 2027-01-02 — Ticket 2 livré : MAJ-agency/skills#429 ; paquet 0.4.0. Trois tours de contre-relecture, dix corrections, aucun bloquant ; suite complète verte, 3 101 tests. Deux cas de banc et une précision de retrait passent au ticket 3, écrit, relu seul avant le code : cinq bloquants et quatre doutes corrigés.
+- 2027-01-02 — Ticket 2 livré : MAJ-agency/skills#429 ; paquet 0.4.0. Quatre tours de contre-relecture, suite complète verte. Un premier ordre de fusion retiré : l'analyse de sécurité de GitHub était rouge sur le sommet et n'avait pas été lue ; un ordre ne se donne plus sans avoir lu tous les contrôles du sommet, brouillon compris. Deux cas de banc et une précision de retrait passent au ticket 3, écrit, relu seul avant le code : cinq bloquants et quatre doutes corrigés.
