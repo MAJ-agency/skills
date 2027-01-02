@@ -1,10 +1,11 @@
 // Les fiches d'écran (`docs/design/ecrans/`) : la clé `maquettes` de `.claude/chaine.json`, la lecture d'une fiche, l'état
-// d'un écran, ses citations, les écarts et l'index inverse. Fonctions pures, communes à `maj-scripts ecrans` et à
-// `maj-scripts index-ecrans` : elles ne lisent un fichier que par le `depot` qu'on leur donne,
+// d'un écran, ses citations, ses planches et leurs images, les écarts et l'index inverse. Fonctions pures, communes à
+// `maj-scripts ecrans`, `index-ecrans` et `image-planche` : elles ne lisent un fichier que par le `depot` qu'on leur donne,
 // `{ fichiers(...pathspecs), lire(chemin), octets(chemin), estUnFichier(chemin) }`.
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { enTeteEnObjet, Illisible } from '../../en-tete-de-regle.mjs';
+import { empreintePortee, ressourcesDeLaPlanche } from './planches-regles.mjs';
 import { CONTEXTE, REGLE, TRIGRAMME, dossierDuContexte, identifiantDeLaRegle, identifiantDeLaSpec, identifiantDuTicket, lireIdentifiant } from './identifiants.mjs';
 
 export const CONTRAT = '.claude/chaine.json';
@@ -12,11 +13,11 @@ export const DOSSIER = 'docs/design/ecrans';
 export const PLANCHES = 'docs/design/planches';
 export const INDEX = `${DOSSIER}/index.md`;
 
-const ETATS_DE_PLANCHE = ['normal', 'vide', 'refus', 'charge'];
-const APPAREILS = ['ordinateur', 'tablette', 'mobile'];
+export const ETATS_DE_PLANCHE = ['normal', 'vide', 'refus', 'charge'];
+export const APPAREILS = ['ordinateur', 'tablette', 'mobile'];
 export const ETATS_D_ECRAN = ['brouillon', 'à revalider', 'validé par délégation', 'validé', 'retiré'];
 
-const SCR = `SCR_${CONTEXTE}_${TRIGRAMME}-\\d+`;
+export const SCR = `SCR_${CONTEXTE}_${TRIGRAMME}-\\d+`;
 const SCR_SEUL = new RegExp(`^${SCR}$`);
 const NOM_DE_FICHE = new RegExp(`^(${SCR})-[a-z0-9-]+\\.md$`);
 const DEBUT_DE_PLANCHE = new RegExp(`^(${SCR})(?![A-Za-z0-9_])`);
@@ -260,7 +261,7 @@ export function etatDeLEcran(e, empreinteDe) {
 
 /** La colonne où mène ce début de ligne : une tabulation va au multiple de 4 suivant. */
 const colonnes = (debut) => [...debut].reduce((n, c) => (c === '\t' ? n + 4 - (n % 4) : n + 1), 0);
-const retraitDe = (ligne) => colonnes(ligne.slice(0, ligne.length - ligne.trimStart().length));
+const retraitDe = (ligne) => colonnes(/^[ \t]*/.exec(ligne)[0]);
 
 /** Les lignes d'un document, celles d'un bloc de code (délimité, ou en retrait hors d'une liste) vidées. */
 export function lignesHorsCode(texte) {
@@ -427,8 +428,63 @@ export function lireProjet(depot, reglage) {
   const documents = [...new Set(Object.entries(reglage.contextes).sort(([a], [b]) => comparer(a, b)).map(([, c]) => c.parcours).filter(Boolean))];
   const parcours = documents.flatMap((chemin) => parcoursDe(depot.lire(chemin)).map((p) => ({ ...p, chemin: posix.normalize(chemin) })));
 
-  return { fiches, etrangers, planches, presentes, regles, specs, tickets, parcours };
+  return { depot, fiches, etrangers, planches, presentes, empreinteDe, regles, specs, tickets, parcours };
 }
+
+// ── Les planches listées et leurs images ───────────────────────────────────────────────────────────────────────────
+
+/** Les planches que liste une fiche non `retiré` → `file` : ses appareils et les états d'écran qui la portent. */
+export function planchesListees(projet) {
+  const listees = new Map();
+  for (const f of projet.fiches) {
+    if (!f.entete || f.etat === 'retiré') continue;
+    for (const { file, device } of f.entete.boards) {
+      const p = listees.get(file) ?? { appareils: new Set(), etats: new Set() };
+      p.appareils.add(device);
+      p.etats.add(f.etat);
+      listees.set(file, p);
+    }
+  }
+  return listees;
+}
+
+const UTF_16 = [Buffer.from([0xff, 0xfe]), Buffer.from([0xfe, 0xff])];
+
+/**
+ * Une planche listée qui a un fichier → `{ octets, polices, ressources, appareils }` : `ressources` nomme ce que la
+ * planche charge et qui est refusé, `appareils` dit le refus d'une planche listée pour plusieurs. `null` sans fichier.
+ */
+export function jugerPlanche({ depot, presentes }, file, { appareils }) {
+  const chemin = `${PLANCHES}/${file}`;
+  if (!presentes.has(chemin)) return null;
+  const octets = depot.octets(chemin);
+  const connue = (c) => depot.fichiers(`:(literal)${c}`).includes(c);
+  const { fautes, polices } = ressourcesDeLaPlanche(octets.toString('utf8'), posix.dirname(chemin), connue);
+  if (UTF_16.some((marque) => octets.subarray(0, 2).equals(marque))) fautes.push('page en UTF-16 : une planche s\'écrit en UTF-8');
+  return {
+    octets,
+    polices,
+    ressources: fautes.length ? `${fautes.join(' ; ')} : une planche n'a ni script ni ressource externe` : null,
+    appareils: appareils.size > 1 ? `listée pour plusieurs appareils (${APPAREILS.filter((a) => appareils.has(a)).join(', ')}) : une planche est le dessin d'un seul appareil` : null,
+  };
+}
+
+export const cheminDeLImage = (file) => `${PLANCHES}/${file.slice(0, -'.html'.length)}.png`;
+
+/** Pourquoi l'image d'une planche n'est pas à jour, ou `null` quand elle l'est. */
+export function defautDeLImage({ depot, presentes, empreinteDe }, file) {
+  const chemin = cheminDeLImage(file);
+  if (!presentes.has(chemin)) return 'image absente, ou ignorée par git';
+  const portee = empreintePortee(depot.octets(chemin));
+  if (!portee) return 'image illisible';
+  if (portee.empreinte === null) return 'image sans empreinte';
+  return portee.empreinte === empreinteDe(file) ? null : `image d'une autre empreinte que celle de ${file}`;
+}
+
+/** La commande qui dessine cette planche, son nom cité pour un shell au besoin. */
+export const commandeDImage = (file) => `maj-scripts image-planche ${/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(file) ? file : `'${file.replaceAll("'", `'\\''`)}'`}`;
+
+const ETATS_A_IMAGE = ['validé', 'validé par délégation', 'à revalider'];
 
 // ── Les écarts ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -506,6 +562,17 @@ export function ecartsDuProjet(projet, reglage) {
   };
   for (const d of [...specs, ...tickets, ...parcours]) sansFiche(d.chemin, d.ecrans);
   for (const p of parcours) if (p.nom === null) dire(p.chemin, `un élément de liste cite ${p.ecrans.join(', ')} sans nom de parcours en gras`);
+
+  for (const [file, listee] of planchesListees(projet)) {
+    const jugee = jugerPlanche(projet, file, listee);
+    if (!jugee) continue;
+    const refus = [jugee.ressources, jugee.appareils].filter(Boolean);
+    for (const r of refus) dire(`${PLANCHES}/${file}`, r);
+    // Une planche qui ne se dessine pas n'a pas de refus sur son image : la commande ne pourrait pas la faire.
+    if (refus.length || !ETATS_A_IMAGE.some((etat) => listee.etats.has(etat))) continue;
+    const defaut = defautDeLImage(projet, file);
+    if (defaut) dire(cheminDeLImage(file), `${defaut} — ${commandeDImage(file)}`);
+  }
 
   return [...new Set(ecarts)].sort();
 }
