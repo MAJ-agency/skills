@@ -105,7 +105,15 @@ Après le grilling :
 
 ## Passation
 
-Aucune : l'architecte du 2027-01-01 est en cours.
+Écrite le 2027-01-02 : le produit change d'architecte, la session de suite s'ouvre depuis un autre compte.
+
+- **Chantier 1.** Tickets 1 et 2 dans `main`. Le ticket 3 est prêt, relu deux fois, et n'est pas commencé : sa session a été créée, son démarrage refusé par la limite de sessions du compte, puis archivée sans avoir rien fait. Aucune branche n'existe pour lui. Les tickets 4 à 7 restent à écrire, chacun quand son tour vient.
+- **Chantiers 2 à 4.** Pas commencés.
+- **Ce qui attend le produit.** Rien. Aucune question posée n'est sans réponse.
+- **Sessions en vie.** Aucune du programme. Le capitaine de `skills` sert tous les programmes et reste sur l'ancien compte : il lit les ordres sur les PR, pas l'auteur.
+- **Accords.** L'architecte du programme `preuves-sans-anchorpost` laisse passer le ticket 3 avant ses tickets `strategie-de-ci` 18 et `standard-documentation` 9, et prévient avant d'en lancer un. Il est prévenu avant les tickets 5 à 7 (spec, « Ordre de la mise en œuvre »).
+- **À part.** L'analyse complète de la CI du projet pilote, due depuis le relevé du 2027-01-01, n'est pas faite.
+- **L'environnement de la suite.** Les quatre dépôts de la fiche, avec le droit de pousser sur `skills`. Le canevas d'essai appartient à l'ancien compte ; il ne sert plus, son résultat est dans la spec (fait 8).
 
 ## Journal
 
@@ -125,3 +133,5 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-02 — Ticket 1 livré : MAJ-agency/skills#427, fusionnée, `581719af` ; plugin 11.1.0, paquet 0.3.0. Contre-relecture : trois corrections demandées et faites ; la suite complète a ensuite trouvé un tableau mal aligné, corrigé avant l'ordre. Ticket 2 écrit, relu seul avant le code : cinq bloquants et cinq doutes corrigés.
 - 2027-01-02 — MAJ-agency/skills#428 (ticket 2, carte) fusionnée, `3419ae2f`. Session du ticket 2 lancée à 9 h 41 UTC ; l'architecte du paquet garde deux de ses tickets après cette PR, à prévenir quand elle est entrée.
 - 2027-01-02 — Ticket 2 livré : MAJ-agency/skills#429 ; paquet 0.4.0. Quatre tours de contre-relecture, suite complète verte. Un premier ordre de fusion retiré : l'analyse de sécurité de GitHub était rouge sur le sommet et n'avait pas été lue ; un ordre ne se donne plus sans avoir lu tous les contrôles du sommet, brouillon compris. Deux cas de banc et une précision de retrait passent au ticket 3, écrit, relu seul avant le code : cinq bloquants et quatre doutes corrigés.
+- 2027-01-02 — MAJ-agency/skills#430 (ticket 3, carte) fusionnée, `a3cd7818`. Session du ticket 3 créée à 12 h 53 UTC, jamais démarrée : limite de sessions du compte, encore atteinte après la libération de trois places. Archivée pour qu'elle ne parte pas en double.
+- 2027-01-02 — Passation à un nouvel architecte, autre compte, décidée par le produit.
