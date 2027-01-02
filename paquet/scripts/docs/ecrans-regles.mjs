@@ -514,7 +514,7 @@ export function ecartsDuProjet(projet, reglage) {
 
 const echapper = (texte) => texte.replaceAll('\\', '\\\\').replaceAll('|', '\\|');
 const adresse = (chemin) => posix.relative(DOSSIER, chemin).replace(/[ ()#?%|]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-const lien = (nom, chemin) => `[${echapper(nom).replace(/[[\]]/g, '\\$&')}](${adresse(chemin)})`;
+const lien = (nom, chemin) => `[${nom.replace(/[\\|[\]]/g, '\\$&')}](${adresse(chemin)})`;
 const cellule = (entrees) => [...new Set(entrees)].join(', ') || '—';
 // L'ordre des noms, leurs nombres lus comme des nombres : `SPEC_ALL_LIC-9` avant `SPEC_ALL_LIC-10`.
 const parNom = (a, b) => a.nom.localeCompare(b.nom, 'en', { numeric: true }) || comparer(a.chemin, b.chemin);

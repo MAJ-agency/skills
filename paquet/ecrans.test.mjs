@@ -533,6 +533,12 @@ test("l'index inverse", () => {
   );
 });
 
+test("un nom de parcours à échapper", () => {
+  const racine = depot({ ...ecran(L1), [PARCOURS]: `# Parcours\n\n- **A\\B|C [D]** : ${L1}\n` });
+  assert.equal(index(racine).status, 0);
+  assert.ok(readFileSync(join(racine, INDEX), "utf8").includes("[A\\\\B\\|C \\[D\\]](../../produit/DOC_ALL_PRD-2-parcours.md)"));
+});
+
 test("qui cite un écran", () => {
   const racine = depot({
     ...ecran(L1),
