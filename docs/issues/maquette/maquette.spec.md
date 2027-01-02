@@ -159,4 +159,4 @@ Un script né dans le paquet s'ajoute à deux listes fermées : `scripts/copies-
 
 ## Tickets
 
-Les tickets 1 et 2 sont livrés, le ticket 3 est écrit. Chacun des autres s'écrit quand son tour vient, d'après ce que les précédents ont livré.
+Les tickets 1 à 3 sont livrés. Chacun des autres s'écrit quand son tour vient, d'après ce que les précédents ont livré.

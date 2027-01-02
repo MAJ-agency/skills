@@ -4,10 +4,10 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: suivi — chantier 1 : spec validée (P-26, P-28), tickets 1 et 2 livrés, ticket 3 en cours
+Phase: suivi — chantier 1 : spec validée (P-26, P-28), tickets 1 à 3 livrés, ticket 4 à écrire
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-02 ; avant, architecte maquettes du 2027-01-01
-Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
+Objectif: améliorer nettement la recette des applications. Avant une livraison, un agent montre, preuves à l'appui, que le logiciel respecte ses règles et tient face à ce qu'un utilisateur peut vraiment faire ; que chaque écran est clair et adapté à son persona, à son métier et à son parcours ; que les écrans suivent un design system clair, à jour et visible. Première étape : le skill `maquette`, qui donne la référence contre laquelle un écran se juge, sur un projet neuf comme en cours de projet.
 Dépôts: `MAJ-agency/skills` (le skill et ce qu'il pose) ; `MAJ-agency/anchorpost` (l'affichage d'un écran) ; le projet pilote et un projet à plusieurs contextes, lus pour l'instant sans écriture
 Source: la conversation du produit avec cette session (2027-01-01), résumée dans `## Source` — entrée brute, ni spec ni décision
 Capitaines: `skills` : capitaine skills du 2027-01-02, lancé par l'architecte de `preuves-sans-anchorpost`, pour tous les programmes ; `anchorpost` : aucun suivi par ce programme avant le chantier 3
@@ -17,13 +17,55 @@ Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 Demande du produit, 2027-01-01 : améliorer nettement la recette des applications. Un agent doit vérifier les règles et les comportements possibles de l'utilisateur, porter un regard exigeant sur l'ergonomie selon le persona et le métier, et s'appuyer sur un design system clair, à jour et visible. Le plan proposé en réponse comptait quatre morceaux : le socle de contexte (personas, parcours), la recette fonctionnelle, la revue d'ergonomie et le design system. Le produit a ensuite demandé de griller le skill qui dessine les maquettes.
 
+## Stratégie
+
+Issue de l'étude du 2027-01-01, menée avec le produit. Un point sans décision citée est **proposé** : présenté au produit, ni contredit ni validé point par point.
+
+1. **Ne pas promettre que tout fonctionne** (proposé). Un agent garantit que chaque case d'un ensemble énuméré a un verdict et une preuve, et que ce qui n'a pas été examiné est listé.
+2. **Un agent évaluateur, pas un faux utilisateur** (proposé). Les utilisateurs simulés rendent des avis superficiels et trop favorables ; on emploie des méthodes d'inspection d'expert.
+3. **Valider l'écran avant de le coder** : P-4.
+4. **L'écran est un objet de la nomenclature, relié au reste** : P-3, P-12, P-14.
+5. **Le jugement hors de la CI, le mesurable dans la CI** (proposé, hors la planche validée : P-15). Un avis d'agent varie et appelle une décision humaine. La CI joue le détecteur, axe, la régression visuelle et les tests que chaque revue laisse derrière elle.
+6. **Un constat est confirmé par un agent neuf**, puis devient un ticket et un test rouge, par la chaîne existante (proposé).
+7. **Défaut ou proposition** (proposé). Un écart à une règle ou à la charte est un défaut ; une idée de refonte est une question au produit, avec une maquette.
+8. **Le goût du produit se garde comme des cas**, avec leur contexte et leur raison (proposé, d'après sa demande : des exemples, pas des consignes à répliquer).
+9. **Personas et parcours d'abord** : P-20, P-21.
+10. **Construire ce qui nous est propre, adopter le reste** (proposé). Aucun outil étudié ne connaît les personas, les règles ni Anchorpost.
+
+Qui répond à quelle question, une fois tout en place (proposé) :
+
+| Outil | Question | Moment |
+| --- | --- | --- |
+| `maquette` | À quoi l'écran doit-il ressembler ? | avant le code |
+| `revue-ux` (chantier 4) | Est-ce facile à faire pour cette personne ? | sur la maquette, puis sur l'écran codé |
+| tests e2e | Le logiciel fait-il ce qui a été décidé ? | en CI |
+| `recette-exploratoire` (sans chantier, `## Fog`) | Qu'est-ce que personne n'a prévu ? | module livré, avant la personne qui recette |
+| `cahier-de-recette` | Une personne confirme-t-elle ? | avant la livraison |
+
+## Outils étudiés
+
+Étude par lecture, le 2027-01-01 : aucun de ces outils n'a été lancé.
+
+| Outil | Nature | Décision et raison |
+| --- | --- | --- |
+| [Impeccable](https://github.com/pbakaus/impeccable) (Apache 2.0) | commandes de design et détecteur sans IA | le détecteur seul : P-2. Le plugin installe des hooks. Une bonne part des règles du détecteur vise les pages marketing ; sa lecture des classes Tailwind n'est pas documentée, à essayer sur le projet pilote |
+| [Bombadil](https://github.com/antithesishq/bombadil) (MIT) | parcourt une interface seul et vérifie des propriétés | proposé, la nuit, jamais sur une PR |
+| [fast-check, tests par modèle](https://fast-check.dev/docs/advanced/model-based-testing/) | suites de gestes aléatoires sur une machine à états | proposé : fast-check est déjà dans `socle-tests` |
+| axe, captures Playwright | accessibilité, régression visuelle | proposé |
+| [Méthode PURE](https://www.nngroup.com/articles/pure-method/) | des experts notent l'effort à chaque étape d'un parcours | proposée pour `revue-ux` |
+| [explore-qa](https://alexop.dev/posts/exploratory-qa-ai-agents-site-agnostic-harness/) | un agent explore un site d'après une mission | s'en inspirer seulement : licence non confirmée. À retenir : une mission trop chargée devient une liste à cocher ; une capture par clic épuise le contexte ; un désaccord entre deux agents signale une fausse alerte |
+| [Playwright Test Agents](https://playwright.dev/docs/test-agents) | agents qui planifient, écrivent et réparent des tests | s'inspirer de celui qui planifie |
+| [Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines) | règles d'interface | s'en inspirer |
+| [Utilisateurs simulés](https://www.nngroup.com/articles/synthetic-users/), [UXAgent](https://arxiv.org/abs/2504.09407) | agents qui jouent des utilisateurs | écartés comme preuve : point 2 de la stratégie |
+| [Storybook et son serveur d'agents](https://storybook.js.org/docs/ai/mcp/overview) | catalogue de composants | écarté : une dépendance de plus, serveur en préversion ; une page de galerie dans l'application suffit |
+
 ## Chantiers
 
 L'ordre est celui de P-8.
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), tickets 1 et 2 livrés, ticket 3 en cours |
+| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), tickets 1 à 3 livrés, ticket 4 à écrire |
 | 2   | La repasse du projet pilote, module par module | projet pilote | — | — | — | après le 1 |
 | 3   | L'affichage d'un écran dans Anchorpost | `anchorpost` | — | — | — | après le 2 |
 | 4   | La revue d'ergonomie par persona | `skills` | — | — | — | après le 3 |
@@ -77,6 +119,14 @@ Après le grilling :
 
 ## Fog
 
+- **Les sujets de la recette qu'aucun chantier ne porte.** À poser au produit en une seule question, avant la fin du chantier 1. Tous sont proposés, aucun n'est validé. Recommandation : la recette hors script juste après la repasse du premier module du projet pilote, parce qu'elle a besoin des personas et des parcours écrits à ce moment-là ; les contrôles du design system pendant cette repasse.
+  - **Recette hors script, couverture mesurée** : la table état × geste de `recette-humaine` devient lisible par un script, qui liste les cases sans test.
+  - **Recette hors script, séquences générées** : tests par modèle sur la machine à états de l'objet central, puis exploration de l'interface par une machine, la nuit : ni exception, ni erreur 4xx ou 5xx, ni invariant cassé.
+  - **Skill `recette-exploratoire`** : après la livraison d'un module, un agent reçoit un persona, un parcours et une famille de défauts, et joue hors script (retour arrière, double clic, deux onglets, abandon, lien profond, mobile). Le produit arrête la liste des missions avant le jeu. L'agent constate, il ne corrige pas.
+  - **Design system** : les jetons du code comme source unique de la charte (A-9 de la spec pour la page du canevas), une galerie des composants dans chaque application avec un contrôle des absents, la régression visuelle sur cette galerie seule, les couleurs en dur refusées, axe partout.
+  - **Lien avec le cahier de recette** : l'écran attendu à côté de chaque cas ; un script liste les features sans écran, les écrans validés jamais codés, les planches changées après le code, les règles de refus sans état d'erreur dessiné.
+  - **Site de maquettes hors de Claude** : un site statique généré depuis les planches du dépôt, demandé par le produit comme une possibilité.
+- **La CI du projet pilote.** L'analyse complète est faite (`## Journal`) ; la répartition des parcours e2e sur plusieurs machines est proposée au produit, sa réponse est attendue.
 - _(tranché le 2027-01-02, P-28)_ Les ajouts à la spec postérieurs à sa validation.
 - Le chantier 2 attend que le paquet des skills soit installé dans le projet pilote (A-16 de la spec) ; aucun projet n'a encore rendu compte de cette installation.
 - _(tranché le 2027-01-01, A-15 à A-20 de la spec)_ La mise en œuvre du chantier 1 à côté du paquet des skills : où naissent les scripts, quand changent le type `SCR` et le gate `tickets`, dans quelle version. Demandé à l'architecte du paquet le 2027-01-01.
@@ -99,18 +149,18 @@ Après le grilling :
 
 | Rôle       | Ticket | Session                              | Modèle | Contexte max | Coût $    |
 | ---------- | ------ | ------------------------------------ | ------ | ------------ | --------- |
-| architecte | —      | architecte maquettes du 2027-01-01   | —      | 259 000      | 60,85     |
+| architecte | —      | architecte maquettes du 2027-01-01   | —      | 296 000      | 67,53     |
 | architecte | —      | architecte maquettes du 2027-01-02   | —      | à relever    | à relever |
 | ticket | 1 | skills maquette 1 du 2027-01-02 | Sonnet | 270 000 | 4,39 |
 | ticket | 2 | skills maquette 2 du 2027-01-02 | Sonnet | 319 000 | 5,41 |
-| ticket | 3 | skills maquette 3 du 2027-01-02 | Sonnet | à relever | à relever |
+| ticket | 3 | skills maquette 3 du 2027-01-02 | Sonnet | 274 000 | 2,64 |
 
 ## Passation
 
 Reprise faite le 2027-01-02 (`## Journal`). Ce qui reste dû :
 
-- **Accords.** Trois tickets de l'architecte de `preuves-sans-anchorpost` attendent que le ticket 3 soit dans `main` : `strategie-de-ci` 18, `standard-documentation` 9 et `lecture-blocked-by` 1. Le prévenir à ce moment-là. Les annonces qui lui sont dues avant les tickets 5 et 6 : spec, « Ordre de la mise en œuvre ».
-- **À part.** L'analyse complète de la CI du projet pilote, due depuis le relevé du 2027-01-01.
+- **Accords.** Les annonces dues à l'architecte de `preuves-sans-anchorpost` avant les tickets 5 et 6 : spec, « Ordre de la mise en œuvre ».
+- **Deux cas de banc**, à ajouter par le prochain ticket qui touche `paquet/planches.test.mjs` : une balise `style` auto-fermée après un `p` dans un `svg`, suivie d'un commentaire ; une balise `title` ou `style` auto-fermée hors de `svg`. Le code les traite bien, aucun test ne le garde.
 
 ## Journal
 
@@ -134,3 +184,6 @@ Reprise faite le 2027-01-02 (`## Journal`). Ce qui reste dû :
 - 2027-01-02 — Passation à un nouvel architecte, autre compte, décidée par le produit.
 - 2027-01-02 — Reprise par un nouvel architecte, autre compte. Plugin 11.1.0, à jour. Écart avec la passation : le capitaine de l'ancien compte s'est arrêté ; l'architecte de `preuves-sans-anchorpost`, repris lui aussi, en a relancé un pour tous les programmes, et aucun second n'est lancé. Le coût de l'architecte sortant est son dernier relevé avant l'arrêt.
 - 2027-01-02 — Session du ticket 3 lancée à 15 h 57 UTC, aucun fichier commun avec le ticket en cours de l'autre programme. Son architecte est prévenu.
+- 2027-01-02 — Ticket 3 livré : MAJ-agency/skills#436, fusionnée à 17 h 57 UTC, `7571c0a5`, contenu égal au sommet relu ; paquet 0.5.0. Trois tours de contre-relecture : trois contournements du refus d'une ressource externe, puis un faux refus, tous corrigés. L'architecte de `preuves-sans-anchorpost` est prévenu, ses trois tickets en attente sont libres.
+- 2027-01-02 — Analyse complète de la CI du projet pilote, en lecture seule. Les parcours e2e fixent l'attente : ils s'exécutent un par un, dans un seul job. Les échecs en masse des derniers jours viennent d'une mise à jour automatique de dépendances, après laquelle la connexion échoue ; signalé au produit.
+- 2027-01-02 — Complément reçu du produit : l'objectif du programme est la recette dans son ensemble, les maquettes en sont la première étape. Objectif élargi, `## Stratégie` et `## Outils étudiés` ajoutés, sujets sans chantier écrits dans `## Fog`. Coût final de l'architecte sortant corrigé.
