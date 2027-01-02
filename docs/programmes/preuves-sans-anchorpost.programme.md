@@ -132,6 +132,8 @@ Décisions de l'architecte :
 | architecte | — | architecte preuves-sans-anchorpost du 2027-01-01 | Opus | 331 k | 88,12 (relevé avant la remise du prompt de suite) |
 | capitaine | — | capitaine skills du 2027-01-02 | Sonnet | à relever | à relever |
 | ticket    | `tests-des-scripts-copies` 5 | ticket tests-des-scripts-copies 5 du 2027-01-02 | Sonnet | à relever | à relever |
+| ticket    | `socles-ci-circleci` 8 | ticket socles-ci-circleci 8 du 2027-01-02 | Sonnet | à relever | à relever |
+| ticket    | `defauts-capitaine-precontrole` 4 | ticket defauts-capitaine-precontrole 4 du 2027-01-02 | Opus | à relever | à relever |
 
 ## Passation
 
@@ -220,3 +222,4 @@ Le 2027-01-02, le produit demande la passation à un nouvel architecte, sur un a
 - 2027-01-02 — Un nouvel architecte reprend le programme, et celui de `strategie-de-ci`. Accès en écriture vérifié, plugin 11.1.0 à jour. Capitaine de `skills` et session du ticket 5 du chantier 6 lancés.
 - 2027-01-02 — CI de `skills`, du 2026-12-20 au 2027-01-02 : attente médiane de 569 s, 1,54 CI complète par PR, aucun seuil dépassé. CI d'`anchorpost` : attente médiane de 2 449 s, 1,22 CI complète par PR, attente au-dessus du seuil, déjà analysée le 2026-12-30.
 - 2027-01-02 — CI du premier projet : les trois indicateurs sont inconnus. Le plafond d'appels arrête la lecture à 120 PR sur 1 507.
+- 2027-01-02 — Tickets prêts relus contre `main` avant leur lancement. `hooks-git-absents` 1 était livré par MAJ-agency/skills#342 : clos. `dependances-hors-sujet` 1 est codé dans MAJ-agency/skills#402, ouverte : pas de session. `pose-du-socle` 2 est récrit ; il part après `socles-ci-circleci` 8, qui change le même fichier de test. Sessions de `socles-ci-circleci` 8 et de `defauts-capitaine-precontrole` 4 lancées.
