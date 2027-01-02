@@ -9,7 +9,7 @@ Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-02 ; avant, architecte maquettes du 2027-01-01
 Objectif: améliorer nettement la recette des applications. Avant une livraison, un agent montre, preuves à l'appui, que le logiciel respecte ses règles et tient face à ce qu'un utilisateur peut vraiment faire ; que chaque écran est clair et adapté à son persona, à son métier et à son parcours ; que les écrans suivent un design system clair, à jour et visible. Première étape : le skill `maquette`, qui donne la référence contre laquelle un écran se juge, sur un projet neuf comme en cours de projet.
 Dépôts: `MAJ-agency/skills` (le skill et ce qu'il pose) ; `MAJ-agency/anchorpost` (l'affichage d'un écran) ; le projet pilote et un projet à plusieurs contextes, lus pour l'instant sans écriture
-Source: la conversation du produit avec cette session (2027-01-01), résumée dans `## Source` — entrée brute, ni spec ni décision
+Source: la conversation du produit avec cette session (2027-01-01), résumée dans `## Source`, et le complément du 2027-01-02, `docs/issues/maquette/sources/2027-01-02-etude-de-la-recette.md` — entrées brutes, ni spec ni décision
 Capitaines: `skills` : capitaine skills du 2027-01-02, lancé par l'architecte de `preuves-sans-anchorpost`, pour tous les programmes ; `anchorpost` : aucun suivi par ce programme avant le chantier 3
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
