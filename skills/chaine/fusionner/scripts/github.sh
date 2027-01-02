@@ -2,7 +2,8 @@
 # =============================================================================
 # Appels GitHub du capitaine de fusion (skill /fusionner), sourcé par les autres scripts.
 #
-# Tout passe par l'API REST (`gh api`), jamais par `gh pr …` : ces commandes passent par
+# Tout passe par l'API REST (`gh api`), une lecture exceptée (skill /fusionner, « Appels GitHub : REST seulement »),
+# jamais par `gh pr …` : ces commandes passent par
 # GraphQL, que GitHub refuse depuis les sessions Claude Code dans le cloud (403). En REST,
 # la même skill tourne en local comme dans le cloud. `{owner}/{repo}` est résolu par `gh`
 # depuis le remote `origin`.
