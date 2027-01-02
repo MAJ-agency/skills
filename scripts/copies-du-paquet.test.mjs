@@ -1,5 +1,5 @@
 // Banc d'égalité (tickets 1 et 2 de tickets-et-documentation-dans-le-paquet) : chaque script de `paquet/scripts/` est
-// égal, octet à octet, à son original d'un skill, hors le seul fichier propre au paquet, et la liste des fichiers est
+// égal, octet à octet, à son original d'un skill, hors les fichiers propres au paquet, et la liste des fichiers est
 // fermée.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -24,10 +24,11 @@ const COPIES = {
     [DOCUMENTER]: ["documentation", "documentation-regles"],
   },
 };
-// Sans original : il diffère à dessein de celui du skill tickets (spec, A-32), et `paquet-et-plugin.test.mjs` le juge.
-const PROPRE_AU_PAQUET = "docs/paquet-des-skills.mjs";
+// Sans original. `paquet-des-skills.mjs` diffère à dessein de celui du skill tickets (spec paquet-des-skills, A-32), et
+// `paquet-et-plugin.test.mjs` le juge ; les fiches d'écran sont nées dans le paquet (spec maquette, A-15).
+const PROPRES_AU_PAQUET = ["docs/paquet-des-skills.mjs", "docs/ecrans-regles.mjs", "docs/index-ecrans.mjs", "verify/ecrans.mjs"];
 
-test("paquet/scripts/ porte exactement les vingt-quatre copies et le module propre au paquet", () => {
+test("paquet/scripts/ porte exactement les vingt-quatre copies et les fichiers propres au paquet", () => {
   const presents = readdirSync(join(RACINE, "paquet/scripts"), { recursive: true, withFileTypes: true })
     .filter((e) => !e.isDirectory())
     .map((e) => relative(join(RACINE, "paquet/scripts"), join(e.parentPath, e.name)).split(sep).join("/"));
@@ -39,7 +40,7 @@ test("paquet/scripts/ porte exactement les vingt-quatre copies et le module prop
     ),
   );
   assert.equal(originaux.size, 24);
-  const attendus = [...originaux.keys(), PROPRE_AU_PAQUET];
+  const attendus = [...originaux.keys(), ...PROPRES_AU_PAQUET];
   const ecarts = [
     ...[...originaux]
       .filter(([copie]) => !presents.includes(copie))

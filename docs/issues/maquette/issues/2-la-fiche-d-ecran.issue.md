@@ -157,3 +157,10 @@ Toutes dans `paquet/ecrans.test.mjs`, à créer, sur un dépôt jouet, par la co
 
 - 2027-01-02 — Ticket écrit par l'architecte, le ticket 1 livré.
 - 2027-01-02 — Relu seul avant le code : cinq bloquants et cinq doutes, tous corrigés dans le ticket — maj-skills:axe-de-relecture, Sonnet.
+- 2027-01-02 — Choix pris par défaut pendant le code (décision 14) :
+  - `canevas` du réglage suit le format de `canvas` d'une fiche ; `charte`, `personas` et `parcours` sont des chemins relatifs à la racine, sans `..` ; `contextes` peut être vide.
+  - Sans la clé, « une fiche » est un fichier `SCR_….md` sous `docs/design/ecrans/`. Avec la clé, tout autre fichier y est refusé, caché compris.
+  - Refusés comme forme de la fiche : une règle de `rules` qui n'est pas un identifiant de règle, `devices` vide ou à doublon, `variableFields` sur une variante.
+  - L'index écrit sans lien une règle absente du registre ; une spec ou un ticket sans identifiant y porte son nom sans `.spec.md` ou `.issue.md`.
+  - Une planche `SCR_…` d'une fiche illisible n'est pas jugée : la fiche est déjà refusée.
+  - Les deux commandes refusent en code 2 un argument qu'elles ne connaissent pas.

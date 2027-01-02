@@ -406,6 +406,26 @@ export function casDeRegle(contenu) {
   return { cas, genres, casNonRetenus };
 }
 
+/** Une valeur de l'arbre en objets et listes ordinaires. */
+function enObjet(v) {
+  if (v instanceof Map) return Object.fromEntries([...v].map(([cle, x]) => [cle, enObjet(x)]));
+  if (Array.isArray(v)) return v.map(enObjet);
+  if (v === null || !v.nu) return v === null ? null : v.texte;
+  if (v.texte === 'true' || v.texte === 'false') return v.texte === 'true';
+  return PAS_UN_TEXTE.test(v.texte) ? { nu: v.texte } : v.texte;
+}
+
+/**
+ * L'en-tête entier en objets et listes ordinaires. Un scalaire entre guillemets ou un texte nu : un texte ; `true` et
+ * `false` nus : des booléens ; une clé sans valeur : `null` ; toute autre valeur nue que YAML ne lit pas comme un
+ * texte (nombre, `null`) : `{ nu }`. Mêmes refus que `enTeteDeRegle` (`Illisible`).
+ */
+export function enTeteEnObjet(contenu) {
+  const m = EN_TETE.exec(contenu);
+  if (!m) illisible("ligne 1 : pas d'en-tête YAML (`---` en première ligne, sans rien devant, refermé par une ligne `---`)");
+  return enObjet(arbreDeLEnTete(m[1].split(/\r?\n/))[0]);
+}
+
 // ── L'index Anchorpost ────────────────────────────────────────────────────────────────────────────────────────────
 /** Les règles d'un index au pivot 2 ou 3 : Map clé comparable → `{ cle, niveau, code, enVigueur }`. Autre chose : `Illisible`. */
 export function reglesDeLIndex(texte) {
