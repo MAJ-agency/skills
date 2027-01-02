@@ -62,3 +62,16 @@ Les trois fichiers joués seuls, puis la CI de la PR hors brouillon.
 
 - La durée de chaque test n'a pas été mesurée à l'écriture. Si l'un des trois fichiers dépasse encore 400 secondes, la session le note ici, et l'architecte décide d'une autre coupe.
 - 2027-01-01 — Relu seul avant le code, deux passages par deux agents neufs : cinq bloquants au premier, corrigés ; aucun au second, un doute répondu (décision 2) — maj-skills:axe-de-relecture, Sonnet
+
+2027-01-02 — Durées, sur une session cloud à quatre cœurs.
+
+- Par `mesurer` (tous les bancs de `rapides` ensemble) : `lots.test.mjs` 193 s, `lots-reprise.test.mjs` 399 s, `lots-contenu.test.mjs` 485 s. **`lots-contenu.test.mjs` dépasse 400 secondes : une autre coupe est à décider par l'architecte.**
+- Chaque fichier joué seul : 162 s, 252 s et 372 s.
+- `fusionner.test.mjs`, que ce ticket ne change pas, est mesuré à 688 s (470 s auparavant). C'est désormais le banc le plus long.
+- Les durées des deux tranches sur la CI ne sont pas lues : la PR reste en brouillon, et aucun job n'y tourne. D'après les durées mesurées, chaque tranche pèse 2 334 s.
+
+2027-01-02 — Choix que le ticket ne tranchait pas.
+
+- Les deux tests des discussions de revue, ajoutés en fin de fichier par le ticket 4 de `defauts-capitaine-precontrole`, vont dans `lots.test.mjs` : ils portent sur la construction et sur la CI.
+- La décision 2 ne prévoyait que `poses-du-plugin.test.mjs`. `skills/chaine/tickets/scripts/retirer-les-tests.test.mjs` change aussi : les trois fichiers neufs sortent de son « projet d'avant », qui ne les a jamais reçus, comme `tests-du-projet.test.mjs`. Son compte reste 94.
+- Dans `poses-du-plugin.test.mjs`, le compte du test « un test du plugin resté dans un projet est refusé » suit aussi (99 à 102).
