@@ -4,7 +4,7 @@ Le programme améliore la recette des applications. Sa première étape : chaque
 
 ## Fiche
 
-Phase: suivi — chantier 1 : spec validée (P-26, P-28), tickets 1 à 3 livrés, ticket 4 à écrire
+Phase: suivi — chantier 1 : spec validée (P-26, P-28), tickets 1 à 3 livrés, ticket 4 prêt
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-02 ; avant, architecte maquettes du 2027-01-01
 Objectif: améliorer nettement la recette des applications. Avant une livraison, un agent montre, preuves à l'appui, que le logiciel respecte ses règles et tient face à ce qu'un utilisateur peut vraiment faire ; que chaque écran est clair et adapté à son persona, à son métier et à son parcours ; que les écrans suivent un design system clair, à jour et visible. Première étape : le skill `maquette`, qui donne la référence contre laquelle un écran se juge, sur un projet neuf comme en cours de projet.
@@ -71,7 +71,7 @@ L'ordre est celui de P-8.
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), tickets 1 à 3 livrés, ticket 4 à écrire |
+| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), tickets 1 à 3 livrés, ticket 4 prêt |
 | 2   | La repasse du projet pilote, module par module | projet pilote | — | — | — | après le 1 |
 | 3   | L'affichage d'un écran dans Anchorpost | `anchorpost` | — | — | — | après le 2 |
 | 4   | La revue d'ergonomie par persona | `skills` | — | — | — | après le 3 |
@@ -135,6 +135,7 @@ Après le grilling :
   - **Site de maquettes hors de Claude** : un site statique généré depuis les planches du dépôt, demandé par le produit comme une possibilité.
   - **Projet à plusieurs contextes** : ses personas sont décrits dans deux documents qui ne concordent pas, à réconcilier avant d'y dessiner.
 - **La CI du projet pilote.** L'analyse complète est faite (`## Journal`) ; la répartition des parcours e2e sur plusieurs machines est proposée au produit, sa réponse est attendue.
+- **Le canevas du projet pilote** : le compte qui le crée et y dessine (A-26 de la spec), et la personne qui valide ses écrans. À demander au produit à l'ouverture du chantier 2, avant la pose.
 - _(tranché le 2027-01-02, P-28)_ Les ajouts à la spec postérieurs à sa validation.
 - Le chantier 2 attend que le paquet des skills soit installé dans le projet pilote (A-16 de la spec) ; aucun projet n'a encore rendu compte de cette installation.
 - _(tranché le 2027-01-01, A-15 à A-20 de la spec)_ La mise en œuvre du chantier 1 à côté du paquet des skills : où naissent les scripts, quand changent le type `SCR` et le gate `tickets`, dans quelle version. Demandé à l'architecte du paquet le 2027-01-01.
@@ -195,3 +196,4 @@ Reprise faite le 2027-01-02 (`## Journal`). Ce qui reste dû :
 - 2027-01-02 — Ticket 3 livré : MAJ-agency/skills#436, fusionnée à 17 h 57 UTC, `7571c0a5`, contenu égal au sommet relu ; paquet 0.5.0. Trois tours de contre-relecture : trois contournements du refus d'une ressource externe, puis un faux refus, tous corrigés. L'architecte de `preuves-sans-anchorpost` est prévenu, ses trois tickets en attente sont libres.
 - 2027-01-02 — Analyse complète de la CI du projet pilote, en lecture seule. Les parcours e2e fixent l'attente : ils s'exécutent un par un, dans un seul job. Propositions et constats remis au produit.
 - 2027-01-02 — Complément reçu du produit : l'objectif du programme est la recette dans son ensemble, les maquettes en sont la première étape. Objectif élargi (P-29), raisons des décisions P-8 à P-25 ajoutées quand elles manquaient. Coût final de l'architecte sortant corrigé.
+- 2027-01-02 — MAJ-agency/skills#441 (objectif élargi, ticket 3 clos) fusionnée à 18 h 56 UTC, `aae0f9cb`. Ticket 4 écrit d'après les instructions du type « Design », relu seul avant le code en deux tours : huit bloquants corrigés. Décision ajoutée à la spec : A-26.

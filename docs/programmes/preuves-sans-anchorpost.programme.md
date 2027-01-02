@@ -133,9 +133,10 @@ Décisions de l'architecte :
 | capitaine | — | capitaine skills du 2027-01-01 | Sonnet | 260 k | 6,03 |
 | architecte | — | architecte preuves-sans-anchorpost du 2027-01-01 | Opus | 331 k | 88,12 (relevé avant la remise du prompt de suite) |
 | capitaine | — | capitaine skills du 2027-01-02 | Sonnet | à relever | à relever |
-| ticket    | `tests-des-scripts-copies` 5 | ticket tests-des-scripts-copies 5 du 2027-01-02 | Sonnet | à relever | à relever |
-| ticket    | `socles-ci-circleci` 8 | ticket socles-ci-circleci 8 du 2027-01-02 | Sonnet | à relever | à relever |
-| ticket    | `defauts-capitaine-precontrole` 4 | ticket defauts-capitaine-precontrole 4 du 2027-01-02 | Opus | à relever | à relever |
+| ticket    | `tests-des-scripts-copies` 5 | ticket tests-des-scripts-copies 5 du 2027-01-02 | Sonnet | 256 k | 4,18 |
+| ticket    | `socles-ci-circleci` 8 | ticket socles-ci-circleci 8 du 2027-01-02 | Sonnet | 142 k | 0,73 |
+| ticket    | `defauts-capitaine-precontrole` 4 | ticket defauts-capitaine-precontrole 4 du 2027-01-02 | Opus | 386 k | 9,15 |
+| ticket    | `pose-du-socle` 2 | ticket pose-du-socle 2 du 2027-01-02 | Sonnet | à relever | à relever |
 
 ## Passation
 
@@ -227,3 +228,5 @@ Le 2027-01-02, le produit demande la passation à un nouvel architecte, sur un a
 - 2027-01-02 — Tickets prêts relus contre `main` avant leur lancement. `hooks-git-absents` 1 était livré par MAJ-agency/skills#342 : clos. `dependances-hors-sujet` 1 est codé dans MAJ-agency/skills#402, ouverte : pas de session. `pose-du-socle` 2 est récrit ; il part après `socles-ci-circleci` 8, qui change le même fichier de test. Sessions de `socles-ci-circleci` 8 et de `defauts-capitaine-precontrole` 4 lancées.
 - 2027-01-02 — MAJ-agency/skills#434 et MAJ-agency/skills#439 entrées (plugin 11.2.0). Le mode « Auto » a refusé l'ordre de fusion à deux sessions de ticket ; le produit le confie à l'architecte (P-26).
 - 2027-01-02 — `Q-1` tranchée (P-25). Premier projet : `anchorpost`, chaîne posée en 9.51.0. La comparaison de ses copies, sans rien modifier, en nomme 20 à trancher. Sa mise à niveau attend l'entrée du ticket 5.
+- 2027-01-02 — MAJ-agency/skills#437, MAJ-agency/skills#438 et MAJ-agency/skills#440 entrées (plugin 11.2.1) : le mode d'emploi de la mise à niveau est corrigé. MAJ-agency/skills#442, le ticket 2 de `pose-du-socle`, est relue et ordonnée ; sa pose complète révèle un défaut, écrit au ticket 3.
+- 2027-01-02 — `anchorpost` : les deux tickets de sa mise à niveau sont écrits et relus. Ils attendent l'accord du produit sur les fichiers sensibles et sur la dépendance, et l'accès du dépôt au paquet.
