@@ -38,7 +38,7 @@ Deux fiches pour `.claude/rules/`, chargées par Claude Code seulement quand on 
 
 ## Fragments de racine — `fragments/`
 
-Ce que le service ajoute aux fichiers génériques de la racine : ses lignes dans la carte d'orientation de `CLAUDE.md`, sa sous-arborescence, ses commandes et ses règles dans `README.md`, son bloc de variables dans `.env.example`, ses fichiers générés dans `.prettierignore`. Un fragment par zone, inséré au-dessus du marqueur `<!-- socle:… -->` correspondant.
+Ce que le service ajoute aux fichiers génériques de la racine : ses lignes dans la carte d'orientation de `CLAUDE.md`, sa sous-arborescence, ses commandes et ses règles dans `README.md`, son bloc de variables dans `.env.example`, ses fichiers générés dans `.prettierignore`, la ligne et la commande de ses suites de base dans `.claude/rules/tests.md`. Un fragment par zone, inséré au-dessus du marqueur `<!-- socle:… -->` correspondant.
 
 ## Tests — `vitest.config.ts` et `vitest.db.config.ts`
 

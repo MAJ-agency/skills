@@ -9,6 +9,9 @@ const config: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
+  // Les consignes d'agent sont dans CLAUDE.md : sans ces deux clés, `next dev` écrit en plus un AGENTS.md ici.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {

@@ -3,7 +3,7 @@
 // seule (`.claude/rules/documentation-seule.md`).
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -224,4 +224,18 @@ test('/graphify se joue une fois, après les briques réellement posées (étape
 test('la note 10.11.1 dit à un projet déjà posé de reprendre les deux relais', () => {
   const note = lireDuPlugin('NOTES-DE-VERSION.md').split(/^(?=## )/m).find((s) => s.startsWith('## 10.11.1 ')) ?? '';
   assert.match(note.slice(note.indexOf("### Ce qu'un projet fait")), /Un projet déjà posé reprend les deux relais, `\.husky\/post-commit` et `\.husky\/post-checkout`/);
+});
+
+// Ticket 2 de `pose-du-socle` : un fragment que la table du `SKILL.md` ne nomme pas ne serait jamais inséré. Ce test est
+// ici, et non avec les autres du ticket : il lit un `SKILL.md`.
+test('chaque fragment du service Nest est dans la table de son SKILL.md', () => {
+  const service = join(RACINE, 'skills/backend/socle-nest-hexagonal');
+  const table = new Map(
+    [...readFileSync(join(service, 'SKILL.md'), 'utf8').matchAll(/^\| `references\/fragments\/([^`]+)` *\| `([^`]+)` *\| (.+?) *\|$/gm)].map(
+      (m) => [m[1], [m[2], m[3]]],
+    ),
+  );
+  assert.deepEqual([...table.keys()].sort(), readdirSync(join(service, 'references/fragments')).sort());
+  assert.deepEqual(table.get('tests-types.md'), ['.claude/rules/tests.md', '`<!-- socle:tests -->`']);
+  assert.deepEqual(table.get('tests-commandes.md'), ['.claude/rules/tests.md', '`<!-- socle:tests-commandes -->`']);
 });
