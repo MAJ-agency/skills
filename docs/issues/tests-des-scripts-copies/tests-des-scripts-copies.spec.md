@@ -79,6 +79,7 @@ Les étapes, et le sort des PR déjà ouvertes, sont dans [`reposer-un-projet-eq
 2. **[Le relevé et son contrôle](issues/2-le-releve-des-scripts-poses-et-son-controle.issue.md)** (`A-35` à `A-39`, `A-43`), dans une mineure. Il peut se faire en même temps que le ticket 1.
 3. **[Le retrait des tests](issues/3-le-retrait-des-tests-des-projets.issue.md)** (`A-34`, `A-40`, `A-42` à `A-44`), dans la majeure, avec la commande de retrait et la section de repose du skill `tickets`. Il attend les tickets 1 et 2.
 4. **[L'essai](issues/4-l-essai-sur-le-depot-d-essai.issue.md)** : le dépôt d'essai suit ces étapes, avec un script adapté et un test du projet. On mesure `qualite` et on compare au fait 2. Il attend le ticket 3.
+5. **[Le mode d'emploi corrigé](issues/5-le-mode-d-emploi-de-la-repose-apres-l-essai.issue.md)** : ce que l'essai montre d'incomplet. Il attend le ticket 4.
 
 Chaque projet passe ensuite par son architecte (`Q-1`).
 

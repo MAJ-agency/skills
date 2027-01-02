@@ -59,3 +59,4 @@ Chaque fichier du projet a été comparé à la version du plugin la plus proche
 10. [L'avertissement de git sur les greffes](issues/10-avertissement-de-git-sur-les-greffes.issue.md)
 11. [Une PR qui a plusieurs bases communes avec `develop` n'entre pas](issues/11-plusieurs-bases-communes-avec-develop.issue.md)
 12. [Une PR n'entre que si son diff part de la ligne principale de sa cible](issues/12-la-base-sur-la-ligne-principale.issue.md)
+13. [`livrer` à la main sur un sujet qui n'apporte rien](issues/13-livrer-a-la-main-un-sujet-sans-changement.issue.md)

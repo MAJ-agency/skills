@@ -13,3 +13,5 @@ Spec : [`../repose-regime-8-defauts.spec.md`](../repose-regime-8-defauts.spec.md
 Voir la spec, défauts 1 à 6.
 
 ## Comments
+
+- 2027-01-01 — Défaut 3 revu à l'essai du retrait des tests : deux commandes refusées à tort dans une même session. Sa cause est dans la spec. À sortir en ticket à part si le reste attend : la correction est courte, et le refus touche toute session.
