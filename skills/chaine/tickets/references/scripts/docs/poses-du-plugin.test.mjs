@@ -503,7 +503,7 @@ test('le retrait des tests ne change pas les scripts suivis : les 84 d’avant, 
 });
 
 test('les listes : ce qui reste dans le plugin, ce qui est retiré, et le bloc', () => {
-  assert.deepEqual([TESTS_DU_PLUGIN.length, FICHIERS_RETIRES.length, ANCIENS_TESTS.length, ANCIENS_SCRIPTS.length], [92, 109, 7, 7]);
+  assert.deepEqual([TESTS_DU_PLUGIN.length, FICHIERS_RETIRES.length, ANCIENS_TESTS.length, ANCIENS_SCRIPTS.length], [95, 112, 7, 7]);
   assert.equal(new Set(FICHIERS_RETIRES).size, FICHIERS_RETIRES.length);
   assert.deepEqual(TESTS_DU_PLUGIN.filter((c) => !c.endsWith('.test.mjs')).sort(), [...AIDES_DES_TESTS].sort());
   assert.deepEqual(FICHIERS_RETIRES.filter((c) => SCRIPTS_SUIVIS.includes(c)), [], 'un fichier retiré n’est plus posé');

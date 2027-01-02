@@ -66,6 +66,9 @@ scripts/chaine/integration.sh
 scripts/chaine/integration.test.mjs
 scripts/chaine/livraisons-avant-sujets.test.mjs
 scripts/chaine/lot.sh
+scripts/chaine/lots-contenu.test.mjs
+scripts/chaine/lots-jouet.mjs
+scripts/chaine/lots-reprise.test.mjs
 scripts/chaine/lots.test.mjs
 scripts/chaine/meme-contenu.sh
 scripts/chaine/meme-contenu.test.mjs
