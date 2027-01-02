@@ -4,13 +4,13 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: spec — spec du chantier 1 validée le 2027-01-01 (P-26) ; ordre de mise en œuvre réglé avec l'architecte du programme preuves-sans-anchorpost, ticket 1 à lancer
+Phase: suivi — chantier 1 : spec validée (P-26, P-28), ticket 1 livré, ticket 2 écrit
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
 Dépôts: `MAJ-agency/skills` (le skill et ce qu'il pose) ; `MAJ-agency/anchorpost` (l'affichage d'un écran) ; le projet pilote et un projet à plusieurs contextes, lus pour l'instant sans écriture
 Source: la conversation du produit avec cette session (2027-01-01), résumée dans `## Source` — entrée brute, ni spec ni décision
-Capitaines: `skills` : à lire au lancement du premier chantier ; `anchorpost` : idem
+Capitaines: `skills` : capitaine skills du 2027-01-01, pour tous les programmes ; `anchorpost` : idem
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -23,7 +23,7 @@ L'ordre est celui de P-8.
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée le 2027-01-01 (P-26), ticket 1 écrit, pas lancé |
+| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), ticket 1 livré, ticket 2 écrit |
 | 2   | La repasse du projet pilote, module par module | projet pilote | — | — | — | après le 1 |
 | 3   | L'affichage d'un écran dans Anchorpost | `anchorpost` | — | — | — | après le 2 |
 | 4   | La revue d'ergonomie par persona | `skills` | — | — | — | après le 3 |
@@ -73,10 +73,11 @@ Après le grilling :
 
 - P-26 — La spec du chantier 1 est validée ; sa mise en œuvre se décide avec l'architecte qui crée le paquet des skills (`docs/programmes/preuves-sans-anchorpost.programme.md`). Écrit dans la spec, A-15 à A-20, et dans `## Chantiers`.
 - P-27 — Le programme ouvre ses PR dans `MAJ-agency/skills`, d'abord celle de la spec et de la carte, puis une par ticket, et l'architecte en donne l'ordre de fusion une fois chacune relue. Écrit dans cette ligne seule.
+- P-28 — Le 2027-01-02, le découpage en sept tickets, les trois ajouts à la spec et le lancement du ticket 1 dans une session neuve sont validés. Écrit dans la spec, « Ordre de la mise en œuvre », « Qui valide, et quand », A-23 et A-25.
 
 ## Fog
 
-- Attend le produit, posé le 2027-01-01 : les ajouts à la spec postérieurs à sa validation (spec, ligne « État »). Aucun ticket ne se lance avant sa réponse.
+- _(tranché le 2027-01-02, P-28)_ Les ajouts à la spec postérieurs à sa validation.
 - Le chantier 2 attend que le paquet des skills soit installé dans le projet pilote (A-16 de la spec) ; aucun projet n'a encore rendu compte de cette installation.
 - _(tranché le 2027-01-01, A-15 à A-20 de la spec)_ La mise en œuvre du chantier 1 à côté du paquet des skills : où naissent les scripts, quand changent le type `SCR` et le gate `tickets`, dans quelle version. Demandé à l'architecte du paquet le 2027-01-01.
 - _(tranché le 2027-01-01, P-8)_ Ce que couvre le premier chantier, et l'ordre des suivants.
@@ -99,6 +100,7 @@ Après le grilling :
 | Rôle       | Ticket | Session                              | Modèle | Contexte max | Coût $    |
 | ---------- | ------ | ------------------------------------ | ------ | ------------ | --------- |
 | architecte | —      | architecte maquettes du 2027-01-01   | —      | à relever    | à relever |
+| ticket | 1 | skills maquette 1 du 2027-01-02 | Sonnet | 270 000 | 4,39 |
 
 ## Passation
 
@@ -117,3 +119,6 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-01 — Réponse de l'architecte du paquet : ordre, versions et fichiers à éviter inscrits dans la spec (A-15 à A-20). Essai sur un canevas jetable joué par l'architecte, concluant pour les couleurs et pour la protection des retouches (fait 8). Le nombre de sessions du compte est au plafond ce soir.
 - 2027-01-01 — Accord du produit pour les PR du programme (P-27). PR de la spec et de la carte ouverte en brouillon, relue par un agent neuf avant l'ordre de fusion.
 - 2027-01-01 — Relecture de la PR par un agent neuf : aucun bloquant, huit corrections et neuf doutes, tous traités. Le contenu de P-9 à P-25 est écrit dans la spec, A-21 à A-25 ajoutées, découpage en sept tickets, ticket 1 écrit.
+- 2027-01-02 — MAJ-agency/skills#426 (spec, carte, ticket 1) fusionnée à 7 h 40 UTC, contenu égal au sommet relu. Incident : CI verte la veille au soir, mais le réveil du capitaine de 19 h 20 UTC perdu, la limite de machines de l'organisation étant atteinte ; veille relancée par un message le lendemain, douze heures perdues. Suite : lire l'état du capitaine dès qu'une PR verte ne bouge plus.
+- 2027-01-02 — Session du ticket 1 lancée. L'architecte du paquet n'a aucune PR sur ces fichiers et attend que celle-ci soit entrée ; la place de session est donnée par l'architecte d'un autre programme. Le compte est en alerte d'usage hebdomadaire jusqu'au 8 janvier, 2 h UTC : une session à la fois.
+- 2027-01-02 — Ticket 1 livré : MAJ-agency/skills#427, fusionnée, `581719af` ; plugin 11.1.0, paquet 0.3.0. Contre-relecture : trois corrections demandées et faites ; la suite complète a ensuite trouvé un tableau mal aligné, corrigé avant l'ordre. Ticket 2 écrit, relu seul avant le code : cinq bloquants et cinq doutes corrigés.

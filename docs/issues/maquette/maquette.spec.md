@@ -1,8 +1,8 @@
 # Le skill `maquette` : dessiner, faire valider et relier les écrans d'un projet
 
-État : rédigée le 2027-01-01 par l'architecte du programme `maquettes`, d'après trois tours de grilling. Validée par le responsable du produit le 2027-01-01 (`P-26`). Ajoutés ensuite et soumis à lui : le développement qui n'attend pas la revue d'un lot délégué, A-23, A-25 et le découpage.
+État : rédigée le 2027-01-01 par l'architecte du programme `maquettes`, d'après trois tours de grilling. Validée par le responsable du produit le 2027-01-01 (`P-26`). Ajoutés ensuite et validés par lui le 2027-01-02 (`P-28`) : le développement qui n'attend pas la revue d'un lot délégué, A-23, A-25 et le découpage.
 
-Décisions du produit : `P-1` à `P-27` de `docs/programmes/maquettes.programme.md`.
+Décisions du produit : `P-1` à `P-28` de `docs/programmes/maquettes.programme.md`.
 
 ## Le problème
 
@@ -148,8 +148,8 @@ Une seule PR de code à la fois. Celles qui changent le plugin partagent `plugin
 | Ticket | Objet | Attend |
 | --- | --- | --- |
 | [1](issues/1-le-type-scr.issue.md) | Le type `SCR`, dans chaque endroit du fait 7 | rien ; passe avant `standard-documentation` 9, qui touche les mêmes fichiers |
-| 2 | La fiche d'écran : son contrôle, l'index inverse et la lecture de la clé `maquettes`, dans le paquet | 1 |
-| 3 | L'image d'une planche et la planche d'une capture, dans le paquet | 1 |
+| [2](issues/2-la-fiche-d-ecran.issue.md) | La fiche d'écran : son contrôle, l'index inverse et la lecture de la clé `maquettes`, dans le paquet | 1 |
+| 3 | L'image d'une planche, le refus d'une planche qui charge une ressource externe (A-6) et la planche d'une capture, dans le paquet | 1 |
 | 4 | Le skill `maquette`, ses gabarits et la pose de la clé `maquettes` | 2 et 3 |
 | 5 | Le gate `tickets` | 4, qui pose la clé `maquettes` ; annoncé à l'architecte du paquet, `lecture-blocked-by` 1 touchant le même fichier |
 | 6 | Les textes de `documenter`, `revue-de-ticket`, `chantier` et `architecte` (le grilling qui appelle `maquette`) | 4 et 5 ; les deux derniers, annoncés à l'architecte du paquet |
@@ -159,4 +159,4 @@ Un script né dans le paquet s'ajoute à deux listes fermées : `scripts/copies-
 
 ## Tickets
 
-Le ticket 1 est écrit. Chacun des autres s'écrit quand son tour vient, d'après ce que les précédents ont livré.
+Le ticket 1 est livré, le ticket 2 est écrit. Chacun des autres s'écrit quand son tour vient, d'après ce que les précédents ont livré.
