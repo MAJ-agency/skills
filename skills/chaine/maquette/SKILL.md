@@ -64,14 +64,14 @@ Lire [`references/dessin.md`](references/dessin.md) et [`references/canevas.md`]
 
 1. Comparer chaque planche existante au canevas.
 2. Dessiner les planches dans `docs/design/planches/`.
-3. Écrire la fiche, `docs/design/ecrans/<ctx>/SCR_<CTX>_<TRI>-<n>-<slug>.md`, d'après [`references/exemple/fiche.md`](references/exemple/fiche.md), sans `validation`. Chaque état de chaque appareil a sa planche, ou sa ligne `notApplicable`.
+3. Écrire la fiche, `docs/design/ecrans/<ctx>/SCR_<CTX>_<TRI>-<n>-<slug>.md`, d'après [`references/exemple/fiche.md`](references/exemple/fiche.md), sans `validation`. Chaque état de chaque appareil a sa planche, ou sa ligne `notApplicable`. Une fiche déjà validée garde sa `validation` jusqu'à la nouvelle : d'ici là, `ecrans` dit l'écran « à revalider », et c'est attendu.
 4. Ajouter l'écran à son parcours.
 5. Envoyer les planches au canevas, vérifier leur empreinte, écrire `canvas` dans la fiche.
 6. Jouer `pnpm exec maj-scripts index-ecrans`, puis `pnpm exec maj-scripts ecrans`. Corriger ce qui touche l'écran. Commiter.
 
 ## 3. Relire
 
-1. Faire les images : `pnpm exec maj-scripts image-planche`. Les regarder.
+1. Faire les images : `pnpm exec maj-scripts image-planche`. Les regarder, puis les commiter.
 2. Lancer l'agent qui relit, avec le message de [`references/relecture.md`](references/relecture.md).
 3. Un défaut clair se corrige : comparer, corriger la planche, l'envoyer, refaire son image, commiter.
 4. Un choix ne se tranche pas ici : il part au produit à l'étape suivante.
