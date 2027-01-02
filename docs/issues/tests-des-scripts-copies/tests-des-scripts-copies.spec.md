@@ -102,7 +102,7 @@ Un script passé au paquet sort de `FICHIERS_POSES` et du relevé ; `A-37` refus
 
 ## Questions au produit
 
-- **Q-1 — Quand met-on à niveau les projets existants ?** Tout de suite après l'essai, par une PR dédiée à chaque projet ; ou à leur prochaine mise à niveau. Recommandation : tout de suite. Tant qu'un projet n'est pas à niveau, une PR qui change une dépendance ou un script attend encore environ une demi-heure. Le prix est une session et un accord sur les fichiers sensibles par projet.
+- **Q-1 — Quand met-on à niveau les projets existants ?** Tranchée le 2027-01-02, selon la recommandation : tout de suite, par une PR dédiée, un projet à la fois (`P-25` de la carte du programme).
 - **Q-2 — Acceptez-vous que les gardes d'agent et le périmètre de la CI, quatorze scripts, restent copiés à la fin de l'étape 2 ?** Vous avez demandé « tous les scripts ». Recommandation : oui. Ils travaillent avant que le paquet soit installé ; leurs tests, eux, ne sont plus joués dans les projets.
 
 ## Hors périmètre

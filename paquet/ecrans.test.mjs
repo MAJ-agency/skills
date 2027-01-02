@@ -10,6 +10,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { environnementDeBanc } from "../skills/monorepo/socle-monorepo/references/scripts/docs/environnement-de-banc.mjs";
 import { enTeteEnObjet, Illisible } from "./en-tete-de-regle.mjs";
+import { avecEmpreinte } from "./scripts/docs/planches-regles.mjs";
 
 const COMMANDE = join(dirname(fileURLToPath(import.meta.url)), "maj-scripts.mjs");
 const ENV = { ...environnementDeBanc(), GIT_CONFIG_GLOBAL: "/dev/null" };
@@ -28,6 +29,8 @@ const ecrire = (racine, chemin, texte) => {
   writeFileSync(join(racine, chemin), texte);
 };
 const empreinte = (texte) => createHash("sha256").update(texte).digest("hex");
+// Un PNG d'un pixel : l'image à jour qu'un écran validé demande.
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=", "base64");
 
 const REGLAGE = {
   ecrans: ["apps/web/src/app/"],
@@ -47,7 +50,10 @@ function depot(fichiers = {}, reglage = REGLAGE) {
   ecrire(racine, "docs/design/DSG_ALL_DES-1-charte.md", "# Charte\n");
   ecrire(racine, "docs/produit/DOC_ALL_PRD-1-personas.md", "# Personas\n");
   ecrire(racine, PARCOURS, "# Parcours\n");
-  for (const [chemin, texte] of Object.entries(fichiers)) ecrire(racine, chemin, texte);
+  for (const [chemin, texte] of Object.entries(fichiers)) {
+    ecrire(racine, chemin, texte);
+    if (chemin.startsWith(`${PLANCHES}/`) && chemin.endsWith(".html")) ecrire(racine, chemin.replace(/\.html$/, ".png"), avecEmpreinte(PIXEL, empreinte(texte)));
+  }
   return racine;
 }
 
@@ -390,6 +396,36 @@ test("des planches aux contenus échangés", () => {
   refuse(depot({ [F1]: texteDeFiche(deux), [`${PLANCHES}/${a}`]: contenu(b), [`${PLANCHES}/${b}`]: contenu(a) }), [F1, /à revalider/]);
 });
 
+test("un numéro à zéro de tête chez ceux qui citent", () => {
+  const zero = "SCR_ALL_LIC-01";
+  const nonListee = `${PLANCHES}/${planche(zero, "vide")}`;
+  const fichiers = {
+    ...ecran(L1),
+    ...ecran("SCR_NORD_LIC-2", { commonScreen: zero }),
+    [SPEC]: `## Écrans\n\n${zero}\n`,
+    [PARCOURS]: `# Parcours\n\n- **Voir** : ${zero}\n`,
+  };
+  const racine = depot(fichiers);
+  passe(racine);
+  assert.equal(index(racine).status, 0);
+  const ligne = readFileSync(join(racine, INDEX), "utf8").split("\n").find((l) => l.startsWith(`| [${L1}]`));
+  assert.match(ligne, /\| \[SPEC_ALL_LIC-1\]\([^)]*\) \| — \| \[Voir\]\([^)]*\) \|$/);
+  ecrire(racine, nonListee, "x\n");
+  refuse(racine, [nonListee, /ne liste pas/]);
+});
+
+test("un parcours continué par une tabulation après une ligne vide", () => {
+  const racine = depot({ [PARCOURS]: "# Parcours\n\n- **Voir** :\n\n\tSCR_ALL_LIC-7\n" });
+  refuse(racine, [PARCOURS, /cite SCR_ALL_LIC-7, sans fiche/]);
+  assert.doesNotMatch(controle(racine).stderr, /sans nom/);
+});
+
+test("un retrait ne compte que les espaces et les tabulations", () => {
+  // Quatre espaces insécables : ni un bloc de code, ni le retrait d'un élément.
+  const racine = depot({ [SPEC]: `## Écrans\n\n${"\u00a0".repeat(4)}SCR_ALL_LIC-8\n` });
+  refuse(racine, [SPEC, /cite SCR_ALL_LIC-8, sans fiche/]);
+});
+
 test("les zéros d'un numéro ne font pas un autre écran", () => {
   const zero = "SCR_ALL_LIC-01";
   refuse(depot({ ...ecran(L1), ...ecran(zero) }), [F1, /déjà porté par/]);
@@ -460,6 +496,9 @@ test("une planche changée après la validation", () => {
   ecrire(racine, `${PLANCHES}/${nom}`, change);
   refuse(racine, [F1, /SCR_ALL_LIC-1 à revalider/]);
   ecrire(racine, F1, texteDeFiche({ ...e, corrections: [{ date: "2027-01-05", reason: "une faute", boards: [{ file: nom, sha256: empreinte(change) }] }] }));
+  const image = `${PLANCHES}/${nom.replace(/\.html$/, ".png")}`;
+  refuse(racine, [image, /image d'une autre empreinte/]);
+  ecrire(racine, image, avecEmpreinte(PIXEL, empreinte(change)));
   passe(racine);
 });
 
