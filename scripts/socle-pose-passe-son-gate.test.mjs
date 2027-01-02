@@ -252,6 +252,36 @@ test(`les lignes insérées aux zones de table${anchorpost ? ' avec Anchorpost' 
   }
 });
 
+// Ticket 2 de `pose-du-socle` : la ligne des suites de base du service Nest ferme la table des types de tests.
+test('la ligne des suites de base du service Nest entre dans la table des tests', () => {
+  const racine = mkdtempSync(join(tmpdir(), 'socle-pose-test-types-'));
+  try {
+    poserLaChaineSeule(racine);
+    const marqueur = '<!-- socle:tests -->';
+    inserer(racine, '.claude/rules/tests.md', marqueur, join(RACINE, 'skills/backend/socle-nest-hexagonal/references/fragments'), 'tests-types.md');
+    const lignes = readFileSync(join(racine, '.claude/rules/tests.md'), 'utf8').split('\n');
+    const i = lignes.indexOf(marqueur);
+    assert.ok(i > 0, `${marqueur} absent`);
+    const cellules = lignes[i - 1].split('|').slice(1, -1).map((c) => c.trim());
+    assert.equal(cellules.length, 4, `quatre colonnes : ${lignes[i - 1]}`);
+    assert.ok(cellules.every(Boolean), `aucune colonne vide : ${lignes[i - 1]}`);
+    assert.equal(cellules[3], '`.db.spec.ts`');
+    assert.match(lignes[i - 2], /^\|/, 'la ligne suit celles de la table, sans ligne vide');
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+// Ticket 2 de `pose-du-socle` : `next dev` écrit `AGENTS.md` dans l'app si la configuration ne le lui interdit pas, et
+// `agentUpgrade` n'est une clé connue qu'à partir de la 16.5.3.
+test("le squelette web empêche Next d'écrire AGENTS.md", () => {
+  const web = join(RACINE, 'skills/frontend/socle-web-next/references/squelette/apps/web');
+  const config = readFileSync(join(web, 'next.config.ts'), 'utf8');
+  assert.match(config, /^  agentRules: false,$/m);
+  assert.match(config, /^  experimental: \{ agentUpgrade: false \},$/m);
+  assert.equal(JSON.parse(readFileSync(join(web, 'package.json'), 'utf8')).dependencies.next, '^16.5.3');
+});
+
 // Ticket 126, décision 5 : un marqueur retiré emporte la ligne vide qui le suit seulement si une ligne vide le précède.
 test('trancher retire les marqueurs et la branche B sans laisser deux lignes vides ni coller deux paragraphes', () => {
   assert.equal(trancher('texte\n<!-- ══ /TENANT-A ══ -->\n\nSuite'), 'texte\n\nSuite');
@@ -280,9 +310,9 @@ test(`aucun repère {{…}} éclaté par Prettier dans les fichiers posés${anch
 
 // Ticket 132 (A-280) : les trois zones collées à une liste (`socle:lire-ensuite` et `socle:regles-transverses` du
 // `README.md`, `socle:tests-commandes` de `.claude/rules/tests.md`). Les fragments réels des trois services y sont insérés
-// par le geste des skills (`inserer`), dans l'ordre de leurs numéros, puis Prettier juge les deux fichiers. Aucun service
-// ne livre de fragment pour `socle:tests-commandes` : le test y insère la commande que `socle-monorepo/SKILL.md` décrit
-// (`pnpm --filter … test:db`), écrite comme une puce de la liste.
+// par le geste des skills (`inserer`), dans l'ordre de leurs numéros, puis Prettier juge les deux fichiers. Seul le service
+// Nest livre un fragment pour `socle:tests-commandes` : la commande qui joue ses suites de base.
+const FRAGMENTS_NEST = join(RACINE, 'skills/backend/socle-nest-hexagonal/references/fragments');
 const SERVICES = ['backend/socle-nest-hexagonal', 'frontend/socle-web-next', 'mobile/socle-mobile-expo'];
 const ZONES_DE_LISTE = [
   ['README.md', 'socle:lire-ensuite', 'readme-lire-ensuite.md'],
@@ -292,16 +322,15 @@ test('les fragments des services insérés aux trois zones collées à une liste
   const racine = mkdtempSync(join(tmpdir(), 'socle-pose-listes-'));
   try {
     const projet = join(racine, 'projet');
-    const dossier = join(racine, 'fragments');
     mkdirSync(projet);
-    mkdirSync(dossier);
     poserLaChaineSeule(projet);
     for (const service of SERVICES)
       for (const [fichier, zone, fragment] of ZONES_DE_LISTE)
         inserer(projet, fichier, `<!-- ${zone} -->`, join(RACINE, 'skills', service, 'references/fragments'), fragment);
-    const commande = '- `pnpm --filter @essai/essai-api test:db` : les suites `*.db.spec.ts`, avec une base réelle.';
-    writeFileSync(join(dossier, 'tests-commandes.md'), `${commande}\n`);
-    inserer(projet, '.claude/rules/tests.md', '<!-- socle:tests-commandes -->', dossier, 'tests-commandes.md');
+    const substituer = (t) => t.replaceAll('{{SCOPE}}', 'essai').replaceAll('{{PROJET}}', 'essai');
+    const commande = substituer(readFileSync(join(FRAGMENTS_NEST, 'tests-commandes.md'), 'utf8')).trimEnd();
+    assert.match(commande, /^- `pnpm --filter @essai\/essai-api test:db` : [^\n]+$/, 'le fragment est une seule puce');
+    inserer(projet, '.claude/rules/tests.md', '<!-- socle:tests-commandes -->', FRAGMENTS_NEST, 'tests-commandes.md', substituer);
 
     // Chaque ligne insérée reste un élément de sa liste : collée à l'élément qui la précède, sans ligne vide.
     const readme = readFileSync(join(projet, 'README.md'), 'utf8');

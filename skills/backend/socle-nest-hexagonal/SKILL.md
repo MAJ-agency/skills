@@ -44,9 +44,9 @@ Copier `references/` vers le dépôt selon cette table, puis substituer les plac
 | `references/tickets/*`              | `docs/features/socle/all/issues/SPEC_ALL_SOC-1-socle.<NN>.issue.md` (`socle-monorepo` étape 6) |
 | `references/rules/*`                | `.claude/rules/` — règles à portée de chemins (`paths:`), chargées par Claude Code quand on touche la base ou le tenant ; **une branche par marqueur**, et `isolation-tenant.md` n'existe qu'en multi-tenant |
 
-Puis **composer les fichiers de la racine** — chaque fragment s'insère **immédiatement au-dessus** du marqueur de sa zone, sans supprimer le marqueur :
+Puis **composer les fichiers partagés du dépôt** — chaque fragment s'insère **immédiatement au-dessus** du marqueur de sa zone, sans supprimer le marqueur :
 
-| Fragment                                          | Fichier racine     | Zone                             |
+| Fragment                                          | Fichier            | Zone                             |
 | ------------------------------------------------- | ------------------ | -------------------------------- |
 | `references/fragments/claude-md-routing.md`       | `CLAUDE.md`        | `<!-- socle:routing -->`          |
 | `references/fragments/claude-md-avant-code.md`    | `CLAUDE.md`        | `<!-- socle:avant-code -->`       |
@@ -57,6 +57,8 @@ Puis **composer les fichiers de la racine** — chaque fragment s'insère **imm�
 | `references/fragments/readme-lire-ensuite.md`     | `README.md`        | `<!-- socle:lire-ensuite -->`     |
 | `references/fragments/readme-regles.md`           | `README.md`        | `<!-- socle:regles -->`           |
 | `references/fragments/readme-regles-transverses.md` | `README.md`      | `<!-- socle:regles-transverses -->` |
+| `references/fragments/tests-types.md`             | `.claude/rules/tests.md` | `<!-- socle:tests -->`       |
+| `references/fragments/tests-commandes.md`         | `.claude/rules/tests.md` | `<!-- socle:tests-commandes -->` |
 | `references/fragments/env.example.txt`            | `.env.example`     | **en fin de fichier**             |
 | `references/fragments/prettierignore.txt`         | `.prettierignore`  | **en fin de fichier**             |
 

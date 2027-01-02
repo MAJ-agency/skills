@@ -1,6 +1,6 @@
 # Quatre écarts mineurs d'une pose complète
 
-Status: ready-for-agent
+Status: Fait — PR #442
 Type: task
 Modèle: sonnet — deux fragments, deux réglages et leurs tests ; les décisions sont prises ici.
 Blocked by: aucun
@@ -55,3 +55,4 @@ Tous les tests sont dans `scripts/socle-pose-passe-son-gate.test.mjs`.
 - 2026-12-15 — État sur `main` (9.53.0), relevé à la consolidation de la documentation. Point 1 livré : `socle-chaine-de-production/SKILL.md`, étape 3, génère chaque index de la liste à la pose, `docs/agents/couts.md` compris (`MAJ-agency/skills#159`, 8.3.2). Point 4 livré : une table et le marqueur qui la ferme se tiennent entre `<!-- prettier-ignore-start -->` et `<!-- prettier-ignore-end -->` (`socle-monorepo/SKILL.md`, « Les zones d'insertion » ; `MAJ-agency/skills#219`, 9.4.0, et `MAJ-agency/skills#307`, 9.52.0). Points 2 et 3 ouverts : aucun skill de service n'insère sa ligne `test:db` à la zone `socle:tests`, et `socle-web-next/SKILL.md` ne dit rien d'`apps/web/AGENTS.md`.
 - 2027-01-02 — Relu seul avant le code, premier passage : trois bloquants et un doute, tous sur les points 2 et 3. Le ticket est récrit : la cause du point 3 est trouvée par l'essai, et chaque surface a son test — maj-skills:axe-de-relecture, Sonnet
 - 2027-01-02 — Second passage, autre agent neuf : un bloquant (le fichier et la zone visés n'étaient pas testés), corrigé. Cette correction n'a pas été relue — maj-skills:axe-de-relecture, Sonnet
+- 2027-01-02 — Points 2 et 3 codés. Écart à « Surfaces » : le test « chaque fragment du service Nest est dans la table de son SKILL.md » est dans `scripts/pose-du-socle-textes.test.mjs`, et non dans le banc désigné, parce qu'il lit un `SKILL.md` (`.claude/rules/documentation-seule.md`). Dans le `SKILL.md` du service Nest, « fichiers de la racine » devient « fichiers partagés du dépôt », la table visant désormais aussi `.claude/rules/tests.md`.
