@@ -141,7 +141,10 @@ function lireHtml(texte) {
       if ((nom === 'svg' || nom === 'math') && !seule) etrangers[nom] += 1;
       const etranger = etrangers.svg + etrangers.math > 0;
       if (nom === 'plaintext' && !etranger) break;
-      if (TEXTE_BRUT.has(nom)) {
+      // Auto-fermée, elle est vide dans `svg` et ouvre un texte brut hors de lui : la page est refusée, et la suite se
+      // lit comme après une balise vide.
+      if (TEXTE_BRUT.has(nom) && seule && etranger) fautes.push(`balise \`<${nom}/>\` dans un \`svg\` ou un \`math\` : écrire \`<${nom}></${nom}>\``);
+      else if (TEXTE_BRUT.has(nom)) {
         const jusqua = finDuContenu(nom, fin);
         const contenu = texte.slice(fin, jusqua);
         if (etranger && contenu.includes('<')) fautes.push(`\`<\` dans une balise \`${nom}\` de \`svg\` ou de \`math\``);

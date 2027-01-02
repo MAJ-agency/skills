@@ -27,6 +27,7 @@ Une planche s'affiche partout sans réseau, et chacun peut en voir l'image sans 
 1. **Une planche n'a ni script ni ressource externe** (A-6). Dans chaque planche que liste une fiche non `retiré`, le contrôle `ecrans` refuse, en nommant la balise ou l'adresse fautive :
    - une balise `script`, `iframe`, `object`, `embed`, `base`, ou `meta http-equiv="refresh"` ; un attribut d'événement (`onclick`…) ;
    - une balise `noscript` ou `foreignObject`, toute section `<![CDATA[`, toute règle `@import` ;
+   - dans un `svg` ou un `math`, une balise de texte brut auto-fermée (`<title/>`, `<style/>`…), avec un message qui dit d'écrire `<title></title>` ;
    - une balise `link` qui charge ou prépare une ressource, donc toute balise `link` ;
    - toute ressource chargée par `src`, `srcset`, `poster`, `data`, `background`, `href` ou `xlink:href` d'une balise `image` ou `use`, ou `url(…)`, dont l'adresse n'est pas admise.
 
@@ -106,3 +107,4 @@ Les dépôts jouets de `paquet/ecrans.test.mjs` dont un écran est validé reço
 - 2027-01-02 — Essai de la dernière ligne des surfaces, avec le Playwright et le Chromium du conteneur (`PW_CHROMIUM`) : image mobile de 780 pixels de large, page entière, accents justes, police du dépôt chargée (une police à chasse fixe, reconnaissable), thème clair malgré une règle de thème sombre, titre animé visible. Une capture JPEG a donné une planche, puis son image. Images regardées. Le blocage d'une requête n'a pas été rejoué avec ce navigateur (essai de l'architecte ci-dessus).
 - 2027-01-02 — Contre-relecture de l'architecte au sommet `538fdb76` : non conforme (verdict en commentaire de `MAJ-agency/skills#436`). Décision 1 amendée par lui, trois bloquants et huit points corrigés. La correction ajoute deux refus : un `<` dans une balise de texte brut (`style`, `title`, `textarea`…) quand un `svg` ou un `math` est ouvert ; une entité nommée que la lecture ne connaît pas, dans un attribut jugé ou un `style` de `svg`.
 - 2027-01-02 — Points écartés par l'architecte : le refus d'un commentaire HTML dans un `style` de `svg` et celui de `@namespace` restent, refus prudents sans usage dans une planche ; `image-set(var(…))` et `<set>` ne sont pas jugés, le blocage pendant le dessin reste la seconde barrière ; une police qui est un lien symbolique n'est lue que sur le poste.
+- 2027-01-02 — Second tour au sommet `c10a4763` : décision 1 complétée par l'architecte (balise de texte brut auto-fermée), les deux refus ajoutés par la session acceptés.

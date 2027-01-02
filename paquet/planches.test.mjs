@@ -239,6 +239,16 @@ test("les ressources d'une planche", () => {
   for (const [corps, motif] of office) assert.match(juge(corps), motif, corps);
   assert.equal(juge("<svg></svg><style>a::after { content: '<' }</style><math></math><title><b></title>"), "");
 
+  // Une balise de texte brut auto-fermée dans `svg` : un seul refus, qui dit quoi écrire.
+  for (const [corps, nom] of [
+    ['<svg viewBox="0 0 24 24"><title/><path d="M0 0h24v24H0z"/></svg>', "title"],
+    ["<svg><defs><style/></defs><path d='M0 0'/></svg>", "style"],
+    ["<math><title /><mi>x</mi></math>", "title"],
+  ]) {
+    assert.equal(juge(corps), `${chemin(planche(L1))} : balise \`<${nom}/>\` dans un \`svg\` ou un \`math\` : écrire \`<${nom}></${nom}>\` : une planche n'a ni script ni ressource externe`, corps);
+  }
+  assert.equal(juge("<svg><title>Icône</title><defs><style>path { fill: teal }</style></defs><path d='M0 0'/></svg>"), "");
+
   // Une chaîne CSS continuée sur une fin de ligne : CRLF, CR et FF comptent pour une seule.
   for (const fin of ["\r\n", "\r", "\f", "&#13;&#10;"]) {
     const css = `a::after { content: "x\\${fin}" } b { background: url(${X}) }`;
