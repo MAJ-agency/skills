@@ -61,7 +61,7 @@ Un projet en régime 8 a vu trois écarts entre ce que le capitaine fait et ce q
 1. [Un index généré en Markdown n'exige pas de revue](issues/1-index-genere-markdown-sans-revue.issue.md) — Fait, PR #341
 2. [Un contrôle exigé figé en attente se dit, borné](issues/2-controle-exige-fige-en-attente.issue.md) — Fait, PR #341
 3. [Le pré-contrôle joue les scripts de la base](issues/3-pre-controle-joue-les-scripts-de-la-base.issue.md) — Fait, PR #341
-4. [Le pré-contrôle lit les discussions de revue ouvertes](issues/4-discussions-de-revue-ouvertes.issue.md)
+4. [Le pré-contrôle lit les discussions de revue ouvertes](issues/4-discussions-de-revue-ouvertes.issue.md) — Fait, PR #439
 5. [Un lot arrêté par une discussion ouverte sur sa propre PR](issues/5-discussions-ouvertes-sur-la-pr-de-lot.issue.md)
 6. [Une PR prise dans le lot ouvert d'un autre capitaine](issues/6-une-pr-d-un-lot-ouvert-n-est-ni-relancee-ni-renvoyee.issue.md)
 7. [La garde des dépendances et l'installation figée](issues/7-la-garde-des-dependances-et-l-installation-figee.issue.md)

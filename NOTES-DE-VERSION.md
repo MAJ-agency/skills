@@ -2,7 +2,7 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
-## 11.1.1 — 2027-01-02
+## 11.2.1 — 2027-01-02
 
 Spec `docs/issues/tests-des-scripts-copies/`, ticket 5 : le mode d'emploi de la repose, corrigé après l'essai.
 
@@ -16,6 +16,22 @@ Spec `docs/issues/tests-des-scripts-copies/`, ticket 5 : le mode d'emploi de la 
 
 - Rien à reposer : les deux modes d'emploi se lisent dans le plugin, à la prochaine repose.
 - Les trois documents déjà posés sont au projet : il y corrige la forme des identifiants à la main.
+
+## 11.2.0 — 2027-01-02
+
+Spec `docs/issues/defauts-capitaine-precontrole/`, ticket 4 : une discussion de revue ouverte se voit avant la CI.
+
+### Ce qui change
+
+- **Le pré-contrôle et le capitaine lisent les discussions de revue**, quand la base de la PR exige qu'elles soient toutes résolues avant une fusion. Une seule ouverte renvoie la PR en sortie 4. Le motif nomme le fichier et la ligne de chaque discussion, et demande à l'auteur de la marquer comme résolue. Avant, le capitaine attendait toute la CI, GitHub refusait la fusion, et la boucle s'arrêtait pour toute la file.
+- **Le capitaine les relit juste avant la fusion** : une discussion peut s'ouvrir pendant la CI. Une PR d'un lot et une sous-PR d'un sujet passent par le même contrôle.
+- **Une règle que le compte du capitaine ne peut pas lire compte comme exigée.** Lire l'ancienne protection de branche demande souvent un droit d'administrateur. Le motif le dit alors.
+- **Une base qui n'a pas cette règle ne change pas** : aucune discussion n'y est lue.
+
+### Ce qu'un projet fait pour en profiter
+
+- Reposer ensemble, dans une même PR du projet, les trois scripts `github.sh`, `passer.sh` et `sujet.sh`, puis relancer le capitaine avec une copie neuve de ses outils. `passer.sh` et `sujet.sh` appellent une fonction neuve de `github.sh` : sans elle, ils sortent en 5 sur chaque PR.
+- Le pré-contrôle joue les scripts de la base : il voit les discussions une fois cette PR entrée dans develop.
 
 ## 11.1.0 — 2027-01-02
 

@@ -37,7 +37,7 @@ Version : correctif du plugin, avec sa note.
 ## Comments
 
 - 2027-01-02 — Relecture du ticket seul, deux passages : trois bloquants au premier (un fichier chaud, la version de départ, les surfaces), corrigés ; prêt au second.
-- 2027-01-02 — **Livré**, MAJ-agency/skills#438, plugin 11.1.1. Les preuves des surfaces :
+- 2027-01-02 — **Livré**, MAJ-agency/skills#438, plugin 11.2.1 (11.1.1 avant la fusion de `main`). Les preuves des surfaces :
 
   | Décision | Fichier et ligne | Étape |
   | --- | --- | --- |

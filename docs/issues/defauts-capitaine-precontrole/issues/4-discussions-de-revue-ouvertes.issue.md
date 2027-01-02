@@ -1,6 +1,6 @@
 # Le pré-contrôle voit les discussions de revue ouvertes
 
-Status: ready-for-agent
+Status: Fait — PR #439
 Type: défaut
 Modèle: opus — une lecture de GitHub de plus dans le passage du capitaine ; une erreur renvoie des PR saines ou arrête la file.
 Blocked by: —
@@ -77,3 +77,14 @@ Chaque banc de refus échoue sur le code d'avant. Puis `pnpm test`, et `node scr
 
 - Non vérifié à l'écriture : la réponse de la route de la session cloud hors d'une telle session (404 supposé), son plafond au-delà de 100 discussions, et le refus d'une discussion `outdated` par GitHub.
 - 2027-01-01 — Relu seul avant le code, deux passages par deux agents neufs : sept bloquants, puis deux, et deux doutes ; tous corrigés dans le ticket. Les corrections du second passage n'ont pas été relues — maj-skills:axe-de-relecture, Sonnet
+- 2027-01-02 — Lu à la main sur ce dépôt, depuis une session cloud. `rules/branches/main` rend `required_review_thread_resolution: false` ; `branches/main/protection` répond 404 « Branch not protected ». La route `ccr/review_threads` rend `[]` sur une PR sans discussion, et sept discussions sur une autre, toutes `outdated`, avec `line: null`. Sur une PR qui n'existe pas, elle répond 404. GraphQL y répond 403.
+- 2027-01-02 — Toujours non vérifié : la requête GraphQL contre le vrai GitHub, la réponse de la route hors d'une session cloud, son plafond au-delà de 100 discussions, et le refus d'une discussion `outdated` par GitHub.
+- 2027-01-02 — Choix pris en codant :
+  - La lecture des deux sources est sortie d'`exige_branche_a_jour` dans `_exigence_de_la_base`, que les deux fonctions appellent. Raison : deux copies de la même règle de cumul divergeraient. Les bancs d'`exige_branche_a_jour` n'ont pas changé.
+  - `lire_github` accepte les champs `-f` et `-F` sur la route `graphql` seulement. Ailleurs, `gh` ferait de la lecture une écriture.
+  - Quand la règle n'a pas pu être lue, le motif le dit, au lieu d'affirmer que la base exige la résolution.
+  - Une PR de mise à jour d'un sujet, qui entre par avance rapide et sans appel de fusion, passe aux deux mêmes moments.
+  - La réponse d'une forme inattendue, d'une règle ou d'une discussion, se lit comme une panne.
+  - La règle est écrite au `SKILL.md` de `fusionner`, « Pré-contrôle de la session auteur », en plus de l'exception de la décision 9 : la fiche de documentation range là une règle de méthode.
+  - Fichiers touchés que la ligne « Fichiers chauds » ne nomme pas : `depot-jouet.mjs`, qui rend les lectures du faux GitHub, `faux-gh.test.mjs`, les commentaires de `pre-controle.sh`, et les deux `CONTENU.md`.
+- 2027-01-02 — Pages de GitHub lues pour ces appels : `docs.github.com/en/rest/repos/rules` (`required_review_thread_resolution`, booléen requis de la règle `pull_request`), `docs.github.com/en/rest/branches/branch-protection` (`required_conversation_resolution.enabled`), `docs.github.com/en/graphql/reference/pulls` (`reviewThreads`, `isResolved`, `path`, `line` qui peut être nul), `docs.github.com/en/graphql/guides/using-pagination-in-the-graphql-api` (100 éléments au plus par page) et `cli.github.com/manual/gh_api` (`{owner}` et `{repo}` remplacés dans un champ `-F`). La route `ccr/review_threads` n'est pas de GitHub : elle est propre aux sessions cloud, et n'a été jugée que sur ses réponses.

@@ -1984,3 +1984,49 @@ test("fusionner : la PR de mise à jour d'un sujet sans commit à lui, faite par
   assert.match(f.stdout, /#81 fusionnée dans sujet\/lot par avance rapide/);
   assert.equal(teteDe(d, "sujet/lot"), sommet);
 });
+
+// ——— Ticket 4 de defauts-capitaine-precontrole : une discussion de revue ouverte sur une sous-PR ————————————————
+const DISCUSSION = [{ path: "docs/sous.md", line: 5 }];
+const DISCUSSIONS_EXIGEES = { resolutionExigee: ["sujet/lot"], protections: { "sujet/lot": null } };
+const sousPrSimple = () => {
+  const d = depotJouet();
+  d.branche("sujet/lot", "origin/develop", { "docs/lot.md": "lot\n" });
+  const sha = d.branche("feat/sous", "origin/sujet/lot", { "docs/sous.md": "sous\n" });
+  d.git("switch", "-q", "--detach", "origin/develop");
+  return { d, sha };
+};
+
+test("fusionner : une sous-PR à discussion ouverte n'entre pas dans son sujet (sortie 4), et rien n'est écrit, pas même le verrou", () => {
+  const { d, sha } = sousPrSimple();
+  ouvrir80(d, { plus: { discussions: DISCUSSION }, ...DISCUSSIONS_EXIGEES });
+  const r = d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(fin(r), /^#80 : 1 discussion\(s\) de revue non résolue\(s\) \(docs\/sous\.md:5\) ; sujet\/lot les exige résolues avant la fusion : /);
+  assert.deepEqual(d.journal(), []);
+  dehors(d, sha);
+  // La règle se lit sur la base de la sous-PR : develop seul qui l'exige ne la retient pas.
+  const autre = sousPrSimple();
+  ouvrir80(autre.d, { plus: { discussions: DISCUSSION }, resolutionExigee: ["develop"], protections: { "sujet/lot": null } });
+  const ok = autre.d.lancer(SUJET, "fusionner", "80");
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+});
+
+test("fusionner : une discussion ouverte sur une sous-PR pendant sa CI : sortie 4, aucun appel de fusion", () => {
+  const { d, sha } = sousPrSimple();
+  ouvrir80(d, { ...DISCUSSIONS_EXIGEES, pendantCi: [{ lectures: 1, pr: 80, discussions: DISCUSSION }] });
+  const r = d.lancer(SUJET, "fusionner", "80");
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(fin(r), /\(docs\/sous\.md:5\).*\(contrôle juste avant la fusion\)$/);
+  dehors(d, sha);
+});
+
+test("fusionner : une discussion ouverte sur une PR de mise à jour, après son verrou : sortie 4, le sujet n'avance pas", () => {
+  const { d } = miseAJour();
+  const avant = sujetDistant(d);
+  const n = String(d.etat().pulls[0].number);
+  d.github({ ...DISCUSSIONS_EXIGEES, apresCommentaire: { discussions: DISCUSSION } });
+  const r = d.lancer(SUJET, "fusionner", n);
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(fin(r), /\(contrôle juste avant la fusion\)$/);
+  assert.equal(sujetDistant(d), avant);
+});
