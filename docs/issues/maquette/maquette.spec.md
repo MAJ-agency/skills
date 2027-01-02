@@ -92,7 +92,7 @@ Le skill traite un module à la fois : capturer les écrans réels, les rattache
 
 ## Décisions de conception
 
-Décidées par l'architecte le 2027-01-01 ; A-15 à A-20 après consultation de l'architecte du paquet des skills (`P-26`), A-21 à A-25 après la relecture de cette spec.
+Décidées par l'architecte le 2027-01-01 ; A-15 à A-20 après consultation de l'architecte du paquet des skills (`P-26`), A-21 à A-25 après la relecture de cette spec ; A-26 le 2027-01-02, à l'écriture du ticket 4.
 
 - **A-1 — Un canevas par projet, une page par module et une page « Design system ».** Un canevas admet 512 fichiers et 40 pages ; un projet qui en approche le coupe par contexte, avec le même design system. Raison : `P-6`.
 - **A-2 — La ligne `Maquette:` du ticket est conservée et accepte un identifiant d'écran.** Un ticket écrit après la pose y met un ou plusieurs `SCR_…` ; le gate y refuse un simple chemin, que gardent les seuls tickets gelés (A-4). Raison : aucun lien existant ne casse. Une spec cite ses écrans dans une section `## Écrans` du gabarit.
@@ -119,6 +119,7 @@ Décidées par l'architecte le 2027-01-01 ; A-15 à A-20 après consultation de 
 - **A-23 — La planche d'un écran à garder est une page statique qui contient sa capture.** Empreinte et image se calculent comme pour toute planche. Valider le tri vaut validation de ces planches. Raison : aucune exception dans les contrôles ni dans l'affichage.
 - **A-24 — Les emplacements.** Planches et images : `docs/design/planches/<SCR>.<état>.<appareil>.html` et `.png`, le dossier que la méthode emploie déjà. Index : `docs/design/ecrans/index.md`. Une planche déjà nommée garde son nom (`P-14`), la fiche la liste.
 - **A-25 — La session qui code l'écran en fait la capture,** une par planche, sous `docs/design/captures/`, au nom de la planche ; la suivante la remplace. Raison : une session de relecture ne lit que le dépôt.
+- **A-26 — Le canevas d'un projet appartient au compte qui dessine.** Toutes les sessions qui y dessinent s'ouvrent sous ce compte ; les autres personnes y accèdent par le partage. Raison : les outils d'artefact ne listent et n'écrivent les fichiers d'un canevas que pour le compte qui l'a créé (description des outils, lue le 2027-01-02).
 
 ## Preuves attendues
 
@@ -150,7 +151,7 @@ Une seule PR de code à la fois. Celles qui changent le plugin partagent `plugin
 | [1](issues/1-le-type-scr.issue.md) | Le type `SCR`, dans chaque endroit du fait 7 | rien ; passe avant `standard-documentation` 9, qui touche les mêmes fichiers |
 | [2](issues/2-la-fiche-d-ecran.issue.md) | La fiche d'écran : son contrôle, l'index inverse et la lecture de la clé `maquettes`, dans le paquet | 1 |
 | [3](issues/3-l-image-d-une-planche.issue.md) | L'image d'une planche, le refus d'une planche qui charge une ressource externe (A-6) et la planche d'une capture, dans le paquet | 2 |
-| 4 | Le skill `maquette`, ses gabarits et la pose de la clé `maquettes` | 2 et 3 |
+| [4](issues/4-le-skill-maquette.issue.md) | Le skill `maquette`, son exemple, qui sert de gabarit, et la pose de la clé `maquettes` | 2 et 3 |
 | 5 | Le gate `tickets` | 4, qui pose la clé `maquettes` ; annoncé à l'architecte du paquet, `lecture-blocked-by` 1 touchant le même fichier |
 | 6 | Les textes de `documenter`, `revue-de-ticket`, `chantier` et `architecte` (le grilling qui appelle `maquette`) | 4 et 5 ; les deux derniers, annoncés à l'architecte du paquet |
 | 7 | Les textes de `tickets`, `socle-chaine-de-production` et `socle-monorepo`, gabarits compris | 4 et 5, et l'essai du retrait des tests (`tests-des-scripts-copies` 4) |

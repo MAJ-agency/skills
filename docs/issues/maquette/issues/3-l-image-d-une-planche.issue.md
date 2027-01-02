@@ -89,7 +89,7 @@ Les dépôts jouets de `paquet/ecrans.test.mjs` dont un écran est validé reço
 
 ## Hors périmètre
 
-- La capture de l'écran codé et sa comparaison à la planche : tickets 4 et 6.
+- La capture de l'écran codé et sa comparaison à la planche : ticket 6.
 - Le nettoyage des planches existantes d'un projet : le mode repasse du skill, ticket 4.
 - Une comparaison au pixel près.
 
