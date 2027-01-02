@@ -25,14 +25,14 @@ Issue de l'étude du 2027-01-01, menée avec le produit. Un point sans décision
 2. **Un agent évaluateur, pas un faux utilisateur** (proposé). Les utilisateurs simulés rendent des avis superficiels et trop favorables ; on emploie des méthodes d'inspection d'expert.
 3. **Valider l'écran avant de le coder** : P-4.
 4. **L'écran est un objet de la nomenclature, relié au reste** : P-3, P-12, P-14.
-5. **Le jugement hors de la CI, le mesurable dans la CI** (proposé). Un avis d'agent varie et appelle une décision humaine. La CI joue le détecteur, axe, la régression visuelle, le contrôle qu'une planche validée n'a pas changé, et les tests que chaque revue laisse derrière elle. Le blocage d'un ticket à écran sans planche validée est, lui, décidé : P-15.
+5. **Le jugement hors de la CI, le mesurable dans la CI** (proposé). Un avis d'agent varie et appelle une décision humaine. La CI joue le détecteur, axe, la régression visuelle, le contrôle qu'une planche validée n'a pas changé (A-5 de la spec), et les tests que chaque revue laisse derrière elle. Le blocage d'un ticket à écran sans planche validée est, lui, décidé : P-15.
 6. **Un constat est confirmé par un agent neuf**, puis devient un ticket et un test rouge, par la chaîne existante (proposé).
 7. **Défaut ou proposition** (proposé). Un écart à une règle ou à la charte est un défaut ; une idée de refonte est une question au produit, avec une maquette.
-8. **Le goût du produit se garde comme des cas**, avec leur contexte et leur raison (proposé, d'après sa demande : des exemples, pas des consignes à répliquer).
-9. **Personas et parcours d'abord** : P-20, P-21.
+8. **Le goût du produit se garde comme des cas**, avec leur contexte et leur raison, jamais comme des règles à répliquer (proposé).
+9. **Personas et parcours d'abord** : P-20, P-21 et la spec, « Le déroulé ordinaire ».
 10. **Construire ce qui nous est propre, adopter le reste** (proposé). Aucun outil étudié ne connaît les personas, les règles ni Anchorpost.
 
-Qui répond à quelle question, une fois tout en place (proposé) :
+Qui répond à quelle question, une fois tout en place (proposé, sauf la ligne `maquette` : P-4) :
 
 | Outil | Question | Moment |
 | --- | --- | --- |
@@ -104,14 +104,14 @@ Tour 2 (« Oui à tout ») :
 - P-14 — Un écran a son propre type dans la nomenclature, `SCR` ; les planches déjà nommées gardent leur nom. Écrit dans `docs/issues/maquette/issues/1-le-type-scr.issue.md` et dans la spec, A-24. Raison : ne casser aucun lien.
 - P-15 — Un contrôle arrête un ticket à écran sans planche validée, écrit après la pose ; une exception porte sa raison. Écrit dans la spec, A-3 et A-4. Raison : des tickets à écran étaient passés sans planche (fait 1 de la spec).
 - P-16 — Le moment du grilling où l'on dessine, et la validation de la spec avec ses écrans. Écrit dans la spec, « Le déroulé ordinaire ». Raison : ni redessiner sans cesse, ni valider une spec sans voir ses écrans.
-- P-17 — Le nombre de propositions par écran. Écrit dans la spec, « Ce qu'on dessine ». Raison : le temps de comparer.
+- P-17 — Le nombre de propositions par écran. Écrit dans la spec, « Ce qu'on dessine ». Raison : comparer plusieurs propositions prend du temps.
 - P-18 — La validation d'un changement du design system. Écrit dans la spec, « Qui valide, et quand », et A-5. Raison : ni l'information ni les gestes ne changent.
-- P-19 — La repasse du projet pilote commence par son module métier le plus avancé, et le tri se valide avant tout dessin. Écrit dans cette ligne pour le module, dans la spec pour le tri, « La repasse d'un projet en cours ». Raison : prendre le module le plus avancé, et ne pas refaire ce qui marche.
+- P-19 — La repasse du projet pilote commence par son module métier le plus avancé, et le tri se valide avant tout dessin. Écrit dans cette ligne pour le module, dans la spec pour le tri, « La repasse d'un projet en cours ». Raison du tri : ne pas refaire ce qui marche.
 
 Tour 3 (« Oui à tout ») :
 
 - P-20 — Pas de dessin sans persona validé, et un nombre borné de personas `[terme]`. Écrit dans `CONTEXT.md` et dans la spec, « Ce qu'on dessine », et A-12. Raison : le persona dit ce qui doit être visible sans clic.
-- P-21 — Les parcours reviennent comme une liste dans le dépôt, hors d'Anchorpost `[terme]` ; la décision du 2026-11-14 qui les en retire tient. Écrit dans `CONTEXT.md` et dans la spec, A-12. Raison : la notion a été retirée d'Anchorpost.
+- P-21 — Les parcours reviennent comme une liste dans le dépôt, hors d'Anchorpost `[terme]` ; la décision du 2026-11-14 qui les en retire tient. Écrit dans `CONTEXT.md` et dans la spec, A-12.
 - P-22 — Une grille de sept questions, la même pour tous les projets. Écrit dans la spec, « La grille d'ergonomie ».
 - P-23 — Un second agent passe la grille avant le produit. Écrit dans la spec, « Le déroulé ordinaire », et A-11. Raison : celui qui dessine voit mal ses défauts.
 - P-24 — Les états et les appareils dessinés. Écrit dans la spec, « Ce qu'on dessine ». Raison : les oublis viennent du vide et du refus.
@@ -128,7 +128,7 @@ Après le grilling :
 
 - **Les sujets de la recette qu'aucun chantier ne porte.** À poser au produit en une seule question, avant la fin du chantier 1. Tous sont proposés, aucun n'est validé. Recommandation : la recette hors script juste après la repasse du premier module du projet pilote, parce qu'elle a besoin des personas et des parcours écrits à ce moment-là ; les contrôles du design system pendant cette repasse.
   - **Recette hors script, couverture mesurée** : la table état × geste de `recette-humaine` devient lisible par un script, qui liste les cases sans test.
-  - **Recette hors script, séquences générées** : tests par modèle sur la machine à états de l'objet central, puis exploration de l'interface par une machine, la nuit ; elle vérifie qu'il n'y a ni exception, ni erreur 4xx ou 5xx, ni invariant cassé.
+  - **Recette hors script, séquences générées** : tests par modèle sur la machine à états de l'objet central, puis exploration de l'interface par une machine (Bombadil, `## Outils étudiés`), qui vérifie aussi les invariants du projet.
   - **Skill `recette-exploratoire`** : après la livraison d'un module, jamais en CI, un agent reçoit un persona, un parcours et une famille de défauts, et joue hors script (retour arrière, double clic, deux onglets, abandon, lien profond, mobile). Le produit arrête la liste des missions avant le jeu. L'agent constate, il ne corrige pas. Missions et comptes rendus sont rangés sous `docs/recette/<module>/`.
   - **Design system** : les jetons du code comme source unique de la charte (A-9 de la spec pour la page du canevas), une galerie des composants dans chaque application avec un contrôle des absents, la régression visuelle sur cette galerie seule, les couleurs en dur refusées, axe là où il manque. Des chartes sont à resserrer, l'une trop longue, l'autre mêlée à un journal. Les contrôles actuels sont étroits : anciens jetons seulement, ou couleurs du web et du mobile seulement.
   - **Lien avec le cahier de recette** : l'écran attendu à côté de chaque cas ; un défaut cite sa planche ; un script liste les features sans écran, les écrans validés jamais codés, les planches changées après le code, les règles de refus sans état d'erreur dessiné.
@@ -194,4 +194,4 @@ Reprise faite le 2027-01-02 (`## Journal`). Ce qui reste dû :
 - 2027-01-02 — Session du ticket 3 lancée à 15 h 57 UTC, aucun fichier commun avec le ticket en cours de l'autre programme. Son architecte est prévenu.
 - 2027-01-02 — Ticket 3 livré : MAJ-agency/skills#436, fusionnée à 17 h 57 UTC, `7571c0a5`, contenu égal au sommet relu ; paquet 0.5.0. Trois tours de contre-relecture : trois contournements du refus d'une ressource externe, puis un faux refus, tous corrigés. L'architecte de `preuves-sans-anchorpost` est prévenu, ses trois tickets en attente sont libres.
 - 2027-01-02 — Analyse complète de la CI du projet pilote, en lecture seule. Les parcours e2e fixent l'attente : ils s'exécutent un par un, dans un seul job. Propositions et constats remis au produit.
-- 2027-01-02 — Complément reçu du produit : l'objectif du programme est la recette dans son ensemble, les maquettes en sont la première étape. Objectif élargi (P-29), raisons des décisions P-8 à P-25 ajoutées. Coût final de l'architecte sortant corrigé.
+- 2027-01-02 — Complément reçu du produit : l'objectif du programme est la recette dans son ensemble, les maquettes en sont la première étape. Objectif élargi (P-29), raisons des décisions P-8 à P-25 ajoutées quand elles manquaient. Coût final de l'architecte sortant corrigé.
