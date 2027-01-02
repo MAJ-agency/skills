@@ -182,9 +182,6 @@ test("les ressources d'une planche", () => {
     `<style>a { background: URL(${X}) }</style>`,
     `<style>a { background: \\75 rl(${X}) }</style>`,
     `<style>a { background: image-set("${X}" 1x) }</style>`,
-    `<style>@import "${X}";</style>`,
-    `<style>@IMPORT url(${X});</style>`,
-    `<style>@import/* c */'${X}';</style>`,
     `<style><!-- a { background: url(${X}) } --></style>`,
     `<svg><style><![CDATA[ a { fill: url(${X}) } ]]></style></svg>`,
     `<svg><rect fill="url(${X})"/></svg>`,
@@ -192,7 +189,6 @@ test("les ressources d'une planche", () => {
     `<!--> <img src="${X}">`,
     // Hors de `url(…)`, un fichier de police n'est pas admis ; dans `url(…)`, il doit être une police connue de git.
     `<img src="../fonts/police.woff2">`,
-    `<style>@import "../fonts/police.woff2";</style>`,
     `<style>a { src: url(../fonts/absente.woff2) }</style>`,
     `<style>a { src: url(../fonts/ignoree.woff2) }</style>`,
     `<style>a { src: url(../fonts/image.png) }</style>`,
@@ -209,7 +205,6 @@ test("les ressources d'une planche", () => {
     '<svg><use href="#a"/><use xlink:href=#a /><image href="data:image/png;base64,AA=="/></svg>',
     '<div style="background: url(#a)"><svg><rect fill="url(#g)"/></svg>',
     '<style>a { background: url("data:image/svg+xml,<svg onload=a></svg>") }</style>',
-    '<style>@import "data:text/css,a{}";</style>',
     '<style>@font-face { font-family: p; src: url(../fonts/police.woff2) format("woff2"), url("../fonts/police.woff2?v=1#a") }</style>',
     `<a href="${X}">lien</a><area href="${X}"><div data-src="${X}" title="url(${X}) onclick=a">`,
     `<p>url(${X}) et @import "${X}"</p><textarea><script></textarea><title><img src=${X}></title>`,
@@ -217,6 +212,59 @@ test("les ressources d'une planche", () => {
     `<style>/* a { background: url(${X}) } @import "${X}"; */ a::after { content: "url(${X})" }</style>`,
   ];
   for (const corps of admises) assert.equal(juge(corps), "", corps);
+
+  // Toute règle `@import`, quelle que soit son adresse.
+  for (const corps of [
+    `<style>@import "${X}";</style>`,
+    `<style>@IMPORT url(${X});</style>`,
+    `<style>@import/* c */'${X}';</style>`,
+    '<style>@import "data:text/css,a{}";</style>',
+    '<style>@\\69mport "../fonts/police.woff2";</style>',
+    '<div style=\'@import "data:text/css,a{}"\'>',
+  ]) assert.match(juge(corps), /règle `@import`/, corps);
+
+  // Ce qu'un navigateur lit autrement avec ou sans scripts, ou dans `svg` : refusé d'office.
+  const IMG = `<img src="${X}">`;
+  const office = [
+    [`<noscript><!--</noscript>${IMG}<!-- --></noscript>`, /balise `noscript`/],
+    ["<svg><foreignObject></foreignObject></svg>", /balise `foreignObject`/],
+    [`<svg><foreignObject><style><!--</style><style>a { background: url(${X}) }</style></foreignObject></svg>`, /balise `foreignObject`.*exemple\.invalid/],
+    ["<svg><![CDATA[x]]></svg>", /section `<!\[CDATA\[`/],
+    ["<![CDATA[x]]>", /section `<!\[CDATA\[`/],
+    [`<svg><p><style><!--</style>${IMG}`, /`<` dans une balise `style`.*exemple\.invalid/],
+    [`<svg><p><textarea><!--</textarea>${IMG}`, /`<` dans une balise `textarea`.*exemple\.invalid/],
+    // `</math>` ne ferme pas un `svg`.
+    [`<svg></math><style>${IMG}</style></svg>`, /`<` dans une balise `style`/],
+  ];
+  for (const [corps, motif] of office) assert.match(juge(corps), motif, corps);
+  assert.equal(juge("<svg></svg><style>a::after { content: '<' }</style><math></math><title><b></title>"), "");
+
+  // Une chaîne CSS continuée sur une fin de ligne : CRLF, CR et FF comptent pour une seule.
+  for (const fin of ["\r\n", "\r", "\f", "&#13;&#10;"]) {
+    const css = `a::after { content: "x\\${fin}" } b { background: url(${X}) }`;
+    assert.match(juge(fin.startsWith("&") ? `<div style='${css}'>` : `<style>${css}</style>`), /exemple\.invalid/, JSON.stringify(fin));
+  }
+
+  // Une entité nommée que la lecture ne connaît pas, là où une adresse se juge ; une entité sans `;`.
+  for (const corps of [
+    '<div style="background: url&lpar;x&rpar; &bsol;">',
+    '<img src="data:,&nbsp;">',
+    '<img srcset="data:,&foo; 1x">',
+    '<svg><use href="#&eacute;"/></svg>',
+    "<svg><style>a { fill: &bsol;75rl(x) }</style></svg>",
+  ]) assert.match(juge(corps), /entité `&[a-z]+;`/, corps);
+  assert.match(juge(`<div style="background: url(&quot)${X}&quot))">`), /adresse/);
+  assert.equal(juge('<a href="a?x=1&nbsp;" title="&eacute;"><img src="data:,a?x=1&y=2" alt="&nbsp;">'), "");
+
+  // Une police : ni `//` ni `%` dans son adresse.
+  for (const adresse of ["../fonts//police.woff2", "../fonts/polic%65.woff2", "../fonts/police.woff2?a=%20"]) {
+    assert.match(juge(`<style>a { src: url(${adresse}) }</style>`), /adresse «/, adresse);
+  }
+
+  // Des `style` non fermés dans `svg` : le temps reste proportionnel à la page.
+  const debut = Date.now();
+  juge(`<svg>${"<style>".repeat(100000)}`);
+  assert.ok(Date.now() - debut < 20000, `${Date.now() - debut} ms`);
 });
 
 test("les planches que le contrôle lit", () => {
@@ -289,10 +337,30 @@ test("l'image d'une planche validée", () => {
     refus(/image illisible/);
     ecrire(racine, image(nom), Buffer.from(PIXEL, "base64"));
     refus(/image sans empreinte/);
+    // L'image d'une autre planche, la planche restée telle quelle : l'écran garde son état.
+    const autre = planche("SCR_ALL_LIC-9");
+    ecrire(racine, `${PLANCHES}/autre.html`, page("<p>Une autre</p>"));
+    const [fichier, texte] = fiche("SCR_ALL_LIC-9", [{ file: autre, state: "normal", device: "ordinateur" }]);
+    ecrire(racine, fichier, texte);
+    ecrire(racine, chemin(autre), page("<p>Une autre</p>"));
+    assert.equal(dessin(racine, autre).status, 0);
+    ecrire(racine, image(nom), lire(racine, image(autre)));
+    refus(/image d'une autre empreinte/);
+    assert.equal(/à revalider/.test(controle(racine).stderr), etat === "à revalider", etat);
+    // La planche changée après son image.
     ecrire(racine, image(nom), juste);
-    ecrire(racine, chemin(nom), page("<p>Une autre</p>"));
+    ecrire(racine, chemin(nom), page("<p>Retouchée</p>"));
     refus(/image d'une autre empreinte/);
   }
+
+  // Un écran validé dont la planche est listée pour deux appareils : son refus seul, rien sur l'image.
+  const partagee = "liste.html";
+  const deux = controle(depot(ecran(L1, [partagee], { etat: "validé" })));
+  assert.match(deux.stderr, /liste\.png : image absente/);
+  const [fichier, texte] = fiche(L1, ["ordinateur", "mobile"].map((device) => ({ file: partagee, state: "normal", device })), { etat: "validé" });
+  const surDeux = controle(depot({ [fichier]: texte, [chemin(partagee)]: page() }));
+  assert.match(surDeux.stderr, /listée pour plusieurs appareils/);
+  assert.deepEqual(lignesDe(surDeux.stderr, image(partagee)), []);
 
   for (const [contenu, motif] of [[null, /sans fichier/], [page("<script></script>"), /balise `script`/]]) {
     const fichiers = ecran(L1, [nom], { etat: "validé" });
@@ -405,6 +473,7 @@ test("une requête pendant le dessin", () => {
     assert.equal(r.stderr.trim().split("\n").length, 1, r.stderr);
     assert.match(r.stderr, new RegExp(`^${chemin(a)} : requête bloquée pendant le dessin : `));
     assert.deepEqual(lire(racine, image(a)), ancienne);
+    assert.deepEqual(journal(racine).slice(-2), [["close contexte", null], ["close", null]], "le navigateur se ferme après un échec");
   }
   // Les autres s'écrivent.
   const r = dessin(racine, a, b);

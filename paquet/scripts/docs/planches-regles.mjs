@@ -18,12 +18,22 @@ const enMinuscules = (texte) => texte.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
 const ENTITES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', sol: '/', period: '.', num: '#', lpar: '(', rpar: ')', commat: '@', Tab: '\t', NewLine: '\n' };
 const caractere = (code) => (code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '\uFFFD');
-const decoder = (texte) =>
-  texte.replace(/&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([A-Za-z]+);)/g, (tout, hexa, decimal, nom) => {
+// Les seules entités qu'un navigateur lit aussi sans `;` et qui changent la lecture d'une adresse ou d'un CSS.
+const SANS_POINT_VIRGULE = new Set(['amp', 'lt', 'gt', 'quot', 'AMP', 'LT', 'GT', 'QUOT']);
+
+/** Le texte, ses références de caractères lues → `{ lu, inconnue }` : la première entité nommée hors de la table. */
+function decoder(texte) {
+  let inconnue = null;
+  const lu = texte.replace(/&(?:#[xX]([0-9a-fA-F]+);?|#([0-9]+);?|([A-Za-z][A-Za-z0-9]*)(;?))/g, (tout, hexa, decimal, nom, fin, ou) => {
     if (hexa !== undefined) return caractere(Number.parseInt(hexa, 16));
     if (decimal !== undefined) return caractere(Number(decimal));
-    return Object.hasOwn(ENTITES, nom) ? ENTITES[nom] : tout;
+    if (!fin) return SANS_POINT_VIRGULE.has(nom) && texte[ou + tout.length] !== '=' ? ENTITES[nom.toLowerCase()] : tout;
+    if (Object.hasOwn(ENTITES, nom)) return ENTITES[nom];
+    inconnue ??= tout;
+    return tout;
   });
+  return { lu, inconnue };
+}
 
 /** Lit la balise qui commence en `i` (son nom) → `{ nom, attributs, seule, fin }`, `null` si le texte s'arrête avant. */
 function lireBalise(texte, i) {
@@ -62,7 +72,8 @@ function lireBalise(texte, i) {
         valeur = texte.slice(depart, j);
       }
     }
-    attributs.push({ nom: attribut, valeur: decoder(valeur) });
+    const { lu, inconnue } = decoder(valeur);
+    attributs.push({ nom: attribut, valeur: lu, inconnue });
   }
 }
 
@@ -80,10 +91,17 @@ function finDeCommentaire(texte, i) {
 
 const TEXTE_BRUT = new Set(['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes']);
 
-/** Les balises ouvrantes d'une page, et le CSS de ses éléments `style`. */
+/**
+ * Les balises ouvrantes d'une page, le CSS de ses éléments `style` et les refus que seul le découpage voit.
+ *
+ * Dans `svg` et `math`, un navigateur lit des balises là où il lit ailleurs du texte brut (`style`, `title`…), et sort
+ * de `svg` sur certaines balises. Plutôt que de le suivre, la lecture traite toujours ce contenu comme du texte brut, et
+ * refuse un `<` dans ce contenu dès qu'un `svg` ou un `math` est ouvert : les deux lectures donnent alors le même résultat.
+ */
 function lireHtml(texte) {
   const balises = [];
   const styles = [];
+  const fautes = [];
   const bas = enMinuscules(texte);
   const apres = (marque, i) => {
     const j = texte.indexOf(marque, i);
@@ -97,19 +115,21 @@ function lireHtml(texte) {
     }
     return texte.length;
   };
-  let etranger = 0; // la profondeur des éléments `svg` et `math`, où `style` et `title` portent des balises
+  const etrangers = { svg: 0, math: 0 }; // les `svg` et les `math` ouverts
   let i = texte.indexOf('<');
   while (i !== -1) {
     const suivant = texte[i + 1];
     let fin = i + 1;
     if (texte.startsWith('<!--', i)) fin = finDeCommentaire(texte, i);
-    else if (etranger > 0 && texte.startsWith('<![CDATA[', i)) fin = apres(']]>', i);
-    else if (suivant === '!' || suivant === '?') fin = apres('>', i);
+    else if (texte.startsWith('<![CDATA[', i)) {
+      fautes.push('section `<![CDATA[`');
+      fin = apres('>', i);
+    } else if (suivant === '!' || suivant === '?') fin = apres('>', i);
     else if (suivant === '/') {
       if (estLettre(texte[i + 2])) {
         const balise = lireBalise(texte, i + 2);
         if (!balise) break;
-        if (etranger > 0 && (balise.nom === 'svg' || balise.nom === 'math')) etranger -= 1;
+        if (etrangers[balise.nom] > 0) etrangers[balise.nom] -= 1;
         fin = balise.fin;
       } else fin = apres('>', i);
     } else if (estLettre(suivant)) {
@@ -118,28 +138,43 @@ function lireHtml(texte) {
       balises.push(balise);
       fin = balise.fin;
       const { nom, seule } = balise;
-      if ((nom === 'svg' || nom === 'math') && !seule) etranger += 1;
-      if (nom === 'plaintext' && etranger === 0) break;
-      if (nom === 'style') {
+      if ((nom === 'svg' || nom === 'math') && !seule) etrangers[nom] += 1;
+      const etranger = etrangers.svg + etrangers.math > 0;
+      if (nom === 'plaintext' && !etranger) break;
+      if (TEXTE_BRUT.has(nom)) {
         const jusqua = finDuContenu(nom, fin);
-        const css = texte.slice(fin, jusqua);
-        // Dans `svg`, les références de caractères d'un `style` se lisent.
-        styles.push(etranger > 0 ? decoder(css) : css);
+        const contenu = texte.slice(fin, jusqua);
+        if (etranger && contenu.includes('<')) fautes.push(`\`<\` dans une balise \`${nom}\` de \`svg\` ou de \`math\``);
+        if (nom === 'style') {
+          styles.push(contenu);
+          // Dans `svg`, les références de caractères d'un `style` se lisent : les deux lectures sont jugées.
+          if (etranger) {
+            const { lu, inconnue } = decoder(contenu);
+            styles.push(lu);
+            if (inconnue) fautes.push(`entité \`${inconnue}\` dans une balise \`style\``);
+          }
+        }
+        fin = jusqua;
       }
-      if (etranger === 0 && TEXTE_BRUT.has(nom)) fin = finDuContenu(nom, fin);
     }
     i = texte.indexOf('<', fin);
   }
-  return { balises, styles };
+  return { balises, styles, fautes };
 }
 
 // ── Le CSS ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const estDIdent = (c) => c !== undefined && (/^[A-Za-z0-9_-]$/.test(c) || c.charCodeAt(0) > 127);
 
-/** Les adresses qu'un CSS charge → `{ adresse, par }`, `par` : `url(…)`, `@import` ou `image-set(…)`. */
-function adressesDuCss(css) {
+/**
+ * Ce qu'un CSS charge → `{ adresses, importe }` : `adresses`, des `{ adresse, par }` (`par` : `url(…)` ou
+ * `image-set(…)`) ; `importe` : il porte une règle `@import`, refusée quelle que soit son adresse.
+ */
+function lireCss(brut) {
+  // Comme un navigateur : une seule fin de ligne, sans quoi une chaîne continuée sur CRLF avale la suite.
+  const css = brut.replace(/\r\n?|\f/g, '\n');
   const adresses = [];
+  let importe = false;
   const n = css.length;
   let i = 0;
 
@@ -154,7 +189,7 @@ function adressesDuCss(css) {
     }
     const c = css[i] ?? '';
     i += 1;
-    return c === '\n' || c === '\r' || c === '\f' ? '' : c;
+    return c === '\n' ? '' : c;
   };
   const chaine = () => {
     const guillemet = css[i];
@@ -185,14 +220,6 @@ function adressesDuCss(css) {
     const fin = css.indexOf('*/', i + 2);
     i = fin === -1 ? n : fin + 2;
   };
-  const passer = () => {
-    for (;;) {
-      if (BLANCS.has(css[i])) i += 1;
-      else if (css.startsWith('/*', i)) commentaire();
-      else return;
-    }
-  };
-
   const jeux = []; // les profondeurs de parenthèses où un `image-set(` est ouvert
   let profondeur = 0;
   while (i < n) {
@@ -203,11 +230,7 @@ function adressesDuCss(css) {
       if (jeux.at(-1) === profondeur) adresses.push({ adresse: lu, par: 'image-set(…)' });
     } else if (c === '@') {
       i += 1;
-      if (ident() === 'import') {
-        passer();
-        // La forme `@import url(…)` est lue au tour suivant.
-        if (css[i] === '"' || css[i] === "'") adresses.push({ adresse: chaine(), par: '@import' });
-      }
+      if (ident() === 'import') importe = true;
     } else if (estDIdent(c) || (c === '\\' && css[i + 1] !== '\n')) {
       const mot = ident();
       if (css[i] !== '(') continue;
@@ -240,7 +263,7 @@ function adressesDuCss(css) {
       i += 1;
     }
   }
-  return adresses;
+  return { adresses, importe };
 }
 
 // ── Les ressources d'une planche ───────────────────────────────────────────────────────────────────────────────────
@@ -267,7 +290,8 @@ function adressesDuSrcset(valeur) {
   return adresses;
 }
 
-const BALISES_REFUSEES = new Set(['script', 'iframe', 'object', 'embed', 'base', 'link']);
+// `noscript` et `foreignObject` se lisent autrement avec ou sans scripts, ou dans `svg`, : une planche n'en a pas besoin.
+const BALISES_REFUSEES = new Map([...['script', 'iframe', 'object', 'embed', 'base', 'link', 'noscript'].map((nom) => [nom, nom]), ['foreignobject', 'foreignObject']]);
 // Les attributs qui chargent, sur toute balise ; `href` et `xlink:href` sur les seules balises `image`, `feimage` et `use`.
 const CHARGENT = new Set(['src', 'srcset', 'poster', 'data', 'background']);
 const PAR_HREF = new Set(['image', 'feimage', 'use']);
@@ -280,14 +304,9 @@ const admise = (adresse) => adresse.startsWith('#') || /^data:/i.test(adresse);
 
 /** Le chemin, dans le dépôt, de la police qu'une adresse relative désigne depuis `dossier`, ou `null`. */
 function cheminDePolice(adresse, dossier) {
-  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(adresse) || adresse.startsWith('/') || adresse.includes('\\')) return null;
-  let relatif;
-  try {
-    relatif = decodeURIComponent(adresse.split(/[?#]/)[0]);
-  } catch {
-    return null;
-  }
-  const chemin = posix.join(dossier, relatif);
+  // Ni `//` ni `%` : le navigateur demanderait alors un autre chemin que celui que git connaît.
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(adresse) || adresse.startsWith('/') || /\\|\/\/|%/.test(adresse)) return null;
+  const chemin = posix.join(dossier, adresse.split(/[?#]/)[0]);
   return chemin.startsWith('../') || !typeDePolice(chemin) ? null : chemin;
 }
 
@@ -306,7 +325,9 @@ export function ressourcesDeLaPlanche(texte, dossier, connue) {
     if (!admise(adresse)) refuser(`adresse « ${montrer(adresse)} » (${ou})`);
   };
   const jugerCss = (css, ou) => {
-    for (const { adresse: brute, par } of adressesDuCss(css)) {
+    const { adresses, importe } = lireCss(css);
+    if (importe) refuser(`règle \`@import\` (${ou})`);
+    for (const { adresse: brute, par } of adresses) {
       const adresse = nettoyer(brute);
       if (admise(adresse)) continue;
       const police = par === 'url(…)' ? cheminDePolice(adresse, dossier) : null;
@@ -315,15 +336,18 @@ export function ressourcesDeLaPlanche(texte, dossier, connue) {
     }
   };
 
-  const { balises, styles } = lireHtml(texte);
+  const { balises, styles, fautes: duDecoupage } = lireHtml(texte.replace(/\r\n?/g, '\n'));
+  fautes.push(...duDecoupage);
   for (const { nom, attributs } of balises) {
-    if (BALISES_REFUSEES.has(nom)) refuser(`balise \`${nom}\``);
+    if (BALISES_REFUSEES.has(nom)) refuser(`balise \`${BALISES_REFUSEES.get(nom)}\``);
     if (nom === 'meta' && attributs.some((a) => a.nom === 'http-equiv' && enMinuscules(a.valeur.trim()) === 'refresh')) refuser('balise `meta http-equiv="refresh"`');
     for (const a of attributs) {
       const ou = `attribut \`${a.nom}\` de \`${nom}\``;
       if (/^on[a-z]+$/.test(a.nom)) refuser(`attribut d'événement \`${a.nom}\` de \`${nom}\``);
+      const charge = CHARGENT.has(a.nom) || (PAR_HREF.has(nom) && (a.nom === 'href' || a.nom === 'xlink:href'));
+      if (a.inconnue && (charge || DE_STYLE.has(a.nom))) refuser(`entité \`${a.inconnue}\` (${ou}), qui peut cacher une adresse`);
       if (a.nom === 'srcset') for (const adresse of adressesDuSrcset(a.valeur)) juger(adresse, ou);
-      else if (CHARGENT.has(a.nom) || (PAR_HREF.has(nom) && (a.nom === 'href' || a.nom === 'xlink:href'))) juger(a.valeur, ou);
+      else if (charge) juger(a.valeur, ou);
       if (DE_STYLE.has(a.nom)) jugerCss(a.valeur, ou);
     }
   }
