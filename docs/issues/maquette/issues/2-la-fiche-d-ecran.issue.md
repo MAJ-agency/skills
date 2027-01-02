@@ -1,6 +1,6 @@
 # La fiche d'écran : son contrôle, l'index inverse et la clé `maquettes`
 
-Status: ready-for-agent
+Status: Fait — PR #429
 Type: task
 Modèle: sonnet — le format, les refus et les sorties sont fixés ci-dessous ; deux commandes neuves, sans copie à tenir égale.
 Blocked by: 1
@@ -157,3 +157,15 @@ Toutes dans `paquet/ecrans.test.mjs`, à créer, sur un dépôt jouet, par la co
 
 - 2027-01-02 — Ticket écrit par l'architecte, le ticket 1 livré.
 - 2027-01-02 — Relu seul avant le code : cinq bloquants et cinq doutes, tous corrigés dans le ticket — maj-skills:axe-de-relecture, Sonnet.
+- 2027-01-02 — Choix pris par défaut pendant le code (décision 14) :
+  - `canevas` du réglage suit le format de `canvas` d'une fiche ; `charte`, `personas` et `parcours` sont des chemins relatifs à la racine, sans `..` ; `contextes` peut être vide.
+  - Sans la clé, « une fiche » est un fichier `SCR_….md` sous `docs/design/ecrans/`. Avec la clé, tout autre fichier y est refusé, caché compris.
+  - Refusés comme forme de la fiche : une règle de `rules` qui n'est pas un identifiant de règle, `devices` vide ou à doublon, `variableFields` sur une variante.
+  - L'index écrit sans lien une règle absente du registre ; une spec ou un ticket sans identifiant y porte son nom sans `.spec.md` ou `.issue.md`.
+  - Une planche `SCR_…` d'une fiche illisible n'est pas jugée : la fiche est déjà refusée.
+  - Les deux commandes refusent en code 2 un argument qu'elles ne connaissent pas.
+  - Un fichier nommé par `charte`, `personas` ou `parcours` et ignoré par git compte comme absent (décision 12).
+  - `ecartsRegles` n'est pas appelée : ses messages parlent d'un ticket et d'une ligne `Règles:`. Les deux cas qu'elle dit sont réécrits pour une fiche.
+- 2027-01-02 — Tranché par l'architecte à la contre-relecture :
+  - `SCR_ALL_LIC-1` et `SCR_ALL_LIC-01` sont le même écran, comme le lit `identifiants.mjs` : deux fiches sont un doublon.
+  - Un bloc de code ouvert sur la ligne d'une puce se ferme comme un autre, et au plus tard avec l'élément : les citations qui suivent se lisent.

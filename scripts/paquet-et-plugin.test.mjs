@@ -645,7 +645,7 @@ const joue = (module, fonction, texte) => {
 };
 
 test("la lecture de l'en-tête d'une règle : la copie du paquet lit ce que lit double-relecture.mjs", () => {
-  assert.deepEqual(Object.keys(paquet).sort(), ["Illisible", "casDeRegle", "enTeteDeRegle", "reglesDeLIndex"]);
+  assert.deepEqual(Object.keys(paquet).sort(), ["Illisible", "casDeRegle", "enTeteDeRegle", "enTeteEnObjet", "reglesDeLIndex"]);
   // Les trois en-têtes à leur taille d'origine se comparent sans leurs variantes : une par ligne de 300 000 caractères.
   const entrees = new Set([...CORPUS.flatMap((t) => [t, ...variantes(t)]), ...hostiles(300_000)]);
   for (const fonction of ["enTeteDeRegle", "casDeRegle"]) {
