@@ -305,7 +305,7 @@ const ANCIENS_TESTS = FICHIERS_RETIRES.filter((c) => ![...TESTS_DU_PLUGIN, ...JO
 test('un test du plugin resté dans un projet est refusé : test, aide, ancien test, tous nommés', () => {
   avecProjet((p) => {
     const restes = [...TESTS_DU_PLUGIN, ...ANCIENS_TESTS].sort();
-    assert.equal(restes.length, 99);
+    assert.equal(restes.length, 102);
     assert.ok(restes.includes('scripts/docs/depot-jouet.mjs') && restes.includes('scripts/github/develop.test.mjs'));
     for (const c of restes) p.ecrire(c, 'du plugin\n');
     assert.deepEqual(p.check(), [1, restes.map(resteDuPlugin)]);
