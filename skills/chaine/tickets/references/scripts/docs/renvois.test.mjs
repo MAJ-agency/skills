@@ -329,6 +329,7 @@ test('le chemin cherché a la forme de contexte-ticket.mjs, par type : docs/meti
     'REQ_ALL_LIC-7': 'docs/demandes/all/REQ_ALL_LIC-7-<slug>.md',
     'ADR_ALL_ARC-1': 'docs/**/ADR_ALL_ARC-1-*',
     'DSG_ALL_ECR-2': 'docs/**/DSG_ALL_ECR-2-*',
+    'SCR_ALL_LIC-3': 'docs/**/SCR_ALL_LIC-3-*',
     'DOC_ALL_GUI-3': 'docs/**/DOC_ALL_GUI-3-*',
   };
   for (const [id, cherche] of Object.entries(attendus)) assert.deepEqual(chercherIdentifiant(id, []), { etat: 'introuvable', cherche }, id);
@@ -405,23 +406,26 @@ test('un ticket ou une spec à deux fichiers, l\'un archivé : celui hors archiv
   assert.equal(r.compte, compte(1, 4, 0, 2));
 });
 
-test('un ADR, un DSG et un DOC à deux candidats sont non vérifiés, jamais faux ; à un seul fichier, trouvés', () => {
+test('un ADR, un DSG, un SCR et un DOC à deux candidats sont non vérifiés, jamais faux ; à un seul fichier, trouvés', () => {
   const r = jouer(
     {
       'docs/adr/ADR_ALL_ARC-1-un.md': '#\n',
       'docs/autre/ADR_ALL_ARC-1-deux.md': '#\n',
       'docs/design/DSG_ALL_ECR-2-un.md': '#\n',
       'docs/design/DSG_ALL_ECR-2-deux.html': '#\n',
+      'docs/design/ecrans/all/SCR_ALL_LIC-2-un.md': '#\n',
+      'docs/autre/SCR_ALL_LIC-2-deux.md': '#\n',
+      'docs/design/ecrans/all/SCR_ALL_LIC-1-seul.md': '#\n',
       'docs/guides/DOC_ALL_GUI-3-un.md': '#\n',
       'docs/guides/DOC_ALL_GUI-3-deux.md': '#\n',
       'docs/adr/ADR_ALL_ARC-4-seul.md': '#\n',
       'docs/design/DSG_ALL_ECR-5-seul.md': '#\n',
       'docs/guides/DOC_ALL_GUI-6-seul.md': '#\n',
     },
-    { [TICKET]: ticket('- ADR_ALL_ARC-1, DSG_ALL_ECR-2, DOC_ALL_GUI-3\n- ADR_ALL_ARC-4, DSG_ALL_ECR-5, DOC_ALL_GUI-6') },
+    { [TICKET]: ticket('- ADR_ALL_ARC-1, DSG_ALL_ECR-2, SCR_ALL_LIC-2, DOC_ALL_GUI-3\n- ADR_ALL_ARC-4, DSG_ALL_ECR-5, SCR_ALL_LIC-1, DOC_ALL_GUI-6') },
   );
   assert.equal(r.status, 0, r.stdout);
-  assert.equal(r.compte, compte(1, 6, 0, 3));
+  assert.equal(r.compte, compte(1, 8, 0, 4));
 });
 
 test('seules les lignes ajoutées depuis la base commune sont lues ; ni Status:, ni ## Comments, ni un bloc de code, ni un gabarit, ni un ticket archivé', () => {
