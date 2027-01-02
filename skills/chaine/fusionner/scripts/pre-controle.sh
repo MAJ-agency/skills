@@ -12,10 +12,12 @@
 #      lecture de `file.sh`), non livré, sans le label `hors-sujet`, serait reciblée par la boucle : elle repart du sujet.
 #   3. Les contrôles du passage, avant le verrou : `passer.sh --pre-controle` pour une PR vers develop ou une pile
 #      (tête gardée, titre, PR empilée, section de revue selon les chemins et ligne `/security-review` en régime 7,
-#      chemins sensibles contre la ligne `Sensibles:` du ticket en régime 8, liens sur un index, ordre des migrations) ;
+#      chemins sensibles contre la ligne `Sensibles:` du ticket en régime 8, liens sur un index, ordre des migrations,
+#      discussions de revue) ;
 #      `sujet.sh fusionner --pre-controle` pour une sous-PR ou une PR de mise à jour d'un sujet (titre et commitlint,
 #      forme de la PR de mise à jour : premier parent = sommet du sujet, une seule fusion de develop en premier commit,
-#      fichiers écrits = fichiers en conflit ; revue selon le régime, retouches comprises ; gardes ; liens).
+#      fichiers écrits = fichiers en conflit ; revue selon le régime, retouches comprises ; gardes ; liens ; discussions
+#      de revue).
 #      En régime 8, le verdict n'est pas lu : la relecture le rendra.
 #
 # Les scripts qui jugent sont ceux que le capitaine joue (A-3 de defauts-capitaine-precontrole) : une fois la base du
@@ -23,7 +25,7 @@
 # (`outils_de_la_base`), jamais dans la copie de la branche, qui peut dater d'avant une mise à niveau de la chaîne, ni dans
 # celle du plugin installé. Une base sans `scripts/chaine/revue-exigee.mjs` (un banc du plugin) : les scripts d'à côté.
 #
-# Rien n'est écrit sur GitHub (que des GET) ; en local, seules les refs `origin/*` sont rapatriées (`git fetch`), et le
+# Rien n'est écrit sur GitHub (que des lectures) ; en local, seules les refs `origin/*` sont rapatriées (`git fetch`), et le
 # dossier temporaire des scripts de la base est retiré à chaque sortie. Le sommet jugé est celui de la PR sur GitHub :
 # un commit non poussé n'est pas vu.
 #

@@ -36,14 +36,15 @@
 #   fusionner --eligibilite <pr>
 #                         (capitaine, A-243) éligibilité avant la CI : la PR lue, le sujet rapatrié, le régime lu d'abord
 #                         sur origin/<base> (régime 7 ou `illisible` : sortie 0, rien d'autre) ; en régime 8, tout ce qui
-#                         précède le verrou (revue, gardes des fichiers sensibles, liens sur un index), puis sortie 0,
+#                         précède le verrou (revue, gardes des fichiers sensibles, liens sur un index,
+#                         discussions de revue), puis sortie 0,
 #                         sans verrou ni écriture ; mêmes codes que `fusionner` à ces étapes (4, 7, 5, 11, 69).
 #                         `CAPITAINE_ID` n'est pas exigé : rien ne se signe
 #   fusionner --pre-controle <pr>
 #                         (session auteur, par `pre-controle.sh` du skill fusionner, jamais seul) tout ce qui précède le
 #                         verrou, dans les deux régimes : titre, revue exigée (en régime 8 sans le verdict, pas encore
 #                         rendu), forme d'une PR de mise à jour, gardes des fichiers sensibles (régime 8), liens sur un
-#                         index, et, en régime 7, les retouches d'une PR de mise à jour ; puis sortie 0, sans verrou ni
+#                         index, discussions de revue, et, en régime 7, les retouches d'une PR de mise à jour ; puis sortie 0, sans verrou ni
 #                         écriture ; mêmes codes et mêmes motifs que `fusionner`. `CAPITAINE_ID` n'est pas exigé
 #   rafraichir <nom> [--abandon-si-conflit]
 #                         fusionne develop dans sujet/<nom> (jamais de rebase, jamais d'avance rapide), index régénérés ;
@@ -157,7 +158,7 @@
 # Sorties : 0 fait · 2 conflit · 3 checks rouges, ou fusion, commit ou push refusé par un hook git
 # (sa sortie sur stderr : la lire, corriger, jamais en sautant le hook ; le pre-push contrôle l'arbre de travail) · 4 refus corrigeable par l'auteur (sa
 # dernière ligne est le motif, `fusionner` : titre, commitlint, revue (en régime 8 : aucun tour validé pour le sommet),
-# lien symbolique sur un index généré, base ; `fusionner` et `relancer` : tête gardée, develop, main, la branche par défaut ou un
+# lien symbolique sur un index généré, discussion de revue ouverte que la base exige résolue, avant le verrou ou juste avant la fusion, base ; `fusionner` et `relancer` : tête gardée, develop, main, la branche par défaut ou un
 # sujet, ou base commune avec la cible multiple, absente ou hors de sa ligne principale) · 6 arbre de travail pas
 # propre (`fusionner`, `rafraichir`, `regrouper`, `relancer`, `livrer` : à nettoyer par qui lance, jamais un renvoi de la PR,
 # comme la sortie 6 de passer.sh) · 7 `fusionner` d'une PR fermée, en brouillon ou d'un sujet gelé (rien à
@@ -171,7 +172,7 @@
 # `fusionner` encore : la sous-PR a bougé pendant sa mise à jour, ses checks sont encore en cours après l'attente sur un
 # sommet que le capitaine n'a pas poussé, ou le sujet a bougé trois fois pendant la CI (reprise au tour suivant, aucun
 # renvoi : la PR reste dans la file tant que sa CI ne finit pas), ou GitHub illisible (lire_github de github.sh : réponse
-# vide, non JSON, corps d'erreur ou code non nul, à la lecture de la PR, des checks exigés ou des checks du sommet) :
+# vide, non JSON, corps d'erreur ou code non nul, à la lecture de la PR, de ses discussions de revue, des checks exigés ou des checks du sommet) :
 # jamais lu comme un état · 8 `fusionner` : sous-PR mise à jour avec son sujet et
 # poussée, CI pas finie : aucun squash, repasse au tour suivant · 12 `fusionner` : arbre du squash ≠ arbre testé :
 # commentaire marqué sur la PR, `à-fusionner` retiré, la boucle s'arrête · 11 `fusionner` d'une sous-PR : contrôle
@@ -184,8 +185,8 @@
 # commentaires illisibles à la relecture sortent en 5 · 11 `fusionner`, `relancer`, `a-juger` : bases communes illisibles (git en
 # panne), aucun renvoi · 11 `relancer` : contrôle d'ascendance illisible, côté capitaine, aucun renvoi · 11 `fusionner` : réglage du dépôt (une règle de checks exigés vide sur develop, ticket 91), aucun renvoi · `clore` : 3 suppression refusée par
 # un hook ou par le distant, 4 refus (pas livré, PR ouverte, carte, nom ou option), 5 le sommet a bougé · 69 jq absent du poste
-# Tout passe par l'API REST (`gh api`) : GraphQL est refusé depuis les sessions cloud. Depuis la
-# racine du dépôt ; sans argument, affiche cette aide.
+# Tout passe par l'API REST (`gh api`), une lecture exceptée (skill fusionner, « Appels GitHub : REST seulement ») : GraphQL
+# est refusé depuis les sessions cloud. Depuis la racine du dépôt ; sans argument, affiche cette aide.
 # =============================================================================
 set -euo pipefail
 # github.sh : à côté (scripts/chaine/ du projet, ou copie des outils du capitaine), sinon dans le skill fusionner.
@@ -1073,6 +1074,18 @@ gate_tickets_de_la_combinaison() {
   return 1
 }
 
+# Les discussions de revue d'une sous-PR, avant le verrou puis juste avant la fusion, comme dans passer.sh : sur un sujet qui
+# exige qu'elles soient résolues, une seule ouverte la renvoie (`discussions_ouvertes` de github.sh).
+exiger_discussions_resolues() { # <n> <base> [<précision du moment>]
+  local motif rc=0
+  motif=$(discussions_ouvertes "$1" "$2") || rc=$?
+  case $rc in
+    0) ;;
+    4) sortir 4 "#$1 : $motif${3:-}" ;;
+    *) sortir 5 "#$1 : GitHub illisible à la lecture des discussions de revue (cause ci-dessus) : reprise au tour suivant, aucun renvoi" ;;
+  esac
+}
+
 fusionner() {
   local eligibilite=0 pre_controle=0
   case "${1:-}" in
@@ -1182,6 +1195,7 @@ fusionner() {
   # Lien symbolique sur un index généré ou son dossier, que la PR ajoute ou change : la régénération du capitaine
   # (mise à jour, avance, rafraichir) écrirait à travers lui.
   motif=$(liens_sur_index "$sommet" "origin/$base") || sortir 4 "#$n $motif"
+  exiger_discussions_resolues "$n" "$base"
   # Le pré-contrôle : en régime 7, les retouches d'une PR de mise à jour se jugent ici (le passage les juge après les
   # checks, `juger_retouches`) ; en régime 8, elles sont déjà dans `lus`.
   if [ "$pre_controle" = 1 ]; then
@@ -1223,6 +1237,7 @@ fusionner() {
     # Régime 8 : les retouches sont dans le verdict (le premier contrôle a lu la résolution et les retouches) ; le second
     # contrôle, avant d'avancer le sujet (A-105).
     if [ "$REGIME" = 8 ]; then verdict_avant_fusion "$n" "$sommet" "$lus" "$base"; else juger_retouches "$n"; fi
+    exiger_discussions_resolues "$n" "$base" " (contrôle juste avant la fusion)"
     avancer_sujet "$n" "$base" "$sommet"
     return 0
   fi
@@ -1325,6 +1340,7 @@ fusionner() {
   # Ce contrôle a relu le sujet : il a pu recevoir autre chose que de la documentation.
   [ "$REGIME" != 8 ] || [ "$documentaire" = 0 ] || essayer_documentaire ||
     sortir 5 "#$n : $base a avancé pendant la relecture du verdict, et l'ascendance documentaire ne tient plus (cause ci-dessus) : rien n'entre, reprise au tour suivant, aucun renvoi"
+  exiger_discussions_resolues "$n" "$base" " (contrôle juste avant la fusion)"
   local squash refus
   refus=$(mktemp)
   # Le refus de GitHub, relayé, passe par masquer_url (Décision 10).

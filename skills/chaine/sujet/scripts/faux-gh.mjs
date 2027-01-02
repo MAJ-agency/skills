@@ -40,6 +40,15 @@
 //               pendant la CI d'une mise à jour du capitaine (lot 5a)
 //   avantFusion { branche, vers } : joué au `PUT pulls/<n>/merge` avant le contrôle « strict » et le calcul de
 //               l'arbre, puis retiré : une fusion concurrente que GitHub a acceptée
+//   PR.discussions  les discussions de revue : [{ path, line, resolved, outdated, body }] (`line` absente : null, comme pour une
+//               ligne disparue). `GET pulls/<n>/ccr/review_threads`, la route des sessions cloud, les rend toutes, sans page,
+//               et sans le texte ; GraphQL (`reviewThreads`) les rend par pages de 100, le curseur est un rang. Une entrée
+//               `{ lectures, pr, discussions }` de `pendantCi` les remplace : une discussion ouverte pendant la CI
+//   sansRouteCcr  `true` : hors d'une session cloud, la route `ccr/review_threads` répond 404. Sans la clé, GraphQL est refusé
+//               (403), comme dans une session cloud
+//   resolutionExigee  branches dont le ruleset exige que toute discussion soit résolue (`required_review_thread_resolution`)
+//   protections { <branche>: objet } : ce que rend l'ancienne protection (`branches/<b>/protection`) ; `null` : 404 « Branch
+//               not protected ». Sans la clé, 403 : lire la protection demande un droit que le compte n'a pas
 //   exiges      checks exigés de develop ; runs : workflow_runs par PR (« #12 »)
 //   PR.relecteurs / PR.equipes  relecteurs demandés (`requested_reviewers` logins, `requested_teams` slugs), comme GitHub
 //               les rend : plus rien de la chaîne ne les lit, un banc vérifie qu'ils ne font rien attendre
@@ -70,7 +79,8 @@
 //               de l'état. `brute: true` écrit `erreur` sans fin de ligne. Les écritures ne sont jamais en panne
 // `DELETE git/refs/heads/<branche>` supprime la branche du dépôt nu.
 // Le sommet d'une PR est lu dans le dépôt nu ($FAUX_GH_ORIGINE), comme GitHub. Chaque écriture
-// (méthode autre que GET) est appliquée à l'état et journalisée dans $FAUX_GH/journal.jsonl.
+// (méthode autre que GET) est appliquée à l'état et journalisée dans $FAUX_GH/journal.jsonl. Chaque lecture, en panne
+// comprise, l'est dans $FAUX_GH/lectures.jsonl ({ chemin, champs }).
 // `mergeable_state` sur la seule lecture d'une PR (`GET`/`PATCH pulls/<n>`), jamais dans la liste `GET pulls` (comme
 // GitHub) : `dirty` si `git merge-tree --write-tree <base> <tête>` est en conflit dans le dépôt nu, `clean` sinon,
 // `null` si la base ou la tête manque, ou si `git merge-tree --write-tree` est en échec (un banc remplace `git`). `PR.mergeableState` (dont `null` ou `"unknown"`, l'état que GitHub n'a pas
@@ -140,7 +150,7 @@ while (args.length) {
   else if (a === "--input") {
     const source = args.shift();
     entree = readFileSync(source === "-" ? 0 : source, "utf8");
-  } else if (a === "-f") {
+  } else if (a === "-f" || a === "-F") {
     const [cle, ...valeur] = args.shift().split("=");
     champs[cle] = valeur.join("=");
   } else chemin = a;
@@ -258,6 +268,7 @@ function deplacerPendantCi() {
   if (etat.lecturesPendantCi < suivant.lectures) return;
   const cible = suivant.pr === undefined ? null : etat.pulls.find((x) => x.number === suivant.pr);
   if (suivant.commentaire !== undefined) cible.commentaires = [...(cible.commentaires ?? []), suivant.commentaire];
+  else if (suivant.discussions !== undefined) cible.discussions = suivant.discussions;
   else if (suivant.labels !== undefined) cible.labels = [...suivant.labels];
   else git("update-ref", `refs/heads/${suivant.branche}`, suivant.vers);
   etat.pendantCi.shift();
@@ -336,6 +347,18 @@ function repondre() {
     if (methode === "PATCH")
       Object.assign(pr(m[1]), champs.base ? { base: champs.base } : {}, champs.body ? { body: champs.body } : {}, champs.state ? { state: champs.state } : {});
     return { ...versRest(pr(m[1])), mergeable_state: etatDeFusion(pr(m[1])) };
+  }
+  if ((m = route.match(/^pulls\/(\d+)\/ccr\/review_threads$/)) && methode === "GET") {
+    if (etat.sansRouteCcr) echec("gh: Not Found (HTTP 404)");
+    return (pr(m[1]).discussions ?? []).map((x, i) => ({ resolved: x.resolved ?? false, outdated: x.outdated ?? false, path: x.path, line: x.line ?? null, comment_ids: [i + 1] }));
+  }
+  if (route === "graphql" && /^query\b.*\breviewThreads\b/.test(champs.query ?? "")) {
+    if (!etat.sansRouteCcr) echec("gh: GitHub GraphQL is not available from Claude Code sessions (HTTP 403)");
+    const toutes = pr(champs.n).discussions ?? [];
+    const debut = champs.curseur === "null" ? 0 : Number(champs.curseur);
+    const nodes = toutes.slice(debut, debut + 100).map((x) => ({ isResolved: x.resolved ?? false, path: x.path, line: x.line ?? null }));
+    const fin = debut + nodes.length;
+    return { data: { repository: { pullRequest: { reviewThreads: { nodes, pageInfo: { hasNextPage: fin < toutes.length, endCursor: nodes.length ? String(fin) : null } } } } } };
   }
   if ((m = route.match(/^git\/refs\/heads\/(.+)$/)) && methode === "DELETE") {
     const branche = decodeURIComponent(m[1]);
@@ -431,18 +454,24 @@ function repondre() {
   // chaine-admin.md). Contre-relecture de la PR 159 : `rulesetSansChecks`, un ruleset protège
   // develop sans « Require status checks » ; `classique`, l'ancienne protection à côté du ruleset,
   // ses checks exigés (GitHub cumule les deux).
+  // `resolutionExigee` : la règle `pull_request` de toute branche, develop ou sujet, porte alors l'exigence.
+  const regleDePr = (branche) => ({
+    type: "pull_request",
+    ruleset_id: 42,
+    parameters: { required_approving_review_count: 0, required_review_thread_resolution: (etat.resolutionExigee ?? []).includes(branche) },
+  });
+  if ((m = route.match(/^rules\/branches\/([^/]+)$/)) && m[1] !== "develop") {
+    const branche = decodeURIComponent(m[1]);
+    return page((etat.resolutionExigee ?? []).includes(branche) ? [regleDePr(branche)] : []);
+  }
   if (route === "rules/branches/develop") {
     const checks =
       !etat.protectionClassique &&
       ((etat.exiges ?? []).length > 0 || Boolean(etat.regleVide));
-    if (!checks && !etat.rulesetSansChecks) return [];
+    if (!checks && !etat.rulesetSansChecks) return (etat.resolutionExigee ?? []).includes("develop") ? [regleDePr("develop")] : [];
     return [
       { type: "deletion", ruleset_id: 42 },
-      {
-        type: "pull_request",
-        ruleset_id: 42,
-        parameters: { required_approving_review_count: 0 },
-      },
+      regleDePr("develop"),
       ...(checks
         ? [
             {
@@ -472,8 +501,12 @@ function repondre() {
       ? { name: decodeURIComponent(m[1]) }
       : echec("gh: Branch not found (HTTP 404)");
   }
-  if (route.match(/^branches\/[^/]+\/protection$/))
+  if ((m = route.match(/^branches\/([^/]+)\/protection$/))) {
+    const protection = etat.protections?.[decodeURIComponent(m[1])];
+    if (protection) return protection;
+    if (protection === null) echec("gh: Branch not protected (HTTP 404)");
     echec("gh: Upgrade to GitHub Pro (HTTP 403)");
+  }
   if (route === "actions/runs") {
     const p = etat.pulls.find(
       (x) => versRest(x).head.sha === q.get("head_sha"),
@@ -558,6 +591,7 @@ function fusionner(
   return { merged: true, sha: commit };
 }
 
+if (methode === "GET") appendFileSync(join(DOSSIER, "lectures.jsonl"), `${JSON.stringify({ chemin: chemin.replace(/^repos\/\{owner\}\/\{repo\}\//, ""), champs })}\n`);
 panne();
 const reponse = repondre();
 sauver();
