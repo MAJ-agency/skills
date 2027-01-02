@@ -2,6 +2,20 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 11.2.2 — 2027-01-02
+
+Lot `docs/issues/pose-du-socle/`, ticket 2 : deux écarts d'une pose complète.
+
+### Ce qui change
+
+- **La fiche des tests d'un projet avec API nomme les suites de base.** `socle-nest-hexagonal` insère dans `.claude/rules/tests.md` la ligne des fichiers `*.db.spec.ts` et la commande `test:db`.
+- **`next dev` n'écrit plus `apps/web/AGENTS.md`.** Le `next.config.ts` posé désactive cette écriture, et le `package.json` posé demande `next` 16.5.3 ou plus.
+
+### Ce qu'un projet fait pour en profiter
+
+- Un projet avec API : insérer les fragments `tests-types.md` et `tests-commandes.md` aux zones que donne la table de `socle-nest-hexagonal`, en remplaçant `{{SCOPE}}` et `{{PROJET}}`.
+- Un projet avec client web : ajouter `agentRules: false` et `experimental: { agentUpgrade: false }` à `apps/web/next.config.ts`, passer `next` à `^16.5.3`, puis supprimer `apps/web/AGENTS.md` s'il a été écrit par Next.
+
 ## 11.2.1 — 2027-01-02
 
 Spec `docs/issues/tests-des-scripts-copies/`, ticket 5 : le mode d'emploi de la repose, corrigé après l'essai.

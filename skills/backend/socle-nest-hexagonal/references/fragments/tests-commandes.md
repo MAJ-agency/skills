@@ -1,0 +1,1 @@
+- `pnpm --filter @{{SCOPE}}/{{PROJET}}-api test:db` : les suites `*.db.spec.ts` de l'API, avec une base PostgreSQL.
