@@ -1073,6 +1073,18 @@ gate_tickets_de_la_combinaison() {
   return 1
 }
 
+# Les discussions de revue d'une sous-PR, avant le verrou puis juste avant la fusion, comme dans passer.sh : sur un sujet qui
+# exige qu'elles soient résolues, une seule ouverte la renvoie (`discussions_ouvertes` de github.sh).
+exiger_discussions_resolues() { # <n> <base> [<précision du moment>]
+  local motif rc=0
+  motif=$(discussions_ouvertes "$1" "$2") || rc=$?
+  case $rc in
+    0) ;;
+    4) sortir 4 "#$1 : $motif${3:-}" ;;
+    *) sortir 5 "#$1 : GitHub illisible à la lecture des discussions de revue (cause ci-dessus) : reprise au tour suivant, aucun renvoi" ;;
+  esac
+}
+
 fusionner() {
   local eligibilite=0 pre_controle=0
   case "${1:-}" in
@@ -1182,6 +1194,7 @@ fusionner() {
   # Lien symbolique sur un index généré ou son dossier, que la PR ajoute ou change : la régénération du capitaine
   # (mise à jour, avance, rafraichir) écrirait à travers lui.
   motif=$(liens_sur_index "$sommet" "origin/$base") || sortir 4 "#$n $motif"
+  exiger_discussions_resolues "$n" "$base"
   # Le pré-contrôle : en régime 7, les retouches d'une PR de mise à jour se jugent ici (le passage les juge après les
   # checks, `juger_retouches`) ; en régime 8, elles sont déjà dans `lus`.
   if [ "$pre_controle" = 1 ]; then
@@ -1223,6 +1236,7 @@ fusionner() {
     # Régime 8 : les retouches sont dans le verdict (le premier contrôle a lu la résolution et les retouches) ; le second
     # contrôle, avant d'avancer le sujet (A-105).
     if [ "$REGIME" = 8 ]; then verdict_avant_fusion "$n" "$sommet" "$lus" "$base"; else juger_retouches "$n"; fi
+    exiger_discussions_resolues "$n" "$base" " (contrôle juste avant la fusion)"
     avancer_sujet "$n" "$base" "$sommet"
     return 0
   fi
@@ -1325,6 +1339,7 @@ fusionner() {
   # Ce contrôle a relu le sujet : il a pu recevoir autre chose que de la documentation.
   [ "$REGIME" != 8 ] || [ "$documentaire" = 0 ] || essayer_documentaire ||
     sortir 5 "#$n : $base a avancé pendant la relecture du verdict, et l'ascendance documentaire ne tient plus (cause ci-dessus) : rien n'entre, reprise au tour suivant, aucun renvoi"
+  exiger_discussions_resolues "$n" "$base" " (contrôle juste avant la fusion)"
   local squash refus
   refus=$(mktemp)
   # Le refus de GitHub, relayé, passe par masquer_url (Décision 10).

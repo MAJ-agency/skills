@@ -445,6 +445,7 @@
       { "contenu": "730f8d2ea6ff33e37cb2c84c8c140dab515ad3d97d304c0da91e4b564a071783", "lexemes": "e89ec85bbd399d00221d6ab864f7ac79658c5fb46d969456e407a5bdc3290b1d", "objet": "9486bef6885c5fb944e1413b8e2a4ee8040671e6", "plugin": "11.0.2" },
       { "contenu": "7f272c0c8ea3fe660db1cef6189c17238840ee3309afdd2a99549bcf41952a73", "lexemes": "46d69b371b10d3ddc990095fcd39401d9032b566d48f9534301cdb5fd859ccfc", "objet": "018ecd77665a5e0260916b7f7eb8d3d8cc354b63", "plugin": "3.0.0" },
       { "contenu": "854677b3ca62752b91d80937d06911b02fd130ab18493f4b3d11e776ebe9dd24", "lexemes": "a7a591c81799919921b2f51b83937222644f2d5e80ce9e28842229ec5eb4a9da", "objet": "6eb9ee44b734baff31149cb452f0056b3efcba5e", "plugin": "7.6.0" },
+      { "contenu": "93e5da44b5474ae491291619e596e2dc712452c0fa997d3c37269933217c9d7c", "lexemes": "eb993abd14e5b6bf096cb64745428094c7bf514f75d9172f764c1d7ea352d45d", "objet": "ce24e74cc3098e99525cbc49d3dc21f67640722a", "plugin": "11.2.0" },
       { "contenu": "9d4e62a926b5cca7bef1ce684eb3b5ca877cbdb5c4d6df336249c3c9ad3a1454", "lexemes": "448e1410a5f0f8837e437fe930fd240b6e1313c5b81923c76b2ce060a4717657", "objet": "292c623415ee18a480e07ed99702bea365fc0d77", "plugin": "4.0.0" },
       { "contenu": "ac2a20d62b1399795b62a0433f23d691ea4406897d64733d8fe81dd96f7233de", "lexemes": "4cbf83174d5b67e52a94b9ea6ba5149f20bdd5259e0720070ef618ac251dd228", "objet": "11b9a443870a923380b9d0d63de5061ecada4c79", "plugin": "3.9.0" },
       { "contenu": "ba13d9837e7eefeaacdb771877291fa8fbb41d4dfb74a7ea4d62f096d0e83e1f", "lexemes": "73acdb5cf2f599f8d42d1c99ab86c8b36e907eca99bdb185595f22bc304d856b", "objet": "1ae92b012ef57604f9aeadc6011067e34a1aebaf", "plugin": "9.17.0" },
@@ -526,6 +527,7 @@
       { "contenu": "9854f3efc5863a1346691b31dc03992bae53a41217de9e60c8f8e6b2f26da699", "lexemes": "d564cc287aa0872ec849dde3cd4ac6fb1537943593696adb11564db8dca01b86", "objet": "43f96bc13e91655e02e4a928b680e2689c9a8af0", "plugin": "7.25.0" },
       { "contenu": "c00fc4107699f9b7f0884e9d57fba6503041e504f4fd82683131738bf9a8a067", "lexemes": "8ba00a0c81dcc702685c2bd2f510b77e8a6f8ce1096d72d337b2db806c7fe8c8", "objet": "c26d0b05871f64c5e5168ef6da524ed3a93b6e69", "plugin": "10.14.0" },
       { "contenu": "c8ed29fa1744b782defd3795eda1b3ce3056b8ec957aaebba9456f2815594920", "lexemes": "6e70585fc1cb4c2be7381cd33bdfe2f70b230eac35b01f06478a9f1fd9ca6a1c", "objet": "e32f1a29b1d043c21317d49bf235e4c6f29d0511", "plugin": "7.38.1" },
+      { "contenu": "d4f719eb33956b6d095a6a285090c33ebe39d22611a01d774a726e8897214d17", "lexemes": "6a40e631c5f668066cd6c5185f8fac76c95be0bbd0e860b110b2444886ee21c6", "objet": "64f3cb042c6acdc68d35d2d54e9e074e622341e4", "plugin": "11.2.0" },
       { "contenu": "e64f43e06f628dfb686cc83fed40fe67aacf8e74206fe877ff7c2f9481058af0", "lexemes": "c9f153521b16c8e5831ccdac11a249715e16696268595b76a45754c41ac92f92", "objet": "6fa01971df175c6de0c61f2f649b3797dbe1a0c8", "plugin": "7.31.0" },
       { "contenu": "e8e762436e6cd7ffc14a23120f72d8e7ef309fd91a896eb910df3ea63ce9e10c", "lexemes": "f915e9cca58105bfa94dfbb7706ea03bc18ba0a32f0c6f4661c4a1d9b38a451e", "objet": "9b9e2f05d3b11f8a52a477876cdc07acf08d733d", "plugin": "7.39.0" },
       { "contenu": "f7a469f54d735387d929f1e2b0a930ccc0e898d0fbdb0f11cdab6de24ada1b8a", "lexemes": "c52ac1f3fb33cb515467f2df10a3b30e87c991b4ff735de98493f2ff6cb99c02", "objet": "7128f2eeaaef97a83d2a192e79f76c60a24e81d0", "plugin": "7.13.0" },
@@ -544,6 +546,7 @@
       { "contenu": "960ffc97b8afcc7caa9300f7711e71d9a55012c2d12e828dd7232a0c3e7a4398", "lexemes": "0271fc7b9ace3fc464f1c5a0e564c64bfb818c23339f9d458cd7a3d5c613083c", "objet": "f5353e757f7243e3062c086a307e032036bed6f0", "plugin": "9.3.0" },
       { "contenu": "9cb6b8c020b7516802e352054915124075651f17d906ac9dccebcf54df21ce2d", "lexemes": "ca560711b329e6f9be0f6351f058a407e328d1b6d4abc8e02c90d9b4f4a0c03d", "objet": "f75228670fc0cd5138c3e0040a9f131a51150b86", "plugin": "7.38.0" },
       { "contenu": "aeff72e34a1d118bf9500892a06bfdb1906000ec6d0e3d4d3c33b32a0ad48f14", "lexemes": "3041b1d79ecaf40f76514ef10d81f779aae1015936608c4724cfe1938e045e93", "objet": "25c241f967c2637345dfa560f6a711933ca55838", "plugin": "7.39.0" },
+      { "contenu": "d2b222216f26fcdbae3414a99de254103d71983091bf631bb193fd255b4829b0", "lexemes": "f5cfff2e9b204eac9a68aa114282ac28325b2f8f16ad5a2eed0716ae782ddb95", "objet": "59c44b2a3a364c26f28d2fd5a0c476c7120ebc61", "plugin": "11.2.0" },
       { "contenu": "e9303f47f00c54b0de1652167249673cd34d2ffe2bf55176f7ff3fbe5da8b8eb", "lexemes": "4c49685c3995d48b9472f5b40160617978b37f48f3463b1d8bb9c33bcf5b4ffe", "objet": "a586c1bd2bf8f38d2045f513542e42a7f05d4cc8", "plugin": "7.24.0" },
       { "contenu": "f4d2c2fb9b94211a85586d2c7bbbcc47be274f485cdc9cac259b09a53a23b8cb", "lexemes": "a9d4dd2e8451e7e6a8559ed86fd3c2915f9585d68f2709d2a34c571c1145b41b", "objet": "7fdd29689919397acd3c2b450fd25c09dc91e53c", "plugin": "7.27.0" },
       { "contenu": "fef9c15b5e2e4b4675d360d52f66dc41cc66189088aceafcb597e5cc26e38cf8", "lexemes": "632e15ee2cb55f079b3f9a7b41da34b1779130290f40d5f36795c35cda7c592f", "objet": "1017da43b4fd45e798d75239863f2b4e9643ccef", "plugin": "7.16.0" }
@@ -608,7 +611,8 @@
       { "contenu": "f4e065ae0fed3c1c84138d9c76218e2f18ff29797bbdc58e613241358b807766", "lexemes": "9c4bef5aafa15537af4c81800f2a626bb102f5e94114007d2a12aea5e67d067e", "objet": "f738e674139a87b357686734db6bb2e3f1c49508", "plugin": "7.9.0" },
       { "contenu": "f66ebcb53aa122562894e60923f55259f1c3bad9e71ecffb684c9c5cf11326a8", "lexemes": "29671cdae40a97bb63e428293afdd888723ee4bd52f66ee935e46989850b9c7b", "objet": "adfda6c4ecc0ffa0ba6d80da9fdd8722372f46ab", "plugin": "7.6.1" },
       { "contenu": "fbdcfb4cb336706841f5b95f1b3e0643234e198342bb95798647e4e1df1233de", "lexemes": "53e010372591012690ddae4b91c36951ca134dec4f17256d81cdbab982092756", "objet": "015467000ec5338098186fb41aceba38f087e6a2", "plugin": "7.31.2" },
-      { "contenu": "fbed026bb8f25f49b109a9739cef24b12aa78d4cbeff7689317d0ecb6da66e97", "lexemes": "cf98add4cc2dc5b621bf96bccf38c1d9b521d7ecb7ad060b31e0027e404d63f1", "objet": "f4369e669d580823ad07c2a4e93c8f2d24b06ca5", "plugin": "7.5.1" }
+      { "contenu": "fbed026bb8f25f49b109a9739cef24b12aa78d4cbeff7689317d0ecb6da66e97", "lexemes": "cf98add4cc2dc5b621bf96bccf38c1d9b521d7ecb7ad060b31e0027e404d63f1", "objet": "f4369e669d580823ad07c2a4e93c8f2d24b06ca5", "plugin": "7.5.1" },
+      { "contenu": "fd53c4882d3ab977e7df31d5f9d728482e7684310a758d08d5e0494d20f07ef5", "lexemes": "2b9d4cb4031c570ff95842cabacfef437fb49d7141bc6c92fca710cf8afe19e7", "objet": "d4fa1d6551b93de9ced620ba3acc9713079a64af", "plugin": "11.2.0" }
     ]
   },
   "scripts/chaine/github.sh": {
@@ -624,6 +628,7 @@
       { "contenu": "197285dbb55568cf9251fc6c8aad3eeee5c9eac5b32f7edf7889a3d76fb56170", "objet": "1bd74390aa4c15ccc19a2fda14ce8264d38d9b7e", "plugin": "9.1.0" },
       { "contenu": "1b221c33ded203d87c49cdf23abf6fdba5c07f2fd032e3baf9447b4b760820fa", "objet": "9a2a9657922baffb28a6dc27197e8f588b4713d3", "plugin": "10.3.0" },
       { "contenu": "1bb279cf2e90d50aaeb4acf0a4b6928fac8aaf14c2891696fb823b9cdca2d8d2", "objet": "84efb4a2dc96f8e8785d5b409c678572f664893e", "plugin": "9.5.1" },
+      { "contenu": "208bff1979fc4ead1d107e68cc3aa3ff87c6e1042fbc33bec6fb5b689fca1213", "objet": "a478e7ac403170bbe8462812d2abc1151473609c", "plugin": "11.2.0" },
       { "contenu": "2327c15495f5101a3d4659fcb40dd8d16b69052fd5e2d7db880fa97b8a783da3", "objet": "3b3dc0e69b71c36ab193e28f245af61d7eaf4aea", "plugin": "11.0.2" },
       { "contenu": "263ede2196aaa54fa7847d4ae26389db1e8da7570c087c2c01ee99dd19ed679e", "objet": "3c2734e8a8affccd97978b64dc1a03c9e79b8d4e", "plugin": "10.4.2" },
       { "contenu": "27eb7368afa932b2c6daf0c7448d261c88487d2b6aecdf6ec601fdc81c15e712", "objet": "92c028f4d3bcdda4b38d626ac478569991d8beb2", "plugin": "8.9.0" },
@@ -669,6 +674,7 @@
       { "contenu": "3a7b32ef972e29967182703ce7b8f550c4f610f99da968e266d011d3b14a5805", "lexemes": "3396a98e7910c8b4e5853c970a2369131945174b727b4f47c515c0088cf1c61d", "objet": "412d5572d92865fa6706fb13495aca44cd93f55d", "plugin": "8.9.5" },
       { "contenu": "4c4fab275c4dbcdb161f59849b232293827d47e66f333fd54493cb73d0f2b273", "lexemes": "c69dbc110ca86ac61cec1543f6f031a4d751faff538250b6b3c5d9674ee55961", "objet": "64ca1787c4b7a0af27c7fb7e941a647651646d8d", "plugin": "9.62.0" },
       { "contenu": "4fbc54580bfd9a7f9c1d153f21e358a45ffed4c263a11ec59f5d9430e2da730c", "lexemes": "070b223b50a65335e9cb0a05f150683d5eab467200b9d87e3e8b60fb106a550e", "objet": "06ebdb4916625b7d5a56648750713aa0f68de783", "plugin": "7.29.0" },
+      { "contenu": "6a87500a29dad6470f72621acc437769e62c6770d2dce2c8ca8439fabac9ee5d", "lexemes": "84d5fde22c21fcac13e664d909b8ff44a48dcc33153405803fa3555362ffd08f", "objet": "869e77ca2d88bb277430907d04379bc5460b7fec", "plugin": "11.2.0" },
       { "contenu": "771f6d28ecaebf117cfbc6c01f444a3d143198a5fec0d2653bc8e6ea3d755267", "lexemes": "d33431e69e3e9c7cd4e480c01fa1596aa92427ebd7142cd424dbf0e22e7ce8e5", "objet": "569fa53394781d1ce474b2167f3abacb1a5ddc7a", "plugin": "7.16.0" },
       { "contenu": "7f738ec16f64bffd4943130f175fff22bcd55c8afa36356004dcdbde1afd514c", "lexemes": "75413ab026443f28785a53ffc4b0f2b61cdc5f8f05c42fe0bf22d71e8dd214ee", "objet": "3e47d11cefdd7f7814c9f640875887148ec7e13d", "plugin": "3.9.0" },
       { "contenu": "82ebc12e12f51b8f0455347ed20ba125393ac617ddae591027207bb117157df1", "lexemes": "d22a3f71cde9f5ef6f403868fbcf450188b6529d4059d8bc08fc96c7b85ef3ce", "objet": "d5230782ea4b3ac18885f7cb96a66f153a8d5bf6", "plugin": "7.4.0" },
@@ -745,6 +751,7 @@
       { "contenu": "8f13db29b873b35e492a9eeb91a5279c7c2378482b7b366399f03b54888ed53a", "lexemes": "3d43471b38d487439cc0c023cd3fbc6e7000ca75e5a7e8cc2391eb3ac4188791", "objet": "92ba16ee191902ceb5d64d0f2dbe1cdaf5c2191f", "plugin": "10.9.0" },
       { "contenu": "a79a0a3bfd6ae792c91cd156dd94b10906eaf074d39d43d1c488428dcca4f45d", "lexemes": "61ad070bc5eff36c3145bc05e074410d13bfa784b8244b43252e01017983bef6", "objet": "ed81a84f416f15779bf9e633aab2faf1924fe769", "plugin": "9.17.0" },
       { "contenu": "a9028e1e152184ce4d40fa68b8fc18bb030b8ee2b605aaf06c7a26fabe5ccc5c", "lexemes": "35ba32ebdd90ee85ef9a1b2522dcb2462a7f3d03a2dbf4751e08b9f934ac1340", "objet": "e709ec86f2ffe357d81f405a86fe22c86f9960d6", "plugin": "11.0.2" },
+      { "contenu": "d478c3bd457434bdf2e011af3fa46d3ec85db96c5b8054114eb69b94e9cbd7bc", "lexemes": "49f8d5be596ca7a8b8724980f564a2ec267b63267b61d79707224e7dedd8e89e", "objet": "88640e50cc046b20b0d6d2d18e9c82db17cf84b8", "plugin": "11.2.0" },
       { "contenu": "f52ea7e98b573c2051b8b03a868a5ba95758bcf08c4446934b23fc6241406fe2", "lexemes": "bf50c8d65e312d324445522cfc5534850d29e9c13ebc4c9567e29eb71cc05215", "objet": "7ef718dd997c5050d98e706dcec6346fb6f431f7", "plugin": "10.14.1" }
     ]
   },
@@ -814,6 +821,7 @@
       { "contenu": "5c3ff1ff312065fb5f72366f1dbd46ce6a5bd3f4eb10b3f806c95609dc37a383", "objet": "041bb7a82bad423e222234b0fe794a20b6f97150", "plugin": "3.10.1" },
       { "contenu": "5ce0a7efd86ba391a2c1b3c9408980853a0207a66939da2f211cc04b6dcc005d", "objet": "d2fae72a72258038815a10b1472b31454be22a39", "plugin": "7.29.0" },
       { "contenu": "6c327afc46a4fc7ab446e895bfa86a0a2bf7722f11ea1386ebf054b3b1eebd62", "objet": "c81b3e0d2f0c0956f4f6151bc35a762b5891fae2", "plugin": "9.28.0" },
+      { "contenu": "72df51ca6d77c3c1c146f9d463a0e1e9c784e13831cd4c3790cc1f03afc2b10f", "objet": "27aaf934f622848a4e7df4385f88e7d14d11404e", "plugin": "11.2.0" },
       { "contenu": "74ad82e37f148b06722f4ce1f231633d0e8dea42ba6b406289ea86c12898acdc", "objet": "a70a944ff3c421816cefa5316d38c9b622f42dfb", "plugin": "7.28.0" },
       { "contenu": "8b88229c2a0e2887beeae42764a744538dc9d34b8cc46a79eb08c78e3d4ad502", "objet": "c7fb38157c0105a5c1d63dcf2e03db99e37ac887", "plugin": "7.31.0" },
       { "contenu": "8d51f2304d2166f592a57afe06d29374312f70fe4d0027999ac8b5529bfd9892", "objet": "d7b7c5752f79d9fdb51a87924185917081591c58", "plugin": "3.9.0" },
@@ -860,6 +868,7 @@
     "versions": [
       { "contenu": "0b837ba4f4d3108291c01ee3b7692fde7488afa58236e7a1ca355522db6e10df", "lexemes": "8c65cd8d899b78793e6cf6535c50fd9de801e7fd556138c855236ec07c770a0a", "objet": "a1fa527aae7eccaec200d3eaa8b4f953aef180a5", "plugin": "9.62.0" },
       { "contenu": "4e84fd0fa252b8182d79b8e184684b35b8209e9138e6f5741f7227738ab04d50", "lexemes": "f523cb3e8496eb90a7315434f80cdf87ab37b321be9c37cbd79ae277739cc86e", "objet": "808531e494b4ff69c438a5960253cdc57d548962", "plugin": "10.4.2" },
+      { "contenu": "93f28bb8f8f016471b0b9c3f675d80f7f518663934b5c3c073dfc1810a916aca", "lexemes": "271cf37e89ecf513932476a251aed211f671a1202bf41399de816056ad5343d7", "objet": "98c5c1d7aba3e11c1bd2e9d0cfca49437d60a348", "plugin": "11.2.0" },
       { "contenu": "acce34093aaa8f264b92df8a91871cb9860cb2de9ac7e9ab6c1c34b9a5882afe", "lexemes": "e4f5dc794809ad6be34451f009dbf493cba117004499a5a0be1845ef9d67cea0", "objet": "e8be8e664e6921611934832f2611abbe0a77a5bc", "plugin": "9.18.0" },
       { "contenu": "df799d14146845838abdd51a7c25b6ad668a667f0cdfed62023bf21ef268c59f", "lexemes": "e77740338f5134c53d2660bc53140e2ff558d0be1e2e0ac78ac3b1643b94cef4", "objet": "6a50337e26ce2e9da7b294ef169a47defb41d138", "plugin": "9.38.0" },
       { "contenu": "f66ce82b5a66a818d49f2803ac966103c9d226f5acc9387c65f44b6d9e292bec", "lexemes": "f1b77183053778457ee558b334e71c9f541be05653d19f6b5259ff4ba6c8b95f", "objet": "72d42f148b4d8bda1124526ccc026ed9496c040b", "plugin": "11.0.2" }
@@ -980,6 +989,7 @@
     "original": "skills/chaine/fusionner/scripts/sujet-fusionner.test.mjs",
     "versions": [
       { "contenu": "055e9d79ed7a8fa0eca52df005267c5ef47f58ad59de974cade02114968bba25", "lexemes": "329f7f4cf56ddf921829ed4018a3a7db51adcf8e638f154d26421eee36deefac", "objet": "c58af7eed22e26a6d6a958a8462fc39d73faf1c9", "plugin": "8.3.2" },
+      { "contenu": "064e05f9c36fe5645ef6d034a7e1740b1a8b03b0634395254537c1cba2dcc825", "lexemes": "dc3d2950f424fef2d6c4309d26fc1c9e352d45ccd778b388db8e0468ad468ec8", "objet": "ca7e273d97a59f229e7ccb8ed7c6bdecf7b08de0", "plugin": "11.2.0" },
       { "contenu": "08fdf98ffc39c18897b20a5607bb6e99b52d05e2ef51b8595d24b0190be195ff", "lexemes": "ba7771a25e1032738fa8fce75f9dc01a10a6df0bf62c68ceea6587fe1ef6f0eb", "objet": "3f8936f954f76802083c7f71aceea9f134664472", "plugin": "7.9.1" },
       { "contenu": "14ac6e2cc2ec8a95fcc965c4259434a2fa07f1eff79b9655ee35c7caf1a58f42", "lexemes": "1a213b07f62e2aa6e08d7ec5c58ecac4ab3d548324e576c19e31261088be824f", "objet": "16919936c2cb728b28858b0889a82517f3d91949", "plugin": "7.37.0" },
       { "contenu": "1ca9a25ef529c61ac05e37b239db28d5d08c43203e43de439a35d767233c84ba", "lexemes": "90cb4b33b2da2d4f476350d4ab71f47a851923bfbf3e4b11a2e543f305b67378", "objet": "6329a95251c8a929cfd0e8bb49dcaf3ae7846fb0", "plugin": "7.24.0" },
@@ -1052,6 +1062,7 @@
       { "contenu": "acc74ea23aad8e3f8a0497b52bda248021d0915ade4a7035cd6cb3ea430b3de2", "objet": "887116af873e8cc5a548361751a8e162b20c1898", "plugin": "8.3.2" },
       { "contenu": "adbcaa56cf19d43978abad163951ae0262e319d9c3984cb3e440eeb2dfd25181", "objet": "60281c440f113b2864134a00088372d33c742791", "plugin": "7.10.0" },
       { "contenu": "b4e8603b252066d44c684440db0f7b9e0e80229102979d5f5c228ca391e5079c", "objet": "952222c5ef892fe10bf1fd01fd8f8c1d749af358", "plugin": "9.0.0" },
+      { "contenu": "b593009c685d050ba1f97ce8a2568155360afe6cd263e76bd058c84b4f2e3954", "objet": "9c4688e806c04575c637c923ea7792663f978f41", "plugin": "11.2.0" },
       { "contenu": "b6413363e85f6dff006e43ca7355e45af9269971ce99698ee3ffc22319063cf8", "objet": "50b9927cc00847aaed9e1d04bb74bbc89b27306c", "plugin": "7.24.0" },
       { "contenu": "bbf48342f8dcc6c5965a1b69bc72547d5c880be12862addd5c703a7eb6a285c9", "objet": "484ce7c82bcf0b93c375f669b8fe8020afc8e8ca", "plugin": "9.10.0" },
       { "contenu": "c6ca55c35d7176560e81ee81fb9a3f37f9125d7ca895d390519bc18f3b064faf", "objet": "bb0d327f7a84fb4d24579907d99d11db6b86be05", "plugin": "7.5.2" },
