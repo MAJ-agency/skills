@@ -343,6 +343,10 @@ test('le chemin cherché a la forme de contexte-ticket.mjs, par type : docs/meti
 test('chercherIdentifiant, importée, rend trouve avec le chemin, introuvable avec le chemin cherché, ou candidats avec les chemins ; importé par le banc, renvois.mjs ne lit rien, n\'écrit rien et ne sort pas', async () => {
   const chemins = ['docs/a/ADR_ALL_ARC-1-un.md', 'docs/b/ADR_ALL_ARC-2-x.md', 'docs/a/ADR_ALL_ARC-2-y.md', '.cache/docs/ADR_ALL_ARC-3-z.md', 'src/ADR_ALL_ARC-4-z.md'];
   assert.deepEqual(chercherIdentifiant('ADR_ALL_ARC-1', chemins), { etat: 'trouve', chemin: 'docs/a/ADR_ALL_ARC-1-un.md' });
+  const planche = 'docs/design/planches/SCR_ALL_LIC-3.normal.html';
+  const fiche = 'docs/design/ecrans/all/SCR_ALL_LIC-3-contrat.md';
+  assert.deepEqual(chercherIdentifiant('SCR_ALL_LIC-3', [planche, fiche]), { etat: 'trouve', chemin: fiche });
+  assert.deepEqual(chercherIdentifiant('SCR_ALL_LIC-3', [planche]), { etat: 'introuvable', cherche: 'docs/**/SCR_ALL_LIC-3-*' }, 'une planche n’est pas la fiche');
   assert.deepEqual(chercherIdentifiant('ADR_ALL_ARC-2', chemins), { etat: 'candidats', chemins: ['docs/a/ADR_ALL_ARC-2-y.md', 'docs/b/ADR_ALL_ARC-2-x.md'] });
   assert.deepEqual(chercherIdentifiant('ADR_ALL_ARC-3', chemins), { etat: 'introuvable', cherche: 'docs/**/ADR_ALL_ARC-3-*' });
   assert.deepEqual(chercherIdentifiant('ADR_ALL_ARC-4', chemins), { etat: 'introuvable', cherche: 'docs/**/ADR_ALL_ARC-4-*' });

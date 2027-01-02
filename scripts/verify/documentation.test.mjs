@@ -174,7 +174,7 @@ test('glossaire : les mots interdits sont ceux de la fiche, rien d’autre', () 
 });
 
 test('renvois : les types de la nomenclature, A-<n> et P-<n> ; pas un trigramme ni un mot composé', () => {
-  assert.deepEqual(renvois('voir SPEC_ALL_SOC-1, ADR_NORD_ARC-3, DOC_ALL_X-2, P-79 et A-1.'), ['SPEC_ALL_SOC-1', 'ADR_NORD_ARC-3', 'DOC_ALL_X-2', 'P-79', 'A-1']);
+  assert.deepEqual(renvois('voir SPEC_ALL_SOC-1, ADR_NORD_ARC-3, SCR_ALL_LIC-3, DOC_ALL_X-2, P-79 et A-1.'), ['SPEC_ALL_SOC-1', 'ADR_NORD_ARC-3', 'SCR_ALL_LIC-3', 'DOC_ALL_X-2', 'P-79', 'A-1']);
   assert.deepEqual(renvois('ARC-4, LIC-05, SPA-3, Wi-Fi, type-A-1, AP-2, A-b'), []);
 });
 

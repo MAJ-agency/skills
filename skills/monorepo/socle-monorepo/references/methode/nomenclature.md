@@ -2,7 +2,7 @@
 
 Le _pourquoi_ de cette règle, avec ses alternatives écartées, vit dans [`ADR_ALL_ARC-1`](../adr/ADR_ALL_ARC-1-identifiants-types-et-contextes.md). Ce fichier porte le _comment_ : la grammaire, les contextes, l'arborescence, le registre des trigrammes, les procédures.
 
-> **Elle s'applique à tout ce qui se cite** : une règle métier, une spec, un ticket, une ADR, un document de design, un guide, une demande. Un identifiant se lit sans ouvrir le dépôt : il dit **ce que c'est**, **pour qui** et **de quoi ça parle**.
+> **Elle s'applique à tout ce qui se cite** : une règle métier, une spec, un ticket, une ADR, un document de design, un écran, un guide, une demande. Un identifiant se lit sans ouvrir le dépôt : il dit **ce que c'est**, **pour qui** et **de quoi ça parle**.
 
 ---
 
@@ -15,7 +15,7 @@ Le _pourquoi_ de cette règle, avec ses alternatives écartées, vit dans [`ADR_
 
 | Partie | Ce qu'elle dit                                      | Forme                                                                                                                                                                                                                                                                   |
 | ------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TYPE` | ce que c'est                                        | l'un des six types ci-dessous                                                                                                                                                                                                                                           |
+| `TYPE` | ce que c'est                                        | l'un des sept types ci-dessous                                                                                                                                                                                                                                           |
 | `CTX`  | le contexte, `ALL` pour ce qui vaut partout         | majuscules, `[A-Z][A-Z0-9]*` ; `ALL` toujours écrit                                                                                                                                                                                                                     |
 | `TRI`  | le **sujet**, pas le dossier                        | 2 à 4 lettres majuscules, du [registre](#registre-des-trigrammes)                                                                                                                                                                                                       |
 | `n`    | la séquence, unique par type, contexte et trigramme | sans zéro de tête pour un document neuf ; un identifiant existant **ne se renomme pas**, même avec ses zéros (`LIC-05`), sauf pour résoudre une collision de sigles avant la première lecture par Anchorpost ([collision de sigles](#résoudre-une-collision-de-sigles)) |
@@ -23,14 +23,15 @@ Le _pourquoi_ de cette règle, avec ses alternatives écartées, vit dans [`ADR_
 
 Un tiret bas sépare le type, le contexte et le trigramme. Un tiret simple ne précède que le numéro. Aucune autre forme.
 
-### Les six types
+### Les sept types
 
 | Type   | Ce qu'il désigne                                                         | Où il vit                                                              | Exemple           |
 | ------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------- |
 | `RULE` | une règle métier du registre                                             | `docs/metier/regles/<ctx>/`                                            | `RULE_ALL_LIC-3`  |
 | `SPEC` | une spec de feature ; ses tickets portent son identifiant suivi de `.NN` | `docs/features/<feature>/<ctx>/`                                       | `SPEC_ALL_LIC-12` |
 | `ADR`  | une décision et son pourquoi                                             | `docs/adr/`, un sous-dossier par sujet                                 | `ADR_ALL_ARC-11`  |
-| `DSG`  | un document de design (charte, tokens, planche)                          | `docs/design/`                                                         | `DSG_ALL_DES-1`   |
+| `DSG`  | un document de design (charte, tokens)                                   | `docs/design/`                                                         | `DSG_ALL_DES-1`   |
+| `SCR`  | un écran, sa fiche                                                       | `docs/design/ecrans/<ctx>/`                                            | `SCR_ALL_LIC-3`   |
 | `DOC`  | un guide : architecture, infrastructure, référence fonctionnelle         | `docs/architecture/`, `docs/infrastructure/`, `docs/metier/reference/` | `DOC_ALL_API-2`   |
 | `REQ`  | une demande de la MOA, avant sa spec                                     | `docs/demandes/<ctx>/`                                                 | `REQ_ALL_LIC-7`   |
 
@@ -68,6 +69,7 @@ docs/
 ├── architecture/                guides techniques : DOC_ALL_API-1-…
 ├── infrastructure/              hébergement, base, CI/CD : DOC_ALL_INF-1-…
 ├── design/                      DSG_ALL_DES-1-… ; proto/ pour les prototypes HTML jetables
+│   └── ecrans/<ctx>/            les fiches d'écran : SCR_<CTX>_<TRI>-<n>-<slug>.md
 ├── metier/
 │   ├── regles/<ctx>/            le registre : un fichier par règle, RULE_<CTX>_<TRI>-<n>.md
 │   ├── reference/               la référence fonctionnelle : DOC_ALL_<TRI>-<n>-…
@@ -110,6 +112,7 @@ Le nom du fichier porte l'identifiant complet. Un `grep` de l'identifiant trouve
 | ticket             | `issues/SPEC_<CTX>_<TRI>-<n>-<slug>.<NN>.issue.md`                       |
 | carte de chantier  | `SPEC_<CTX>_<TRI>-<n>-<slug>.map.md`                                     |
 | ADR, design, guide | `ADR_<CTX>_<TRI>-<n>-<slug>.md`, `DSG_…`, `DOC_…`                        |
+| écran              | `SCR_<CTX>_<TRI>-<n>-<slug>.md`                                          |
 | demande            | `REQ_<CTX>_<TRI>-<n>-<slug>.md`                                          |
 
 Le slug est en kebab-case minuscule, dans la langue du titre. Le nom de branche d'un ticket reprend l'identifiant en minuscules, tirets bas et points devenus tirets : `feat/spec-nord-pay-3-02-<nom>`.
