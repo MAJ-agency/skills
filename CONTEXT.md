@@ -212,6 +212,40 @@ _Avoid_: mode strict, sufficiency (le réglage de l'index)
 Le commentaire marqué `<!-- capitaine:passage <id> <epoch> -->` qu'un capitaine pose sur une PR au début de son passage et termine à sa sortie ; tant qu'il vit, un autre capitaine saute la PR. Il évite le travail en double ; la sûreté est celle de la règle d'ascendance. En code : `prendre_passage`, `rafraichir_passage`, `finir_passage` (`github.sh`), signés par `CAPITAINE_ID`.
 _Avoid_: verrou de la boucle (le `flock`, local à un clone)
 
+### Maquettes
+
+**Écran**:
+Ce qu'une personne a devant elle pour faire une tâche dans l'application, reconnu sous la même identité d'un bout à l'autre de la vie du produit, qu'il soit dessiné ou codé.
+_Avoid_: page (une adresse de l'application), maquette, vue
+
+**Planche**:
+Un dessin d'un écran, dans un état et pour un appareil donnés. Un écran a plusieurs planches.
+_Avoid_: maquette, artboard, écran
+
+**Canevas**:
+Le document en ligne où les planches d'un projet et son design system se dessinent et se discutent.
+_Avoid_: artefact (plus large : un cahier de recette en est un aussi), proto
+
+**Variante de contexte**:
+L'écran propre à un contexte, rattaché à l'écran commun dont il change l'organisation ou les étapes.
+_Avoid_: copie, déclinaison
+
+**Fiche d'écran**:
+Le fichier du dépôt qui tient l'identité d'un écran, ses planches et sa validation.
+_Avoid_: spec d'écran, maquette
+
+**Persona**:
+Le portrait court d'une façon d'utiliser l'application : qui, à quelle fréquence, avec quelle aisance, sur quel appareil et pour quoi faire.
+_Avoid_: rôle (un droit dans l'application ; deux personas partagent parfois un rôle), utilisateur type
+
+**Parcours**:
+La suite d'écrans par laquelle un persona atteint un but. Un cahier de recette reprend le mot pour un groupe de cas.
+_Avoid_: feature, module, tunnel (une forme d'écran)
+
+**Repasse**:
+La reprise des écrans d'un projet déjà codé, module par module, pour leur donner une planche et désigner ceux qui sont à refaire.
+_Avoid_: refonte (ce qui suit la repasse, pour une partie des écrans), audit
+
 ### Recette
 
 **Campagne de recette**:
