@@ -305,7 +305,7 @@ const ANCIENS_TESTS = FICHIERS_RETIRES.filter((c) => ![...TESTS_DU_PLUGIN, ...JO
 test('un test du plugin resté dans un projet est refusé : test, aide, ancien test, tous nommés', () => {
   avecProjet((p) => {
     const restes = [...TESTS_DU_PLUGIN, ...ANCIENS_TESTS].sort();
-    assert.equal(restes.length, 99);
+    assert.equal(restes.length, 102);
     assert.ok(restes.includes('scripts/docs/depot-jouet.mjs') && restes.includes('scripts/github/develop.test.mjs'));
     for (const c of restes) p.ecrire(c, 'du plugin\n');
     assert.deepEqual(p.check(), [1, restes.map(resteDuPlugin)]);
@@ -503,7 +503,7 @@ test('le retrait des tests ne change pas les scripts suivis : les 84 d’avant, 
 });
 
 test('les listes : ce qui reste dans le plugin, ce qui est retiré, et le bloc', () => {
-  assert.deepEqual([TESTS_DU_PLUGIN.length, FICHIERS_RETIRES.length, ANCIENS_TESTS.length, ANCIENS_SCRIPTS.length], [92, 109, 7, 7]);
+  assert.deepEqual([TESTS_DU_PLUGIN.length, FICHIERS_RETIRES.length, ANCIENS_TESTS.length, ANCIENS_SCRIPTS.length], [95, 112, 7, 7]);
   assert.equal(new Set(FICHIERS_RETIRES).size, FICHIERS_RETIRES.length);
   assert.deepEqual(TESTS_DU_PLUGIN.filter((c) => !c.endsWith('.test.mjs')).sort(), [...AIDES_DES_TESTS].sort());
   assert.deepEqual(FICHIERS_RETIRES.filter((c) => SCRIPTS_SUIVIS.includes(c)), [], 'un fichier retiré n’est plus posé');

@@ -69,7 +69,8 @@ const CHEMINS_POSES = chemins(FICHIERS_POSES);
 export const SCRIPTS_SUIVIS = CHEMINS_POSES.filter((c) => !c.endsWith('.json')).sort();
 /** Les fichiers dont les tests du plugin ont besoin, et eux seuls. */
 export const AIDES_DES_TESTS = [
-  'scripts/chaine/depot-jouet.mjs', 'scripts/chaine/faux-gh.mjs', 'scripts/docs/depot-jouet.mjs', 'scripts/docs/environnement-de-banc.mjs',
+  'scripts/chaine/depot-jouet.mjs', 'scripts/chaine/faux-gh.mjs', 'scripts/chaine/lots-jouet.mjs', 'scripts/docs/depot-jouet.mjs',
+  'scripts/docs/environnement-de-banc.mjs',
 ];
 /** Les tests du plugin et leurs aides, qui restent dans le plugin, par leur chemin de projet. Un banc tient cette liste exacte. */
 export const TESTS_DU_PLUGIN = chemins({
@@ -83,8 +84,8 @@ export const TESTS_DU_PLUGIN = chemins({
     'corrections-de-forme.test.mjs', 'decision-relecteur.test.mjs', 'demande.test.mjs', 'depot-jouet.mjs',
     'diff-revue.test.mjs', 'double-relecture.test.mjs', 'environnement-des-bancs.test.mjs', 'faux-gh.mjs',
     'faux-gh.test.mjs', 'fusionner.test.mjs', 'github.test.mjs', 'identifiant.test.mjs', 'integration-banc.test.mjs',
-    'integration.test.mjs', 'livraisons-avant-sujets.test.mjs', 'lots.test.mjs', 'meme-contenu.test.mjs',
-    'messages-du-regime.test.mjs', 'migrations-ordre.test.mjs', 'pre-controle.test.mjs',
+    'integration.test.mjs', 'livraisons-avant-sujets.test.mjs', 'lots-contenu.test.mjs', 'lots-jouet.mjs',
+    'lots-reprise.test.mjs', 'lots.test.mjs', 'meme-contenu.test.mjs', 'messages-du-regime.test.mjs', 'migrations-ordre.test.mjs', 'pre-controle.test.mjs',
     'relecture-suspendue.test.mjs', 'revue-exigee.test.mjs', 'sensibles-du-capitaine.test.mjs',
     'suites-du-lot-5.test.mjs', 'sujet-carte.test.mjs', 'sujet-clore.test.mjs', 'sujet-fusionner.test.mjs',
     'sujet-refs.test.mjs', 'sujet.test.mjs', 'titre-court.test.mjs', 'une-sous-pr-a-la-fois.test.mjs',

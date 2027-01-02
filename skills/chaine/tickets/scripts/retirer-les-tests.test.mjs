@@ -29,7 +29,8 @@ function publie(chemin, { ancien = false } = {}) {
   return execFileSync('git', ['cat-file', 'blob', objet], { cwd: PLUGIN, env: ENV, maxBuffer: 1 << 26 });
 }
 /** Les tests et les aides qu'un projet a reçus jusqu'à la 10.16.0. */
-const RECUS = [...TESTS_DU_PLUGIN.filter((c) => c !== 'scripts/verify/tests-du-projet.test.mjs'), ...JOUER_LES_BANCS].sort();
+const NES_APRES = ['scripts/chaine/lots-contenu.test.mjs', 'scripts/chaine/lots-jouet.mjs', 'scripts/chaine/lots-reprise.test.mjs', 'scripts/verify/tests-du-projet.test.mjs'];
+const RECUS = [...TESTS_DU_PLUGIN.filter((c) => !NES_APRES.includes(c)), ...JOUER_LES_BANCS].sort();
 
 /** Un projet jouet, dépôt git ; `duPlugin` : les chemins posés à leur contenu publié. */
 function projet(duPlugin = []) {

@@ -77,6 +77,8 @@
     { "nom": "skills/chaine/fusionner/scripts/integration-banc.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/integration.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/livraisons-avant-sujets.test.mjs", "lit": [] },
+    { "nom": "skills/chaine/fusionner/scripts/lots-contenu.test.mjs", "lit": [] },
+    { "nom": "skills/chaine/fusionner/scripts/lots-reprise.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/lots.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/meme-contenu.test.mjs", "lit": [] },
     { "nom": "skills/chaine/fusionner/scripts/messages-du-regime.test.mjs", "lit": [] },

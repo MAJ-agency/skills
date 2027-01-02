@@ -2,6 +2,19 @@
 
 La plus récente en haut. Les scripts de la chaîne sont copiés dans chaque projet par `poser` : une version publiée ne change rien chez un projet qui ne les repose pas. Chaque note dit ce qui change, puis ce qu'un projet fait pour en profiter.
 
+## 11.2.3 — 2027-01-02
+
+Spec `docs/issues/strategie-de-ci/`, ticket 18 : le banc des lots du capitaine est coupé en trois.
+
+### Ce qui change
+
+- **`lots.test.mjs` est coupé en trois bancs** : `lots.test.mjs` (construction, CI, dichotomie, boucle), `lots-reprise.test.mjs` et `lots-contenu.test.mjs`. Leur aide commune est `lots-jouet.mjs`. Aucun test n'est ajouté, retiré, renommé ni modifié.
+- **La CI de ce dépôt** peut répartir les trois bancs entre ses deux tranches de `rapides` : leurs durées sont remesurées.
+
+### Ce qu'un projet fait pour en profiter
+
+- Rien. Ces fichiers restent dans le plugin : aucun projet ne les reçoit.
+
 ## 11.2.2 — 2027-01-02
 
 Lot `docs/issues/pose-du-socle/`, ticket 2 : deux écarts d'une pose complète.
