@@ -132,7 +132,7 @@ Décisions de l'architecte :
 
 Le 2026-12-31, le produit demande la passation à un nouvel architecte, sur un autre compte, le quota hebdomadaire du compte étant épuisé. L'architecte sortant tenait aussi le programme de la spec [`strategie-de-ci`](../issues/strategie-de-ci/strategie-de-ci.spec.md), que le successeur reprend.
 
-- **Chantier 6** : le ticket 3 est fait. Le ticket 4 est en cours : la PR de repose du dépôt d'essai est contre-relue conforme et attend la fusion par le produit ; puis viennent trois PR de mesure, dont la première est aussi à fusionner par lui.
+- **Chantier 6** : le ticket 3 est fait. Le ticket 4 est en cours : la repose du dépôt d'essai est fusionnée ; trois PR de mesure suivent, dont la première est à fusionner par le produit.
 - **Attend le produit** : un moment pour le second essai de l'installation (ticket 5 de `strategie-de-ci`). Après le ticket 4 : `Q-1` et `Q-2` de la spec du retrait.
 - **Sessions** : celles du 2026-12-31 sont arrêtées ; le capitaine de `skills` du 2027-01-01 est en vie. Le nombre de sessions ouvertes en même temps est plafonné pour tout le compte : un départ se demande à l'architecte du premier projet, qui en lance le plus.
 - **Avant le ticket 3 du chantier 5** : une PR ne doit pas fournir elle-même la grille qui la juge.
@@ -206,3 +206,4 @@ Le 2026-12-31, le produit demande la passation à un nouvel architecte, sur un a
 - 2027-01-01 — Le plafond de sessions du compte retarde deux départs, puis le capitaine, de vingt minutes à une demi-heure. Trois constats de l'architecte du premier projet deviennent le ticket 1 de `conduite-des-sessions`.
 - 2027-01-01 — MAJ-agency/skills#424 (documentation) et MAJ-agency/skills#423 (ticket 12 de `scripts-communs-a-tous`, plugin 11.0.2) fusionnées, la seconde contre-relue conforme après un renvoi du capitaine : un test jugeait le code de sortie d'une seule version de git. Session du ticket 12 archivée.
 - 2027-01-01 — Essai du retrait commencé. Ses constats vont au ticket 5 du chantier 6 et au ticket 1 de `repose-regime-8-defauts`. Ticket 13 de `scripts-communs-a-tous` écrit. L'architecte du programme `maquettes` consulte celui-ci sur le paquet : ses scripts neufs y naîtront, et le ticket 3 du chantier 5 ne le retarde pas.
+- 2027-01-01 — La repose du dépôt d'essai, contre-relue conforme, est fusionnée par le produit ; son contenu est celui du sommet relu.

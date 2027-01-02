@@ -16,7 +16,11 @@ Spec : [`../conduite-des-sessions.spec.md`](../conduite-des-sessions.spec.md).
 ## À trancher au triage
 
 - Constat 1 : demander des tours courts dans `chantier`, avec une lecture du contexte à chaque début de tour, et un relevé de tous les contextes toutes les 30 minutes par l'architecte.
+  - Autre voie, essayée le 2027-01-02 : la session lit elle-même sa transcription locale (`~/.claude/projects/<dossier>/<session>.jsonl`). La dernière ligne qui porte `message.usage` donne le contexte pendant le tour : `input_tokens` + `cache_read_input_tokens` + `cache_creation_input_tokens`. À vérifier : la même lecture dans une session de ticket, et la place du geste (un script posé, ou un hook qui avertit au plafond).
+  - Proposition de l'architecte du premier projet : le prompt d'une session de ticket demande de clore le tour après chaque étape (code, contrôles, revue), et le conducteur la relance d'un mot.
 - Constat 2 : l'ordre des départs (les conducteurs avant les filles, aucune fille neuve pendant une relève), et le geste quand une session ne part pas : un message court plus tard, jamais une seconde session.
 - Constat 3 : chercher d'abord quels skills montrent ce geste dans un projet à garde.
 
 ## Comments
+
+- 2027-01-02 — Constat 1 revu trois fois dans un projet : trois sessions de ticket, chacune en un seul tour, finissent à 360 000, 398 000 et 566 000 jetons pour un arrêt prévu à 380 000.
