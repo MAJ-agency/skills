@@ -1,8 +1,8 @@
 # Le skill `maquette` : dessiner, faire valider et relier les écrans d'un projet
 
-État : rédigée le 2027-01-01 par l'architecte du programme `maquettes`, d'après trois tours de grilling. Validée par le responsable du produit le 2027-01-01 (`P-26`). Ajoutés ensuite et soumis à lui : le développement qui n'attend pas la revue d'un lot délégué, A-23, A-25 et le découpage.
+État : rédigée le 2027-01-01 par l'architecte du programme `maquettes`, d'après trois tours de grilling. Validée par le responsable du produit le 2027-01-01 (`P-26`). Ajoutés ensuite et validés par lui le 2027-01-02 (`P-28`) : le développement qui n'attend pas la revue d'un lot délégué, A-23, A-25 et le découpage.
 
-Décisions du produit : `P-1` à `P-27` de `docs/programmes/maquettes.programme.md`.
+Décisions du produit : `P-1` à `P-28` de `docs/programmes/maquettes.programme.md`.
 
 ## Le problème
 
