@@ -1,6 +1,6 @@
 # Le type `SCR` dans la nomenclature
 
-Status: ready-for-agent
+Status: Fait — PR #427
 Type: task
 Modèle: sonnet — une liste à compléter partout où elle est écrite ; les endroits sont relevés ci-dessous et des bancs d'égalité gardent les copies.
 Blocked by: —
@@ -68,3 +68,4 @@ Un écran se cite par son identifiant, comme une règle ou une spec. Aucun scrip
 - 2027-01-01 — Relu seul avant le code : trois bloquants et un doute, tous corrigés dans le ticket — maj-skills:axe-de-relecture, Sonnet.
 - 2027-01-02 — Endroits trouvés en codant, au-delà de `## Où` : la portée de l'ADR `ADR_ALL_ARC-1` posée par le socle nomme aussi les écrans ; `paquet/index.mjs` et `paquet/index.test.mjs` portent la version du paquet ; la décision 3 de `docs/issues/standard-documentation/standard-documentation.spec.md` comptait six types, elle renvoie au septième.
 - 2027-01-02 — Essai Anchorpost, CLI `@maj-agency/anchorpost` 2.0.5, sur un dépôt jouet hors de ce dépôt (données fictives). `anchorpost index .` puis `anchorpost check .`, sans puis avec `SCR_ALL_LIC-1` : une fiche sous `docs/design/ecrans/all/`, une planche `docs/design/planches/SCR_ALL_LIC-1.normal.html`, une citation dans la spec (section `## Écrans`) et une dans l'énoncé de la règle. Les deux fois : `index` sort en 0, `check` rend « Sources et index conformes. Fiabilité : 0 erreur(s), 1 avertissement(s). » et sort en 0 ; l'avertissement, le même, porte sur le registre des trigrammes absent du jouet. Seul écart entre les deux index : la phrase ajoutée à l'énoncé. La CLI n'indexe pas la fiche d'écran (chantier 3) et ne la refuse pas.
+- 2027-01-02 — Revue de ticket sans contrat de chaîne : critères du socle pour l'axe Règles, contexte assemblé à la main. Trois écarts à corriger, corrigés ; section dans la PR.
