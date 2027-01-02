@@ -1,6 +1,6 @@
 # L'essai du retrait des tests sur le dépôt d'essai
 
-Status: ready-for-agent
+Status: Fait — PR #425
 Type: task
 Label: contre-revue
 Modèle: opus — une repose complète d'un projet équipé, dont le résultat décide de la mise à niveau des autres.
@@ -99,7 +99,7 @@ Chaque preuve est une commande jouée et sa sortie, sous `## Comments`.
   - **Le démarrage** : une session neuve affiche « démarrage : postgres — échec » et travaille normalement.
   - **La PR ancienne** : `develop` fusionné dans sa branche, `git push` est refusé par le pre-push, code 1, `couts.mjs` nommé. Écart avec la surface : l'auteur est arrêté avant la CI, donc aucun journal de `qualite`. L'architecte accepte cette preuve : passer à côté du hook pour obtenir l'autre n'est pas permis.
   - **La documentation seule** : « sautée : check:tests-du-projet — ne lit aucun fichier de documentation ».
-  - **Après une fusion** : « Code identique à celui de la PR, contrôles verts : rien à rejouer », lu après la fusion de la repose.
+  - **Après une fusion** : « Code identique à celui de la PR, contrôles verts : rien à rejouer », lu après la fusion de la repose, puis après celle de la mesure 1. `qualite` y prend 9 secondes, `test-db` 28.
 
   Écart avec la décision 1 : `regles.test.mjs` était déjà dans sa version de la 10.3.0, rien n'a été remis en arrière. Il échoue bien dans cette version avec les deux étapes activées, et passe en 11.0.2.
 
