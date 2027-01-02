@@ -1,6 +1,6 @@
 # Le banc du socle posé passe aussi quand la commande `circleci` est installée
 
-Status: ready-for-agent
+Status: Fait — PR #437
 Type: défaut
 Modèle: sonnet — un seul fichier de test.
 Blocked by: ticket 3 de `tests-des-scripts-copies` (PR MAJ-agency/skills#420), qui change le même fichier
@@ -43,3 +43,4 @@ Rejoué avec la CLI 1.18.0 : `check:circleci` sort en 0 et la CLI répond `Confi
 ## Comments
 
 - 2027-01-01 — Relu seul avant le code : aucun bloquant (0 écarté, 0 doute) — maj-skills:axe-de-relecture, Sonnet
+- 2027-01-02 — Livré par MAJ-agency/skills#437. Décision 1 appliquée : la fausse commande écrit ses arguments sur sa sortie, sans journal. Les deux passages de la surface 1 (CLI 1.18.0 installée, puis absente du `PATH`) sont notés dans la PR.
