@@ -1,6 +1,6 @@
 # Le démarrage réinstalle les hooks git absents, la garde refuse le push sans eux
 
-Status: ready-for-agent
+Status: Fait — PR MAJ-agency/skills#342
 Type: task
 Modèle: sonnet — deux fonctions pures sous banc, deux appels dans des hooks existants ; les décisions sont prises dans la spec.
 Blocked by: aucun
@@ -27,3 +27,5 @@ La spec, § « Le problème » et « Faits établis ».
 6. **Plugin** : version mineure suivante de `main` à la livraison, avec sa note dans `NOTES-DE-VERSION.md`, qui dit qu'un projet déjà posé reçoit la correction par son propre ticket, en reposant `scripts/agent/` (hors périmètre de la spec).
 
 ## Comments
+
+- 2027-01-02 — Le code est dans `main` depuis le 2026-12-22 ; la ligne `Status:` n'avait pas suivi. Vu en relisant le ticket avant de le lancer.

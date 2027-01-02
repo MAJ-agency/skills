@@ -6,11 +6,11 @@ Un projet au pivot 3 sans Anchorpost sait, pour chaque cas d'une règle, quel te
 
 Phase: suivi — chantier 1 livré le 2026-12-17 (PR #300, plugin 9.54.0) ; chantier 2 : contrôle en place dans le projet client, en avertissement ; chantier 4, le paquet des skills, livré le 2026-12-23 (plugin 10.0.0) ; chantier 3 livré le 2026-12-26 (paquet des skills 0.1.1, CLI Anchorpost 2.0.5) ; chantier 5 : spec validée le 2026-12-27, tickets 1 et 2 faits le 2026-12-30 (paquet 0.2.0), ticket 5 repris par le chantier 6, tickets 3 et 4 après le compte rendu du premier projet, l'installation y étant en cours ; chantier 6, le retrait des tests des scripts copiés : spec validée le 2026-12-31 (P-24), ticket 3 fait le 2027-01-01 (MAJ-agency/skills#420, plugin 11.0.0), ticket 4, l'essai, fait le 2027-01-02, `Q-1` et `Q-2` au produit
 Responsable: le responsable du produit
-Architecte: à nommer par le successeur ; précédents : architecte preuves-sans-anchorpost du 2027-01-01, arrêté par le produit le 2027-01-02 (mode « Auto », autre compte ; tenait aussi le programme de la spec `strategie-de-ci`), architecte preuves-sans-anchorpost du 2026-12-30, arrêté par le produit le 2026-12-31 (mode « Auto » ; `skills` et `anchorpost` en écriture), architecte preuves-sans-anchorpost du 2026-12-28, arrêté par le produit le 2026-12-29 (mode « Auto », autre compte ; dépôts `skills`, `anchorpost`, et les deux projets en lecture), et architecte preuves-sans-anchorpost du 2026-12-15, arrêté par le produit le 2026-12-28
+Architecte: architecte preuves-sans-anchorpost du 2027-01-02 (mode « Auto » ; tient aussi le programme de la spec `strategie-de-ci`) ; précédents : architecte preuves-sans-anchorpost du 2027-01-01, arrêté par le produit le 2027-01-02 (mode « Auto », autre compte ; tenait aussi le programme de la spec `strategie-de-ci`), architecte preuves-sans-anchorpost du 2026-12-30, arrêté par le produit le 2026-12-31 (mode « Auto » ; `skills` et `anchorpost` en écriture), architecte preuves-sans-anchorpost du 2026-12-28, arrêté par le produit le 2026-12-29 (mode « Auto », autre compte ; dépôts `skills`, `anchorpost`, et les deux projets en lecture), et architecte preuves-sans-anchorpost du 2026-12-15, arrêté par le produit le 2026-12-28
 Objectif: sans Anchorpost, chaque cas d'une règle reçoit son niveau de preuve exigé, calculé depuis la criticité, le ticket le porte, la session l'implémente, un contrôle et la revue le vérifient.
 Dépôts: `MAJ-agency/skills` (chantier 1) ; le projet client sans Anchorpost (chantier 2, attaché à son tour) ; le projet suivi par Anchorpost (repose facultative) ; `MAJ-agency/anchorpost` (lu au chantier 1, écrit au chantier 3 seulement).
 Source: le prompt de lancement du produit (2026-12-15), résumé dans `## Source` — entrée brute, ni spec ni décision.
-Capitaines: `skills` : à relancer par le successeur, pour tous les programmes ; précédents : capitaine skills du 2027-01-01, arrêté le 2027-01-02, et capitaine skills du 2026-12-30, archivé ; `anchorpost` : aucun de ce programme depuis le 2026-12-28
+Capitaines: `skills` : capitaine skills du 2027-01-02, pour tous les programmes ; précédents : capitaine skills du 2027-01-01, arrêté le 2027-01-02, et capitaine skills du 2026-12-30, archivé ; `anchorpost` : aucun de ce programme depuis le 2026-12-28
 Relecteurs: `skills` : absent (dépôt sans la chaîne)
 
 ## Source
@@ -128,8 +128,12 @@ Décisions de l'architecte :
 | ticket    | `scripts-communs-a-tous` 12 | ticket scripts-communs-a-tous 12 du 2027-01-01 | Opus | 659 k | 15,40 |
 | ticket    | `tests-des-scripts-copies` 4 | essai du retrait du 2027-01-01 | Opus | 463 k | 23,41 |
 | sonde     | `tests-des-scripts-copies` 4 | démarrage d'une session neuve, du 2027-01-02 | Haiku | 96 k | 0,01 |
-| capitaine | — | capitaine skills du 2027-01-01 | Sonnet | 241 k | 5,31 (relevé d'étape, avant son arrêt) |
-| architecte | — | architecte preuves-sans-anchorpost du 2027-01-01 | Opus | 268 k | 85,79 (relevé d'étape, avant la fin de la passation) |
+| capitaine | — | capitaine skills du 2027-01-01 | Sonnet | 260 k | 6,03 |
+| architecte | — | architecte preuves-sans-anchorpost du 2027-01-01 | Opus | 331 k | 88,12 (relevé avant la remise du prompt de suite) |
+| capitaine | — | capitaine skills du 2027-01-02 | Sonnet | à relever | à relever |
+| ticket    | `tests-des-scripts-copies` 5 | ticket tests-des-scripts-copies 5 du 2027-01-02 | Sonnet | à relever | à relever |
+| ticket    | `socles-ci-circleci` 8 | ticket socles-ci-circleci 8 du 2027-01-02 | Sonnet | à relever | à relever |
+| ticket    | `defauts-capitaine-precontrole` 4 | ticket defauts-capitaine-precontrole 4 du 2027-01-02 | Opus | à relever | à relever |
 
 ## Passation
 
@@ -137,7 +141,7 @@ Le 2027-01-02, le produit demande la passation à un nouvel architecte, sur un a
 
 - **Chantier 6** : les tickets 1 à 4 sont faits. Le compte rendu de l'essai est sous les `## Comments` du ticket 4. Le ticket 5 est prêt et relu ; il passe avant toute mise à niveau d'un projet.
 - **Attend le produit** : `Q-1` de la spec du retrait, posée le 2027-01-02 et sans réponse, puis `Q-2` ; un moment pour le second essai de l'installation (ticket 5 de `strategie-de-ci`).
-- **Sessions** : aucune session de ticket en vie. Le capitaine de `skills` s'arrête avec l'architecte, une fois la PR de cette passation entrée ; le successeur en relance un d'abord, pour tous les programmes, dont `maquettes`. Le nombre de sessions ouvertes en même temps est plafonné pour tout le compte sortant.
+- **Sessions** : toutes celles du compte sortant sont arrêtées ; celles du successeur sont dans `## Coût`.
 - **Avec le programme `maquettes`** : son ticket 3 change `paquet/` et les listes de tests. `strategie-de-ci` 18, `standard-documentation` 9 et `lecture-blocked-by` 1 touchent les mêmes fichiers : se coordonner avec son architecte avant d'en lancer un.
 - **Avant le ticket 3 du chantier 5** : une PR ne doit pas fournir elle-même la grille qui la juge.
 
@@ -215,3 +219,7 @@ Le 2027-01-02, le produit demande la passation à un nouvel architecte, sur un a
 - 2027-01-02 — MAJ-agency/skills#425 entrée. Ticket 5 du retrait trié, relu, prêt.
 - 2027-01-02 — MAJ-agency/skills#431 entrée. `Q-1` du retrait posée au produit.
 - 2027-01-02 — Passation à un nouvel architecte, autre compte, demandée par le produit. Le capitaine de `skills` s'arrête après l'entrée de la PR de passation.
+- 2027-01-02 — Un nouvel architecte reprend le programme, et celui de `strategie-de-ci`. Accès en écriture vérifié, plugin 11.1.0 à jour. Capitaine de `skills` et session du ticket 5 du chantier 6 lancés.
+- 2027-01-02 — CI de `skills`, du 2026-12-20 au 2027-01-02 : attente médiane de 569 s, 1,54 CI complète par PR, aucun seuil dépassé. CI d'`anchorpost` : attente médiane de 2 449 s, 1,22 CI complète par PR, attente au-dessus du seuil, déjà analysée le 2026-12-30.
+- 2027-01-02 — CI du premier projet : les trois indicateurs sont inconnus. Le plafond d'appels arrête la lecture à 120 PR sur 1 507.
+- 2027-01-02 — Tickets prêts relus contre `main` avant leur lancement. `hooks-git-absents` 1 était livré par MAJ-agency/skills#342 : clos. `dependances-hors-sujet` 1 est codé dans MAJ-agency/skills#402, ouverte : pas de session. `pose-du-socle` 2 est récrit ; il part après `socles-ci-circleci` 8, qui change le même fichier de test. Sessions de `socles-ci-circleci` 8 et de `defauts-capitaine-precontrole` 4 lancées.
