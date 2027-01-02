@@ -4,7 +4,7 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 ## Fiche
 
-Phase: suivi — chantier 1 : spec validée (P-26, P-28), ticket 1 livré, ticket 2 écrit
+Phase: suivi — chantier 1 : spec validée (P-26, P-28), ticket 1 livré, ticket 2 en cours
 Responsable: le responsable du produit
 Architecte: architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
@@ -23,7 +23,7 @@ L'ordre est celui de P-8.
 
 | n°  | Chantier | Dépôt | Spec | Carte | Conducteur | État |
 | --- | -------- | ----- | ---- | ----- | ---------- | ---- |
-| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), ticket 1 livré, ticket 2 écrit |
+| 1   | Le skill `maquette` : dessiner, faire valider, relier | `skills` | [`maquette.spec.md`](../issues/maquette/maquette.spec.md) | — | l'architecte (A-21 de la spec) | spec validée (P-26, P-28), ticket 1 livré, ticket 2 en cours |
 | 2   | La repasse du projet pilote, module par module | projet pilote | — | — | — | après le 1 |
 | 3   | L'affichage d'un écran dans Anchorpost | `anchorpost` | — | — | — | après le 2 |
 | 4   | La revue d'ergonomie par persona | `skills` | — | — | — | après le 3 |
@@ -101,6 +101,7 @@ Après le grilling :
 | ---------- | ------ | ------------------------------------ | ------ | ------------ | --------- |
 | architecte | —      | architecte maquettes du 2027-01-01   | —      | à relever    | à relever |
 | ticket | 1 | skills maquette 1 du 2027-01-02 | Sonnet | 270 000 | 4,39 |
+| ticket | 2 | skills maquette 2 du 2027-01-02 | Sonnet | à relever | à relever |
 
 ## Passation
 
@@ -122,3 +123,4 @@ Aucune : l'architecte du 2027-01-01 est en cours.
 - 2027-01-02 — MAJ-agency/skills#426 (spec, carte, ticket 1) fusionnée à 7 h 40 UTC, contenu égal au sommet relu. Incident : CI verte la veille au soir, mais le réveil du capitaine de 19 h 20 UTC perdu, la limite de machines de l'organisation étant atteinte ; veille relancée par un message le lendemain, douze heures perdues. Suite : lire l'état du capitaine dès qu'une PR verte ne bouge plus.
 - 2027-01-02 — Session du ticket 1 lancée. L'architecte du paquet n'a aucune PR sur ces fichiers et attend que celle-ci soit entrée ; la place de session est donnée par l'architecte d'un autre programme. Le compte est en alerte d'usage hebdomadaire jusqu'au 8 janvier, 2 h UTC : une session à la fois.
 - 2027-01-02 — Ticket 1 livré : MAJ-agency/skills#427, fusionnée, `581719af` ; plugin 11.1.0, paquet 0.3.0. Contre-relecture : trois corrections demandées et faites ; la suite complète a ensuite trouvé un tableau mal aligné, corrigé avant l'ordre. Ticket 2 écrit, relu seul avant le code : cinq bloquants et cinq doutes corrigés.
+- 2027-01-02 — MAJ-agency/skills#428 (ticket 2, carte) fusionnée, `3419ae2f`. Session du ticket 2 lancée à 9 h 41 UTC ; l'architecte du paquet garde deux de ses tickets après cette PR, à prévenir quand elle est entrée.
