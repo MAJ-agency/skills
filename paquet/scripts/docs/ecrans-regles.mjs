@@ -258,6 +258,10 @@ export function etatDeLEcran(e, empreinteDe) {
 
 // ── Les citations ──────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** La colonne où mène ce début de ligne : une tabulation va au multiple de 4 suivant. */
+const colonnes = (debut) => [...debut].reduce((n, c) => (c === '\t' ? n + 4 - (n % 4) : n + 1), 0);
+const retraitDe = (ligne) => colonnes(ligne.slice(0, ligne.length - ligne.trimStart().length));
+
 /** Les lignes d'un document, celles d'un bloc de code (délimité, ou en retrait hors d'une liste) vidées. */
 export function lignesHorsCode(texte) {
   let cloture = null; // la marque qui a ouvert le bloc délimité
@@ -271,7 +275,7 @@ export function lignesHorsCode(texte) {
     const [, puce, signes, suite] = marque ?? [];
     if (cloture) {
       // Un bloc ouvert dans un élément de liste, et jamais fermé, finit avec l'élément.
-      const sorti = ligne.trim() !== '' && ligne.length - ligne.trimStart().length < retraitDuBloc;
+      const sorti = ligne.trim() !== '' && retraitDe(ligne) < retraitDuBloc;
       if (!sorti) {
         if (marque && !puce && signes[0] === cloture[0] && signes.length >= cloture.length && suite.trim() === '') cloture = null;
         return '';
@@ -282,7 +286,7 @@ export function lignesHorsCode(texte) {
       apresVide = true;
       return ligne;
     }
-    const retrait = /^(?: {4}|\t)/.test(ligne);
+    const retrait = retraitDe(ligne) >= 4;
     if (retrait && !dansUneListe && (enRetrait || apresVide)) {
       enRetrait = true;
       apresVide = false;
@@ -292,7 +296,7 @@ export function lignesHorsCode(texte) {
     apresVide = false;
     if (marque && !(signes[0] === '`' && suite.includes('`'))) {
       cloture = signes;
-      retraitDuBloc = puce ? ligne.indexOf(signes) : 0;
+      retraitDuBloc = puce ? colonnes(ligne.slice(0, ligne.indexOf(signes))) : 0;
       if (puce) dansUneListe = true;
       // La puce reste : l'élément commence là.
       return ligne.slice(0, ligne.indexOf(signes));
@@ -303,7 +307,8 @@ export function lignesHorsCode(texte) {
   });
 }
 
-const ecransDe = (texte) => [...new Set((texte.match(SCR_CITE) ?? []).map(canonique))];
+// Les identifiants tels qu'écrits : le message les reprend, la comparaison passe par `canonique`.
+const ecransDe = (texte) => [...new Set(texte.match(SCR_CITE) ?? [])];
 
 /** Les écrans qu'une spec cite dans sa section `## Écrans`. */
 export function citationsDeSpec(texte) {
@@ -333,10 +338,10 @@ export function parcoursDe(texte) {
       apresVide = true;
       continue;
     }
-    const retrait = ligne.length - ligne.trimStart().length;
+    const retrait = retraitDe(ligne);
     const puce = /^( {0,3})(?:[-*+]|\d+[.)])\s+/.exec(ligne);
     if (puce && (!courant || retrait < courant.retrait)) {
-      courant = { lignes: [ligne.slice(puce[0].length)], retrait: puce[0].length };
+      courant = { lignes: [ligne.slice(puce[0].length)], retrait: colonnes(puce[0]) };
       elements.push(courant);
     } else if (courant && (retrait >= courant.retrait || (!apresVide && !/^ {0,3}(?:#|\||>)/.test(ligne)))) {
       courant.lignes.push(ligne.trim());
@@ -497,7 +502,7 @@ export function ecartsDuProjet(projet, reglage) {
   }
 
   const sansFiche = (chemin, ecrans) => {
-    for (const id of ecrans) if (!parId.has(id)) dire(chemin, `cite ${id}, sans fiche d'écran`);
+    for (const id of ecrans) if (!parId.has(canonique(id))) dire(chemin, `cite ${id}, sans fiche d'écran`);
   };
   for (const d of [...specs, ...tickets, ...parcours]) sansFiche(d.chemin, d.ecrans);
   for (const p of parcours) if (p.nom === null) dire(p.chemin, `un élément de liste cite ${p.ecrans.join(', ')} sans nom de parcours en gras`);
@@ -527,7 +532,7 @@ export function indexEnMarkdown({ fiches, regles, specs, tickets, parcours }) {
         comparer(a.chemin, b.chemin),
     );
   const aRevoir = ecrans.filter((f) => f.etat === 'validé par délégation' || f.etat === 'à revalider');
-  const citant = (documents, id) => documents.filter((d) => d.ecrans.includes(id));
+  const citant = (documents, id) => documents.filter((d) => d.ecrans.some((x) => canonique(x) === id));
   const out = [
     '# Index des écrans',
     '',

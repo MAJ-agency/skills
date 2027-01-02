@@ -391,14 +391,28 @@ test("des planches aux contenus échangés", () => {
 });
 
 test("les zéros d'un numéro ne font pas un autre écran", () => {
-  const double = "SCR_ALL_LIC-01";
-  const autre = cheminDeFiche(double);
-  refuse(depot({ ...ecran(L1), ...ecran(double) }), [F1, /déjà porté par/]);
-  const racine = depot({ ...ecran(L1), [SPEC]: "## Écrans\n\nSCR_ALL_LIC-01\n" });
+  const zero = "SCR_ALL_LIC-01";
+  refuse(depot({ ...ecran(L1), ...ecran(zero) }), [F1, /déjà porté par/]);
+
+  // La fiche écrit `-01`, son nom de fichier et ceux qui la citent `-1`.
+  const e = entete(zero);
+  const fichiers = {
+    [F1]: texteDeFiche(e),
+    [`${PLANCHES}/${e.boards[0].file}`]: contenu(e.boards[0].file),
+    ...ecran("SCR_NORD_LIC-2", { commonScreen: L1 }),
+    [SPEC]: `## Écrans\n\n${L1}\n`,
+    [PARCOURS]: `# Parcours\n\n- **Voir** : ${L1}\n`,
+  };
+  const racine = depot(fichiers);
   passe(racine);
   assert.equal(index(racine).status, 0);
-  assert.match(readFileSync(join(racine, INDEX), "utf8"), /\| \[SPEC_ALL_LIC-1\]/);
-  assert.equal(existsSync(join(racine, autre)), false);
+  const ligne = readFileSync(join(racine, INDEX), "utf8").split("\n").find((l) => l.startsWith(`| [${zero}]`));
+  assert.match(ligne, /\| \[SPEC_ALL_LIC-1\]\([^)]*\) \| — \| \[Voir\]\([^)]*\) \|$/);
+  const nonListee = `${PLANCHES}/${planche(L1, "vide")}`;
+  ecrire(racine, nonListee, "x\n");
+  refuse(racine, [nonListee, /ne liste pas/]);
+
+  refuse(depot({ [SPEC]: `## Écrans\n\n${zero}\n` }), [SPEC, /cite SCR_ALL_LIC-01, sans fiche/]);
 });
 
 test("un bloc de code ouvert sur la ligne d'une puce", () => {
@@ -411,6 +425,10 @@ test("un bloc de code ouvert sur la ligne d'une puce", () => {
     });
     const stderr = refuse(racine, [SPEC, /cite SCR_ALL_LIC-1,/], [SPEC, /cite SCR_ALL_LIC-2,/], [PARCOURS, /cite SCR_ALL_LIC-3,/]);
     assert.doesNotMatch(stderr, /SCR_ALL_LIC-9|sans nom/);
+
+    // Le même bloc, continué par des tabulations : son contenu ne compte pas, la suite se lit.
+    const tabule = depot({ [SPEC]: "## Écrans\n\n- ```\n\tSCR_ALL_LIC-9\n\t```\n\nSCR_ALL_LIC-1\n".replaceAll("\n", fin) });
+    assert.doesNotMatch(refuse(tabule, [SPEC, /cite SCR_ALL_LIC-1,/]), /SCR_ALL_LIC-9/);
   }
 });
 
