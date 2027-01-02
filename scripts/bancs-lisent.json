@@ -1,6 +1,7 @@
 {
   "_": "La documentation du dépôt que lit chaque banc de `pnpm test`, pour `scripts/bancs.mjs jouer rapides --base <ref>`. `controles` : `[]` si le banc ne lit aucun document, sinon les chemins qu'il lit. `inconnus` : les bancs dont les lectures ne se relèvent pas ; ils jouent toujours. Comment déclarer : .claude/rules/documentation-seule.md.",
   "controles": [
+    { "nom": "paquet/ecrans.test.mjs", "lit": [] },
     { "nom": "paquet/index.test.mjs", "lit": [] },
     { "nom": "paquet/maj-scripts.test.mjs", "lit": [] },
     { "nom": "paquet/preuves-grille.test.mjs", "lit": [] },

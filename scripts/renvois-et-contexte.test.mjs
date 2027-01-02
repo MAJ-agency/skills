@@ -49,6 +49,11 @@ const FICHIERS = {
   "docs/design/DSG_ALL_ECR-1-ecran.md": "# DSG\n",
   "docs/design/DSG_ALL_ECR-2-un.md": "# DSG un\n",
   "docs/design/DSG_ALL_ECR-2-deux.html": "<h1>DSG deux</h1>\n",
+  "docs/design/ecrans/all/SCR_ALL_LIC-1-contrat.md": "# SCR\n",
+  "docs/design/planches/SCR_ALL_LIC-1.normal.html": "<h1>planche</h1>\n",
+  "docs/design/ecrans/all/SCR_ALL_LIC-2-un.md": "# SCR un\n",
+  "docs/autre/SCR_ALL_LIC-2-deux.md": "# SCR deux\n",
+  "docs/design/planches/SCR_ALL_LIC-3.normal.html": "<h1>planche sans fiche</h1>\n",
   "docs/guides/DOC_ALL_GUI-1-guide.md": "# DOC\n",
   "docs/guides/DOC_ALL_GUI-2-un.md": "# DOC un\n",
   "docs/autre/DOC_ALL_GUI-2-deux.md": "# DOC deux\n",
@@ -61,6 +66,7 @@ const CITES = [
   "REQ_ALL_LIC-7", "REQ_ALL_LIC-8", "REQ_ALL_LIC-9",
   "ADR_ALL_ARC-1", "ADR_ALL_ARC-2", "ADR_ALL_ARC-5", "ADR_ALL_ARC-6", "ADR_ALL_ARC-7",
   "DSG_ALL_ECR-1", "DSG_ALL_ECR-2", "DSG_ALL_ECR-3",
+  "SCR_ALL_LIC-1", "SCR_ALL_LIC-2", "SCR_ALL_LIC-3",
   "DOC_ALL_GUI-1", "DOC_ALL_GUI-2", "DOC_ALL_GUI-3",
 ];
 

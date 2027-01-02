@@ -16,6 +16,8 @@ const SCRIPTS = new Map([
   ['coherence-doc', 'verify'],
   ['couts', 'docs'],
   ['documentation', 'verify'],
+  ['ecrans', 'verify'],
+  ['index-ecrans', 'docs'],
   ['migrer-couts', 'docs'],
   ['migrer-tickets', 'docs'],
   ['next-id', 'docs'],
