@@ -164,3 +164,5 @@ Toutes dans `paquet/ecrans.test.mjs`, à créer, sur un dépôt jouet, par la co
   - L'index écrit sans lien une règle absente du registre ; une spec ou un ticket sans identifiant y porte son nom sans `.spec.md` ou `.issue.md`.
   - Une planche `SCR_…` d'une fiche illisible n'est pas jugée : la fiche est déjà refusée.
   - Les deux commandes refusent en code 2 un argument qu'elles ne connaissent pas.
+  - Un fichier nommé par `charte`, `personas` ou `parcours` et ignoré par git compte comme absent (décision 12).
+  - `ecartsRegles` n'est pas appelée : ses messages parlent d'un ticket et d'une ligne `Règles:`. Les deux cas qu'elle dit sont réécrits pour une fiche.

@@ -219,20 +219,24 @@ Ce qu'une personne a devant elle pour faire une tâche dans l'application, recon
 _Avoid_: page (une adresse de l'application), maquette, vue
 
 **Planche**:
-Un dessin d'un écran, dans un état et pour un appareil donnés. Un écran a plusieurs planches.
+Un dessin d'un écran, dans un état et pour un appareil donnés. Un écran a plusieurs planches. En code : une entrée de `boards` sur la fiche d'écran.
 _Avoid_: maquette, artboard, écran
 
 **Canevas**:
-Le document en ligne où les planches d'un projet et son design system se dessinent et se discutent.
+Le document en ligne où les planches d'un projet et son design system se dessinent et se discutent. En code : `canvas` sur la fiche d'écran, `canevas` dans la clé `maquettes` du contrat.
 _Avoid_: artefact (plus large : un cahier de recette en est un aussi), proto
 
 **Variante de contexte**:
-L'écran propre à un contexte, rattaché à l'écran commun dont il change l'organisation ou les étapes.
+L'écran propre à un contexte, rattaché à l'écran commun dont il change l'organisation ou les étapes. En code : une fiche d'écran qui porte `commonScreen`.
 _Avoid_: copie, déclinaison
 
 **Fiche d'écran**:
-Le fichier du dépôt qui tient l'identité d'un écran, ses planches et sa validation.
+Le fichier du dépôt qui tient l'identité d'un écran, ses planches et sa validation. En code : un fichier de `docs/design/ecrans/`.
 _Avoid_: spec d'écran, maquette
+
+**Valideur**:
+La personne d'un projet au nom de qui un écran est validé. En code : `valideurs` dans la clé `maquettes` du contrat, `validation.by` sur la fiche d'écran.
+_Avoid_: relecteur (la session qui relit du code)
 
 **Persona**:
 Le portrait court d'une façon d'utiliser l'application : qui, à quelle fréquence, avec quelle aisance, sur quel appareil et pour quoi faire.

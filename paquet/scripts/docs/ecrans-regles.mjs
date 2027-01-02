@@ -19,7 +19,7 @@ export const ETATS_D_ECRAN = ['brouillon', 'à revalider', 'validé par déléga
 const SCR = `SCR_${CONTEXTE}_${TRIGRAMME}-\\d+`;
 const SCR_SEUL = new RegExp(`^${SCR}$`);
 const NOM_DE_FICHE = new RegExp(`^(${SCR})-[a-z0-9-]+\\.md$`);
-const SCR_EN_TETE_DE_NOM = new RegExp(`^(${SCR})(?![A-Za-z0-9_])`);
+const DEBUT_DE_PLANCHE = new RegExp(`^(${SCR})(?![A-Za-z0-9_])`);
 const SCR_CITE = new RegExp(`(?<![A-Za-z0-9_])${SCR}(?![A-Za-z0-9_])`, 'g');
 const REGLE_SEULE = new RegExp(`^${REGLE}$`);
 
@@ -60,7 +60,8 @@ export function lireReglage(depot) {
   const fichier = (v, ou) => {
     texte(v, ou);
     if (posix.isAbsolute(v) || v.split('/').includes('..')) contratRefuse(ou, 'attendu un chemin relatif à la racine du projet');
-    if (!depot.estUnFichier(v)) contratRefuse(ou, `le fichier « ${v} » n'existe pas`);
+    // « Exister », pour un fichier que les commandes lisent : être de ceux que git connaît.
+    if (!depot.fichiers(`:(literal)${v}`).includes(posix.normalize(v))) contratRefuse(ou, `le fichier « ${v} » n'existe pas, ou git l'ignore`);
   };
 
   sousCles(m, ['ecrans', 'valideurs', 'canevas', 'jetons', 'charte', 'contextes'], 'maquettes');
@@ -471,7 +472,7 @@ export function ecartsDuProjet(projet, reglage) {
   for (const chemin of planches) {
     const nom = posix.basename(chemin);
     if (!nom.startsWith('SCR_') || !nom.endsWith('.html')) continue;
-    const id = SCR_EN_TETE_DE_NOM.exec(nom)?.[1];
+    const id = DEBUT_DE_PLANCHE.exec(nom)?.[1];
     const siennes = parId.get(id);
     if (!siennes) dire(chemin, 'planche sans fiche d\'écran');
     else if (siennes.some((f) => !f.entete || f.etat === 'retiré')) continue;

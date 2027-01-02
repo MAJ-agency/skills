@@ -169,6 +169,10 @@ test("une clé maquettes mal formée", () => {
       assert.ok(r.stderr.includes(`.claude/chaine.json : ${cle} : `), `${cle} : ${r.stderr}`);
     }
   }
+  ecrire(racine, ".gitignore", "ignore.md\n");
+  ecrire(racine, "docs/ignore.md", "# ignoré par git\n");
+  ecrire(racine, ".claude/chaine.json", JSON.stringify({ maquettes: { ...REGLAGE, contextes: { ALL: { parcours: "docs/ignore.md" } } } }));
+  assert.equal(controle(racine).status, 2);
   ecrire(racine, ".claude/chaine.json", "{ maquettes");
   for (const nom of ["ecrans", "index-ecrans"]) {
     const r = lancer(racine, nom);
@@ -209,6 +213,14 @@ test("une fiche mal formée", () => {
   for (const cle of ["date", "reason"]) cas.push([{ ...e, retired: sans({ date: "2027-01-03", reason: "x" }, cle) }, new RegExp(`retired\\.${cle}\` absente`)]);
   cas.push(
     [{ ...e, autre: "x" }, /clé inconnue `autre`/],
+    [{ ...e, notApplicable: [{ ...e.notApplicable[0], autre: "x" }, ...e.notApplicable.slice(1)] }, /clé inconnue `notApplicable\[0\]\.autre`/],
+    [{ ...e, corrections: [{ ...correction, autre: "x" }] }, /clé inconnue `corrections\[0\]\.autre`/],
+    [{ ...e, corrections: [{ ...correction, boards: [{ ...correction.boards[0], autre: "x" }] }] }, /clé inconnue `corrections\[0\]\.boards\[0\]\.autre`/],
+    [{ ...e, retired: { date: "2027-01-03", reason: "x", autre: "x" } }, /clé inconnue `retired\.autre`/],
+    [{ ...e, validation: { ...e.validation, boards: [{ sha256 }] } }, /`validation\.boards\[0\]\.file` absente/],
+    [{ ...e, validation: { ...e.validation, boards: [{ file: b.file }] } }, /`validation\.boards\[0\]\.sha256` absente/],
+    [{ ...e, corrections: [{ ...correction, boards: [{ sha256 }] }] }, /`corrections\[0\]\.boards\[0\]\.file` absente/],
+    [{ ...e, corrections: [{ ...correction, boards: [{ file: b.file }] }] }, /`corrections\[0\]\.boards\[0\]\.sha256` absente/],
     [{ ...e, boards: [{ ...b, autre: "x" }] }, /clé inconnue `boards\[0\]\.autre`/],
     [{ ...e, validation: { ...e.validation, autre: "x" } }, /clé inconnue `validation\.autre`/],
     [{ ...e, validation: { ...e.validation, boards: [{ ...e.validation.boards[0], autre: 1 }] } }, /clé inconnue `validation\.boards\[0\]\.autre`/],
@@ -452,6 +464,24 @@ test("qui cite un écran", () => {
   assert.equal(ligne(L1), "— | [3-vieux](../../features/x/issues/archive/3-vieux.issue.md) | — |");
   assert.equal(ligne("SCR_ALL_LIC-10"), "[SPEC_ALL_LIC-1](../../features/licences/all/SPEC_ALL_LIC-1-contrat.spec.md) | — | — |");
   passe(racine);
+});
+
+test("les citations en CRLF, sans dernière fin de ligne, et leurs voisines", () => {
+  const documents = {
+    [SPEC]: "# x\n\n## Écrans anciens\n\nSCR_ALL_LIC-2\n\n```\nSCR_ALL_LIC-2\n```\n\n## Écrans\n\nXSCR_ALL_LIC-2 et SCR_ALL_LIC-2x\nSCR_ALL_LIC-1",
+    [TICKET]: "# x\n\nMaquettes: SCR_ALL_LIC-2\nMaquette: SCR_ALL_LIC-1",
+    [PARCOURS]: "# Parcours\n\nSCR_ALL_LIC-2 hors liste.\n\n- **Renouveler** : SCR_ALL_LIC-1,\n  SCR_ALL_LIC-1",
+  };
+  for (const fin of ["\n", "\r\n"]) {
+    const fichiers = { ...ecran(L1), ...ecran("SCR_ALL_LIC-2") };
+    for (const [chemin, texte] of Object.entries(documents)) fichiers[chemin] = texte.replaceAll("\n", fin);
+    fichiers[F1] = fichiers[F1].replaceAll("\n", fin).trimEnd();
+    const racine = depot(fichiers);
+    passe(racine);
+    assert.equal(index(racine).status, 0);
+    const lignes = readFileSync(join(racine, INDEX), "utf8").split("\n").filter((l) => l.startsWith("| [SCR_"));
+    assert.deepEqual(lignes.map((l) => l.split(" | ").slice(4).map((c) => c !== "—" && c !== "— |")), [[true, true, true], [false, false, false]]);
+  }
 });
 
 test("l'index devant une fiche fautive", () => {

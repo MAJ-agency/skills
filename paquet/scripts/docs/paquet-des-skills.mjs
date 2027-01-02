@@ -1,6 +1,6 @@
 // Le module que `scripts/verify/tickets.mjs` charge quand il est joué depuis le paquet (spec
-// tickets-et-documentation-dans-le-paquet, A-32) : le seul fichier de `paquet/scripts/` qui n'est pas une copie. Son
-// modèle est `paquet-des-skills.mjs` du skill tickets. Ici le calcul des preuves est celui du paquet, et la grille celle
+// tickets-et-documentation-dans-le-paquet, A-32) : il diffère à dessein de son
+// modèle, `paquet-des-skills.mjs` du skill tickets. Ici le calcul des preuves est celui du paquet, et la grille celle
 // du projet de `PROJET_RACINE`.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

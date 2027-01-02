@@ -1,6 +1,6 @@
 // La lecture de l'en-tête d'une règle, sans bibliothèque YAML : `enTeteDeRegle` et `casDeRegle`, et la lecture des règles
-// de l'index : `reglesDeLIndex`.
-// Copie de celles de `double-relecture.mjs` (skill fusionner du plugin), avec tout ce qu'elles appellent, corps
+// de l'index : `reglesDeLIndex`. `enTeteEnObjet`, née dans le paquet, lit l'en-tête entier d'une fiche d'écran.
+// Les trois premières sont des copies de celles de `double-relecture.mjs` (skill fusionner du plugin), avec tout ce qu'elles appellent, corps
 // inchangés. Les deux copies se corrigent ensemble : `scripts/paquet-et-plugin.test.mjs` garde la parité, tant que la
 // famille du capitaine n'est pas entrée dans le paquet (spec paquet-des-skills, A-7).
 const NIVEAUX = ['low', 'medium', 'high'];
