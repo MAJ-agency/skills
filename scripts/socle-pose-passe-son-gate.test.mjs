@@ -11,7 +11,7 @@
 // des skills qui disent ces gestes sont jugés par `pose-du-socle-textes.test.mjs`.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -39,10 +39,21 @@ const GELEES_ATTENDUES = [
 const BORNE = 120_000;
 const cle = ([fichier, reference]) => `${fichier} → ${reference}`;
 
+// Une fausse commande `circleci`, qui écrit ses arguments et sort en 0 : en tête du PATH du jouet, elle rend le même
+// résultat que la machine ait la CLI ou non, sans réseau. Hors du projet posé, dont le lint et les contrôles lisent les
+// fichiers. Le saut sans la CLI est prouvé par `circleci-valider.test.mjs`.
+function fausseCircleci(racine) {
+  const dossier = join(racine, 'faux-bin');
+  mkdirSync(dossier);
+  writeFileSync(join(dossier, 'circleci'), '#!/bin/sh\necho "fausse circleci : $*"\n');
+  chmodSync(join(dossier, 'circleci'), 0o755);
+  return dossier;
+}
+
 // Le jouet lit les dépendances du plugin par un lien, comme `poserLeSocle` : aucune installation, aucun réseau. Le
 // `.gitignore` du gabarit écrit `node_modules/`, qui ne couvre pas un lien : `/node_modules` va dans `.git/info/exclude`,
 // avant `git add -A`, sinon `references-agent` (qui lit les fichiers suivis) le compterait.
-function preparerLeJouet(projet, temporaire) {
+function preparerLeJouet(projet, temporaire, devant = null) {
   const env = { ...environnementDeBanc(), TMPDIR: temporaire, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
   delete env.NODE_PATH;
   delete env.GARDER_JOUETS;
@@ -50,7 +61,7 @@ function preparerLeJouet(projet, temporaire) {
   // Le binaire d'ESLint allume le cache de compilation de Node, qui s'écrit sous TMPDIR (`node-compile-cache/`) : coupé,
   // pour que TMPDIR ne garde que ce que les scripts du socle y laisseraient.
   env.NODE_DISABLE_COMPILE_CACHE = '1';
-  env.PATH = [join(projet, 'node_modules/.bin'), env.PATH].join(delimiter);
+  env.PATH = [devant, join(projet, 'node_modules/.bin'), env.PATH].filter(Boolean).join(delimiter);
   const git = (...args) => execFileSync('git', args, { cwd: projet, env, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   writeFileSync(join(projet, '.git/info/exclude'), '/node_modules\n');
@@ -109,7 +120,7 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
     assert.match(spec, /^## Tickets$/m, 'la spec posée : « ## Tickets » en début de ligne');
     assert.ok(spec.endsWith('.\n') && !spec.endsWith('\n\n'), 'la spec posée finit par une seule fin de ligne');
 
-    const { git, scripts, jouer, dire } = preparerLeJouet(projet, temporaire);
+    const { git, scripts, jouer, dire } = preparerLeJouet(projet, temporaire, ci === 'circleci' ? fausseCircleci(racine) : null);
 
     const lint = await jouer('lint', scripts.lint);
     assert.equal(lint.status, 0, `lint : ${dire(lint)}`);
@@ -145,12 +156,12 @@ test(`le socle posé en « chaîne seule »${anchorpost ? ' avec Anchorpost' : '
 
     // La seule CI posée (étape 6), et rien de l'autre : ni son fichier, ni son gate, ni son script.
     if (ci === 'circleci') {
-      // `check:circleci` joue `circleci-durcie` sur la `.circleci/config.yml` substituée, puis, hors CI et sans la CLI
-      // CircleCI sur le PATH, annonce le saut de `circleci config validate`.
+      // `check:circleci` joue `circleci-durcie` sur la `.circleci/config.yml` substituée, puis `circleci config validate`
+      // par la CLI du PATH, ici la fausse.
       const circleci = await jouer('check:circleci', scripts['check:circleci']);
       assert.equal(circleci.status, 0, `check:circleci : ${dire(circleci)}`);
       assert.match(circleci.stdout, /circleci-durcie: 1 fichier\(s\) durci\(s\)/, dire(circleci));
-      assert.match(circleci.stdout, /CLI circleci absente hors CI/, dire(circleci));
+      assert.match(circleci.stdout, /^fausse circleci : config validate \.circleci\/config\.yml$/m, dire(circleci));
       assert.ok(!existsSync(join(projet, '.github/workflows/ci.yml')) && !existsSync(join(projet, '.github/workflows/pr-titre.yml')), 'rien de la CI GitHub Actions');
       // P-79 : le seul workflow posé sous CircleCI relance CircleCI à la sortie du brouillon ; ce n'est pas une CI, et
       // `check:actions` le lit.
