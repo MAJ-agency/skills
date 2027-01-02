@@ -79,10 +79,12 @@ const USAGE = [
   "  couts",
   "  documentation",
   "  ecrans",
+  "  image-planche",
   "  index-ecrans",
   "  migrer-couts",
   "  migrer-tickets",
   "  next-id",
+  "  planche-capture",
   "  references-agent",
   "  renvois",
   "  ticket-libre",
@@ -104,7 +106,7 @@ test("l'archive porte la commande, les vingt-quatre copies et les modules du paq
     ...["tickets-regles", "tickets", "cas-criticite", "coherence-doc", "documentation", "documentation-regles", "budget-contexte", "references-agent", "references-agent-regles"].map((n) => `scripts/verify/${n}.mjs`),
   ];
   assert.equal(copies.length, 24);
-  const propres = ["paquet-des-skills", "ecrans-regles", "index-ecrans"].map((n) => `scripts/docs/${n}.mjs`).concat("scripts/verify/ecrans.mjs");
+  const propres = ["paquet-des-skills", "ecrans-regles", "index-ecrans", "image-planche", "planche-capture", "planches-regles"].map((n) => `scripts/docs/${n}.mjs`).concat("scripts/verify/ecrans.mjs");
   for (const f of ["maj-scripts.mjs", ...propres, ...copies]) assert.ok(fichiers.includes(f), `${f} absent de l'archive`);
   assert.deepEqual(fichiers.filter((f) => f.endsWith(".test.mjs")), []);
   // Tout ce que l'archive porte sous `scripts/` est un module : aucun fichier de données d'un projet.

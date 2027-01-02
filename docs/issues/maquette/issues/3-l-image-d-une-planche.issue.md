@@ -96,3 +96,10 @@ Les dépôts jouets de `paquet/ecrans.test.mjs` dont un écran est validé reço
 - 2027-01-02 — Ticket écrit par l'architecte pendant la fin du ticket 2 ; il part une fois celui-ci fusionné.
 - 2027-01-02 — Relu seul avant le code : cinq bloquants et quatre doutes, tous corrigés — maj-skills:axe-de-relecture, Sonnet.
 - 2027-01-02 — Essayé par l'architecte dans un conteneur, Playwright et Chromium installés : scripts désactivés, page servie à une adresse fictive par l'interception, police du dépôt chargée, feuille de style locale bloquée, attente de `document.fonts.ready` possible.
+- 2027-01-02 — Codé. Choix pris pendant le code, sous la décision 13 :
+  - La lecture d'une planche refuse aussi : l'adresse d'un `href` de `feImage` ; `url(…)` dans les attributs SVG de style (`fill`, `mask`, `filter`…) ; une chaîne de `image-set(…)` ; une page en UTF-16, qu'elle ne saurait pas lire.
+  - Les références de caractères (`&quot;`, `&#104;`) et les échappements CSS sont lus avant de juger une adresse. Une police admise peut porter `?…` ou `#…` après son nom.
+  - Sans argument, `image-planche` dit chaque planche fautive, même quand son image est à jour.
+  - Une image que git ignore compte pour absente. Un argument qui commence par `--` est inconnu (code 2).
+  - Le « nom de la planche » de la décision 9 est le nom du fichier, `.html` compris.
+- 2027-01-02 — Essai de la dernière ligne des surfaces, avec le Playwright et le Chromium du conteneur (`PW_CHROMIUM`) : image mobile de 780 pixels de large, page entière, accents justes, police du dépôt chargée (une police à chasse fixe, reconnaissable), thème clair malgré une règle de thème sombre, titre animé visible. Une capture JPEG a donné une planche, puis son image. Images regardées. Le blocage d'une requête n'a pas été rejoué avec ce navigateur (essai de l'architecte ci-dessus).
