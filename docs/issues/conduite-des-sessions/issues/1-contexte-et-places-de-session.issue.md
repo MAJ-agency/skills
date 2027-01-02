@@ -23,4 +23,4 @@ Spec : [`../conduite-des-sessions.spec.md`](../conduite-des-sessions.spec.md).
 
 ## Comments
 
-- 2027-01-02 — Constat 1 revu trois fois dans un projet : trois sessions de ticket, chacune en un seul tour, finissent à 360 000, 398 000 et 566 000 jetons pour un arrêt prévu à 380 000.
+- 2027-01-02 — Constat 1 revu dans un projet : sur trois sessions de ticket, chacune en un seul tour, deux finissent au-delà de l'arrêt prévu à 380 000 jetons, à 398 000 et 566 000 ; la troisième finit à 360 000.

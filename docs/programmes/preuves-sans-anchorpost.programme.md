@@ -126,7 +126,7 @@ Décisions de l'architecte :
 | ticket    | `tests-des-scripts-copies` 3 | ticket tests-des-scripts-copies 3 du 2027-01-01 | Opus | 400 k | 12,92 |
 | ticket    | `scripts-communs-a-tous` 11 | ticket scripts-communs-a-tous 11 du 2027-01-01 | Opus | 442 k | 7,60 |
 | ticket    | `scripts-communs-a-tous` 12 | ticket scripts-communs-a-tous 12 du 2027-01-01 | Opus | 659 k | 15,40 |
-| ticket    | `tests-des-scripts-copies` 4 | essai du retrait du 2027-01-01 | Opus | 455 k | 19,46 |
+| ticket    | `tests-des-scripts-copies` 4 | essai du retrait du 2027-01-01 | Opus | 463 k | 23,41 |
 | sonde     | `tests-des-scripts-copies` 4 | démarrage d'une session neuve, du 2027-01-02 | Haiku | 96 k | 0,01 |
 | capitaine | — | capitaine skills du 2027-01-01 | Sonnet | à relever | à relever |
 

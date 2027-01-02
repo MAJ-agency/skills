@@ -85,17 +85,19 @@ Chaque preuve est une commande jouée et sa sortie, sous `## Comments`.
   | PR | Changement | `qualite` | Tests des scripts | `pnpm check` | Passage de CI |
   | --- | --- | --- | --- | --- | --- |
   | référence, avant la repose | une ligne d'un script du projet | 34 min 38 s | `check:bancs`, 2 061 s, 1 752 tests | 2 063 s | 53177283039 |
-  | mesure 1 | la même ligne | 41 s | `check:tests-du-projet`, 20 s, 121 tests | 23 s | sur la PR fusionnée |
+  | mesure 1 | la même ligne | 41 s | `check:tests-du-projet`, 20 s, 121 tests | 23 s | 53267774763 |
   | mesure 2 | un fichier de configuration hors de `scripts/` | 36 s | 17 s, 121 tests | 19 s | 53267731138 |
   | mesure 3 | documentation seule | 15 s | sautée | 1 s | 53267734504 |
 
-  Les surfaces, chacune jouée :
+  Comparé au fait 2 : les tests des scripts y prenaient 2 157 s sur les 2 175 s de `qualite` ; la mesure 1 en est à 20 s sur 41 s.
+
+  Les surfaces, chacune jouée, leurs sorties abrégées ici :
   - **Les neuf étapes** : suivies dans l'ordre. `comparer-copies.mjs` : 155 conformes, 2 à vérifier, 1 différente, 36 absentes ; les trois écarts sont ceux de la préparation. Relevé écrit, 76 scripts. `pnpm check` : code 1, puis code 0 après `git add -A`. PR fusionnée.
   - **Un test reformaté** : `retirer-les-tests.mjs`, code 1, « 4 refus, rien n'est supprimé », `couts.test.mjs` nommé, `git status` identique.
   - **Les aides oubliées** : code 1, `depot-jouet.mjs` et `environnement-de-banc.mjs` nommés. Une fois déclarées, code 0, « 78 supprimé(s), 4 gardé(s) ».
-  - **Après le retrait** : restent le test du projet et les tests déclarés avec leurs aides. Puis, `vagues.mjs` remis, `regles.test.mjs` et `essai-du-projet.test.mjs`.
+  - **Après le retrait** : restent le test du projet, `regles.test.mjs`, `vagues.test.mjs` et les deux aides déclarées. Une fois `vagues.mjs` remis à l'original, `git ls-files 'scripts/*.test.mjs'` rend `regles.test.mjs` et `essai-du-projet.test.mjs`.
   - **Les deux listes** : `diff` vide.
-  - **Les quatre refus du contrôle** : `pnpm check:tickets`, code 1 à chaque fois, le fichier nommé.
+  - **Les quatre refus du contrôle** : sur une branche jetable, un commit par cas, `pnpm check:tickets`, code 1 à chaque fois. Script changé : « scripts/docs/couts.mjs : n'est plus le fichier du plugin ». Relevé absent : « .claude/scripts-poses.json : absent ; la repose est à moitié faite ». Test recopié : « scripts/docs/couts.test.mjs : test ou aide du plugin, que les projets ne gardent plus ». Ancien lanceur : « scripts/verify/jouer-les-bancs.mjs : le plugin ne pose plus ce fichier ».
   - **Le démarrage** : une session neuve affiche « démarrage : postgres — échec » et travaille normalement.
   - **La PR ancienne** : `develop` fusionné dans sa branche, `git push` est refusé par le pre-push, code 1, `couts.mjs` nommé. Écart avec la surface : l'auteur est arrêté avant la CI, donc aucun journal de `qualite`. L'architecte accepte cette preuve : passer à côté du hook pour obtenir l'autre n'est pas permis.
   - **La documentation seule** : « sautée : check:tests-du-projet — ne lit aucun fichier de documentation ».
@@ -105,4 +107,6 @@ Chaque preuve est une commande jouée et sa sortie, sous `## Comments`.
 
   Défauts du plugin : le mode d'emploi, au [ticket 5](5-le-mode-d-emploi-de-la-repose-apres-l-essai.issue.md) ; la garde de commandes, défaut 3 de la spec [`repose-regime-8-defauts`](../../repose-regime-8-defauts/repose-regime-8-defauts.spec.md).
 
-  Pour `Q-1` : 11 minutes entre la réservation du ticket et la CI verte de la repose, revue comprise. Aucun fichier à trancher ne venait du projet, trois étaient créés pour l'essai. Un projet qui a modifié ses copies prendra plus de temps : l'essai ne le mesure pas.
+  Écart avec la décision 9 : ces défauts sont décrits dans leur ticket et leur spec, sans la sortie complète des commandes.
+
+  Pour `Q-1` : la durée de la session entière n'est pas donnée, car elle compte les attentes de CI et de fusion. À la place, 11 minutes entre la réservation du ticket et la CI verte de la repose, revue comprise. Aucun fichier à trancher ne venait du projet, trois étaient créés pour l'essai. Un projet qui a modifié ses copies prendra plus de temps : l'essai ne le mesure pas.
