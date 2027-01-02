@@ -6,7 +6,7 @@ Chaque écran d'un projet est dessiné et validé avant d'être codé, puis retr
 
 Phase: suivi — chantier 1 : spec validée (P-26, P-28), tickets 1 et 2 livrés, ticket 3 écrit
 Responsable: le responsable du produit
-Architecte: architecte maquettes du 2027-01-01
+Architecte: à reprendre (`## Passation`) ; avant, architecte maquettes du 2027-01-01
 Objectif: un skill générique dessine les écrans d'un projet dans un canevas, les fait valider avant le code et les relie aux features, aux tickets et aux règles, sur un projet neuf comme en cours de projet.
 Dépôts: `MAJ-agency/skills` (le skill et ce qu'il pose) ; `MAJ-agency/anchorpost` (l'affichage d'un écran) ; le projet pilote et un projet à plusieurs contextes, lus pour l'instant sans écriture
 Source: la conversation du produit avec cette session (2027-01-01), résumée dans `## Source` — entrée brute, ni spec ni décision
@@ -107,11 +107,11 @@ Après le grilling :
 
 Écrite le 2027-01-02 : le produit change d'architecte, la session de suite s'ouvre depuis un autre compte.
 
-- **Chantier 1.** Tickets 1 et 2 dans `main`. Le ticket 3 est prêt, relu deux fois, et n'est pas commencé : sa session a été créée, son démarrage refusé par la limite de sessions du compte, puis archivée sans avoir rien fait. Aucune branche n'existe pour lui. Les tickets 4 à 7 restent à écrire, chacun quand son tour vient.
+- **Chantier 1.** Tickets 1 et 2 dans `main`. Le ticket 3 est prêt et n'est pas commencé (`## Journal`, 2027-01-02) ; aucune branche n'existe pour lui. Les tickets 4 à 7 restent à écrire, chacun quand son tour vient.
 - **Chantiers 2 à 4.** Pas commencés.
 - **Ce qui attend le produit.** Rien. Aucune question posée n'est sans réponse.
 - **Sessions en vie.** Aucune du programme. Le capitaine de `skills` sert tous les programmes et reste sur l'ancien compte : il lit les ordres sur les PR, pas l'auteur.
-- **Accords.** L'architecte du programme `preuves-sans-anchorpost` laisse passer le ticket 3 avant ses tickets `strategie-de-ci` 18 et `standard-documentation` 9, et prévient avant d'en lancer un. Il est prévenu avant les tickets 5 à 7 (spec, « Ordre de la mise en œuvre »).
+- **Accords.** L'architecte du programme `preuves-sans-anchorpost` laisse passer le ticket 3 avant ses tickets `strategie-de-ci` 18 et `standard-documentation` 9, et prévient avant d'en lancer un. Les annonces qui lui sont dues avant les tickets 5 et 6 : spec, « Ordre de la mise en œuvre ».
 - **À part.** L'analyse complète de la CI du projet pilote, due depuis le relevé du 2027-01-01, n'est pas faite.
 - **L'environnement de la suite.** Les quatre dépôts de la fiche, avec le droit de pousser sur `skills`. Le canevas d'essai appartient à l'ancien compte ; il ne sert plus, son résultat est dans la spec (fait 8).
 
