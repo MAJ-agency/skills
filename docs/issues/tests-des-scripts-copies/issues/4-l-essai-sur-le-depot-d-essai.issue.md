@@ -80,3 +80,29 @@ Chaque preuve est une commande jouée et sa sortie, sous `## Comments`.
 ## Comments
 
 - 2026-12-31 — Relu seul par un agent neuf avant l'essai : un bloquant (Prettier ignorait le fichier à reformater) et un doute (la liste des PR), corrigés.
+- 2027-01-02 — **Compte rendu de l'essai**, plugin 11.0.2. L'objectif de la décision 8 est tenu : `check:tests-du-projet` prend 20 secondes, et `qualite` perd 2 037 s, 98,8 % de ce que prenait `check:bancs`. Durées relues à la source par l'architecte.
+
+  | PR | Changement | `qualite` | Tests des scripts | `pnpm check` | Passage de CI |
+  | --- | --- | --- | --- | --- | --- |
+  | référence, avant la repose | une ligne d'un script du projet | 34 min 38 s | `check:bancs`, 2 061 s, 1 752 tests | 2 063 s | 53177283039 |
+  | mesure 1 | la même ligne | 41 s | `check:tests-du-projet`, 20 s, 121 tests | 23 s | sur la PR fusionnée |
+  | mesure 2 | un fichier de configuration hors de `scripts/` | 36 s | 17 s, 121 tests | 19 s | 53267731138 |
+  | mesure 3 | documentation seule | 15 s | sautée | 1 s | 53267734504 |
+
+  Les surfaces, chacune jouée :
+  - **Les neuf étapes** : suivies dans l'ordre. `comparer-copies.mjs` : 155 conformes, 2 à vérifier, 1 différente, 36 absentes ; les trois écarts sont ceux de la préparation. Relevé écrit, 76 scripts. `pnpm check` : code 1, puis code 0 après `git add -A`. PR fusionnée.
+  - **Un test reformaté** : `retirer-les-tests.mjs`, code 1, « 4 refus, rien n'est supprimé », `couts.test.mjs` nommé, `git status` identique.
+  - **Les aides oubliées** : code 1, `depot-jouet.mjs` et `environnement-de-banc.mjs` nommés. Une fois déclarées, code 0, « 78 supprimé(s), 4 gardé(s) ».
+  - **Après le retrait** : restent le test du projet et les tests déclarés avec leurs aides. Puis, `vagues.mjs` remis, `regles.test.mjs` et `essai-du-projet.test.mjs`.
+  - **Les deux listes** : `diff` vide.
+  - **Les quatre refus du contrôle** : `pnpm check:tickets`, code 1 à chaque fois, le fichier nommé.
+  - **Le démarrage** : une session neuve affiche « démarrage : postgres — échec » et travaille normalement.
+  - **La PR ancienne** : `develop` fusionné dans sa branche, `git push` est refusé par le pre-push, code 1, `couts.mjs` nommé. Écart avec la surface : l'auteur est arrêté avant la CI, donc aucun journal de `qualite`. L'architecte accepte cette preuve : passer à côté du hook pour obtenir l'autre n'est pas permis.
+  - **La documentation seule** : « sautée : check:tests-du-projet — ne lit aucun fichier de documentation ».
+  - **Après une fusion** : « Code identique à celui de la PR, contrôles verts : rien à rejouer », lu après la fusion de la repose.
+
+  Écart avec la décision 1 : `regles.test.mjs` était déjà dans sa version de la 10.3.0, rien n'a été remis en arrière. Il échoue bien dans cette version avec les deux étapes activées, et passe en 11.0.2.
+
+  Défauts du plugin : le mode d'emploi, au [ticket 5](5-le-mode-d-emploi-de-la-repose-apres-l-essai.issue.md) ; la garde de commandes, défaut 3 de la spec [`repose-regime-8-defauts`](../../repose-regime-8-defauts/repose-regime-8-defauts.spec.md).
+
+  Pour `Q-1` : 11 minutes entre la réservation du ticket et la CI verte de la repose, revue comprise. Aucun fichier à trancher ne venait du projet, trois étaient créés pour l'essai. Un projet qui a modifié ses copies prendra plus de temps : l'essai ne le mesure pas.
